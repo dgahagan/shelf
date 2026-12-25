@@ -20,9 +20,12 @@ document.addEventListener('alpine:init', function () {
             copy() {
                 var self = this;
                 if (!self.link) { return; }
-                navigator.clipboard.writeText(self.link).then(function () {
+                self.copied = false;
+                copyLink(self.link).then(function (copied) {
+                    if (!copied) return;
                     self.copied = true;
-                    setTimeout(function () { self.copied = false; }, 1500);
+                    clearTimeout(self.timer);
+                    self.timer = setTimeout(function () { self.copied = false; }, 1500);
                 });
             }
         };
@@ -57,19 +60,61 @@ document.addEventListener('alpine:init', function () {
         };
     });
 
-    // logs.html — auto-refresh toggle (resubmits the filter form every 10s)
+    // logs.html — auto-refresh. Every 10s the page fetches its own address and
+    // swaps the inside of #log-panel, so the box, the scroll position and a
+    // half-typed search stay as they are.
     Alpine.data('logsPage', function () {
         return {
             auto: false,
-            interval: false,
+            interval: null,
+            run: 0,        // goes up when the box is ticked or unticked
+            busy: false,   // a request is out
+            failed: false, // the last refresh failed, and a toast said so
             init() {
-                this.$watch('auto', (v) => {
-                    if (v) {
-                        this.interval = setInterval(() => this.$refs.filters.requestSubmit(), 10000);
-                    } else {
-                        clearInterval(this.interval);
-                    }
+                this.$watch('auto', (on) => {
+                    this.run += 1;
+                    this.failed = false;
+                    clearInterval(this.interval);
+                    if (on) this.interval = setInterval(() => this.refresh(), 10000);
                 });
+            },
+            refresh() {
+                if (this.busy) return;
+                var self = this;
+                var run = this.run;
+                this.busy = true;
+                fetch(location.href, {cache: 'no-store'})
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        // An expired session follows its redirect to the sign-in page, a 200.
+                        if (r.redirected) throw new Error('signed out');
+                        return r.text();
+                    })
+                    .then(function (html) {
+                        if (run !== self.run) return;
+                        var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('log-panel');
+                        if (!fresh) throw new Error('no log panel');
+                        self.show(fresh);
+                        self.failed = false;
+                    })
+                    .catch(function () {
+                        if (run !== self.run || self.failed) return;
+                        self.failed = true;
+                        showToast(t('Could not refresh the log'), 'error');
+                    })
+                    .finally(function () { self.busy = false; });
+            },
+            show(fresh) {
+                var panel = document.getElementById('log-panel');
+                // The table is absent while no entry matches.
+                var table = panel.querySelector('[data-log-scroll]');
+                var left = table ? table.scrollLeft : 0;
+                var focused = panel.contains(document.activeElement) ? document.activeElement.id : '';
+                panel.replaceChildren.apply(panel, Array.from(fresh.childNodes));
+                table = panel.querySelector('[data-log-scroll]');
+                if (table) table.scrollLeft = left;
+                var link = focused && document.getElementById(focused);
+                if (link) link.focus({preventScroll: true});
             }
         };
     });

@@ -6,6 +6,8 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
+from app import household
+from app.database import get_db
 from tests.e2e.conftest import assert_page_clean, insert_item
 
 pytestmark = pytest.mark.e2e
@@ -29,17 +31,13 @@ def _seed_copies(data_dir, title, isbn, location_id, barcodes):
         data_dir, title=title, media_type="book", isbn=isbn,
         location_id=location_id,
     )
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         for n, code in enumerate(barcodes, start=1):
             fields = {"item_id": item_id, "copy_number": n,
                       "location_id": location_id, "is_primary": 1 if n == 1 else 0}
             if code:
                 fields["copy_barcode"] = code
             insert_copy(conn, fields)
-        conn.commit()
-    finally:
-        conn.close()
     return item_id
 
 

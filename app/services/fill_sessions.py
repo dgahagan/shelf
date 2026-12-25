@@ -506,10 +506,11 @@ REFUSALS = (SessionMissing, SessionClosed, KeyTaken, AlreadyResolved)
 def _file_on_shelf(db, item_id: int, location_id: int | None) -> None:
     """Put a filed item on the card's shelf when it is not there yet (codex B7).
 
-    A new item was inserted there already. A wishlisted one the filing
-    promoted has no location, so the entry would name a shelf with no copy
-    on it. Through the item funnel, which mirrors the location into the
-    primary copy (G96); same transaction as the record.
+    A new item was inserted there already, and one the filing promoted is on
+    the shelf chosen with the add. When that is another shelf than the card's,
+    the entry would name a shelf with no copy on it. Through the item funnel,
+    which mirrors the location into the primary copy (G96); same transaction
+    as the record.
     """
     if _shelf_name(db, location_id) is None:
         return

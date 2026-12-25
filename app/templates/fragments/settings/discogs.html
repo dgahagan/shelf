@@ -10,7 +10,7 @@
         <div>
             <label for="discogs_token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Personal access token') }}</label>
             <input id="discogs_token" name="discogs_token" type="password" autocomplete="new-password"
-                   placeholder="{% if secrets_present['discogs_token'] %}Configured — leave blank to keep{% else %}Discogs token{% endif %}"
+                   placeholder="{% if secrets_present['discogs_token'] %}{{ _('Configured — leave blank to keep') }}{% else %}{{ _('Discogs token') }}{% endif %}"
                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text outline-hidden">
             <p class="mt-1 text-xs text-shelf-muted">{{ _("The token is encrypted at rest using Shelf's existing sensitive-settings mechanism and is never rendered back into this page.") }}</p>
         </div>

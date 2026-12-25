@@ -12,7 +12,6 @@ the model, not a service's dict, is the contract the recipes depend on, and
 the `api` feature — the order the registry lint checks.
 """
 
-import re
 import warnings
 from datetime import date, datetime, timezone
 from typing import Any
@@ -22,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from app.row_ids import RowId
-from app import browse_filters
+from app import browse_filters, numbers
 from app import config as app_config
 from app.auth import require_role
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE, MAX_PAGE_SIZE
@@ -31,7 +30,7 @@ from app.database import get_db
 from app.features import feature_enabled, require_feature
 from app.routers.checkouts import count_overdue, get_open_loans
 from app.services import (browse_query, collection_value, covers, digitization, disc_format, item_copies,
-                          release_radar, series_list)
+                          publish_year, release_radar, series_list)
 from app.services import tags as tags_svc
 from app.services.home_dashboard import dashboard_summary
 
@@ -181,12 +180,11 @@ class ItemPage(BaseModel):
     has_more: bool
 
 
-# Stored values are not always the type the column suggests: a real library
-# holds `publish_year` as a date string ("2025-10-09") for a quarter of its
-# items, written there by imports and providers over the years. A response
-# model refuses such a row, and one row would 500 a whole page, so every
-# numeric field passes through one of these first.
-_YEAR = re.compile(r"\s*(\d{4})(?!\d)")
+# Stored values are not always the type the column suggests: SQLite keeps text
+# it cannot convert in an INTEGER column, so a date string ("2025-10-09") can
+# still reach `publish_year`. A response model refuses such a row, and one row
+# would 500 a whole page, so every numeric field passes through one of these
+# first.
 
 
 def _year(value) -> int | None:
@@ -196,8 +194,7 @@ def _year(value) -> int | None:
         return None
     if isinstance(value, int):
         return value
-    match = _YEAR.match(str(value))
-    return int(match.group(1)) if match else None
+    return publish_year.leading_year(str(value))
 
 
 def _int(value) -> int | None:
@@ -317,13 +314,6 @@ def _invalid(name: str, message: str) -> JSONResponse:
     )
 
 
-def _bounded_int(raw: str, low: int, high: int) -> int | None:
-    if not raw.isdigit():
-        return None
-    value = int(raw)
-    return value if low <= value <= high else None
-
-
 def _validate(query_params) -> JSONResponse | tuple[int, int]:
     """Refuse what this server cannot honour; return (page, per_page).
 
@@ -344,12 +334,12 @@ def _validate(query_params) -> JSONResponse | tuple[int, int]:
         return _invalid("sort", "sort must be one of: " + ", ".join(browse_query.SORT_OPTIONS))
     page = 1
     if "page" in query_params:
-        page = _bounded_int(query_params["page"], 1, MAX_PAGE)
+        page = numbers.whole(query_params["page"], 1, MAX_PAGE)
         if page is None:
             return _invalid("page", f"page must be an integer from 1 to {MAX_PAGE}")
     per_page = DEFAULT_PAGE_SIZE
     if "per_page" in query_params:
-        per_page = _bounded_int(query_params["per_page"], 1, MAX_PAGE_SIZE)
+        per_page = numbers.whole(query_params["per_page"], 1, MAX_PAGE_SIZE)
         if per_page is None:
             return _invalid("per_page", f"per_page must be an integer from 1 to {MAX_PAGE_SIZE}")
     type_error = browse_filters.type_selection_error(browse_filters.values_from(query_params))

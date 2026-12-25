@@ -15,7 +15,8 @@ from app.database import get_db
 from app.services import musicbrainz, provider_result, upcitemdb
 from app.services import lists
 from app.services import upc as upc_svc
-from tests.conftest import _assert_ownership_partition, _insert_item
+from app.services.item_write import trash_item, update_item_fields
+from tests.conftest import _assert_ownership_partition, _insert_borrower, _insert_item, _insert_location
 from tests.test_scan_upc_enrichment import _stub_tmdb_search
 
 CODE = "0098707418228"
@@ -377,8 +378,12 @@ def test_an_explicit_cd_whose_record_is_a_dvd_runs_the_film_path(editor_client, 
 
 
 # 8
-def test_a_release_another_household_holds_is_filed_unbound_and_names_nobody(shared_keys, mb, upc):
+@pytest.mark.parametrize("holder_type", ["cd", "book"])
+def test_a_release_another_household_holds_is_filed_unbound_and_names_nobody(
+        shared_keys, mb, upc, holder_type):
     k = shared_keys
+    with household.household_scope(None), get_db() as db:
+        db.execute("UPDATE items SET media_type = ? WHERE id = ?", (holder_type, k["holder"]))
     mb["search"] = provider_result.found("musicbrainz", [_summary(k["mbid"])])
     with household.household_scope(None), get_db() as db:
         h1_name = db.execute("SELECT name FROM households WHERE id = 1").fetchone()["name"]
@@ -435,6 +440,139 @@ class TestAReleaseThisHouseholdHolds:
         assert db.execute("SELECT deleted_at FROM items WHERE id = ?", (item_id,)).fetchone()[0] is None
         assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
         assert f"/item/{item_id}" in resp.text
+
+    @pytest.mark.parametrize("deleted_at", [None, "2026-01-02 03:04:05"], ids=["live", "trashed"])
+    def test_a_row_that_is_now_a_book_is_not_the_holder(self, editor_client, db, mb, upc, deleted_at):
+        book = self._seed(db, owned=0, wishlisted=True)
+        db.execute("UPDATE items SET media_type = 'book', deleted_at = ? WHERE id = ?", (deleted_at, book))
+        db.commit()
+        before = tuple(db.execute("SELECT * FROM items WHERE id = ?", (book,)).fetchone())
+        mb["search"] = provider_result.found("musicbrainz", [_summary()])
+
+        resp = _scan(editor_client, "cd")
+
+        assert 'data-scan-status="added"' in resp.text
+        row = _row(db)
+        assert row["id"] != book and row["media_type"] == "cd"
+        assert [r["musicbrainz_release_id"] for r in _release_rows(db, row["id"])] == [MBID]
+        assert [r["musicbrainz_release_id"] for r in _release_rows(db, book)] == [None]
+        assert tuple(db.execute("SELECT * FROM items WHERE id = ?", (book,)).fetchone()) == before
+        assert lists.is_member(db, lists.WISHLIST, book)
+
+    def _wished_then_a_book(self, client, db, mb):
+        """A CD wished by a scan, then changed to a book. It keeps its barcode."""
+        mb["search"] = provider_result.found("musicbrainz", [_summary()])
+        _scan(client, "cd", mode="wishlist")
+        book = _row(db)["id"]
+        update_item_fields(db, book, {"media_type": "book"})
+        db.commit()
+        assert _row(db)["upc"] == KEY
+        mb["search_calls"].clear()
+        return book
+
+    def test_its_own_barcode_files_the_cd_and_leaves_the_book(self, editor_client, db, mb, upc):
+        """Diff review codex-B1: the barcode check answered with the book."""
+        book = self._wished_then_a_book(editor_client, db, mb)
+
+        cards = [_scan(editor_client, "cd").text for _ in range(3)]
+
+        rows = db.execute("SELECT id, media_type, owned FROM items WHERE upc = ? ORDER BY id", (KEY,)).fetchall()
+        assert [(r["media_type"], r["owned"]) for r in rows] == [("book", 0), ("cd", 1)]
+        cd = rows[1]["id"]
+        assert rows[0]["id"] == book and lists.is_member(db, lists.WISHLIST, book)
+        assert [r["musicbrainz_release_id"] for r in _release_rows(db, cd)] == [MBID]
+        assert [r["musicbrainz_release_id"] for r in _release_rows(db, book)] == [None]
+        assert 'data-scan-status="added"' in cards[0]
+        for card in cards[1:]:
+            assert 'data-scan-status="duplicate"' in card and f"/item/{cd}" in card
+        assert mb["search_calls"] == [CODE]
+
+    @pytest.mark.parametrize("media_type", ["auto", "dvd", "book"])
+    def test_another_pick_still_answers_with_the_book(self, editor_client, db, mb, upc, media_type):
+        book = self._wished_then_a_book(editor_client, db, mb)
+
+        resp = _scan(editor_client, media_type)
+
+        assert 'data-scan-status="promoted"' in resp.text and f"/item/{book}" in resp.text
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+        assert mb["search_calls"] == [] and upc["calls"] == []
+
+    @pytest.mark.parametrize("cd_first", [True, False])
+    @pytest.mark.parametrize("pick,answer", [
+        ("auto", "cd"), ("book", "book"), ("cd", "cd"), ("dvd", "cd")])
+    def test_an_owned_cd_and_a_wished_book_share_a_barcode(
+            self, editor_client, db, mb, upc, pick, answer, cd_first):
+        """The picked type answers, else the owned item. A wish is bought only
+        when its own type is picked."""
+        ids = self._share_a_barcode(editor_client, db, mb, upc, cd_first)
+
+        resp = _scan(editor_client, pick)
+
+        status = "promoted" if answer == "book" else "duplicate"
+        assert f'data-scan-status="{status}"' in resp.text and f"/item/{ids[answer]}" in resp.text
+        owned = {r["media_type"]: r["owned"] for r in db.execute("SELECT media_type, owned FROM items")}
+        assert owned == {"cd": 1, "book": 1 if answer == "book" else 0}
+        assert lists.is_member(db, lists.WISHLIST, ids["book"]) is (answer != "book")
+        assert mb["search_calls"] == [] and upc["calls"] == []
+
+    @pytest.mark.parametrize("cd_first", [True, False])
+    def test_the_modes_for_an_item_you_have_name_the_owned_one(
+            self, editor_client, db, mb, upc, cd_first):
+        ids = self._share_a_barcode(editor_client, db, mb, upc, cd_first)
+        fields = {"borrower_id": _insert_borrower(db), "location_id": _insert_location(db, "Loft")}
+        db.commit()
+
+        for mode in ("lookup", "lend", "return", "move"):
+            resp = editor_client.post("/api/scan", data={"isbn": CODE, "mode": mode, **fields})
+            assert f"/item/{ids['cd']}" in resp.text, mode
+        assert [r["item_id"] for r in db.execute("SELECT item_id FROM checkouts")] == [ids["cd"]]
+
+    def test_a_live_wish_is_named_before_an_owned_item_in_trash(self, editor_client, db, mb, upc):
+        ids = self._share_a_barcode(editor_client, db, mb, upc, cd_first=True)
+        trash_item(db, ids["cd"])
+        db.commit()
+
+        resp = editor_client.post("/api/scan", data={"isbn": CODE, "mode": "lookup"})
+
+        assert f"/item/{ids['book']}" in resp.text
+
+    def _share_a_barcode(self, client, db, mb, upc, cd_first):
+        """A CD changed to a book keeps its barcode, and the CD filed again takes
+        the same one (G303). `cd_first` gives the owned CD the lower id."""
+        if cd_first:
+            cd = _insert_item(db, title="Sap", isbn=None, media_type="cd", upc=KEY)
+            book = _insert_item(db, title="Sap", isbn=None, media_type="book", upc=KEY,
+                                owned=0, wishlisted=True)
+            db.commit()
+        else:
+            book = self._wished_then_a_book(client, db, mb)
+            _scan(client, "cd")
+            cd = db.execute("SELECT id FROM items WHERE media_type = 'cd'").fetchone()["id"]
+        rows = db.execute("SELECT id, upc, owned FROM items ORDER BY id").fetchall()
+        assert [tuple(r) for r in rows] == sorted([(cd, KEY, 1), (book, KEY, 0)])
+        mb["search_calls"].clear()
+        upc["calls"].clear()
+        return {"book": book, "cd": cd}
+
+    def test_a_row_that_never_held_a_release_still_answers_a_music_pick(self, editor_client, db, mb, upc):
+        dvd = _insert_item(db, title="Concert", isbn=None, media_type="dvd", upc=KEY)
+        db.commit()
+
+        resp = _scan(editor_client, "cd")
+
+        assert 'data-scan-status="duplicate"' in resp.text and f"/item/{dvd}" in resp.text
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+        assert mb["search_calls"] == [] and upc["calls"] == []
+
+    def test_a_music_row_wins_over_another_row_with_the_barcode(self, editor_client, db, mb, upc):
+        _insert_item(db, title="Concert", isbn=None, media_type="book", upc=KEY)
+        cd = _insert_item(db, title="Concert", isbn=None, media_type="cd", upc=KEY)
+        db.commit()
+
+        resp = _scan(editor_client, "vinyl")
+
+        assert 'data-scan-status="duplicate"' in resp.text and f"/item/{cd}" in resp.text
+        assert mb["search_calls"] == []
 
     def test_a_restore_fetches_artwork_for_the_release_the_row_stays_bound_to(self, editor_client, db, mb, upc):
         """diff review codex-B2: the stored binding (A) survives; B's art is not fetched."""

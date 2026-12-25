@@ -13,8 +13,8 @@ import pytest
 
 from app import household
 from app.database import get_db
-from app.services import finishes
-from tests.conftest import _add_member, _insert_item
+from app.services import finishes, shared_reads
+from tests.conftest import _add_member, _create_reader, _insert_item
 from tests.test_item_write import APP_DIR, REPO_ROOT, _normalised_source
 
 YEAR = date.today().year
@@ -210,14 +210,15 @@ def test_latest_month_skips_the_future_and_dates_with_no_real_month(reader, db):
 
 # --- the closer look: re-reads, stops, ratings and lengths -----------------------------
 
-def _read(db, item_id, ended, outcome="finished", user_id=None):
+def _read(db, item_id, ended, outcome="finished", user_id=None, shared=0):
     """A committed read of `item_id`. Reads are numbered in the order they are
     made, which is how the code breaks a same-day tie."""
     if user_id is None:
         user_id = db.execute("SELECT MIN(id) FROM users").fetchone()[0]
     read_id = db.execute(
-        "INSERT INTO user_reads (user_id, item_id, ended_at, outcome) VALUES (?, ?, ?, ?) "
-        "RETURNING id", (user_id, item_id, ended, outcome)).fetchone()[0]
+        "INSERT INTO user_reads (user_id, item_id, ended_at, outcome, shared) "
+        "VALUES (?, ?, ?, ?, ?) RETURNING id",
+        (user_id, item_id, ended, outcome, shared)).fetchone()[0]
     db.commit()
     return read_id
 
@@ -513,6 +514,73 @@ def test_the_closer_look_answers_only_from_what_the_reader_may_see(
     hide()
     db.commit()
     assert _closer(viewer) == control
+
+
+# --- a shared read counts only for a reader who counts them ---------------------------------
+
+def _all_answers(user_id):
+    """Every function that counts finishes, under one reader."""
+    closer = _closer(user_id)
+    return _everything(user_id) | {k: closer[k] for k in ("again", "rated", "extremes")}
+
+
+def _seed_shared(db, user_id):
+    """Two ordinary finishes in January, and one shared finish in July of a book
+    that is longer, better rated and by someone else."""
+    for title, pages, rating in (("Short", 100, 8), ("Long", 300, 9)):
+        item = _insert_item(db, title=title, isbn=None, authors="Ann Leckie",
+                            page_count=pages, rating=rating, state_user=user_id)
+        _read(db, item, THIS_YEAR, user_id=user_id)
+    item = _insert_item(db, title="Together", isbn=None, authors="Julia Donaldson",
+                        page_count=900, rating=10, state_user=user_id)
+    _read(db, item, OTHER_MONTH, user_id=user_id, shared=1)
+
+
+WITHOUT_SHARED = {
+    "by_year": [(KEY, "book", 2)], "books_by_month": {f"{KEY}-01": 2},
+    "books_in_year": 2, "by_type": {"book": 2}, "item_count": 2,
+    "authors": [("Ann Leckie", 2)], "items": ["Long", "Short"],
+    "latest_month": f"{KEY}-01", "periods": {f"{KEY}-01"}, "again": 0,
+    "rated": [("Long", 9), ("Short", 8)], "extremes": ("Long", "Short"),
+}
+WITH_SHARED = {
+    "by_year": [(KEY, "book", 3)], "books_by_month": {f"{KEY}-01": 2, f"{KEY}-07": 1},
+    "books_in_year": 3, "by_type": {"book": 3}, "item_count": 3,
+    "authors": [("Ann Leckie", 2), ("Julia Donaldson", 1)],
+    "items": ["Together", "Long", "Short"],
+    "latest_month": f"{KEY}-07", "periods": {f"{KEY}-01", f"{KEY}-07"}, "again": 0,
+    "rated": [("Together", 10), ("Long", 9), ("Short", 8)], "extremes": ("Together", "Short"),
+}
+
+
+def _choose(user_id, on):
+    with household.household_scope(1), household.user_scope(user_id), get_db() as db:
+        shared_reads.set_counts(db, on)
+
+
+def test_an_adults_shared_read_is_left_out_of_every_count(editor_user, db):
+    _seed_shared(db, editor_user["id"])
+    assert _all_answers(editor_user["id"]) == WITHOUT_SHARED
+    _choose(editor_user["id"], True)
+    assert _all_answers(editor_user["id"]) == WITH_SHARED
+
+
+def test_a_managed_readers_shared_read_is_in_every_count(editor_user, db):
+    child = _create_reader("Mia", guardians=(editor_user["id"],))
+    _seed_shared(db, child)
+    assert _all_answers(child) == WITH_SHARED
+    _choose(child, False)
+    assert _all_answers(child) == WITHOUT_SHARED
+
+
+def test_an_uncounted_shared_read_is_not_the_earlier_one(reader, db):
+    item = _book(db)
+    _read(db, item, "2024-05-01", shared=1)
+    _read(db, item, "2025-05-01")
+    _again(db, "2025", 0)
+    shared_reads.set_counts(db, True)
+    db.commit()
+    _again(db, "2025", 1)
 
 
 # --- the predicate is spelled once ------------------------------------------------------------

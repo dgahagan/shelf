@@ -170,7 +170,7 @@ async def lookup(
         return provider_result.transport_failed(PROVIDER)
 
 
-async def cover_for_item(item_id: int, asin: str, client: httpx.AsyncClient) -> str | None:
+async def cover_for_item(item_id: int, asin: str, client: httpx.AsyncClient, *, into=None) -> str | None:
     """Download the Audible edition's cover for one item, by ASIN.
 
     Returns the stored cover path, or `None` on any lookup outcome other than
@@ -178,6 +178,7 @@ async def cover_for_item(item_id: int, asin: str, client: httpx.AsyncClient) -> 
     which checks every address against the host allowlist before requesting
     it (G11); this client fetches no image itself. Never raises from the
     lookup; the cover queue's own retry covers a failure inside the download.
+    `into` is a `covers.Staged`: the image is kept there and not written.
     """
     # Imported here: `covers` imports this module for the picker leg.
     from app.services import covers
@@ -187,7 +188,7 @@ async def cover_for_item(item_id: int, asin: str, client: httpx.AsyncClient) -> 
     if not cover_url:
         logger.info("Audnexus cover for item %s (%s): %s", item_id, asin, result.outcome)
         return None
-    return await covers._download_to_item(item_id, cover_url, client)
+    return await covers._download_to_item(item_id, cover_url, client, into=into)
 
 
 # Fields the fill action may write, in display order. Never `title` (the

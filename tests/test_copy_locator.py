@@ -2,6 +2,7 @@ import pytest
 
 from app.database import get_db
 from app.services import copy_locator, item_copies, item_write, locations
+from tests.conftest import _insert_foreign_location
 
 
 def _seed(db):
@@ -130,6 +131,20 @@ def test_native_page_roles_escaping_and_exact_links(db, request, role):
     assert f'/item/{item}#copy-{copies[4]}' in response.text
     assert 'example.invalid' not in response.text
     assert f'data-testid="locate-copy-{copies[4]}"' in client.get(f'/item/{item}').text
+
+
+def test_no_position_without_a_location(db, viewer_client):
+    """A position means nothing off its shelf, and a copy saved before 0.154.1
+    can name another library's location."""
+    item, copies, *_ = _seed(db)
+    db.execute('UPDATE item_copies SET location_id = ? WHERE id = ?',
+               (_insert_foreign_location(db), copies[4]))
+    db.commit()
+    text = viewer_client.get(f'/item/{item}/copies/{copies[4]}/locate').text
+    assert 'No recorded location' in text and 'Theirs' not in text
+    assert 'Recorded position:</dt> <dd class="inline">Not recorded</dd>' in text
+    text = viewer_client.get(f'/item/{item}/copies/{copies[5]}/locate').text
+    assert 'Recorded position:</dt> <dd class="inline">6</dd>' in text
 
 
 @pytest.mark.parametrize('reason', ['wrong-item', 'trashed-item', 'trashed-copy', 'missing'])

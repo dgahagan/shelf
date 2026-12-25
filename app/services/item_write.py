@@ -37,9 +37,12 @@ those and fails on any other.
 `items.location_id` is also the compatibility seam for first-class physical
 copies (#97). When a normal item write supplies that field, the write funnel
 mirrors it into the item's primary copy after the item statement succeeds.
-A null location never invents a copy, and secondary copies are never moved by
-the legacy field. This keeps every existing add/edit/import surface working
-while copy-specific UI can be introduced separately.
+A location creates the first copy of an owned item only, and an update that
+turns an unowned item owned creates it at the shelf the item already has
+(`_copy_what_became_owned`). A null location never invents a copy, and
+secondary copies are never moved by the legacy field. This keeps every
+existing add/edit/import surface working while copy-specific UI can be
+introduced separately.
 
 **The virtual `wishlisted` field** (issue #125). Wishlist membership is not a
 column on `items` — it is a row in `list_items`, and `app/services/lists.py`
@@ -116,6 +119,7 @@ from app.services import fill_sessions
 from app.services import isbn as isbn_svc
 from app.services import item_copies
 from app.services import lists
+from app.services import publish_year
 from app.services import rating as rating_svc
 from app.services import reading
 from app.services import tags
@@ -322,9 +326,17 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
                     loc = int(loc)
                 except ValueError:
                     raise UnknownLocationError(
-                        f"Location {loc!r} not found", value=loc
+                        i18n.gettext("Location %(value)s not found") % {"value": repr(loc)}, value=loc
                     ) from None
         out["location_id"] = validated_location_id(db, loc)
+
+    # A full date is stored as its year: an archive exported before Shelf did so
+    # still holds dates. Other text passes as it is, because refusing it would
+    # fail archive records that import.
+    if isinstance(out.get("publish_year"), str):
+        year = publish_year.leading_year(out["publish_year"])
+        if year is not None:
+            out["publish_year"] = year
 
     if "platform" in out:
         plat = out["platform"]
@@ -341,7 +353,8 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
         try:
             out["disc_format"] = disc_format.parse(raw)
         except ValueError:
-            raise InvalidDiscFormat(f"Unknown disc format: {raw!r}", value=raw) from None
+            raise InvalidDiscFormat(
+                i18n.gettext("Unknown disc format: %(value)r") % {"value": raw}, value=raw) from None
 
     # Checked whatever the media type or ownership, as the disc format is: both
     # values stay on an item that is sold or changes type.
@@ -351,7 +364,7 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
             out["digitization"] = digitization.parse_state(raw)
         except ValueError:
             raise InvalidDigitization(
-                f"Unknown digitization state: {raw!r}", value=raw) from None
+                i18n.gettext("Unknown digitization state: %(value)r") % {"value": raw}, value=raw) from None
 
     if "digitization_note" in out:
         raw = out["digitization_note"]
@@ -366,7 +379,7 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
             status = status.strip() or None
         if status is not None and status not in READING_STATUSES:
             raise InvalidReadingStatus(
-                f"Invalid reading status: {status!r}", value=status
+                i18n.gettext("Invalid reading status: %(value)r") % {"value": status}, value=status
             )
         out["reading_status"] = status
 
@@ -609,6 +622,41 @@ def preflight_write(db, fields: Mapping[str, Any], *, item_id: int | None = None
     _personal_user(db, personal, check_live=False)
 
 
+def _unowned_before(db, fields: Mapping[str, Any], item_ids: Iterable[int]) -> list[int]:
+    """The live ids among `item_ids` that a write of `fields` turns owned.
+
+    Read **before** the UPDATE, which cannot say what it overwrote (G217).
+    Reads nothing unless `fields` sets `owned` to 1.
+    """
+    if "owned" not in fields or _coerce_owned(fields["owned"]) != 1:
+        return []
+    ids = list(item_ids)
+    marks = ", ".join("?" for _ in ids)
+    return [row["id"] for row in db.execute(
+        f"SELECT id FROM items_live WHERE id IN ({marks}) AND owned = 0", ids)]
+
+
+def _copy_what_became_owned(db, item_ids: list[int]) -> None:
+    """Give each located item that just became owned its first copy.
+
+    `item_ids` is `_unowned_before`'s answer. Runs after the location sync, so
+    an item that write already gave a copy, or that had one, is left alone. It
+    is the change that counts: `owned = 1` written over an owned item with no
+    copies is no evidence of an object.
+    """
+    if not item_ids:
+        return
+    marks = ", ".join("?" for _ in item_ids)
+    rows = db.execute(
+        f"SELECT id, location_id FROM items_live WHERE id IN ({marks}) "
+        "AND location_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM copies_live c WHERE c.item_id = items_live.id)",
+        item_ids,
+    ).fetchall()
+    for row in rows:
+        item_copies.sync_primary_location(db, row["id"], row["location_id"])
+
+
 def _apply_membership(db, item_ids: Iterable[int], wishlisted: bool | None,
                       values: Mapping[str, Any]) -> None:
     """Write wishlist membership after the row write.
@@ -674,9 +722,17 @@ def _trashed_twin(db, values: Mapping[str, Any]):
 
     Reads the **physical** table on purpose, because the constraints do: a
     trashed row never gave up its `UNIQUE(isbn, media_type)` or
-    `UNIQUE(upc, media_type)` slot (G107). This lookup needs **no live-first
-    ordering**, unlike the four non-unique reads elsewhere in this program: a
-    trashed row holding a unique slot means there *is* no live holder.
+    `UNIQUE(upc, media_type)` slot (G107). The ISBN-13 and barcode looks need
+    **no live-first ordering**, unlike the four non-unique reads elsewhere in
+    this program: a trashed row holding a unique slot means there *is* no live
+    holder.
+
+    **An old row can be stored under the ISBN-10.** It is the same book, so it
+    is looked for after the ISBN-13 and before the barcode, the order the
+    archive import's `_trashed_twin_lookup` keeps too (G85). It holds a
+    different unique slot, so here a live holder of the ISBN-13 *can* exist.
+    Then nothing is found, and the insert fails on that row. The caller holds
+    the write lock, so none can appear before the restore.
 
     Ownership is judged on the *effective* row (G85) — an absent `media_type`
     is the `SCHEMA` default `'book'`, so a caller who omits it is matched
@@ -701,6 +757,22 @@ def _trashed_twin(db, values: Mapping[str, Any]):
             "WHERE isbn = ? AND media_type = ? AND deleted_at IS NOT NULL "
             "AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1",
             (isbn, media_type),
+        ).fetchone()
+        if row is not None:
+            return row, "isbn"
+
+    isbn10 = values.get("isbn10")
+    if isbn10 and db.execute(
+        # No trashed row holds the ISBN-13, so any row here is a live one.
+        "SELECT 1 FROM items WHERE isbn = ? AND media_type = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (isbn, media_type),
+    ).fetchone() is None:
+        row = db.execute(
+            "SELECT id, title, isbn FROM items "
+            "WHERE isbn = ? AND media_type = ? AND deleted_at IS NOT NULL "
+            "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY id LIMIT 1",
+            (isbn10, media_type),
         ).fetchone()
         if row is not None:
             return row, "isbn"
@@ -738,8 +810,23 @@ def restore_intent(values: Mapping[str, Any]) -> tuple[dict[str, Any], bool | No
     return out, wishlisted
 
 
+def _bought(db, location_id: int | None) -> dict[str, Any]:
+    """The fields that make an unowned item owned, on the shelf chosen with the add.
+
+    One write for both, so the first copy is made once and in the right place
+    (G96). No shelf, or one deleted in another tab, leaves the noted shelf
+    standing: the purchase is true either way.
+    """
+    try:
+        shelf = validated_location_id(db, location_id)
+    except UnknownLocationError:
+        shelf = None
+    return {"owned": 1} if shelf is None else {"owned": 1, "location_id": shelf}
+
+
 def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
-                              wishlisted: bool | None) -> None:
+                              wishlisted: bool | None, *,
+                              location_id: int | None = None) -> None:
     """Carry the caller's ownership intent onto a row just restored.
 
     **Ownership only ever moves toward owned**, which is the rule the existing
@@ -755,6 +842,11 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
     A `wishlisted=True` intent is **skipped, not refused**, when the stored row
     is owned — refusing would turn an ordinary wishlist-mode scan into an
     error about a row the user cannot see.
+
+    `location_id` is the shelf a person chose with the add. It is used only
+    when the row turns from unowned to owned; an item that was already owned
+    keeps its shelf and its copies. An import passes none: a file's location
+    is not a shelf someone just chose.
     """
     incoming_owned = _coerce_owned(values["owned"]) if "owned" in values else 1
     stored = db.execute(
@@ -765,7 +857,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
 
     if incoming_owned == 1:
         if not stored["owned"]:
-            update_item_fields(db, item_id, {"owned": 1})
+            update_item_fields(db, item_id, _bought(db, location_id))
         return
 
     if wishlisted and not stored["owned"]:
@@ -773,7 +865,8 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
 
 
 def insert_item(db, fields: Mapping[str, Any] | None = None, *,
-                restore_trashed: bool = True, **kwargs) -> int:
+                restore_trashed: bool = True, shelf_is_chosen: bool = True,
+                **kwargs) -> int:
     """Insert one row into `items` and return its id.
 
     Accepts a dict, keyword arguments, or both. Fields whose value is not
@@ -798,17 +891,19 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
 
     **A third outcome: the slot is held by an item in Trash.** Before the
     `INSERT`, a write carrying an `isbn` or a `upc` looks for a trashed row
-    holding the slot it is about to claim, and then:
+    holding the slot it is about to claim, or the same book under its ISBN-10,
+    and then:
 
     - **restores it** (the default), returning that row's id with
       `was_restored` true and **no other stored field changed** — not the
-      title, not `location_id`, not `source`. A person re-adding something
-      they deleted gets it back as they left it, not overwritten by whatever
+      title, not `source`. A person re-adding something they deleted gets it back as they left it, not overwritten by whatever
       the provider says today. The caller's ownership intent is applied, and
       only ever toward owned (see `apply_restored_ownership`).
-      One exception: inside a `default_reading_status` block, a restored
-      row whose status is NULL takes the default. A status the row already
-      has is never overwritten.
+      Two exceptions. When that turns an unowned row owned, the row goes on
+      this write's `location_id`, the shelf just chosen; an importer passes
+      `shelf_is_chosen=False`, and the stored shelf stands. And inside a
+      `default_reading_status` block, a restored row whose status is NULL
+      takes the default. A status the row already has is never overwritten.
     - **refuses**, with `restore_trashed=False`, raising `IdentifierInTrash`
       and writing nothing. That is the machine path: a background sync must
       not resurrect what a person deleted.
@@ -855,10 +950,17 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     # The collision-with-Trash rule. It runs after validation — so the slot is
     # looked up with the canonical ISBN, not the caller's spelling — and
     # **before the first write**, so a refusal leaves nothing behind (G85).
+    # A row stored under the ISBN-10 is restored only while no live row holds
+    # the ISBN-13, and no unique key guards that: the lock does (G18).
+    locked_here = bool(values.get("isbn10")) and not db.in_transaction
+    if locked_here:
+        db.execute("BEGIN IMMEDIATE")
     hit = _trashed_twin(db, values)
     if hit is not None:
         row, field = hit
         if not restore_trashed:
+            if locked_here:
+                db.rollback()  # nothing written; the caller may log (G3)
             raise IdentifierInTrash(
                 i18n.gettext(
                     "“%(title)s” is in Trash and already uses this %(field)s. Restore it "
@@ -870,9 +972,11 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
                 title=row["title"],
             )
         if restore_item(db, row["id"]):
-            # No caller value is applied to a restored row, personal state
-            # included: each user's row in user_item_state survived the Trash.
-            apply_restored_ownership(db, row["id"], values, wishlisted)
+            # Apart from the purchase and its shelf, no caller value is applied
+            # to a restored row, personal state included: each user's row in user_item_state survived the Trash.
+            apply_restored_ownership(
+                db, row["id"], values, wishlisted,
+                location_id=values.get("location_id") if shelf_is_chosen else None)
             if pending_status is not None:
                 _restore_default_status(db, row["id"], pending_status)
             tags.attach_pending(db, row["id"])
@@ -928,7 +1032,7 @@ def default_reading_status(raw):
     status = status or None
     if status is not None and status not in READING_STATUSES:
         raise InvalidReadingStatus(
-            f"Invalid reading status: {status!r}", value=status
+            i18n.gettext("Invalid reading status: %(value)r") % {"value": status}, value=status
         )
     holder = {"status": status}
     token = _pending_reading_status.set(holder)
@@ -1105,13 +1209,15 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
 
     Same name and value contract as `insert_item` (managed on update: `id`,
     `created_at`); always stamps `updated_at`. Raises `ItemValueError` on a
-    bad value, `ValueError` on a bad name. Writing `visibility = 'private'`
+    bad value, `ValueError` on a bad name. Turning an unowned item owned gives
+    it a first copy at its location. Writing `visibility = 'private'`
     declines the item's pending borrow requests in the same transaction
     (`borrow_requests.decline_pending_for_items`), here and in the bulk form.
     """
     fields = dict(fields)
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, [item_id])
+    unowned = _unowned_before(db, fields, [item_id])
 
     values, _ = _execute_update(db, fields, "id = ?", [item_id], "update_item_fields")
     if values.get("visibility") == "private":
@@ -1122,12 +1228,47 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
         "SELECT 1 FROM items_live WHERE id = ?", (item_id,)
     ).fetchone():
         item_copies.sync_primary_location(db, item_id, values["location_id"])
+    _copy_what_became_owned(db, unowned)
     existing = [
         row["id"] for row in db.execute(
             "SELECT id FROM items_live WHERE id = ?", (item_id,)
         ).fetchall()
     ]
     _apply_membership(db, existing, wishlisted, fields)
+
+
+def set_location_without_copy(db, item_id: int, location_id: int) -> bool:
+    """Set `items.location_id` on an item with no live copy, creating none.
+
+    For a duplicate merge only (`item_merge.merge_into`): the shelf comes from
+    an unowned record, where it is a note on a wished-for item and not
+    evidence of an object. `update_item_fields` would create a primary copy
+    when the kept item is owned. Every other location write belongs there, so
+    that the item and its primary copy cannot disagree; the guard in the
+    `WHERE` keeps that true here, by matching nothing on an item that has a
+    copy.
+
+    Returns whether the row was written.
+    """
+    _, affected = _execute_update(
+        db, {"location_id": location_id},
+        "id = ? AND NOT EXISTS (SELECT 1 FROM copies_live c WHERE c.item_id = items.id)",
+        [item_id], "set_location_without_copy",
+    )
+    return affected > 0
+
+
+def mark_owned_without_copy(db, item_id: int) -> None:
+    """Mark an item owned, ending its wish, without giving it a first copy.
+
+    For a duplicate merge only (`item_merge.merge_into`): the kept item is
+    owned because the merged-away one was, which says nothing about the shelf
+    the kept one was wished for. The copies that exist arrive with the merge.
+    Every other ownership write belongs in `update_item_fields`.
+    """
+    fields = {"owned": 1}
+    _execute_update(db, fields, "id = ?", [item_id], "mark_owned_without_copy")
+    _apply_membership(db, [item_id], None, fields)
 
 
 def fill_personal_if_unset(db, item_id: int, name: str, value: Any) -> bool:
@@ -1215,6 +1356,7 @@ def update_items_fields(db, item_ids: Iterable[int],
     fields = dict(fields)
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, ids)
+    unowned = _unowned_before(db, fields, ids)
 
     values, affected = _execute_update(db, fields, f"id IN ({marks})", ids, "update_items_fields")
     if values.get("visibility") == "private":
@@ -1229,16 +1371,21 @@ def update_items_fields(db, item_ids: Iterable[int],
     if "location_id" in values:
         for item_id in existing_ids:
             item_copies.sync_primary_location(db, item_id, values["location_id"])
+    _copy_what_became_owned(db, unowned)
     _apply_membership(db, existing_ids, wishlisted, fields)
     return affected
 
 
-def promote_wishlisted(db, item_id: int) -> bool:
+def promote_wishlisted(db, item_id: int, *, location_id: int | None) -> bool:
     """Mark a wishlisted item owned — Add mode scanning a book you bought.
 
     Returns True when the item was on the wishlist and is now owned (the
     `owned = 1` write removes the membership, see `_apply_membership`), and
     False, writing nothing, for an owned or a neither item (#125).
+
+    `location_id` is the shelf chosen with the add, and beats the one noted on
+    the wish. It has no default, so a new caller cannot forget it. None, or a
+    shelf that no longer exists, leaves the noted shelf standing.
 
     Runs on the caller's connection and transaction, and callers hold
     `BEGIN IMMEDIATE` across the duplicate read that found `item_id` (G18).
@@ -1246,11 +1393,12 @@ def promote_wishlisted(db, item_id: int) -> bool:
     that same lock (G3).
 
     Buying a wishlisted item answers a Shelf Fill decision as an insert does,
-    so it consumes the same claim and may raise as `insert_item` does.
+    so it consumes the same claim and may raise as `insert_item` does. The claim
+    runs last, so an open session's own shelf wins.
     """
     if not lists.is_member(db, lists.WISHLIST, item_id):
         return False
-    update_item_fields(db, item_id, {"owned": 1})
+    update_item_fields(db, item_id, _bought(db, location_id))
     fill_sessions.claim_pending(db, item_id)
     return True
 

@@ -7,7 +7,9 @@ a media type is physical or digital.
 
 During the transition, ``items.location_id`` remains the compatibility field
 used by the existing UI. The primary copy mirrors that value when one exists;
-secondary copies are never moved by legacy item writes.
+secondary copies are never moved by legacy item writes. A location creates the
+first copy of an **owned** item only: on an unowned one it is a note about a
+wished-for item, not evidence of an object.
 
 **The write funnel.** ``insert_copy`` and ``update_copy`` are the only way a
 row reaches or changes in this table, and ``purge_copy`` (Trash's Delete
@@ -69,8 +71,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from app import i18n
-from app.services import trash
-from app.services.write_targets import validated_location_id
+from app.services import local_day, trash
+from app.services.write_targets import UnknownLocationError, validated_location_id
 
 #: Columns a caller may never set on insert — the database owns them.
 #: `deleted_at` is owned by `trash_copy` / `restore_copy` below and by nothing
@@ -152,9 +154,11 @@ def insert_copy(db, fields: Mapping[str, Any]) -> int:
 
     Raises `ValueError` on an unknown or database-managed field name, and on a
     missing `item_id` or `copy_number` (both are NOT NULL and neither has a
-    default that could stand in). `sqlite3.IntegrityError` still reaches the
-    caller — a `UNIQUE(item_id, copy_number)` or `copy_barcode` collision is
-    the caller's to handle.
+    default that could stand in), and `UnknownLocationError` (also a
+    `ValueError`) on a location this library does not have.
+    `sqlite3.IntegrityError` still reaches the caller — a
+    `UNIQUE(item_id, copy_number)` or `copy_barcode` collision is the
+    caller's to handle.
     """
     values: dict[str, Any] = dict(fields)
 
@@ -165,6 +169,8 @@ def insert_copy(db, fields: Mapping[str, Any]) -> int:
                 f"insert_copy() requires a non-null {required!r} — "
                 f"item_copies.{required} is NOT NULL."
             )
+    if "location_id" in values:
+        values["location_id"] = validated_location_id(db, values["location_id"])
 
     names = list(values)
     placeholders = ", ".join("?" for _ in names)
@@ -181,8 +187,8 @@ def update_copy(
 ) -> bool:
     """Update one copy through the funnel; always stamps `updated_at`.
 
-    Same name contract as `insert_copy` (managed on update: `id`,
-    `created_at`). An empty `fields` is a bare touch.
+    Same name and location contract as `insert_copy` (managed on update:
+    `id`, `created_at`). An empty `fields` is a bare touch.
 
     When `fields` carries `location_id` and the caller has not also passed
     `position_order`, the copy's location-scoped shelf position is cleared as
@@ -201,6 +207,8 @@ def update_copy(
     values: dict[str, Any] = dict(fields)
     values.pop("updated_at", None)
     _validated_names(db, values, _MANAGED_ON_UPDATE, "update_copy")
+    if "location_id" in values:
+        values["location_id"] = validated_location_id(db, values["location_id"])
 
     assignments = [f"{n} = ?" for n in values]
     params: list[Any] = [values[n] for n in values]
@@ -265,7 +273,7 @@ def mark_missing(db, copy_id: int) -> bool:
     ).fetchone()
     if row is None or row["missing_since"] is not None:
         return False
-    today = db.execute("SELECT date('now')").fetchone()[0]
+    today = db.execute(f"SELECT {local_day.TODAY}").fetchone()[0]
     update_copy(db, copy_id, {"missing_since": today})
     return True
 
@@ -308,8 +316,10 @@ def backfill_legacy_locations(db) -> int:
 def sync_primary_location(db, item_id: int, location_id: int | None) -> int | None:
     """Mirror the legacy item location into the primary physical copy.
 
-    A non-null location creates the first primary copy if none exists. Clearing
-    a location never invents a copy merely to store ``NULL``. Existing
+    An existing primary copy follows the location, whoever owns the item. With
+    none, a non-null location creates the first primary copy of an owned item;
+    an unowned item gets no copy, and its shelf stays in ``items.location_id``.
+    Clearing a location never invents a copy merely to store ``NULL``. Existing
     secondary copies are untouched. When physical shelf ordering is present,
     moving the copy to a different location clears its old location-scoped
     ``position_order`` rather than carrying a stale shelf position with it.
@@ -332,9 +342,11 @@ def sync_primary_location(db, item_id: int, location_id: int | None) -> int | No
     if location_id is None:
         return None
 
-    item = db.execute("SELECT 1 FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    item = db.execute("SELECT owned FROM items_live WHERE id = ?", (item_id,)).fetchone()
     if not item:
         raise ValueError(i18n.gettext("Item not found"))
+    if not item["owned"]:
+        return None
 
     next_number = db.execute(
         "SELECT COALESCE(MAX(copy_number), 0) + 1 AS n FROM item_copies WHERE item_id = ?",
@@ -397,8 +409,8 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
     the numbers the user already knows are stable.
 
     **Primary is decided by what is already there, never by the caller.** An
-    item with no copies at all gets its first copy as the primary, which is
-    what `sync_primary_location` would have produced for the same input, and
+    item with no copies at all gets its first copy as the primary, whether or
+    not the item is owned (a person said there is an object), and
     the legacy `items.location_id` seam is set to that copy's location — a
     copy with none clears it — so the primary and the seam still mirror each
     other (the invariant in this module's docstring, and what `trash_copy`'s
@@ -454,8 +466,9 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
         # the item takes the copy's location — a copy with none clears it,
         # otherwise Browse keeps listing the item at a shelf its only copy is
         # not on. The copy goes in first: the funnel re-enters
-        # `sync_primary_location`, which must find it and not invent one
-        # (G96). Equal locations write nothing, so `updated_at` stays put.
+        # `sync_primary_location`, which must find it and, for an owned item,
+        # not invent one (G96). Equal locations write nothing, so
+        # `updated_at` stays put.
         item_loc = db.execute(
             "SELECT location_id FROM items_live WHERE id = ?", (item_id,)
         ).fetchone()["location_id"]
@@ -466,6 +479,19 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
                 db, item_id, {"location_id": values.get("location_id")}
             )
     return copy_id
+
+
+def _our_location(db, location_id: int | None) -> int | None:
+    """A copy's stored location, or `None` when this library does not have it.
+
+    Before 0.154.1 a secondary copy could be saved with another library's
+    location, and such rows remain. A stored location this library does not
+    have counts as no location. Never logs (G3).
+    """
+    try:
+        return validated_location_id(db, location_id)
+    except UnknownLocationError:
+        return None
 
 
 def _settle_after_removal(db, item_id: int, was_primary: bool) -> dict[str, Any]:
@@ -486,13 +512,15 @@ def _settle_after_removal(db, item_id: int, was_primary: bool) -> dict[str, Any]
     if survivor is not None and was_primary:
         # Promote *before* touching the seam. `update_item_fields` re-enters
         # `sync_primary_location`, which looks for a primary and inserts a
-        # fresh copy when it finds none — so a seam write made while the item
-        # has no primary would invent a row rather than move one.
+        # fresh copy of an owned item when it finds none — so a seam write
+        # made while the item has no primary would invent a row, not move one.
         # No `location_id` in these fields, so the funnel's position-clearing
         # rule does not fire and the survivor keeps its shelf position.
         update_copy(db, survivor["id"], {"is_primary": 1})
         promoted_copy_id = survivor["id"]
-        seam = survivor["location_id"]
+        # None for another library's location: the write below then clears it
+        # from the promoted copy too, since the seam mirrors its primary.
+        seam = _our_location(db, survivor["location_id"])
 
     if survivor is None or promoted_copy_id is not None:
         from app.services import item_write
@@ -588,11 +616,13 @@ def _settle_after_return(db, copy: Mapping[str, Any]) -> dict[str, Any]:
     primary is decided by what the item already has. When the item has no live
     primary the returning copy becomes one, and the `items.location_id` seam
     follows it — but only when its location is non-null, since clearing a
-    location never invents a seam write (`sync_primary_location`).
+    location never invents a seam write (`sync_primary_location`). A location
+    this library does not have is cleared on that copy and counts as none. A
+    copy that returns as a secondary keeps what is stored.
 
     Order matters, as it does in `_settle_after_removal` (G96): promote first,
     write the seam second. The seam write re-enters `sync_primary_location`,
-    which mints a fresh primary when it finds none.
+    which mints a fresh primary for an owned item when it finds none.
     """
     item_id = copy["item_id"]
     has_primary = db.execute(
@@ -601,14 +631,16 @@ def _settle_after_return(db, copy: Mapping[str, Any]) -> dict[str, Any]:
     ).fetchone()
     is_primary = False
     if not has_primary:
-        update_copy(db, copy["id"], {"is_primary": 1})
+        location_id = _our_location(db, copy["location_id"])
+        fields: dict[str, Any] = {"is_primary": 1}
+        if location_id is None and copy["location_id"] is not None:
+            fields["location_id"] = None
+        update_copy(db, copy["id"], fields)
         is_primary = True
-        if copy["location_id"] is not None:
+        if location_id is not None:
             from app.services import item_write
 
-            item_write.update_item_fields(
-                db, item_id, {"location_id": copy["location_id"]}
-            )
+            item_write.update_item_fields(db, item_id, {"location_id": location_id})
 
     remaining = db.execute(
         "SELECT COUNT(*) AS n FROM copies_live WHERE item_id = ?", (item_id,)

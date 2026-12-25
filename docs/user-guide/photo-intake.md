@@ -7,7 +7,7 @@ marked so you can give them a second look. Confirmed rows are then looked up:
 books by the printed ISBN when one was in frame, otherwise by title and
 author; rows you typed **DVD** or **Video Game** on TMDb or IGDB by title. The
 Done panel tells you which rows found no metadata and, separately, which ones
-a lookup declined.
+were declined because the lookup only found another title.
 
 ## Setup
 
@@ -22,13 +22,20 @@ Settings → Integrations → **Photo Intake (Vision)**. Choose a provider:
 For Anthropic enter an API key and pick a model. For OpenAI-compatible enter
 the base URL, an optional key, and a vision-capable model name. For Ollama
 enter the server URL and model. Both OpenAI-compatible and Ollama have an
-"ingest long edge" field — the resolution the model actually sees — which
-sets the size Shelf uploads when you send a photo as-is, and drives the
-tiling decision below; the defaults match common models.
+**Image size** field — the long edge, in pixels, that the model actually
+sees — which sets the size Shelf uploads when you send a photo as-is, and
+drives the tiling decision below. It takes a whole number from 256 to 100000,
+or blank for the default: 2048 for OpenAI-compatible, 1024 for Ollama. The
+defaults match common models. If either provider's size is outside that range,
+Shelf saves nothing on the card and says which one to correct.
 
 If you change the OpenAI-compatible base URL after saving a key, enter the key
 again or tick **Remove saved key**. Without one Shelf saves nothing and says so.
 A blank base URL means OpenAI's own address.
+
+When Shelf refuses the card, the message is directly above **Save**, and
+everything you typed stays in the card. Correct the value and press **Save**
+again.
 
 **Photo Intake** appears in the nav, under **Tools**, once a provider is saved.
 
@@ -61,10 +68,18 @@ A blank base URL means OpenAI's own address.
    confirm. A **recognized** badge marks rows the model identified from the
    cover art rather than read; check those. Fix typos, delete false
    positives, add anything the model missed.
+
+   When the photo was split into tiles, a book seen in two of them is listed
+   once, whatever script its title is in. Volumes with different numbers are
+   listed separately, also when the number is a word (*Book One*, *Book Two*).
+   If one tile hides the number of a volume, that volume can be listed twice,
+   so delete the extra row.
 4. **Confirm.** A row with a valid ISBN goes through the full ISBN lookup —
    the same cascade as scanning a barcode, so publisher, language, series
-   and description come with it. A row without one falls back to the title +
-   author search (an author-match guard rejects wrong editions). A row typed
+   and description come with it. If that ISBN turns out to name another book,
+   it was misread: Shelf does not use it, and never adds an ISBN to that book
+   later, so type the right one on the item page. A row without an ISBN goes to
+   the title + author search (see *Which answer counts*, below). A row typed
    **DVD** or **Video Game** goes to TMDb or IGDB instead, and is matched on
    title alone — exactly, never approximately (see [Limitations](#limitations)).
    Covers are fetched in the background whichever path ran, and the Done panel
@@ -75,9 +90,61 @@ A blank base URL means OpenAI's own address.
    and says so — nothing is half-imported. **Default tags**, beside it, tags
    every row the confirm adds — including one brought back from Trash — with
    the same tags (`;` between several; new names are created). Rows skipped as
-   already in your library are not tagged. The field remembers its value on
+   already in your library are not tagged, and neither is a wishlist item the
+   photo marks as owned. The field remembers its value on
    the device, like the location, and suggests every tag you have, since each
    row carries its own media type.
+
+   **Which answer counts.** The search often finds another volume, or another
+   book by the same author. So an answer is used only when one of its authors
+   matches the row's first author and its title is the row's title, compared
+   with the titles of the work and of the edition found. Case, punctuation,
+   accents and a first "The" do not matter, and "1984" is *Nineteen
+   Eighty-Four*. When the work is right but the edition found has another
+   title, such as another volume, the row gets the details and no ISBN. When
+   every answer by that author has another title, the lookup is **marked as
+   declined** in the Done panel, and the book is added under the title on the
+   row. A row without an author is stricter: the search stops at the first
+   answer with another title, because a later one could be a book about your
+   book. Fill in the author to let it look further.
+
+   While the books are being added you cannot choose, take or read another
+   photo. **Cancel** still closes the camera. If a file picker that was
+   already open hands over a new photo, that photo keeps its own preview and
+   rows, and the result of the first add appears as a short notice. After every
+   add that notice says how many rows were added and how many were skipped.
+
+   If the add ends with **the server did not answer as expected**, some books
+   may already be in your library. Look there before you press **Add** again.
+   Books that were added are then skipped.
+
+   **A book on your wishlist becomes owned** when the photo shows it and
+   **Owned** is ticked. It comes off the wishlist and goes on the location in
+   **Add books to**; with none chosen, it keeps the one saved with the wish.
+   The Done panel lists it as skipped, with the reason *was on your wishlist,
+   now marked owned*, because no new item was added. Shelf does this when the
+   printed ISBN matches, or when the title and one author do. If an item names
+   two authors, either one is enough, and so is an initial ("N. Gaiman"). When
+   the row or the item has no author, the title alone is enough only if it is
+   the one item of that type with that title. With two or more, the row is
+   skipped as *already in library* and nothing is marked as owned. Films and
+   games need the same author text on both sides.
+
+   **A book you already own is found the same way** and skipped, so a photo with
+   one of its two authors does not add it again. A book with the same title by
+   another author is added.
+
+   **Another edition does not count.** If the photo gives a printed ISBN and
+   the wishlist item has a different one, the row is skipped as *already in
+   library* and the item stays on the wishlist. To count the book you have as
+   that wish, open the item, tick **I own this item** and correct its ISBN. A
+   wishlist item also stays when the printed ISBN belongs to an item you
+   already own.
+
+   The same care applies to Trash. A row with neither a printed ISBN nor an
+   author never brings an item back from Trash, and neither does a lookup that
+   finds a book with another title. If the ISBN it finds belongs to a book in
+   Trash, the row is skipped and the reason says so.
 
 Nothing is imported until you confirm, and the photo itself is never stored.
 
@@ -128,6 +195,12 @@ sparse one at the same resolution. Ollama is free regardless.
   byline to anchor itself; wholly textless art may be skipped.
 - Local models recognize noticeably fewer covers than cloud ones, and
   mis-recognize more.
+- To add a second book with a title you already hold, fill in its author, or
+  its printed ISBN. A row with neither is skipped as *already in library*.
+- A book whose title the catalogue has only in another language, only in Latin
+  letters, or written another way (`Vol. 1` for `Volume 1`, or with a subtitle
+  that the row does not have) is declined. It is added under its own title,
+  without an ISBN.
 - Discs and games are looked up, but only on an **exact** title match. Setting
   a row to DVD or Video Game sends it to TMDb or IGDB when you confirm, and a
   hit fills in the year, description and cover. The spine title has to match

@@ -15,7 +15,7 @@ import pytest
 from app import crypto
 from app.database import get_db
 from app.services import hardcover as hc_svc
-from app.services import user_settings
+from app.services import provider_result, user_settings
 from tests.conftest import _create_user, _insert_item, signed_in
 
 SECRET = "hc-personal-secret-0123456789"
@@ -178,6 +178,46 @@ def test_a_personal_token_without_an_instance_token_shows_push_and_runs_the_stre
     assert 'data-hc-personal="1"' in settings
     assert NOTICE not in settings
     assert '"type": "done"' in client.get("/api/hardcover/export/stream").text
+
+
+@pytest.mark.parametrize("editions", [
+    [], [{"id": 7, "isbn_13": None, "isbn_10": "0441013597", "pages": 412}],
+], ids=["no edition", "an ISBN-10 edition"])
+def test_an_export_does_not_use_the_editions(client, monkeypatch, editions):
+    """Through the client's own parsing: the account's entry is adopted by its
+    book id, whatever numbers its editions carry."""
+    owner = _create_user("owner2", "password123", "Owner Two", "admin")
+    with get_db() as db:
+        _insert_item(db, title="Dune", isbn="9780441013593", reading_status="read",
+                     state_user=owner["id"])
+    _give_token(owner["id"])
+    reply = {"user_books": [{
+        "id": 55, "book_id": 3, "status_id": 1, "rating": None, "edition_id": None,
+        "user_book_reads": [], "book": {"id": 3, "title": "Dune", "editions": editions}}]}
+    library = AsyncMock(return_value=provider_result.found("hardcover", reply))
+    update, create = AsyncMock(return_value={"ok": True}), AsyncMock()
+    for name, stub in {
+        "_graphql_outcome": library,
+        "get_user_id": AsyncMock(return_value=1),
+        "find_book_id_by_isbn": AsyncMock(return_value=3),
+        "update_user_book": update, "create_user_book": create,
+    }.items():
+        monkeypatch.setattr(hc_svc, name, stub)
+    signed_in(client, owner)
+
+    done = json.loads(client.get("/api/hardcover/export/stream").text.strip().split("data: ")[-1])
+
+    assert (done["type"], done["updated"], done["pushed"], done["errors"]) == ("done", 1, 0, 0)
+    # A book missing from the account's map is looked up again, one by one.
+    assert library.await_count == 1
+    assert update.await_count == 1 and update.await_args.args[1] == 55
+    assert update.await_args.kwargs["status_id"] == 3
+    assert create.await_count == 0
+    with get_db() as db:
+        row = db.execute("SELECT isbn, isbn10, page_count, hardcover_book_id, hardcover_edition_id "
+                         "FROM items").fetchone()
+        assert tuple(row) == ("9780441013593", None, None, 3, None)
+        assert db.execute("SELECT hardcover_user_book_id FROM user_item_state").fetchone()[0] == 55
 
 
 def test_a_member_with_neither_sees_the_notice_and_the_streams_refuse(client, admin_user, monkeypatch):

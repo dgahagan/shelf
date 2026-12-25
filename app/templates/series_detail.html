@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ series.name }} — {{ _('Series') }} — Shelf{% endblock %}
+{% block title %}{{ series.name }} — {{ pgettext('page', 'Series') }} — Shelf{% endblock %}
 {% block content %}
 <div class="mb-6">
     <a href="{{ base_path }}/series" class="text-shelf-muted hover:text-shelf-text text-sm mb-4 inline-block" data-testid="series-back">&larr; {{ _('All series') }}</a>

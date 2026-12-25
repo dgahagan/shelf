@@ -37,10 +37,10 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
-from app.row_ids import RowId
+from app.row_ids import QueryInt, RowId, StoredInt
 from app import i18n
 from app.auth import require_role
-from app.config import HTTP_TIMEOUT
+from app.config import HTTP_TIMEOUT, MEDIA_TYPES
 from app.database import get_db
 from app.routers import items_covers
 from app.services import covers
@@ -187,6 +187,7 @@ def render_card(request, db, item, pos: int, total: int, **extra):
         "item_id": item["id"],
         "cover_path": item["cover_path"],
         "media_type": item["media_type"],
+        "media_types": MEDIA_TYPES,
         "candidates": [],
         "query": "",
         "pos": pos,
@@ -219,6 +220,7 @@ async def cover_review_page(request: Request, _=Depends(require_role("editor")))
             "item_id": item["id"] if item is not None else None,
             "cover_path": item["cover_path"] if item is not None else None,
             "media_type": item["media_type"] if item is not None else None,
+            "media_types": MEDIA_TYPES,
             "candidates": [],
             "query": "",
             "pos": 1 if item is not None else 0,
@@ -239,9 +241,9 @@ async def cover_review_page(request: Request, _=Depends(require_role("editor")))
 @router.get("/api/covers/review/next")
 async def cover_review_next(
     request: Request,
-    after: int | None = None,
-    pos: int = 1,
-    total: int = 0,
+    after: StoredInt | None = None,
+    pos: QueryInt = 1,
+    total: QueryInt = 0,
     _=Depends(require_role("editor")),
 ):
     """Skip. Writes nothing — the item stays in the queue for a later pass."""
@@ -255,8 +257,8 @@ async def cover_review_search(
     request: Request,
     item_id: RowId,
     query: str | None = None,
-    pos: int = 1,
-    total: int = 0,
+    pos: QueryInt = 1,
+    total: QueryInt = 0,
     _=Depends(require_role("editor")),
 ):
     """The queue's own cover search. Mirrors `items_covers.cover_search`, and

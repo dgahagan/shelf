@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
+from app import i18n
 from app.services import outbound, provider_result
 
 logger = logging.getLogger(__name__)
@@ -374,13 +375,13 @@ async def search_games(
 async def test_token(token: str, client: httpx.AsyncClient) -> dict:
     """Settings "Test" button: one cheap thing request (Catan, id 13)."""
     if not token:
-        return {"ok": False, "message": "No BGG token configured"}
+        return {"ok": False, "message": i18n.gettext("No BGG token configured")}
     result = await lookup_game(13, token, client)
     if result.found:
-        return {"ok": True, "message": "BGG token works"}
+        return {"ok": True, "message": i18n.gettext("BGG token works")}
     messages = {
-        "rejected": "BGG rejected the token",
-        "rate_limited": "BGG is rate-limiting requests — try again in a minute",
-        "transport_failed": "Could not reach BoardGameGeek",
+        "rejected": i18n.gettext("BGG rejected the token"),
+        "rate_limited": i18n.gettext("BGG is rate-limiting requests — try again in a minute"),
+        "transport_failed": i18n.gettext("Could not reach BoardGameGeek"),
     }
-    return {"ok": False, "message": messages.get(result.outcome, "BGG returned no data")}
+    return {"ok": False, "message": messages.get(result.outcome, i18n.gettext("BGG returned no data"))}

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from app.config import MUSIC_MEDIA_TYPES
 
 
 def _now() -> str:
@@ -58,7 +59,22 @@ def save_release(db, item_id: int, release: dict) -> None:
 
     A missing or repeated medium or track position takes the next free one
     (#254), so malformed provider data saves rather than raising.
+
+    A release belongs to a music item. An item of this household that was
+    changed to another type, in Trash or not, gives up the id saved here, which
+    is unique. It keeps the rest of its release. Runs in the caller's
+    transaction, so the two writes commit together (G118).
     """
+    release_id = release.get("musicbrainz_release_id")
+    if release_id:
+        types = sorted(MUSIC_MEDIA_TYPES)
+        db.execute(
+            "UPDATE music_releases SET musicbrainz_release_id = NULL "
+            "WHERE musicbrainz_release_id = ? AND item_id != ? AND item_id IN ("
+            "SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope) "
+            f"AND media_type NOT IN ({','.join('?' for _ in types)}))",
+            (release_id, item_id, *types),
+        )
     db.execute(
         """
         INSERT INTO music_releases (
@@ -150,17 +166,23 @@ def save_release(db, item_id: int, release: dict) -> None:
 
 
 def _link_release_group_siblings(db, item_id: int, release_group_id: str | None) -> None:
-    """Use Shelf's existing format links for releases of the same work."""
+    """Use Shelf's existing format links for releases of the same work.
+
+    Between music items only: an item changed to another type keeps its group,
+    but it is no longer a format of the work.
+    """
     if not release_group_id:
         return
     siblings = db.execute(
-        "SELECT r.item_id FROM music_releases r JOIN items i ON i.id = r.item_id "
+        "SELECT r.item_id, i.media_type FROM music_releases r JOIN items i ON i.id = r.item_id "
         "WHERE r.musicbrainz_release_group_id = ? AND r.item_id != ? "
         # A sibling in another household is not this one's to link (T14).
         "AND i.household_id = (SELECT household_id FROM temp._scope)",
         (release_group_id, item_id),
     ).fetchall()
     for row in siblings:
+        if row["media_type"] not in MUSIC_MEDIA_TYPES:
+            continue
         a, b = sorted((item_id, row["item_id"]))
         db.execute(
             "INSERT OR IGNORE INTO item_links (item_a_id, item_b_id, link_type) "

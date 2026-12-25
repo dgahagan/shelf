@@ -493,6 +493,49 @@ def test_a_star_change_during_a_manual_push_is_sent_last(admin_user, monkeypatch
     assert committed == [2.0, 4.0]
 
 
+# --- a shared finish is never sent --------------------------------------------
+
+def _finish(uid, item, ended, *, shared, hc_read=None):
+    """One finished read of `uid`, committed."""
+    with get_db() as db:
+        db.execute(
+            "INSERT INTO user_reads (user_id, item_id, ended_at, outcome, shared, "
+            "hardcover_read_id) VALUES (?, ?, ?, 'finished', ?, ?)",
+            (uid, item, ended, shared, hc_read))
+        db.commit()
+
+
+@pytest.mark.parametrize("hc_read", [None, 700], ids=["unlinked", "linked"])
+@pytest.mark.parametrize("manual", [False, True], ids=["background", "manual"])
+def test_a_shared_finish_sends_status_and_rating_and_no_read(
+        admin_client, admin_user, monkeypatch, manual, hc_read):
+    uid = _user_with_token(admin_user)
+    item = _linked(uid, reading_status="read", date_finished="2024-06-02", rating=8)
+    _finish(uid, item, "2024-06-02", shared=1, hc_read=hc_read)
+    fake = _Fake(monkeypatch)
+    if manual:
+        result = admin_client.post(f"/api/hardcover/push/{item}").json()
+        assert result["ok"] is True and "partial" not in result, result
+    else:
+        _push(uid, item, rating_changed=True)
+    assert fake.ops == ["me", "update_user_book"]
+    _, query, variables = fake.sent("update_user_book")[0]
+    assert "status_id: 3" in query
+    assert variables == {"rating": 4.0}
+
+
+def test_an_older_shared_read_does_not_hold_back_an_ordinary_finish(admin_user, monkeypatch):
+    uid = _user_with_token(admin_user)
+    item = _linked(uid, reading_status="read", date_finished="2024-06-02")
+    _finish(uid, item, "2023-01-01", shared=1)
+    _finish(uid, item, "2024-06-02", shared=0)
+    fake = _Fake(monkeypatch, reads=[])
+    _push(uid, item)
+    assert fake.ops == ["me", "update_user_book", "user_books_by_pk", "insert_user_book_read"]
+    assert fake.sent("insert_user_book_read")[0][2] == {
+        "read": {"started_at": None, "finished_at": "2024-06-02"}}
+
+
 # --- an inverted pair, and a refusal that leaves a trace ----------------------
 
 def test_an_inverted_stored_pair_sends_the_finish_without_the_start(admin_user, monkeypatch):

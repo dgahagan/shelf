@@ -12,12 +12,13 @@ vacuously against an empty library (G48).
 
 import json
 import re
+import sqlite3
 import time
 
 import pytest
 
 from app.services import item_copies, media_groups
-from tests.conftest import _insert_item, _insert_location
+from tests.conftest import _insert_foreign_location, _insert_item, _insert_location
 
 
 def _copy(db, copy_id):
@@ -283,6 +284,21 @@ class TestRemoveRoute:
         assert _copy(db, seed["secondary"])["is_primary"] == 1
         assert _seam(db, seed["item"]) == seed["loft"]
 
+    def test_a_survivor_at_another_librarys_location_ends_up_with_none(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        db.execute("UPDATE item_copies SET location_id = ?, position_order = 5 WHERE id = ?",
+                   (_insert_foreign_location(db), seed["secondary"]))
+        db.commit()
+
+        resp = admin_client.delete(f"/api/items/{seed['item']}/copies/{seed['primary']}")
+
+        assert resp.status_code == 200
+        assert "No location</span>" in resp.text and "Theirs" not in resp.text
+        survivor = _copy(db, seed["secondary"])
+        assert (survivor["is_primary"], survivor["location_id"], survivor["position_order"]) == (
+            1, None, None)
+        assert _seam(db, seed["item"]) is None
+
     def test_removing_a_secondary_leaves_the_primary_alone(self, admin_client, db):
         seed = _seed_two_copies(db)
 
@@ -530,14 +546,24 @@ class TestRefusalsDoNotLogUnderTheWriteLock:
     to the next reader.
     """
 
+    @pytest.fixture(autouse=True)
+    def _database_refuses_the_add(self, monkeypatch):
+        """No field of the add form reaches a database constraint, so the
+        insert is made and then refused the way SQLite would."""
+        real = item_copies.add_copy
+
+        def add_then_refuse(db, item_id, fields=None):
+            real(db, item_id, fields)
+            raise sqlite3.IntegrityError("planted")
+
+        monkeypatch.setattr(item_copies, "add_copy", add_then_refuse)
+
     def _refused_add(self, admin_client, db):
-        """An unknown `location_id` trips the foreign key inside the funnel —
-        the reachable route to the IntegrityError arm."""
         item_id = _insert_item(db)
         db.execute("COMMIT")
         start = time.monotonic()
         resp = admin_client.post(f"/api/items/{item_id}/copies",
-                                 data={"location_id": "99999"})
+                                 data={"condition": "Good"})
         return resp, time.monotonic() - start, item_id
 
     def test_a_refused_add_still_writes_its_log_line(self, admin_client, db):
@@ -563,18 +589,8 @@ class TestRefusalsDoNotLogUnderTheWriteLock:
 
     def test_a_refused_add_leaves_no_partial_row(self, admin_client, db):
         """`get_db()` commits on clean exit, so a caught exception that returns
-        normally commits whatever landed before it. The catch rolls back first.
-
-        **This assertion cannot currently fail, and that is recorded rather
-        than hidden.** On this path the statement that raises is the only write
-        the request makes, so there is nothing partial to commit either way —
-        removing the `db.rollback()` leaves it green, verified by mutation. It
-        is kept as a regression tripwire for the day the funnel writes
-        something before the statement that fails, which is exactly the shape
-        diff review flagged as unreachable-for-now. Read it as documentation of
-        the hazard, not as proof the rollback works; what proves the rollback
-        works is the stopwatch above, because the rollback is what releases the
-        write lock before the log line is emitted."""
+        normally commits whatever landed before it. The planted refusal comes
+        after the insert, so without the route's `db.rollback()` the row stays."""
         resp, _, item_id = self._refused_add(admin_client, db)
 
         assert resp.status_code == 400
@@ -588,15 +604,16 @@ class TestRefusalsDoNotLogUnderTheWriteLock:
         start = time.monotonic()
         resp = admin_client.post(
             f"/api/items/{seed['item']}/copies/{seed['secondary']}",
-            data={"location_id": "99999", "condition": "Ruined"},
+            # The table's CHECK refuses a negative price.
+            data={"location_id": str(seed["loft"]), "condition": "Ruined",
+                  "acquisition_price": "-1"},
         )
         elapsed = time.monotonic() - start
 
         assert resp.status_code == 400
         assert elapsed < 2.0, f"took {elapsed:.2f}s — the logger is under the lock (G3)"
-        # Same caveat as the add-side row assertion above: the failing
-        # statement is the only write, so this is a tripwire for a future
-        # partial write rather than a pin the current rollback can break.
+        # The failing statement is the only write here, so the two rows below
+        # are a tripwire for a future partial write, not a pin on the rollback.
         row = _copy(db, seed["secondary"])
         assert row["condition"] == "Good", "a refused update must not half-apply"
         assert row["location_id"] == seed["loft"]
@@ -801,3 +818,84 @@ class TestEditionPlacesFollowTheCopies:
         assert [r.status_code for r in refused] == [400, 400, 404]
         for resp in (cancel, found, *refused):
             assert "edition-places" not in resp.text
+
+
+def _focus(resp):
+    """The element the page gives the focus to, by the header read after settle."""
+    raw = resp.headers.get("HX-Trigger-After-Settle")
+    if raw is None:
+        return None
+    event = json.loads(raw)
+    assert list(event) == ["shelfFocus"] and event["shelfFocus"]["target"] == "body"
+    assert set(event["shelfFocus"]) == {"target", "id"}
+    return event["shelfFocus"]["id"]
+
+
+class TestEachAnswerNamesWhereTheFocusGoes:
+    """The pressed control is gone after the swap, so the answer names the next one."""
+
+    def test_the_panel_and_the_ways_out_of_it(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        base, copy = f"/api/items/{seed['item']}/copies", seed["secondary"]
+
+        panel = admin_client.get(f"{base}/{copy}/edit")
+        assert _focus(panel) == f"copy-location-{copy}"
+        assert panel.text.count(f' id="copy-location-{copy}"') == 1
+        assert f'hx-get="{base}?copy={copy}"' in panel.text
+
+        for resp in (admin_client.get(f"{base}?copy={copy}"),
+                     admin_client.post(f"{base}/{copy}", data={"condition": "Fine"}),
+                     admin_client.post(f"{base}/{copy}/found")):
+            assert resp.status_code == 200
+            assert _focus(resp) == f"copy-edit-{copy}"
+            assert resp.text.count(f' id="copy-edit-{copy}"') == 1
+
+    def test_add_names_the_new_copy(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        resp = admin_client.post(f"/api/items/{seed['item']}/copies", data={})
+        new = item_copies.copies_for_item(db, seed["item"])[-1]["id"]
+        assert new not in (seed["primary"], seed["secondary"])
+        assert _focus(resp) == f"copy-edit-{new}"
+
+    def test_remove_names_the_first_copy_left_then_the_location_menu(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        base = f"/api/items/{seed['item']}/copies"
+        assert _focus(admin_client.delete(f"{base}/{seed['primary']}")) == f"copy-edit-{seed['secondary']}"
+        last = admin_client.delete(f"{base}/{seed['secondary']}")
+        assert _focus(last) == "copy-add-location"
+        assert last.text.count(' id="copy-add-location"') == 1
+
+    def test_the_block_without_a_copy_names_the_departure_button(self, admin_client, db):
+        item = _insert_item(db, title="Bare", isbn=None, owned=1)
+        db.commit()
+        resp = admin_client.get(f"/api/items/{item}/copies")
+        assert _focus(resp) == "item-left"
+        page = admin_client.get(f"/item/{item}")
+        assert "HX-Trigger-After-Settle" not in page.headers
+        for html in (resp.text, page.text):
+            assert html.count(' id="item-left"') == 1
+            assert html.count(' id="copy-add-location"') == 1
+
+    @pytest.mark.parametrize("copy", ["x", "0", str(2 ** 63), "copy-edit-1"])
+    def test_the_query_value_is_a_number(self, admin_client, db, copy):
+        seed = _seed_two_copies(db)
+        resp = admin_client.get(f"/api/items/{seed['item']}/copies", params={"copy": copy})
+        if copy == "0":  # a stored number, but no copy's: the page finds no such element
+            assert (resp.status_code, _focus(resp)) == (200, "copy-edit-0")
+        else:
+            assert resp.status_code == 422
+            assert "HX-Trigger-After-Settle" not in resp.headers
+
+    def test_a_refusal_names_nothing(self, admin_client, db):
+        seed = _seed_two_copies(db)
+        base = f"/api/items/{seed['item']}/copies"
+        db.execute("UPDATE item_copies SET copy_barcode = 'TAKEN' WHERE id = ?", (seed["primary"],))
+        db.commit()
+        for resp in (admin_client.get(f"{base}/999999/edit"),
+                     admin_client.get("/api/items/999999/copies?copy=1"),
+                     admin_client.post(base, data={"copy_barcode": "TAKEN"}),
+                     admin_client.post(f"{base}/{seed['secondary']}", data={"copy_barcode": "TAKEN"}),
+                     admin_client.delete(f"{base}/999999"),
+                     admin_client.post(f"{base}/999999/found")):
+            assert resp.status_code in (400, 404)
+            assert _focus(resp) is None

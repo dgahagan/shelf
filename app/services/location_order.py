@@ -80,8 +80,12 @@ def apply_copy_order(db, location_id: int, copy_ids: list[int]) -> None:
         ).fetchall()
     }
     supplied = set(copy_ids)
-    if len(copy_ids) != len(supplied) or supplied != existing:
+    if len(copy_ids) != len(supplied):
         raise ValueError(i18n.gettext("Copy order must contain every copy in this location exactly once"))
+    if supplied != existing:
+        raise ValueError(i18n.gettext(
+            "A copy was added here or taken away since you opened this page, so nothing "
+            "was saved. Reload the page and set the order again."))
     for position, copy_id in enumerate(copy_ids, start=1):
         item_copies.update_copy(
             db, copy_id, {"position_order": position},

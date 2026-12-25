@@ -1,9 +1,34 @@
+import os
 import re
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
+
+# The suite runs in UTC whatever the machine's zone, so a stamp seeded at
+# midnight on the 1st is in that month. A test about zones sets its own
+# (`set_zone`). At import, so module constants, xdist workers and the browser
+# suite's server see it too.
+os.environ["TZ"] = "UTC"
+time.tzset()
 
 import pytest
 from fastapi.testclient import TestClient
+
+
+_LONGEST_NAMED_VALUE = 200
+
+
+def pytest_make_parametrize_id(config, val, argname):
+    """Name a long text or bytes parameter by its length, e.g. `body-10485763`.
+
+    pytest puts the whole value in the test's name, and prints that name in
+    every listing. `None` keeps pytest's own name; an explicit `id=` never
+    reaches this hook.
+    """
+    if isinstance(val, (str, bytes)) and len(val) > _LONGEST_NAMED_VALUE:
+        return f"{argname}-{len(val)}"
+    return None
 
 
 def _redirect_stale_path_constants(monkeypatch, data_dir, db_path, covers_dir):
@@ -97,6 +122,26 @@ def tmdb_tv_calls(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def update_check_calls(monkeypatch):
+    """Keep the unit suite offline for the update check.
+
+    Answers 404 and records each request in the returned list. A test wanting
+    an answer patches over it with `monkeypatch.setattr(update_check, "_ask", ...)`;
+    the real function is bound at import in `tests/test_update_check.py`.
+    """
+    from app.services import update_check
+
+    calls: list = []
+
+    async def _stub():
+        calls.append(True)
+        return 404, b""
+
+    monkeypatch.setattr(update_check, "_ask", _stub)
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def _isolated_db(tmp_path, monkeypatch):
     """Redirect all DB and filesystem operations to a temp directory."""
     data_dir = tmp_path / "data"
@@ -146,6 +191,7 @@ def _isolated_db(tmp_path, monkeypatch):
     monkeypatch.delenv("SHELF_MUSICBRAINZ_URL", raising=False)
     monkeypatch.delenv("SHELF_COVERART_URL", raising=False)
     monkeypatch.delenv("SHELF_TMDB_URL", raising=False)
+    monkeypatch.delenv("SHELF_UPDATE_CHECK_URL", raising=False)
     # Nor one that sets the translated UI: a shell exporting `off` would fail
     # tests/test_i18n.py, which proves the default.
     monkeypatch.delenv("SHELF_I18N", raising=False)
@@ -166,6 +212,10 @@ def _isolated_db(tmp_path, monkeypatch):
     # decrypt_value warns once per setting key per process; without this reset
     # the first test to see an undecryptable value silences every later one.
     monkeypatch.setattr(crypto_mod, "_warned_undecryptable", set())
+
+    # Reset the version read from the changelog (G13).
+    import app.version as version_mod
+    monkeypatch.setattr(version_mod, "_build", None)
 
     # Reset the nav settings cache — it would otherwise carry one test's
     # integration config (and hidden-tab set) into the next test's nav.
@@ -231,6 +281,12 @@ def _isolated_db(tmp_path, monkeypatch):
     import app.services.outbound as outbound_mod
     outbound_mod.reset()
 
+    # Reset which libraries run a series lookup and where one stopped (G13):
+    # a run left open in one test would refuse or re-order the next test's.
+    import app.routers.hardcover as hardcover_router_mod
+    monkeypatch.setattr(hardcover_router_mod, "_series_running", set())
+    monkeypatch.setattr(hardcover_router_mod, "_series_resume", {})
+
     # Reset the cover enrichment queue. Its asyncio.Queue binds to the loop
     # it is created on, and the counters are process-global, so a carried-over
     # queue leaks depth and gave-up counts into unrelated tests.
@@ -276,6 +332,24 @@ def with_base_path(monkeypatch):
     monkeypatch.setattr("app.config.BASE_PATH", "/ingress/test")
     monkeypatch.setitem(main_mod.templates.env.globals, "base_path", "/ingress/test")
     return "/ingress/test"
+
+
+@pytest.fixture
+def set_zone():
+    """`set_zone("Etc/GMT+12")` moves the process clock to a zone; the old one
+    is restored after. Call it before opening a connection."""
+    old = os.environ.get("TZ")
+
+    def move(name):
+        os.environ["TZ"] = name
+        time.tzset()
+
+    yield move
+    if old is None:
+        os.environ.pop("TZ", None)
+    else:
+        os.environ["TZ"] = old
+    time.tzset()
 
 
 @pytest.fixture
@@ -411,6 +485,24 @@ def admin_client(client, admin_user):
     token = create_token(admin_user["id"], admin_user["username"], admin_user["role"], admin_user["display_name"])
     client.cookies.set("access_token", token)
     return client
+
+
+@pytest.fixture
+def german(admin_client):
+    """`admin_client`, whose account reads Shelf in German."""
+    assert admin_client.post("/api/account/language", data={"language": "de"}).json()["ok"]
+    return admin_client
+
+
+@contextmanager
+def in_language(locale):
+    """Run a service call as if inside a request of a reader of `locale`."""
+    from app import i18n
+    token = i18n.current_locale.set(locale)
+    try:
+        yield
+    finally:
+        i18n.current_locale.reset(token)
 
 
 @pytest.fixture
@@ -637,6 +729,29 @@ def _insert_item(db, title="Test Book", isbn="9780000000026", media_type="book",
     return cursor.lastrowid
 
 
+COVER_BYTES = b"\xff\xd8\xff\xe0" + b"\x03" * 3000
+
+
+def cover_download(*results):
+    """A stand-in for a cover download (`covers.download_cover` and the like).
+
+    Answers each result in turn, a path or None, and the last one again after
+    that. With a path it also fills the caller's `into`, as the real download
+    does: a path without an image stores no cover.
+    """
+    from unittest.mock import AsyncMock
+
+    left = list(results)
+
+    async def answer(*args, into=None, **kwargs):
+        result = left.pop(0) if len(left) > 1 else left[0]
+        if result and into is not None:
+            into.content = COVER_BYTES
+        return result
+
+    return AsyncMock(side_effect=answer)
+
+
 def _write_state(db, user_id, item_id, values):
     """Upsert `values` (a dict of personal columns) into one user's state row."""
     cols = list(values)
@@ -756,6 +871,18 @@ def _insert_location(db, name="Test Location"):
     """Insert a test location and return its ID."""
     cursor = db.execute("INSERT INTO locations (name) VALUES (?)", (name,))
     return cursor.lastrowid
+
+
+def _insert_foreign_location(db, name="Theirs"):
+    """A location of library 2, which library 1 does not have. Returns its ID.
+
+    The copy funnels refuse it, so a test files it on a copy with a plain
+    UPDATE, as a row saved before 0.154.1 holds it.
+    """
+    db.execute("INSERT OR IGNORE INTO households (id, name) VALUES (2, 'Second')")
+    return db.execute(
+        "INSERT INTO locations (name, label, household_id) VALUES (?, ?, 2)", (name, name)
+    ).lastrowid
 
 
 #: Matches the ALTER statements in MIGRATIONS, so `bootstrap_sql_before` can
@@ -1033,6 +1160,9 @@ def two_households(client):
             db.execute(
                 "INSERT INTO user_up_next (user_id, item_id, position) VALUES (?, ?, 1)",
                 (user["id"], ids[hid]["item"]))
+            # The library's packing list: its marker item, packed.
+            db.execute("INSERT INTO trip_items (item_id, household_id, packed) VALUES (?, ?, 1)",
+                       (ids[hid]["item"], hid))
             # One saved search per library, owned by that library's admin:
             # the search routes' {search_id}.
             ids[hid]["search"] = db.execute(

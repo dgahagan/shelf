@@ -21,8 +21,9 @@ import pytest
 import respx
 
 from app.routers import items_catalog
-from app.services import item_write
+from app.services import item_write, lists
 from app.services.item_write import insert_item, trash_item
+from tests.conftest import _insert_location
 
 ISBN = "9780441013593"
 UPC = "012569803121"
@@ -145,6 +146,123 @@ class TestScanIsbnRestores:
                 "isbn": ISBN, "media_type": "book", "mode": "add"})
 
         assert _row(db, item_id, "cover_path")["cover_path"] == "covers/mine.jpg"
+
+
+class TestARestoredWishTakesTheChosenShelf:
+    """Re-adding a trashed wish buys it, so it goes where the add says. An
+    item that was already owned comes back exactly where it was."""
+
+    def _trashed(self, db, **fields):
+        item_id = insert_item(db, title="Stored Title", source="manual",
+                              isbn=ISBN, media_type="book", **fields)
+        trash_item(db, item_id)
+        db.commit()
+        return item_id
+
+    def _shelves(self, db):
+        return _insert_location(db, "Shelf A"), _insert_location(db, "Shelf B")
+
+    def _scan(self, client, shelf=None, mode="add"):
+        data = {"isbn": ISBN, "media_type": "book", "mode": mode}
+        if shelf is not None:
+            data["location_id"] = shelf
+        with _provider_says():
+            resp = client.post("/api/scan", data=data)
+        assert 'data-scan-status="restored"' in resp.text
+
+    def _state(self, db, item_id):
+        row = _row(db, item_id, "owned", "location_id", "deleted_at")
+        assert row["deleted_at"] is None
+        return (row["owned"], lists.is_member(db, lists.WISHLIST, item_id), row["location_id"],
+                [r["location_id"] for r in db.execute(
+                    "SELECT location_id FROM item_copies WHERE item_id = ?", (item_id,))])
+
+    @pytest.mark.parametrize("noted", [False, True])
+    def test_a_wish_is_bought_onto_the_chosen_shelf(self, admin_client, db, noted):
+        a, b = self._shelves(db)
+        item_id = self._trashed(db, owned=0, wishlisted=True, location_id=a if noted else None)
+
+        self._scan(admin_client, b)
+
+        assert self._state(db, item_id) == (1, False, b, [b])
+
+    def test_with_no_shelf_chosen_the_noted_shelf_stands(self, admin_client, db):
+        a, _ = self._shelves(db)
+        item_id = self._trashed(db, owned=0, wishlisted=True, location_id=a)
+
+        self._scan(admin_client)
+
+        assert self._state(db, item_id) == (1, False, a, [a])
+
+    def test_an_owned_item_keeps_its_shelf_and_copies(self, admin_client, db):
+        a, b = self._shelves(db)
+        item_id = self._trashed(db, location_id=a)
+
+        self._scan(admin_client, b)
+
+        assert self._state(db, item_id) == (1, False, a, [a])
+
+    def test_a_wishlist_mode_re_add_does_not_move_the_wish(self, admin_client, db):
+        a, b = self._shelves(db)
+        item_id = self._trashed(db, owned=0, wishlisted=True, location_id=a)
+
+        self._scan(admin_client, b, mode="wishlist")
+
+        assert self._state(db, item_id) == (0, True, a, [])
+
+    # An import's location comes from its file; nobody just chose it. Both
+    # importers normally restore a trashed match themselves. These hide it from
+    # that first lookup, so the insert is what restores it.
+
+    def test_a_csv_row_the_insert_restores_keeps_the_stored_shelf(
+        self, admin_client, db, monkeypatch
+    ):
+        from app.routers import items_csv
+        from app.services import csv_import
+        from tests.test_intake import _install_blind_once
+
+        a, _ = self._shelves(db)
+        item_id = self._trashed(db, owned=0, wishlisted=True, location_id=a)
+        _install_blind_once(monkeypatch, items_csv, lambda sql: "isbn IN (?, ?)" in sql)
+        # The pairing found the item as well, before the row ran.
+        monkeypatch.setattr(csv_import, "_paired_item", lambda db, answer: None)
+
+        resp = admin_client.post(
+            "/api/import/csv", data={"mode": "skip"},
+            files={"file": ("in.csv", (
+                "title,authors,isbn,media_type,location,owned\n"
+                f"Stored Title,,{ISBN},book,Shelf B,1\n").encode(), "text/csv")})
+
+        assert resp.json()["errors"] == [], resp.json()
+        assert self._state(db, item_id) == (1, False, a, [a])
+
+    def test_an_archive_record_the_insert_restores_keeps_the_stored_shelf(
+        self, db, tmp_path, monkeypatch
+    ):
+        from app.services import archive_match
+        from app.services.archive import merge_archive, read_archive
+        from tests.test_archive_fidelity import _library
+
+        a, _ = self._shelves(db)
+        item_id = self._trashed(db, owned=0, wishlisted=True, location_id=a)
+        real_classify = archive_match._classify
+
+        def blind(*args, **kwargs):
+            verdict = real_classify(*args, **kwargs)
+            if verdict.verdict == "restore":
+                return verdict._replace(verdict="create", twin=None, basis=None)
+            return verdict
+        monkeypatch.setattr(archive_match, "_classify", blind)
+
+        path = _library(
+            tmp_path, locations=[{"name": "Shelf B", "sort_order": 0}],
+            items=[{"id": 1, "title": "Stored Title", "media_type": "book", "isbn": ISBN,
+                    "owned": 1, "location": "Shelf B"}])
+        with read_archive(path) as reader:
+            report = merge_archive(db, reader)
+
+        assert report["restored"] == 1 and report["errors"] == [], report
+        assert self._state(db, item_id) == (1, False, a, [a])
 
 
 class TestScanUpcRestores:
@@ -720,6 +838,50 @@ class TestMusicRestoresAtTheEarliestGuard:
         assert resp.headers["location"] == f"/music/item/{item_id}?restored=1"
         assert _row(db, item_id, "deleted_at")["deleted_at"] is None
 
+    @pytest.mark.parametrize("by_barcode", [False, True], ids=["release-id", "barcode"])
+    @pytest.mark.parametrize("held", [
+        {"owned": 0, "wishlisted": True}, {"owned": 0}, {"owned": 1},
+    ], ids=["wished", "neither", "owned"])
+    def test_a_trashed_release_comes_back_owned(
+        self, held, by_barcode, admin_client, db, monkeypatch
+    ):
+        """On the chosen shelf, unless it was owned: that one does not move."""
+        from app.services import music_catalog, musicbrainz, provider_result
+
+        noted, chosen = _insert_location(db, "Noted"), _insert_location(db, "Chosen")
+        item_id = int(insert_item(
+            db, title="Kind of Blue", source="musicbrainz", media_type="cd",
+            location_id=noted, upc="0" + UPC if by_barcode else None, **held))
+        if not by_barcode:
+            music_catalog.save_release(db, item_id, {"musicbrainz_release_id": self.RELEASE})
+        trash_item(db, item_id)
+        db.commit()
+
+        async def _lookup(release_id, client):
+            assert by_barcode, "a held release needs no lookup"
+            return provider_result.found("musicbrainz", {
+                "musicbrainz_release_id": self.RELEASE, "title": "Reissue", "barcode": UPC})
+
+        async def _no_artwork(release_id, client):
+            return provider_result.found("coverartarchive", [])
+
+        monkeypatch.setattr(musicbrainz, "lookup_release", _lookup)
+        monkeypatch.setattr(musicbrainz, "cover_art", _no_artwork)
+
+        resp = admin_client.post(
+            "/api/music/add",
+            data={"release_id": self.RELEASE, "media_type": "cd", "location_id": chosen},
+            follow_redirects=False,
+        )
+
+        assert resp.headers["location"] == f"/music/item/{item_id}?restored=1"
+        shelf = noted if held["owned"] else chosen
+        row = _row(db, item_id, "deleted_at, owned, location_id")
+        assert (row["deleted_at"], row["owned"], row["location_id"]) == (None, 1, shelf)
+        assert not lists.is_member(db, lists.WISHLIST, item_id)
+        assert [r[0] for r in db.execute(
+            "SELECT location_id FROM item_copies WHERE item_id = ?", (item_id,))] == [shelf]
+
     def test_a_live_release_is_not_flagged_as_restored(
         self, admin_client, db, monkeypatch
     ):
@@ -818,7 +980,7 @@ class TestMusicBarcodeRestoreKeepsItsRelease:
 
 class TestPeriodicalConfirmRestoresATrashedIssue:
     """T9's acceptance. The periodical insert carries no isbn and no upc, so
-    the earliest guard's `restore_item` is the ONLY periodical restore
+    the confirm guard's `answer_holder` is the ONLY periodical restore
     (`claude-R5`). `TestNoRouteCallsThem` proves the call exists; this
     proves it restores the row the guard found (`claude-M3`, M13)."""
 

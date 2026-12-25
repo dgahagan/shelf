@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse
 
-from app.row_ids import RowId
+from app.row_ids import FormInt, RowId
 from app import i18n, nav
 from app.auth import require_role
 from app.config import MEDIA_TYPES
@@ -82,6 +82,7 @@ async def related_media_search(
         request,
         "fragments/related_media_search.html",
         {"item_id": item_id, "candidates": candidates, "query": q.strip(),
+         "media_types": MEDIA_TYPES,
          "back": nav.back_target(request.query_params.get("from"))},
     )
 
@@ -90,7 +91,7 @@ async def related_media_search(
 async def related_media_link(
     request: Request,
     item_id: RowId,
-    other_item_id: int = Form(...),
+    other_item_id: FormInt,
     link_type: str = Form("related"),
     _=Depends(require_role("editor")),
 ):

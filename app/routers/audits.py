@@ -23,8 +23,8 @@ with the fragment carrying an inline error, and a not-found answers 404 with an
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import Response
 
-from app.row_ids import RowId
-from app import i18n
+from app.row_ids import RowId, StoredInt
+from app import i18n, numbers
 from app.auth import require_role
 from app.database import get_db
 from app.features import feature_enabled, require_feature
@@ -38,10 +38,7 @@ router = APIRouter(prefix="/api/audits")
 
 def _parse_id(raw: str) -> int | None:
     """A positive integer form/query value, or None for anything else."""
-    raw = (raw or "").strip()
-    if raw.isascii() and raw.isdigit() and int(raw) > 0:
-        return int(raw)
-    return None
+    return numbers.whole(raw or "", 1)
 
 
 def _not_found(message: str) -> Response:
@@ -107,7 +104,7 @@ async def finish_audit(
         session = audits.get_session(db, audit_id)
         if session is None:
             db.rollback()
-            return _not_found("That audit was deleted")
+            return _not_found(i18n.gettext("That audit was deleted"))
         audits.finish_session(db, audit_id)
         db.commit()
         if feature_enabled("collector"):
@@ -144,14 +141,14 @@ async def resolve_elsewhere(
         session = audits.get_session(db, audit_id)
         if session is None:
             db.rollback()
-            return _not_found("That audit was deleted")
+            return _not_found(i18n.gettext("That audit was deleted"))
         eid, cid = _parse_id(entry_id), _parse_id(copy_id)
         entry = db.execute(
             "SELECT * FROM audit_entries WHERE id = ? AND session_id = ? AND result = 'elsewhere'",
             (eid, audit_id)).fetchone() if eid else None
         if entry is None:
             db.rollback()
-            return _not_found("That scan is no longer in this audit")
+            return _not_found(i18n.gettext("That scan is no longer in this audit"))
         # The entry stays as history once resolved, so a replay (a retry, a
         # stale tab, a second device) would move a second copy. A later
         # `relocated` entry for the same item and location is the resolution
@@ -162,18 +159,18 @@ async def resolve_elsewhere(
             (audit_id, entry["id"], entry["item_id"], entry["location_id"])).fetchone()
         if resolved is not None:
             db.rollback()
-            return _report_response(request, db, session, "That scan was already resolved")
+            return _report_response(request, db, session, i18n.gettext("That scan was already resolved"))
         copy = db.execute(
             "SELECT id, item_id, is_primary FROM copies_live WHERE id = ?",
             (cid,)).fetchone() if cid else None
         if copy is None:
             db.rollback()
-            return _not_found("That copy no longer exists")
+            return _not_found(i18n.gettext("That copy no longer exists"))
         error = None
         if copy["item_id"] != entry["item_id"]:
-            error = "That copy belongs to a different item"
+            error = i18n.gettext("That copy belongs to a different item")
         elif entry["location_id"] is None:
-            error = "That location was deleted"
+            error = i18n.gettext("That location was deleted")
         if error is None:
             try:
                 item_copies.relocate_copy(db, copy, entry["location_id"])
@@ -184,7 +181,7 @@ async def resolve_elsewhere(
                     result="relocated")
             except ItemValueError:
                 db.rollback()
-                error = "That location was deleted"
+                error = i18n.gettext("That location was deleted")
         if error is not None:
             db.rollback()
             return _report_response(request, db, session, error)
@@ -196,7 +193,7 @@ async def resolve_elsewhere(
 async def mark_missing(
     request: Request,
     audit_id: RowId,
-    copy_id: list[int] = Form(...),
+    copy_id: list[StoredInt] = Form(...),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("collector")),
 ):
@@ -206,7 +203,7 @@ async def mark_missing(
         session = audits.get_session(db, audit_id)
         if session is None:
             db.rollback()
-            return _not_found("That audit was deleted")
+            return _not_found(i18n.gettext("That audit was deleted"))
         report = audits.build_report(db, session)
         for cid in sorted(set(copy_id) & report.missing_copy_ids()):
             item_copies.mark_missing(db, cid)
@@ -233,12 +230,13 @@ async def save_notes(
         session = audits.get_session(db, audit_id)
         if session is None:
             db.rollback()
-            return _not_found("That audit was deleted")
+            return _not_found(i18n.gettext("That audit was deleted"))
         if len(notes) > NOTES_MAX:
             db.rollback()
             return _notes_response(
                 request, session, notes,
-                f"Notes are limited to {NOTES_MAX:,} characters; yours has {len(notes):,}.")
+                i18n.gettext("Notes are limited to %(max)s characters; yours has %(count)s.")
+                % {"max": f"{NOTES_MAX:,}", "count": f"{len(notes):,}"})
         audits.set_notes(db, audit_id, notes.strip())
         db.commit()
         session = audits.get_session(db, audit_id)
@@ -255,7 +253,7 @@ async def delete_audit(
         db.execute("BEGIN IMMEDIATE")
         if not audits.delete_session(db, audit_id):
             db.rollback()
-            return _not_found("That audit was already deleted")
+            return _not_found(i18n.gettext("That audit was already deleted"))
         db.commit()
     return Response(status_code=200, headers={"HX-Redirect": "/audits"})
 

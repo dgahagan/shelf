@@ -3,7 +3,7 @@
 {% block content %}
 {% set can_edit = user and user.role in ('admin', 'editor') %}
 <div class="mb-6">
-    {% if feature_on('series') %}<a href="{{ base_path }}/series" data-testid="upcoming-series-link" class="text-sm text-shelf-muted hover:text-shelf-text">&larr; {{ _('Series') }}</a>{% endif %}
+    {% if feature_on('series') %}<a href="{{ base_path }}/series" data-testid="upcoming-series-link" class="text-sm text-shelf-muted hover:text-shelf-text">&larr; {{ pgettext('page', 'Series') }}</a>{% endif %}
     <h1 class="text-2xl font-bold mt-1">{{ _('Upcoming releases') }}</h1>
     <p class="text-sm text-shelf-muted mt-1">{{ _('Announced volumes in the series you watch, checked once a day.') }}</p>
 </div>

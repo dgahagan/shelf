@@ -49,7 +49,7 @@ import sqlite3
 import httpx
 from fastapi import Request
 
-from app import i18n
+from app import i18n, numbers
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_setting
 from app.routers import items_common
@@ -284,7 +284,7 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
                 existing = items_common._find_upc_row(db, upc_key, media_type)
                 if existing is None:
                     raise
-        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
+        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
 
     # _log_scan opens its own connection, so it must run outside the write
     # transaction above or it blocks on the lock that block still holds.
@@ -340,8 +340,7 @@ def normalise_kind(kind: str | None) -> str:
 
 def parse_season_number(raw: str | None) -> int | None:
     """A season row's number, or None when absent or not a non-negative integer."""
-    raw = (raw or "").strip()
-    return int(raw) if raw.isascii() and raw.isdigit() else None
+    return numbers.whole(raw or "", 0)
 
 
 async def pick_film(request: Request, templates, *, tmdb_id: int, title: str, description: str,
@@ -374,7 +373,7 @@ async def pick_film(request: Request, templates, *, tmdb_id: int, title: str, de
     year_raw = (publish_year or "").strip()
     metadata = {
         "title": (title or "").strip(), "description": description or None,
-        "publish_year": int(year_raw) if year_raw.isdigit() else None,
+        "publish_year": numbers.whole(year_raw, 0),
         "cover_url": cover_url or None, "authors": None, "duration_mins": None,
     }
     kind = normalise_kind(kind)

@@ -30,10 +30,10 @@ make check-deleted         # lint: every tenant read goes through its scoped *_l
 make check-alpine          # lint: templates stay compatible with Alpine CSP build
 make check-sw-version      # lint: SW_VERSION matches the precache digest (generated, never hand-edited)
 make i18n                  # extract marked strings into every .po and compile the .mo (commit both here; a GitHub PR carries the .po only)
-make check-i18n            # lint: every marked string is in each .po, no bare %, .mo current (stale .mo advisory on a PR build)
-make badges                # restamp README's test-count badges (generated — run after adding/deleting tests)
-make check-badges          # lint: README test-count badges match what pytest collects
-make check-tests           # lint: test conventions — app.main import isolation, CSP-safe waits, page guards, no networkidle wait after a click
+make check-i18n            # lint: every marked string is in each .po, no bare %, .mo current (stale .mo advisory on a PR build); no unmarked text or raw media type in a template or toast
+make badges                # restamp README's test-count badges (generated — run after adding/deleting tests); refuses a fall of over 5%, SHRINK=1 accepts one
+make check-badges          # lint: README test-count badges match what pytest collects, and neither suite lost over 5%
+make check-tests           # lint: test conventions — app.main import isolation, CSP-safe waits, page guards, no networkidle wait after a click, no assertion that is always true
 make check-ruff            # lint: ruff (E9 + F — unused imports/variables, redefinitions, syntax errors)
 make checks-fast           # instant offline lints (secrets, csrf, alpine, sw-version, tests, ruff, badges, workflows) — the inner-loop target
 make checks                # everything, incl. network check-lock + check-lock-selftest + pip-audit + licenses + check-base-image + check-actions — before a release
@@ -43,7 +43,7 @@ make check-lock            # lint: the committed locks, hashes included, are wha
 make check-lock-selftest   # lint: proves check-lock fails on an invented hash (needs the package index)
 make pin-base              # refresh the Dockerfile's python base-image digest pin to the tag's current one (needs Docker Hub)
 make check-base-image      # lint: the Dockerfile's base-image digest is the tag's current one; red -> make pin-base (needs Docker Hub)
-make check-workflows       # lint: every workflow action pinned by SHA + `# vX.Y.Z`; Python/Node set once per workflow, Python = Dockerfile's
+make check-workflows       # lint: every workflow action pinned by SHA + `# vX.Y.Z`; Python/Node set once per workflow, Python = Dockerfile's; a time limit on every job
 make check-actions         # lint: every pinned SHA is what its version tag points at (needs GitHub); red is a stop
 make dev / dev-down / dev-logs   # docker compose up/down/logs
 uvicorn app.main:app --reload    # run without Docker
@@ -135,10 +135,13 @@ Paths live in `app/config.py` (`DATA_DIR`, `DATABASE_PATH`, `COVERS_DIR`). `from
 
 - `tests/conftest.py`: an autouse fixture isolates every test into a tmp data dir; use the `client` / `admin_client` / `editor_client` / `viewer_client` fixtures (CSRF pre-seeded, rate limiting off) and `db` for direct queries. Helpers `_insert_item`, `_insert_borrower`, `_insert_location` seed data.
 - E2E tests (`tests/e2e/`, marked `e2e`) use raw Playwright and launch their own uvicorn server per session.
-- `make verify` enforces a minimum unit-test count (`MIN_TESTS` in the Makefile) — deleting tests will fail it.
-- **E2E makes no live third-party calls.** The UPC Item DB stub
-  (`tests/e2e/conftest.py::upc_stub`, served to every E2E server through
-  `_boot_server`'s fixed env block) is the mechanism; `live` is the marker for a
+- The README badges are the floor for both suites: `make badges` and `make check-badges` refuse a suite that lost more than 5% of its tests, on a pull request too. If they were removed on purpose, `make badges SHRINK=1` accepts the fall once.
+- **E2E makes no live third-party calls.** `_boot_server`'s fixed env block
+  (`tests/e2e/conftest.py`) makes the `upc_stub` server every E2E server's HTTP
+  proxy, which refuses any outside host; an undeclared one fails its test at
+  teardown. The stub also answers for the known providers.
+  `@pytest.mark.refuses(*hosts)` declares a call a test means to have refused
+  (`docs/development.md` says how to read a failure). `live` is the marker for a
   test that does call out, and such tests live in `tests/contract/`, off every
   gate target and run only by `make test-contract`.
 

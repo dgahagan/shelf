@@ -2,7 +2,9 @@
    scan asks for when GameUPC is not sure which game a barcode names. A scan's
    choice carries the barcode, location and mode in hidden fields so the add
    still stores them; a title-search result syncs location, tags and status
-   from the Scan page like the other search fragments. #}
+   from the Scan page like the other search fragments, and sends the mode the
+   page is in when Add is pressed. It has the hx-include and no `mode` field, a
+   scan's choice the reverse. #}
 {% if results %}
 <div class="space-y-2{{ ' scan-result' if from_scan }}" data-board-game-results
      {% if from_scan %}data-scan-status="board_game_choice"{% endif %}>
@@ -25,18 +27,18 @@
             <p class="text-xs text-shelf-muted truncate">
                 {% if game.publish_year %}{{ game.publish_year }}{% endif %}
                 {% if game.min_players %} &middot; {% if game.max_players and game.max_players != game.min_players %}{{ game.min_players }}&ndash;{{ game.max_players }}{% else %}{{ game.min_players }}{% endif %} {{ _('players') }}{% endif %}
-                {% if game.play_time_mins %} &middot; {{ game.play_time_mins }} min{% endif %}
+                {% if game.play_time_mins %} &middot; {{ _('%(n)s min', n=game.play_time_mins) }}{% endif %}
                 {% if game.kind == 'boardgameexpansion' %} &middot; {{ _('Expansion') }}{% endif %}
             </p>
-            {% if game.publisher %}<p class="text-xs text-shelf-muted/70 truncate">{{ game.publisher }}</p>{% endif %}
+            {% if game.publisher %}<p class="text-xs text-shelf-muted truncate">{{ game.publisher }}</p>{% endif %}
         </div>
         <form hx-post="{{ base_path }}/api/board-games/add" hx-target="{{ 'closest [data-board-game-results]' if from_scan else '#scan-results' }}"
               hx-swap="{{ 'outerHTML' if from_scan else 'afterbegin' }}"
-              {% if not from_scan %}data-after-request="clear-title-search"{% endif %}>
+              {% if not from_scan %}hx-include="#scan-mode" data-after-request="clear-title-search"{% endif %}>
             <input type="hidden" name="bgg_id" value="{{ game.bgg_id }}">
             <input type="hidden" name="upc" value="{{ upc }}">
-            <input type="hidden" name="mode" value="{{ mode }}">
             {% if from_scan %}
+            <input type="hidden" name="mode" value="{{ mode }}">
             <input type="hidden" name="location_id" value="{{ location_id }}">
             {% else %}
             <input type="hidden" name="location_id" class="game-loc-sync" value="">
@@ -64,7 +66,7 @@
     {%- if from_scan and fill_session_id %}
     {% include "fragments/fill_decide_later.html" %}
     {%- endif %}
-    <p class="text-xs text-shelf-muted/70">{{ _('Powered by') }} <a href="https://boardgamegeek.com" target="_blank" rel="noopener noreferrer" class="underline">BGG</a></p>
+    <p class="text-xs text-shelf-muted">{{ _('Powered by') }} <a href="https://boardgamegeek.com" target="_blank" rel="noopener noreferrer" class="underline">BGG</a></p>
 </div>
 {% elif search_status %}
 {% include "fragments/search_status_notice.html" %}

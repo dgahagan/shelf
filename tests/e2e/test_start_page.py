@@ -6,6 +6,7 @@ offline. The admin of `live_server` is shared by every E2E test, so each test
 that saves a choice deletes its `start_page` row in a `finally`, as
 `test_language.py` does for the language.
 """
+import re
 import sqlite3
 import time
 
@@ -201,10 +202,10 @@ def test_the_installed_app_opens_offline_on_store(live_server, setup_admin, brow
             page.context.set_offline(True)
             page.goto(f"{base}/start")
             page.wait_for_url(f"{base}/store")
-            expect(page.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+            expect(page.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
             page.reload()
             assert page.url == f"{base}/store"
-            expect(page.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+            expect(page.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
     finally:
         forget_choice(live_server["data_dir"])
 

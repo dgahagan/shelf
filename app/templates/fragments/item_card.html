@@ -4,11 +4,11 @@
          data-cover-shape="{{ cover_shape(item.media_type) }}"
          :class="selectedIds.includes({{ item.id }}) ? 'ring-2 ring-shelf-accent' : ''">
         {% if item.wishlisted %}
-        <div class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
+        <div class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
         {% elif item.lent_to and feature_on('lending') %}
         <div x-data="{ show: false }" @click.stop.prevent="show = !show" @mouseleave="show = false"
              data-testid="loan-badge"
-             class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.lent_overdue %}bg-shelf-error/90{% else %}bg-orange-500/90{% endif %} text-white shadow-sm cursor-pointer max-w-[140px] truncate"
+             class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.lent_overdue %}bg-shelf-error/90{% else %}bg-orange-700{% endif %} text-white shadow-sm cursor-pointer max-w-[140px] truncate"
              title="{{ _('Loaned to %(name)s', name=item.lent_to) }}">
             <span x-show="!show">{% if item.lent_overdue %}{{ _('Overdue') }}{% else %}{{ _('Loaned') }}{% endif %}</span><span x-show="show" style="display:none">{{ _('To: %(name)s', name=item.lent_to) }}</span>
         </div>
@@ -22,7 +22,7 @@
              title="{{ _(status_labels(item.media_type).label(item.reading_status)) }}"></div>
         {% endif %}
         {% if item.created_at and item.created_at >= seven_days_ago %}
-        <div class="absolute top-2 {% if item.wishlisted or (item.lent_to and feature_on('lending')) or item.reading_status %}right-2 top-8{% else %}right-2{% endif %} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/80 text-white shadow-sm">{{ _('New') }}</div>
+        <div class="absolute top-2 {% if item.wishlisted or (item.lent_to and feature_on('lending')) or item.reading_status %}right-2 top-8{% else %}right-2{% endif %} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/90 text-white shadow-sm">{{ _('New') }}</div>
         {% endif %}
         {% if item.visibility == 'private' %}
         {#- top-10 left-2: below the select checkbox (top-2, 20px) and the RomM chip, clear of the right-hand badge chain. -#}

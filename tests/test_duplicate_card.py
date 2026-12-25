@@ -1,10 +1,10 @@
 """Every duplicate scan card carries `owned` and `on_wishlist`, and logs as it always did.
 
 One request per family that renders the card, against an owned item and against
-a wishlisted one. Where a route has modes the wishlisted case scans with
-`mode="wishlist"`, because Add mode promotes a wishlisted item before the card
-is built (the card then reads `promoted` and the row is owned). The catalogue
-adds have no modes, so a wishlisted seed reaches them unpromoted.
+a wishlisted one. The wishlisted case sends `mode="wishlist"`, because Add mode
+promotes a wishlisted item before the card is built (the card then reads
+`promoted` and the row is owned). The catalogue adds send a mode only in
+Wishlist mode, so their Add cases also cover a request with none.
 """
 
 from unittest.mock import AsyncMock
@@ -81,24 +81,28 @@ def _post_periodical(client, mode):
     return client.post("/api/scan", data={"isbn": PERIODICAL_RAW, "media_type": "magazine", "mode": mode})
 
 
+def _with_mode(data, mode):
+    return {**data, "mode": mode} if mode == "wishlist" else data
+
+
 def _post_game(client, mode, monkeypatch):
     monkeypatch.setattr(items_catalog, "get_setting", lambda db, key: "configured")
     monkeypatch.setattr(items_catalog.igdb, "lookup_game", AsyncMock(return_value={
         "title": "Test Game", "description": None, "publisher": None,
         "publish_year": None, "series_name": None, "cover_url": None}))
-    return client.post("/api/games/add", data={"igdb_id": "123", "platform": ""})
+    return client.post("/api/games/add", data=_with_mode({"igdb_id": "123", "platform": ""}, mode))
 
 
 def _post_book(client, mode, monkeypatch):
-    return client.post("/api/books/add", data={"isbn": ISBN, "media_type": "book"})
+    return client.post("/api/books/add", data=_with_mode({"isbn": ISBN, "media_type": "book"}, mode))
 
 
 def _post_dvd(client, mode, monkeypatch):
-    return client.post("/api/dvds/add", data={"title": "Test Film", "publish_year": "2024"})
+    return client.post("/api/dvds/add", data=_with_mode({"title": "Test Film", "publish_year": "2024"}, mode))
 
 
 # family -> (seed, poster, expected scan_log row for an owned item, poster takes monkeypatch
-# - true for the catalogue adds, which have no modes)
+# - true for the catalogue adds)
 FAMILIES = {
     "isbn-scan": (_seed_isbn, _post_isbn, (ISBN, "book", "duplicate", "add"), False),
     "upc-scan": (_seed_upc, _post_upc, (upc_svc.normalize_upc(UPC_RAW), "dvd", "duplicate", "add"), False),
@@ -109,6 +113,9 @@ FAMILIES = {
     "books-add": (_seed_isbn, _post_book, (ISBN, "book", "duplicate", "add"), True),
     "dvds-add": (_seed_dvd, _post_dvd, ("", "dvd", "duplicate", "add"), True),
 }
+# The families that can meet a wishlisted item without buying it, and the catalogue adds.
+WITH_MODES = list(FAMILIES)
+CATALOGUE = [name for name, family in FAMILIES.items() if family[3]]
 
 
 def _drive(client, post, mode, uses_mp, monkeypatch):
@@ -129,7 +136,7 @@ def test_an_owned_duplicate_is_owned(family, editor_client, db, monkeypatch):
     assert _last_log(db) == expected_log
 
 
-@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("family", WITH_MODES)
 def test_a_wishlisted_duplicate_is_not_owned(family, editor_client, db, monkeypatch):
     seed, post, expected_log, uses_mp = FAMILIES[family]
     seed(db, owned=0, wishlisted=True)
@@ -140,8 +147,21 @@ def test_a_wishlisted_duplicate_is_not_owned(family, editor_client, db, monkeypa
     assert resp.context["status"] == "duplicate"
     assert resp.context["owned"] is False
     assert resp.context["on_wishlist"] is True
-    # The catalogue adds log the default "add" whatever the card says (G77).
-    assert _last_log(db) == (*expected_log[:3], "add" if uses_mp else "wishlist")
+    assert _last_log(db) == (*expected_log[:3], "wishlist")
+
+
+@pytest.mark.parametrize("family", CATALOGUE)
+def test_a_catalogue_add_over_a_wish_reads_as_promoted(family, editor_client, db, monkeypatch):
+    seed, post, expected_log, uses_mp = FAMILIES[family]
+    seed(db, owned=0, wishlisted=True)
+    db.commit()
+
+    resp = _drive(editor_client, post, "add", uses_mp, monkeypatch)
+
+    assert resp.context["status"] == "promoted"
+    assert resp.context["owned"] is True
+    assert resp.context["on_wishlist"] is False
+    assert _last_log(db) == (*expected_log[:2], "promoted", "add")
 
 
 def test_a_promoted_duplicate_reads_as_owned(editor_client, db):

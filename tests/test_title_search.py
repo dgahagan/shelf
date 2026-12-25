@@ -8,7 +8,7 @@ import respx
 
 from app.config import MEDIA_TYPES
 
-from app.services import provider_result
+from app.services import openlibrary, provider_result
 from app.services.openlibrary import search_books
 from app.services.tmdb import search_movies, lookup_by_title
 
@@ -189,6 +189,107 @@ class TestOpenLibrarySearchByTitleAuthorKeepsListContract:
             from app.services.openlibrary import search_by_title_author
             results = await search_by_title_author("Dune", "Frank Herbert", client)
         assert results == []
+
+
+class TestOpenLibrarySearchNames:
+    """Every name an answer has, and which record its ISBN came from."""
+
+    WORK_ISBN, EDITION_ISBN = "9780441172719", "9780441013593"
+
+    async def _search(self, *docs):
+        with respx.mock:
+            route = respx.get("https://openlibrary.org/search.json").mock(
+                return_value=httpx.Response(200, json={"docs": list(docs)}))
+            async with httpx.AsyncClient() as client:
+                results = await openlibrary.search_by_title_author("Dune", None, client)
+        return results, route.calls[0].request.url.params["fields"].split(",")
+
+    def _doc(self, **more):
+        return {"title": "Dune", "isbn": [self.WORK_ISBN], **more}
+
+    async def test_the_request_asks_for_the_names(self):
+        _, fields = await self._search()
+        assert {"title", "subtitle", "editions", "editions.isbn", "editions.title",
+                "editions.subtitle"} <= set(fields)
+
+    async def test_names_of_the_work_and_the_edition(self):
+        (found,), _ = await self._search(self._doc(
+            subtitle="A Novel",
+            editions={"docs": [{"title": "Der Wüstenplanet", "subtitle": "Roman",
+                                "isbn": [self.EDITION_ISBN]}, {"title": "Second"}]}))
+        edition = ["Der Wüstenplanet", "Der Wüstenplanet: Roman"]
+        assert found["titles"] == ["Dune", "Dune: A Novel", *edition]
+        assert found["isbn_titles"] == edition
+        assert found["isbn"] == self.EDITION_ISBN
+        assert found["title"] == "Dune"
+
+    @pytest.mark.parametrize("edition,isbn,titles", [
+        ({"title": "Der Wüstenplanet"}, WORK_ISBN, ["Dune", "Der Wüstenplanet"]),
+        ({"isbn": [EDITION_ISBN]}, EDITION_ISBN, ["Dune"]),
+    ], ids=["no-isbn", "no-title"])
+    async def test_an_incomplete_edition_leaves_the_isbn_to_the_works_name(
+            self, edition, isbn, titles):
+        (found,), _ = await self._search(self._doc(editions={"docs": [edition]}))
+        assert (found["isbn"], found["titles"], found["isbn_titles"]) == (
+            isbn, titles, ["Dune"])
+
+    @pytest.mark.parametrize("more", [
+        {}, {"editions": None}, {"editions": 5}, {"editions": [1]}, {"editions": {}},
+        {"editions": {"docs": 5}}, {"editions": {"docs": []}}, {"editions": {"docs": [5]}},
+        {"editions": {"docs": {"a": 1}}},
+        {"editions": {"docs": [{"title": 5, "subtitle": ["x"], "isbn": 7}]}},
+        {"editions": {"docs": [{"title": ["x"], "isbn": [None, 5]}]}},
+        {"subtitle": 5}, {"subtitle": ["x"]}, {"subtitle": {"x": 1}}, {"subtitle": " "},
+    ])
+    async def test_no_edition_or_an_odd_one_keeps_the_works_answer(self, more):
+        (found,), _ = await self._search(self._doc(**more))
+        assert (found["isbn"], found["titles"], found["isbn_titles"]) == (
+            self.WORK_ISBN, ["Dune"], ["Dune"])
+
+    @pytest.mark.parametrize("title", [5, ["x"], {"x": 1}])
+    async def test_an_odd_title_does_not_lose_the_good_answer_beside_it(self, title):
+        (good,), _ = await self._search({"title": title}, self._doc())
+        assert openlibrary.answer_for("Dune", good) is good
+
+
+class TestAnswerFor:
+    ANSWER = {"title": "Dune", "isbn": "9780441172719", "publisher": "Ace"}
+
+    def test_a_result_without_the_lists_is_judged_by_its_title(self):
+        assert openlibrary.answer_for("dune", self.ANSWER) is self.ANSWER
+        assert openlibrary.answer_for("Dune Messiah", self.ANSWER) is None
+
+    def test_an_empty_list_agrees_with_nothing(self):
+        assert openlibrary.answer_for("Dune", {**self.ANSWER, "titles": []}) is None
+        kept = openlibrary.answer_for("Dune", {**self.ANSWER, "isbn_titles": []})
+        assert kept == {**self.ANSWER, "isbn_titles": [], "isbn": None}
+
+    def test_the_right_work_in_another_edition_loses_its_isbn_only(self):
+        result = {**self.ANSWER, "titles": ["Dune", "Dune, Vol. 2"],
+                  "isbn_titles": ["Dune, Vol. 2"]}
+        before = dict(result)
+        assert openlibrary.answer_for("Dune", result) == {**result, "isbn": None}
+        assert result == before
+
+
+class TestAnswersFor:
+    DUNE, NEXT = {"title": "Dune", "isbn": "9780441172719"}, {"title": "Dune", "isbn": None}
+    OTHER = {"title": "Dune Messiah", "isbn": "9780441172696"}
+
+    @pytest.mark.parametrize("has_author,results,used", [
+        (True, [OTHER, DUNE, OTHER, NEXT], [DUNE, NEXT]),
+        (False, [OTHER, DUNE], []),
+        (False, [DUNE, NEXT, OTHER, DUNE], [DUNE, NEXT]),
+        (False, [], []),
+    ])
+    def test_without_an_author_a_refused_title_ends_the_list(self, has_author, results, used):
+        assert openlibrary.answers_for("Dune", results, has_author=has_author) == used
+
+    @pytest.mark.parametrize("has_author", [True, False])
+    def test_a_refused_isbn_drops_its_answer_and_no_more(self, has_author):
+        ten = {**self.DUNE, "isbn": "0441172717"}
+        assert openlibrary.answers_for("Dune", [self.DUNE, ten, self.NEXT], has_author=has_author,
+                                       refused_isbn13="9780441172719") == [self.NEXT]
 
 
 class TestTmdbSearchMovies:

@@ -1,26 +1,31 @@
 import json
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
-from app import i18n
+from app import config, i18n, numbers
 from app.auth import require_server_admin
-from app.config import DATABASE_PATH, DATA_DIR
 from app.crypto import SENSITIVE_KEYS, encrypt_value, get_encryption_key
 from app.currency import CURRENCIES, invalidate_cache as invalidate_currency_cache
 from app import features
-from app.database import NewerDatabaseError, get_db, get_setting, refuse_newer_schema, set_setting
+from app.i18n import N_
+from app.database import get_db, get_setting, set_setting
 from app.file_response import SelfRemovingFileResponse
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
-from app.services import audiobookshelf, audnexus, backup_tmp, stored_credential, vision
+from app.routers import checkouts
+from app.services import audiobookshelf, audnexus, backup_tmp, db_restore, stored_credential, tiling, vision
 from app.services.national import SEARCH_LANGS
 
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_server_admin())])
 
 MAX_RESTORE_SIZE = 500 * 1024 * 1024  # 500 MB
+#: The texts `crypto.decrypt_backup` raises, listed so the catalogs hold them.
+BACKUP_REFUSALS = (
+    N_("Not an encrypted Shelf backup"),
+    N_("Wrong passphrase or corrupted backup file"),
+)
 
 _INTEGRATION_KEYS = (
     "abs_url",
@@ -87,6 +92,27 @@ def _openai_save_would_move(db, new_url: str, typed: bool, cleared: bool) -> boo
     )
 
 
+def _abs_refused(request: Request, refusal: str, plain_url: str):
+    """The answer to a refused save of the Audiobookshelf card, as
+    `_vision_refused` below. Only that card sends htmx here; the other forms on
+    this route are plain and get the redirect."""
+    if request.headers.get("HX-Request") != "true":
+        return RedirectResponse(url=plain_url, status_code=303)
+    return request.app.state.templates.TemplateResponse(
+        request, "fragments/settings/abs_refusal.html", {"abs_refusal": refusal})
+
+
+def _abs_saved_event() -> str:
+    """Tells the card on screen whether an address and a token are available, as
+    Sync Now needs both. The page load that follows a save may be stopped, and
+    then the card stays (G287). Yes or no only, never the values. Read as the
+    page reads them: a token that does not decrypt is not available. That read
+    may log, so call this after the write block has closed (G3)."""
+    with get_db() as db:
+        url, token = (bool(get_setting(db, key)) for key in ("abs_url", "abs_token"))
+    return json.dumps({"shelf-abs-saved": {"target": "body", "url": url, "token": token}})
+
+
 @router.post("")
 async def update_settings(request: Request):
     """Save integration settings.
@@ -99,11 +125,19 @@ async def update_settings(request: Request):
     # Validated before the transaction opens: a bad browser URL must leave the
     # whole submission untouched, not write the other fields and reject one.
     if "abs_public_url" in form:
-        public_url = (form.get("abs_public_url") or "").strip().rstrip("/")
-        if public_url and audiobookshelf.validate_url(public_url):
-            return RedirectResponse(
-                url="/settings?abs_public_url_error=invalid", status_code=303
-            )
+        # Blank is decided before the slashes go: "///" is a bad address.
+        public_url = (form.get("abs_public_url") or "").strip()
+        if public_url and audiobookshelf.validate_url(public_url.rstrip("/")):
+            return _abs_refused(request, "public_invalid", "/settings?abs_public_url_error=invalid")
+    if "abs_url" in form:
+        abs_url = (form.get("abs_url") or "").strip()
+        # The card shows `ABS_URL` when it is set and posts it back: that
+        # address is the server owner's, so it is not judged here.
+        from_env = config.is_env_override("abs_url") and abs_url.rstrip("/") == (
+            config.get_setting_value("abs_url").strip().rstrip("/"))
+        if abs_url and not from_env and audiobookshelf.validate_url(abs_url.rstrip("/")):
+            return _abs_refused(
+                request, "invalid", "/settings?tab=integrations&abs_url_error=invalid#abs_url")
     keep_abs_url = False
     with get_db() as db:
         if "abs_url" in form:
@@ -117,9 +151,9 @@ async def update_settings(request: Request):
                 keep_abs_url = stored_credential.may_use_stored(
                     form.get("abs_url"), get_setting(db, "abs_url"))
                 if not keep_abs_url:
-                    return RedirectResponse(
-                        url="/settings?abs_url_error=token_needed", status_code=303
-                    )
+                    # The answer reads the database, so the lock goes first.
+                    db.rollback()
+                    return _abs_refused(request, "token_needed", "/settings?abs_url_error=token_needed")
         for key in _INTEGRATION_KEYS:
             if key not in form or (key == "abs_url" and keep_abs_url):
                 continue
@@ -131,6 +165,12 @@ async def update_settings(request: Request):
         from app.services.librarything import reset_cache
         reset_cache()
     invalidate_nav_cache()  # hardcover_token gates the Discover tab
+    if request.headers.get("HX-Request") == "true":
+        # A new page, so the token field is empty again.
+        headers = {"HX-Redirect": "/settings"}
+        if "abs_url" in form or "abs_token" in form:
+            headers["HX-Trigger"] = _abs_saved_event()
+        return Response(headers=headers)
     return RedirectResponse(url="/settings", status_code=303)
 
 
@@ -158,8 +198,22 @@ async def test_google_books(request: Request):
     return await googlebooks.test_connection(api_key)
 
 
+def _vision_refused(request: Request, refusal: str, plain_url: str):
+    """The answer to a refused vision save. htmx gets the message alone, with a
+    200 because it swaps no 4xx, and the card on screen keeps its edits. No form
+    value goes in: one may be a key. The plain form gets its redirect."""
+    if request.headers.get("HX-Request") != "true":
+        return RedirectResponse(url=plain_url, status_code=303)
+    return request.app.state.templates.TemplateResponse(
+        request, "fragments/settings/vision_refusal.html",
+        {"vision_refusal": refusal, "min_image_size": config.MIN_INGEST_LONG_EDGE,
+         "max_image_size": config.MAX_INGEST_LONG_EDGE},
+    )
+
+
 @router.post("/vision")
 async def update_vision_settings(
+    request: Request,
     vision_provider: str = Form(""),
     anthropic_api_key: str = Form(""),
     anthropic_vision_model: str = Form(""),
@@ -180,12 +234,18 @@ async def update_vision_settings(
     """
     if vision_provider not in ("", "anthropic", "openai", "ollama"):
         return {"ok": False, "message": i18n.gettext("Unknown vision provider")}
-    ollama_long_edge = ollama_ingest_long_edge.strip()
-    if ollama_long_edge and not ollama_long_edge.isdigit():
-        return {"ok": False, "message": i18n.gettext("Ollama image size must be a whole number of pixels")}
-    openai_long_edge = openai_ingest_long_edge.strip()
-    if openai_long_edge and not openai_long_edge.isdigit():
-        return {"ok": False, "message": i18n.gettext("OpenAI image size must be a whole number of pixels")}
+    # Both sizes are checked before anything is written. The address names the
+    # tab and the provider field, so the page opens at the message above it.
+    ollama_long_edge = tiling.submitted_long_edge(ollama_ingest_long_edge)
+    if ollama_long_edge is None:
+        return _vision_refused(
+            request, "ollama", "/settings?tab=integrations&vision_size_error=ollama#vision_provider"
+        )
+    openai_long_edge = tiling.submitted_long_edge(openai_ingest_long_edge)
+    if openai_long_edge is None:
+        return _vision_refused(
+            request, "openai", "/settings?tab=integrations&vision_size_error=openai#vision_provider"
+        )
     # Each API key clears independently via its own checkbox.
     clears = {"anthropic_api_key": clear_anthropic_api_key == "on",
               "openai_api_key": clear_openai_api_key == "on"}
@@ -198,9 +258,9 @@ async def update_vision_settings(
         if _openai_save_would_move(
             db, openai_url, typed=bool(openai_key), cleared=clears["openai_api_key"]
         ):
-            return RedirectResponse(
-                url="/settings?openai_url_error=key_needed", status_code=303
-            )
+            # The answer reads the database, so the lock goes first.
+            db.rollback()
+            return _vision_refused(request, "key_needed", "/settings?openai_url_error=key_needed")
         for key, value in [
             ("vision_provider", vision_provider),
             ("anthropic_api_key", anthropic_api_key.strip()),
@@ -215,11 +275,33 @@ async def update_vision_settings(
         ]:
             _upsert_setting(db, key, value, cleared=clears.get(key, False))
     invalidate_nav_cache()  # the vision provider and its key gate the Intake tab
+    if request.headers.get("HX-Request") == "true":
+        # A new page, so the key boxes are empty again.
+        return Response(headers={"HX-Redirect": "/settings"})
     return RedirectResponse(url="/settings", status_code=303)
+
+
+def _card_answer(request: Request, refusal: str | None = None):
+    """The answer of a card whose refusal is one sentence: Lending, Trash, Buy
+    links, Price alerts and Release radar. Call it after the write block has
+    closed. htmx gets a refusal as a fragment with a 200, because it swaps no
+    4xx, and the card keeps its edits; a save loads Settings again. The plain
+    form gets JSON or a redirect. `refusal` never holds a typed value: the
+    notification address is a secret."""
+    htmx = request.headers.get("HX-Request") == "true"
+    if refusal is None:
+        if htmx:
+            return Response(headers={"HX-Redirect": "/settings"})
+        return RedirectResponse(url="/settings", status_code=303)
+    if htmx:
+        return request.app.state.templates.TemplateResponse(
+            request, "fragments/settings/form_refusal.html", {"refusal": refusal})
+    return {"ok": False, "message": refusal}
 
 
 @router.post("/lending")
 async def update_lending_settings(
+    request: Request,
     lending_overdue_days: str = Form("28"),
     notify_url: str = Form(""),
     notify_format: str = Form("ntfy"),
@@ -233,30 +315,30 @@ async def update_lending_settings(
     """
     from app.services.notify import FORMATS, validate_url
 
-    days = lending_overdue_days.strip() or "28"
-    if not days.isdigit():
-        return {"ok": False, "message": i18n.gettext("Overdue days must be a whole number")}
+    days = numbers.whole(lending_overdue_days.strip() or "28", 0, checkouts.MAX_OVERDUE_DAYS)
+    if days is None:
+        return _card_answer(request, i18n.gettext("Overdue days must be a whole number from 0 to 36,500"))
     fmt = (notify_format or "").strip()
     if fmt not in FORMATS:
-        return {"ok": False, "message": i18n.gettext("Unknown notification format")}
+        return _card_answer(request, i18n.gettext("Unknown notification format"))
     # A blank URL keeps the saved one; a typed one must be http(s) with a
     # host (D18). Refused before anything is written.
     url = notify_url.strip()
     if url and clear_notify_url != "on" and (url_err := validate_url(url)):
-        return {"ok": False, "message": url_err}
+        return _card_answer(request, url_err)
 
     with get_db() as db:
         for key, value in [
-            ("lending_overdue_days", days),
+            ("lending_overdue_days", str(days)),
             ("notify_url", url),
             ("notify_format", fmt),
         ]:
             _upsert_setting(db, key, value, cleared=clear_notify_url == "on" and key == "notify_url")
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/trash")
-async def update_trash_settings(trash_retention_days: str = Form("180")):
+async def update_trash_settings(request: Request, trash_retention_days: str = Form("180")):
     """Save the Trash retention window.
 
     Separate from POST /api/settings on purpose, same as /lending: a partial
@@ -272,17 +354,18 @@ async def update_trash_settings(trash_retention_days: str = Form("180")):
     except ValueError:
         days = -1
     if not 0 <= days <= trash.MAX_TRASH_RETENTION_DAYS:
-        return {"ok": False, "message": i18n.gettext("Retention days must be a whole number")}
+        return _card_answer(request, i18n.gettext("Retention days must be a whole number"))
 
     with get_db() as db:
         _upsert_setting(db, "trash_retention_days", str(days))
         trash.settle_marker(db)
     trash.invalidate()
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/price-alerts")
 async def update_price_alert_settings(
+    request: Request,
     price_alert_threshold_pct: str = Form("15"),
     price_alert_nightly_cap: str = Form("100"),
 ):
@@ -304,18 +387,19 @@ async def update_price_alert_settings(
     threshold = _whole(price_alert_threshold_pct)
     cap = _whole(price_alert_nightly_cap)
     if not 1 <= threshold <= price_alerts.MAX_THRESHOLD_PCT:
-        return {"ok": False, "message": i18n.gettext("Drop threshold must be a whole number from 1 to %(max)s") % {"max": price_alerts.MAX_THRESHOLD_PCT}}
+        return _card_answer(request, i18n.gettext("Drop threshold must be a whole number from 1 to %(max)s") % {"max": price_alerts.MAX_THRESHOLD_PCT})
     if not 1 <= cap <= price_alerts.MAX_NIGHTLY_CAP:
-        return {"ok": False, "message": i18n.gettext("Books per night must be a whole number from 1 to %(max)s") % {"max": price_alerts.MAX_NIGHTLY_CAP}}
+        return _card_answer(request, i18n.gettext("Books per night must be a whole number from 1 to %(max)s") % {"max": price_alerts.MAX_NIGHTLY_CAP})
 
     with get_db() as db:
         _upsert_setting(db, "price_alert_threshold_pct", str(threshold))
         _upsert_setting(db, "price_alert_nightly_cap", str(cap))
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/buy-links")
 async def update_buy_links_settings(
+    request: Request,
     buy_links_bookshop_id: str = Form(""),
     buy_links_bookshop_host: str = Form(""),
     buy_links_amazon_tag: str = Form(""),
@@ -337,13 +421,13 @@ async def update_buy_links_settings(
     bookshop_host = buy_links_bookshop_host.strip() or buy_links.DEFAULT_BOOKSHOP_HOST
     amazon_host = buy_links_amazon_host.strip() or buy_links.DEFAULT_AMAZON_HOST
     if bookshop_id and not buy_links.BOOKSHOP_ID_RE.fullmatch(bookshop_id):
-        return {"ok": False, "message": i18n.gettext("Bookshop.org affiliate id is digits only, up to 12")}
+        return _card_answer(request, i18n.gettext("Bookshop.org affiliate id is digits only, up to 12"))
     if amazon_tag and not buy_links.AMAZON_TAG_RE.fullmatch(amazon_tag):
-        return {"ok": False, "message": i18n.gettext("Amazon tag may use letters, digits and hyphens, up to 40 characters")}
+        return _card_answer(request, i18n.gettext("Amazon tag may use letters, digits and hyphens, up to 40 characters"))
     if bookshop_host not in buy_links.BOOKSHOP_HOSTS:
-        return {"ok": False, "message": i18n.gettext("Unknown Bookshop.org site")}
+        return _card_answer(request, i18n.gettext("Unknown Bookshop.org site"))
     if amazon_host not in buy_links.AMAZON_HOSTS:
-        return {"ok": False, "message": i18n.gettext("Unknown Amazon marketplace")}
+        return _card_answer(request, i18n.gettext("Unknown Amazon marketplace"))
 
     with get_db() as db:
         _upsert_setting(db, "buy_links_bookshop_id", bookshop_id)
@@ -352,11 +436,11 @@ async def update_buy_links_settings(
         _upsert_setting(db, "buy_links_amazon_host", amazon_host)
         _upsert_setting(db, "buy_links_open_library",
                         "1" if buy_links_open_library.strip() == "1" else "")
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/release-radar")
-async def update_release_radar_settings(release_radar_cap: str = Form("50")):
+async def update_release_radar_settings(request: Request, release_radar_cap: str = Form("50")):
     """Save the release-radar daily series cap.
 
     Separate from POST /api/settings for the same reason as /price-alerts: a
@@ -371,11 +455,11 @@ async def update_release_radar_settings(release_radar_cap: str = Form("50")):
     except ValueError:
         cap = -1
     if not 1 <= cap <= release_radar.MAX_CAP:
-        return {"ok": False, "message": i18n.gettext("Series per day must be a whole number from 1 to %(max)s") % {"max": release_radar.MAX_CAP}}
+        return _card_answer(request, i18n.gettext("Series per day must be a whole number from 1 to %(max)s") % {"max": release_radar.MAX_CAP})
 
     with get_db() as db:
         _upsert_setting(db, "release_radar_cap", str(cap))
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/labels")
@@ -619,159 +703,14 @@ async def restore_backup(request: Request):
         try:
             content = decrypt_backup(content, passphrase)
         except ValueError as e:
-            return {"ok": False, "message": str(e)}
+            message = str(e)
+            return {"ok": False, "message": i18n.gettext(message)}
 
-    tmp_path = DATA_DIR / "shelf_restore_tmp.db"
-    tmp_path.write_bytes(content)
-
-    # Validate: must be a valid Shelf SQLite database with the expected schema
-    _REQUIRED_TABLES = {"items", "users", "settings"}
-    _REQUIRED_COLUMNS = {
-        "items": {"id", "title", "media_type"},
-        "users": {"id", "username", "password", "role"},
-        "settings": {"key", "value"},
-    }
-
-    conn = None
     try:
-        conn = sqlite3.connect(str(tmp_path))
+        saved = db_restore.restore(content)
+    except db_restore.RestoreRefused as e:
+        return {"ok": False, "message": str(e)}
 
-        # Reject databases with triggers (could execute arbitrary SQL on queries)
-        triggers = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'trigger'"
-        ).fetchall()
-        if triggers:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {"ok": False, "message": i18n.gettext("Database contains triggers — not allowed")}
-
-        # Reject databases with views (could embed malicious SQL)
-        views = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'view'"
-        ).fetchall()
-        if views:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {"ok": False, "message": i18n.gettext("Database contains views — not allowed")}
-
-        # Reject virtual tables (their module code runs on access)
-        vtables = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' "
-            "AND sql LIKE 'CREATE VIRTUAL TABLE%'"
-        ).fetchall()
-        if vtables:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {"ok": False, "message": i18n.gettext("Database contains virtual tables — not allowed")}
-
-        # Reject databases with attached databases
-        dbs = conn.execute("PRAGMA database_list").fetchall()
-        if len(dbs) > 1:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {"ok": False, "message": i18n.gettext("Database has attached databases — not allowed")}
-
-        # Verify all required tables exist
-        existing_tables = {
-            row[0]
-            for row in conn.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            ).fetchall()
-        }
-        missing_tables = _REQUIRED_TABLES - existing_tables
-        if missing_tables:
-            conn.close()
-            tmp_path.unlink(missing_ok=True)
-            return {
-                "ok": False,
-                "message": i18n.gettext("Not a valid Shelf database (missing tables: %(tables)s)") % {"tables": ", ".join(sorted(missing_tables))},
-            }
-
-        # Verify required columns on each critical table
-        for table, required_cols in _REQUIRED_COLUMNS.items():
-            existing_cols = {
-                row[1]
-                for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
-            }
-            missing_cols = required_cols - existing_cols
-            if missing_cols:
-                conn.close()
-                tmp_path.unlink(missing_ok=True)
-                return {
-                    "ok": False,
-                    "message": i18n.gettext("Incompatible schema: '%(table)s' table is missing columns: %(columns)s") % {"table": table, "columns": ", ".join(sorted(missing_cols))},
-                }
-
-        # Refused here because the init_db() after the copy refuses it too, and
-        # by then the live database would be gone.
-        refuse_newer_schema(conn)
-
-        conn.close()
-    except NewerDatabaseError as e:
-        conn.close()
-        tmp_path.unlink(missing_ok=True)
-        return {
-            "ok": False,
-            "message": i18n.gettext("This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it.") % {"found": e.found, "supported": e.supported},
-        }
-    except Exception:
-        # Close before the delete: SQLite leaves the -wal and -shm files of a
-        # database that was deleted while open.
-        if conn is not None:
-            conn.close()
-        tmp_path.unlink(missing_ok=True)
-        return {"ok": False, "message": i18n.gettext("Invalid database file — must be a valid Shelf SQLite database")}
-
-    # Replace the current database through SQLite, not the filesystem.
-    #
-    # A plain file copy overwrites shelf.db but leaves the live shelf.db-wal
-    # and -shm sidecars in place, and any connection open at that moment
-    # keeps them alive. SQLite then replays that stale WAL over the new file:
-    # either the pre-restore data comes straight back — this endpoint
-    # reporting success while nothing changed — or the mismatch surfaces as
-    # "database disk image is malformed". backup() copies page by page
-    # through SQLite, which holds the right locks and leaves the WAL
-    # consistent with the file it belongs to.
-    # Read before the copy: afterwards the live table no longer exists. Deleted
-    # users' versions survive only in the high-water setting.
-    from app.auth import TOKEN_VERSION_HIGH_WATER
-    with get_db() as db:
-        live_max = db.execute(
-            "SELECT MAX(COALESCE((SELECT MAX(token_version) FROM users), 0), "
-            "COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?), 0))",
-            (TOKEN_VERSION_HIGH_WATER,),
-        ).fetchone()[0]
-
-    src = sqlite3.connect(str(tmp_path))
-    try:
-        dest = sqlite3.connect(str(DATABASE_PATH))
-        try:
-            src.backup(dest)
-        finally:
-            dest.close()
-    finally:
-        src.close()
-        tmp_path.unlink(missing_ok=True)
-
-    # Invalidate every existing session. The restored rows carry their own, older
-    # versions, so a flat bump could land on a version a live cookie still holds;
-    # lifting every row above the pre-restore maximum refuses all of them. A
-    # password change that commits between the live_max read and the copy can
-    # still collide; the route is admin-only and that window is accepted.
-    # Encrypted settings in the restored DB stay readable because the
-    # encryption key lives outside the DB (env var or DATA_DIR/encryption.key)
-    # and is unaffected by the restore. A backup from a *different* install
-    # was encrypted with that install's key — startup migration logs a warning
-    # and those credentials must be re-entered. Backups still encrypted under
-    # the legacy JWT-derived key are re-encrypted on the required restart.
-    from app.database import init_db
-    init_db()  # bring an older restored DB up to the current schema first
-    with get_db() as db:
-        db.execute(
-            "UPDATE users SET token_version = MAX(token_version, ?) + 1, updated_at = datetime('now')",
-            (live_max,),
-        )
-    invalidate_nav_cache()  # the restored DB carries its own settings
-    features.invalidate_cache()  # ...including its own feature.* rows
-
-    return {"ok": True, "message": i18n.gettext("Database restored. All sessions invalidated. Restart the container to apply.")}
+    done = i18n.gettext("Database restored. All sessions invalidated. Restart the container to apply.")
+    kept = i18n.gettext("Your previous library was saved as %(name)s in the data folder.") % {"name": saved}
+    return {"ok": True, "message": f"{done} {kept}"}

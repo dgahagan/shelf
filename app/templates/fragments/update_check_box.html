@@ -1,0 +1,12 @@
+{# The switch of the update check, for any form: version.html, setup.html and
+   setup_guide_preview.html include it. It reads `updates_on` and nothing else,
+   because setup.html is a page of its own. #}
+<div>
+    <label class="flex items-start gap-3 py-1 cursor-pointer">
+        <input type="checkbox" name="updates" value="1" data-testid="updates-box" {% if updates_on %}checked{% endif %}
+               aria-describedby="updates-privacy"
+               class="mt-1 size-4 shrink-0 rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+        <span class="text-sm font-medium text-shelf-text">{{ _('Check for a newer Shelf once a day') }}</span>
+    </label>
+    <p id="updates-privacy" class="pl-7 text-sm text-shelf-muted">{{ _("Once a day Shelf asks GitHub for the newest version. GitHub sees this server's address and the time, and nothing about your library.") }}</p>
+</div>

@@ -5,14 +5,14 @@ from fastapi import APIRouter, Form, Request, Depends
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.row_ids import RowId
+from app.row_ids import RowId, StoredInt
 from app.auth import (
-    TOKEN_VERSION_HIGH_WATER,
+    PASSWORD_MIN, TOKEN_VERSION_HIGH_WATER,
     hash_password, verify_password, create_token,
     set_auth_cookie, clear_auth_cookie, clear_reading_as_cookie, get_user_count, from_proxy_peer,
     require_role, require_server_admin)
 from app import features, i18n, sign_in_return
-from app.services import membership
+from app.services import membership, update_check
 from app.config import get_client_ip
 from app.database import get_db
 
@@ -169,10 +169,10 @@ async def logout(request: Request):
 
 def _setup_page(request: Request, error: str | None, profile: str = "standard",
                 library_name: str = "", retry_after: int | None = None, *,
-                username: str = "", display_name: str = ""):
+                username: str = "", display_name: str = "", updates_on: bool = False):
     """Render the setup form, keeping what was submitted except the passwords.
 
-    Every error call passes both names. A display name equal to the username
+    Every error call passes both names and the update check's tick. A display name equal to the username
     shows as blank, because the route fills a blank one from the username.
     The profile list comes from the route context, not a Jinja global (G92).
     With `retry_after` the page answers 429 with `Retry-After`; else 200.
@@ -184,6 +184,7 @@ def _setup_page(request: Request, error: str | None, profile: str = "standard",
         "library_name": library_name,
         "username": username,
         "display_name": display_name,
+        "updates_on": updates_on,
     }, status_code=429 if retry_after else 200)
     if retry_after:
         response.headers["Retry-After"] = str(retry_after)
@@ -210,36 +211,40 @@ async def setup(
     profile: str = Form("standard"),
     # Absent or blank means "Library" (D12): the name household 1 already has.
     library_name: str = Form(""),
+    # The update check. Absent means off: only the ticked box sends its "1".
+    updates: str = Form(""),
 ):
     if get_user_count() > 0:
         return RedirectResponse(url="/login", status_code=303)
+    updates_on = updates == "1"
     wait = rate_limited(request)
     if wait:
         # After the configured-server check (R8), before the bcrypt work.
         return _setup_page(request, _rate_limited_error(wait), profile,
                            library_name.strip()[:100], retry_after=wait,
-                           username=username.strip(), display_name=display_name.strip())
+                           username=username.strip(), display_name=display_name.strip(),
+                           updates_on=updates_on)
 
     username = username.strip()
     display_name = display_name.strip() or username
     library_name = library_name.strip()
 
-    if len(password) < 8:
+    if len(password) < PASSWORD_MIN:
         return _setup_page(request, i18n.gettext("Password must be at least 8 characters"), profile, library_name,
-                           username=username, display_name=display_name)
+                           username=username, display_name=display_name, updates_on=updates_on)
     if password != password_confirm:
         return _setup_page(request, i18n.gettext("Passwords do not match"), profile, library_name,
-                           username=username, display_name=display_name)
+                           username=username, display_name=display_name, updates_on=updates_on)
     if not username or len(username) < 2:
         return _setup_page(request, i18n.gettext("Username must be at least 2 characters"), profile, library_name,
-                           username=username, display_name=display_name)
+                           username=username, display_name=display_name, updates_on=updates_on)
     if profile not in features.PROFILES:
         return _setup_page(request, i18n.gettext("Choose how much of Shelf to start with"), library_name=library_name,
-                           username=username, display_name=display_name)
+                           username=username, display_name=display_name, updates_on=updates_on)
     if len(library_name) > 100:
         return _setup_page(request, i18n.gettext("A library name is 1 to %(max)s characters.") % {"max": 100},
                            profile, library_name[:100],
-                           username=username, display_name=display_name)
+                           username=username, display_name=display_name, updates_on=updates_on)
 
     # bcrypt never runs while a write transaction is open.
     hashed = await run_in_threadpool(hash_password, password)
@@ -262,6 +267,8 @@ async def setup(
         # Same transaction as the admin row: no install holds an admin and
         # half a profile (G118). No logging in here (G3).
         features.apply_profile(db, profile)
+        if updates_on:
+            update_check.set_enabled(db, True)
         user = db.execute("SELECT id, username, role, display_name, token_version FROM users WHERE username = ?", (username,)).fetchone()
 
     token = create_token(user["id"], user["username"], user["role"], user["display_name"], user["token_version"])
@@ -304,14 +311,14 @@ async def create_user(
     display_name: str = Form(""),
     password: str = Form(...),
     role: str = Form("viewer"),
-    household_id: int | None = Form(None),
+    household_id: StoredInt | None = Form(None),
     _=Depends(require_server_admin()),
 ):
     username = username.strip()
     display_name = display_name.strip() or username
     if role not in membership.ROLES:
         return {"ok": False, "message": i18n.gettext("Invalid role")}
-    if len(password) < 8:
+    if len(password) < PASSWORD_MIN:
         return {"ok": False, "message": i18n.gettext("Password must be at least 8 characters")}
     if not username or len(username) < 2:
         return {"ok": False, "message": i18n.gettext("Username must be at least 2 characters")}
@@ -401,7 +408,7 @@ async def reset_user_password(
     password: str = Form(...),
     _=Depends(require_server_admin()),
 ):
-    if len(password) < 8:
+    if len(password) < PASSWORD_MIN:
         return {"ok": False, "message": i18n.gettext("Password must be at least 8 characters")}
 
     hashed = await run_in_threadpool(hash_password, password)
@@ -432,7 +439,7 @@ async def change_own_password(
 ):
     """Any authenticated user can change their own password."""
     user = request.state.user
-    if len(new_password) < 8:
+    if len(new_password) < PASSWORD_MIN:
         return {"ok": False, "message": i18n.gettext("New password must be at least 8 characters")}
 
     with get_db() as db:

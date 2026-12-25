@@ -4,9 +4,13 @@
    pass `goal_error` and `goal_typed` (the refused input), `goal_notice` (why
    nothing was saved) and `focus_goal_input`.
 
-   Both forms replace this card (G54). Each sends the library and the year the
-   card was drawn for. Clear is its own form, so the number field's `required`
-   cannot block it.
+   When `reading_goal.count_shared` is not none, a third form holds the Count
+   books read together box. It sends on change, and the newest choice replaces
+   a request still out (G261). Its route answers with a page reload.
+
+   Every form replaces this card (G54). Both goal forms send the library and
+   the year the card was drawn for. Clear is its own form, so the number
+   field's `required` cannot block it.
 
    Focus (G188): Save and Set goal share one id, and Clear keeps its own, so
    htmx gives focus back after the swap. data-busy-keep-enabled stops the busy
@@ -68,6 +72,18 @@
     </div>
     {% if goal_error %}
     <p id="reading-goal-error" class="mt-2 text-sm text-shelf-error" role="alert" data-testid="reading-goal-error">{{ goal_error }}</p>
+    {% endif %}
+    {% if reading_goal.count_shared is not none %}
+    <form hx-post="{{ base_path }}/api/stats/count-shared-reads" hx-target="#reading-goal" hx-swap="outerHTML"
+          hx-trigger="change" hx-sync="#reading-goal:replace" class="mt-2" data-testid="reading-goal-shared-form">
+        <input type="hidden" name="household_id" value="{{ reading_goal.household_id }}">
+        <label class="inline-flex items-center gap-2 py-2 text-sm text-shelf-text">
+            <input type="checkbox" id="reading-goal-shared" name="count" value="1" data-testid="reading-goal-shared"
+                   {% if reading_goal.count_shared %}checked{% endif %}
+                   class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+            <span>{{ _('Count books read together') }}</span>
+        </label>
+    </form>
     {% endif %}
     {% endif %}
 </section>

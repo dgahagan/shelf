@@ -75,7 +75,7 @@ class TestClean:
             {"title": "Absent"},
         ]}
         assert [b["isbn"] for b in vision._clean(raw)] == [
-            "9780441172719", "9780441172719", None, None, None, None,
+            "9780441172719", "9780441172719", None, None, "9780441172719", None,
         ]
 
     def test_source_defaults_to_read(self):
@@ -89,6 +89,58 @@ class TestClean:
         assert [b["source"] for b in vision._clean(raw)] == [
             "read", "read", "read", "read", "recognized",
         ]
+
+    GOOD = {"title": "Dune", "authors": "Frank Herbert", "isbn": None, "source": "read"}
+
+    @pytest.mark.parametrize("raw", [None, {}, {"books": None}, {"books": []}, []])
+    def test_nothing_found_is_an_empty_list(self, raw):
+        assert vision._clean(raw) == []
+
+    @pytest.mark.parametrize("raw", [
+        5, 1.5, "Dune", "", True, False, 0,
+        {"books": 5}, {"books": 0}, {"books": "Dune"}, {"books": ""}, {"books": {}},
+        {"books": {"title": "Dune"}}, {"books": True}, {"books": False},
+        {"title": "Dune"}, {"results": []},
+    ])
+    def test_any_other_shape_is_unreadable(self, raw):
+        with pytest.raises(vision._UnreadableAnswer):
+            vision._clean(raw)
+
+    def test_a_bare_list_is_read(self):
+        assert vision._clean([None, 5, "x", [self.GOOD], self.GOOD]) == [self.GOOD]
+
+    @pytest.mark.parametrize("title, kept", [
+        (1984, "1984"),
+        ("Du\ud800ne", "Dune"),
+        (" \ud800 Dune", "Dune"),
+        (True, None), (False, None), (19.84, None), (None, None),
+        (["Dune"], None), ({"text": "Dune"}, None),
+        ("  ", None), ("\ud800", None),
+    ])
+    def test_title_rules_and_the_good_row_beside_it(self, title, kept):
+        rows = vision._clean({"books": [{"title": title}, self.GOOD]})
+        assert rows[-1] == self.GOOD
+        assert [r["title"] for r in rows[:-1]] == ([kept] if kept else [])
+
+    @pytest.mark.parametrize("authors, kept", [
+        (["Terry Pratchett", "Neil Gaiman"], "Terry Pratchett, Neil Gaiman"),
+        ([" Terry Pratchett ", None, 7, "", "  ", ["x"], "\ud800"], "Terry Pratchett"),
+        ([], None), ([None], None), (["Unknown"], None),
+        (7, None), (True, None), ({"name": "x"}, None),
+        ("Frank\ud800 Herbert", "Frank Herbert"), ("\ud800", None),
+    ])
+    def test_author_rules(self, authors, kept):
+        rows = vision._clean({"books": [{"title": "X", "authors": authors}, self.GOOD]})
+        assert [r["authors"] for r in rows] == [kept, "Frank Herbert"]
+
+    @pytest.mark.parametrize("isbn, kept", [
+        (9780441172719, "9780441172719"),
+        (9780441172710, None),   # bad checksum
+        (True, None), (9780441172719.0, None), (["9780441172719"], None), ({}, None),
+    ])
+    def test_isbn_rules(self, isbn, kept):
+        rows = vision._clean({"books": [{"title": "X", "isbn": isbn}, self.GOOD]})
+        assert [r["isbn"] for r in rows] == [kept, None]
 
 
 class TestCleanIsbn:
@@ -431,6 +483,22 @@ class TestDetectSpinesTiled:
 
     @respx.mock
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("per_request", [2, 1])
+    async def test_two_russian_titles_from_two_tiles_stay_two_rows(self, monkeypatch, per_request):
+        """In one request for both tiles, and in one request for each."""
+        monkeypatch.setattr(vision, "MAX_TILES_PER_REQUEST", per_request)
+        rows = [{"title": "Война и мир", "authors": None}, {"title": "Идиот", "authors": None}]
+        answers = [rows] if per_request == 2 else [[row] for row in rows]
+        route = respx.post(ANTHROPIC_URL).mock(
+            side_effect=[_anthropic_response({"books": books}) for books in answers])
+        books = await vision.detect_spines(ONE_IMAGE * 2, {
+            "vision_provider": "anthropic", "anthropic_api_key": "sk-ant-test",
+        })
+        assert route.call_count == len(answers)
+        assert [b["title"] for b in books] == ["Война и мир", "Идиот"]
+
+    @respx.mock
+    @pytest.mark.asyncio
     async def test_openai_tiles_go_in_one_request(self):
         route = respx.post(OPENAI_URL).mock(return_value=_openai_response(
             {"books": [{"title": "Dune", "authors": None}]}))
@@ -540,8 +608,6 @@ class TestMergeTileBooks:
         assert merged[0]["source"] == "read"
 
     def test_distinct_isbns_never_merge(self):
-        # Same author, 0.958 title similarity — collapsed today, and must not
-        # be once each copy carries its own identifier.
         volumes = [
             {"title": "The Walking Dead Volume 1", "authors": "Robert Kirkman",
              "isbn": "9781582406725", "source": "read"},
@@ -549,9 +615,262 @@ class TestMergeTileBooks:
              "isbn": "9781582406756", "source": "read"},
         ]
         assert len(vision.merge_tile_books([[volumes[0]], [volumes[1]]])) == 2
-        # The deferred no-ISBN half of the guard: still collapses.
+        # Their numbers differ, so they stay apart without identifiers too.
         without = [{**v, "isbn": None} for v in volumes]
+        assert len(vision.merge_tile_books([[without[0]], [without[1]]])) == 2
+
+        # One title and one number: only the identifiers tell these two apart.
+        same_title = [{**v, "title": volumes[0]["title"]} for v in volumes]
+        assert len(vision.merge_tile_books([[same_title[0]], [same_title[1]]])) == 2
+        without = [{**v, "isbn": None} for v in same_title]
         assert len(vision.merge_tile_books([[without[0]], [without[1]]])) == 1
+
+
+UNREADABLE = {
+    "anthropic": "The model returned an unreadable response — try again",
+    "openai": "The model returned an unreadable response — try again",
+    "ollama": "The model returned an unreadable response — try a different model",
+}
+UNEXPECTED = {
+    "anthropic": "The Anthropic API returned an unexpected response — try again",
+    "openai": "The OpenAI API returned an unexpected response — try again",
+    "ollama": "Ollama returned an unexpected response — try again",
+}
+HTTP_400 = {
+    "anthropic": "Anthropic API error (HTTP 400) — try again",
+    "openai": "OpenAI API error (HTTP 400) — try again",
+    "ollama": "Ollama error (HTTP 400)",
+}
+NO_BOOKS = "No books were recognized in this photo"
+PROVIDER_URLS = {"anthropic": ANTHROPIC_URL, "openai": OPENAI_URL, "ollama": OLLAMA_URL}
+DUNE = {"title": "Dune", "authors": None, "isbn": None, "source": "read"}
+NESTED = "[" * 100_000
+
+
+def _envelope(provider, content):
+    """The provider's normal HTTP 200 reply around `content`, whatever its type."""
+    if provider == "anthropic":
+        return {"id": "msg_test", "type": "message", "role": "assistant",
+                "model": "claude-opus-4-8", "stop_reason": "end_turn", "stop_sequence": None,
+                "content": [{"type": "text", "text": content}],
+                "usage": {"input_tokens": 10, "output_tokens": 10}}
+    if provider == "openai":
+        return {"choices": [{"message": {"role": "assistant", "content": content}}]}
+    return {"message": {"role": "assistant", "content": content}}
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "ollama"])
+class TestPhotoIntakeSurvivesAnOddModelAnswer:
+    """Every answer is rows, "no books", or a message that names the fault.
+
+    Once per backend, through the route, because each one decodes separately.
+    """
+
+    def _analyze(self, client, db, provider, response, photos=1):
+        from app.crypto import encrypt_value, get_encryption_key
+        rows = {"vision_provider": provider}
+        if provider != "ollama":
+            rows[f"{provider}_api_key"] = encrypt_value("sk-test", get_encryption_key())
+        for key, value in rows.items():
+            db.execute("INSERT INTO settings (key, value) VALUES (?, ?)", (key, value))
+        db.commit()
+        with respx.mock:
+            route = respx.post(PROVIDER_URLS[provider]).mock(side_effect=response)
+            resp = client.post("/api/intake/analyze", files=[
+                ("photos", (f"{i}.jpg", FAKE_JPEG, "image/jpeg")) for i in range(photos)])
+            assert route.called
+        assert resp.status_code == 200
+        return resp.json()
+
+    @pytest.mark.parametrize("response", [
+        pytest.param({"text": "<html>Sign in</html>",
+                      "headers": {"content-type": "text/html"}}, id="html"),
+        pytest.param({"text": "<html>Sign in</html>",
+                      "headers": {"content-type": "application/json"}}, id="html-as-json"),
+        pytest.param({"json": []}, id="list"),
+        pytest.param({"json": [1]}, id="list-of-number"),
+        # httpx sends no body at all for json=None (G289).
+        pytest.param({"json": None}, id="empty-body"),
+        pytest.param({"content": b"null",
+                      "headers": {"content-type": "application/json"}}, id="null"),
+        pytest.param({"json": "books"}, id="text"),
+        pytest.param({"json": {}}, id="empty-object"),
+        pytest.param({"text": NESTED, "headers": {"content-type": "application/json"}},
+                     id="nested"),
+        pytest.param({"content": b'{"message": "\xff"}',
+                      "headers": {"content-type": "application/json"}}, id="not-utf8"),
+    ])
+    def test_an_odd_envelope(self, admin_client, db, provider, response):
+        reply = self._analyze(admin_client, db, provider, [httpx.Response(200, **response)])
+        assert reply == {"ok": False, "message": UNEXPECTED[provider]}
+
+    @pytest.mark.parametrize("status, charset", [
+        (200, "base64"), (400, "base64"), (400, "utf-16"),
+    ])
+    def test_a_charset_that_cannot_decode_the_body(
+            self, admin_client, db, provider, status, charset):
+        """G290: reading such a body as text raises unless we name the encoding.
+        base64 is a Python codec but not a text one; this utf-16 has no BOM."""
+        reply = self._analyze(admin_client, db, provider, [httpx.Response(
+            status, content=b"no!", headers={"content-type": f"text/plain; charset={charset}"})])
+        message = UNEXPECTED[provider] if status == 200 else HTTP_400[provider]
+        assert reply == {"ok": False, "message": message}
+
+    @pytest.mark.parametrize("content", [None, 5, True, ["x"], {"books": []}])
+    def test_content_that_is_not_text(self, admin_client, db, provider, content):
+        reply = self._analyze(admin_client, db, provider,
+                              [httpx.Response(200, json=_envelope(provider, content))])
+        assert reply == {"ok": False, "message": UNEXPECTED[provider]}
+
+    @pytest.mark.parametrize("text", [
+        pytest.param("Here are the books: Dune", id="prose"),
+        pytest.param("", id="empty"),
+        pytest.param("5", id="number"),
+        pytest.param('{"books": 5}', id="books-number"),
+        pytest.param('{"title": "Dune"}', id="lone-book"),
+        pytest.param("9" * 5000, id="5000-digits"),
+        pytest.param(NESTED, id="nested"),
+    ])
+    def test_unreadable_content(self, admin_client, db, provider, text):
+        reply = self._analyze(admin_client, db, provider,
+                              [httpx.Response(200, json=_envelope(provider, text))])
+        assert reply == {"ok": False, "message": UNREADABLE[provider]}
+
+    @pytest.mark.parametrize("text", ["null", "{}", '{"books": null}', '{"books": []}', "[]"])
+    def test_nothing_found(self, admin_client, db, provider, text):
+        reply = self._analyze(admin_client, db, provider,
+                              [httpx.Response(200, json=_envelope(provider, text))])
+        assert reply == {"ok": False, "message": NO_BOOKS}
+
+    @pytest.mark.parametrize("text, titles", [
+        pytest.param('[{"title": "Dune"}]', ["Dune"], id="bare-list"),
+        pytest.param('{"books": [{"title": 1984}, {"title": "Dune"}]}', ["1984", "Dune"],
+                     id="numeric-title"),
+        pytest.param('{"books": [{"title": "\\ud800"}, {"title": "Du\\ud800ne"}]}', ["Dune"],
+                     id="lone-surrogate"),
+        # Python refuses to convert an integer of more than 4,300 digits.
+        pytest.param('{"books": [{"title": "Dune"}, {"title": false, "ignored": '
+                     + "9" * 5000 + '}, {"title": 1984}]}', ["Dune", "1984"],
+                     id="5000-digits-in-a-bad-row"),
+        pytest.param('[{"title": "Dune", "isbn": ' + "9" * 5000 + '}, {"title": '
+                     + "9" * 5000 + '}]', ["Dune"], id="5000-digits-in-used-fields"),
+    ])
+    def test_rows(self, admin_client, db, provider, text, titles):
+        reply = self._analyze(admin_client, db, provider,
+                              [httpx.Response(200, json=_envelope(provider, text))])
+        assert reply == {"ok": True, "books": [{**DUNE, "title": t} for t in titles]}
+
+    def test_one_unreadable_tile_fails_the_photo_with_the_message(
+            self, admin_client, db, provider, monkeypatch):
+        monkeypatch.setattr(vision, "MAX_TILES_PER_REQUEST", 1)
+        reply = self._analyze(admin_client, db, provider, [
+            httpx.Response(200, json=_envelope(provider, '{"books": [{"title": "Dune"}]}')),
+            httpx.Response(200, json=_envelope(provider, '{"books": 5}')),
+        ], photos=2)
+        assert reply == {"ok": False, "message": UNREADABLE[provider]}
+
+    def test_the_warning_survives_a_lone_surrogate(self, admin_client, db, provider):
+        """SQLite cannot store one, so an unclean text would lose the log row."""
+        # json.dumps escapes the character; httpx's json= would try to encode it.
+        body = json.dumps(_envelope(provider, "\ud800 oops"))
+        assert "\\ud800" in body
+        reply = self._analyze(admin_client, db, provider, [httpx.Response(
+            200, text=body, headers={"content-type": "application/json"})])
+        assert reply == {"ok": False, "message": UNREADABLE[provider]}
+        logged = [r["message"] for r in db.execute(
+            "SELECT message FROM log_entries WHERE module = 'app.services.vision'")]
+        assert len(logged) == 1
+        assert "vision returned non-JSON output:  oops" in logged[0]
+
+    def test_a_bug_in_clean_is_not_reported_as_a_bad_answer(
+            self, admin_client, db, provider, monkeypatch):
+        def broken(raw):
+            raise ValueError("a bug")
+        monkeypatch.setattr(vision, "_clean", broken)
+        with pytest.raises(ValueError, match="a bug"):
+            self._analyze(admin_client, db, provider,
+                          [httpx.Response(200, json=_envelope(provider, "{}"))])
+
+
+class TestOddProviderReplies:
+    """Shapes only one backend can send."""
+
+    ANTHROPIC = {"vision_provider": "anthropic", "anthropic_api_key": "sk-ant-test"}
+    OPENAI = {"vision_provider": "openai", "openai_api_key": "sk-test"}
+
+    @respx.mock
+    @pytest.mark.parametrize("content, message", [
+        (None, UNEXPECTED["anthropic"]),
+        ("books", UNEXPECTED["anthropic"]),
+        (5, UNEXPECTED["anthropic"]),
+        ([], UNREADABLE["anthropic"]),
+        ([5], UNREADABLE["anthropic"]),
+        ([None], UNREADABLE["anthropic"]),
+    ])
+    async def test_anthropic_content_that_is_not_text_blocks(self, content, message):
+        body = {**_envelope("anthropic", ""), "content": content}
+        respx.post(ANTHROPIC_URL).mock(return_value=httpx.Response(200, json=body))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, self.ANTHROPIC)
+        assert str(ei.value) == message
+
+    @respx.mock
+    async def test_anthropic_reply_without_a_stop_reason_is_still_read(self):
+        body = _envelope("anthropic", '{"books": [{"title": "Dune"}]}')
+        del body["stop_reason"]
+        respx.post(ANTHROPIC_URL).mock(return_value=httpx.Response(200, json=body))
+        assert await vision.detect_spines(ONE_IMAGE, self.ANTHROPIC) == [DUNE]
+
+    @respx.mock
+    @pytest.mark.parametrize("body", [
+        {"choices": []}, {"choices": None}, {"choices": "abc"}, {"choices": [None]},
+        {"choices": [{"message": None}]}, {"choices": [{"message": {}}]},
+    ])
+    async def test_openai_broken_choices(self, body):
+        respx.post(OPENAI_URL).mock(return_value=httpx.Response(200, json=body))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, self.OPENAI)
+        assert str(ei.value) == UNEXPECTED["openai"]
+
+    @respx.mock
+    @pytest.mark.parametrize("body", [
+        {"message": None}, {"message": "x"}, {"message": ["x"]}, {"message": {}},
+        {"error": "out of memory"},
+    ])
+    async def test_ollama_broken_message(self, body):
+        respx.post(OLLAMA_URL).mock(return_value=httpx.Response(200, json=body))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, {"vision_provider": "ollama"})
+        assert str(ei.value) == UNEXPECTED["ollama"]
+
+    @respx.mock
+    @pytest.mark.parametrize("url, settings, message", [
+        (OPENAI_URL, OPENAI, "OpenAI API error (HTTP 400) — try again"),
+        (ANTHROPIC_URL, ANTHROPIC, "Anthropic API error (HTTP 400) — try again"),
+    ], ids=["openai", "anthropic"])
+    async def test_nested_error_body(self, url, settings, message):
+        respx.post(url).mock(return_value=httpx.Response(
+            400, text=NESTED, headers={"content-type": "application/json"}))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, settings)
+        assert str(ei.value) == message
+
+    @respx.mock
+    @pytest.mark.parametrize("url, settings, prefix", [
+        (OPENAI_URL, OPENAI, "OpenAI API rejected the request"),
+        (ANTHROPIC_URL, ANTHROPIC, "Anthropic rejected the request"),
+    ], ids=["openai", "anthropic"])
+    @pytest.mark.parametrize("body", [
+        '{"error": {"message": "bad \\ud800image"}}',
+        '{"error": "bad \\ud800image"}',
+        '{"message": "bad \\ud800image"}',
+    ])
+    async def test_lone_surrogate_in_error_text(self, url, settings, prefix, body):
+        respx.post(url).mock(return_value=httpx.Response(
+            400, text=body, headers={"content-type": "application/json"}))
+        with pytest.raises(vision.VisionError) as ei:
+            await vision.detect_spines(ONE_IMAGE, settings)
+        assert str(ei.value) == f"{prefix} (HTTP 400): bad image"
 
 
 class TestAnalyzeEndpoint:
@@ -793,6 +1112,24 @@ class TestPlanEndpoint:
         assert data["ok"] is True
         assert data["cost_as_is_usd"] is None
         assert data["cost_tiled_usd"] is None
+
+    # "2" gets a small photo: a reader that honoured it would build millions of
+    # tiles for a 12 MP one.
+    @pytest.mark.parametrize("provider", ["openai", "ollama"])
+    @pytest.mark.parametrize("stored,photo", [
+        ("0", (4032, 3024)), ("2", (400, 300)), ("²", (4032, 3024)), ("9" * 5000, (4032, 3024)),
+    ], ids=["zero", "two", "superscript", "5000-digits"])
+    def test_unusable_stored_size_plans_like_the_default(self, admin_client, db, provider, stored, photo):
+        self._configure(db, provider=provider)
+        body = {"width": photo[0], "height": photo[1]}
+        unset = admin_client.post("/api/intake/plan", json=body).json()
+        assert unset["ok"] is True
+        db.execute("INSERT INTO settings (key, value) VALUES (?, ?)",
+                   (f"{provider}_ingest_long_edge", stored))
+        db.commit()
+        data = admin_client.post("/api/intake/plan", json=body).json()
+        assert len(data["tiles"]) == len(unset["tiles"])
+        assert data == unset
 
     def test_rejects_absurd_dimensions(self, admin_client, db):
         self._configure(db)
@@ -1187,6 +1524,37 @@ class TestConfirmWithIsbn:
         assert "discarding" in caplog.text
 
     @respx.mock
+    def test_a_russian_book_keeps_its_printed_isbn_and_the_full_lookup(
+            self, admin_client, db, monkeypatch):
+        found = {**FULL_META, "title": "Война и мир", "authors": "Лев Толстой"}
+        _patch_lookup(monkeypatch, result=(found, "openlibrary", {}, False))
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": []}))
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "ВОЙНА И МИР", "isbn": ISBN13}],
+        })
+        assert [a["lookup"] for a in resp.json()["added"]] == ["matched"]
+        row = db.execute("SELECT * FROM items").fetchone()
+        assert (row["title"], row["isbn"], row["publisher"], row["description"]) == (
+            "Война и мир", ISBN13, "Ace", "Spice.")
+
+    @respx.mock
+    def test_another_russian_title_with_the_same_number_is_refused(
+            self, admin_client, db, monkeypatch):
+        """Only the ISBN lookup's answer is refused here: the title search finds
+        nothing. `TestARefusedIsbnStaysRefused` covers a search that answers it."""
+        found = {**FULL_META, "title": "Война 1", "authors": "Лев Толстой"}
+        _patch_lookup(monkeypatch, result=(found, "openlibrary", HC_IDS, False))
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": []}))
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Идиот 1", "isbn": ISBN13}],
+        })
+        assert [a["matched"] for a in resp.json()["added"]] == [False]
+        row = db.execute("SELECT * FROM items").fetchone()
+        assert row["title"] == "Идиот 1"
+        for field in ("isbn", "isbn10", "hardcover_book_id", *(set(FULL_META) - {"title"})):
+            assert row[field] is None, field
+
+    @respx.mock
     def test_guard_rejected_non_book_row_makes_no_ol_call(self, admin_client, db, monkeypatch):
         _patch_lookup(monkeypatch, result=({"title": "The Martian"}, "openlibrary", {}, False))
         route = respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": []}))
@@ -1278,7 +1646,7 @@ class TestConfirmWithIsbn:
         })
         strong = db.execute("SELECT id FROM items WHERE title = 'Dune'").fetchone()["id"]
         weak = db.execute("SELECT id FROM items WHERE title = 'Solaris'").fetchone()["id"]
-        # Called, not awaited: create_task schedules on the TestClient portal loop.
+        # Called, not awaited: spawn schedules on the TestClient portal loop.
         enrich.assert_called_once_with([strong, weak])
 
     @respx.mock
@@ -1375,6 +1743,207 @@ class TestConfirmWithIsbn:
         assert [a["title"] for a in data["added"]] == ["Solaris"]
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE title = 'Dune'").fetchone()["c"] == 0
+
+
+def _search_finds(monkeypatch, *answers):
+    """The title search gives `answers`, each filled up to Open Library's shape."""
+    from app.services import openlibrary
+
+    async def _search(title, author, client, *, lang="en"):
+        return [{"authors": None, "isbn": None, "publisher": None, "publish_year": None,
+                 "page_count": None, "cover_url": None, "languages": [], **a} for a in answers]
+
+    monkeypatch.setattr(openlibrary, "search_by_title_author", _search)
+
+
+def _confirm_row(client, db, **book):
+    """Confirm one row that is added; its reply entry and its stored item."""
+    data = client.post("/api/intake/confirm", json={"books": [book]}).json()
+    assert data["skipped"] == []
+    (entry,) = data["added"]
+    return entry, db.execute("SELECT * FROM items WHERE id = ?", (entry["id"],)).fetchone()
+
+
+ODA = "Eiichiro Oda"
+DETAILS = {"publisher": "Ace", "publish_year": 1999, "page_count": 200, "languages": ["eng"]}
+
+
+# What Open Library answered for "Война и мир" without an author.
+WAR_AND_PEACE = (
+    {"title": "Война и мир / Voĭna i mir", "authors": "Лев Толстой"},
+    {"title": "Война и мир", "authors": "И. И. Бендерский", "isbn": "9785905712456",
+     "titles": ["Война и мир", "Война и мир: лекции"], **DETAILS},
+)
+
+
+class TestConfirmChecksTheTitleSearchAnswer:
+    """An answer by the right author may still be another book or volume."""
+
+    def test_another_title_with_the_same_number_gives_nothing(
+            self, admin_client, db, monkeypatch, caplog):
+        _search_finds(monkeypatch, {
+            "title": "ワンピース パーティー 1", "authors": ODA, "isbn": ISBN13, **DETAILS})
+        with caplog.at_level("INFO", logger="app.routers.intake"):
+            entry, row = _confirm_row(admin_client, db, title="ワンピース 1", authors=ODA)
+        assert (entry["matched"], entry["lookup"]) == (False, "declined")
+        assert row["title"] == "ワンピース 1"
+        for field in ("isbn", "isbn10", "publisher", "publish_year", "page_count", "language"):
+            assert row[field] is None, field
+        assert "ワンピース パーティー 1" in caplog.text
+
+    def test_a_refused_answer_does_not_supply_the_author(self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, {"title": "Dune: House Atreides", "authors": "B. Herbert"})
+        entry, row = _confirm_row(admin_client, db, title="Dune")
+        assert (entry["lookup"], row["authors"]) == ("declined", None)
+
+    def test_a_number_written_in_words_is_the_same_title(self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, {
+            "title": "Nineteen Eighty-Four", "authors": "George Orwell", "isbn": ISBN13})
+        entry, row = _confirm_row(admin_client, db, title="1984", authors="George Orwell")
+        assert (entry["lookup"], row["title"], row["isbn"]) == ("matched", "1984", ISBN13)
+
+    def test_the_right_work_in_another_volume_gives_details_without_an_isbn(
+            self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, {
+            "title": "One Piece", "authors": ODA, "isbn": ISBN13, **DETAILS,
+            "titles": ["One Piece", "One Piece, Vol. 12"], "isbn_titles": ["One Piece, Vol. 12"]})
+        entry, row = _confirm_row(admin_client, db, title="One Piece", authors=ODA)
+        assert (entry["lookup"], row["isbn"], row["publisher"]) == ("matched", None, "Ace")
+
+    def test_the_next_answer_is_used_when_one_is_refused(self, admin_client, db, monkeypatch):
+        """The refused one is in the preferred language, which counts only
+        among the answers that name the book."""
+        _search_finds(
+            monkeypatch,
+            {"title": "Dune Messiah", "authors": "Frank Herbert", "isbn": "9780441013593",
+             **DETAILS},
+            {"title": "Dune", "authors": "Frank Herbert", "isbn": ISBN13, "languages": ["ger"]})
+        entry, row = _confirm_row(admin_client, db, title="Dune", authors="Frank Herbert")
+        assert (entry["lookup"], row["isbn"], row["language"], row["publisher"]) == (
+            "matched", ISBN13, "de", None)
+
+    def test_a_row_without_an_author_stops_at_a_refused_answer(
+            self, admin_client, db, monkeypatch, caplog):
+        """Seen live: the novel came first under a double title, and the next
+        answer was a book of lectures about it, which says so in its subtitle."""
+        _search_finds(monkeypatch, *WAR_AND_PEACE)
+        with caplog.at_level("INFO", logger="app.routers.intake"):
+            entry, row = _confirm_row(admin_client, db, title="Война и мир")
+        assert (entry["matched"], entry["lookup"]) == (False, "declined")
+        assert (row["title"], row["authors"]) == ("Война и мир", None)
+        assert {k: row[k] for k in NOTHING_FOUND} == NOTHING_FOUND
+        assert "Voĭna i mir" in caplog.text
+
+    def test_a_row_with_an_author_goes_on_after_a_refused_answer(
+            self, admin_client, db, monkeypatch):
+        novel, lectures = WAR_AND_PEACE
+        _search_finds(monkeypatch, novel, {**lectures, "authors": novel["authors"]})
+        entry, row = _confirm_row(
+            admin_client, db, title="Война и мир", authors=novel["authors"])
+        assert (entry["lookup"], row["isbn"]) == ("matched", lectures["isbn"])
+
+    def test_a_row_without_an_author_keeps_what_came_before_the_refused_answer(
+            self, admin_client, db, monkeypatch):
+        """The preferred language does not reach past the refused answer either."""
+        _search_finds(
+            monkeypatch,
+            {"title": "Dune", "authors": "Frank Herbert", "isbn": ISBN13, "languages": ["ger"]},
+            {"title": "Dune Messiah", "authors": "Frank Herbert"},
+            {"title": "Dune", "authors": "Some Student", "isbn": "9780441013593", **DETAILS})
+        entry, row = _confirm_row(admin_client, db, title="Dune")
+        assert (entry["lookup"], row["authors"], row["isbn"]) == (
+            "matched", "Frank Herbert", ISBN13)
+
+    def test_only_answers_by_another_author_is_not_a_refusal(self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, {"title": "Dune Notes", "authors": "Some Student"})
+        entry, _ = _confirm_row(admin_client, db, title="Dune", authors="Frank Herbert")
+        assert entry["lookup"] == "not_attempted"
+
+
+REFUSED_ROW = {"title": "Идиот 1", "authors": "Фёдор Достоевский", "isbn": ISBN13}
+NOTHING_FOUND = {"isbn": None, "isbn10": None, "publisher": None, "publish_year": None,
+                 "page_count": None, "language": None}
+
+
+class TestARefusedIsbnStaysRefused:
+    """The lookup said the printed digits name another book, so nothing may
+    put them back: not the search at confirm, and not the cover job later."""
+
+    @pytest.fixture(autouse=True)
+    def _the_lookup_names_another_book(self, monkeypatch):
+        _patch_lookup(monkeypatch, result=(
+            {**FULL_META, "title": "Война 1"}, "openlibrary", HC_IDS, False))
+
+    @staticmethod
+    def _answer(title="Идиот 1", isbn=ISBN13, **more):
+        return {"title": title, "authors": REFUSED_ROW["authors"], "isbn": isbn, **DETAILS, **more}
+
+    async def _run_cover_job(self, monkeypatch, db, item_id, *answers):
+        """The real resolver; the item's ISBN afterwards, and every download."""
+        from app.routers import items_common
+
+        downloads = []
+
+        async def _download(item_id, isbn, cover_url, cover_id, client, **kwargs):
+            downloads.append((isbn, cover_url))
+            return None
+
+        monkeypatch.setattr(items_common.covers, "download_cover", _download)
+        _search_finds(monkeypatch, *answers)
+        await items_common.resolve_missing_cover(item_id, None)
+        row = db.execute("SELECT isbn, isbn10 FROM items WHERE id = ?", (item_id,)).fetchone()
+        return tuple(row), downloads
+
+    @pytest.mark.parametrize("title", ["Война 1", "Идиот 1"], ids=["its-title", "the-rows-title"])
+    @pytest.mark.parametrize("isbn", [ISBN13, ISBN10])
+    def test_the_search_cannot_bring_it_back(self, title, isbn, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, self._answer(title, isbn))
+        entry, row = _confirm_row(admin_client, db, **REFUSED_ROW)
+        assert (entry["matched"], entry["lookup"]) == (False, "declined")
+        assert {k: row[k] for k in NOTHING_FOUND} == NOTHING_FOUND
+
+    def test_the_next_answer_is_used(self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, self._answer(publisher="Wrong"),
+                      self._answer(isbn="9780441013593", publisher="Right"))
+        entry, row = _confirm_row(admin_client, db, **REFUSED_ROW)
+        assert (entry["lookup"], row["isbn"], row["publisher"]) == (
+            "matched", "9780441013593", "Right")
+
+    @pytest.mark.parametrize("title,lookup,isbn", [
+        ("Война 1", "declined", None), ("Идиот 1", "matched", "9780441013593")])
+    def test_without_an_author_only_another_title_ends_the_search(
+            self, title, lookup, isbn, admin_client, db, monkeypatch):
+        """An answer under the row's title is dropped for its ISBN alone."""
+        _search_finds(monkeypatch, self._answer(title), self._answer(isbn="9780441013593"))
+        entry, row = _confirm_row(admin_client, db, title="Идиот 1", isbn=ISBN13)
+        assert (entry["lookup"], row["isbn"]) == (lookup, isbn)
+
+    @pytest.mark.parametrize("title", ["Война 1", "Идиот 1"], ids=["its-title", "the-rows-title"])
+    @pytest.mark.parametrize("found_at_confirm", [True, False])
+    async def test_the_cover_job_cannot_bring_it_back(
+            self, title, found_at_confirm, admin_client, db, monkeypatch):
+        answer = self._answer(title)
+        _search_finds(monkeypatch, *([answer] if found_at_confirm else []))
+        entry, _ = _confirm_row(admin_client, db, **REFUSED_ROW)
+        assert await self._run_cover_job(monkeypatch, db, entry["id"], answer) == (
+            (None, None), [])
+
+    @pytest.mark.parametrize("source,stored", [("photo_intake", None), ("csv", ISBN13)])
+    async def test_a_photographed_book_takes_a_cover_but_no_isbn(
+            self, source, stored, db, monkeypatch):
+        item_id = _insert_item(db, title="Идиот 1", authors=REFUSED_ROW["authors"], isbn=None,
+                               source=source)
+        db.commit()
+        (isbn, _), downloads = await self._run_cover_job(
+            monkeypatch, db, item_id, self._answer(cover_url="https://covers.example/1.jpg"))
+        assert isbn == stored
+        assert downloads == [(None, "https://covers.example/1.jpg")]
+
+    async def test_a_stored_isbn_still_finds_its_own_cover(self, db, monkeypatch):
+        item_id = _insert_item(db, title="Dune", isbn=ISBN13, source="photo_intake")
+        db.commit()
+        _, downloads = await self._run_cover_job(monkeypatch, db, item_id)
+        assert downloads == [(ISBN13, None)]
 
 
 class TestIntakePage:
@@ -1609,16 +2178,71 @@ class TestIntakePage:
 
     def test_intake_page_disables_chooser_while_analyzing(self, admin_client, db):
         """G38: every control that acts on the previous input is disabled for
-        the long async step — the four chooser buttons, not just two."""
+        the long async steps, reading a photo and adding its rows. Cancel is
+        the exception, so a camera can always be closed."""
         import re
         db.execute("INSERT INTO settings (key, value) VALUES ('vision_provider', 'ollama')")
         db.execute("COMMIT")
         html = admin_client.get("/intake").text
+
+        def button(pattern, name):
+            tag = re.search(r"<button[^>]*%s[^>]*>" % pattern, html, re.S)
+            assert tag, f"button {name} not found"
+            return tag.group(0)
+
+        def disabled(tag):
+            found = re.search(r':disabled="([^"]*)"', tag)
+            return found.group(1).split(" || ") if found else []
+
         for tid in ("intake-take-photo", "intake-choose-photo",
-                    "intake-retake", "intake-choose-another"):
-            tag = re.search(r'<button[^>]*data-testid="%s"[^>]*>' % tid, html, re.S)
-            assert tag, f"button {tid} not found"
-            assert re.search(r':disabled="[^"]*analyzing', tag.group(0)), tid
+                    "intake-retake", "intake-choose-another",
+                    "intake-send-as-is", "intake-send-tiled"):
+            flags = disabled(button(f'data-testid="{tid}"', tid))
+            assert "analyzing" in flags and "confirming" in flags, tid
+        # Read Photo has no test id; it is the one analyze(false) button that
+        # also waits for a file.
+        flags = disabled(button(r'analyze\(false\)" :disabled="!file', "Read Photo"))
+        assert "analyzing" in flags and "confirming" in flags, "Read Photo"
+        assert "confirming" in disabled(
+            button('data-testid="intake-capture-btn"', "Capture"))
+        assert ":disabled" not in button(
+            'data-testid="intake-capture-cancel"', "Cancel")
+
+    def test_intake_js_confirm_checks_generation_before_writing(self):
+        """G39 for the add: photo A's reply must not write to photo B's page.
+        Comment lines are stripped first, as in the analyze() pin above."""
+        import re
+        from pathlib import Path
+        js = Path(__file__).resolve().parent.parent.joinpath("static/js/intake.js").read_text()
+        block = re.search(r"\n        async confirm\(\) \{.*?\n        \},", js, re.S)
+        assert block, "confirm() block not found in static/js/intake.js"
+        body = "\n".join(
+            line for line in block.group(0).splitlines()
+            if not line.lstrip().startswith("//")
+        )
+        assert "if (this.confirming) return;" in body
+        assert body.index("if (this.confirming) return;") < body.index("this.confirming = true")
+        assert "var gen = this.photoGeneration" in body
+        assert body.index("var gen = this.photoGeneration") < body.index("await ")
+
+        after = body[body.rindex("await "):]
+        catch_block = re.search(r"\} catch \(e\) \{.*?\n            \}", after, re.S)
+        assert catch_block, "catch block not found in confirm()"
+        check = "gen === this.photoGeneration"
+        write = r"this\.(?:result|books|error) = "
+        for name, part in (("reply", after[:catch_block.start()]),
+                           ("catch", catch_block.group(0))):
+            first_write = re.search(write, part)
+            assert first_write, f"no write found in the {name} path"
+            assert check in part[:first_write.start()], (
+                f"the {name} path writes before checking the generation")
+        # A check before the first write says nothing about the second one.
+        guarded = re.search(r"if \(current\) \{([^{}]*)\}", after)
+        assert guarded, "no `if (current) { ... }` block in the reply path"
+        for line in ("this.result = data;", "this.books = [];"):
+            assert line in guarded.group(1), f"{line} is outside `if (current)`"
+        assert "this.confirming = false" in after[catch_block.end():], (
+            "confirming must be cleared after the catch, on every path")
 
     def test_intake_js_payload_has_no_source(self):
         """Static pin for the "source is client-side only" contract."""
@@ -1927,7 +2551,7 @@ class TestAllThreeLookupStatesAreDistinguishable:
 
 class TestTheResolvedTitleIsReChecked:
     """1h: the step-1 dupe check ran on the *read* title, so a lookup that
-    rewrites it has moved the target. Mirrors `_isbn_taken`, which the
+    rewrites it has moved the target. Mirrors the ISBN check, which the
     printed-ISBN path already calls twice for the same reason."""
 
     @respx.mock
@@ -1951,6 +2575,10 @@ class TestTheResolvedTitleIsReChecked:
         assert data["skipped"][0]["reason"] == "already in library"
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE media_type = 'dvd'").fetchone()["c"] == 1
+
+
+#: The read of `isbn_holder.live_item`, which every add route's ISBN guard is.
+ISBN_GUARD = "FROM items_live WHERE media_type = ? AND isbn IN ("
 
 
 def _install_lock_probe(monkeypatch, module, predicate, probe_results):
@@ -2031,8 +2659,8 @@ class TestConfirmGuardsReadUnderTheWriteLock:
         probe_results = []
 
         if case == "unchanged_title":
-            # The step-1 query, which runs twice: once as the unlocked
-            # pre-check and once as the locked re-check.
+            # The step-1 query, which runs twice: before the lookups, and
+            # again in the insert block.
             def predicate(sql):
                 return "IFNULL(authors" in sql
 
@@ -2054,7 +2682,7 @@ class TestConfirmGuardsReadUnderTheWriteLock:
         else:
             # The step-4 query, on an ISBN that came from the weak-path lookup.
             def predicate(sql):
-                return "isbn = ?" in sql
+                return ISBN_GUARD in sql
 
             respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [{
                 "title": "Dune", "author_name": ["Frank Herbert"], "isbn": [ISBN13],
@@ -2068,24 +2696,111 @@ class TestConfirmGuardsReadUnderTheWriteLock:
 
         assert probe_results, f"[{case}] the guard query never ran — the probe did not fire"
         if case == "unchanged_title":
-            # Step 1 is *deliberately* outside the lock: it is a pre-check that
-            # saves two paced outbound calls and decides nothing. Pin that too,
-            # or a probe that only ever fired on the locked connection could be
-            # "fixed" by making it pass on the pre-check instead (G31).
-            assert probe_results[0] == "acquired", (
-                "step 1's pre-check took the write lock — it must not; holding "
-                "it across the outbound lookups stalls every other writer "
-                f"(got {probe_results[0]!r})"
-            )
+            # Step 1 can mark a wished item owned, so it reads under the lock
+            # too. That it lets go before the lookups is the next test's pin.
             assert len(probe_results) == 2, (
-                "the step-1 query must run exactly twice — once unlocked as the "
-                f"pre-check, once under the lock as the re-check (got {probe_results!r})"
+                "the step-1 query must run exactly twice — before the lookups "
+                f"and in the insert block (got {probe_results!r})"
+            )
+            assert probe_results[0].startswith("locked"), (
+                "step 1 read outside the write lock, and it may buy what it "
+                f"finds (got {probe_results[0]!r})"
             )
         assert probe_results[-1].startswith("locked"), (
             f"[{case}] a rival writer could take the write lock while a deciding "
             f"guard was being read (got {probe_results[-1]!r}) — the route is "
             "missing its BEGIN IMMEDIATE, or takes it after the guard SELECT (G18)"
         )
+
+
+    def test_the_printed_isbn_reads_are_locked(self, admin_client, monkeypatch):
+        """Before the cascade, and again after a rival wins the insert: either may buy."""
+        import app.routers.intake as intake_mod
+        from app.database import get_db
+        from app.routers import items_common
+
+        async def cascade(isbn13, hc_token, client, *, google_api_key=None):
+            with get_db() as rival:
+                _insert_item(rival, title="Dune (rival)", isbn=ISBN13, media_type="book")
+            return FULL_META, "openlibrary", {}, False
+
+        monkeypatch.setattr(items_common, "_lookup_metadata", cascade)
+        probes = []
+        _install_lock_probe(monkeypatch, intake_mod, lambda sql: ISBN_GUARD in sql, probes)
+
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Dune", "isbn": ISBN13}]})
+
+        assert resp.json()["skipped"][0]["reason"] == "ISBN already in library"
+        assert [p.split(":")[0] for p in probes] == ["locked", "locked"]
+
+    @pytest.mark.parametrize("read,count", [(ISBN_GUARD, 2), ("IFNULL(authors", 3)])
+    def test_the_printed_path_asks_again_under_the_insert_lock(
+            self, read, count, admin_client, monkeypatch):
+        """Before the cascade, and again in the block that inserts: by ISBN, by
+        the title in the photo, and by the catalogue's title. The insert gets
+        the connection that still holds the lock."""
+        import app.routers.intake as intake_mod
+        from app.routers import items_common
+
+        _patch_lookup(monkeypatch, result=(FULL_META, "openlibrary", {}, False))
+        probes, held_at_insert = [], []
+        save_item = items_common._save_item
+
+        def _save_item(*args, db=None, **kwargs):
+            held_at_insert.append(db is not None and db.in_transaction)
+            return save_item(*args, db=db, **kwargs)
+
+        monkeypatch.setattr(items_common, "_save_item", _save_item)
+        _install_lock_probe(monkeypatch, intake_mod, lambda sql: read in sql, probes)
+
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Dune (Hardcover)", "isbn": ISBN13}]})
+
+        assert [a["title"] for a in resp.json()["added"]] == ["Dune"]
+        assert [p.split(":")[0] for p in probes] == ["locked"] * count
+        assert held_at_insert == [True]
+
+    @pytest.mark.parametrize("path", ["printed_isbn", "title_search"])
+    @respx.mock
+    def test_a_rival_can_write_while_the_lookup_runs(self, path, admin_client, monkeypatch):
+        """No lock is held across a provider call: it would stall every writer."""
+        import sqlite3
+
+        import app.config
+        from app.routers import items_common
+        from app.services import openlibrary
+
+        probes = []
+
+        def probe():
+            rival = sqlite3.connect(str(app.config.DATABASE_PATH), timeout=0)
+            try:
+                rival.execute("BEGIN IMMEDIATE")
+                probes.append("acquired")
+                rival.rollback()
+            except sqlite3.OperationalError as exc:
+                probes.append(f"locked: {exc}")
+            finally:
+                rival.close()
+
+        async def cascade(isbn13, hc_token, client, *, google_api_key=None):
+            probe()
+            return FULL_META, "openlibrary", {}, False
+
+        async def search(title, author, client, *, lang="en"):
+            probe()
+            return []
+
+        monkeypatch.setattr(items_common, "_lookup_metadata", cascade)
+        monkeypatch.setattr(openlibrary, "search_by_title_author", search)
+        printed = {"isbn": ISBN13} if path == "printed_isbn" else {}
+
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Dune", "authors": "Frank Herbert", **printed}]})
+
+        assert len(resp.json()["added"]) == 1
+        assert probes == ["acquired"]
 
 
 def _install_blind_once(monkeypatch, module, predicate):
@@ -2100,6 +2815,8 @@ def _install_blind_once(monkeypatch, module, predicate):
     Models a race tighter than the write lock: the guard reads empty even
     though a rival row already sits there, so the second defensive layer
     (the `except sqlite3.IntegrityError:` handler) is what has to catch it.
+
+    Returns the state; `["blinded"]` says whether a statement matched (G106).
     """
     from contextlib import contextmanager
 
@@ -2132,6 +2849,7 @@ def _install_blind_once(monkeypatch, module, predicate):
             yield BlindingConnection(conn)
 
     monkeypatch.setattr(module, "get_db", blinding_get_db)
+    return state
 
 
 class TestConfirmRaces:
@@ -2176,6 +2894,37 @@ class TestConfirmRaces:
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE title = 'Dune'").fetchone()["c"] == 1
 
+    def test_a_rival_on_the_printed_path_that_the_re_check_misses_is_classified(
+            self, admin_client, db, monkeypatch):
+        """The printed path's own `IntegrityError` arm. The rival commits during
+        the lookup, and the second ISBN read, the one beside the insert, misses it."""
+        import app.routers.intake as intake_mod
+        from app.database import get_db
+        from app.routers import items_common
+
+        async def cascade(isbn13, hc_token, client, *, google_api_key=None):
+            with get_db() as rival:
+                _insert_item(rival, title="Dune (rival)", isbn=ISBN13, media_type="book")
+            return FULL_META, "openlibrary", {}, False
+
+        monkeypatch.setattr(items_common, "_lookup_metadata", cascade)
+        reads = []
+
+        def second_isbn_read(sql):
+            if ISBN_GUARD in sql:
+                reads.append(sql)
+                return len(reads) == 2
+            return False
+
+        _install_blind_once(monkeypatch, intake_mod, second_isbn_read)
+
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Dune", "isbn": ISBN13}]})
+
+        assert resp.json()["skipped"] == [{"title": "Dune", "reason": "ISBN already in library"}]
+        assert len(reads) == 2
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
     @respx.mock
     def test_weak_path_isbn_guard_blinded_once_still_classifies_the_integrity_error(
         self, admin_client, db, monkeypatch,
@@ -2197,12 +2946,13 @@ class TestConfirmRaces:
                       "languages": []}]
 
         monkeypatch.setattr(openlibrary, "search_by_title_author", fake_search)
-        _install_blind_once(monkeypatch, intake_mod, lambda sql: "isbn = ?" in sql)
+        blind = _install_blind_once(monkeypatch, intake_mod, lambda sql: ISBN_GUARD in sql)
 
         resp = admin_client.post("/api/intake/confirm", json={
             "books": [{"title": "Dune", "authors": "Frank Herbert", "media_type": "book"}],
         })
 
+        assert blind["blinded"], "the guard query never ran"
         data = resp.json()
         assert data["added"] == []
         assert data["skipped"][0]["reason"] == "ISBN already in library"
@@ -2256,7 +3006,7 @@ def _stub_download_to_item(monkeypatch, result):
 
 
 def _run_background_tasks_inline(monkeypatch):
-    """Make `intake`'s `asyncio.create_task` run its coroutine to completion
+    """Make `intake`'s `background.spawn` run its coroutine to completion
     immediately instead of merely scheduling it on the TestClient portal's
     loop. `_enrich_import_covers` has no internal `await` -- `filter_cover_
     eligible` and `enqueue_many` are both sync -- so one `send(None)` runs it
@@ -2272,7 +3022,7 @@ def _run_background_tasks_inline(monkeypatch):
             pass
         return None
 
-    monkeypatch.setattr(intake.asyncio, "create_task", _immediate)
+    monkeypatch.setattr(intake.background, "spawn", _immediate)
 
 
 class TestCoverDownloadOnAcceptedHit:

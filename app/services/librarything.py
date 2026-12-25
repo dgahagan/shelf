@@ -9,6 +9,7 @@ from urllib.parse import quote
 from xml.etree import ElementTree
 
 
+from app import i18n
 from app.services import outbound, provider_result
 from app.services.isbn import canonical_isbn_pair
 
@@ -152,7 +153,8 @@ async def edition_cover(isbn, client, google_key=None) -> provider_result.Provid
                 if english and _matches(identifiers, isbn) and url and covers.is_allowed_cover_url(url):
                     return provider_result.found(provider, {"url": url, "thumbnail": url, "source": source,
                             "edition_isbn": isbn, "edition_language": "en",
-                            "label": "English cover from another edition"})
+                            # Per call: a cached caption would show every reader the first one's language.
+                            "label": i18n.gettext("English cover from another edition")})
             outcomes.append(provider_result.no_match(provider, status=200))
         except Exception:
             outcomes.append(provider_result.transport_failed(provider))
@@ -192,7 +194,11 @@ async def search_covers(isbn, token, client, google_key=None) -> provider_result
     return provider_result.combine(outcomes, provider="librarything")
 
 
-async def download_cover(item_id, isbn, token, client, google_key=None):
+async def download_cover(item_id, isbn, token, client, google_key=None, *, into=None):
+    """The first related edition's cover: `(path, candidate)`, or `(None, None)`.
+
+    `into` is a `covers.Staged`: the image is kept there and not written.
+    """
     from app.services import covers
     try:
         async with asyncio.timeout(BUDGET):
@@ -200,7 +206,7 @@ async def download_cover(item_id, isbn, token, client, google_key=None):
                 if not result.found:
                     continue
                 candidate = result.payload
-                path = await covers._download_to_item(item_id, candidate["url"], client)
+                path = await covers._download_to_item(item_id, candidate["url"], client, into=into)
                 if path:
                     return path, candidate
     except TimeoutError:

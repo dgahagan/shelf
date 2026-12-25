@@ -75,8 +75,9 @@
                         </button>
                     </template>
                 </div>
-                <p x-show="copiedFrom" class="text-xs text-shelf-success mt-1">
-                    {{ _('Copied fields from') }} <span x-text="copiedFrom"></span> {{ _('— edit anything below before adding.') }}
+                <p x-show="copiedFrom" class="text-xs text-shelf-success mt-1 wrap-anywhere">
+                    <span x-text="copiedLine"></span>
+                    <span x-show="copyKept">{{ _('Fields you changed while it loaded were kept.') }}</span>
                 </p>
                 <p x-show="copyError" class="text-xs text-shelf-error mt-1" x-text="copyError"></p>
             </div>

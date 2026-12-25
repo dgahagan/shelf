@@ -15,7 +15,7 @@ from typing import Iterable
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
 from app.features import FEATURES
 from app.i18n import N_
-from app.services import digitization
+from app.services import digitization, trip
 
 #: Question 1: every media type once, grouped as a person says them.
 MEDIA_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -68,6 +68,7 @@ BOUND: dict[str, frozenset[str]] = {
     "digitization": digitization.MEDIA_TYPES,
     "komga": frozenset({"comic", "manga"}),
     "romm": frozenset({"video_game"}),
+    "trip": frozenset(trip.MEDIA_TYPES),
 }
 
 #: Question 3's values, fewest features first.

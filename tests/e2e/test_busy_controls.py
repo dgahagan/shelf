@@ -9,7 +9,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.conftest import _wait_held, assert_page_clean, insert_item
 
 pytestmark = pytest.mark.e2e
 
@@ -36,14 +36,6 @@ def _hold(pg, pattern):
 
     pg.route(pattern, handler)
     return held, bodies
-
-
-def _wait_held(pg, held, n=1):
-    for _ in range(100):
-        if len(held) >= n:
-            return
-        pg.wait_for_timeout(50)
-    raise AssertionError(f"expected {n} held request(s), saw {len(held)}")
 
 
 def _open_scan_add(pg, live_server):
@@ -108,12 +100,17 @@ def test_a_typed_scan_keeps_focus_and_scans_twice(live_server, authed_page):
     authed_page.fill("#isbn-input", "9780000118001")
     authed_page.press("#isbn-input", "Enter")
     _wait_held(authed_page, held, 1)
-    expect(default_btn).to_be_disabled()
+    expect(default_btn).to_have_attribute("aria-busy", "true")
+    expect(default_btn).to_be_enabled()  # so the next scan's Enter works
     assert authed_page.evaluate("document.activeElement.id") == "isbn-input"
+    authed_page.press("#isbn-input", "Enter")  # the field is empty: no request
+    authed_page.wait_for_timeout(300)
     held[0].fulfill(status=200, content_type="text/html",
                     body='<div class="scan-result" data-testid="busy-scan-1">one</div>')
     expect(authed_page.get_by_test_id("busy-scan-1")).to_be_visible()
-    expect(default_btn).to_be_enabled()
+    expect(default_btn).not_to_have_attribute("aria-busy", "true")
+    authed_page.wait_for_timeout(300)  # a queued second press would go out now
+    assert len(held) == 1
 
     authed_page.fill("#isbn-input", "9780000118002")
     authed_page.press("#isbn-input", "Enter")
@@ -126,8 +123,8 @@ def test_a_typed_scan_keeps_focus_and_scans_twice(live_server, authed_page):
 
 
 def test_a_cancelled_scan_request_marks_nothing(live_server, authed_page):
-    """scan.js cancels beforeRequest in Lend mode with no borrower; htmx then
-    fires no afterRequest, so marking the button would strand it disabled."""
+    """scan.js refuses a Lend scan with no borrower at shelf:scan-submit, before
+    any request exists. Nothing would release a button marked busy then."""
     authed_page.goto(f"{live_server['url']}/scan")
     authed_page.wait_for_load_state("networkidle")
     lend = authed_page.get_by_role("button", name="Lend", exact=True)
@@ -248,15 +245,17 @@ def test_the_visible_scan_button_is_busy_and_cannot_double_submit(live_server, a
     authed_page.fill("#isbn-input", "9780000194039")
     btn.click()
     _wait_held(authed_page, held, 1)
-    expect(btn).to_be_disabled()
     expect(btn).to_have_attribute("aria-busy", "true")
-    btn.click(force=True)
+    expect(btn).to_be_enabled()
+    btn.click()  # the field is empty: no request, now or after the reply
     authed_page.wait_for_timeout(300)
     assert len(held) == 1
     held[0].fulfill(status=200, content_type="text/html",
                     body='<div class="scan-result" data-testid="busy-visible-scan">done</div>')
     expect(authed_page.get_by_test_id("busy-visible-scan")).to_be_visible()
-    expect(btn).to_be_enabled()
+    expect(btn).not_to_have_attribute("aria-busy", "true")
+    authed_page.wait_for_timeout(300)
+    assert len(held) == 1
 
 
 # --- Focus after the request ends ---
@@ -275,6 +274,14 @@ def _wait_focus_dropped(pg, btn):
     """Disabling the button drops its focus to <body>, which is the state under test."""
     expect(btn).to_be_disabled()
     expect(pg.locator("body")).to_be_focused()
+
+
+def _expect_busy_with_the_field_focused(btn, field):
+    """A scan's button is busy but never disabled, and the field has the focus
+    already: scan-queue.js puts it there at submit, not after the reply."""
+    expect(btn).to_have_attribute("aria-busy", "true")
+    expect(btn).to_be_enabled()
+    expect(field).to_be_focused()
 
 
 def _focus_visible(locator):
@@ -379,7 +386,8 @@ def test_a_button_removed_during_its_request_raises_no_error(live_server, authed
 @pytest.mark.parametrize("how", ["network_error", "server_error"])
 def test_a_failed_scan_leaves_focus_in_the_barcode_field(live_server, authed_page, how):
     """A barcode scanner types into whatever has focus, so on Scan the field
-    gets focus after every outcome, whether Enter or the button sent the code."""
+    gets focus as the code is sent, by Enter or by the button, and a failure
+    does not move it."""
     held, _ = _hold(authed_page, "**/api/scan")
     _open_scan_add(authed_page, live_server)
     field = authed_page.locator("#isbn-input")
@@ -388,16 +396,16 @@ def test_a_failed_scan_leaves_focus_in_the_barcode_field(live_server, authed_pag
     field.press("Enter")
     _wait_held(authed_page, held, 1)
     _fail(held[0], how)
-    expect(_scan_default_button(authed_page)).to_be_enabled()
+    expect(_scan_default_button(authed_page)).not_to_have_attribute("aria-busy", "true")
     expect(field).to_be_focused()
 
     btn = authed_page.get_by_test_id("scan-submit")
     field.fill("9780000118007")
     btn.click()
     _wait_held(authed_page, held, 2)
-    _wait_focus_dropped(authed_page, btn)
+    _expect_busy_with_the_field_focused(btn, field)
     _fail(held[1], how)
-    expect(btn).to_be_enabled()
+    expect(btn).not_to_have_attribute("aria-busy", "true")
     expect(field).to_be_focused()
 
 
@@ -414,7 +422,7 @@ def test_a_failed_shelf_fill_scan_leaves_focus_in_the_barcode_field(live_server,
     field.fill("9780000118008")
     btn.click()
     _wait_held(authed_page, held)
-    _wait_focus_dropped(authed_page, btn)
+    _expect_busy_with_the_field_focused(btn, field)
     _fail(held[0], how)
-    expect(btn).to_be_enabled()
+    expect(btn).not_to_have_attribute("aria-busy", "true")
     expect(field).to_be_focused()

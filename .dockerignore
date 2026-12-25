@@ -1,6 +1,6 @@
 # Defense-in-depth: the Dockerfile only COPYs requirements.txt, app/,
-# static/, and entrypoint.sh, but keep secrets and local state out of the
-# build context entirely so a future COPY change can't leak them.
+# static/, entrypoint.sh and CHANGELOG.md, but keep secrets and local state out
+# of the build context entirely so a future COPY change can't leak them.
 .env
 data/
 data-dev/
@@ -19,4 +19,5 @@ docs/
 scripts/
 node_modules/
 *.md
+!CHANGELOG.md
 .ruff_cache/

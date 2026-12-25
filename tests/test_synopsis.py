@@ -6,6 +6,7 @@ import httpx
 import pytest
 import respx
 
+from app.database import get_db
 from app.services import provider_result, synopsis
 from tests.conftest import _insert_item
 
@@ -149,6 +150,157 @@ class TestSlugTitles:
         assert desc == "A grappling manual."
 
 
+def _both_ways(*pairs):
+    return [pair for a, b in pairs for pair in ((a, b), (b, a))]
+
+
+HARDCASTLE = "The {} Deaths of Evelyn Hardcastle"
+
+
+class TestTitlesInEveryScript:
+    """The guard for an item with no author. It is not symmetric: a found title
+    that is a part of ours is accepted, and the reverse is not."""
+
+    @pytest.mark.parametrize("ours,found", _both_ways(
+        # Another title with the same number
+        ("Идиот 1", "Война 1"),
+        ("Ιλιάδα 1", "Οδύσσεια 1"),
+        ("三体 1", "流浪地球 1"),
+        ("الأيام 1", "الحرافيش 1"),
+        # Another volume
+        ("The Walking Dead Volume 1", "The Walking Dead Volume 2"),
+        ("The Walking Dead Volume 1 Part 2", "The Walking Dead Volume 2 Part 1"),
+        ("Мёртвые души. Том 1", "Мёртвые души. Том 2"),
+        ("ワンピース 1", "ワンピース 2"),
+        ("ロード・オブ・ザ・リング 1", "ロード・オブ・ザ・リング 2"),
+        ("カラマーゾフの兄弟 上", "カラマーゾフの兄弟 下"),
+        ("ハリー・ポッターと賢者の石", "ハリー・ポッターと秘密の部屋"),
+        # A hyphen before the volume number, and a part number they share
+        ("Мёртвые души. Том I Часть 1", "Мёртвые души. Том-II Часть 1"),
+        # One volume mark apart, in a title long enough to outvote it
+        ("ダ・ヴィンチ・コード 上", "ダ・ヴィンチ・コード 下"),
+        ("ロード・オブ・ザ・リング 上巻", "ロード・オブ・ザ・リング 下巻"),
+        # The enclosed marks for the first, middle and last volume
+        ("罪と罰\u32a4", "罪と罰\u32a5"),
+        ("罪と罰\u32a4", "罪と罰\u32a6"),
+        ("罪と罰\u32a5", "罪と罰\u32a6"),
+        # One mark apart
+        ("\u0930\u093e\u092e", "\u0930\u094b\u092e"),
+        ("\u30cf\u30cf", "\u30d1\u30d1"),
+        ("\u30cf\u30cf", "\u30cf\u309c\u30cf\u309c"),
+        # An accent does not cut a word into single letters that match
+        ("\u0141o\u0301dz\u0301", "A\u00f1o"),
+        ("P\u00e2t\u00e9", "\u00c9t\u00e9"),
+        ("T\u00edtulo", "T"),
+        ("M\u00e1s", "S\u00e9"),
+        # Another volume, its number a word
+        ("The Bad Beginning: Book the First", "The Bad Beginning: Book the Second"),
+        ("Mistborn: The Graphic Edition, Volume One", "Mistborn: The Graphic Edition, Volume Two"),
+        ("Capital: Volume One Part Two", "Capital: Volume Two Part One"),
+        ("The Walking Dead Compendium Volume One", "The Walking Dead Compendium Volume Two"),
+        ("Collected Stories Volume One", "Collected Stories Volume Two"),
+        ("My First Book of Animals", "My Second Book of Animals"),
+        ("Der Zauberberg: Erster Band", "Der Zauberberg: Zweiter Band"),
+        ("Krieg und Frieden: Band eins", "Krieg und Frieden: Band zwei"),
+        ("Eragon: Das erste Buch", "Eragon: Das zweite Buch"),
+        ("Les Misérables: Tome premier", "Les Misérables: Tome deuxième"),
+        ("Les Misérables: Tome un", "Les Misérables: Tome deux"),
+        ("Les Misérables: Première partie", "Les Misérables: Seconde partie"),
+        ("I promessi sposi: Volume primo", "I promessi sposi: Volume secondo"),
+        ("I promessi sposi: Parte prima", "I promessi sposi: Parte seconda"),
+        ("De ontdekking van de hemel: Deel een", "De ontdekking van de hemel: Deel twee"),
+        ("De ontdekking van de hemel: Eerste deel", "De ontdekking van de hemel: Tweede deel"),
+        ("Мёртвые души: Том первый", "Мёртвые души: Том второй"),
+        ("Мёртвые души. Том первый", "Мёртвые души. Том второй"),
+        ("Война и мир. Книга первая", "Война и мир. Книга вторая"),
+        ("Тихий Дон: Книга третья", "Тихий Дон: Книга четвёртая"),
+        ("ロード・オブ・ザ・リング 前編", "ロード・オブ・ザ・リング 後編"),
+        ("デスノート ザ・ラスト・ネーム 前編", "デスノート ザ・ラスト・ネーム 後編"),
+    ))
+    def test_another_title_is_refused(self, ours, found):
+        assert synopsis._title_close_enough(ours, found) is False
+
+    @pytest.mark.parametrize("ours,found", _both_ways(
+        ("Война и мир", "Война и мир"),
+        ("Война и мир", "ВОЙНА И МИР"),
+        ("三体", "三体"),
+        ("채식주의자", "채식주의자"),
+        ("गोदान", "गोदान!"),
+        ("كِتَاب الأيام", "كتاب الأيام"),
+        ("Чёрный обелиск", "Черный обелиск"),
+        ("Οδύσσεια", "ΟΔΥΣΣΕΙΑ"),
+        ("الأيام \u0662", "الأيام 2"),
+        ("\u30cf\u30cf", "\uff8a\uff8a"),
+        ("\u30d1\u30d1", "\u30cf\u309c\u30cf\u309c"),
+        ("\u30ac\u30ac", "\u30ab\u309b\u30ab\u309b"),
+        ("三体 \uff12", "三体 2"),
+        ("\u00c9t\u00e9", "Ete"),
+        ("Hawai\u02bbi", "Hawaii"),
+        ("Rocky \u2161", "Rocky II"),
+        ("\u00bd", "1/2"),
+        ("ダ・ヴィンチ・コード 上", "ダ・ヴィンチ・コード 上"),
+        ("罪と罰\u32a4", "罪と罰上"),
+        (HARDCASTLE.format("7\u00bd"), HARDCASTLE.format("7 1/2")),
+    ))
+    def test_the_same_title_is_accepted(self, ours, found):
+        assert synopsis._title_close_enough(ours, found) is True
+
+    @pytest.mark.parametrize("ours,found", [
+        ("mark hatmaker no holds barred fighting", "No-Holds-Barred Fighting"),
+        ("1984 george orwell 2004", "1984"),
+        ("20 000 leagues under the sea", "20,000 Leagues Under the Sea"),
+        ("20,000 Leagues Under the Sea", "20000 Leagues Under the Sea"),
+        ("20000 Leagues Under the Sea Illustrated Classic Edition",
+         "20,000 Leagues Under the Sea Illustrated Classic Edition"),
+        # A number word with no volume word beside it is an ordinary word.
+        ("ready player one ernest cline 2011", "Ready Player One"),
+    ])
+    def test_a_found_title_that_is_part_of_ours_is_accepted(self, ours, found):
+        assert synopsis._title_close_enough(ours, found) is True
+
+    @pytest.mark.parametrize("ours,found,accepted", [
+        # A number the found title repeats must be repeated in ours
+        ("Red Moon Volume 1", "Red Moon Volume 1 Part 1", False),
+        # Seven words of ten are enough, six are not
+        ("red moon rises over silent winter harbour",
+         "red moon rises over silent winter harbour before dawn breaks", True),
+        ("red moon rises over silent winter",
+         "red moon rises over silent winter before every dawn breaks", False),
+        # The stop words of the found title do not count
+        ("Hobbit", "The Hobbit", True),
+    ], ids=["repeated-number", "seven-of-ten", "six-of-ten", "stop-word"])
+    def test_where_the_line_is(self, ours, found, accepted):
+        assert synopsis._title_close_enough(ours, found) is accepted
+
+    @pytest.mark.parametrize("ours", ["Dune", "三体", "???", ""])
+    @pytest.mark.parametrize("found", [None, "", "???"])
+    def test_a_found_title_with_no_word_is_refused(self, ours, found):
+        assert synopsis._title_close_enough(ours, found) is False
+
+    @staticmethod
+    async def _fetch(title, authors, found_title):
+        """What `fetch_description` stores when Open Library answers with one book."""
+        respx.get(GB_URL).mock(return_value=httpx.Response(200, json={}))
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [{
+            "key": "/works/OL1W", "title": found_title, "author_name": ["Лев Толстой"]}]}))
+        respx.get("https://openlibrary.org/works/OL1W.json").mock(
+            return_value=httpx.Response(200, json={"description": "About it."}))
+        async with httpx.AsyncClient() as client:
+            return await synopsis.fetch_description(None, title, authors, client)
+
+    @pytest.mark.parametrize("title,authors,found,stored", [
+        ("Идиот 1", None, "Война 1", None),
+        ("Война и мир", None, "Война и мир", "About it."),
+        # With an author, only the author is checked.
+        ("Идиот 1", "Лев Толстой", "Война и мир", "About it."),
+        ("Мёртвые души. Том первый", None, "Мёртвые души. Том второй", None),
+    ], ids=["another-title", "own-title", "author-only", "another-word-volume"])
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_the_description_that_is_stored(self, title, authors, found, stored):
+        assert await self._fetch(title, authors, found) == stored
+
+
 class TestStripHtml:
     def test_cleans_api_rich_text(self):
         # Import inside the test: app.main import needs the isolated-DB fixture
@@ -225,3 +377,161 @@ class TestBackfillStream:
     def test_admin_only(self, editor_client):
         resp = editor_client.get("/api/synopses/backfill/stream")
         assert resp.status_code in (401, 403)
+
+
+# ── The item changes while the lookup runs ──────────────────────────────────
+
+OLD = "2001-01-01 00:00:00"
+#: What happens to the item during the lookup -> whether it has a synopsis after.
+MEANWHILE = {
+    "typed": ("UPDATE items SET description = 'Mine' WHERE id = ?", True),
+    "retitled": ("UPDATE items SET title = 'Emma' WHERE id = ?", False),
+    "other-author": ("UPDATE items SET authors = 'J. Austen' WHERE id = ?", False),
+    "other-isbn": ("UPDATE items SET isbn = '9780306406157' WHERE id = ?", False),
+    "other-type": ("UPDATE items SET media_type = 'ebook' WHERE id = ?", False),
+    "trashed": ("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", False),
+    "deleted": ("DELETE FROM items WHERE id = ?", False),
+}
+changes = pytest.mark.parametrize("sql,has_one", MEANWHILE.values(), ids=MEANWHILE.keys())
+
+
+def _waiting(db, title="Dune", **fields):
+    item_id = _insert_item(db, title=title, isbn=fields.pop("isbn", None), authors="F. Herbert",
+                           updated_at=OLD, **fields)
+    db.commit()
+    return item_id
+
+
+def _stub_fetch(monkeypatch, during=lambda title: None):
+    """Every lookup finds "Fetched"; `during(title)` runs while it is out."""
+    asked = []
+
+    async def fetch(isbn, title, authors, client, **keys):
+        asked.append(title)
+        during(title)
+        return "Fetched"
+
+    monkeypatch.setattr(synopsis, "fetch_description", fetch)
+    return asked
+
+
+def _write(sql, *params):
+    """A rival on its own connection: the stub runs on the portal thread (G223)."""
+    with get_db() as rival:
+        rival.execute(sql, params)
+
+
+def _row(db, item_id):
+    row = db.execute("SELECT description, updated_at FROM items WHERE id = ?", (item_id,)).fetchone()
+    return row and tuple(row)
+
+
+def _backfill(client):
+    lines = client.get("/api/synopses/backfill/stream").text.splitlines()
+    return [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
+
+
+def _after(name_sql):
+    """What the item must look like: as the change left it."""
+    if name_sql.startswith("DELETE"):
+        return None
+    return ("Mine" if "description" in name_sql else None, OLD)
+
+
+@changes
+def test_the_button_writes_nothing_to_an_item_that_changed(sql, has_one, editor_client, db, monkeypatch):
+    item_id = _waiting(db)
+    asked = _stub_fetch(monkeypatch, lambda title: _write(sql, item_id))
+
+    answer = editor_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
+
+    assert asked == ["Dune"] and answer["ok"] is has_one
+    assert _row(db, item_id) == _after(sql)
+
+
+@changes
+def test_the_backfill_writes_nothing_to_an_item_that_changed(sql, has_one, admin_client, db, monkeypatch):
+    item_id = _waiting(db)
+    asked = _stub_fetch(monkeypatch, lambda title: _write(sql, item_id))
+
+    done = _backfill(admin_client)[-1]
+
+    assert asked == ["Dune"]
+    assert (done["success"], done["failed"]) == ((1, 0) if has_one else (0, 1))
+    assert _row(db, item_id) == _after(sql)
+
+
+@pytest.mark.parametrize("empty", [None, ""])
+@pytest.mark.parametrize("how", ["button", "backfill"])
+def test_an_unchanged_item_gets_the_synopsis(how, empty, admin_client, db, monkeypatch):
+    item_id = _waiting(db, description=empty)
+    _stub_fetch(monkeypatch)
+
+    if how == "button":
+        assert admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json() == {"ok": True}
+    else:
+        assert _backfill(admin_client)[-1]["success"] == 1
+
+    description, updated_at = _row(db, item_id)
+    assert description == "Fetched" and updated_at > OLD
+
+
+@pytest.mark.parametrize("sql,status", [
+    (MEANWHILE["typed"][0], "found"),
+    (MEANWHILE["trashed"][0], "not found"),
+    (MEANWHILE["deleted"][0], "not found"),
+    ("UPDATE items SET media_type = 'dvd' WHERE id = ?", "not found"),
+])
+def test_the_backfill_asks_nothing_for_an_item_changed_before_its_turn(
+        sql, status, admin_client, db, monkeypatch):
+    _waiting(db, title="First")
+    second = _waiting(db, title="Second")
+    _waiting(db, title="Third")
+    asked = _stub_fetch(monkeypatch, lambda title: title == "First" and _write(sql, second))
+
+    events = _backfill(admin_client)
+
+    assert asked == ["First", "Third"]
+    assert [(e["title"], e["status"]) for e in events[:-1]] == [
+        ("First", "found"), ("Second", status), ("Third", "found")]
+    assert _row(db, second) == _after(sql)
+
+
+def test_the_backfill_looks_up_the_details_of_the_moment(admin_client, db, monkeypatch):
+    _waiting(db, title="First")
+    second = _waiting(db, title="Second")
+    asked = _stub_fetch(monkeypatch, lambda title: title == "First" and _write(
+        "UPDATE items SET title = 'Corrected' WHERE id = ?", second))
+
+    assert _backfill(admin_client)[-1]["success"] == 2
+    assert asked == ["First", "Corrected"]
+
+
+def test_a_store_that_fails_does_not_end_the_backfill(admin_client, db, monkeypatch):
+    first, second = _waiting(db, title="First"), _waiting(db, title="Second")
+    _stub_fetch(monkeypatch)
+    real = synopsis.store_if_empty
+
+    def store(item_id, seen, text):
+        if item_id == first:
+            raise RuntimeError("disk full")
+        return real(item_id, seen, text)
+
+    monkeypatch.setattr(synopsis, "store_if_empty", store)
+
+    done = _backfill(admin_client)[-1]
+
+    assert (done["type"], done["success"], done["failed"]) == ("done", 1, 1)
+    assert _row(db, second)[0] == "Fetched"
+
+
+def test_no_rival_writes_between_the_second_reading_and_the_store(db, monkeypatch):
+    from tests.test_intake import _install_lock_probe
+
+    item_id = _waiting(db)
+    seen = synopsis.read(item_id)
+    probes = []
+    _install_lock_probe(monkeypatch, synopsis, lambda sql: "FROM items_live WHERE id = ?" in sql, probes)
+
+    assert synopsis.store_if_empty(item_id, seen, "Fetched") is True
+    assert probes and all(probe.startswith("locked") for probe in probes), probes

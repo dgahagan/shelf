@@ -1,6 +1,7 @@
 """Nav tab registry, visibility resolution, and settings-cache invalidation."""
 
 import json
+import re
 
 import pytest
 
@@ -399,7 +400,7 @@ def test_active_tab_is_highlighted(admin_client, db):
     html = admin_client.get("/stats").text
     import re
     anchor = re.search(r'<a[^>]*data-nav-tab="stats"[^>]*>', html).group(0)
-    assert "bg-shelf-hover text-white" in anchor
+    assert "bg-shelf-hover text-shelf-strong" in anchor
     other = re.search(r'<a[^>]*data-nav-tab="store"[^>]*>', html).group(0)
     assert "text-shelf-muted" in other
 
@@ -449,10 +450,10 @@ def test_group_button_is_active_on_a_member_page(admin_client, db):
     import re
     pattern = r'<button[^>]*data-nav-group-button="explore"[^>]*>'
     on_member = re.search(pattern, admin_client.get("/series").text).group(0)
-    assert "bg-shelf-hover text-white" in on_member
+    assert "bg-shelf-hover text-shelf-strong" in on_member
     elsewhere = re.search(pattern, admin_client.get("/browse").text).group(0)
     assert "text-shelf-muted" in elsewhere
-    assert "bg-shelf-hover text-white" not in elsewhere
+    assert "bg-shelf-hover text-shelf-strong" not in elsewhere
 
 
 def test_hamburger_heads_each_group_with_its_members(admin_client, db):
@@ -664,6 +665,27 @@ def test_a_manually_hidden_unavailable_tab_is_unchecked_and_hinted(admin_client,
     assert _has_hint(row)
 
 
+@pytest.mark.parametrize("hidden", [False, True])
+def test_the_trip_list_has_no_navigation_row_while_it_is_off(admin_client, db, hidden):
+    """A person who never turns it on sees it in Features only. Saving the form
+    without the row must not hide the tab for good (nor bring back one that was
+    hidden by hand)."""
+    _set(db, "nav_hidden_tabs", json.dumps(["trip"] if hidden else []))
+    assert _is_checked(_row(admin_client.get("/settings").text, "trip")) is not hidden
+    _set_feature("trip", False)
+    html = admin_client.get("/settings").text
+    form = html[html.index('action="/api/settings/nav"'):]
+    form = form[:form.index("</form>")]
+    assert 'data-nav-setting-row="trip"' not in form and "Trip list" not in form
+    assert 'data-nav-setting-row="shelf-fill"' in form
+    sent = [re.search(r'name="([^"]*)"', tag).group(1) for tag in re.findall(r"<input[^>]*>", form)
+            if 'type="hidden"' in tag or "checked" in tag]
+    assert ("trip" in sent) is not hidden
+    assert _post_nav(admin_client, sent).status_code == 303
+    _set_feature("trip", True)
+    assert ("trip" in _keys(ADMIN)) is not hidden
+
+
 def test_saving_the_form_while_a_tab_is_auto_hidden_keeps_the_preference(admin_client, db):
     """The trap the disabled-checkbox alternative would have shipped.
 
@@ -848,6 +870,12 @@ def test_every_top_level_page_is_reachable_from_the_nav():
         "/settings/guide/done": (
             "where saving the guide lands, not the nav. The redirect is pinned by "
             "test_setup_guide_page.py::test_saving_writes_the_boxes_as_sent"
+        ),
+        "/settings/version": (
+            "reached from the version line in the Settings heading "
+            "(fragments/settings/page_header.html, data-testid settings-version), "
+            "not the nav: only a server admin sees it, now and then. The link is "
+            "pinned by test_version_page.py::test_the_settings_heading_links_the_page"
         ),
         "/cover-review": (
             "reached from Settings -> Data -> Maintenance, not the nav: a "

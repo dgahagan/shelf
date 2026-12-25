@@ -1,1 +1,3 @@
-<p id="trip-progress" role="status" data-testid="trip-progress" class="text-sm text-shelf-muted">{{ _('%(packed)s of %(total)s packed', packed=packed, total=rows | length) }}</p>
+{#- How much is packed. The list page always holds this element, so that a row's
+    answer can replace it out of band (`oob`). Expects `counts`. -#}
+<p id="trip-progress" role="status" data-testid="trip-progress"{% if oob | default(false) %} hx-swap-oob="true"{% endif %} class="text-sm text-shelf-muted">{% if counts.total %}{{ _('%(packed)s of %(total)s packed', packed=counts.packed, total=counts.total) }}{% endif %}</p>

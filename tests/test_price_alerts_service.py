@@ -126,6 +126,123 @@ class TestDrops:
         assert price_alerts.previous_price(db, b, bid) is None
 
 
+def _ago(db, item_id, price, days):
+    """One lookup `days` days ago."""
+    return db.execute(
+        "INSERT INTO price_history (item_id, price, observed_at) VALUES (?, ?, datetime('now', ?))",
+        (item_id, price, f"-{days} days")).lastrowid
+
+
+def _drops(db, **kw):
+    return [(d["title"], d["previous"], d["price"]) for d in price_alerts.recent_drops(db, **kw)]
+
+
+class TestRecentDrops:
+    def test_a_drop_stays_through_equal_lookups_and_misses(self, db):
+        a = _wish(db, 1)
+        _ago(db, a, 20.0, 5)
+        _ago(db, a, None, 4)
+        found = _ago(db, a, 15.0, 3)
+        _ago(db, a, 15.0, 2)
+        _ago(db, a, None, 1)
+        assert price_alerts.recent_drops(db) == [
+            {"id": found, "item_id": a, "title": "Book 1", "previous": 20.0, "price": 15.0}]
+
+    def test_a_small_further_fall_shows_as_the_price_now(self, db):
+        a = _wish(db, 1)
+        for price, days in ((20.0, 3), (15.0, 2), (14.9, 1)):
+            _ago(db, a, price, days)
+        assert _drops(db) == [("Book 1", 20.0, 14.9)]
+
+    def test_the_newest_of_two_drops_counts(self, db):
+        a = _wish(db, 1)
+        _ago(db, a, 30.0, 4)
+        first = _ago(db, a, 20.0, 3)
+        second = _ago(db, a, 10.0, 2)
+        assert [(d["id"], d["previous"], d["price"]) for d in price_alerts.recent_drops(db)] == [
+            (second, 20.0, 10.0)]
+        assert len(price_alerts.recent_drops(db, after_id=first)) == 1
+        assert price_alerts.recent_drops(db, after_id=second) == []
+
+    def test_newest_first_across_items(self, db):
+        a, b = _wish(db, 1), _wish(db, 2)
+        for item in (b, a):
+            _ago(db, item, 20.0, 3)
+        for item in (b, a):
+            _ago(db, item, 10.0, 2)
+        assert [d["item_id"] for d in price_alerts.recent_drops(db)] == [a, b]
+
+    def test_a_rise_takes_it_away(self, db):
+        a = _wish(db, 1)
+        for price, days in ((20.0, 3), (15.0, 2), (15.5, 1)):
+            _ago(db, a, price, days)
+        assert _drops(db) == []
+
+    @pytest.mark.parametrize("sql", [
+        "DELETE FROM list_items WHERE item_id = ?",
+        "UPDATE items SET deleted_at = datetime('now') WHERE id = ?",
+    ])
+    def test_leaving_the_wishlist_or_the_library_takes_it_away(self, db, sql):
+        a = _wish(db, 1)
+        _ago(db, a, 20.0, 3)
+        _ago(db, a, 15.0, 2)
+        assert len(_drops(db)) == 1
+        db.execute(sql, (a,))
+        assert _drops(db) == []
+
+    def test_fourteen_days(self, db):
+        a, b = _wish(db, 1), _wish(db, 2)
+        for item, days in ((a, 13), (b, 15)):
+            _ago(db, item, 20.0, 20)
+            _ago(db, item, 15.0, days)
+            _ago(db, item, 15.0, 1)
+        assert [t for t, _, _ in _drops(db)] == ["Book 1"]
+
+    @pytest.mark.parametrize("previous,price", [
+        (20.0, 17.0), (20.0, 17.01), (9.99, 8.49), (9.99, 8.4915), (14.6, 12.41), (0.0, 0.0)])
+    def test_it_agrees_with_the_digest_at_the_threshold(self, db, previous, price):
+        a = _wish(db, 1)
+        _ago(db, a, previous, 2)
+        _ago(db, a, price, 1)
+        pct = price_alerts.drop_pct(previous, price)
+        assert bool(_drops(db)) is (pct is not None and pct >= 15)
+
+    def test_the_stored_threshold_counts(self, db):
+        a = _wish(db, 1)
+        _ago(db, a, 20.0, 2)
+        _ago(db, a, 15.0, 1)
+        db.execute("INSERT INTO settings (key, value) VALUES ('price_alert_threshold_pct', '30')")
+        assert _drops(db) == []
+
+    def test_another_library_never_shows(self, db):
+        from app import household
+        from app.database import get_db
+
+        db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        for n, hid in ((1, 1), (2, 2)):
+            item = _wish(db, n, household_id=hid)
+            _ago(db, item, 20.0, 2)
+            _ago(db, item, 10.0, 1)
+        db.commit()
+        for hid in (1, 2):
+            with household.household_scope(hid), get_db() as scoped:
+                assert [t for t, _, _ in _drops(scoped)] == [f"Book {hid}"]
+
+    def test_it_walks_the_item_index(self, db):
+        """A page load runs this, so it must not read the whole history."""
+        for n in range(1, 30):
+            item = _wish(db, n)
+            for days in range(40):
+                _ago(db, item, 20.0, days)
+        db.execute("ANALYZE")
+        plan = [r[3] for r in db.execute(
+            f"EXPLAIN QUERY PLAN {price_alerts._RECENT_DROPS_SQL}", ("-14 days", 0, 15))]
+        for alias in ("p", "q"):
+            steps = [s for s in plan if s.split()[1:2] == [alias]]
+            assert steps and all("idx_price_history_item (item_id=? AND observed_at" in s for s in steps), plan
+        assert not [s for s in plan if s.startswith("SCAN") and s.split()[1] in "pqrn"], plan
+
+
 class TestDigest:
     def test_title_pluralisation_and_money(self, db):
         db.commit()

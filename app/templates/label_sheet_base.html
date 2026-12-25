@@ -38,7 +38,7 @@
         <div>
             <h1 class="text-2xl font-bold">{{ _('Label sheet') }}</h1>
             <p class="text-sm text-shelf-muted" data-testid="labels-sheet-summary">
-                {% if count %}{{ _('Labels %(first)s&ndash;%(last)s', first=offset + 1, last=offset + count) }} &middot; {{ stock.label }}{% else %}{{ stock.label }}{% endif %}
+                {% if count %}{{ _('Labels %(first)s&ndash;%(last)s', first=offset + 1, last=offset + count) }} &middot; {{ _(stock.label) }}{% else %}{{ _(stock.label) }}{% endif %}
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -59,7 +59,7 @@
             <select id="labels-sheet-preset" name="preset" data-labels-preset
                     class="w-full max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text">
                 {% for p in presets %}
-                <option value="{{ p.key }}" data-per-sheet="{{ p.per_sheet }}" {% if p.key == stock.key %}selected{% endif %}>{{ p.label }}</option>
+                <option value="{{ p.key }}" data-per-sheet="{{ p.per_sheet }}" {% if p.key == stock.key %}selected{% endif %}>{{ _(p.label) }}</option>
                 {% endfor %}
             </select>
         </div>

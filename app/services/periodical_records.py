@@ -140,6 +140,11 @@ def find_duplicate_issue(
     publication + volume + issue number, then publication + issue date. The
     977 serial variant is intentionally not treated as an issue number.
 
+    **Two full barcodes that differ are two issues**, whatever else agrees:
+    issue numbers restart every year and the volume is often blank. The two
+    weaker reads therefore skip an issue that has a full barcode when the
+    scan has one too. An issue missing either part can still match.
+
     **Live wins.** `periodical_issues` has no unique index, and all three
     reads are bare `LIMIT 1` with no `ORDER BY`, so a trashed issue can
     shadow a live twin that matches equally well. Every read therefore runs
@@ -158,6 +163,12 @@ def find_duplicate_issue(
     issue_number = (issue_number or "").strip() or None
     volume = (volume or "").strip() or None
     issue_date = (issue_date or "").strip() or None
+
+    # The barcode read runs first in each pass, so an issue with a full barcode
+    # that reaches the reads after it is one whose barcode differs.
+    not_another = (
+        " AND (COALESCE(pi.barcode_ean, '') = '' OR COALESCE(pi.barcode_supplement, '') = '')"
+        if ean and supplement else "")
 
     for live_only in (True, False):
         # The fallback joins the physical items, scoped: a trashed issue is a
@@ -178,7 +189,7 @@ def find_duplicate_issue(
                 f"SELECT pi.item_id FROM periodical_issues pi{join} "
                 "WHERE pi.publication_id = ? "
                 "AND COALESCE(pi.volume, '') = COALESCE(?, '') "
-                "AND pi.issue_number = ? COLLATE NOCASE LIMIT 1",
+                f"AND pi.issue_number = ? COLLATE NOCASE{not_another} LIMIT 1",
                 (publication_id, volume, issue_number),
             ).fetchone()
             if row:
@@ -187,7 +198,7 @@ def find_duplicate_issue(
         if issue_date:
             row = db.execute(
                 f"SELECT pi.item_id FROM periodical_issues pi{join} "
-                "WHERE pi.publication_id = ? AND pi.issue_date = ? LIMIT 1",
+                f"WHERE pi.publication_id = ? AND pi.issue_date = ?{not_another} LIMIT 1",
                 (publication_id, issue_date),
             ).fetchone()
             if row:

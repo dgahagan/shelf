@@ -72,6 +72,25 @@ async def test_cover_art_follows_the_archive_redirect_and_names_https_images():
     assert result.payload[0]["cover_url"] == f"https://coverartarchive.org/release/{RID}/1623246869-1200.jpg"
 
 
+@respx.mock
+@pytest.mark.asyncio
+@pytest.mark.parametrize("max_bytes", [None, 100_000])
+async def test_a_merged_release_is_followed_to_the_one_that_replaced_it(max_bytes):
+    """The live service answers a merged id with a 301 (checked 2026-12-23).
+    Unfollowed, it reads as "no such release", so neither an add nor a refresh
+    of a merged release ever reached the item that holds the new one."""
+    merged = "11111111-2222-4333-8444-555555555555"
+    api = "https://musicbrainz.org/ws/2/release"
+    respx.get(url__startswith=f"{api}/{merged}").mock(return_value=httpx.Response(
+        301, headers={"Location": f"{api}/{RID}?inc=media&fmt=json"}))
+    respx.get(url__startswith=f"{api}/{RID}").mock(
+        return_value=httpx.Response(200, json={"id": RID, "title": "Kept"}))
+    async with httpx.AsyncClient() as client:
+        result = await musicbrainz.lookup_release(merged, client, max_bytes=max_bytes)
+    assert result.found
+    assert result.payload["musicbrainz_release_id"] == RID
+
+
 def test_the_archive_image_hosts_are_allowed_cover_hosts():
     from app.services.covers import is_allowed_cover_url
     assert is_allowed_cover_url(f"https://coverartarchive.org/release/{RID}/1.jpg")
@@ -94,7 +113,7 @@ async def test_release_artwork_downloads_the_cover_derivative_not_the_original(d
             "url": "https://coverartarchive.org/release/x/1.jpg",
             "cover_url": "https://coverartarchive.org/release/x/1-1200.jpg", "front": True}])
 
-    async def _download(iid, url, client):
+    async def _download(iid, url, client, *, into):
         asked.append(url)
         return None
 

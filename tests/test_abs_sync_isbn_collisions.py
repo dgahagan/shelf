@@ -2,10 +2,12 @@
 import asyncio
 
 import httpx
+import pytest
 import respx
 
 import app.services.audiobookshelf as abs_svc
 from app.services.audiobookshelf import sync
+from app.services.item_write import trash_item
 from tests.conftest import _insert_item
 
 ABS = "http://abs.example:13378"
@@ -340,3 +342,85 @@ def test_sync_keeps_a_hand_stamped_asin_when_abs_sends_none_or_junk(db):
         assert stats["errors"] == 0
         row = db.execute("SELECT asin FROM items WHERE id = ?", (item_id,)).fetchone()
         assert row["asin"] == "B00STAMPED"
+
+
+# ── An old row under another form of the ISBN ───────────────────────────────
+
+I13, I10 = "9780306406157", "0306406152"
+OLD_FORMS = pytest.mark.parametrize("stored", [I10, "0-306-40615-2", "978 0 306 40615 7"])
+
+
+def _sync(*items):
+    _mock_library(*items)
+    respx.get(url__regex=rf"{ABS}/api/items/.*/cover").mock(return_value=httpx.Response(404))
+    stats = asyncio.run(sync(ABS, "token"))
+    return {name: count for name, count in stats.items() if count}
+
+
+def _linked(db):
+    return [tuple(row) for row in db.execute(
+        "SELECT id, title, isbn, abs_id, deleted_at IS NULL FROM items ORDER BY id")]
+
+
+@OLD_FORMS
+@respx.mock
+def test_a_new_book_links_to_the_item_under_an_old_form(stored, db):
+    """It then follows every other linked item: the ISBN that ABS sends is stored."""
+    item_id = _insert_item(db, title="Manual", isbn=stored, media_type="audiobook")
+    db.commit()
+
+    assert _sync(("li_1", "Synced", I13)) == {"updated": 1}
+    assert _linked(db) == [(item_id, "Synced", I13, "li_1", 1)]
+    assert _sync(("li_1", "Synced", I13)) == {"unchanged": 1}
+
+
+@respx.mock
+def test_the_isbn_13_item_is_linked_when_both_forms_are_held(db):
+    old = _insert_item(db, title="Old form", isbn=I10, media_type="audiobook")
+    new = _insert_item(db, title="Thirteen", isbn=I13, media_type="audiobook")
+    db.commit()
+
+    assert _sync(("li_1", "Synced", I13)) == {"updated": 1}
+    assert _linked(db) == [(old, "Old form", I10, None, 1), (new, "Synced", I13, "li_1", 1)]
+
+
+@respx.mock
+def test_an_item_of_another_format_under_an_old_form_is_not_linked(db):
+    book = _insert_item(db, title="Paper", isbn=I10, media_type="book")
+    db.commit()
+
+    assert _sync(("li_1", "Synced", I13)) == {"added": 1}
+    assert _linked(db)[0] == (book, "Paper", I10, None, 1)
+
+
+@OLD_FORMS
+@respx.mock
+def test_a_linked_item_still_updates_beside_an_old_form(stored, db):
+    linked = _insert_item(db, title="Linked", isbn=I13, media_type="audiobook", abs_id="li_1")
+    other = _insert_item(db, title="Old form", isbn=stored, media_type="audiobook")
+    db.commit()
+
+    assert _sync(("li_1", "New title", I13)) == {"updated": 1}
+    assert _linked(db) == [(linked, "New title", I13, "li_1", 1), (other, "Old form", stored, None, 1)]
+
+
+@respx.mock
+def test_an_old_form_linked_to_another_abs_book_is_a_conflict(db):
+    _insert_item(db, title="Linked", isbn=I10, media_type="audiobook", abs_id="li_gone")
+    db.commit()
+    before = _linked(db)
+
+    assert _sync(("li_1", "Synced", I13)) == {"skipped": 1}
+    assert _linked(db) == before
+
+
+@respx.mock
+def test_a_book_in_trash_still_stops_the_link_to_an_old_form(db):
+    """The ISBN that ABS sends is the one the trashed item holds."""
+    trash_item(db, _insert_item(db, title="Gone", isbn=I13, media_type="audiobook"))
+    _insert_item(db, title="Live", isbn=I10, media_type="audiobook")
+    db.commit()
+    before = _linked(db)
+
+    assert _sync(("li_1", "Synced", I13)) == {"in_trash": 1}
+    assert _linked(db) == before

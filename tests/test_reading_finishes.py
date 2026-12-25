@@ -1,6 +1,7 @@
-"""Writing one Audiobookshelf finish as a read: `reading.finish_held`,
-`finish_candidates`, `record_finish` and `summary_after_finish`, and
-`abs_finished.apply_finish` over them.
+"""Writing one finish as a read: `reading.finish_held`, `finish_candidates`,
+`record_finish` and `summary_after_finish`, and `abs_finished.apply_finish`
+over them; and the parts a finish recorded for several people adds,
+`session_held`, `open_read_by`, the session key and the shared mark.
 
 Driven the way the import drives them: `BEGIN IMMEDIATE` under the library's
 and the reader's scope, classify under the lock, then write. What was written
@@ -276,6 +277,124 @@ def test_a_past_read_added_by_hand_still_leaves_want_to_read_alone(me):
         assert reading.projected_summary(db, me, item) is None
         assert reading.summary_after_finish(db, me, item, before) == {
             "reading_status": "read", "date_started": None, "date_finished": DAY}
+
+
+# --- the session key and the shared mark -----------------------------------------------
+
+KEY = "k" * 22
+
+
+def _marks(user_id, item_id):
+    """{id: (session_key, shared)}"""
+    return {r[0]: r[1:] for r in _rows(
+        "SELECT id, session_key, shared FROM user_reads "
+        "WHERE user_id = ? AND item_id = ?", (user_id, item_id))}
+
+
+def _record(user_id, item_id, **kw):
+    """A finish on DAY and its summary, as a caller records it."""
+    with _as(user_id) as db:
+        db.execute("BEGIN IMMEDIATE")
+        before = reading.latest(db, user_id, item_id)
+        read_id = reading.record_finish(db, user_id, item_id, None, DAY, None, **kw)
+        summary = reading.summary_after_finish(db, user_id, item_id, before)
+        if summary is not None:
+            with reading.writing_back():
+                item_write.update_item_fields(db, item_id, summary)
+    return read_id
+
+
+def test_a_finish_carries_its_key_and_the_shared_mark(me):
+    item = _item(me)
+    read = _record(me, item, session_key=KEY, shared=True)
+    assert _reads(me, item) == {read: (None, DAY, "finished", None)}
+    assert _marks(me, item) == {read: (KEY, 1)}
+    assert _state(me, item) == ("read", None, DAY)
+
+
+def test_a_finish_given_neither_has_no_key_and_is_not_shared(me):
+    new, closed = _item(me, "New"), _item(me, "Closed", reading_status="reading")
+    open_read = _seed(me, closed, None)
+    added = _record(me, new)
+    assert _record(me, closed, closing=open_read) == open_read
+    assert _marks(me, new) == {added: (None, 0)}
+    assert _marks(me, closed) == {open_read: (None, 0)}
+
+
+def test_a_shared_finish_closes_the_open_read_and_keeps_what_it_had(me):
+    item = _item(me, reading_status="reading", date_started="2026-03-02")
+    read = _seed(me, item, None, started="2026-03-02", hc=55, finish_id="p1:1")
+    with _physical() as db:
+        db.execute("INSERT INTO reading_entries (read_id, entered_on, kind, body) "
+                   "VALUES (?, '2026-03-05', 'note', 'a thought')", (read,))
+        db.commit()
+    assert _record(me, item, closing=read, session_key=KEY, shared=True) == read
+    # No finish id was given, so the one it had is not cleared.
+    assert _reads(me, item) == {read: ("2026-03-02", DAY, "finished", "p1:1")}
+    assert _marks(me, item) == {read: (KEY, 1)}
+    assert _rows("SELECT hardcover_read_id FROM user_reads") == [(55,)]
+    assert _rows("SELECT read_id, body FROM reading_entries") == [(read, "a thought")]
+    assert _state(me, item) == ("read", "2026-03-02", DAY)
+
+
+def test_a_key_on_a_trashed_items_read_is_still_held(me):
+    """The unique index spans it, so a view read would promise a free slot."""
+    gone = _item(me, "Gone")
+    _record(me, gone, session_key=KEY)
+    with _as(me) as db:
+        item_write.trash_item(db, gone)
+    with _as(me) as db:
+        assert reading.session_held(db, me, KEY)
+        assert not reading.session_held(db, me, "x" * 22)
+
+
+def test_a_key_is_held_per_reader(me):
+    other = _create_user("bob", "password123", "Bob", "editor")["id"]
+    item = _item(me)
+    _record(me, item, session_key=KEY, shared=True)
+    with _as(other) as db:
+        assert not reading.session_held(db, other, KEY)
+    _record(other, item, session_key=KEY, shared=True)
+    assert len(_reads(me, item)) == len(_reads(other, item)) == 1
+
+
+@pytest.mark.parametrize("started, closes", [
+    ("2026-03-13", True), (DAY, True), ("2026-03", True), (None, True),
+    ("2026-03-15", False), ("2026-04", False),
+])
+def test_a_finish_closes_only_a_read_that_had_started_by_its_day(me, started, closes):
+    item = _item(me)
+    _seed(me, item, ended="2020-01-01")
+    read = _seed(me, item, None, started=started)
+    with _as(me) as db:
+        assert reading.open_read_by(db, me, item, DAY) == (read if closes else None)
+
+
+def test_a_closed_read_or_someone_elses_open_one_is_not_open_for_the_reader(me):
+    other = _create_user("bob", "password123", "Bob", "editor")["id"]
+    item = _item(me)
+    _seed(me, item, ended="2020-01-01")
+    _seed(other, item, None)
+    with _as(me) as db:
+        assert reading.open_read_by(db, me, item, DAY) is None
+
+
+def test_a_finish_older_than_the_latest_read_leaves_the_summary_alone(me):
+    item = _item(me, reading_status="read", date_finished="2026-05-01")
+    latest = _seed(me, item, ended="2026-05-01")
+    read = _record(me, item, session_key=KEY, shared=True)
+    assert set(_reads(me, item)) == {latest, read}
+    assert _state(me, item) == ("read", None, "2026-05-01")
+
+
+def test_the_history_marks_a_shared_read_and_counts_it(me):
+    item = _item(me)
+    alone = _seed(me, item, ended="2020-01-01")
+    together = _record(me, item, session_key=KEY, shared=True)
+    with _as(me) as db:
+        history = reading.history(db, item)
+    assert [(r["id"], r["shared"]) for r in history["reads"]] == [(together, 1), (alone, 0)]
+    assert (history["finished"], history["years"]) == (2, ["2020", "2026"])
 
 
 # --- the preview's status is the import's ----------------------------------------------

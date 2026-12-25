@@ -291,9 +291,17 @@ filters Browse by that tag.
 
 ## Bulk editing
 
-Tick the checkbox on items (or **Select all** for the current filter), and a
-bar appears with actions. The bar takes at most half the screen: on a small
-phone, scroll inside it to reach them all.
+Press **Select**, then tap or click the items you want, or press **Select All** to
+take every item loaded on the page.
+
+- **In a wide window** a bar with the actions appears once something is selected.
+- **On a phone or in a narrow window** a short row at the bottom shows how many
+  items are selected. Press **Actions** to open the actions above it, and press it
+  again to close them. They take at most half the screen, so scroll inside to reach
+  them all. The Escape key closes the actions first; press it again to leave
+  selecting.
+
+The actions are:
 
 - **Move** to a location
 - **Change type**

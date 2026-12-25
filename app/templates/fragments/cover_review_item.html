@@ -52,7 +52,7 @@
             <div class="min-w-0">
                 <h2 class="text-lg font-semibold truncate" data-testid="cover-review-title">{{ item.title }}</h2>
                 <p class="text-sm text-shelf-muted truncate">
-                    {% if item.authors %}{{ item.authors }} · {% endif %}{{ item.media_type }}
+                    {% if item.authors %}{{ item.authors }} · {% endif %}{{ _(media_types[item.media_type]) if item.media_type in media_types else item.media_type }}
                     {%- if item.location_name %} · {{ item.location_name }}{% endif %}
                 </p>
             </div>
@@ -61,7 +61,7 @@
             </p>
         </div>
 
-        <div class="flex gap-5">
+        <div class="flex flex-col sm:flex-row gap-5">
             <div class="w-28 shrink-0">
                 <div class="w-full aspect-2/3 bg-shelf-bg border border-shelf-border rounded-lg flex items-center justify-center"
                      data-cover-shape="{{ cover_shape(item.media_type) }}">

@@ -1,13 +1,14 @@
 {# Settings — Integrations → Collection Valuation card: the Price alerts block.
    A fragment rather than more lines in integrations.html, which is near its
-   size cap (G67). A plain form, no Alpine component: the one @click below
+   size cap (G67). No Alpine component: the one @click below
    calls goToField() from the enclosing settingsTabs scope. #}
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
 <div class="border-t border-shelf-border pt-4 space-y-3" data-testid="price-alerts-block">
     <h3 class="text-sm font-semibold">{{ _('Price alerts') }}</h3>
     {{ feature_notes.feature_off_note('price_alerts') }}
     <p class="text-xs text-shelf-muted" data-testid="price-alert-honesty">{{ _("Tracks the publisher's list price. Good for spotting reprints and price cuts, not used-market deals.") }}</p>
-    <form method="POST" action="{{ base_path }}/api/settings/price-alerts" class="space-y-3">
+    <form method="POST" action="{{ base_path }}/api/settings/price-alerts" class="space-y-3" data-keep-edits
+          hx-post="{{ base_path }}/api/settings/price-alerts" hx-target="#price-alerts-message" hx-swap="innerHTML" hx-sync="this:replace">
         <div class="flex flex-wrap gap-4">
             <div>
                 <label for="price_alert_threshold_pct" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Alert when the price drops by (%%)') }}</label>
@@ -31,7 +32,8 @@
             {% if not secrets_present['notify_url'] %}{{ _("No server-wide URL is set yet.") }}
             <button type="button" @click="goToField('library', 'notify-url-input')" class="text-shelf-accent2 hover:underline" data-testid="price-alert-notify-link">{{ _('Set one under Library → Lending') }}</button>{% endif %}
         </p>
-        <button type="submit" data-testid="price-alert-save"
+        <div id="price-alerts-message" data-form-message class="empty:hidden"></div>
+        <button type="submit" id="price-alerts-save" data-busy-keep-enabled data-testid="price-alert-save"
                 class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
             {{ _('Save') }}
         </button>

@@ -5,7 +5,9 @@ wrapper strips /ingress/test like Home Assistant ingress does, and records
 every request the browser makes outside the prefix and every in-prefix 404.
 The contract: after each walk, both lists are empty.
 """
+import re
 import sqlite3
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -14,8 +16,10 @@ from playwright.sync_api import expect
 from tests.e2e.conftest import (
     ADMIN_PASSWORD, ADMIN_USERNAME, _boot_server, _run_setup_wizard,
     assert_page_clean, assert_page_quiet, attach_page_guard, insert_item, insert_read,
+    open_bulk_actions,
 )
 from tests.e2e.test_location_labels import decode, set_address
+from tests.e2e.test_music_match import assert_reload_is_a_get, bind_release, refuse_an_add
 from tests.e2e.test_sign_out import (
     _cuttable, assert_device_cleared, cached, leave_more_on_the_device, open_store,
 )
@@ -146,6 +150,7 @@ def test_browse_add_clears_mobile_results_and_opens_add_mode(server, browser):
         pg.get_by_role("button", name="Select", exact=True).click()
         expect(add).to_be_hidden()
         cards.first.click()
+        open_bulk_actions(pg)
         expect(pg.get_by_role("button", name="Delete Selected")).to_be_visible()
         pg.get_by_role("button", name="Done", exact=True).click()
         expect(add).to_be_visible()
@@ -284,7 +289,7 @@ def test_share_link_copy_and_open(server, browser):
     anon = browser.new_context()
     sp = attach_page_guard(anon.new_page())
     sp.goto(copied)
-    expect(sp.locator("body")).to_be_visible()
+    expect(sp.locator("h1")).to_have_text("Wishlist")
     css = sp.evaluate("() => [...document.styleSheets].map(s => s.href)")
     assert f"{server['url']}/static/live/css/app.css" in css[0]
     assert_page_clean(sp)
@@ -317,7 +322,7 @@ def test_store_mode_offline_and_foreign_cache_survives(server, browser):
     assert any(n.startswith("shelf-store-") for n in names)
     ctx.set_offline(True)
     pg.reload()
-    expect(pg.locator("body")).to_contain_text("titles cached", timeout=10_000)
+    expect(pg.locator("body")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
     expect(pg.locator("body")).to_contain_text("offline")
     ctx.set_offline(False)
     assert_page_clean(pg)
@@ -365,7 +370,7 @@ def test_the_installed_app_launch_stays_under_the_prefix_offline(server, browser
             ctx.set_offline(True)
             pg.goto(f"{at['url']}/start")
             pg.wait_for_url(f"{at['url']}/store")
-            expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+            expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
             ctx.close()
     finally:
         forget_choice(server["data_dir"])
@@ -475,3 +480,187 @@ def test_a_location_label_holds_the_prefixed_address_and_it_opens_the_page(serve
             conn.commit()
         finally:
             conn.close()
+
+
+def test_the_update_check_stays_under_the_prefix(server, browser):
+    ctx = browser.new_context(locale="en-US")
+    pg = _login(ctx, server)
+
+    def press(testid):
+        with pg.expect_navigation():
+            pg.get_by_test_id(testid).click()
+
+    page_url = f"{server['url']}/settings/version"
+    pg.goto(page_url)
+    try:
+        pg.get_by_test_id("updates-box").check()
+        press("updates-save")
+        assert pg.url == f"{page_url}#updates"
+        press("updates-check-now")
+        assert pg.url == f"{page_url}#updates"
+        expect(pg.get_by_test_id("updates-notice")).to_contain_text("Shelf 999.0.0 is available.")
+        pg.goto(f"{server['url']}/")
+        with pg.expect_navigation():
+            pg.get_by_test_id("home-update-card").get_by_role("link", name="What is new").click()
+        assert pg.url == f"{page_url}#updates"
+        pg.goto(f"{server['url']}/")
+        press("home-update-dismiss")
+        assert pg.url == f"{server['url']}/"
+        expect(pg.get_by_test_id("home-summary")).to_be_visible()
+        expect(pg.get_by_test_id("home-update-card")).to_have_count(0)
+    finally:
+        # The file shares this server.
+        pg.goto(page_url)
+        pg.get_by_test_id("updates-box").uncheck()
+        press("updates-save")
+        expect(pg.get_by_test_id("updates-check-now")).to_have_count(0)
+    assert_page_quiet(pg)
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_an_audiobookshelf_save_loads_settings_under_the_prefix(server, browser):
+    """As the vision card below: refused in place, then loaded again under the prefix."""
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings")
+    pg.get_by_test_id("tab-integrations").click()
+    pg.fill("#abs_public_url", "foo")
+    pg.click("#abs-save")
+    expect(pg.get_by_test_id("abs-public-url-error")).to_be_visible()
+    assert pg.url == f"{server['url']}/settings"
+    pg.fill("#abs_public_url", "https://audio.example.test")
+    with pg.expect_navigation(url=f"{server['url']}/settings"):
+        pg.click("#abs-save")
+    expect(pg.locator("#abs_public_url")).to_have_value("https://audio.example.test")
+    # The file shares this server.
+    pg.get_by_test_id("tab-integrations").click()
+    pg.fill("#abs_public_url", "")
+    with pg.expect_navigation(url=f"{server['url']}/settings"):
+        pg.click("#abs-save")
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_a_trash_window_save_loads_settings_under_the_prefix(server, browser):
+    """One of the five cards that share their answer; as the card above."""
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings?tab=library")
+    days = pg.locator("#trash_retention_days")
+    was = days.input_value()
+    days.fill("5.0")
+    pg.click("#trash-save")
+    expect(pg.locator("#trash-message").get_by_role("alert")).to_be_visible()
+    expect(days).to_have_value("5.0")
+    # The file shares this server, so the last save puts the old value back.
+    for value in ("90", was):
+        days.fill(value)
+        with pg.expect_navigation(url=f"{server['url']}/settings"):
+            pg.click("#trash-save")
+        pg.get_by_test_id("tab-library").click()
+        expect(days).to_have_value(value)
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_a_vision_save_loads_settings_under_the_prefix(server, browser):
+    """The save answers htmx with a redirect header, which carries the prefix."""
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings")
+    pg.get_by_test_id("tab-integrations").click()
+    form = pg.locator('form[action$="/api/settings/vision"]')
+    form.locator("#ollama_ingest_long_edge").evaluate("el => { el.value = '7'; }")
+    form.get_by_role("button", name="Save").click()
+    expect(form.get_by_test_id("vision-size-error")).to_be_visible()
+    form.locator("#ollama_ingest_long_edge").evaluate("el => { el.value = '896'; }")
+    with pg.expect_navigation(url=f"{server['url']}/settings"):
+        form.get_by_role("button", name="Save").click()
+    expect(form.locator("#ollama_ingest_long_edge")).to_have_value("896")
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_the_trip_list_under_the_prefix(server, browser):
+    """Both redirects are followed, and no press leaves the prefix."""
+    book = insert_item(server["data_dir"], title="Prefix Trip", media_type="book",
+                       isbn="9780000700001", owned=1)
+    ctx = browser.new_context(locale="en-US")
+    try:
+        pg = _login(ctx, server)
+        pg.goto(f"{server['url']}/trip")
+        pg.get_by_test_id("trip-plan").click()
+        pg.get_by_test_id(f"trip-pick-{book}").check()
+        pg.get_by_test_id("trip-add").click()
+        pg.wait_for_url(f"{server['url']}/trip")
+        box = pg.get_by_test_id(f"trip-pack-{book}")
+        with pg.expect_response(f"{server['url']}/api/trip/{book}"):
+            box.click()
+        expect(box).to_be_checked()
+        asked = []
+
+        def accept(dialog):
+            asked.append(dialog.message)
+            dialog.accept()
+        pg.once("dialog", accept)
+        with pg.expect_navigation(url=f"{server['url']}/trip"):
+            pg.get_by_test_id("trip-clear").click()
+        assert asked == ["Clear the packing list for everyone in this library?"]
+        expect(pg.get_by_test_id("trip-empty")).to_be_visible()
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_the_series_lookup_streams_under_the_prefix(server, browser):
+    """No token is saved here, so the stream answers one sentence and asks nobody."""
+    ctx = browser.new_context(locale="en-US")
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings?tab=data")
+    panel = pg.get_by_test_id("series-backfill")
+    stream = f"{PREFIX}/api/hardcover/series-backfill/stream"
+    with pg.expect_request(lambda r: urlsplit(r.url).path == stream):
+        panel.get_by_role("button", name="Fetch Missing Series").click()
+    expect(panel.get_by_role("status")).to_contain_text("Shelf has no Hardcover token.")
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_a_refused_refresh_leaves_the_items_address_under_the_prefix(server, browser):
+    item = insert_item(server["data_dir"], title="Refused under a prefix", media_type="cd")
+    bind_release(server["data_dir"], item)
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    address = f"{server['url']}/music/item/{item}"
+    pg.goto(address)
+    with pg.expect_navigation():
+        pg.get_by_role("button", name="Refresh metadata").click()
+    assert_reload_is_a_get(pg, address, pg.get_by_test_id("music-refusal"))
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_a_refused_add_leaves_the_music_address_under_the_prefix(server, browser):
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    refuse_an_add(pg, server["url"], server["data_dir"])
+    assert_reload_is_a_get(pg, f"{server['url']}/music", pg.get_by_test_id("music-error"))
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_the_sharing_switch_posts_under_the_prefix(server, browser):
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/account")
+    pg.wait_for_load_state("networkidle")
+    box = pg.get_by_test_id("share-finished-1")
+    for ticked in (True, False):  # off again: the file shares this server
+        with pg.expect_response("**/api/account/share-finished/1") as answer:
+            box.set_checked(ticked)
+        assert answer.value.url == f"{server['origin']}{PREFIX}/api/account/share-finished/1"
+        assert answer.value.json()["ok"] is True
+        expect(box).to_be_enabled()
+    assert_page_clean(pg)
+    ctx.close()

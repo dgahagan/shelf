@@ -18,8 +18,8 @@ the camera shows the result over the viewfinder.
 **USB or Bluetooth barcode scanner.** Any scanner that types the barcode and
 sends Enter (the default for nearly all of them) works: click into the
 barcode field once and scan away. No camera involved, no configuration.
-Let each result appear before scanning the next item: a scan made while the
-previous one is still being looked up is ignored.
+You do not have to wait for a result before the next scan: see
+[Scanning faster than Shelf answers](#scanning-faster-than-shelf-answers).
 
 **Keyboard.** Type an ISBN-10, ISBN-13 or UPC. Send it with Enter or with the
 **Scan** button beside the field. On a phone, the button is the way to send a
@@ -31,6 +31,64 @@ ISBN-10 ending in X or a copy label, and **Number pad** switches back. The
 choice is remembered on that device for both pages. A hardware barcode scanner
 is unaffected.
 
+## Scanning faster than Shelf answers
+
+With a hardware scanner or typed codes, you can scan the next item while Shelf
+is still looking up the last one. Shelf sends the scans one at a time, in the
+order you made them. A line under the barcode field says how many are waiting,
+such as *2 scans waiting*.
+
+Each scan keeps the settings it was made with: the mode, location, media type,
+borrower, tags and the rest. If you change one while scans are waiting, only
+later scans use the change. Scanning the same barcode twice counts as two scans.
+
+The camera works differently: it reads one barcode, shows the result, and waits
+for you to go on. [Shelf Fill](shelf-fill.md) works the same way as this page.
+
+### Scans that were not sent
+
+Sometimes a scan gets no result card: the connection drops, Shelf reports an
+error, or your sign-in has expired. Its code then goes into a list under the
+barcode field, headed by a count such as *1 scan not sent*. Scans behind it
+still go out. A scan that did get a card is never listed, even if the card says
+**Not found** or shows an error.
+
+- **Send again** sends every code in the list, in order, after any scans still
+  waiting. Each one uses the settings it was scanned with, not the ones on the
+  page now.
+- **Discard** empties the list. Nothing is sent.
+
+If your sign-in has expired, the message is **You are signed out. Sign in and
+try again.** and a **Sign in** link appears above the list. Sign in, open the
+page again and choose **Send again**. If the browser cannot store the list, the
+link opens a new tab instead: sign in there, then come back to the first tab and
+choose **Send again**. Until the list is sent or discarded, a title search, a
+change of shelf and the other actions on that page do not take you to the sign-in
+page either: they show the same message, and the page and the list stay.
+
+Sign in as the same person, in the same library. If you stay on the page, Shelf
+checks this before Send again sends anything. When someone else is signed in,
+nothing is sent, the codes stay in the list, and Shelf says **Sign in as the same
+person, in the same library, to send these scans.** That person must sign out
+before you can sign in. If you were
+[reading as someone](users-and-roles.md#reading-as), switch to them again too: a new
+sign-in starts as yourself.
+
+A camera scan is not put in the list. When you are signed out, its result says so
+and has the same **Sign in** link. Scan that code again after you sign in.
+
+If the connection dropped, Shelf may have acted on the scan even though you saw
+no answer. Send again is then the same as scanning the item a second time. In
+**Add** mode, for example, an item that was added the first time shows as a
+duplicate and is not added twice.
+
+The list survives a reload, and signing in again, in the same browser tab. Scans
+that were still waiting join it. Shelf never sends the list by itself after a
+reload; you choose **Send again** or **Discard**. Scan and Shelf Fill each keep
+their own list, and you see it only in the library, and as the person, it was
+made for. It is gone when you close the tab. If the browser blocks or runs out
+of storage, a reload can lose it too.
+
 ## Sounds
 
 A scan plays a short sound when Shelf has answered, so you can scan along a
@@ -40,7 +98,8 @@ shelf without looking at the screen:
 - **Two notes:** look at the screen. It may be a duplicate, a choice for you
   to make, an item that is in Trash, or a copy that has left.
 - **Three falling notes:** it failed. Shelf found nothing for the code, refused
-  it, or did not answer.
+  it, or did not answer. A code that got no answer is listed under the barcode
+  field (see [Scans that were not sent](#scans-that-were-not-sent)).
 
 They play for the camera, a hardware scanner and typed codes alike. The
 **Sounds** box beside the camera button turns them off on this device. It
@@ -59,8 +118,8 @@ device last left in one of them opens in **Add**.
 
 | Mode | What happens on each scan |
 |---|---|
-| **Add** | Look up metadata, download the cover, add the item as owned. Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. Scanning something on your wishlist marks it owned and takes it off the wishlist (*Now owned*). Scanning something you deleted brings it back from Trash as it was (*Restored from Trash*) rather than adding a second record. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
-| **Wishlist** | Same lookup, but the item is added to your wishlist, not as owned. A barcode already in your library is left as it is |
+| **Add** | Look up metadata, download the cover, add the item as owned. Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. If a barcode belongs to something you own and to a wish, **Auto** answers with the one you own (see [Media types](#media-types)). Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish. Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
+| **Wishlist** | Same lookup, but the item is added to your wishlist, not as owned. A [title search](#title-search-no-barcode) result you add goes on the wishlist too. An item already in your library is left as it is |
 | **Lend** | Pick a borrower first; each scan checks that item out to them. Optional due date |
 | **Return** | Each scan checks the item back in, whoever had it |
 | **Move** | Pick a location first; each scan relocates the item there. A copy's own label moves that exact copy. An item's ISBN or UPC moves only its primary copy, and the card says when other copies stayed where they are. A wishlisted item is moved but stays on the wishlist. To work along a shelf putting things away in order, use [Shelf Fill](shelf-fill.md) instead — it keeps the shelf selected and numbers each scan's position |
@@ -173,8 +232,8 @@ those modes file from then on gets the tag.
   suggested.
 - **Only an item filed now is tagged:** a new item, a wishlist add, or an
   item a scan brings back from Trash. A duplicate is never tagged — Shelf
-  would be editing an item you did not just file. Nor is a wishlist item a
-  scan marks as owned.
+  would be editing an item you did not just file. Nor is a wishlist item that
+  an add marks as owned.
 - It carries through everywhere an Add can finish: the [legacy-barcode
   follow-up](#legacy-price-point-book-barcodes), the choice of music
   [pressings](#media-types), [title search](#title-search-no-barcode), and the
@@ -204,7 +263,7 @@ Started a stack, or cataloguing a shelf you have already read? Pick it once in
 - **Only an item filed now takes it:** a new item, a wishlist add, or an
   item a scan brings back from Trash *that has no status of its own*. A
   restored item that already had one keeps it. A duplicate never changes,
-  nor does a wishlist item a scan marks as owned.
+  nor does a wishlist item that an add marks as owned.
 - **No dates are recorded.** Setting Read here does not stamp a finish date.
   The item's history gets a read with no dates; set them on the item page
   if you want them.
@@ -243,7 +302,32 @@ in place. "No books found for …" now means only what it
 says — the provider answered and genuinely had nothing.
 
 An item added from the results takes the [default tags](#default-tags) and
-the [default reading status](#default-reading-status) set on the card.
+the [default reading status](#default-reading-status) set on the card. It goes
+on the location, and a video game gets the platform, that is chosen when you
+press **Add**. You can change them after the results appear.
+
+**In Wishlist mode, a result you add goes on your wishlist**, not in as owned.
+An item you already have is left as it is. What counts is the mode the page is
+in when you press **Add**.
+
+**If the item is on your wishlist, adding it in Add mode marks it owned** and
+puts it on the chosen location, as a scan does.
+
+How Shelf recognises an item you already have depends on the type:
+
+- **A book** by its ISBN, so another edition is a separate item.
+- **A film, a series or a video game** by its title, and a game by its platform
+  too. If both have a year and the years differ, it may be another title. Shelf
+  then changes nothing, adds nothing, and the card reads *On your wishlist*. If
+  it is the one you wanted, open the item's edit form and tick **I own this
+  item**.
+- **A board game** by its BoardGameGeek entry, and only when the item you have
+  has no barcode saved.
+
+Adding a book that is in [Trash](items.md#trash) from the results brings it
+back. In Wishlist mode it returns to the wishlist, unless you owned it. A film,
+series, video game or board game in Trash is not brought back: adding it by
+title makes a new item. Restore it from Trash instead, if you want the old one.
 
 ## Add by hand
 
@@ -301,6 +385,11 @@ series and location already filled — handy for a second edition or the next
 book in a series. It creates a **separate record**; it does not register
 another physical copy of the same item.
 
+**Copy from an existing item**, at the top of the Add by hand panel, fills the
+same fields from any item you pick. A field you change while it loads keeps
+what you put there, and the form says so. Type and platform go together: if you
+changed either, neither is copied.
+
 The Scan tab is not the only place a camera scan happens. An item's **edit**
 form has a **Scan ISBN** button in its Identifiers section, for fixing one
 wrong ISBN without starting a scan session — see
@@ -332,6 +421,12 @@ no product database knows.
 A 977 prefix is a periodical (GS1's ISSN prefix), and that is just as certain.
 In Add and Wishlist mode it opens the periodical confirmation card, whatever the
 dropdown says — see [Periodicals](periodicals.md#scan-a-magazine).
+
+Two of your items can share a barcode when their types differ, such as a CD you
+own and a DVD on your wishlist. On **Auto**, a scan answers with the one you own
+and leaves the wish alone. To mark the wish as bought, choose its type in the
+dropdown and scan again. The modes that act on an existing item, such as
+**Lend**, **Move** and **Lookup**, always take the one you own.
 
 ### Legacy price-point book barcodes
 

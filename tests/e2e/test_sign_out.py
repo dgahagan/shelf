@@ -10,6 +10,7 @@ worker's cache. The page after a sign-out removes both and nothing else.
 """
 import contextlib
 import json
+import re
 import time
 from urllib.parse import urlsplit
 
@@ -167,7 +168,7 @@ def _addresses(caches_by_name):
 def open_store(page, base):
     """Open Store and wait until this device holds the list, the page and its files."""
     page.goto(f"{base}/store")
-    expect(page.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+    expect(page.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
     _wait_for_sw_control(page)
     held = _poll(page, lambda: cached(page), lambda c: f"{base}/store" in _addresses(c))
     assert f"{base}/store" in _addresses(held), held
@@ -262,7 +263,7 @@ def test_sign_out_clears_the_store_list_and_store_works_again(live_server, setup
         page.context.set_offline(True)
         page.reload()
         expect(page.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
-        expect(page.get_by_test_id("status-line")).to_contain_text("titles cached")
+        expect(page.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"))
         page.get_by_test_id("isbn-input").fill(isbn)
         _press(page, page.get_by_test_id("check-button"), size)
         expect(page.get_by_test_id("verdict")).to_contain_text("OWNED")
@@ -290,7 +291,7 @@ def test_an_expired_session_keeps_the_offline_store(live_server, setup_admin, br
         cut()
         page.context.set_offline(True)
         page.goto(f"{base}/store")
-        expect(page.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(page.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         page.get_by_test_id("isbn-input").fill(_OWNED["expired"])
         page.get_by_test_id("check-button").tap()
         expect(page.get_by_test_id("verdict")).to_contain_text("Expired Session Store")

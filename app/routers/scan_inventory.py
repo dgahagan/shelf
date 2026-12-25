@@ -94,9 +94,9 @@ def _decide(db, item: dict, location_id: int) -> dict:
     # An item with no copy rows at all falls back to the items.location_id
     # seam, exactly as audits.expected_rows does — the two must agree about
     # what is expected on a shelf or an audit contradicts itself. That state
-    # is real rather than a fixture artefact: migration 26 and
-    # backfill_legacy_locations create copies for `owned = 1` rows only, so
-    # an upgraded database's wishlist item with a location has none.
+    # is real rather than a fixture artefact: a location creates a copy of an
+    # owned item only (sync_primary_location, as migration 26 and
+    # backfill_legacy_locations did), so a wished-for item with one has none.
     here = (
         any(copy["location_id"] == location_id for copy in copies)
         if copies
@@ -117,8 +117,8 @@ def _decide(db, item: dict, location_id: int) -> dict:
         # mean, so relocating it is the honest reading. Zero is the common
         # case, not a corner — an item added without a location has no copy
         # rows at all, and placing it is what Inventory mode is chiefly for.
-        # `update_item_fields` creates the primary copy through
-        # `sync_primary_location`.
+        # `update_item_fields` creates an owned item's primary copy through
+        # `sync_primary_location`; an unowned item gets the location alone.
         try:
             update_item_fields(db, item["id"], {"location_id": location_id})
             status = "relocated"

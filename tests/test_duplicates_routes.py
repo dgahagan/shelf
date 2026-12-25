@@ -4,6 +4,8 @@ Admin only, Collector tools. The client is `fetch`, so refusals answer 200
 with `{"ok": false, "message": …}` and nothing is written.
 """
 
+import re
+
 import pytest
 
 from app.services import duplicates, item_copies, item_write
@@ -29,8 +31,6 @@ def _dismiss(client, ids, method="POST"):
 
 class TestPage:
     def test_page_loads_its_script_and_has_no_inline_script(self, admin_client):
-        import re
-
         html = admin_client.get("/duplicates").text
         assert html.count('<script src="/static/js/duplicates.js" defer></script>') == 1
         # A JSON data block (the i18n catalog) is not executable, so CSP allows it.
@@ -81,6 +81,14 @@ class TestPage:
         assert f'value="{b}" data-dup-keep checked' not in ident
         assert 'data-dup-empty class="text-sm text-shelf-muted hidden"' in ident
         assert "more groups not shown" not in html
+
+    def test_equal_chinese_titles_are_offered_and_another_is_not(self, admin_client, db):
+        a, b = _book(db, "三体"), _book(db, "三体")
+        _book(db, "流浪地球")
+        db.commit()
+        html = admin_client.get("/duplicates").text
+        offered = html[html.index('data-dup-list="title_author"'):]
+        assert re.findall(r'data-member-ids="([^"]*)"', offered) == [f"{a},{b}"]
 
     def test_empty_lists_show_nothing_here(self, admin_client):
         html = admin_client.get("/duplicates").text
@@ -259,6 +267,52 @@ def test_disc_format_shows_its_label_for_a_film_only(admin_client, db):
     assert 'data-field="disc_format">4K UHD + Blu-ray' in html
 
 
+def _cards(html):
+    return html.split("data-dup-member=")[1:]
+
+
+def test_a_barcode_is_shown_once_with_its_mark(admin_client, db):
+    _book(db, "Twin", upc="9780441013593")
+    _book(db, "Twin", isbn="9780441013593")
+    db.commit()
+    first, second = _cards(admin_client.get("/duplicates").text)
+    assert first.count('data-field="upc"') == 1 and first.count("9780441013593") == 1
+    assert 'data-field="upc">9780441013593 <span data-fill-marker' in first
+    assert second.count('data-field="isbn"') == 1 and 'data-field="upc"' not in second
+
+
+def test_the_plan_attribute_holds_ids_and_field_names_only(admin_client, db):
+    import json
+    a = _book(db, "Twin", notes="Mine")
+    b = _book(db, "Twin", notes="It's <b>theirs</b>", publisher="Ace")
+    db.commit()
+    first, _ = _cards(admin_client.get("/duplicates").text)
+    assert first.startswith(f'"{a}"')
+    plan = first.split("data-merge-plan='")[1].split("'")[0]
+    assert json.loads(plan) == {str(b): {"copy": ["publisher"], "add": ["notes"]}}
+
+
+def test_notes_language_and_value_read_as_text(admin_client, db):
+    _book(db, "Twin", notes="n" * 200, language="de", manual_value=0)
+    _book(db, "Twin")
+    db.commit()
+    first, second = _cards(admin_client.get("/duplicates").text)
+    assert 'data-field="notes">' + "n" * 159 + "…" in first and "n" * 161 not in first
+    assert 'data-field="language">German' in first
+    assert 'data-field="manual_value">$0.00' in first
+    assert "— will be added to the notes" in first
+    assert "— will be added to the notes" not in second
+
+
+@pytest.mark.parametrize("over", [0, 1])
+def test_a_group_with_no_plan_says_so(admin_client, db, over):
+    for _ in range(duplicates.MAX_PLANNED + over):
+        _book(db, "Twin")
+    db.commit()
+    html = admin_client.get("/duplicates").text
+    assert html.count("data-dup-unplanned") == over
+
+
 def test_digitization_shows_as_one_value_and_both_endings_are_visible(admin_client, db):
     from tests.test_features_gate import off
     lead = "x" * 300
@@ -284,3 +338,14 @@ def test_route_order_reaches_each_duplicates_handler(client):
     assert _first_endpoint("GET", "/duplicates") == "app.routers.duplicates.duplicates_page"
     assert _first_endpoint("POST", "/api/duplicates/dismiss") == "app.routers.duplicates.dismiss"
     assert _first_endpoint("DELETE", "/api/duplicates/dismiss") == "app.routers.duplicates.restore"
+
+
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+@pytest.mark.parametrize("long", [2 ** 63, 10 ** 30], ids=["2**63", "10**30"])
+def test_an_id_too_long_for_sqlite_is_refused(admin_client, db, method, long):
+    a, b = _book(db, "Twin"), _book(db, "Twin")
+    db.commit()
+    assert _dismiss(admin_client, [a, b]).json()["ok"]
+    r = _dismiss(admin_client, [a, long], method)
+    assert (r.status_code, r.json()) == (200, {"ok": False, "message": "Invalid request"})
+    assert [tuple(x) for x in _dismissals(db)] == [(a, b)]
