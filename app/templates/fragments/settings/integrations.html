@@ -46,17 +46,16 @@
             </div>
         </div>
 
-        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4">
+        {# Sent as the vision card below is: a refusal swaps only the message above
+           Save and leaves every edit. `novalidate` lets the server judge the
+           addresses: the browser would stop a bad one without Shelf's words (G270). #}
+        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4" data-keep-edits novalidate
+              hx-post="{{ base_path }}/api/settings" hx-target="#abs-message" hx-swap="innerHTML" hx-sync="this:replace">
             <div>
                 <label for="abs_url" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Audiobookshelf URL') }}</label>
-                {% if request.query_params.get('abs_url_error') == 'token_needed' %}
-                <p class="mb-1.5 text-xs text-shelf-error" data-testid="abs-url-error">
-                    {{ _('Changing the address needs the token again. Enter it, or tick "Remove saved token". Nothing was saved.') }}
-                </p>
-                {% elif request.query_params.get('abs_url_error') == 'invalid' %}
-                <p class="mb-1.5 text-xs text-shelf-error" data-testid="abs-url-error">
-                    {{ _('Audiobookshelf URL must be a valid http:// or https:// URL. Nothing was saved.') }}
-                </p>
+                {% set abs_refusal = request.query_params.get('abs_url_error') %}
+                {% if abs_refusal in ('token_needed', 'invalid') %}
+                <div data-form-message>{% include "fragments/settings/abs_refusal.html" %}</div>
                 {% endif %}
                 <input type="url" id="abs_url" name="abs_url" x-model="absUrl" value="{{ settings.get('abs_url', '') }}" placeholder="http://localhost:13378"
                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -66,9 +65,8 @@
             <div>
                 <label for="abs_public_url" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Browser URL') }} <span class="text-shelf-muted font-normal">{{ _('(optional)') }}</span></label>
                 {% if request.query_params.get('abs_public_url_error') == 'invalid' %}
-                <p class="mb-1.5 text-xs text-shelf-error" data-testid="abs-public-url-error">
-                    {{ _('Browser URL must be a valid http:// or https:// URL.') }}
-                </p>
+                {% set abs_refusal = 'public_invalid' %}
+                <div data-form-message>{% include "fragments/settings/abs_refusal.html" %}</div>
                 {% endif %}
                 <input type="url" id="abs_public_url" name="abs_public_url" value="{{ settings.get('abs_public_url', '') }}" placeholder="https://audiobooks.example.com"
                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -110,7 +108,8 @@
                 <input type="checkbox" name="clear_abs_token" class="rounded-sm border-shelf-border"> {{ _('Remove saved token') }}
             </label>
             {% endif %}
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <div id="abs-message" data-form-message class="empty:hidden"></div>
+            <button type="submit" id="abs-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>
         </form>
@@ -651,7 +650,7 @@
            edit on the card. A new press replaces a save still out: queued, it would
            read the card later than the press. `action` and `method` stay for a page
            without htmx. #}
-        <form action="{{ base_path }}/api/settings/vision" method="post" class="space-y-3" data-vision-form
+        <form action="{{ base_path }}/api/settings/vision" method="post" class="space-y-3" data-vision-form data-keep-edits
               hx-post="{{ base_path }}/api/settings/vision" hx-target="#vision-message" hx-swap="innerHTML" hx-sync="this:replace">
             {# The plain form's refusal. Outside the provider blocks: the refused
                address may belong to a provider that is not the selected one. #}
@@ -659,7 +658,7 @@
             {% set vision_refusal = 'key_needed' if request.query_params.get('openai_url_error') == 'key_needed'
                 else size_error if size_error in ('ollama', 'openai') else '' %}
             {% if vision_refusal %}
-            <div id="vision-plain-message" class="empty:hidden">{% include "fragments/settings/vision_refusal.html" %}</div>
+            <div id="vision-plain-message" data-form-message class="empty:hidden">{% include "fragments/settings/vision_refusal.html" %}</div>
             {% endif %}
             <div>
                 <label for="vision_provider" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Provider') }}</label>
@@ -748,7 +747,7 @@
                     <p class="text-xs text-shelf-muted mt-1">{{ _('Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling.') }}</p>
                 </div>
             </div>
-            <div id="vision-message" class="empty:hidden"></div>
+            <div id="vision-message" data-form-message class="empty:hidden"></div>
             <button type="submit" id="vision-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>

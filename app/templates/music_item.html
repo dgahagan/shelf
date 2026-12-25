@@ -11,6 +11,11 @@
         {{ _('Restored from Trash &mdash; this release was in Trash and has been brought back.') }}
     </div>
     {% endif %}
+    {% if refresh_error %}
+    <div data-testid="music-refresh-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
+        {{ refresh_error }}
+    </div>
+    {% endif %}
 
     <div class="bg-shelf-card border border-shelf-border rounded-xl p-6">
         {# The artwork sits beside the header row, not inside it: at 320px that row

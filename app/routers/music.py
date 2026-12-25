@@ -62,11 +62,11 @@ def _provider_error(result) -> str | None:
     if result is None or result.found:
         return None
     return {
-        "rate_limited": "MusicBrainz is rate-limiting requests. Try again shortly.",
-        "transport_failed": "MusicBrainz could not be reached.",
-        "rejected": "MusicBrainz rejected the request.",
-        "no_match": "No matching releases were found.",
-    }.get(result.outcome, "MusicBrainz search failed.")
+        "rate_limited": i18n.gettext("MusicBrainz is rate-limiting requests. Try again shortly."),
+        "transport_failed": i18n.gettext("MusicBrainz could not be reached."),
+        "rejected": i18n.gettext("MusicBrainz rejected the request."),
+        "no_match": i18n.gettext("No matching releases were found."),
+    }.get(result.outcome, i18n.gettext("MusicBrainz search failed."))
 
 
 def _discogs_error(result) -> str | None:
@@ -208,13 +208,20 @@ def _release_holder(db, release_id: str):
     """The item holding this MusicBrainz release, with `ours` saying whether
     it is this household's. `musicbrainz_release_id` is unique across every
     household (Households 1b left it global), so the read sees all of them, and the caller names
-    nothing about a holder that is not ours (Households 1a, diff review B3)."""
-    return db.execute(
-        "SELECT r.item_id AS item_id, i.household_id = (SELECT household_id FROM temp._scope) AS ours "
+    nothing about a holder that is not ours (Households 1a, diff review B3).
+
+    Only a music item of ours holds a release. An item changed to another type
+    keeps the id until the release is saved elsewhere, and
+    `music_catalog.save_release` then takes it from that item."""
+    holder = db.execute(
+        "SELECT r.item_id AS item_id, i.media_type, i.household_id = (SELECT household_id FROM temp._scope) AS ours "
         "FROM music_releases r JOIN items i ON i.id = r.item_id "
         "WHERE r.musicbrainz_release_id = ?",
         (release_id,),
     ).fetchone()
+    if holder is not None and holder["ours"] and holder["media_type"] not in MUSIC_MEDIA_TYPES:
+        return None
+    return holder
 
 
 def insert_release_item(
@@ -387,10 +394,11 @@ async def music_item_page(
     return _item_page(request, item, release, restored=bool(restored))
 
 
-def _item_page(request, item, release, **context):
+def _item_page(request, item, release, *, status_code=200, **context):
     return request.app.state.templates.TemplateResponse(
         request, "music_item.html",
         {"item": item, "release": release, "media_types": MEDIA_TYPES, **context},
+        status_code=status_code,
         headers={"Cache-Control": "no-store"},
     )
 
@@ -543,8 +551,24 @@ async def save_music_match(
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)
 
 
+def _refresh_refused(request, item_id, status_code, sentence):
+    """The item's page as it is now, with why a refresh changed nothing.
+
+    An item that is gone or no longer music is `/music/item/{id}`'s to answer,
+    whatever the sentence. Opens its own connection, so call it only after the
+    write block has closed (G112).
+    """
+    with get_db() as db:
+        item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        release = music_catalog.get_release(db, item_id) if item else None
+    if not item or item["media_type"] not in MUSIC_MEDIA_TYPES:
+        return RedirectResponse(f"/music/item/{item_id}", status_code=303)
+    return _item_page(request, item, release, status_code=status_code, refresh_error=sentence)
+
+
 @router.post("/api/music/items/{item_id}/refresh")
 async def refresh_music_release(
+    request: Request,
     item_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("music")),
@@ -554,17 +578,17 @@ async def refresh_music_release(
             "SELECT * FROM items_live WHERE id = ?", (item_id,)
         ).fetchone()
         release = music_catalog.get_release(db, item_id) if item else None
-    if not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not release:
-        return HTMLResponse(i18n.gettext("Music release not found"), status_code=404)
-
-    release_id = release.get("musicbrainz_release_id")
-    if not release_id:
-        return HTMLResponse(i18n.gettext("MusicBrainz release ID is missing"), status_code=400)
+    release_id = release["musicbrainz_release_id"] if release else None
+    if not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not release_id:
+        return _refresh_refused(
+            request, item_id, 400, i18n.gettext("This item has no MusicBrainz release to refresh."))
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await musicbrainz.lookup_release(release_id, client)
     if not result.found:
-        return HTMLResponse(_provider_error(result) or "Release lookup failed", status_code=502)
+        sentence = (i18n.gettext("MusicBrainz has no release with this id.")
+                    if result.outcome == "no_match" else _provider_error(result))
+        return _refresh_refused(request, item_id, 502, sentence)
 
     refreshed = result.payload
     # MusicBrainz answers a merged release with the one that replaced it.
@@ -572,6 +596,7 @@ async def refresh_music_release(
     # Refresh replaces only the provider-owned release and track list. The
     # item's own title, artist, label and year stay as the editor left them:
     # a match lets the editor keep each one, and a refresh must not undo that.
+    refusal = None
     with get_db() as db:
         # G18: the item and its release may have changed during the lookup.
         db.execute("BEGIN IMMEDIATE")
@@ -579,15 +604,18 @@ async def refresh_music_release(
             "SELECT * FROM items_live WHERE id = ?", (item_id,)
         ).fetchone()
         release = music_catalog.get_release(db, item_id) if item else None
-        if not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not release:
-            return HTMLResponse(i18n.gettext("Music release not found"), status_code=404)
-        if release["musicbrainz_release_id"] != release_id:
-            return HTMLResponse(
-                i18n.gettext("The release could not be saved. No changes were made."), status_code=409)
-        holder = _release_holder(db, found_id)
-        if holder is not None and holder["item_id"] != item_id:
-            return HTMLResponse(_release_taken(), status_code=409)
-        music_catalog.save_release(db, item_id, refreshed)
+        # The first refusal stands, and nothing is saved over it (G81).
+        if (not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not release
+                or release["musicbrainz_release_id"] != release_id):
+            refusal = i18n.gettext("The release could not be saved. No changes were made.")
+        else:
+            holder = _release_holder(db, found_id)
+            if holder is not None and holder["item_id"] != item_id:
+                refusal = _release_taken()
+            else:
+                music_catalog.save_release(db, item_id, refreshed)
+    if refusal:
+        return _refresh_refused(request, item_id, 409, refusal)
 
     await _apply_release_artwork(item_id, found_id)
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)

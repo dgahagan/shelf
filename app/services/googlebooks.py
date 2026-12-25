@@ -1,10 +1,12 @@
 import logging
+import re
 
 import httpx
 
 from app.config import HTTP_TIMEOUT
 from app.services import authors as authors_svc
 from app.services import outbound, provider_result
+from app.services.provider_fields import number, objects, record, text, texts, whole
 
 logger = logging.getLogger(__name__)
 VOLUMES_URL = "https://www.googleapis.com/books/v1/volumes"
@@ -59,38 +61,36 @@ async def lookup(
 
     try:
         data = resp.json()
-        items = data.get("items", [])
+        items = objects(data.get("items"))
         if not items:
             return provider_result.no_match("google", status=resp.status_code)
 
-        info = items[0].get("volumeInfo", {})
-        if not info.get("title"):
+        info = record(items[0].get("volumeInfo"))
+        title = text(info.get("title"))
+        if not title:
             return provider_result.no_match("google", status=resp.status_code)
 
         result = {
-            "title": info["title"],
-            "subtitle": info.get("subtitle"),
-            # A string here (schema violation) raises in join_names, which
-            # this function's parse guard turns into a loud no_match (G45).
-            "authors": authors_svc.join_names(info.get("authors") or []),
-            "publisher": info.get("publisher"),
-            "page_count": info.get("pageCount"),
-            "description": info.get("description"),
+            "title": title,
+            "subtitle": text(info.get("subtitle")),
+            # A bare string (schema violation) is not taken as a name: the
+            # book is kept without authors.
+            "authors": authors_svc.join_names(texts(info.get("authors"))),
+            "publisher": text(info.get("publisher")),
+            "page_count": whole(info.get("pageCount")),
+            "description": text(info.get("description")),
         }
 
         # Extract publish year
-        pub_date = info.get("publishedDate", "")
-        if pub_date:
-            import re
-            year_match = re.search(r"(\d{4})", pub_date)
-            if year_match:
-                result["publish_year"] = int(year_match.group(1))
+        year_match = re.search(r"(\d{4})", text(info.get("publishedDate")) or "")
+        if year_match:
+            result["publish_year"] = int(year_match.group(1))
 
         # Cover image URL
-        image_links = info.get("imageLinks", {})
+        image_links = record(info.get("imageLinks"))
         # Prefer larger images
         for key in ("large", "medium", "thumbnail", "smallThumbnail"):
-            if key in image_links:
+            if text(image_links.get(key)):
                 # Google Books returns http URLs and small images by default
                 # Replace zoom parameter for larger images
                 url = image_links[key].replace("http://", "https://")
@@ -100,25 +100,30 @@ async def lookup(
                 break
 
         # ISBN identifiers
-        for ident in info.get("industryIdentifiers", []):
-            if ident["type"] == "ISBN_10":
-                result["isbn10"] = ident["identifier"]
-            elif ident["type"] == "ISBN_13":
-                result["isbn"] = ident["identifier"]
+        for ident in objects(info.get("industryIdentifiers")):
+            identifier = text(ident.get("identifier"))
+            if identifier is None:
+                continue
+            if ident.get("type") == "ISBN_10":
+                result["isbn10"] = identifier
+            elif ident.get("type") == "ISBN_13":
+                result["isbn"] = identifier
 
         # Edition language: BCP-47 (e.g. "de", "de-DE") -> ISO 639-1
-        if info.get("language"):
+        language = text(info.get("language"))
+        if language:
             from app.services.national import to_iso639_1
 
-            lang = to_iso639_1(info["language"])
+            lang = to_iso639_1(language)
             if lang:
                 result["language"] = lang
 
         # Series info from subtitle or title
-        series = info.get("seriesInfo")
+        series = record(info.get("seriesInfo"))
         if series:
-            result["series_name"] = series.get("title")
-            result["series_position"] = series.get("bookDisplayNumber")
+            position = series.get("bookDisplayNumber")
+            result["series_name"] = text(series.get("title"))
+            result["series_position"] = text(position) or number(position)
 
         return provider_result.found("google", result, status=resp.status_code)
     except Exception:
@@ -148,18 +153,19 @@ async def search_by_title_author(
         logger.debug("Google Books search failed for %r: HTTP %d", query, resp.status_code)
         return []
 
-    # synopsis.fetch_description catches only httpx.HTTPError, so a malformed
-    # body (e.g. a string `authors`, which join_names rejects) must stop here.
+    # synopsis.fetch_description catches only httpx.HTTPError, so a body this
+    # cannot read (not JSON, or not an object) must stop here.
     try:
         results = []
-        for item in resp.json().get("items", []):
-            info = item.get("volumeInfo", {})
-            if not info.get("title"):
+        for item in objects(resp.json().get("items")):
+            info = record(item.get("volumeInfo"))
+            title = text(info.get("title"))
+            if not title:
                 continue
             results.append({
-                "title": info["title"],
-                "authors": authors_svc.join_names(info.get("authors") or []),
-                "description": info.get("description"),
+                "title": title,
+                "authors": authors_svc.join_names(texts(info.get("authors"))),
+                "description": text(info.get("description")),
             })
         return results
     except Exception:

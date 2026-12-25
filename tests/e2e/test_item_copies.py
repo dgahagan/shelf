@@ -147,7 +147,7 @@ def test_copy_notes_assign_save_cancel_and_clear(live_server, authed_page, width
     page.get_by_test_id(f"edit-copy-{second}").click()
     expect(page.get_by_label("Notes", exact=True)).to_have_value(typed)
     page.get_by_label("Notes", exact=True).fill("Discard this draft")
-    with page.expect_response(lambda r: r.url.endswith(f"/items/{item_id}/copies")):
+    with page.expect_response(lambda r: r.url.split("?")[0].endswith(f"/items/{item_id}/copies")):
         page.get_by_test_id("cancel-copy").click()
     assert _copy_row(data_dir, second)["notes"] == typed
 

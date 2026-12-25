@@ -42,10 +42,10 @@
                     {% endfor %}
                 </select>
             </div>
-            <div>
+            <div class="min-w-0 max-w-full">
                 <label class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Module') }}</label>
                 <select name="module"
-                    class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
+                    class="max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
                     <option value="">{{ _('All Modules') }}</option>
                     {% for mod in modules %}
                     <option value="{{ mod }}" {% if filter_module == mod %}selected{% endif %}>{{ mod }}</option>
@@ -70,12 +70,13 @@
     <div id="log-panel" class="space-y-2">
     <div class="text-shelf-muted text-sm text-right">{{ ngettext('%(num)s entry', '%(num)s entries', total) }}</div>
 
-    <!-- Log table -->
+    {# A table from `lg`. Below it the message column would be too narrow to read,
+       so each entry is two lines: time, level and module, then the message. #}
     <div class="bg-shelf-card rounded-xl border border-shelf-border overflow-hidden">
         {% if entries %}
         <div class="overflow-x-auto" data-log-scroll>
-            <table class="w-full text-sm">
-                <thead>
+            <table class="block lg:table w-full text-sm">
+                <thead class="hidden lg:table-header-group">
                     <tr class="border-b border-shelf-border text-shelf-muted text-xs uppercase tracking-wider">
                         <th class="px-4 py-2.5 text-left w-[170px]">{{ _('Timestamp') }}</th>
                         <th class="px-4 py-2.5 text-left w-[80px]">{{ _('Level') }}</th>
@@ -83,15 +84,15 @@
                         <th class="px-4 py-2.5 text-left">{{ _('Message') }}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-shelf-border/50">
+                <tbody class="block lg:table-row-group divide-y divide-shelf-border/50">
                     {% for entry in entries %}
-                    <tr class="log-row hover:bg-shelf-hover/50 transition-colors">
-                        <td class="px-4 py-2 text-shelf-muted text-xs whitespace-nowrap">{{ entry.timestamp }}</td>
-                        <td class="px-4 py-2">
+                    <tr class="log-row flex flex-wrap items-baseline gap-x-3 px-4 py-2 lg:table-row hover:bg-shelf-hover/50 transition-colors">
+                        <td class="lg:px-4 lg:py-2 text-shelf-muted text-xs whitespace-nowrap">{{ entry.timestamp }}</td>
+                        <td class="lg:px-4 lg:py-2">
                             <span class="level-{{ entry.level }} text-xs font-semibold">{{ entry.level }}</span>
                         </td>
-                        <td class="px-4 py-2 text-shelf-muted text-xs truncate max-w-[200px]" title="{{ entry.module }}">{{ entry.module }}</td>
-                        <td class="px-4 py-2 text-shelf-text text-xs whitespace-pre-wrap break-all">{{ entry.message }}</td>
+                        <td class="min-w-0 wrap-anywhere lg:truncate lg:max-w-[200px] lg:px-4 lg:py-2 text-shelf-muted text-xs" title="{{ entry.module }}">{{ entry.module }}</td>
+                        <td class="basis-full min-w-0 lg:px-4 lg:py-2 text-shelf-text text-xs whitespace-pre-wrap break-all">{{ entry.message }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

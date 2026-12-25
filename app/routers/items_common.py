@@ -26,7 +26,7 @@ import httpx
 from fastapi import Request
 
 from app import background, household, i18n
-from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES
+from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
 from app.services import cover_queue
@@ -482,6 +482,28 @@ def _find_upc_row(db, upc_key: str, media_type: str):
     ).fetchone()
 
 
+def _find_barcode_row(db, upc_key: str, media_type: str):
+    """The row a scanned barcode is already on, whatever its type.
+
+    A music pick takes a music row first, and passes over a row that was
+    changed from music to another type: it keeps the barcode, but it is no
+    longer the disc. Its `music_releases` row tells, not the release id, which
+    `music_catalog.save_release` clears when the disc is filed again.
+    """
+    rows = db.execute(
+        "SELECT id, title, media_type FROM items_live WHERE upc = ?", (upc_key,)
+    ).fetchall()
+    if media_type not in MUSIC_MEDIA_TYPES:
+        return rows[0] if rows else None
+    for row in rows:
+        if row["media_type"] in MUSIC_MEDIA_TYPES:
+            return row
+    for row in rows:
+        if not db.execute("SELECT 1 FROM music_releases WHERE item_id = ?", (row["id"],)).fetchone():
+            return row
+    return None
+
+
 def _upc_lookup_error(request, templates, upc_norm: str, media_type: str, mode: str, result):
     """The "check connectivity" card for the UPC Item DB product lookup.
 
@@ -514,7 +536,8 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
 
     # --- Duplicate check, part 1 of 2: the barcode alone, above the network.
     #
-    # Keyed on `upc` with **no media_type term**: a barcode already on the
+    # Keyed on `upc` with **no media_type term** (one exception for a music
+    # pick, in `_find_barcode_row`): a barcode already on the
     # shelf short-circuits here at no outbound cost, so neither `rate_limited`
     # nor `transport_failed` (G47) can reach a row already on the shelf. Part
     # 2 (media_type-keyed) runs at the save, once the effective type is known
@@ -528,9 +551,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     promoted = False
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        existing = db.execute(
-            "SELECT id, title, media_type FROM items_live WHERE upc = ?", (upc_key,)
-        ).fetchone()
+        existing = _find_barcode_row(db, upc_key, media_type)
         if existing and mode != "wishlist":
             promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
     if existing:
@@ -834,3 +855,14 @@ def bulk_set_disc_format(item_ids: list[int], fields: dict) -> dict:
         except ItemValueError as e:
             return {"ok": False, "message": str(e)}
     return {"ok": True, "updated": updated}
+
+
+def with_focus(response, element_id: str | None):
+    """Name the element that takes the keyboard focus once the answer is on the
+    page, because the swap removes the control that was pressed. `app.js` moves
+    it, and only when nothing else has the focus. After settle, not after swap:
+    htmx binds the new controls in between (G189)."""
+    if element_id:
+        response.headers["HX-Trigger-After-Settle"] = json.dumps(
+            {"shelfFocus": {"target": "body", "id": element_id}})
+    return response

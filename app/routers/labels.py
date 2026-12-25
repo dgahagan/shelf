@@ -231,5 +231,5 @@ async def assign_copy_code(
             db.rollback()
         else:
             db.commit()
-            return copies_router._render_edit_panel(request, db, item_id, copy_id, unsaved)
+            return copies_router._render_edit_panel(request, db, item_id, copy_id, unsaved, focus="copy-barcode")
     return copies_router._refusal(*failure)

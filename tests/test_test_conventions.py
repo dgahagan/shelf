@@ -55,6 +55,19 @@ def test_every_check_is_wired_into_the_runner():
                  id="body_text_by_name_in_an_or"),
     pytest.param('assert "error" not in page.locator("h1").inner_text() or \\\n'
                  '    page.locator("body").inner_text() != ""', id="body_text_over_two_lines"),
+    pytest.param('assert page.is_visible(selector="body")', id="body_visible_by_keyword"),
+    pytest.param('assert page.inner_text(selector="body")', id="body_text_by_keyword"),
+    pytest.param('assert page.locator(selector="body").is_visible()', id="body_located_by_keyword"),
+    pytest.param('body = page.locator("body")\nassert body.is_visible()\nbody = page.locator("h1")',
+                 id="name_reused_only_after_the_assertion"),
+    pytest.param('body: Locator = page.locator("body")\nassert body.is_visible()', id="annotated_name"),
+    pytest.param('body: Locator\nbody = page.locator("body")\nassert body.is_visible()',
+                 id="annotation_without_a_value"),
+    pytest.param('body = page.locator("body"); assert body.is_visible()', id="name_on_the_same_line"),
+    pytest.param('body = page.locator("body")\nlabels = [body for body in cards]\nassert body.is_visible()',
+                 id="name_reused_inside_a_comprehension"),
+    pytest.param('body = page.locator("body")\nfor card in cards:\n    assert body.is_visible()\n'
+                 'body = page.locator("h1")', id="name_reused_after_the_loop"),
 ])
 def test_an_assertion_that_is_always_true_is_refused(source):
     in_a_test = "def test_x(page):\n" + "".join(f"    {line}\n" for line in source.splitlines())
@@ -74,6 +87,24 @@ def test_an_assertion_that_is_always_true_is_refused(source):
                  id="name_reused_for_another_element"),
     pytest.param('body = page.locator("body")\ndef check(body):\n    assert body.is_visible()\n'
                  'check(page.locator("h1"))', id="parameter_hides_the_name"),
+    pytest.param('body = page.locator("body")\nif narrow:\n    body = page.locator("h1")\n'
+                 'assert body.is_visible()', id="name_reused_in_one_branch"),
+    pytest.param('body = page.locator("body")\nfor card in cards:\n    assert body.is_visible()\n'
+                 '    body = card', id="name_reused_later_in_the_same_loop"),
+    pytest.param('body = page.locator("body")\nwhile more():\n    expect(body).to_be_visible()\n'
+                 '    body = page.locator("h1")', id="name_reused_later_in_a_while_loop"),
+    pytest.param('body = page.locator("body")\nbody, count = parts()\nassert body.is_visible()',
+                 id="name_reused_in_a_tuple"),
+    pytest.param('body = page.locator("body")\nwith dialog() as body:\n    assert body.is_visible()',
+                 id="name_reused_by_with"),
+    pytest.param('body = page.locator("body")\nfor body in cards:\n    assert body.is_visible()',
+                 id="name_reused_by_for"),
+    pytest.param('body = page.locator("body")\nif (body := page.locator("h1")):\n    assert body.is_visible()',
+                 id="name_reused_by_a_walrus"),
+    pytest.param('body = page.locator("h1")\nbody = page.locator("body")\nassert body.is_visible()',
+                 id="name_that_held_something_else_first"),
+    pytest.param('body = page.locator("body")\ndef check():\n    assert body.is_visible()\n'
+                 'body = page.locator("h1")\ncheck()', id="outer_name_reused_before_the_function_runs"),
     pytest.param('# assert True\n"""expect(page.locator("body")).to_be_visible()"""',
                  id="comment_and_docstring"),
     pytest.param("ready = True\nassert ready is True", id="compared_with_true"),

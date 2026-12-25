@@ -33,30 +33,34 @@ msgstr "Cijfertoetsen"
 msgid "Full keyboard"
 msgstr "Volledig toetsenbord"
 
-#: static/js/app.js:396 static/js/browse.js:828
+#: static/js/app.js:414 static/js/browse.js:828
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Te veel verzoeken — probeer nogmaals in {n} s"
 
-#: static/js/app.js:399
+#: static/js/app.js:417
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Dat is groter dan de {size} MB limiet"
 
-#: static/js/app.js:437
+#: static/js/app.js:420
+msgid "You no longer have access here. Shelf refused this request. Reload the page to see why."
+msgstr ""
+
+#: static/js/app.js:481
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Geen antwoord van Shelf. Als je een aanpassing hebt gemaakt, ververs dan om te controleren of het opgeslagen is."
 
-#: static/js/app.js:479 static/js/scan-queue.js:279 static/js/scan.js:511
+#: static/js/app.js:523 static/js/scan-queue.js:279 static/js/scan.js:511
 msgid "Sign in as the same person, in the same library, to send these scans."
 msgstr ""
 
-#: static/js/app.js:485 static/js/browse.js:822 static/js/scan-queue.js:280
+#: static/js/app.js:529 static/js/browse.js:822 static/js/scan-queue.js:280
 #: static/js/scan.js:519 static/js/shelf-fill.js:366
 msgid "You are signed out. Sign in and try again."
 msgstr "Je bent afgemeld. Meld je aan en probeer opnieuw."
 
-#: static/js/app.js:493 static/js/app.js:840 static/js/scan-queue.js:130
+#: static/js/app.js:537 static/js/app.js:884 static/js/scan-queue.js:130
 #: static/js/scan-queue.js:281 static/js/scan.js:583
 #: static/js/shelf-fill.js:431
 msgid "Scan failed"
@@ -136,8 +140,8 @@ msgid "checked {date}"
 msgstr ""
 
 #: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1231
-#: static/js/komga-settings.js:44 static/js/location-order.js:170
+#: static/js/components-item.js:172 static/js/components-settings.js:1250
+#: static/js/komga-settings.js:44 static/js/location-order.js:196
 #: static/js/romm-settings.js:40
 msgid "Saving…"
 msgstr "Opslaan…"
@@ -278,7 +282,12 @@ msgstr "Verbinding gefaald"
 msgid "Author(s)"
 msgstr "Auteur(s)"
 
-#: static/js/components-item.js:644 static/js/components-item.js:648
+#: static/js/components-item.js:604
+#, python-brace-format
+msgid "Copied fields from {title} — edit anything below before adding."
+msgstr ""
+
+#: static/js/components-item.js:653 static/js/components-item.js:657
 msgid "Could not copy from that item."
 msgstr "Kopiëren van artikel mislukt."
 
@@ -677,11 +686,11 @@ msgstr ""
 msgid "Revoke token {name}?"
 msgstr ""
 
-#: static/js/components-settings.js:1252
+#: static/js/components-settings.js:1271
 msgid "Could not refresh feature settings"
 msgstr ""
 
-#: static/js/components-settings.js:1268
+#: static/js/components-settings.js:1287
 msgid "Could not save feature settings"
 msgstr ""
 
@@ -849,38 +858,46 @@ msgstr ""
 msgid "Connection to sync stream was lost"
 msgstr ""
 
-#: static/js/location-order.js:52
+#: static/js/location-order.js:54
 msgid "An earlier order was saved. The order has changed since then, so save again."
 msgstr ""
 
-#: static/js/location-order.js:83 static/js/location-order.js:174
+#: static/js/location-order.js:85 static/js/location-order.js:200
 msgid "Shelf order saved."
 msgstr ""
 
-#: static/js/location-order.js:105
+#: static/js/location-order.js:107
 #, python-brace-format
 msgid "{title} is already first."
 msgstr ""
 
-#: static/js/location-order.js:105
+#: static/js/location-order.js:107
 #, python-brace-format
 msgid "{title} is already last."
 msgstr ""
 
-#: static/js/location-order.js:116
+#: static/js/location-order.js:118
 #, python-brace-format
 msgid "{title}: place {place} of {total}."
 msgstr ""
 
-#: static/js/location-order.js:118 static/js/location-order.js:134
+#: static/js/location-order.js:120 static/js/location-order.js:136
 msgid "Order changed — save when ready."
 msgstr ""
 
-#: static/js/location-order.js:162
+#: static/js/location-order.js:154
+msgid "No reply from Shelf, so this may not have been saved. Check your connection and try again."
+msgstr ""
+
+#: static/js/location-order.js:170
+msgid "You are signed out, so nothing was saved. Sign in in another tab, then try again here."
+msgstr ""
+
+#: static/js/location-order.js:177
 msgid "Could not save shelf order"
 msgstr ""
 
-#: static/js/location-order.js:187
+#: static/js/location-order.js:218
 msgid "Ordering…"
 msgstr ""
 

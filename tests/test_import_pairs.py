@@ -280,6 +280,44 @@ class TestRowsAnIdentifierDecides:
         pairs.failed(0)
         assert _short(pairs.answers) == [1]
 
+    @staticmethod
+    def _repeats(count, *, keys=None):
+        """`count` rows with one new barcode, then a row with the title alone."""
+        [row] = _rows(P)
+        row.pos = count
+        settled = [Settled(n, (keys or {}).get(n, KEY), None, follows=n - 1 if n else None)
+                   for n in range(count)]
+        return FilePairs(_library(_items(Q)), [row], settled, each=True, project=_update)
+
+    @pytest.mark.parametrize("count, failing, known", [
+        (3, [], 1), (3, [1], 1),            # the first row still makes the one item
+        (2, [0], 1), (3, [0], 1),           # the next row makes it instead
+        (3, [0, 1], 1), (3, [0, 1, 2], 0),
+    ])
+    def test_a_repeated_new_barcode_is_one_item_until_all_its_rows_fail(self, count, failing, known):
+        pairs = self._repeats(count)
+        for pos in failing:
+            pairs.failed(pos)
+        assert pairs._known(pairs._titles[KEY]) == (known, False)
+        assert _short(pairs.answers) == (["unsure"] if known else [1])
+
+    def test_a_second_title_on_the_barcode_is_paired_again_when_the_first_row_fails(self):
+        pairs = self._repeats(2, keys={0: ("other", "a", "book")})
+        # The barcode's item is the other title's, so this row has the one here.
+        assert _short(pairs.answers) == [1]
+        pairs.failed(0)
+        assert _short(pairs.answers) == ["unsure"]
+
+    def test_a_row_that_has_run_keeps_its_answer_when_a_barcode_row_fails(self):
+        rows = _rows(P, P)
+        rows[0].pos, rows[1].pos = 0, 3
+        settled = [Settled(1, ("other", "a", "book"), None), Settled(2, KEY, None, follows=1)]
+        pairs = FilePairs(_library(_items({}, {})), rows, settled, each=True, project=_update)
+        first = pairs.answers[0]
+        assert first.item is not None
+        pairs.failed(1)
+        assert pairs.answers[0] is first
+
     def test_an_item_stays_out_while_another_row_holds_it(self):
         items = _items(P)
         [row] = _rows(P)

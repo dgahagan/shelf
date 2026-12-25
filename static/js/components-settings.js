@@ -1180,23 +1180,42 @@ document.addEventListener('submit', function (e) {
     if (msg && !confirm(msg)) e.preventDefault();
 });
 
-// Each save of the vision card starts with no message. An old one would stand
-// beside the new one, or go on saying "Nothing was saved" after a save that
-// worked: htmx follows HX-Redirect without a swap.
+// The cards that keep their edits after a refused save: `data-keep-edits` on the
+// form, `data-form-message` on each place in it that can hold a refusal.
+//
+// Each save starts with no message. An old one would stand beside the new one, or
+// go on saying "Nothing was saved" after a save that worked: htmx follows
+// HX-Redirect without a swap.
 document.addEventListener('htmx:beforeRequest', function (e) {
-    if (e.defaultPrevented || !e.detail.elt.matches('[data-vision-form]')) return;
-    ['vision-plain-message', 'vision-message'].forEach(function (id) {
-        const box = document.getElementById(id);
-        if (box) box.textContent = '';
+    if (e.defaultPrevented || !e.detail.elt.matches('form[data-keep-edits]')) return;
+    e.detail.elt.querySelectorAll('[data-form-message]').forEach(function (box) {
+        box.textContent = '';
     });
 });
 
-// The message pushes Save down, out of a window it stood at the bottom edge of.
-// It is directly above Save, so bringing Save back shows both.
+// The message is directly above Save and pushes it down, out of a window it stood
+// at the bottom edge of. A second refusal puts Save back where it was, and the
+// message can then stand under the sticky bar. So both are measured together,
+// against the bar and the window: `nearest` does not know about the bar (G285).
+// Enter in a field saves as well, and then the focus is up there: show the
+// message, and leave the focus.
 document.addEventListener('htmx:afterSettle', function (e) {
-    if (!e.target.closest || !e.target.closest('#vision-message')) return;
-    const save = document.getElementById('vision-save');
-    if (save && document.activeElement === save) save.scrollIntoView({ block: 'nearest' });
+    const box = e.target.closest && e.target.closest('[data-form-message]');
+    const form = box && box.closest('form[data-keep-edits]');
+    const active = document.activeElement;
+    if (!form || !form.contains(active)) return;
+    const save = form.querySelector('button[type="submit"]');
+    if (active !== save) {
+        box.scrollIntoView({ block: 'nearest' });
+        return;
+    }
+    const bar = document.querySelector('[data-top-bar]');
+    const free = bar ? bar.getBoundingClientRect().bottom : 0;
+    const top = box.getBoundingClientRect().top - 8;
+    const end = save.getBoundingClientRect().bottom + 8;
+    // Too low a window for both: the message wins.
+    if (top < free) window.scrollBy(0, top - free);
+    else if (end > window.innerHeight) window.scrollBy(0, Math.min(end - window.innerHeight, top - free));
 });
 
 // An empty Public address field offers the address this browser is using. Only a

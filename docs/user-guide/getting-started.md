@@ -112,6 +112,7 @@ A server admin can hide tabs nobody wants under **Settings → Library → Navig
 
 Open **Account menu → Keyboard Shortcuts**, press **?** on any page, or use the
 **?** button at the bottom left for the same shortcut list; **Escape** closes it.
+The **?** button is not shown on a touch screen; use the account menu there.
 When opened from the account menu, closing the list returns focus to the menu button.
 
 Shelf follows your browser's language: French, German, Italian or

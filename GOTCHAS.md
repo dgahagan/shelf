@@ -2062,6 +2062,11 @@ python -m pytest tests/e2e/test_responsive.py -m e2e -q
   `httpx.HTTPError` alone, so `fetch-synopsis` would have answered 500.
   Cross-vendor plan review caught it before any code existed (`da58115`).
   List the enclosing function of each call site, not only the module.
+- **Updated 2026-12-24** (plan `defect-sweep-2026-12m`): Open Library, Google
+  Books and Hardcover's edition and library answers no longer lean on a parse
+  guard for this. They read the list through `provider_fields.texts`/`objects`,
+  which drop a bare string or mapping, so the raise is not reached and the book
+  is kept without authors.
 - **Why:** the failure is invisible on paper and total at runtime. Issue #36's
   implementation plan specified one search ladder for the film and game paths
   and asserted the save tail was unchanged — correct for TMDb, wrong for IGDB,
@@ -3290,7 +3295,7 @@ grep -rn "netloc" app/services/*.py app/routers/*.py
   least room on 2026-12-24 are `app/services/archive_apply.py` (**1250 of
   1250**), `app/services/archive_reader.py` (698/700),
   `app/services/csv_import.py` (748/750), `app/routers/item_copies.py`
-  (397/400) and `app/routers/items.py` (1593/1600).
+  (397/400) and `app/routers/items.py` (1598/1600).
   `app/routers/items_common.py`, which this entry was written about, has room
   again (820/900). Before scoping work that touches a capped file, read
   `LIMITS` in that test and check the headroom you actually have — and when
@@ -6652,6 +6657,10 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   which `static/js/app.js` words from the page's own catalog. Keep the fixed
   `"target": "body"`: htmx dispatches `HX-Trigger` on the control that sent
   the request, and a swap that removed it meanwhile swallows the event.
+  Auth's 403 for `/api` and htmx (no library, a refused proxy sign-in) sends the
+  same event with kind `access` and **keeps its text**, which other clients
+  read. A plain `fetch` never reads `HX-Trigger`: `app.js` wraps `window.fetch`
+  and raises `shelfRefused` from a 403 that carries it, and from no other status.
 - **Why:** htmx's default `responseHandling` maps `[45]..` to `swap: false`.
   The fragment is correct, the test reading it is green, and the user sees a
   click that did nothing. `HX-Trigger` is read before that rule is consulted,
@@ -6664,7 +6673,8 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   was already stated in `app/routers/item_copies.py`'s `_refusal` docstring,
   where a plan author cannot be expected to find it.
   `shelfRefused` and its `target`: plan `request-edge-limits` review codex-R1
-  (`070ae617`, `efa1580c`, 2026-12-10).
+  (`070ae617`, `efa1580c`, 2026-12-10). Kind `access` and the `fetch` wrapper:
+  `defect-sweep-2026-12l` (2026-12-24), pinned by `tests/e2e/test_access_lost.py`.
 - **Verify:** there are two `beforeSwap` overrides: Shelf Fill's, scoped to its
   summary (`static/js/shelf-fill.js`), and Home's Update dialog, scoped to its
   error slot (`app/templates/home.html`, G241). No `responseHandling` override
@@ -7046,9 +7056,13 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   narrower regex and with the nested-scope rule disabled.
 - **Verify:** parse each adversarial fixture as YAML first, then require the
   guard to reject it; mutation-check by restoring the narrower pattern.
-- **Status:** active. Covered for `check_workflows.py` by
-  `tests/test_workflow_lint.py`. A YAML parser would close the class; the
-  design keeps the lint stdlib-only, so the fixtures are the backstop.
+- **Status:** enforced for `check_workflows.py`, with the fixtures in
+  `tests/test_workflow_lint.py`. Rule 6 (time limits) reads YAML. Rules 1 to 5
+  still read lines, because a parser drops the version comment, and rule 7
+  refuses each of their keys that YAML sees and they cannot. A new line rule
+  must therefore add its key to `_LINE_RULES`, or rule 7 does not guard it.
+- **Also:** parse a fixture that has a list as a key with `yaml.compose`.
+  `yaml.safe_load` refuses such a key, although it is valid YAML.
 
 ## G162 — When an E2E test waits on `navigator.serviceWorker.ready`
 
@@ -7070,6 +7084,8 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `wait_for_function`, which carries Playwright's own timeout
   (`test_store_pwa.py:66`). A bare `page.evaluate` has none.
 - **Status:** active. Lint candidate (the grep above is mechanical).
+- **Also:** a browser test that hangs names itself in the log after five minutes
+  (`STILL RUNNING`, `tests/e2e/still_running.py`). It still hangs: bound the wait.
 
 ## G163 — When the same cookie name can exist at two paths
 
@@ -7596,12 +7612,18 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   (`4e123613`, 2026-12-12), pinned by
   `tests/e2e/test_up_next.py::test_second_press_after_a_lost_move_reply_moves_once`.
 - **Verify:** `grep -rln "data-busy-keep-enabled" static/js/app.js app/templates`
-  (expect the listener in `app.js`; seven fragments: `rating_control`,
+  (expect the listener in `app.js`; eight fragments: `rating_control`,
   `gift_row`, `reading_goal`, `reading_status`, `up_next_control`,
-  `up_next_list`, `digitization_control`; and the barcode forms in `scan.html`
-  and `shelf_fill.html`. Each must be idempotent or check a precondition; the
-  barcode forms are safe because `scan-queue.js` empties the field at submit).
-- **Status:** documented. Other self-swapping keyboard controls were not audited.
+  `up_next_list`, `digitization_control`, `settings/integrations`; and the
+  barcode forms in `scan.html` and `shelf_fill.html`. `finish_panel` matches
+  too, but only in a comment that says why it goes without. Each must be
+  idempotent or check a precondition; the barcode forms are safe because
+  `scan-queue.js` empties the field at submit).
+- **Status:** documented. The item page's copies block is solved another way: its
+  answer removes the pressed control, so the server names the next one
+  (`items_common.with_focus`, event `shelfFocus`), and `app.js` focuses it only
+  while `<body>` has the focus. Other self-swapping keyboard controls were not
+  audited.
 
 ## G189 — When an E2E test acts on a button right after an htmx swap inserted it
 
@@ -7614,6 +7636,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   Inside that window the markup assertions pass and a click does nothing — the
   request is never sent, and the next `expect_response` times out at 30 s with
   a healthy server. It is load-sensitive, so it flakes rather than fails.
+  The same window is why a server event that acts on swapped-in content goes in
+  `HX-Trigger-After-Settle`, not `HX-Trigger-After-Swap`, as `shelfFocus` does
+  (`items_common.with_focus`).
 - **Evidence:** `tests/e2e/test_rating.py` failed 5/10 at `56845bd2`; with
   `defaultSettleDelay = 1500` it failed every run; the `_bound(page)` helper
   made it 16/16 (reading-life diff-fix, 2026-12-02).
@@ -8802,9 +8827,10 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Why:** `insert_item` restores a trashed row that holds the same ISBN or
   barcode. The card then names the stored title, while a toast built from the
   request names the other one.
-- **Evidence:** the title search's Wishlist toast, 2026-12-24. Still open: the
-  title search in Add mode and the manual add (`items.py`, `toast_message`).
-- **Verify:** `python -m pytest tests/test_title_search_wishlist.py -k trash -q`
+- **Evidence:** the title search's Wishlist toast, 2026-12-24. The title search
+  in Add mode and the manual add had the same fault, fixed the same day
+  (`9b8a3a10`).
+- **Verify:** `python -m pytest tests/test_title_search_wishlist.py -k "trash or toast" -q`
 - **Status:** documented.
 
 ## G292 — When a browser test ends in a teardown error that names outside hosts
@@ -8815,13 +8841,16 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   `@pytest.mark.refuses("host", ...)` when asking is what it checks.
 - **Why:** `_boot_server` points the standard proxy variables at the local stub,
   which refuses every other host, and an autouse fixture compares the hosts seen
-  with the ones declared. A late call is charged to the next test. Two calls go
+  with the ones declared. A late call is charged to the next test. Three calls go
   round the proxy: a cover from a typed address (`manual_cover.py`, its own
-  transport) and the Hungarian library (`oszk.py`, a subprocess).
+  transport), the Hungarian library (`oszk.py`, a subprocess), and the container's
+  health check (`healthcheck.py`), which asks only 127.0.0.1 and which no browser
+  test server loads.
 - **Evidence:** two Store tests asked three live libraries until 2026-12-24, and
   one timed out in CI. The first full run under the guard named no other test.
 - **Verify:** `python -m pytest tests/test_outbound_blind_spots.py -q`
-- **Status:** enforced by the fixture; the two blind spots are pinned by that test.
+- **Status:** enforced by the fixture; that test reads all of `app/` and pins the
+  three blind spots.
 
 ## G293 — When a page can repeat a write it holds in memory after somebody signs in
 
@@ -9735,6 +9764,20 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Verify:** `make check-deleted`
 - **Status:** documented; the lint itself reports the mismatch.
 
+## G300 — When a form removes an old message before it shows the next one
+
+- **Rule:** test the second refusal, not only the first, with the button at the
+  lower edge of the sticky bar. After settle, measure the message and the button
+  together against `[data-top-bar]` and the bottom of the window.
+- **Why:** the first message pushes the button down. The second takes the first
+  one's place, so the button does not move, `scrollIntoView({block: 'nearest'})`
+  on it does nothing, and the message stands under the bar (G285).
+- **Evidence:** the Audiobookshelf and vision cards, 2026-12-24: the second
+  message began at 13 to 29 px under a bar that ends at 57 px, at 390 and at
+  1280 px.
+- **Verify:** `python -m pytest tests/e2e/test_settings.py -q -m e2e -k at_the_window_edge`
+- **Status:** pinned on both cards that carry `data-keep-edits`.
+
 ## G301 — When a provider's answer supplies evidence for a duplicate check
 
 - **Rule:** the check under the insert lock must still find every item that the
@@ -9764,3 +9807,18 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   while every key test was green.
 - **Verify:** `python -m pytest tests/test_synopsis.py -q -k TitlesInEveryScript`
 - **Status:** pinned for the synopsis guard.
+
+## G303 — When a test changes an item to another type
+
+- **Rule:** give the item its barcode, and check that it still has it after the
+  change. A type change keeps `upc`, and the scan's first check matches on the
+  barcode before any type-specific code runs. For music, tell a retyped item by
+  its `music_releases` row, not by the release id: `music_catalog.save_release`
+  clears the id once the disc is filed again.
+- **Why:** a retyped item seeded without a barcode skips the early check of
+  `items_common._scan_upc`, so the test passes while the real scan still answers
+  with the old item.
+- **Evidence:** 2026-12-24: scanning a CD's own barcode marked the book it had
+  become as bought and filed no CD. The scan test had seeded no barcode.
+- **Verify:** `python -m pytest tests/test_scan_music.py -k its_own_barcode -q`
+- **Status:** documented.

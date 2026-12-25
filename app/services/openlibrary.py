@@ -6,6 +6,7 @@ import httpx
 from app.services import authors as authors_svc
 from app.services import isbn as isbn_svc
 from app.services import outbound, provider_result, title_match
+from app.services.provider_fields import first_text, first_whole, objects, record, text, texts, whole
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +54,10 @@ async def lookup(isbn: str, client: httpx.AsyncClient) -> provider_result.Provid
         resp = await client.get(
             f"https://openlibrary.org/isbn/{isbn}.json",
             headers={"User-Agent": USER_AGENT},
-            follow_redirects=True,
+            follow_redirects=False,
         )
+        # `/isbn/…` answers with a redirect to the edition: paced like the rest.
+        resp = await outbound.follow(client, resp)
     except httpx.HTTPError:
         logger.debug("Open Library lookup failed for ISBN %s: transport error", isbn, exc_info=True)
         return provider_result.transport_failed("openlibrary")
@@ -71,36 +74,35 @@ async def lookup(isbn: str, client: httpx.AsyncClient) -> provider_result.Provid
     # falling through to the next source.
     try:
         data = resp.json()
-        title = data.get("title")
+        title = text(data.get("title"))
         if not title:
             return provider_result.no_match("openlibrary", status=resp.status_code)
 
         result = {
             "title": title,
-            "subtitle": data.get("subtitle"),
-            "publisher": data.get("publishers", [None])[0],
-            "page_count": data.get("number_of_pages"),
-            "isbn10": data.get("isbn_10", [None])[0] if data.get("isbn_10") else None,
+            "subtitle": text(data.get("subtitle")),
+            "publisher": first_text(data.get("publishers")),
+            "page_count": whole(data.get("number_of_pages")),
+            "isbn10": first_text(data.get("isbn_10")),
         }
 
         # Extract publish year
-        pub_date = data.get("publish_date", "")
-        import re
+        pub_date = text(data.get("publish_date")) or ""
         year_match = re.search(r"(\d{4})", pub_date)
         if year_match:
             result["publish_year"] = int(year_match.group(1))
 
         # Cover ID for URL construction
-        covers = data.get("covers", [])
-        if covers:
-            result["cover_id"] = covers[0]
+        cover_id = first_whole(data.get("covers"))
+        if cover_id:
+            result["cover_id"] = cover_id
 
         # Edition language, e.g. [{"key": "/languages/ger"}] -> "de"
-        languages = data.get("languages") or []
-        if languages and isinstance(languages[0], dict):
+        language = first_text([entry.get("key") for entry in objects(data.get("languages"))])
+        if language:
             from app.services.national import to_iso639_1
 
-            lang = to_iso639_1(languages[0].get("key"))
+            lang = to_iso639_1(language)
             if lang:
                 result["language"] = lang
     except Exception:
@@ -133,18 +135,21 @@ async def lookup(isbn: str, client: httpx.AsyncClient) -> provider_result.Provid
 
 
 def _work_key(edition_data: dict) -> str | None:
-    """The key of the edition's primary work (e.g. '/works/OL27448W'), if any."""
-    works = edition_data.get("works", [])
-    if not works or not isinstance(works[0], dict):
-        return None
-    return works[0].get("key")
+    """The key of the edition's primary work (e.g. '/works/OL27448W'), if any.
+
+    A malformed key is no work, so the edition's own authors are read instead.
+    """
+    keys = texts([work.get("key") for work in objects(edition_data.get("works"))])
+    return next((key for key in keys if WORK_KEY.fullmatch(key)), None)
 
 
 async def _fetch_work(work_key: str, client: httpx.AsyncClient) -> dict | None:
-    """Fetch a work record (e.g. '/works/OL27448W'). Returns the JSON or None.
+    """Fetch a work record (e.g. '/works/OL27448W'). Returns the object or None.
 
-    The key is spliced into the URL, so a malformed one gets no request. It
-    returns None and does not raise (G47).
+    The key is spliced into the URL, so a malformed one gets no request. A
+    body that is not a JSON object is None too, without a raise (G47): the
+    synopsis path calls this and catches only `httpx.HTTPError`. A transport
+    error still raises.
     """
     if not isinstance(work_key, str) or not WORK_KEY.fullmatch(work_key):
         return None
@@ -152,33 +157,36 @@ async def _fetch_work(work_key: str, client: httpx.AsyncClient) -> dict | None:
     resp = await client.get(
         f"https://openlibrary.org{work_key}.json",
         headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
+        follow_redirects=False,
     )
+    resp = await outbound.follow(client, resp)
     if resp.status_code != 200:
         return None
-    return resp.json()
+    try:
+        work = resp.json()
+    except (ValueError, RecursionError):
+        return None
+    return work if isinstance(work, dict) else None
 
 
 def _author_keys(edition_data: dict, work: dict | None) -> list[str]:
-    """Author keys in payload order, repeats dropped, at most MAX_AUTHORS.
+    """Usable author keys in payload order, repeats dropped, at most MAX_AUTHORS.
 
     An edition with no work of its own supplies its own `{"key": ...}`
     entries; otherwise the work's entries are read, which nest the key as
     `{"author": {"key": ...}}` (or occasionally carry it directly).
     """
     if _work_key(edition_data) is None:
-        entries = edition_data.get("authors") or []
+        entries = objects(edition_data.get("authors"))
     elif work:
-        entries = work.get("authors") or []
+        entries = objects(work.get("authors"))
     else:
         return []
 
     keys: list[str] = []
     for entry in entries:
-        if not isinstance(entry, dict):
-            continue
-        nested = entry.get("author")
-        key = (nested.get("key") if isinstance(nested, dict) else None) or entry.get("key")
+        candidates = texts([record(entry.get("author")).get("key"), entry.get("key")])
+        key = next((k for k in candidates if AUTHOR_KEY.fullmatch(k)), None)
         if key and key not in keys:
             keys.append(key)
     return keys[:MAX_AUTHORS]
@@ -208,8 +216,9 @@ async def _fetch_author_name(author_key: str, client: httpx.AsyncClient) -> str 
     resp = await client.get(
         f"https://openlibrary.org{author_key}.json",
         headers={"User-Agent": USER_AGENT},
-        follow_redirects=True,
+        follow_redirects=False,
     )
+    resp = await outbound.follow(client, resp)
     if resp.status_code != 200:
         return None
     return resp.json().get("name")
@@ -217,13 +226,12 @@ async def _fetch_author_name(author_key: str, client: httpx.AsyncClient) -> str 
 
 def _work_description(work: dict | None) -> str | None:
     """Pull the description out of a work record, which Open Library returns
-    either as a plain string or as a {type, value} object."""
+    either as a plain string or as a {type, value} object. Anything else is
+    no description."""
     if not work:
         return None
     desc = work.get("description")
-    if isinstance(desc, dict):
-        return desc.get("value")
-    return desc
+    return text(desc.get("value") if isinstance(desc, dict) else desc)
 
 
 async def get_work_description(work_key: str, client: httpx.AsyncClient) -> str | None:
@@ -267,22 +275,17 @@ async def search_by_title_author(title: str, author: str | None, client: httpx.A
     return (await _search(params, client, limit, lang)).payload or []
 
 
-def _record_names(record: dict) -> list[str]:
+def _record_names(found: dict) -> list[str]:
     """The names of a work or an edition: its title, alone and with its subtitle."""
-    title, subtitle = record.get("title"), record.get("subtitle")
-    if not isinstance(title, str) or not title.strip():
+    title, subtitle = text(found.get("title")), text(found.get("subtitle"))
+    if title is None:
         return []
-    if not isinstance(subtitle, str) or not subtitle.strip():
-        return [title]
-    return [title, f"{title}: {subtitle}"]
+    return [title] if subtitle is None else [title, f"{title}: {subtitle}"]
 
 
 def _first_edition(doc: dict) -> dict:
     """The edition Open Library ranked first for this work, or {} without one."""
-    editions = doc.get("editions")
-    found = editions.get("docs") if isinstance(editions, dict) else None
-    first = found[0] if isinstance(found, list) and found else None
-    return first if isinstance(first, dict) else {}
+    return next(iter(objects(record(doc.get("editions")).get("docs"))), {})
 
 
 def answer_for(title: str, result: dict) -> dict | None:
@@ -367,20 +370,17 @@ async def _search(
     # unexpected body shape would otherwise reach `items_catalog.search_books`
     # as the very HTTP 500 the transport handler above was added to close.
     try:
-        docs = resp.json().get("docs", [])
+        docs = objects(resp.json().get("docs"))
         results = []
         for doc in docs:
-            title = doc.get("title")
+            title = text(doc.get("title"))
             if not title:
                 continue
             # Prefer the best-matching edition's ISBNs (language-aware), then
             # fall back to the work-wide pool
             edition = _first_edition(doc)
-            edition_isbns = edition.get("isbn")
-            if not isinstance(edition_isbns, list):
-                edition_isbns = []
-            edition_isbns = [i for i in edition_isbns if isinstance(i, str)]
-            isbns = edition_isbns or doc.get("isbn", [])
+            edition_isbns = texts(edition.get("isbn"))
+            isbns = edition_isbns or texts(doc.get("isbn"))
             work_names, edition_names = _record_names(doc), _record_names(edition)
             # Prefer ISBN-13 (starts with 978/979)
             isbn = None
@@ -392,7 +392,7 @@ async def _search(
                 isbn = isbns[0]
 
             cover_url = None
-            cover_i = doc.get("cover_i")
+            cover_i = whole(doc.get("cover_i"))
             if cover_i:
                 cover_url = f"https://covers.openlibrary.org/b/id/{cover_i}-M.jpg"
 
@@ -402,16 +402,16 @@ async def _search(
                 # came from. `answer_for` reads both.
                 "titles": work_names + edition_names,
                 "isbn_titles": (edition_isbns and edition_names) or work_names,
-                "work_key": doc.get("key"),
-                "languages": doc.get("language") or [],
-                # author_name is a list in the search API; a string raises in
-                # join_names and this parse guard answers no_match (G45).
-                "authors": authors_svc.join_names(doc.get("author_name") or []),
-                "publish_year": doc.get("first_publish_year"),
-                "publisher": doc.get("publisher", [None])[0] if doc.get("publisher") else None,
+                "work_key": text(doc.get("key")),
+                "languages": texts(doc.get("language")),
+                # author_name is a list in the search API. A bare string is
+                # not taken as a name: the book is kept without authors.
+                "authors": authors_svc.join_names(texts(doc.get("author_name"))),
+                "publish_year": whole(doc.get("first_publish_year")),
+                "publisher": first_text(doc.get("publisher")),
                 "cover_url": cover_url,
                 "isbn": isbn,
-                "page_count": doc.get("number_of_pages_median"),
+                "page_count": whole(doc.get("number_of_pages_median")),
             })
         if not results:
             return provider_result.no_match("openlibrary", status=resp.status_code)

@@ -5,6 +5,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from playwright.sync_api import expect
 
+from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard
+
 pytestmark = pytest.mark.e2e
 
 _TOAST = "Could not refresh the log"
@@ -79,10 +81,7 @@ def _settle(pg):
 
 def test_auto_refresh_keeps_the_page_as_it_is(live_server, authed_page):
     pg, marker = authed_page, "refresh-in-place"
-    # The width is in the message, which scrolls inside the table. A long module name
-    # would widen the Module filter, and with it the page, for every later test file.
-    wide = "w" * 80
-    _log(live_server, marker, *[f"old {n} {wide}" for n in range(60)])
+    _log(live_server, marker, *[f"old {n}" for n in range(60)])
     pg.set_viewport_size({"width": 420, "height": 700})
     requests = _open(pg, live_server, marker)
     panel = pg.locator("#log-panel")
@@ -95,13 +94,9 @@ def test_auto_refresh_keeps_the_page_as_it_is(live_server, authed_page):
     field.press("Control+a")
     field.press_sequentially("half ty")
     _log(live_server, marker, "the new line")
-    pg.evaluate("""() => {
-        document.querySelector('[data-log-scroll]').scrollLeft = 40;
-        window.scrollTo(0, 300);
-    }""")
-    where = "[window.scrollY, document.querySelector('[data-log-scroll]').scrollLeft]"
-    before = pg.evaluate(where)
-    assert before[0] > 0 and before[1] > 0
+    pg.evaluate("window.scrollTo(0, 300)")
+    before = pg.evaluate("window.scrollY")
+    assert before > 0
 
     for _ in range(3):
         _tick(pg)
@@ -113,7 +108,7 @@ def test_auto_refresh_keeps_the_page_as_it_is(live_server, authed_page):
     expect(field).to_have_value("half ty")
     expect(field).to_be_focused()
     assert pg.evaluate("window.__sameDocument") is True
-    assert pg.evaluate(where) == before
+    assert pg.evaluate("window.scrollY") == before
     assert len(requests) == 3
     assert [parse_qs(urlsplit(r.url).query) for r in requests] == [{"q": [marker]}] * 3
 
@@ -219,3 +214,98 @@ def test_the_box_tells_the_truth_after_going_back(live_server, authed_page):
 
     runs = pg.evaluate("Alpine.$data(document.querySelector('[x-data=logsPage]')).auto")
     expect(_box(pg)).to_be_checked(checked=runs)
+
+
+_MODULE = "m" * 119 + "z"
+_TRACEBACK = "Traceback (most recent call last):\n" + "\n".join(
+    f'  File "/usr/local/lib/python3.12/site-packages/package/module_{n}.py", line {n}, in call'
+    for n in range(40))
+
+# For each entry: its content box, its four cells, and what lies past an edge.
+_LAYOUT = """() => {
+    const box = e => {
+        const r = e.getBoundingClientRect();
+        return {left: r.left, right: r.right, width: r.width, height: r.height, top: r.top};
+    };
+    const wide = e => [e.scrollWidth, e.clientWidth];
+    return {
+        page: wide(document.documentElement),
+        table: wide(document.querySelector('[data-log-scroll]')),
+        filters: wide(document.querySelector('form[action$="/logs"]')),
+        head: getComputedStyle(document.querySelector('#log-panel thead')).display,
+        rows: Array.from(document.querySelectorAll('.log-row')).map(row => {
+            const css = getComputedStyle(row), outer = row.getBoundingClientRect();
+            return {
+                display: css.display,
+                left: outer.left + parseFloat(css.paddingLeft),
+                right: outer.right - parseFloat(css.paddingRight),
+                cells: Array.from(row.cells).map(box),
+                texts: Array.from(row.cells).map(e => e.textContent.trim()),
+                module: [row.cells[2].scrollWidth, row.cells[2].clientWidth,
+                         row.cells[2].scrollHeight, row.cells[2].clientHeight],
+            };
+        }),
+    };
+}"""
+
+
+def test_a_log_entry_uses_the_whole_width_until_the_table_fits(server_factory, browser):
+    """On a server of its own: the long module name stays in the Module menu."""
+    server = server_factory()
+    admin = _run_setup_wizard(browser, server["url"])
+    # Dates ahead, which the 30-day clean-up of the log never reaches.
+    entries = [("2099-01-01 10:00:00", "INFO", "shelf.test", "wide-log short"),
+               ("2099-01-01 10:00:01", "ERROR", _MODULE, f"wide-log {_TRACEBACK}")]
+    conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+    try:
+        conn.executemany(
+            "INSERT INTO log_entries (timestamp, level, module, message) VALUES (?, ?, ?, ?)", entries)
+        conn.commit()
+    finally:
+        conn.close()
+    context = browser.new_context()
+    pg = attach_page_guard(context.new_page())
+    pg.goto(f"{server['url']}/login")
+    pg.fill("input[name=username]", admin["username"])
+    pg.fill("input[name=password]", admin["password"])
+    pg.click("button[type=submit]")
+    pg.wait_for_url(f"{server['url']}/", timeout=10_000)
+    pg.goto(f"{server['url']}/logs?q=wide-log")
+    rows = pg.locator(".log-row")
+    expect(rows).to_have_count(2)
+
+    def layout(width):
+        pg.set_viewport_size({"width": width, "height": 800})
+        for row in rows.all():
+            for cell in row.locator("td").all():
+                expect(cell).to_be_visible()
+        seen = pg.evaluate(_LAYOUT)
+        # The whole text first: a shortened one fits just as well (G284).
+        assert sorted(tuple(row["texts"]) for row in seen["rows"]) == entries, width
+        for part in ("page", "table", "filters"):
+            scroll, client = seen[part]
+            assert scroll <= client, f"{part} scrolls sideways at {width}px: {scroll} > {client}"
+        return seen
+
+    for width in (320, 390, 767, 768, 1023):
+        seen = layout(width)
+        assert seen["head"] == "none", width
+        for row in seen["rows"]:
+            *short, message = row["cells"]
+            wide, room, high, tall = row["module"]
+            assert wide <= room and high <= tall, (width, row["module"])
+            assert abs(message["left"] - row["left"]) < 1, (width, row)
+            assert abs(message["right"] - row["right"]) < 1, (width, row)
+            for cell in short:
+                assert cell["width"] > 0 and cell["top"] < message["top"], (width, row)
+                assert cell["left"] >= row["left"] - 1, (width, row)
+                assert cell["right"] <= row["right"] + 1, (width, row)
+
+    seen = layout(1024)
+    assert seen["head"] == "table-header-group"
+    for row in seen["rows"]:
+        assert row["display"] == "table-row"
+        assert len({cell["top"] for cell in row["cells"]}) == 1, row
+
+    assert_page_clean(pg)
+    context.close()

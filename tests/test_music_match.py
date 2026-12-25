@@ -208,6 +208,20 @@ def test_release_taken_after_preview_is_not_restored_or_rebound(editor_client, d
     assert 'role="alert"' in again.text and 'name="review"' not in again.text
 
 
+@pytest.mark.parametrize("deleted_at", [None, "2026-01-01"], ids=["live", "trashed"])
+def test_a_book_of_ours_does_not_hold_the_release(editor_client, db, item, provider, deleted_at):
+    """A CD changed to a book keeps its release id until a music item takes it."""
+    book = _insert_item(db, title="Now a book", isbn=None, deleted_at=deleted_at)
+    db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id, label) VALUES (?, ?, 'Kept')",
+               (book, RID))
+    db.commit()
+
+    assert _save(editor_client, item, _preview(editor_client, item)).status_code == 303
+
+    assert {r["item_id"]: (r["musicbrainz_release_id"], r["label"] == "Kept")
+            for r in db.execute("SELECT * FROM music_releases")} == {item: (RID, False), book: (None, True)}
+
+
 def test_cannot_match_item_in_another_library(editor_client, db, item, provider):
     second = db.execute("INSERT INTO households (name) VALUES ('Other library')").lastrowid
     db.execute("UPDATE items SET household_id=? WHERE id=?", (second, item))

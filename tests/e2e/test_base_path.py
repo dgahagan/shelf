@@ -516,6 +516,29 @@ def test_the_update_check_stays_under_the_prefix(server, browser):
     ctx.close()
 
 
+def test_an_audiobookshelf_save_loads_settings_under_the_prefix(server, browser):
+    """As the vision card below: refused in place, then loaded again under the prefix."""
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings")
+    pg.get_by_test_id("tab-integrations").click()
+    pg.fill("#abs_public_url", "foo")
+    pg.click("#abs-save")
+    expect(pg.get_by_test_id("abs-public-url-error")).to_be_visible()
+    assert pg.url == f"{server['url']}/settings"
+    pg.fill("#abs_public_url", "https://audio.example.test")
+    with pg.expect_navigation(url=f"{server['url']}/settings"):
+        pg.click("#abs-save")
+    expect(pg.locator("#abs_public_url")).to_have_value("https://audio.example.test")
+    # The file shares this server.
+    pg.get_by_test_id("tab-integrations").click()
+    pg.fill("#abs_public_url", "")
+    with pg.expect_navigation(url=f"{server['url']}/settings"):
+        pg.click("#abs-save")
+    assert_page_clean(pg)
+    ctx.close()
+
+
 def test_a_vision_save_loads_settings_under_the_prefix(server, browser):
     """The save answers htmx with a redirect header, which carries the prefix."""
     ctx = browser.new_context()

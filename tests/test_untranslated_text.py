@@ -14,9 +14,11 @@ import pytest
 
 from app import i18n
 from app.routers import music
-from app.services import provider_result
+from app.services import periodical_scan, provider_result
 from tests.conftest import _insert_item, _insert_location
 from tests.test_music_foundation import _SAMPLE_RELEASE
+from tests.test_release_watch_ui import _card, _seed
+from tests.test_share_links import _create_link
 
 IT = {"Accept-Language": "it"}
 BOARD_GAME = "Gioco da tavolo"
@@ -212,6 +214,64 @@ def test_the_scope_of_a_share_link(admin_client, db):
     page = admin_client.get("/settings", headers=IT).text
     badges = [_texts(row)[0] for row in page.split('data-testid="share-link-row">')[1:]]
     assert sorted(badges) == ["Collezione", "Lista desideri"]
+
+
+def _share_names(client, token):
+    """The names a visitor reads: the tab's title and the page's heading."""
+    page = client.get(f"/share/{token}")
+    assert page.status_code == 200
+    return (html.unescape(_between(page.text, "<title>", "</title>")),
+            html.unescape(_between(page.text, '<h1 class="text-2xl font-bold">', "</h1>")))
+
+
+def test_a_share_link_with_no_label(admin_client, client, catalog):
+    links = {scope: _create_link(admin_client, scope=scope, label="")["token"]
+             for scope in ("wishlist", "collection")}
+    client.cookies.clear()
+
+    assert _share_names(client, links["wishlist"]) == ("Wishlist - Shelf", "Wishlist")
+    assert _share_names(client, links["collection"]) == ("Library - Shelf", "Library")
+    catalog({"Wishlist": "T-wishlist", "Library": "T-library"})
+    assert _share_names(client, links["wishlist"]) == ("T-wishlist - Shelf", "T-wishlist")
+    assert _share_names(client, links["collection"]) == ("T-library - Shelf", "T-library")
+
+
+def test_a_share_label_is_shown_as_typed(admin_client, client, catalog):
+    # The owner's own words, though the catalog knows them.
+    token = _create_link(admin_client, label="Library")["token"]
+    client.cookies.clear()
+    catalog({"Wishlist": "T-wishlist", "Library": "T-library"})
+    assert _share_names(client, token) == ("Library - Shelf", "Library")
+
+
+def test_the_series_watch_button(editor_client, db, catalog):
+    _seed(db)
+
+    def label(name):
+        card = _card(editor_client.get("/series").text, name)
+        return _between(card, 'data-testid="watch-series"', "</button>").split(">", 1)[1]
+
+    assert (label("Dune"), label("Expanse")) == ("Watching", "Watch for new volumes")
+    # The plain "Watching" is the status of a film somebody is watching now.
+    catalog({"Watching": "T-status", ("series watch", "Watching"): "T-on",
+             "Watch for new volumes": "T-off"})
+    assert (label("Dune"), label("Expanse")) == ("T-on", "T-off")
+
+
+def test_a_periodical_with_no_title(admin_client, monkeypatch, catalog):
+    async def resolve(raw, client):
+        return provider_result.no_match("issn")
+
+    monkeypatch.setattr(periodical_scan, "resolve_barcode", resolve)
+
+    def heading():
+        card = admin_client.post("/api/scan", data={
+            "isbn": "977016173700805", "media_type": "magazine", "mode": "add"}).text
+        return _between(card, "data-scan-title>", "</h3>")
+
+    assert heading() == "Publication title needed"
+    catalog({"Publication title needed": "T-title"})
+    assert heading() == "T-title"
 
 
 # --- text built in Python -----------------------------------------------------

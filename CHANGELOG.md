@@ -4,6 +4,80 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.155.3] - 2026-12-24
+
+### Fixed
+
+- **Adding a book brings back an old copy in Trash that was stored under its
+  ISBN-10.** Before, Shelf did not see that it was the same book and made a second
+  one. An archive import now does the same, and its preview says so.
+- **Adding a music release files a new item when its old one is now another type.**
+  After a CD was changed to a book, adding the same release or scanning its barcode
+  as a CD marked the book as bought and filed no CD.
+- **A refused Refresh metadata stays on the release's page.** The reason now shows
+  above the release. Before, the page was replaced by one bare sentence with no way
+  back.
+- **A title search in Wishlist mode tells you that you have the book, even when the
+  chosen location is gone.** It answered "location not found", although a book you
+  already hold needs no location.
+- **The message for a book that came back from Trash names the title Shelf kept.** It
+  named the title you typed or the search result's, while the card showed the stored
+  one.
+- **A failed row in a CSV import no longer lets a later row change the wrong item.**
+  When two rows shared a barcode and the first one failed, a third row with only the
+  title could overwrite an item it did not match. It is now set aside.
+- **Shelf waits its turn on a redirected request too.** Open Library answers an ISBN
+  lookup with a redirect, and the second request went out at once. Every request to a
+  service with a rate limit now keeps to it.
+- **One odd field no longer loses the whole book.** When Open Library, Google
+  Books or Hardcover sent an empty or malformed publisher, date, author or cover, Shelf
+  could answer that the book was not found. Now it adds the book without that field. In
+  a title search or a Hardcover library, one odd entry no longer hides the others.
+- **One series with an odd answer no longer stops the daily release check.** The other
+  series are still checked, and the odd one is asked again at the next check. The
+  **Last run** line in Settings counts it as "failed (no usable answer from Hardcover)".
+  A book with an odd mark for a box set or a translation is no longer left out.
+- **An odd duration no longer stops the Audiobookshelf sync.** A duration that is not a
+  number above zero is now ignored; before, a negative one was saved, and a list or
+  text ended the sync. An ISBN or ASIN of only spaces is no longer logged as invalid at
+  every sync.
+- **An Audiobookshelf sync is safe beside other changes.** Shelf now checks for a
+  duplicate and saves each item in one step, so an item that somebody adds at the same
+  moment is found. Progress and warnings no longer hold up other saves.
+- **A page left open says so when you lose access to the library.** If you are
+  removed from your only library, or your proxy sign-in is refused, while a page is
+  open, a rating, a scan or a saved shelf order did nothing you could see. The page
+  now says "You no longer have access here. Shelf refused this request. Reload the
+  page to see why."
+- **By keyboard, you can go on after you change a copy.** On the item page, opening,
+  saving, adding, removing or putting back a copy put the focus back at the top of
+  the page. It now goes to the control you need next, most often that copy's
+  **Edit**. If you move somewhere else while Shelf saves, the focus stays there.
+- **A refused save of the Audiobookshelf card keeps what you typed.** A bad address,
+  or a new address without its token, loaded Settings again and dropped every other
+  edit, a typed token included. Now the message shows above **Save** and the card
+  stays as it is.
+- **"Copied fields from" no longer names the wrong item.** When you picked a second
+  item under **Copy from an existing item**, the line went on naming the first one
+  until the answer came, and for good if it failed. It now goes at the new pick. A
+  very long title no longer makes the page wider.
+- **The round ? button is no longer shown on a touch screen.** It lay over part of
+  **Save** on a phone, and it lists keyboard shortcuts. **Keyboard Shortcuts** in the
+  account menu opens the same list.
+- **Arrange has a second Save order below the list.** On a long shelf you had to go
+  back to the top to save. Both buttons do the same, and the message shows beside
+  both. The messages now say what to do: when Shelf does not reply, when you are
+  signed out, and when a copy came or went since you opened the page. In the first two
+  cases your order stays on the page, and pressing **Save order** again saves it.
+- **Log messages are readable in a narrow window.** On a phone or a tablet the message
+  had a thin column and one error could fill several screens. Now the time, level and
+  module stand on one line and the message below them at full width. A long module name
+  no longer makes the page wider than the window.
+- **More text can be translated.** The audit report, the name of a whole-library audit,
+  the title of a share link without a label, the **Watch for new volumes** button and
+  the title a scanned magazine still needs were in English in every language. New
+  phrases show in English until somebody translates them.
+
 ## [0.155.2] - 2026-12-24
 
 ### Fixed
@@ -10148,6 +10222,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.155.3]: https://github.com/dgahagan/shelf/releases/tag/v0.155.3
 [0.155.2]: https://github.com/dgahagan/shelf/releases/tag/v0.155.2
 [0.155.1]: https://github.com/dgahagan/shelf/releases/tag/v0.155.1
 [0.155.0]: https://github.com/dgahagan/shelf/releases/tag/v0.155.0

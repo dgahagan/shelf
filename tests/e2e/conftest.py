@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
+from tests.e2e import still_running
 from tests.e2e.shard import in_shard, parse_shard
 
 APP_DIR = Path(__file__).parents[2]  # shelf/
@@ -1385,6 +1386,9 @@ _ENV_RETRY_PROPERTY = "e2e_env_retry"
 _ENV_RETRY_LINES_KEY = pytest.StashKey[list]()
 _RECORD_ATTACHED_KEY = pytest.StashKey[bool]()
 _CONFIG: list = []  # the session's config, set by pytest_configure
+# Playwright's own waits end after 30 seconds, so a healthy test this long is a
+# chain of waits. A CI slice has 50 minutes: a hang is named long before that.
+_STILL_RUNNING_AFTER = 300
 
 
 def pytest_addoption(parser):
@@ -1410,6 +1414,7 @@ def pytest_collection_modifyitems(config, items):
 def pytest_configure(config):
     _CONFIG[:] = [config]
     config.stash[_ENV_RETRY_LINES_KEY] = []
+    still_running.register(config, _STILL_RUNNING_AFTER, lambda: _TEST_PAGES)
 
 
 @pytest.hookimpl(tryfirst=True)

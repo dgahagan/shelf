@@ -612,3 +612,46 @@ def test_each_post_reads_its_rows_under_the_write_lock(admin_client, db, monkeyp
     assert resp.status_code == 200
     assert "HX-Trigger" in resp.headers  # it saved; a refused form carries none
     assert probes == ["database is locked"]
+
+
+class TestTheFocusAfterADeparture:
+    """The toast stays in HX-Trigger; the element that takes the focus comes
+    after settle. A reload carries its own focus, so it sends no second one."""
+
+    @staticmethod
+    def _names(resp, copy):
+        assert json.loads(resp.headers["HX-Trigger-After-Settle"]) == {
+            "shelfFocus": {"target": "body", "id": f"copy-edit-{copy}"}}
+        assert "showToast" in _trigger(resp)
+        assert resp.text.count(f' id="copy-edit-{copy}"') == 1
+
+    def test_record_correct_and_put_back_name_that_copy(self, editor_client, pair):
+        url = _url(pair["item"], pair["first"])
+        self._names(editor_client.post(url, data=GIVEN), pair["first"])
+        self._names(editor_client.post(url + "/edit", data={**GIVEN, "reason": "sold"}), pair["first"])
+        self._names(editor_client.post(url + "/return"), pair["first"])
+
+    def test_an_item_with_no_copy_row_names_the_row_it_got(self, editor_client, db, bare):
+        resp = editor_client.post(_url(bare["item"]), data={**GIVEN, "ownership": "kept"})
+        [(copy,)] = [tuple(r) for r in db.execute(
+            "SELECT id FROM item_copies WHERE item_id = ?", (bare["item"],))]
+        self._names(resp, copy)
+
+    def test_a_reload_carries_its_own_focus_only(self, editor_client, only):
+        url = _url(only["item"], only["copy"])
+        for resp in (editor_client.post(url, data={**GIVEN, "ownership": "gone"}),
+                     editor_client.post(url + "/return")):
+            assert _trigger(resp)["shelfReloadWithToast"]["focus"] == f"copy-edit-{only['copy']}"
+            assert "HX-Trigger-After-Settle" not in resp.headers
+
+    def test_the_form_and_a_refusal_name_nothing(self, editor_client, pair):
+        url = _url(pair["item"], pair["first"])
+        for resp in (editor_client.get(url), editor_client.post(url, data={}),
+                     editor_client.post(url + "/edit", data=GIVEN)):
+            assert "HX-Trigger-After-Settle" not in resp.headers
+
+    def test_cancel_says_which_copy_it_came_from(self, editor_client, pair, bare):
+        cancel = _tag(editor_client.get(_url(pair["item"], pair["first"])).text, "departure-cancel")
+        assert f'hx-get="/api/items/{pair["item"]}/copies?copy={pair["first"]}"' in cancel
+        cancel = _tag(editor_client.get(_url(bare["item"])).text, "departure-cancel")
+        assert f'hx-get="/api/items/{bare["item"]}/copies"' in cancel

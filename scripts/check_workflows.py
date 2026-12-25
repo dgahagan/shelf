@@ -21,11 +21,18 @@ Rules, each reported as "path:line: message":
   6. a job without its own `timeout-minutes:` of 1 or more, as a plain whole
      number. GitHub's own limit is six hours, so one hung test would hold a
      run that long. A limit on a step does not count, and a `jobs:` block that
-     cannot be read fails.
+     cannot be read fails;
+  7. a key that rules 1 to 5 judge, written where they cannot see it: inside
+     `{...}`, behind another key, or with its value on the next line; or a
+     version of which they read only a part. A new line rule must add its key to
+     `_LINE_RULES`, or this rule does not guard it.
 
-Line-based and stdlib only, in the family of check_csrf_fetch.py. Comment
-lines (first non-space character `#`) are ignored, so a comment may describe
-the rule without tripping it. `./...` and `docker://...` values are skipped.
+Rules 1 to 5 read lines, because a YAML parser drops the version comment after
+a pin. Rules 6 and 7 read YAML, because no line pattern is as wide as its
+grammar. PyYAML is in both locks: `uvicorn[standard]` needs it. A file that is
+not valid YAML fails, and rules 6 and 7 then skip it. Comment lines (first
+non-space character `#`) are ignored, so a comment may describe the rule without
+tripping it. `./...` and `docker://...` values are skipped.
 
 Run directly (exit 1 on violations) or via tests/test_workflow_lint.py.
 
@@ -41,6 +48,8 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 
 _KEY = r"['\"]?%s['\"]?\s*:"  # YAML allows a quoted key and space before the colon
@@ -52,10 +61,15 @@ _TOP_ENV = re.compile(r"^" + _KEY % "env" + r"\s*(?:#.*)?$")
 _ENV_DEF = re.compile(r"^\s+['\"]?([A-Z_][A-Z0-9_]*)['\"]?\s*:\s*['\"]?([^'\"#\s]*)['\"]?\s*(?:#.*)?$")
 _DOCKER_FROM = re.compile(r"^FROM\s+python:(\d+\.\d+)", re.I)
 _NESTED_DEF = re.compile(r"^\s+(?:-\s+)?['\"]?(PYTHON_VERSION|NODE_VERSION)['\"]?\s*:")
-_JOBS = re.compile(r"^" + _KEY % "jobs" + r"\s*(?:#.*)?$")
-_JOB = re.compile(r"^\s+['\"]?([A-Za-z_][\w-]*)['\"]?\s*:\s*(?:#.*)?$")
-_TIMEOUT = re.compile(r"^\s+" + _KEY % "timeout-minutes" + r"\s*(.*?)\s*(?:\s#.*)?$")
 _ENV_NAMES = {"python": "PYTHON_VERSION", "node": "NODE_VERSION"}
+# Each key that a line rule judges, with the pattern that rule finds it by.
+_LINE_RULES = {
+    "uses": _USES,
+    "python-version": _VERSION_KEY,
+    "node-version": _VERSION_KEY,
+    "PYTHON_VERSION": _NESTED_DEF,
+    "NODE_VERSION": _NESTED_DEF,
+}
 
 
 class Pin(NamedTuple):
@@ -211,53 +225,82 @@ def _dockerfile_python(root: Path):
     return None
 
 
-def _indent(text: str) -> int:
-    return len(text) - len(text.lstrip())
+def _values(node, key: str) -> list[tuple[yaml.Node, yaml.Node]]:
+    """Every (key, value) that a mapping itself holds under this name."""
+    if not isinstance(node, yaml.MappingNode):
+        return []
+    return [(k, v) for k, v in node.value if isinstance(k, yaml.ScalarNode) and k.value == key]
 
 
-def _time_limits(root: Path) -> list[str]:
+def _line(node: yaml.Node) -> int:
+    return node.start_mark.line + 1
+
+
+def _source(text: str, node: yaml.Node) -> str:
+    return text[node.start_mark.index:node.end_mark.index]
+
+
+def _time_limits(rel: str, text: str, root: yaml.Node | None) -> list[str]:
+    jobs = [job for _, block in _values(root, "jobs") if isinstance(block, yaml.MappingNode)
+            for job in block.value]
+    if not jobs:
+        return [f"{rel}:1: cannot read a `jobs:` block, so no time limit was checked."]
+    problems = []
+    for name, job in jobs:
+        limits = _values(job, "timeout-minutes")
+        if not limits:
+            problems.append(
+                f"{rel}:{_line(name)}: job `{_source(text, name).strip("'\"")}` has no "
+                "`timeout-minutes:` of its own; a hung step would hold the run for GitHub's six hours."
+            )
+        for key, value in limits:
+            # The source, not the value: quotes and a tag (`!!str 5`) make it no number.
+            if not re.fullmatch(r"[1-9]\d*", _source(text, value)):
+                problems.append(
+                    f"{rel}:{_line(key)}: timeout-minutes must be a whole number of 1 or more, "
+                    f"not `{_source(text, value)}`."
+                )
+    return problems
+
+
+def _hidden_keys(rel: str, text: str, root: yaml.Node | None) -> list[str]:
+    """Keys that YAML sees and the line rules do not."""
+    lines = text.splitlines()
+    problems, todo, seen = [], [root], set()
+    while todo:
+        node = todo.pop()
+        if id(node) in seen:  # an alias is the node it points at
+            continue
+        seen.add(id(node))
+        if isinstance(node, yaml.SequenceNode):
+            todo += node.value
+        elif isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                todo += [key, value]
+                if not isinstance(key, yaml.ScalarNode) or key.value not in _LINE_RULES:
+                    continue
+                line = lines[key.start_mark.line]
+                first = re.fullmatch(r"\s*(?:-\s+)?", line[:key.start_mark.column])
+                # The line rules compare what `_ENV_DEF` reads, so it must read all of it.
+                read = _ENV_DEF.match(line) if key.value in _ENV_NAMES.values() else None
+                misread = read and read.group(2) != value.value
+                if misread or not (first and _LINE_RULES[key.value].match(line)):
+                    problems.append((_line(key), key.value))
+    return [f"{rel}:{n}: write `{name}:` on a line of its own, with its value, so that this "
+            "lint can check it." for n, name in sorted(problems)]
+
+
+def _yaml_rules(root: Path) -> list[str]:
     problems = []
     for path in _workflow_files(root):
-        rel = str(path.relative_to(root))
-        lines = [(n, text) for n, text in _lines(path) if text.strip()]
-        start = next((i for i, (_, text) in enumerate(lines) if _JOBS.match(text)), None)
-        block = []
-        if start is not None:
-            for n, text in lines[start + 1:]:
-                if not text[0].isspace():
-                    break
-                block.append((n, text))
-        if not block:
-            problems.append(f"{rel}:1: cannot read a `jobs:` block, so no time limit was checked.")
+        rel, text = str(path.relative_to(root)), path.read_text()
+        try:
+            tree = yaml.compose(text, Loader=yaml.SafeLoader)
+        except yaml.YAMLError as e:
+            mark = getattr(e, "problem_mark", None)
+            problems.append(f"{rel}:{mark.line + 1 if mark else 1}: not valid YAML")
             continue
-
-        # The first line under a parent sets the indent of all its children.
-        job_indent, key_indent = _indent(block[0][1]), None
-        jobs: list[tuple[int, str]] = []
-        limited: set[int] = set()
-        for n, text in block:
-            if _indent(text) <= job_indent:
-                m = _JOB.match(text)
-                if not m:
-                    problems.append(f"{rel}:{n}: cannot read this line as the start of a job.")
-                jobs.append((n, m.group(1) if m else ""))
-                key_indent = None
-                continue
-            if key_indent is None:
-                key_indent = _indent(text)
-            m = _TIMEOUT.match(text)
-            if m and _indent(text) == key_indent:
-                limited.add(jobs[-1][0])
-                if not re.fullmatch(r"[1-9]\d*", m.group(1)):
-                    problems.append(
-                        f"{rel}:{n}: timeout-minutes must be a whole number of 1 or more, "
-                        f"not `{m.group(1)}`."
-                    )
-        problems += [
-            f"{rel}:{n}: job `{name}` has no `timeout-minutes:` of its own; a hung step "
-            "would hold the run for GitHub's six hours."
-            for n, name in jobs if name and n not in limited
-        ]
+        problems += _time_limits(rel, text, tree) + _hidden_keys(rel, text, tree)
     return problems
 
 
@@ -265,7 +308,7 @@ def find_violations(root: Path = ROOT) -> list[str]:
     pins, problems = _scan_uses(root)
     problems += _consistency(pins)
     problems += _python_rules(root)
-    problems += _time_limits(root)
+    problems += _yaml_rules(root)
     return problems
 
 
@@ -364,7 +407,7 @@ def main() -> int:
     if violations:
         return _report(violations, "Workflow lint")
     print("Workflow lint: every action is SHA-pinned; Python and Node are set once per "
-          "workflow; every job has a time limit.")
+          "workflow; every job has a time limit; no pin or version is hidden from these rules.")
     return 0
 
 

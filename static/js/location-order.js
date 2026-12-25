@@ -6,16 +6,19 @@
         if (!list) return;
         const locationId = root.dataset.locationId;
         const status = root.querySelector('[data-order-status]');
-        const save = root.querySelector('[data-save-order]');
+        const statusCopy = root.querySelector('[data-order-status-copy]');
+        const saves = Array.from(root.querySelectorAll('[data-save-order]'));
         const autoButtons = Array.from(root.querySelectorAll('[data-auto-order]'));
         let dragging = null;
         let busy = false;
 
         function message(text, error) {
-            if (!status) return;
-            status.textContent = text || '';
-            status.classList.toggle('text-shelf-error', !!error);
-            status.classList.toggle('text-shelf-muted', !error);
+            [status, statusCopy].forEach(function (line) {
+                if (!line) return;
+                line.textContent = text || '';
+                line.classList.toggle('text-shelf-error', !!error);
+                line.classList.toggle('text-shelf-muted', !error);
+            });
         }
 
         function ids() {
@@ -41,8 +44,7 @@
         // `aria-disabled`, not `disabled`, which would drop keyboard focus.
         function setBusy(on) {
             busy = on;
-            [save].concat(autoButtons).forEach(function (button) {
-                if (!button) return;
+            saves.concat(autoButtons).forEach(function (button) {
                 if (on) button.setAttribute('aria-disabled', 'true');
                 else button.removeAttribute('aria-disabled');
             });
@@ -149,21 +151,45 @@
         });
 
         async function post(path, body) {
-            const response = await fetch(path, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': window.csrfToken()
-                },
-                body: JSON.stringify(body)
-            });
-            let data = {};
+            const noReply = t('No reply from Shelf, so this may not have been saved. Check your connection and try again.');
+            let response;
+            try {
+                response = await fetch(path, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': window.csrfToken()
+                    },
+                    body: JSON.stringify(body)
+                });
+            } catch (_) {
+                throw new Error(noReply);
+            }
+            // An expired session follows its redirect to the sign-in page, a 200.
+            if (response.redirected || response.status === 401) {
+                throw new Error(t('You are signed out, so nothing was saved. Sign in in another tab, then try again here.'));
+            }
+            let data = null;
             try { data = await response.json(); } catch (_) {}
-            if (!response.ok || !data.ok) throw new Error(data.message || t('Could not save shelf order'));
+            // Accepted, but the answer was cut off: the order may be stored.
+            if (response.ok && !data) throw new Error(noReply);
+            if (!response.ok || !data.ok) {
+                throw new Error((data && data.message) || t('Could not save shelf order'));
+            }
             return data;
         }
 
-        if (save) save.addEventListener('click', async function () {
+        // Called after a message, which can grow and push the page down under the
+        // pressed button. Its message too, which stands beside or above the lower
+        // button. Not when the person has moved on to something else.
+        function keepSaveInView(button) {
+            if (document.activeElement !== button) return;
+            const line = saves.indexOf(button) > 0 ? statusCopy : status;
+            if (line) line.scrollIntoView({block: 'nearest'});
+            button.scrollIntoView({block: 'nearest'});
+        }
+
+        async function saveOrder(button) {
             if (busy) return;
             const sent = ids();
             setBusy(true);
@@ -177,6 +203,11 @@
                 message(error.message, true);
             }
             setBusy(false);
+            keepSaveInView(button);
+        }
+
+        saves.forEach(function (button) {
+            button.addEventListener('click', function () { saveOrder(button); });
         });
 
         autoButtons.forEach(function (button) {

@@ -854,24 +854,26 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
 
     items_common._log_scan(isbn13 or upc_code or "", media_type, status, item_id, mode)
 
+    # A restored row shows its stored title and authors, in the toast too (G291);
+    # an explicitly uploaded cover still wins over the stored one.
+    card = {"title": title, "authors": form.get("authors")}
+    if status == "restored":  # empty when it went back to Trash meanwhile
+        card = restore_report.restored_card(item_id) or card
+    if cover_path:
+        card["cover_path"] = cover_path
+
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {
             "status": status,
             "isbn": isbn13 or upc_code or "",
-            # A restored row shows its stored title and authors; an
-            # explicitly uploaded cover still wins over the stored one.
-            **({"title": title, "authors": form.get("authors"),
-                "cover_path": cover_path}
-               if status != "restored"
-               else {**restore_report.restored_card(item_id),
-                     **({"cover_path": cover_path} if cover_path else {})}),
+            **card,
             "item_id": item_id,
             "source": "manual",
             "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)), "media_type": media_type,
         },
     )
-    toast_message = f"Added to wishlist: {title[:50]}" if mode == "wishlist" else f"Added: {title[:50]}"
+    toast_message = f"{'Added to wishlist' if mode == 'wishlist' else 'Added'}: {card['title'][:50]}"
     # Say what actually happened. Silently dropping the cover would leave the
     # user with a coverless item and no idea why; the item page can retry it.
     if cover_failed:

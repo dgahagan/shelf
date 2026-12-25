@@ -248,9 +248,7 @@ class TestOpenLibrarySearchNames:
 
     @pytest.mark.parametrize("title", [5, ["x"], {"x": 1}])
     async def test_an_odd_title_does_not_lose_the_good_answer_beside_it(self, title):
-        (odd, good), _ = await self._search({"title": title}, self._doc())
-        assert odd["titles"] == odd["isbn_titles"] == []
-        assert openlibrary.answer_for("Dune", odd) is None
+        (good,), _ = await self._search({"title": title}, self._doc())
         assert openlibrary.answer_for("Dune", good) is good
 
 

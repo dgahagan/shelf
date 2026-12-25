@@ -144,10 +144,24 @@ can look at the order but not change it.
 To move a copy, drag it, or press **Move up** or **Move down** on its row. The
 buttons work by keyboard and by touch, and each press moves the copy one place.
 
-Your moves are not kept until you press **Save order**. If you reload the page
-before that, they are lost. If you change the order while a save or an
-automatic sort is still running, the page says that an earlier order was saved.
-Press **Save order** again to keep the order you now see.
+Your moves are not kept until you press **Save order**. The button stands above
+and below the list; both do the same, and the message shows beside both. If you
+reload the page before you save, your moves are lost. If you change the order
+while a save or an automatic sort is still running, the page says that an
+earlier order was saved. Press **Save order** again to keep the order you now
+see.
+
+When a save fails, the message says what to do:
+
+- *No reply from Shelf, so this may not have been saved. Check your connection
+  and try again.* Your order stays on the page. Press **Save order** again.
+- *You are signed out, so nothing was saved. Sign in in another tab, then try
+  again here.* Your order stays on the page here too. Do not reload it: sign in
+  in another tab, then press **Save order** again.
+- *A copy was added here or taken away since you opened this page, so nothing was
+  saved. Reload the page and set the order again.* The page does not show the
+  copies that are here now, so this order cannot be saved. The reload drops your
+  moves.
 
 The **#** number beside a copy is its saved position, so it does not change
 until the new order is saved. A copy that has never had a position shows no

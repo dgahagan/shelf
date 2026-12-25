@@ -81,6 +81,23 @@ def _post_board_game_pick(client, shelf, mode):
         {"bgg_id": 13, "upc": BOARD_GAME_EAN, "mode": mode}, shelf))
 
 
+@pytest.mark.parametrize("mode", ["add", "wishlist"])
+def test_a_board_game_restored_by_its_barcode_names_the_stored_title(
+        mode, editor_client, db, monkeypatch):
+    """A pick that carries a barcode is a scan's second step: the card is its
+    toast's only input, so no toast is sent (G62)."""
+    _bgg_knows_the_game(monkeypatch)
+    held = _insert_item(db, title="Stored Game", **_by_upc(BOARD_GAME_EAN, "board_game"))
+    item_write.trash_item(db, held)
+    db.commit()
+
+    resp = _post_board_game_pick(editor_client, None, mode)
+
+    assert 'data-scan-status="restored"' in resp.text
+    assert "Stored Game" in resp.text and "Provider Spelling" not in resp.text
+    assert "HX-Trigger" not in resp.headers
+
+
 def _post_music_pick(client, shelf, mode):
     return client.post("/api/music/scan-add", data=_on_shelf(
         {"release_id": MBID, "upc": CD_UPC, "media_type": "cd", "mode": mode}, shelf))

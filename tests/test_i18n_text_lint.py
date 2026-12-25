@@ -44,6 +44,10 @@ PAGE = "app/templates/fragments/page.html"
     "showToast(d.message || 'Save failed', 'error');",
     "showToast(d.ok ? t('Saved') : 'Save failed');",
     "showToast(t('Moved {count}').replace('{count}', n) + ' items');",
+    "showToast(`${ok ? 'All saved' : 'Not saved'}`);",
+    "showToast(`${ok ? t('All saved') : 'Not saved'}`);",
+    "showToast(`${n}${ok ? '' : 'Not saved'}`);",
+    "showToast(`${t('Saved {n}').replace('{n}', n)} of them`);",
 ])
 def test_a_bare_message_in_a_script_is_refused(lint, call):
     assert lint(SCRIPT, f"var ready = 1;\n{call}\n") == [2]
@@ -64,6 +68,11 @@ def test_a_message_on_a_later_line_is_refused_there(lint):
     "el.className = 'text-sm font-bold';",
     "function setStatus(text, kind) { box.className = 'text-sm font-bold'; }",
     "showToast('Komga and RomM'); // i18n: ok — product names",
+    "showToast(`${t('Saved now')}`);",
+    "showToast(`${n}`);",
+    "showToast(`${ok ? 'saved' : ''}`);",
+    # A brace in a string does not end the placeholder.
+    "showToast(`${t('Moved {count} items').replace('{count}', n)}`);",
 ])
 def test_these_script_lines_pass(lint, call):
     assert lint(SCRIPT, call + "\n") == []
@@ -84,6 +93,120 @@ def test_these_script_lines_pass(lint, call):
 ])
 def test_bare_words_in_a_template_are_refused(lint, html):
     assert lint(PAGE, f"<div>\n{html}\n</div>\n") == [2]
+
+
+@pytest.mark.parametrize("html, lines", [
+    ("<p>Board\n   game</p>", [1]),
+    ("<p>\n  Board\n\n  game</p>", [2]),
+    ("<p>Board  game</p>", [1]),
+    ("<p>Board&nbsp;game</p>", [1]),
+    ("<p>Board\n   game details here</p>", [1, 2]),
+    ("<p>Board\n   game details</p>", [1, 2]),  # the middle word is in both pairs
+    ("<p>'Board\n   game'</p>", [1]),
+    ("<p>{{ _('Go to') }} Board\n   game</p>", [1]),
+    ('<a class="x"\n   title="Board\n   game">x</a>', [2]),  # where the attribute starts
+])
+def test_two_words_on_two_lines_or_wide_apart_are_refused(lint, html, lines):
+    assert lint(PAGE, html + "\n") == lines
+
+
+@pytest.mark.parametrize("between", [
+    "{{ x }}", " {{ x }} ", "\n{{ x }}\n", " {{ x }}\n  ", " {% if x %} ", "\n{% if x %}\n", " {# x #} ", "\n  {# x #} ",
+])
+@pytest.mark.parametrize("html", ["<p>Board%sgame</p>", '<a title="Board%sgame">x</a>'])
+def test_jinja_keeps_two_words_apart(lint, html, between):
+    assert lint(PAGE, html % between + "\n") == []
+
+
+def test_jinja_beside_an_attribute_hides_nothing(lint):
+    assert lint(PAGE, '<a title={{ x }} hx-confirm="Delete?">x</a>\n') == [1]
+    assert lint(PAGE, '<a {% if x %}title="Board game"{% endif %}>x</a>\n') == [1]
+
+
+def test_a_marker_may_be_on_the_line_of_the_second_word(lint):
+    marker = " {# i18n: ok — a name #}"
+    assert lint(PAGE, f"<p>Board\n   game{marker}</p>\n") == []
+    assert lint(PAGE, f"<p>Board\n   game</p>\n{marker}\n") == [1]
+
+
+def test_a_marker_on_the_first_line_covers_only_the_pair_that_starts_there(lint):
+    assert lint(PAGE, "<p>{# i18n: ok — a name #}Board\n   game details</p>\n") == [2]
+
+
+@pytest.mark.parametrize("html", [
+    '<a hx-confirm={% if x %}"Delete?"{% else %}"Remove?"{% endif %}>x</a>',
+    """<a hx-confirm={% if x %}"{{ _('Delete?') }}"{% else %}"Remove?"{% endif %}>x</a>""",
+    """<a hx-confirm={# why #} 'Delete?'>x</a>""",
+    '<a title={% if x %}"Board game"{% endif %}>x</a>',
+])
+def test_jinja_before_the_quote_of_an_attribute_hides_nothing(lint, html):
+    assert lint(PAGE, html + "\n") == [1]
+
+
+@pytest.mark.parametrize("html", [
+    "{{ title or 'Untitled' }}",
+    "{{ 'scans' if n > 1 else 'copies' }}",
+    "{{ _('Scan') if n == 1 else 'scans' }}",
+    "{{ (x and 'Untitled')|upper }}",
+    "{{ x|default('No title') }}",
+    "{{ x|d('Untitled') }}",
+    "{{ _('Total') ~ ' items' }}",
+    "{{ name + ' items' }}",
+    "<a title=\"{{ 'Open' if a else 'Shut' }}\">x</a>",
+    "<a title={{ x or 'Untitled' }}>x</a>",
+    "<a hx-confirm=\"{{ question or 'Delete?' }}\">x</a>",
+    # Quotes inside earlier Jinja do not end the attribute that holds it.
+    """<a class="{{ 'a' if x == "b" }}" title="{{ 'Open' }}">x</a>""",
+    "<style>b {}</style><!-- c -->{{ 'Untitled' }}",
+])
+def test_one_word_that_an_expression_shows_is_refused(lint, html):
+    assert lint(PAGE, f"<div>\n{html}\n</div>\n") == [2]
+
+
+@pytest.mark.parametrize("html", [
+    "<style>b { color: {{ 'red' }}; }</style>",
+    "<script>var x = {{ 'two words' }};</script>",
+    "<style>{% call f('two words') %}{% endcall %}</style>",
+    "<!-- {{ 'two words' }} -->",
+    "<a class=\"{{ 'text sm' if a }}\">x</a>",
+    "<input value=\"{{ 'SHF' }}\">",
+    "<input value={{ 'SHF' }} class=\"{{ f('two words') }}\">",
+    "<option {{ 'selected' if a }}>x</option>",
+    "{{ x|replace('a b', 'c') }}",
+    "{{ 'one two' == a }}",
+    "{{ x if a == 'one two' }}",
+    "{{ d['one two'] }}",
+    "{{ _('Untitled') }}",
+    "{{ x or _('Untitled') }}",
+    "{{ x or '—' }}",
+    "{{ x or 'Untitled' }} {# i18n: ok — a name #}",
+    "{{ x or\n   'Untitled' }} {# i18n: ok — a name #}",
+])
+def test_these_expressions_pass(lint, html):
+    assert lint(PAGE, html + "\n") == []
+
+
+@pytest.mark.parametrize("html", [
+    "{{ section('Moved here') }}",
+    "{{ row(line, note='no copy record') }}",
+    "{{ row(line, '' if line.copies else 'no copy record') }}",
+    "{% call section('found', 'Nothing confirmed yet.') %}x{% endcall %}",
+    "{%- call(line) section('found', heading='Moved here', empty='Nothing here') -%}x{% endcall %}",
+    "<a title=\"{{ label('Moved here') }}\">x</a>",
+])
+def test_two_words_handed_to_a_macro_are_refused_once(lint, html):
+    assert lint(PAGE, f"<div>\n{html}\n</div>\n") == [2]
+
+
+@pytest.mark.parametrize("html", [
+    "{{ section('found') }}",
+    "{{ section(_('Moved here')) }}",
+    "{{ ngettext('one more copy', 'some more copies', n) }}",
+    "{% call section('found', _('Nothing confirmed yet.')) %}{{ _('Moved here') }}{% endcall %}",
+    "{% if section('Moved here') %}{% endif %}",
+])
+def test_these_calls_pass(lint, html):
+    assert lint(PAGE, html + "\n") == []
 
 
 def test_an_attribute_is_reported_on_its_own_line(lint):
@@ -121,6 +244,9 @@ def test_these_template_lines_pass(lint, html):
     "{{ item_card(item, media_types[item.media_type]) }}",
     "{% for key, label in media_types.items() %}<option value=\"{{ key }}\">{{ label }}</option>{% endfor %}",
     "{% for key, label in music_media_types.items() %}{{ key }}{% endfor %}",
+    "{% for label in media_types.values() %}{{ label }}{% endfor %}",
+    "{{ media_type }}",
+    "{{ media_types.book }}",
     # The fallback is for the code that was looked up, and for no other.
     "{{ _(media_types[a.media_type]) if a.media_type in media_types else b.media_type }}",
     "{{ media_types[a.media_type] if a.media_type in media_types else a.media_type }}",
@@ -140,7 +266,10 @@ def test_an_untranslated_media_type_is_refused(lint, html):
     "{{ media_types|length }}",
     "{{ type_name(row.media_type) }}",
     "{% for key, label in media_types.items() %}<option value=\"{{ key }}\">{{ _(label) }}</option>{% endfor %}{{ label }}",
+    "{% for label in media_types.values() %}{{ _(label) }}{% endfor %}",
+    "{{ _(media_types[media_type]) if media_type in media_types else media_type }}",
     "<input type=\"hidden\" value=\"{{ item.media_type }}\">",
+    "<input type=\"hidden\" value=\"{{ media_type }}\">",
     "{% if item.media_type == 'dvd' %}{{ _('Film') }}{% endif %}",
     "{{ item.media_type }} {# i18n: ok — the raw code is what this page is about #}",
 ])

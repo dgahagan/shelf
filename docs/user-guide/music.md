@@ -63,6 +63,10 @@ Members and owners can refresh an exact release from its Music page. Provider-ow
 
 If MusicBrainz has merged the release into another one, the item takes the release that replaced it. When another item already holds that release, the refresh is refused with *This release is already in a library or in Trash*, and nothing changes.
 
+A refused refresh leaves you on the release's page, with the reason above the release, and changes nothing. MusicBrainz may be busy or out of reach, or it may no longer have the release.
+
+A release belongs to a music item. If you change a CD to a book, and then add the same release again, Shelf files it as a new item and leaves the book as it is.
+
 ## Physical copies
 
 Release metadata does not store condition, acquisition details or provenance. Those belong to Shelf's physical-copy model, so two physical copies of the same pressing can eventually share one music release record while keeping their own copy-specific state.

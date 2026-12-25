@@ -25,6 +25,9 @@
   reply also carries this item's places and would put the old ones back.
   Queue, never drop: a dropped request would lose what the user entered.
 
+  Every answer names the control that takes the focus next, by its id
+  (items_common.with_focus): `copy-edit-N`, `copy-add-location`, `item-left`.
+
   HTMX only, no Alpine: no x-data anywhere here, so G4 and G5 do not apply.
   The CSRF token rides along on every request through the global HTMX hook in
   base.html; nothing here uses raw fetch().
@@ -135,7 +138,7 @@
     <form hx-post="{{ base_path }}/api/items/{{ item_id }}/copies"
           hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML"
           class="flex flex-wrap items-center gap-2 mt-2">
-        <select name="location_id" aria-label="{{ _('Location for the new copy') }}" data-narrow-ok
+        <select id="copy-add-location" name="location_id" aria-label="{{ _('Location for the new copy') }}" data-narrow-ok
                 class="min-w-0 max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-xs text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">
             <option value="">{{ _('No location') }}</option>
             {% for loc in locations %}
@@ -146,7 +149,7 @@
                 class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('+ Add copy') }}</button>
     </form>
     {%- if can_record_without_copy %}
-    <button type="button" data-testid="item-left"
+    <button type="button" id="item-left" data-testid="item-left"
             hx-get="{{ base_path }}/api/items/{{ item_id }}/departure"
             hx-target="#item-copies" hx-swap="outerHTML"
             class="mt-2 text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('This item has left…') }}</button>

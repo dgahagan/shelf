@@ -73,7 +73,7 @@ before you go back to `main`.
 | `make check-lock-selftest` | Prove `check-lock` fails on an invented hash (network) |
 | `make pin-base` | Rewrite the Dockerfile's `python:3.12-slim` digest pin to the tag's current multi-arch digest (needs Docker Hub) |
 | `make check-base-image` | Fail if the Dockerfile's base-image digest is not the tag's current one; fix with `make pin-base` (needs Docker Hub) |
-| `make check-workflows` | Fail if a workflow action is not pinned by commit SHA with its exact version in a comment, if a job sets its own Python or Node version, or if a job has no time limit (offline; part of `checks-fast`) |
+| `make check-workflows` | Fail if a workflow action is not pinned by commit SHA with its exact version in a comment, if a job sets its own Python or Node version, if either is written where the lint cannot read it (inside `{...}`, or with its value on the next line), or if a job has no time limit (offline; part of `checks-fast`) |
 | `make check-actions` | Fail unless every pinned action's SHA is the commit its version tag points at; a lookup that fails is a failure, not a pass (needs GitHub) |
 | `make css` | Rebuild `static/css/app.css` and restamp `SW_VERSION` — run it after any template/JS change to see your work, **but leave the output out of a pull request** |
 | `make i18n` | Extract every marked string into each `.po` and compile the `.mo` files. It also fills each empty book-language name from CLDR; a translator's value is never replaced. Commit the `.po`; a pull request leaves the `.mo` out (CI's `restamp` job compiles it on `main`) |
@@ -103,6 +103,13 @@ the five behave differently on a pull request than on a push to `main`:
 test does not hold a run for GitHub's six hours. The two long ones, 75 minutes
 for `test` and 50 for each `e2e` slice, are about 1.8 times the longest run seen
 in December 2026; raise them when the suites grow into them.
+
+**A browser test that runs for five minutes names itself.** The log then shows
+`STILL RUNNING after 300 s:` with the test, its phase (setup, call or teardown),
+the line where it waits and the address of each page it has open. The notice
+changes nothing: a slow healthy test may print it and still pass. If the job is
+cancelled later, that line names the test that hung
+(`tests/e2e/still_running.py`).
 
 **The whole browser suite runs serially once a night**, on `main`, in
 `nightly-e2e.yml`. All its files share one server there, so it is the only run
@@ -362,15 +369,24 @@ passes all three. Assert on the heading, row or control the test is named for.
   whole sentence and named places for its values. `make check-i18n` refuses,
   on a pull request too:
   - a sentence in the first argument of `showToast`, `setStatus`, `alert`,
-    `confirm` or `prompt`, outside `t()`;
+    `confirm` or `prompt`, outside `t()`, also inside a `${...}`;
   - any word in `hx-confirm` or `data-confirm`, and two plain words in a row in
-    page text, `placeholder`, `title`, `aria-label` or `alt`, outside `_()`;
-  - a media type printed as its code or its English name. Write
+    page text, `placeholder`, `title`, `aria-label` or `alt`, outside `_()`. The
+    two words may stand on different lines, but Jinja between them keeps them
+    apart;
+  - a literal that a printed `{{ ... }}` can show, in page text or in one of
+    those attributes (one word is enough), and two plain words in a row handed to
+    a macro, in `{{ f(...) }}` or `{% call f(...) %}`, outside `_()`;
+  - a media type printed as its code or its English name, also from a loop over
+    `media_types.items()` or `.values()`. Write
     `_(media_types[x]) if x in media_types else x`.
 
-  It misses single words and text built in Python, so check those yourself. A
-  line that is right as it is carries `i18n: ok — <reason>` in a comment on the
-  same line; a marker with no reason is refused.
+  It misses a single word in page text or handed to a macro, a call through an
+  attribute (`ns.f(...)`), a value handed to `_()`, words in `{% set %}`, and
+  text built in Python, so check those yourself. A line that is
+  right as it is carries `i18n: ok — <reason>` in a comment on the same line; for
+  two words on different lines, any line from the first to the second will do. A
+  marker with no reason is refused.
 - **Raw `fetch()` must send `X-CSRF-Token`.** `make check-csrf` enforces;
   HTMX is configured globally in `base.html`.
 - **`MIGRATIONS` in `app/database.py` is append-only.** Never edit or

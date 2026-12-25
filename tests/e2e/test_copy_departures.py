@@ -16,6 +16,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
+    _wait_held,
     assert_page_quiet,
     attach_page_guard,
     insert_item,
@@ -528,3 +529,178 @@ def _stored_title(data, item):
         return conn.execute("SELECT title FROM items WHERE id = ?", (item,)).fetchone()[0]
     finally:
         conn.close()
+
+
+def _enter(page, control):
+    """Reach it with Tab from where the focus is, press it, and wait until the
+    answer's controls work. `focus()` would also reach a control Tab skips (G288)."""
+    expect(control).to_be_visible()
+    key = "Tab" if control.evaluate(
+        "el => document.activeElement.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING"
+    ) else "Shift+Tab"
+    for _ in range(80):
+        page.keyboard.press(key)
+        if control.evaluate("el => el === document.activeElement"):
+            break
+    expect(control).to_be_focused()
+    _next_enter(page)
+
+
+def _next_enter(page):
+    """Enter on whatever has the focus, without moving it first."""
+    with page.expect_response(lambda r: "/api/items/" in r.url and r.status == 200):
+        page.keyboard.press("Enter")
+    _settled(page)
+
+
+@pytest.mark.parametrize("viewport", [
+    pytest.param(DESKTOP, id="desktop"), pytest.param(PHONE, id="phone"),
+    pytest.param({"width": 640, "height": 480}, id="short")])
+def test_the_keyboard_goes_on_after_each_copy_change(live_server, authed_page, own_rows, viewport):
+    """The pressed control is gone after every one of these swaps. The answer
+    names the next one, and Enter works on it at once."""
+    page, data = authed_page, live_server["data_dir"]
+    item, (first, second), _ = _seed(data, "Go on", copies=2)
+    conn = _db(data)
+    conn.execute("UPDATE item_copies SET missing_since = '2026-12-01' WHERE id = ?", (first,))
+    conn.commit()
+    conn.close()
+    _open(page, live_server, item, viewport)
+    edit = page.get_by_test_id(f"edit-copy-{second}")
+    edit_departed = page.get_by_test_id(f"edit-departure-{second}")
+    place = page.locator(f"#copy-location-{second}")
+    cancel = page.get_by_test_id("cancel-copy")
+    left = page.get_by_test_id(f"copy-left-{second}")
+
+    _enter(page, edit)
+    _focused_and_in_view(page, place)
+    before = place.input_value()
+    page.keyboard.press("ArrowUp")  # the select's own key
+    assert place.input_value() != before
+
+    _enter(page, page.get_by_test_id("assign-copy-code"))
+    barcode = page.locator(f"#copy-barcode-{second}")
+    _focused_and_in_view(page, barcode)
+    expect(barcode).to_have_value(re.compile(r"^SHF-"))
+    # Enter inside a text field is Save too.
+    _next_enter(page)
+    _focused_and_in_view(page, edit)
+
+    _next_enter(page)
+    _enter(page, page.get_by_test_id("save-copy"))
+    _focused_and_in_view(page, edit)
+
+    _next_enter(page)
+    _enter(page, cancel)
+    _focused_and_in_view(page, edit)
+
+    _next_enter(page)
+    _enter(page, left)
+    expect(page.get_by_test_id("departure-reason-donated")).to_be_focused()
+    _enter(page, page.get_by_test_id("departure-cancel"))
+    _focused_and_in_view(page, edit)
+
+    _next_enter(page)
+    _enter(page, left)
+    page.keyboard.press("Space")
+    expect(page.get_by_test_id("departure-reason-donated")).to_be_checked()
+    _enter(page, page.get_by_test_id("departure-save"))
+    _focused_and_in_view(page, edit_departed)
+
+    _next_enter(page)
+    _enter(page, page.get_by_test_id("departure-save"))
+    _focused_and_in_view(page, edit_departed)
+    _next_enter(page)
+    _enter(page, page.get_by_test_id("departure-cancel"))
+    _focused_and_in_view(page, edit_departed)
+
+    _enter(page, page.get_by_test_id(f"put-back-copy-{second}"))
+    _focused_and_in_view(page, edit)
+
+    _enter(page, page.get_by_test_id(f"copy-found-{first}"))
+    _focused_and_in_view(page, page.get_by_test_id(f"edit-copy-{first}"))
+
+    _enter(page, page.get_by_test_id("add-copy"))
+    added = [c[0] for c in _copy_ids(data, item) if c[0] not in (first, second)]
+    assert len(added) == 1
+    _focused_and_in_view(page, page.get_by_test_id(f"edit-copy-{added[0]}"))
+
+    # One of three: the first copy left takes the focus.
+    messages = []
+    page.on("dialog", lambda d: (messages.append(d.message), d.accept()))
+    _next_enter(page)
+    _enter(page, page.get_by_test_id("remove-copy"))
+    assert messages == ["Move copy #3 to Trash? Restore it from Trash to get it back."]
+    _focused_and_in_view(page, page.get_by_test_id(f"edit-copy-{first}"))
+    _next_enter(page)
+    _enter(page, page.get_by_test_id("remove-copy"))
+    _focused_and_in_view(page, edit)
+
+    # The last copy: only the form to add one is left.
+    _next_enter(page)
+    _enter(page, page.get_by_test_id("remove-copy"))
+    assert messages[1:] == [f"Move copy #{n} to Trash? Restore it from Trash to get it back." for n in (1, 2)]
+    _focused_and_in_view(page, page.locator("#copy-add-location"))
+    page.keyboard.press("Tab")
+    expect(page.get_by_test_id("add-copy")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.get_by_test_id("item-left")).to_be_focused()
+
+    # Cancel on an item with no copy goes back to that button.
+    _next_enter(page)
+    expect(page.get_by_test_id("departure-reason-donated")).to_be_focused()
+    _enter(page, page.get_by_test_id("departure-cancel"))
+    _focused_and_in_view(page, page.get_by_test_id("item-left"))
+    _next_enter(page)
+    expect(page.get_by_test_id("departure-form")).to_be_visible()
+    assert_page_quiet(page)
+
+
+def _copy_ids(data_dir, item_id):
+    conn = _db(data_dir)
+    try:
+        return conn.execute("SELECT id FROM item_copies WHERE item_id = ? ORDER BY id", (item_id,)).fetchall()
+    finally:
+        conn.close()
+
+
+def test_the_focus_arrives_when_the_control_already_works(live_server, authed_page, own_rows):
+    """htmx binds what it swapped in after a delay (G189). A press in the moment
+    the focus arrives must be sent, so the focus comes after that."""
+    page, data = authed_page, live_server["data_dir"]
+    item, (copy,), _ = _seed(data, "At once", copies=1)
+    _open(page, live_server, item, DESKTOP)
+    _enter(page, page.get_by_test_id(f"edit-copy-{copy}"))
+    page.evaluate("""id => document.addEventListener('focusin', e => {
+        if (e.target.id === id) e.target.click();
+    })""", f"copy-edit-{copy}")
+    _enter(page, page.get_by_test_id("cancel-copy"))
+    expect(page.locator(f"#copy-location-{copy}")).to_be_focused()
+    assert_page_quiet(page)
+
+
+def test_a_focus_moved_while_the_save_is_out_stays(live_server, authed_page, own_rows):
+    page, data = authed_page, live_server["data_dir"]
+    item, (copy,), _ = _seed(data, "Held", copies=1)
+    _open(page, live_server, item, DESKTOP)
+    _enter(page, page.get_by_test_id(f"edit-copy-{copy}"))
+    held = []
+    page.route(f"**/api/items/{item}/copies/{copy}", lambda route: held.append(route))
+    page.get_by_test_id("save-copy").focus()
+    page.keyboard.press("Enter")
+    _wait_held(page, held)
+    menu = page.get_by_test_id("account-menu-button")
+    menu.focus()
+    with page.expect_response(_is_post(f"/copies/{copy}")):
+        held[0].continue_()
+    expect(page.get_by_test_id(f"edit-copy-{copy}")).to_be_visible()
+    _settled(page)
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(menu).to_be_focused()
+
+    # The event itself: an id that is not there, or no id, moves nothing.
+    menu.blur()
+    for detail in ({"id": "no-such-element"}, {"id": 7}, {"id": ""}, {}):
+        page.evaluate("d => document.body.dispatchEvent(new CustomEvent('shelfFocus', {detail: d}))", detail)
+        _focus_is_on_the_page(page)
+    assert_page_quiet(page)

@@ -516,6 +516,26 @@ class TestTheRestoreVerdict:
         assert _live(db, twin)
 
     @MODES
+    @pytest.mark.parametrize("deleted", [False, True], ids=["live-record", "deleted-record"])
+    def test_a_trashed_twin_under_its_isbn_10(self, db, tmp_path, mode, deleted):
+        """An old row stored as the ISBN-10, under another title: the plan and
+        the insert funnel both know it for the same book (G85)."""
+        twin = _insert_item(db, title="Stored Spelling", isbn=ISBN10)
+        trash_item(db, twin, at="2026-01-02 03:04:05")
+        db.execute("COMMIT")
+        record = _rec(isbn=ISBN13, **({"deleted_at": "2026-05-05 05:05:05"} if deleted else {}))
+
+        plan, report = _plan_apply(db, _archive(tmp_path, {"items": [record]}), mode)
+
+        assert (plan["items"][0]["verdict"], plan["items"][0]["basis"]) == (
+            "skip" if deleted else "restore", "isbn")
+        assert (report["restored"], report["skipped"], report["imported"], report["trashed"],
+                report["drifted"], report["errors"]) == (
+            int(not deleted), int(deleted), 0, 0, 0, [])
+        assert [tuple(r) for r in db.execute("SELECT id, isbn, deleted_at FROM items")] == [
+            (twin, ISBN10, "2026-01-02 03:04:05" if deleted else None)]
+
+    @MODES
     def test_a_trashed_title_author_twin_is_restored_not_duplicated(
         self, db, tmp_path, mode
     ):

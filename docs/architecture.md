@@ -115,6 +115,13 @@ nothing.
    follows the same rule. The event's fixed `"target": "body"` makes htmx dispatch
    it on `document.body`, so the toast still shows when a swap has removed
    the control that sent the request.
+   **Auth sends the same event, of kind `access`,** with its `403` to `/api`
+   and htmx requests when the user is in no library or a proxy sign-in is
+   refused. The `403` keeps its plain text, which other clients read, and a
+   page navigation gets the notice page without the event. Every repeat of
+   `access` renews the one notice. htmx reads `HX-Trigger` itself; for a plain
+   `fetch`, `app.js` wraps `window.fetch` and raises the event from a `403`
+   that carries it, then hands the caller the same unread response.
    **A sign-in over its limit is not refused by the limiter.** It sets
    `request.state.rate_limited` to the wait and calls the route.
    `/login`, `/setup` and `/join/…` check the flag before any bcrypt work,
@@ -2344,7 +2351,8 @@ two items can share title, author and type. Four modules, each with one job:
 
 A CSV row that fails gives its item back, one found by its barcode included, and
 the title's rows that have not run are paired again (`FilePairs.failed`), so a
-corrected repeat still lands. An archive record that renames the item its barcode
+corrected repeat still lands. Of the rows that share a new barcode only one makes
+an item: a later one counts once every row before it has failed. An archive record that renames the item its barcode
 found counts for the new title only when its update would pass every check the
 preview knows; otherwise the item stays under its old title. A second record
 that an ISBN or a barcode leads to the same item is a `repeat`. Rows are
@@ -2676,7 +2684,13 @@ not grow a column per family:
   `musicbrainz_release_id` is `UNIQUE`, which is what makes re-adding a release
   update rather than duplicate it, while `musicbrainz_release_group_id` is
   indexed and *not* unique — that is how the vinyl and the CD of one album find
-  each other.
+  each other. **The release id counts only for a music item.** An item changed to
+  another type keeps its release row, but `music._release_holder` no longer
+  answers with it, and `music_catalog.save_release` clears the id from such an
+  item of the same library, in Trash or not, when it saves it on another. A scan
+  with a music type picked also passes over such an item, which still holds the
+  barcode (`items_common._find_barcode_row`). Format links are made between music
+  items only.
 - **Periodicals.** `periodical_publications` is the ongoing thing, with a
   `COLLATE NOCASE` ISSN unique within its household (each household has its
   own publications); `periodical_issues` is 1:1 with `items` and
@@ -2781,9 +2795,11 @@ are deliberately *not* collapsed — `authors.matches()` treats "J. Smith" and
 "John Smith" as one person, which is right for validating a lookup and wrong
 for counting contributors. The funnel refuses a bare string (iterating one
 would store its characters) and a bare mapping (iterating one would store
-its keys), so a client whose payload may be a string wraps it at its own
-call site, and a client with no parse guard of its own drops any other
-shape before calling. BN (`bn.py`) uses the same funnel after MARC author-relator
+its keys), so each client drops a wrong shape before calling. Open Library,
+Google Books and Hardcover's edition and library answers read the list through
+`provider_fields`: a string or a mapping in its place is dropped, and the book
+is kept without authors. `hardcover.search_books` wraps a string instead, since
+that search index sends one author that way. BN (`bn.py`) uses the same funnel after MARC author-relator
 filtering, preserving distinct coauthors. The other national-bibliography clients
 build their own value: `dnb.py` joins a list that has
 already been through MARC relator filtering and `matches()` de-duplication,
@@ -3311,7 +3327,7 @@ bytes, and writes through a temp file and `os.replace`, so a half-written
 file is never served. Every download — the provider cascade, the scan
 preview and the Audiobookshelf sync — reads through `outbound.fetch_capped`,
 which stops the read once the body passes the cap instead of buffering it
-first. `covers.publication_lock` serialises the final file swap across threads
+first. When it follows redirects, the cap applies to the last body only. `covers.publication_lock` serialises the final file swap across threads
 and processes, so a writer that passes `store_cover` its `commit` (the music
 artwork choice) can put the old file back when the commit fails without
 undoing a newer upload. A caller holds the database write lock before it takes
@@ -3556,8 +3572,9 @@ error is not read as a spent quota. No client raises for a
 rejected credential or a spent quota any more.
 
 Three of the four ISBN sources never enter `outbound.fetch` at all: they call
-`outbound.acquire` and issue `client.get` themselves, then run the response
-they already hold through `classify_response`. A transport failure — a dead
+`outbound.acquire` and send the request themselves, then run the response
+they already hold through `classify_response`. Open Library answers
+`/isbn/…` with a redirect, so it passes its response to `outbound.follow` first. A transport failure — a dead
 socket or a timeout — is caught inside the client and returned as
 `transport_failed`, the same as any other outcome; no source propagates one,
 Open Library included, so `_lookup_metadata` and the *Add by ISBN* path both
@@ -3571,7 +3588,11 @@ source propagates" has to cover the *parse* as well as the request: an
 unreadable body — a proxy page returned as 200, a MARC record shaped in a way
 the field mapping did not anticipate — is caught inside the client and
 returned as `no_match`, so the cascade falls through to the next source
-instead of failing the scan. Open Library's follow-up work and author
+instead of failing the scan. **One odd field is not an unreadable body.** For
+Open Library, Google Books and Hardcover a title is required. Any other field of
+the wrong type is left out, and a list entry of the wrong type is skipped. The
+readers in `services/provider_fields.py` do this; they never raise and never
+convert a value. Open Library's follow-up work and author
 requests sit outside that guard on purpose: they run after the edition is
 already a hit, so a dead socket there costs fields and leaves the hit
 standing, rather than being laundered into "no such book". A failed work
@@ -3596,7 +3617,11 @@ ids, outcomes and statuses only.
 **Outbound pacing** (`services/outbound.py`, limits in `config.py`): every
 external host has a minimum interval matching its published rate limit,
 with retry on transient failures. This is what lets a 200-book session not
-get throttled. `api.audnex.us` runs at 1 req/s (it reports 300 per minute;
+get throttled. **A followed redirect waits its turn too**, at its own host: a
+client sends each request unfollowed, and `outbound.follow` calls `acquire`
+before every hop. `fetch` and `fetch_capped` do that for a caller that passes
+`follow_redirects=True`, and the whole chain is then one attempt: a transient
+failure on any hop starts it again from the first address. `api.audnex.us` runs at 1 req/s (it reports 300 per minute;
 its self-hosted README documents 100). The daily release-radar pass rides the same
 `api.hardcover.app` interval as every other Hardcover call. Retries honour a server's `Retry-After` up to a fixed ceiling
 (`RETRY_AFTER_MAX`, 30s); a stated wait beyond that ends the attempt and
@@ -3786,7 +3811,10 @@ instead groups the included libraries by target household (`library_targets`; a
 library mapped to a household that no longer exists is skipped and counted as an
 error) and writes each group inside `household_scope(hid)`. The sync is
 idempotent per item — an unchanged item is neither rewritten nor re-covered, and
-a same-format ISBN already present is adopted rather than inserted — and
+a same-format ISBN already present is adopted rather than inserted. Each item is
+matched and written in one transaction that takes the write lock first
+(`_sync_item`), so an item another writer files meanwhile is found. Its warning,
+its count and the progress event come after that transaction has closed. The sync is also
 isolated per library: a library whose item listing fails (a transport error, a
 non-200, or a body of the wrong shape) is counted as an error, and the rest
 still run. One warning per run names every library that failed this way, with
@@ -3951,8 +3979,10 @@ whose series still has a live item, never-checked first and then oldest
 books with `get_series_upcoming` — a sibling of the completeness query that
 keeps announced volumes (the 1% readers floor applies only to books already
 out) and returns a `ProviderResult`. `no_match` marks the watch `not_found`;
-a transport failure records nothing, so the watch keeps its place;
-`rejected`, `rate_limited` or `no_credential` end the pass. Each book dated
+a transport failure, or an answer that cannot be read or saved, records nothing
+and counts as failed, so the watch keeps its place and the next one still runs;
+`rejected`, `rate_limited` or `no_credential` end the pass, and so does a locked
+or full database (`sqlite3.OperationalError`), which raises. Each book dated
 within the last 30 days or later (or undated, with this year's or a later
 release year) and not already owned or wishlisted — by `hardcover_book_id`
 anywhere, or by casefolded title in the series — is upserted into
@@ -5063,7 +5093,10 @@ a trashed row:
 
 - **`insert_item` restores or refuses.** Before its `INSERT`, a write carrying
   an `isbn` or a `upc` looks for a trashed row holding the slot it is about to
-  claim. By default — a **person** re-adding something — it restores that row
+  claim. An old row can be stored under the ISBN-10 of the same book, so that
+  form is looked for as well, after the ISBN-13 and before the barcode, and only
+  while no live row holds the ISBN-13. No unique key guards that check, so
+  `insert_item` takes the write lock before it when its caller has not. By default — a **person** re-adding something — it restores that row
   and returns its id, applying the caller's ownership intent only toward owned
   and leaving every other stored field alone. The one addition is the chosen
   shelf, which a row takes when it turns from unowned to owned. With `restore_trashed=False` —
@@ -5104,6 +5137,7 @@ block back.
 
 **Live wins wherever the key is not unique.** The funnel's own lookups need no
 ordering — a trashed row holding a unique slot means there is no live holder.
+Its ISBN-10 look is the exception, and asks for a live holder of the ISBN-13 first.
 But the Audible import's ASIN (`csv_import.match_audiobook`),
 `find_duplicate_issue`, `abs_id`
 and `hardcover_book_id` are covered by no unique index, so each lets a live row win
@@ -5260,8 +5294,8 @@ path — never by basename — with its reason at the entry. On the **items** si
 - the import pairing's one read of the household's items
   (`services/import_pairs.read_library`), because an item in Trash can be the one a
   row means, and counts as another item of its title;
-- the archive import's trashed-twin lookup (`services/archive_match.py`, ISBN and
-  UPC, and the paired item by id) and its pre-import `MAX(id)` bound, one
+- the archive import's trashed-twin lookup (`services/archive_match.py`, ISBN in
+  either form and UPC, and the paired item by id) and its pre-import `MAX(id)` bound, one
   statement text read by both the plan and apply stages
   (`services/archive_plan.py`, `services/archive_apply.py`). The bound is physical
   so a trashed row numbered above the live maximum is still inside it.
@@ -5342,11 +5376,12 @@ standard proxy variables to the local stub in its *fixed* environment block, wit
 and records the host, and an autouse fixture fails the test that caused it. A
 test that means to ask names the hosts with `@pytest.mark.refuses(...)`; the call
 is still refused, and a named host that was not asked fails too. The proxy
-variables cannot reach two calls: the cover from a typed address
-(`services/manual_cover.py`), which has a transport of its own, and the Hungarian
-library's `yaz-client` process (`services/oszk.py`).
-`tests/test_outbound_blind_spots.py` pins that `app/services` and `app/routers`
-hold no third.
+variables cannot reach three calls: the cover from a typed address
+(`services/manual_cover.py`), which has a transport of its own, the Hungarian
+library's `yaz-client` process (`services/oszk.py`), and the container's health
+check (`app/healthcheck.py`), which asks only 127.0.0.1 and which no browser test
+server loads. `tests/test_outbound_blind_spots.py` reads every module in `app/`
+and pins that there is no fourth.
 
 The stub also answers for the providers that tests do use. For UPC Item DB,
 `tests/e2e/conftest.py::upc_stub` is a session-scoped

@@ -298,3 +298,59 @@ class TestArrangePageRendering:
         assert "data-move" not in html
         assert "data-copy-title" not in html
         assert "Move up and Move down" not in html
+
+    def test_an_editor_has_a_save_button_above_and_below_the_list(self, editor_client, db):
+        location_id = _location(db, "Living Room")
+        _copy(db, location_id, "A")
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        above, below = html.split("data-copy-list")
+        assert (above.count("data-save-order"), below.count("data-save-order")) == (1, 1)
+        assert below.count("data-order-status-copy") == 1
+
+    def test_a_viewer_has_no_save_button(self, viewer_client, db):
+        location_id = _location(db, "Living Room")
+        _copy(db, location_id, "A")
+        db.commit()
+
+        html = viewer_client.get(f"/locations/{location_id}/arrange").text
+
+        assert "data-copy-list" in html
+        assert "data-save-order" not in html and "data-order-status" not in html
+
+    def test_an_empty_shelf_has_no_save_button(self, editor_client, db):
+        location_id = _location(db, "Empty")
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        assert "No physical copies are stored directly" in html
+        assert "data-save-order" not in html and "data-order-status" not in html
+
+
+class TestARefusedOrder:
+    @pytest.mark.parametrize("case,message", [
+        ("missing", "A copy was added here or taken away since you opened this page, so nothing "
+                    "was saved. Reload the page and set the order again."),
+        ("foreign", "A copy was added here or taken away since you opened this page, so nothing "
+                    "was saved. Reload the page and set the order again."),
+        ("twice", "Copy order must contain every copy in this location exactly once"),
+    ])
+    def test_it_says_why_and_changes_no_position(self, editor_client, db, case, message):
+        location_id = _location(db)
+        a = _copy(db, location_id, "A")
+        b = _copy(db, location_id, "B")
+        elsewhere = _copy(db, _location(db, "Shelf 2"), "C")
+        location_order.apply_copy_order(db, location_id, [a, b])
+        db.commit()
+        sent = {"missing": [b], "foreign": [b, a, elsewhere], "twice": [b, a, b]}[case]
+
+        answer = editor_client.post(
+            f"/api/locations/{location_id}/order", json={"copy_ids": sent})
+
+        assert answer.status_code == 409
+        assert answer.json() == {"ok": False, "message": message}
+        rows = location_order.direct_copies(db, location_id)
+        assert [(row["copy_id"], row["position_order"]) for row in rows] == [(a, 1), (b, 2)]

@@ -272,6 +272,11 @@ sign out, and they can open an invite link. This applies to a server admin
 too: a server admin who is in no library sees this page until an owner invites
 them back.
 
+A page that was already open when the membership ended stays on the screen. When
+you next rate, scan or save something there, it says *You no longer have access
+here. Shelf refused this request. Reload the page to see why.* After a reload you
+see the message above.
+
 ## What stays server-wide
 
 Some things are shared by every library on the server, and only a server admin

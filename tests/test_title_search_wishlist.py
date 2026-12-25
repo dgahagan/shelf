@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.routers import items_board_games, items_catalog, items_common
-from app.services import bgg, covers, igdb, item_write, lists, provider_result
+from app.services import bgg, covers, igdb, item_write, lists, provider_result, restore_report
 from tests.conftest import _insert_item
 
 ISBN = "9780441013593"
@@ -106,6 +106,93 @@ def test_a_trashed_book_returns_to_the_wishlist_unless_it_was_owned(owned, edito
     assert _only_item(db) == ("Stored Title", owned, not owned)
     assert _last_log(db) == ("restored", "wishlist")
     assert _toast(resp) == "Restored from Trash: Stored Title"
+
+
+# The two adds that can restore a book and also show a toast.
+def _search_add(client, mode):
+    route, data = RESULTS["book"]
+    return client.post(route, data={**data, "mode": mode})
+
+
+def _manual_add(client, mode):
+    return client.post("/api/items/manual", data={
+        "title": "Provider Title", "authors": "Typed Author", "isbn": ISBN,
+        "media_type": "book", "mode": mode})
+
+
+def _card_title(resp):
+    return re.search(r'data-scan-title>\s*<a [^>]*>([^<]*)</a>', resp.text)[1]
+
+
+both_modes = pytest.mark.parametrize("mode", ["add", "wishlist"])
+both_adds = pytest.mark.parametrize("add", [_search_add, _manual_add], ids=["search", "manual"])
+
+
+@both_modes
+@both_adds
+def test_the_toast_names_the_title_a_trashed_book_kept(add, mode, editor_client, db):
+    _trashed_book(db)
+
+    resp = add(editor_client, mode)
+
+    assert 'data-scan-status="restored"' in resp.text
+    assert _card_title(resp) == "Stored Title"
+    assert "Stored Title" in _toast(resp) and "Provider Title" not in _toast(resp)
+
+
+@both_modes
+@both_adds
+def test_a_book_trashed_again_meanwhile_still_answers(add, mode, editor_client, db, monkeypatch):
+    """The stored row cannot be read any more, and the add itself succeeded."""
+    _trashed_book(db)
+    monkeypatch.setattr(restore_report, "restored_card", lambda item_id: {})
+
+    resp = add(editor_client, mode)
+
+    assert resp.status_code == 200
+    assert _card_title(resp) == "Provider Title" and "Provider Title" in _toast(resp)
+
+
+@both_modes
+def test_the_toast_of_a_new_manual_add_names_the_typed_title(mode, editor_client):
+    resp = _manual_add(editor_client, mode)
+
+    assert _card_title(resp) == "Provider Title"
+    assert _toast(resp) == {"add": "Added: ", "wishlist": "Added to wishlist: "}[mode] + "Provider Title"
+
+
+# ── a shelf deleted since the page was opened ───────────────────────────────
+
+GONE_SHELF = 999
+
+
+@pytest.mark.parametrize("state", [{"owned": 1}, {"owned": 0, "wishlisted": True}], ids=["owned", "wished"])
+def test_a_held_book_is_answered_before_a_missing_shelf_in_wishlist_mode(state, editor_client, db):
+    held = _insert_item(db, title="Stored Title", isbn=ISBN, **state)
+    db.commit()
+    before = tuple(db.execute("SELECT * FROM items WHERE id = ?", (held,)).fetchone())
+    route, data = RESULTS["book"]
+
+    resp = editor_client.post(route, data={**data, "mode": "wishlist", "location_id": GONE_SHELF})
+
+    assert 'data-scan-status="duplicate"' in resp.text and "Stored Title" in resp.text
+    assert tuple(db.execute("SELECT * FROM items WHERE id = ?", (held,)).fetchone()) == before
+    assert _only_item(db)[1:] == (state["owned"], "wishlisted" in state)
+    items_common._lookup_metadata.assert_not_awaited()
+
+
+@pytest.mark.parametrize("held,mode", [(False, "wishlist"), (True, "add"), (False, "add")])
+def test_any_other_add_still_refuses_a_missing_shelf(held, mode, editor_client, db):
+    if held:
+        _insert_item(db, title="Stored Title", isbn=ISBN, owned=0, wishlisted=True)
+        db.commit()
+    route, data = RESULTS["book"]
+
+    resp = editor_client.post(route, data={**data, "mode": mode, "location_id": GONE_SHELF})
+
+    assert 'data-scan-status="error"' in resp.text
+    assert db.execute("SELECT COUNT(*) FROM items WHERE owned = 1").fetchone()[0] == 0
+    items_common._lookup_metadata.assert_not_awaited()
 
 
 def test_a_book_no_provider_knows_is_logged_in_wishlist_mode(editor_client, db, monkeypatch):

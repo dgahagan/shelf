@@ -721,9 +721,17 @@ def _trashed_twin(db, values: Mapping[str, Any]):
 
     Reads the **physical** table on purpose, because the constraints do: a
     trashed row never gave up its `UNIQUE(isbn, media_type)` or
-    `UNIQUE(upc, media_type)` slot (G107). This lookup needs **no live-first
-    ordering**, unlike the four non-unique reads elsewhere in this program: a
-    trashed row holding a unique slot means there *is* no live holder.
+    `UNIQUE(upc, media_type)` slot (G107). The ISBN-13 and barcode looks need
+    **no live-first ordering**, unlike the four non-unique reads elsewhere in
+    this program: a trashed row holding a unique slot means there *is* no live
+    holder.
+
+    **An old row can be stored under the ISBN-10.** It is the same book, so it
+    is looked for after the ISBN-13 and before the barcode, the order the
+    archive import's `_trashed_twin_lookup` keeps too (G85). It holds a
+    different unique slot, so here a live holder of the ISBN-13 *can* exist.
+    Then nothing is found, and the insert fails on that row. The caller holds
+    the write lock, so none can appear before the restore.
 
     Ownership is judged on the *effective* row (G85) — an absent `media_type`
     is the `SCHEMA` default `'book'`, so a caller who omits it is matched
@@ -748,6 +756,22 @@ def _trashed_twin(db, values: Mapping[str, Any]):
             "WHERE isbn = ? AND media_type = ? AND deleted_at IS NOT NULL "
             "AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1",
             (isbn, media_type),
+        ).fetchone()
+        if row is not None:
+            return row, "isbn"
+
+    isbn10 = values.get("isbn10")
+    if isbn10 and db.execute(
+        # No trashed row holds the ISBN-13, so any row here is a live one.
+        "SELECT 1 FROM items WHERE isbn = ? AND media_type = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (isbn, media_type),
+    ).fetchone() is None:
+        row = db.execute(
+            "SELECT id, title, isbn FROM items "
+            "WHERE isbn = ? AND media_type = ? AND deleted_at IS NOT NULL "
+            "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY id LIMIT 1",
+            (isbn10, media_type),
         ).fetchone()
         if row is not None:
             return row, "isbn"
@@ -866,7 +890,8 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
 
     **A third outcome: the slot is held by an item in Trash.** Before the
     `INSERT`, a write carrying an `isbn` or a `upc` looks for a trashed row
-    holding the slot it is about to claim, and then:
+    holding the slot it is about to claim, or the same book under its ISBN-10,
+    and then:
 
     - **restores it** (the default), returning that row's id with
       `was_restored` true and **no other stored field changed** — not the
@@ -924,10 +949,17 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     # The collision-with-Trash rule. It runs after validation — so the slot is
     # looked up with the canonical ISBN, not the caller's spelling — and
     # **before the first write**, so a refusal leaves nothing behind (G85).
+    # A row stored under the ISBN-10 is restored only while no live row holds
+    # the ISBN-13, and no unique key guards that: the lock does (G18).
+    locked_here = bool(values.get("isbn10")) and not db.in_transaction
+    if locked_here:
+        db.execute("BEGIN IMMEDIATE")
     hit = _trashed_twin(db, values)
     if hit is not None:
         row, field = hit
         if not restore_trashed:
+            if locked_here:
+                db.rollback()  # nothing written; the caller may log (G3)
             raise IdentifierInTrash(
                 i18n.gettext(
                     "“%(title)s” is in Trash and already uses this %(field)s. Restore it "

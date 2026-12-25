@@ -157,9 +157,10 @@
        toast holds only text and must not block the control under it. #}
     <div id="toast-container" popover="manual" class="fixed top-auto left-auto {% block toast_offset %}bottom-4{% endblock %} right-4 z-50 space-y-2 overflow-visible bg-transparent pointer-events-none wrap-anywhere"></div>
 
-    <!-- Keyboard shortcut help button -->
+    {# Keyboard shortcut help button. Not on a touch screen: there it covered Save,
+       and the account menu opens the same list. #}
     <button id="shortcut-help-trigger"
-            class="no-print fixed bottom-4 left-4 z-40 w-8 h-8 bg-shelf-card border border-shelf-border rounded-full text-shelf-muted hover:text-shelf-accent2 hover:border-shelf-accent/50 transition-colors flex items-center justify-center text-sm font-bold shadow-lg"
+            class="no-print pointer-coarse:hidden fixed bottom-4 left-4 z-40 w-8 h-8 bg-shelf-card border border-shelf-border rounded-full text-shelf-muted hover:text-shelf-accent2 hover:border-shelf-accent/50 transition-colors flex items-center justify-center text-sm font-bold shadow-lg"
             title="{{ _('Keyboard shortcuts (?)') }}">?</button>
 
     <!-- Keyboard shortcuts help modal -->

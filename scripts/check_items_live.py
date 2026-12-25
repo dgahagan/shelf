@@ -246,6 +246,20 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id, title FROM items "
         "WHERE upc = ? AND media_type = ? AND deleted_at IS NOT NULL "
         "AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1": 1,
+        # _trashed_twin, the ISBN-10 step. The first read predicts the
+        # UNIQUE failure on the ISBN-13, as the insert would meet it, also on
+        # a private item the view hides; it answers yes or no.
+        # [class 2: predicts this household's UNIQUE; names no other household's row]
+        # [visibility: sees-all, probe]
+        "SELECT 1 FROM items WHERE isbn = ? AND media_type = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)": 1,
+        # The second finds an old row stored under the ISBN-10. It predicts no
+        # UNIQUE key: the insert claims the ISBN-13 slot.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
+        "SELECT id, title, isbn FROM items "
+        "WHERE isbn = ? AND media_type = ? AND deleted_at IS NOT NULL "
+        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY id LIMIT 1": 1,
         # refuse_trash_collision — the update funnel's mirror of the same
         # rule. `AND id != ?` excludes the row being edited, so re-saving an
         # item's own unchanged identifiers is never a collision. Physical for
@@ -310,6 +324,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "FROM music_releases r JOIN items i ON i.id = r.item_id": 1,
+        # save_release: this household's items that are no longer music give up
+        # the id being saved. A trashed one still holds the unique id.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope) "
+        "AND media_type NOT IN": 1,
     },
     "app/services/periodical_records.py": {
         # find_duplicate_issue's fallback pass: a trashed issue the caller may
@@ -623,6 +643,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT id, cover_path FROM items WHERE upc = ? AND media_type = ? "
+        "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
+        "ORDER BY id LIMIT 1": 1,
+        # The same lookup's ISBN-10 step, for an old row stored that way.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT id, isbn, cover_path FROM items WHERE isbn = ? AND media_type = ? "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
         # _paired_row — the item the pairing gave a record (`archive_pairs`),

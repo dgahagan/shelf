@@ -422,6 +422,11 @@ class TestMalformedAddress:
         assert _rows(service) == before
 
 
+def _all_settings():
+    with get_db() as db:
+        return dict(db.execute("SELECT key, value FROM settings").fetchall())
+
+
 class TestAbsSettingsPage:
     def test_the_refusal_is_shown_by_the_address_field(self, admin_client):
         _store_service(ABS)
@@ -440,6 +445,85 @@ class TestAbsSettingsPage:
         plain = admin_client.get("/settings").text
         assert 'data-testid="abs-url-error"' not in plain
         assert ABS.save_refusal not in unescape(plain)
+
+    REFUSALS = {
+        "token_needed": ({"abs_url": "https://third.example", "abs_public_url": "https://audio.new"},
+                         ABS.save_refusal, "abs-url-error"),
+        "invalid": ({"abs_url": "foo", "abs_token": TYPED},
+                    "Audiobookshelf URL must be a valid http:// or https:// URL. Nothing was saved.",
+                    "abs-url-error"),
+        "public_invalid": ({"abs_url": PATH_URL, "abs_public_url": "ftp://third.example",
+                            "abs_token": TYPED, "clear_abs_token": "on"},
+                           "Browser URL must be a valid http:// or https:// URL.", "abs-public-url-error"),
+    }
+
+    @pytest.mark.parametrize("case", list(REFUSALS))
+    def test_an_htmx_save_gets_the_refusal_alone(self, admin_client, monkeypatch, case):
+        """No token comes back, nothing is stored, and the answer is drawn when
+        the write lock is gone: the page's own reads must not run inside it."""
+        _store_service(ABS)
+        before = _all_settings()
+        data, says, testid = self.REFUSALS[case]
+        templates = admin_client.app.state.templates
+        real, seen = templates.TemplateResponse, []
+
+        def probe(*args, **kwargs):
+            rival = sqlite3.connect(app.config.DATABASE_PATH, timeout=0)
+            try:
+                rival.execute("BEGIN IMMEDIATE")
+                rival.rollback()
+                seen.append(True)
+            finally:
+                rival.close()
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(templates, "TemplateResponse", probe)
+        resp = admin_client.post("/api/settings", data=data,
+                                 headers={"HX-Request": "true"}, follow_redirects=False)
+
+        assert resp.status_code == 200
+        assert seen == [True]
+        assert "location" not in resp.headers and "hx-redirect" not in resp.headers
+        text = unescape(resp.text)
+        assert says in text
+        assert text.count('role="alert"') == 1 and f'data-testid="{testid}"' in text
+        for word in (STORED, TYPED, before["abs_token"], "third.example", "audio.new", "foo", "<input"):
+            assert word not in text
+        assert _all_settings() == before
+
+    def test_an_htmx_save_that_works_loads_settings_again(self, admin_client):
+        _store_service(ABS)
+        resp = admin_client.post(
+            "/api/settings",
+            data={"abs_url": "https://third.example", "abs_public_url": "https://audio.new/",
+                  "abs_token": TYPED},
+            headers={"HX-Request": "true"}, follow_redirects=False)
+        assert resp.status_code == 200
+        assert resp.headers["hx-redirect"] == "/settings"
+        assert "location" not in resp.headers and resp.text == ""
+        with get_db() as db:
+            assert [get_setting(db, k) for k in ("abs_url", "abs_public_url", "abs_token")] == [
+                "https://third.example", "https://audio.new", TYPED]
+
+    def test_another_form_on_the_route_still_gets_its_redirect(self, admin_client):
+        resp = admin_client.post("/api/settings", data={"hardcover_token": "tok"},
+                                 follow_redirects=False)
+        assert (resp.status_code, resp.headers["location"]) == (303, "/settings")
+        assert "hx-redirect" not in resp.headers
+
+    def test_only_this_card_and_the_vision_card_are_sent_by_htmx(self, admin_client):
+        page = admin_client.get("/settings").text
+        forms = re.findall(r'<form action="/api/settings(?:/vision)?"[^>]*>', page)
+        kept = [f for f in forms if "hx-post" in f]
+        assert len(kept) == 2 and all("data-keep-edits" in f for f in kept)
+        assert len(forms) > 2
+        assert sum("novalidate" in f for f in forms) == 1
+
+    @pytest.mark.parametrize("query", ["abs_url_error=other", "abs_public_url_error=token_needed",
+                                       "abs_url_error=public_invalid"])
+    def test_an_unknown_query_value_shows_nothing(self, admin_client, query):
+        page = admin_client.get(f"/settings?{query}").text
+        assert "abs-url-error" not in page and "abs-public-url-error" not in page
 
     def test_remove_is_offered_for_a_token_that_does_not_decrypt(self, admin_client):
         _store(abs_url=PATH_URL, abs_token=encrypt_value(STORED, "some-other-secret-key"))

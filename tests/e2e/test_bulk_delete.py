@@ -252,6 +252,27 @@ def test_a_stopped_run_keeps_the_unmoved_selected(browse, case, answer, message,
     b.assert_only_the_faked_errors(1 if answer else 0)
 
 
+def test_access_lost_partway_is_said_beside_the_true_count(browse):
+    """The auth stage's 403 carries its own event. Its sentence must hold for a
+    run whose first move stands, so it speaks of this request only."""
+    b = browse("Bdaccess")
+    gone = ("You no longer have access here. Shelf refused this request. "
+            "Reload the page to see why.")
+    count = f"{_ONE_OF_THREE} Shelf did not allow it."
+    b.route({1: lambda route: route.fulfill(
+        status=403, body="No library membership",
+        headers={"HX-Trigger": '{"shelfRefused": {"target": "body", "kind": "access"}}'})})
+    b.delete_selected()
+    b.wait(lambda: any(t[1] == count for t in b.toasts), repr(count))
+    b.page.wait_for_timeout(300)
+    said = [t[1] for t in b.toasts if "keyboard shortcuts" not in t[1]]
+    assert sorted(said) == sorted([gone, count])
+    assert b.deletes == b.ids[:2], "the third request must not be sent"
+    assert b.trashed() == b.ids[:1]
+    b.expect_selected(b.ids[1:])
+    b.assert_only_the_faked_errors(1)
+
+
 def test_a_failed_item_does_not_stop_the_run(browse):
     b = browse("Bdfail")
     b.route({1: _status(500)})

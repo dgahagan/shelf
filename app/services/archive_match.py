@@ -4,6 +4,7 @@ what an update must not write onto it. Matching only, no planning."""
 from typing import NamedTuple
 
 from app.services import digitization, disc_format
+from app.services import isbn as isbn_svc
 
 
 def refused_isbn(item: dict, isbn_val: str | None) -> str | None:
@@ -66,6 +67,10 @@ def _trashed_twin_lookup(db, *, isbn_val: str | None, upc: str | None, media: st
     it or plan and apply disagree (G85). `upc` is the archive's raw value and
     is tested `is not None`, exactly as `item_write._trashed_twin` sees and
     tests it, for the same reason.
+
+    An old row stored under the record's ISBN-10 is found after the ISBN-13 and
+    before the barcode, in that function's order. It needs no look for a live
+    holder of the ISBN-13: the caller has already ruled one out.
     """
     if isbn_val:
         row = db.execute(
@@ -77,6 +82,14 @@ def _trashed_twin_lookup(db, *, isbn_val: str | None, upc: str | None, media: st
         if row is None:
             held = library.holding("isbn", isbn_val, media)
             row = _paired_row(db, held.id) if held is not None and held.trashed else None
+        isbn10 = isbn_svc.isbn13_to_isbn10(isbn_val)
+        if row is None and isbn10:
+            row = db.execute(
+                "SELECT id, isbn, cover_path FROM items WHERE isbn = ? AND media_type = ? "
+                "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
+                "ORDER BY id LIMIT 1",
+                (isbn10, media, max_id),
+            ).fetchone()
         if row is not None:
             return row, "isbn"
     if upc is not None:

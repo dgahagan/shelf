@@ -339,6 +339,8 @@ async def add_book_from_search(
             "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
             (isbn13, media_type),
         ).fetchone()
+        if existing and mode == "wishlist":
+            location_error = location_id = None  # a held wish uses no shelf
         if existing and not location_error:
             bought = item_add.answer_holder(
                 db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought
@@ -419,11 +421,10 @@ async def add_book_from_search(
 
     status = restore_report.restored_status(item_id, "wishlisted" if mode == "wishlist" else "added")
     items_common._log_scan(isbn13, media_type, status, item_id, mode)
-    if status == "restored":
-        card = restore_report.restored_card(item_id)
-    else:
-        card = {"title": metadata["title"], "authors": metadata.get("authors"),
-                "cover_path": cover_path}
+    card = {"title": metadata["title"], "authors": metadata.get("authors"),
+            "cover_path": cover_path}
+    if status == "restored":  # empty when it went back to Trash meanwhile
+        card = restore_report.restored_card(item_id) or card
 
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
@@ -434,9 +435,8 @@ async def add_book_from_search(
             "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)), "media_type": media_type,
         },
     )
-    # A restored book keeps its stored title, so the wishlist toast names that one.
-    title = card.get("title", metadata["title"]) if mode == "wishlist" else metadata["title"]
-    resp.headers["HX-Trigger"] = items_common._added_toast(title, status, mode)
+    # A restored book keeps its stored title, so the toast names the card's (G291).
+    resp.headers["HX-Trigger"] = items_common._added_toast(card["title"], status, mode)
     return resp
 
 @router.get("/dvds/search")

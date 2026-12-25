@@ -87,11 +87,11 @@ def _save_abs_form(page, base_url, url="", token=""):
         page.fill("#abs_url", url)
     if token:
         page.fill("#abs_token", token)
-    page.locator(
-        'div[x-data="absSync"] form[action="/api/settings"] button[type=submit]'
-    ).click()
-    page.wait_for_url(f"{base_url}/settings")
-    page.wait_for_load_state("networkidle")
+    # The page is at /settings already, so the wait is for the load itself (G83).
+    with page.expect_navigation(url=f"{base_url}/settings"):
+        page.locator(
+            'div[x-data="absSync"] form[action="/api/settings"] button[type=submit]'
+        ).click()
     page.get_by_test_id("tab-integrations").click()
 
 

@@ -155,7 +155,9 @@ from ABS can be cleaned up from the same card.
 the saved address. Leave the token field blank while the Audiobookshelf URL
 stays the same. To test or save a different URL, enter the token too, or tick
 **Remove saved token** and save the URL without one. Otherwise Shelf contacts
-nothing and saves nothing. A token that comes only from the `ABS_TOKEN`
+nothing and saves nothing. When Shelf refuses to save the card, the message is
+directly above **Save**, and the card keeps what you typed, the token included.
+Correct it and press **Save** again. A token that comes only from the `ABS_TOKEN`
 environment variable does not block saving a new URL, and Shelf sends that
 token to the new URL at the next sync. While the `ABS_URL` environment variable
 is set, saving the card with that address and a blank token field keeps the URL
@@ -251,7 +253,7 @@ has only an ASIN syncs **without** an ISBN. A row that got an ASIN in its
 ISBN field from an earlier sync is cleared on the next sync and counted
 under **Updated**. An ASIN that is not ten letters or digits, or an ISBN that
 fails its check digit, counts as no value, and gets a line in the server log
-naming the item. An ASIN you set yourself, or one an Audible import stamped,
+naming the item. One that is blank counts as missing and gets no line. An ASIN you set yourself, or one an Audible import stamped,
 stays when ABS sends none.
 
 **Series are stored as a name and a position.** ABS reports an item's series

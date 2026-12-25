@@ -3414,6 +3414,9 @@ def test_an_older_copy_from_pick_does_not_replace_a_newer_one(copy_from_page):
     expect(panel.get_by_text("Copied fields from")).to_contain_text("Result two")
 
 
+TWO_FRAMES = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+
+
 def _pick_held(pg, panel, held, query, source_id):
     """Pick a suggestion, so its template request is out and held."""
     _type_copy_from(pg, panel, held, query, query)
@@ -3515,6 +3518,60 @@ def test_a_second_copy_from_pick_starts_again(copy_from_page):
     expect(panel.locator("input[name=authors]")).to_have_value("")
     expect(panel.get_by_text("Copied fields from")).to_contain_text("Result 15")
     expect(note).to_be_hidden()
+
+
+def _pick_titled(pg, panel, held, query, source_id, title):
+    _type_copy_from(pg, panel, held, query, query)
+    _answer(pg, held[query], [{"id": source_id, "title": title, "authors": ""}])
+    panel.locator("template + button", has_text=title).click()
+    _wait_until_held(pg, held, str(source_id))
+
+
+@pytest.mark.parametrize("fails", [True, False], ids=["then-fails", "then-works"])
+def test_copy_from_says_nothing_of_the_first_item_once_a_second_is_picked(copy_from_page, fails):
+    pg, panel, held = copy_from_page
+    line, error = panel.get_by_text("Copied fields from"), panel.get_by_text("Could not copy from that item.")
+    _pick_held(pg, panel, held, "one", 21)
+    _answer(pg, held["21"], _template(authors="First Author", media_type="book"))
+    expect(line).to_be_visible()
+
+    _pick_held(pg, panel, held, "two", 22)
+    pg.evaluate(TWO_FRAMES)
+    expect(line).to_be_hidden()
+    expect(error).to_be_hidden()
+    if fails:
+        _answer(pg, held["22"], {"error": "gone"})
+        expect(error).to_be_visible()
+        expect(line).to_be_hidden()
+    else:
+        _answer(pg, held["22"], _template(authors="Second Author", media_type="book"))
+        expect(line).to_contain_text("Copied fields from Result 22 — edit anything below before adding.")
+        expect(line).to_be_visible()
+        expect(error).to_be_hidden()
+
+
+def test_copy_from_shows_a_title_as_it_was_typed(copy_from_page):
+    """`$&` and `{title}` mean something to `replace` and to the phrase (G206)."""
+    pg, panel, held = copy_from_page
+    title = "Cash $& $' {title} <b>Carry</b>"
+    _pick_titled(pg, panel, held, "cash", 23, title)
+    _answer(pg, held["23"], _template(authors="Author", media_type="book"))
+    expect(panel.get_by_text("Copied fields from")).to_contain_text(
+        f"Copied fields from {title} — edit anything below before adding.")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_a_long_title_in_the_copy_from_line_does_not_widen_the_page(copy_from_page, width):
+    """G195. The list above cuts nothing either, so measure once it has closed."""
+    pg, panel, held = copy_from_page
+    pg.set_viewport_size({"width": width, "height": 844})
+    title = "W" * 500
+    _pick_titled(pg, panel, held, "wide", 24, title)
+    _answer(pg, held["24"], _template(authors="Author", media_type="book"))
+    line = panel.get_by_text("Copied fields from")
+    expect(line).to_contain_text(title)
+    assert line.evaluate("el => el.scrollWidth - el.clientWidth") <= 0
+    assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
 
 
 def test_copy_from_a_game_without_a_platform_empties_the_platform(copy_from_page, live_server):

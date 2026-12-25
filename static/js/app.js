@@ -323,8 +323,36 @@ document.body.addEventListener('showToast', function(e) {
 // and the control that had it is often gone. It belongs to the reload alone. If
 // that was stopped, the next visit to a page shows the toast and moves nothing.
 // A control that has the focus by then keeps it.
+//
+// A reply that swaps in new controls without a reload names the one that takes
+// the focus as `shelfFocus` (items_common.with_focus), since the pressed control
+// went with the swap. It comes in HX-Trigger-After-Settle: before settle the new
+// controls are not bound yet, and a press on one would do nothing (G189). It
+// never takes the focus from somebody: a person who moved on while the reply was
+// out stays where they went.
 (function() {
     var KEY = 'shelf-page-flash';
+    function bringIntoView(el) {
+        if (document.activeElement !== el) return;
+        var bar = document.querySelector('[data-top-bar]');
+        var top = bar ? bar.getBoundingClientRect().bottom : 0;
+        var box = el.getBoundingClientRect();
+        if (box.top < top || box.bottom > window.innerHeight) el.scrollIntoView({block: 'center'});
+    }
+    // The element that took the focus, or null when it may not or cannot.
+    function takeFocus(id) {
+        var active = document.activeElement;
+        if (active && active !== document.body) return null;
+        var el = document.getElementById(id);
+        if (el) el.focus();
+        return el;
+    }
+    document.body.addEventListener('shelfFocus', function(e) {
+        var id = (e.detail || {}).id;
+        if (typeof id !== 'string' || !id) return;
+        var el = takeFocus(id);
+        if (el) bringIntoView(el);
+    });
     document.body.addEventListener('shelfReloadWithToast', function(e) {
         var d = e.detail || {};
         try {
@@ -337,11 +365,8 @@ document.body.addEventListener('showToast', function(e) {
         var nav = performance.getEntriesByType('navigation')[0];
         if (!nav || nav.type !== 'reload') return;
         function give() {
-            var active = document.activeElement;
-            if (active && active !== document.body) return;
-            var el = document.getElementById(id);
+            var el = takeFocus(id);
             if (!el) return;
-            el.focus();
             // A reload puts the old scroll position back after this, which can
             // leave the element outside the window or under the sticky bar.
             window.addEventListener('pageshow', function() {
@@ -349,13 +374,6 @@ document.body.addEventListener('showToast', function(e) {
                     requestAnimationFrame(function() { bringIntoView(el); });
                 });
             }, {once: true});
-        }
-        function bringIntoView(el) {
-            if (document.activeElement !== el) return;
-            var bar = document.querySelector('[data-top-bar]');
-            var top = bar ? bar.getBoundingClientRect().bottom : 0;
-            var box = el.getBoundingClientRect();
-            if (box.top < top || box.bottom > window.innerHeight) el.scrollIntoView({block: 'center'});
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', give);
         else give();
@@ -371,10 +389,10 @@ document.body.addEventListener('showToast', function(e) {
     } catch (err) {}
 })();
 
-// Listen for the shelfRefused event the rate limiter (429) and the body limit
-// (413) attach to an htmx refusal. Those stages sit outside auth and cannot
-// know the user's language, so they send only the facts and the page words
-// them from its own catalog. htmx reads HX-Trigger before its no-swap rule
+// Listen for the shelfRefused event that the rate limiter (429), the body limit
+// (413) and the auth stage (403, `access`: the person is in no library any more,
+// or the proxy's sign-in is refused) attach to an htmx refusal. They send only
+// the facts, and the page words them from its own catalog. htmx reads HX-Trigger before its no-swap rule
 // for a 4xx (G145), so this fires although nothing is swapped.
 // A burst (several cover polls throttled together) would stack identical
 // toasts, so a refusal whose toast is still up renews that toast: it is lifted
@@ -383,7 +401,7 @@ document.body.addEventListener('showToast', function(e) {
 // toast is the only clock: once it has gone, a repeat raises a new one.
 // "The same refusal" is the same deadline within 2 s for `rate` (two polls of
 // one burst can straddle a second, so the text is not compared) and the same
-// `limit_bytes` for `body`. Every refusal still up is remembered, so a second
+// `limit_bytes` for `body`; every `access` refusal is the same one. Every refusal still up is remembered, so a second
 // bucket's wait gets its own toast, and A, B, A shows two. Both values are
 // numbers, so a plain .replace is safe (G206).
 (function() {
@@ -398,6 +416,9 @@ document.body.addEventListener('showToast', function(e) {
         } else if (d.kind === 'body') {
             msg = t('That is larger than the {size} MB limit').replace('{size}', String(Math.round(Number(d.limit_bytes) / 1048576)));
             key = Number(d.limit_bytes);
+        } else if (d.kind === 'access') {
+            msg = t('You no longer have access here. Shelf refused this request. Reload the page to see why.');
+            key = 'access';
         } else {
             return;
         }
@@ -413,6 +434,29 @@ document.body.addEventListener('showToast', function(e) {
         }
         shown.push({kind: d.kind, key: key, toast: showToast(msg, 'error')});
     });
+})();
+
+// htmx reads HX-Trigger itself; a `fetch` caller does not. So every `fetch` on
+// the page goes through this: a 403 whose HX-Trigger holds shelfRefused raises
+// that event, and the caller gets the same answer, its body unread. Only a 403
+// is looked at. The callers word a 429 themselves.
+(function() {
+    var send = window.fetch;
+    function refusal(response) {
+        if (response.status !== 403) return null;
+        try {
+            return JSON.parse(response.headers.get('HX-Trigger')).shelfRefused || null;
+        } catch (err) {
+            return null;
+        }
+    }
+    window.fetch = function() {
+        return send.apply(this, arguments).then(function(response) {
+            var detail = refusal(response);
+            if (detail) document.body.dispatchEvent(new CustomEvent('shelfRefused', {detail: detail}));
+            return response;
+        });
+    };
 })();
 
 // A request that got no reply at all (the XHR's `error`: the network dropped
@@ -830,7 +874,7 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
             showToast(toast.text, toast.type);
         }
         // An HTTP error swaps nothing, so say so. Not for a refusal that words
-        // its own toast (429 and 413, shelfRefused above), a redirect or a reload. No
+        // its own toast (429, 413 and the auth stage's 403, shelfRefused above), a redirect or a reload. No
         // reply is lostReply's, and a 200 without a card was toasted at
         // htmx:beforeSwap.
         var xhr = evt.detail.xhr;

@@ -125,6 +125,9 @@ class Settled:
     item: Item | None
     #: Whether the item is live once the row has run.
     live: bool = True
+    #: The place of the row before it with the same new barcode. This row makes
+    #: the item, and counts, only if every earlier one fails.
+    follows: int | None = None
 
 
 #: `project(row, answer, item, same_title)`: the item as writing the row would
@@ -157,6 +160,7 @@ class FilePairs:
         self._deleted = {r.pos: r.row.deleted for r in rows}
         settled = [*settled, *(Settled(r.pos, library.keys[r.in_trash.id], r.in_trash)
                                for r in rows if r.in_trash is not None)]
+        self._follows = {s.pos: s.follows for s in settled}
         for r in rows:
             self._title(r.key, r.pos).rows.append(r)
             if r.follows is not None:
@@ -164,6 +168,8 @@ class FilePairs:
         for s in settled:
             if s.key is not None:
                 self._title(s.key, s.pos).settled.append(s)
+                if s.follows is not None:
+                    self._title(s.key, s.follows)  # as above
         found = {s.item.id for s in settled if s.item is not None}
         for key, title in self._titles.items():
             title.everything = library.by_title.get(key, ())
@@ -209,13 +215,23 @@ class FilePairs:
                     self.answers[r.pos] = (
                         answers[r.pos] if answers[r.pos].aside else Answer(NEW))
 
+    def _counts(self, s: Settled) -> bool:
+        """Whether the row's item is one it found or made. A failed row's item,
+        if it found one, is in the pairing again."""
+        if s.pos in self._failed:
+            return False
+        before = s.follows
+        while before in self._failed:
+            before = self._follows[before]
+        return before is None
+
     def _known(self, title: _Title) -> tuple[int, bool]:
         """How many live items of the title an identifier settled, and whether
         it settled one that stays in Trash."""
         live: dict[Any, bool] = {}
         for s in title.settled:
-            if s.pos in self._failed:
-                continue  # its item, if it found one, is in the pairing again
+            if not self._counts(s):
+                continue
             name = s.item.id if s.item is not None else (s.pos,)
             live[name] = live.get(name, False) or s.live
         return sum(live.values()), not all(live.values())

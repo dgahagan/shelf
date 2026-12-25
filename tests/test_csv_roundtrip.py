@@ -1800,3 +1800,40 @@ class TestSameTitleRowsInOneFile:
             *(_dune(i, "Gone" if i else "Kept") for i in isbns)), mode=mode)
         assert result["errors"] == []
         assert [r[:2] for r in self._rows(db)] == [("Dune", "Kept"), ("Dune", "Gone")]
+
+
+@pytest.mark.parametrize("mode", ["skip", "update"])
+def test_a_repeated_barcode_still_makes_an_item_when_its_first_row_fails(
+        admin_client, db, monkeypatch, mode):
+    """Libib is the one format that carries a barcode (G282). Rows one and two
+    share a new one. The first fails, so the second makes the item, and the
+    third, with the title alone, cannot be told from it."""
+    from app.services import item_write
+    held = _insert_item(db, title="Album", authors="Band", isbn=None, media_type="cd",
+                        publisher="Kept", publish_year=1999)
+    db.commit()
+    real, reached = item_write.insert_item, []
+
+    def failing(conn, *args, **fields):
+        if fields.get("upc"):
+            reached.append(fields["publisher"])
+            if len(reached) == 1:
+                raise ValueError("no room")
+        return real(conn, *args, **fields)
+
+    monkeypatch.setattr(item_write, "insert_item", failing)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["item_type", "title", "creators", "ean_isbn13", "upc_isbn10",
+                     "publisher", "publish_date", "status"])
+    for code, publisher, year in (("0098707418228", "One", 2001), ("0098707418228", "Two", 2002),
+                                  ("", "Three", 2003)):
+        writer.writerow(["music", "Album", "Band", code, "", publisher, year, ""])
+
+    result = _import(admin_client, out.getvalue(), mode=mode)
+
+    assert reached == ["One", "Two"]
+    assert result["errors"] == ["Row 2: no room"]
+    assert result["set_aside"] == [{"row": 4, "title": "Album", "reason": "unsure"}]
+    assert [tuple(r) for r in db.execute("SELECT id, publisher, publish_year FROM items ORDER BY id")] == [
+        (held, "Kept", 1999), (held + 1, "Two", 2002)]

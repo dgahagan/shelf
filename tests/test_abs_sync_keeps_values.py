@@ -425,3 +425,75 @@ def test_a_synced_year_survives_the_edit_form(admin_client):
     with get_db() as db:
         assert _stored_year(db) == (2016, "integer")
     assert _run(record) == _stats(unchanged=1)
+
+
+def _run_raw(*items):
+    """One sync of raw JSON item texts: httpx's `json=` refuses NaN and 1e400."""
+    body = '{"results": [' + ", ".join(items) + "]}"
+    with respx.mock(assert_all_called=False) as router:
+        router.get(f"{ABS}/api/libraries").mock(return_value=httpx.Response(200, json={
+            "libraries": [{"id": "lib_audio", "name": "Audiobooks", "mediaType": "book"}]}))
+        router.get(f"{ABS}/api/libraries/lib_audio/items").mock(
+            return_value=httpx.Response(200, content=body))
+        router.get(url__regex=rf"{ABS}/api/items/[^/]+/cover.*").mock(
+            return_value=httpx.Response(404))
+        return asyncio.run(sync(ABS, "token"))
+
+
+def _filed(db):
+    return {r["abs_id"]: (r["media_type"], r["duration_mins"]) for r in db.execute(
+        "SELECT abs_id, media_type, duration_mins FROM items")}
+
+
+@pytest.mark.parametrize("duration, media_type, minutes", [
+    ("-120", "ebook", None),
+    ('"3600"', "audiobook", 60),
+    ("3600.5", "audiobook", 60),
+    ('"abc"', "ebook", None),
+    ('"nan"', "ebook", None),
+    ("[]", "ebook", None),
+    ("[3600]", "ebook", None),
+    ("{}", "ebook", None),
+    ("true", "ebook", None),
+    ("null", "ebook", None),
+    ("0", "ebook", None),
+    ("NaN", "ebook", None),
+    ("1e400", "ebook", None),
+    ("1e25", "ebook", None),
+    ("1" + "0" * 400, "ebook", None),
+    # Under a minute is no length to store, and still audio.
+    ("30", "audiobook", None),
+])
+def test_an_odd_duration_costs_only_itself(db, duration, media_type, minutes):
+    odd = ('{"id": "li_odd", "media": {"metadata": {"title": "Odd"}, '
+           f'"ebookFormat": "epub", "duration": {duration}}}}}')
+    good = '{"id": "li_good", "media": {"metadata": {"title": "Good"}, "duration": 7200}}'
+
+    assert _run_raw(odd, good) == _stats(added=2)
+    assert _filed(db) == {"li_odd": (media_type, minutes), "li_good": ("audiobook", 120)}
+
+
+@pytest.mark.parametrize("count", ['"3"', "[]", "[1]", "{}", "-1", "true", "null", "0", "1.5"])
+def test_an_odd_audio_file_count_is_none(db, count):
+    odd = ('{"id": "li_odd", "media": {"metadata": {"title": "Odd"}, '
+           f'"ebookFormat": "epub", "numAudioFiles": {count}}}}}')
+    good = '{"id": "li_good", "media": {"metadata": {"title": "Good"}, "numAudioFiles": 2}}'
+
+    assert _run_raw(odd, good) == _stats(added=2)
+    assert _filed(db) == {"li_odd": ("ebook", None), "li_good": ("audiobook", None)}
+
+
+@pytest.mark.parametrize("key, value, warned", [
+    ("isbn", "  ", False), ("isbn", "\t\n", False), ("isbn", "", False), ("isbn", None, False),
+    ("asin", "  ", False), ("asin", "\n", False), ("asin", "", False), ("asin", None, False),
+    ("isbn", "12345", True), ("isbn", 12345, True), ("isbn", ["x"], True),
+    ("asin", "12345", True), ("asin", 12345, True), ("asin", ["x"], True),
+    # Diff review codex-M1: a falsy value that is not blank is still a bad one.
+    *[(key, odd, True) for key in ("isbn", "asin") for odd in (0, False, [], {})],
+])
+def test_a_blank_identifier_is_missing_and_a_bad_one_is_named(db, caplog, key, value, warned):
+    """A blank one was logged as "not valid" at every sync."""
+    assert _run(_record(**{key: value})) == _stats(added=1)
+    named = [r for r in caplog.records if f"is not a valid {key.upper()}" in r.getMessage()]
+    assert len(named) == warned
+    assert db.execute(f"SELECT {key} FROM items").fetchone()[0] is None

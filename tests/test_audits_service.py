@@ -402,6 +402,14 @@ class TestSessions:
         assert session["location_name"] == "Whole library"
         assert session["location_id"] is None and session["scope"] == "library"
 
+    def test_only_a_library_audit_has_a_translated_label(self, db, monkeypatch):
+        shelf = _session(db, _insert_location(db, "Whole library"))
+        library = _session(db)
+        monkeypatch.setattr(audits.i18n, "gettext", lambda message: "¤" + message)
+        assert audits.get_session(db, library)["label"] == "¤Whole library"
+        assert audits.get_session(db, library)["location_name"] == "Whole library"
+        assert audits.get_session(db, shelf)["label"] == "Whole library"
+
     def test_delete_cascades_entries(self, db):
         here = _insert_location(db, "Shelf")
         audit = _session(db, here)

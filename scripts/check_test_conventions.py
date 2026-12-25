@@ -181,12 +181,13 @@ def _parameters(function):
 
 
 def _names_body(node):
-    """The call's first argument is the selector "body"."""
-    return bool(node.args) and isinstance(node.args[0], ast.Constant) and node.args[0].value == "body"
+    """The call's first argument, or its `selector=`, is "body"."""
+    given = node.args[:1] or [k.value for k in node.keywords if k.arg == "selector"]
+    return bool(given) and isinstance(given[0], ast.Constant) and given[0].value == "body"
 
 
 def _is_body(node, body_names):
-    """`x.locator("body")`, or a name that only ever holds that."""
+    """`x.locator("body")`, or a name that holds that here."""
     if isinstance(node, ast.Name):
         return node.id in body_names
     return _is_method(node, "locator") and _names_body(node)
@@ -204,28 +205,69 @@ def _clauses(test):
     return [test]
 
 
+def _position(node):
+    return node.lineno, node.col_offset
+
+
+def _bindings(nodes):
+    """`[(name, position, holds_body), ...]` for each place that gives a name a value.
+
+    Every kind counts: a tuple, `with ... as`, `for` and `:=` as well as `=`.
+    """
+    holds, skipped = set(), set()
+    for node in nodes:
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if node.value is None:  # `name: Type` alone gives it no value
+                skipped.update(map(id, targets))
+            elif _is_body(node.value, ()):
+                holds.update(map(id, targets))
+        elif isinstance(node, ast.comprehension):  # its names live only inside it
+            skipped.update(map(id, ast.walk(node.target)))
+    return [(node.id, _position(node), id(node) in holds) for node in nodes
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and id(node) not in skipped]
+
+
 def always_true_assertions(source):
     """`[(line, what), ...]` for each assertion in `source` that cannot fail.
 
     Read with `ast`, so a statement over two lines and a `body` held in a
     variable are seen, and a comment or a docstring is not (G53).
+
+    A name is judged where the assertion uses it: every value it was given
+    before that, or in a loop around both, must be `body`. A name that held
+    something else first is left alone on purpose, because only a real flow
+    analysis could tell what it holds. A function inside another one may run at
+    any time, so there an outer name counts only if it never holds anything else.
     """
     hits = []
 
     def scan(scope, inherited):
         nodes = list(_nodes_of(scope))
-        body_names, other_names = set(inherited), set()
-        for node in nodes:
-            if isinstance(node, ast.Assign):
-                names = {t.id for t in node.targets if isinstance(t, ast.Name)}
-                (body_names if _is_body(node.value, ()) else other_names).update(names)
-        body_names -= other_names
+        bindings = _bindings(nodes)
+        loops = [(_position(node), (node.end_lineno, node.end_col_offset)) for node in nodes
+                 if isinstance(node, (ast.For, ast.AsyncFor, ast.While))]
+        from_outside = set(inherited) - {name for name, _, _ in bindings}
+
+        def names_that_hold_body(counts):
+            good, bad = set(), set()
+            for name, at, holds in bindings:
+                if counts(at):
+                    (good if holds else bad).add(name)
+            return from_outside | (good - bad)
+
+        def body_names_at(node):
+            here = _position(node)
+            around = [(start, end) for start, end in loops if start <= here < end]
+            return names_that_hold_body(
+                lambda at: at < here or any(start <= at < end for start, end in around))
 
         for node in nodes:
             if isinstance(node, _FUNCTIONS):
-                scan(node, body_names - _parameters(node))
+                scan(node, names_that_hold_body(lambda at: True) - _parameters(node))
             elif isinstance(node, ast.Assert):
                 for clause in _clauses(node.test):
+                    body_names = body_names_at(clause)
                     if isinstance(clause, ast.Constant) and clause.value is True:
                         hits.append((clause.lineno, "`assert True`"))
                     elif _asks_body(clause, body_names, "is_visible"):
@@ -240,7 +282,7 @@ def always_true_assertions(source):
             elif (_is_method(node, "to_be_visible") and isinstance(node.func.value, ast.Call)
                     and isinstance(node.func.value.func, ast.Name)
                     and node.func.value.func.id == "expect" and node.func.value.args
-                    and _is_body(node.func.value.args[0], body_names)):
+                    and _is_body(node.func.value.args[0], body_names_at(node))):
                 hits.append((node.lineno, "`body` is always visible"))
 
     scan(ast.parse(source), ())

@@ -15,6 +15,7 @@ from app import config
 from app.config import BOOK_MEDIA_TYPES
 from app.services import authors as authors_svc
 from app.services import item_write, outbound, provider_result, reading, user_settings
+from app.services.provider_fields import number, objects, record, text, whole
 from app.services.isbn import canonical_isbn_pair, isbn13_to_isbn10, validate_isbn10
 from app.services import rating as rating_svc
 from app.services.item_write import fill_personal_if_unset, update_item_fields
@@ -56,8 +57,9 @@ async def _graphql_outcome(
 
     On a real 200, `found`'s payload is the GraphQL `data` object itself
     (which may still hold an empty result set — `lookup_by_isbn` is the layer
-    that decides whether that counts as a hit). GraphQL `errors` inside a 200
-    body is `no_match`; a dead socket or any other exception is
+    that decides whether that counts as a hit): an object, or None when
+    Hardcover sent null. GraphQL `errors` inside a 200 body is `no_match`, and
+    so is a `data` that is neither, so no caller has to check it; a dead socket or any other exception is
     `transport_failed`.
     """
     if not token:
@@ -90,7 +92,11 @@ async def _graphql_outcome(
         if body.get("errors"):
             logger.debug("Hardcover GraphQL errors: %s", body["errors"])
             return provider_result.no_match("hardcover", status=resp.status_code)
-        return provider_result.found("hardcover", body.get("data"), status=resp.status_code)
+        data = body.get("data")
+        if data is not None and not isinstance(data, dict):
+            logger.debug("Hardcover answered with data that is not an object")
+            return provider_result.no_match("hardcover", status=resp.status_code)
+        return provider_result.found("hardcover", data, status=resp.status_code)
     except Exception as e:
         # The type only: an exception's text or traceback can carry the
         # Authorization header (httpcore's "Illegal header value b'Bearer …'"
@@ -125,6 +131,38 @@ async def test_connection(token: str) -> dict:
             me = me[0]
         return {"ok": True, "username": me["username"], "user_id": me["id"]}
     return {"ok": False, "message": "Invalid token or connection failed"}
+
+
+# --- Reading one book's answer ---
+#
+# A title is required; any other field of the wrong type is left out, and a
+# list entry of the wrong type is skipped (`provider_fields`).
+
+
+def _author_names(book: dict) -> str | None:
+    """The stored author string from `contributions { author { name } }`."""
+    return authors_svc.join_names(
+        record(c.get("author")).get("name") for c in objects(book.get("contributions"))
+    )
+
+
+def _first_series(book: dict) -> tuple[str | None, int | float | None]:
+    """The name and position of a book's first `book_series` row."""
+    rows = objects(book.get("book_series"))
+    if not rows:
+        return None, None
+    return text(record(rows[0].get("series")).get("name")), number(rows[0].get("position"))
+
+
+def _cached_image(book: dict) -> str | None:
+    """`cached_image` is an object with a `url`, or the address itself."""
+    image = book.get("cached_image")
+    return text(image.get("url") if isinstance(image, dict) else image)
+
+
+def _usable_editions(value) -> list[dict]:
+    """The editions that carry an id: one without it cannot be stored or chosen."""
+    return [e for e in objects(value) if whole(e.get("id")) is not None]
 
 
 async def lookup_by_isbn(
@@ -168,70 +206,48 @@ async def lookup_by_isbn(
     result = await _graphql_outcome(query, {"isbn": isbn}, token=token, client=client)
     if not result.found and result.outcome != "no_match":
         return result
-    data = result.payload
-    if not data or not data.get("editions"):
+    editions = _usable_editions(record(result.payload).get("editions"))
+    if not editions:
         # Try as ISBN-10
         isbn10 = isbn13_to_isbn10(isbn) or isbn
         query_10 = query.replace("isbn_13", "isbn_10")
         result = await _graphql_outcome(query_10, {"isbn": isbn10}, token=token, client=client)
         if not result.found and result.outcome != "no_match":
             return result
-        data = result.payload
-        if not data or not data.get("editions"):
+        editions = _usable_editions(record(result.payload).get("editions"))
+        if not editions:
             return provider_result.no_match("hardcover")
 
-    edition = data["editions"][0]
-    book = edition.get("book")
-    if not book or not book.get("title"):
+    edition = editions[0]
+    book = record(edition.get("book"))
+    title = text(book.get("title"))
+    if not title:
         return provider_result.no_match("hardcover")
 
-    # Extract authors
-    authors = None
-    contributions = book.get("contributions", [])
-    if contributions:
-        author_names = [c["author"]["name"] for c in contributions if c.get("author", {}).get("name")]
-        authors = authors_svc.join_names(author_names)
-
-    # Extract series
-    series_name = None
-    series_position = None
-    book_series = book.get("book_series", [])
-    if book_series:
-        s = book_series[0]
-        series_name = s.get("series", {}).get("name")
-        series_position = s.get("position")
-
-    # Cover URL — prefer edition image, fall back to book cached_image
-    cover_url = None
-    if (edition.get("image") or {}).get("url"):
-        cover_url = edition["image"]["url"]
-    elif book.get("cached_image"):
-        ci = book["cached_image"]
-        # cached_image can be a dict with url key or a plain string
-        cover_url = ci.get("url") if isinstance(ci, dict) else ci
+    series_name, series_position = _first_series(book)
 
     # Publish year — prefer book release_year, fall back to edition release_date
-    publish_year = book.get("release_year")
-    if not publish_year and edition.get("release_date"):
-        import re
-        m = re.search(r"(\d{4})", edition["release_date"])
+    publish_year = whole(book.get("release_year"))
+    if not publish_year:
+        m = re.search(r"(\d{4})", text(edition.get("release_date")) or "")
         if m:
             publish_year = int(m.group(1))
 
     return provider_result.found("hardcover", {
-        "title": book["title"],
-        "subtitle": book.get("subtitle"),
-        "authors": authors,
-        "publisher": (edition.get("publisher") or {}).get("name"),
+        "title": title,
+        "subtitle": text(book.get("subtitle")),
+        "authors": _author_names(book),
+        "publisher": text(record(edition.get("publisher")).get("name")),
         "publish_year": publish_year,
-        "page_count": edition.get("pages"),
-        "description": book.get("description"),
-        "cover_url": cover_url,
+        "page_count": whole(edition.get("pages")),
+        "description": text(book.get("description")),
+        # Prefer the edition's image, fall back to the book's.
+        "cover_url": text(record(edition.get("image")).get("url")) or _cached_image(book),
         "series_name": series_name,
         "series_position": series_position,
-        "isbn10": edition.get("isbn_10"),
-        "hardcover_book_id": book.get("id"),
-        "hardcover_edition_id": edition.get("id"),
+        "isbn10": text(edition.get("isbn_10")),
+        "hardcover_book_id": whole(book.get("id")),
+        "hardcover_edition_id": edition["id"],
     })
 
 
@@ -377,26 +393,13 @@ async def get_user_books(
         return None
 
     results = []
-    for ub in data["user_books"]:
-        book = ub.get("book")
-        if not book or not book.get("title"):
+    for ub in objects(data["user_books"]):
+        book = record(ub.get("book"))
+        title = text(book.get("title"))
+        if not title:
             continue
 
-        # Extract authors
-        authors = None
-        contributions = book.get("contributions", [])
-        if contributions:
-            author_names = [c["author"]["name"] for c in contributions if c.get("author", {}).get("name")]
-            authors = authors_svc.join_names(author_names)
-
-        # Extract series
-        series_name = None
-        series_position = None
-        book_series = book.get("book_series", [])
-        if book_series:
-            s = book_series[0]
-            series_name = s.get("series", {}).get("name")
-            series_position = s.get("position")
+        series_name, series_position = _first_series(book)
 
         # Find best edition: the one matching the user's edition_id, else the
         # first with an ISBN-13, else the first with a valid ISBN-10. `isbn` is
@@ -405,69 +408,71 @@ async def get_user_books(
         isbn10 = None
         page_count = None
         publisher = None
-        edition_id = ub.get("edition_id")
-        # cached_image can be a dict with url key, a plain string, or None
-        ci = book.get("cached_image")
-        cover_url = ci.get("url") if isinstance(ci, dict) else ci
+        edition_id = whole(ub.get("edition_id"))
+        cover_url = _cached_image(book)
         best_edition_id = None
         isbn10_edition = None  # (edition, its ISBN pair), used after the loop
 
-        for ed in book.get("editions", []):
-            ed_image_url = (ed.get("image") or {}).get("url")
-            ed_publisher = (ed.get("publisher") or {}).get("name")
+        for ed in _usable_editions(book.get("editions")):
+            ed_image_url = text(record(ed.get("image")).get("url"))
+            ed_publisher = text(record(ed.get("publisher")).get("name"))
+            ed_pages = whole(ed.get("pages"))
+            ed_isbn13 = text(ed.get("isbn_13"))
+            ed_isbn10 = text(ed.get("isbn_10"))
             if edition_id and ed["id"] == edition_id:
-                isbn13 = ed.get("isbn_13")
-                isbn10 = ed.get("isbn_10")
+                isbn13 = ed_isbn13
+                isbn10 = ed_isbn10
                 if not isbn13:
                     # A bad number stays raw in `isbn10`, for the import to log.
                     isbn13, isbn10 = canonical_isbn_pair(isbn10) or (None, isbn10)
-                page_count = ed.get("pages")
+                page_count = ed_pages
                 publisher = ed_publisher
                 best_edition_id = ed["id"]
                 if ed_image_url:
                     cover_url = ed_image_url
                 break
-            if not isbn13 and ed.get("isbn_13"):
-                isbn13 = ed["isbn_13"]
-                isbn10 = ed.get("isbn_10")
-                page_count = ed.get("pages")
+            if not isbn13 and ed_isbn13:
+                isbn13 = ed_isbn13
+                isbn10 = ed_isbn10
+                page_count = ed_pages
                 publisher = ed_publisher
                 best_edition_id = ed["id"]
                 if ed_image_url:
                     cover_url = ed_image_url
             elif not isbn13 and isbn10_edition is None:
                 # Ten digits only: a 13-digit number here may be another book's.
-                if validate_isbn10(ed.get("isbn_10")):
-                    isbn10_edition = (ed, canonical_isbn_pair(ed["isbn_10"]))
+                if validate_isbn10(ed_isbn10):
+                    isbn10_edition = (ed, canonical_isbn_pair(ed_isbn10))
 
         if best_edition_id is None and isbn10_edition:
             ed, (isbn13, isbn10) = isbn10_edition
-            page_count = ed.get("pages")
-            publisher = (ed.get("publisher") or {}).get("name")
+            page_count = whole(ed.get("pages"))
+            publisher = text(record(ed.get("publisher")).get("name"))
             best_edition_id = ed["id"]
-            cover_url = (ed.get("image") or {}).get("url") or cover_url
+            cover_url = text(record(ed.get("image")).get("url")) or cover_url
 
         # Map status_id to Shelf reading_status
-        reading_status = HC_TO_STATUS.get(ub.get("status_id"))
+        reading_status = HC_TO_STATUS.get(whole(ub.get("status_id")))
 
         results.append({
-            "title": book["title"],
-            "subtitle": book.get("subtitle"),
-            "authors": authors,
+            "title": title,
+            "subtitle": text(book.get("subtitle")),
+            "authors": _author_names(book),
             "publisher": publisher,
-            "publish_year": book.get("release_year"),
+            "publish_year": whole(book.get("release_year")),
             "page_count": page_count,
-            "description": book.get("description"),
+            "description": text(book.get("description")),
             "cover_url": cover_url,
             "series_name": series_name,
             "series_position": series_position,
             "isbn": isbn13,
             "isbn10": isbn10,
             "reading_status": reading_status,
+            # As it came: `rating.from_stars` takes any value and never raises.
             "rating": ub.get("rating"),
-            "hardcover_book_id": book.get("id"),
+            "hardcover_book_id": whole(book.get("id")),
             "hardcover_edition_id": best_edition_id or edition_id,
-            "hardcover_user_book_id": ub.get("id"),
+            "hardcover_user_book_id": whole(ub.get("id")),
             "reads": _parse_reads(ub.get("user_book_reads")),
         })
 
@@ -478,20 +483,20 @@ def _parse_reads(raw) -> list[dict] | None:
     """Hardcover's `user_book_reads` as a list of read dicts, or None.
 
     None means the reply carried no reads data (key absent or not a list);
-    `[]` means the entry really has no reads (G87). Rows without an id are
-    dropped.
+    `[]` means the entry really has no reads (G87). Rows without a usable id
+    are dropped; a date or a precision of the wrong type is None.
     """
     if not isinstance(raw, list):
         return None
     return [
         {
-            "id": r.get("id"),
-            "started_at": r.get("started_at"),
-            "finished_at": r.get("finished_at"),
-            "precision": r.get("finished_at_precision"),
+            "id": r["id"],
+            "started_at": text(r.get("started_at")),
+            "finished_at": text(r.get("finished_at")),
+            "precision": whole(r.get("finished_at_precision")),
         }
-        for r in raw
-        if isinstance(r, dict) and r.get("id") is not None
+        for r in objects(raw)
+        if whole(r.get("id")) is not None
     ]
 
 
@@ -1050,37 +1055,25 @@ def _parse_series_entries(entries: list) -> list[dict]:
     """
     books = []
     seen_ids = set()
-    for entry in entries or []:
-        book = (entry or {}).get("book") or {}
-        if not book.get("title") or not book.get("id"):
+    for entry in objects(entries):
+        book = record(entry.get("book"))
+        title, book_id = text(book.get("title")), whole(book.get("id"))
+        if not title or not book_id:
             continue
-        if book["id"] in seen_ids:
+        if book_id in seen_ids:
             continue
-        if book.get("canonical_id") is not None or book.get("compilation"):
+        if whole(book.get("canonical_id")) is not None or book.get("compilation") is True:
             continue
-        seen_ids.add(book["id"])
-
-        authors = None
-        contributions = book.get("contributions", [])
-        if contributions:
-            names = [c["author"]["name"] for c in contributions if c.get("author", {}).get("name")]
-            authors = authors_svc.join_names(names)
-
-        cover_url = None
-        ci = book.get("cached_image")
-        if isinstance(ci, dict):
-            cover_url = ci.get("url")
-        elif isinstance(ci, str):
-            cover_url = ci
+        seen_ids.add(book_id)
 
         books.append({
-            "hardcover_book_id": book["id"],
-            "title": book["title"],
-            "authors": authors,
-            "cover_url": cover_url,
-            "year": book.get("release_year"),
-            "series_position": entry.get("position"),
-            "_users": book.get("users_count") or 0,
+            "hardcover_book_id": book_id,
+            "title": title,
+            "authors": _author_names(book),
+            "cover_url": _cached_image(book),
+            "year": whole(book.get("release_year")),
+            "series_position": number(entry.get("position")),
+            "_users": whole(book.get("users_count")) or 0,
         })
 
     # Collapse integer-position ties to the most-shelved row (the canonical
@@ -1141,8 +1134,9 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     }}
     """
     data = await _graphql(query_root, {"name": series_name}, token=token, client=client)
-    if data and data.get("book_series"):
-        return _parse_series_entries(data["book_series"]) or None
+    rows = objects(record(data).get("book_series"))
+    if rows:
+        return _parse_series_entries(rows) or None
 
     query_fallback = f"""
     query ($name: String!) {{
@@ -1156,9 +1150,9 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     }}
     """
     data = await _graphql(query_fallback, {"name": series_name}, token=token, client=client)
-    if data and data.get("series"):
-        entries = (data["series"][0] or {}).get("book_series") or []
-        return _parse_series_entries(entries) or None
+    series = objects(record(data).get("series"))
+    if series:
+        return _parse_series_entries(series[0].get("book_series")) or None
 
     return None
 
@@ -1175,28 +1169,16 @@ def _parse_series_upcoming(entries: list, today: date) -> list[dict]:
     """
     books = []
     seen_ids = set()
-    for entry in entries or []:
-        book = (entry or {}).get("book") or {}
-        if not book.get("title") or not book.get("id"):
+    for entry in objects(entries):
+        book = record(entry.get("book"))
+        title, book_id = text(book.get("title")), whole(book.get("id"))
+        if not title or not book_id:
             continue
-        if book["id"] in seen_ids:
+        if book_id in seen_ids:
             continue
-        if book.get("canonical_id") is not None or book.get("compilation"):
+        if whole(book.get("canonical_id")) is not None or book.get("compilation") is True:
             continue
-        seen_ids.add(book["id"])
-
-        authors = None
-        contributions = book.get("contributions", [])
-        if contributions:
-            names = [c["author"]["name"] for c in contributions if c.get("author", {}).get("name")]
-            authors = authors_svc.join_names(names)
-
-        cover_url = None
-        ci = book.get("cached_image")
-        if isinstance(ci, dict):
-            cover_url = ci.get("url")
-        elif isinstance(ci, str):
-            cover_url = ci
+        seen_ids.add(book_id)
 
         release_date = None
         raw_date = book.get("release_date")
@@ -1207,14 +1189,14 @@ def _parse_series_upcoming(entries: list, today: date) -> list[dict]:
                 release_date = None
 
         books.append({
-            "hardcover_book_id": book["id"],
-            "title": book["title"],
-            "authors": authors,
-            "cover_url": cover_url,
-            "series_position": entry.get("position"),
+            "hardcover_book_id": book_id,
+            "title": title,
+            "authors": _author_names(book),
+            "cover_url": _cached_image(book),
+            "series_position": number(entry.get("position")),
             "_date": release_date,
-            "release_year": book.get("release_year"),
-            "_users": book.get("users_count") or 0,
+            "release_year": whole(book.get("release_year")),
+            "_users": whole(book.get("users_count")) or 0,
         })
 
     by_pos: dict = {}
@@ -1264,8 +1246,9 @@ async def get_series_upcoming(
         `no_credential`) from either shape is returned as-is, and no further
         call follows it.
     `_graphql_outcome` catches every request and parse error itself, and the
-    parsing here runs on already-decoded data, so nothing raises on a bad
-    response body.
+    parsing here reads each field through `provider_fields`, so nothing raises
+    on a bad response body: a row that is not an object, or has no title or
+    id, is skipped, and any other odd field is left out.
     """
     today = today or date.today()
     book_fields = """
@@ -1295,8 +1278,9 @@ async def get_series_upcoming(
     }}
     """
     first = await _graphql_outcome(query_root, {"name": series_name}, token=token, client=client)
-    if first.found and (first.payload or {}).get("book_series"):
-        return first.with_payload(_parse_series_upcoming(first.payload["book_series"], today))
+    entries = objects(record(first.payload).get("book_series"))
+    if first.found and entries:
+        return first.with_payload(_parse_series_upcoming(entries, today))
     if first.outcome not in ("found", "no_match"):
         return first
 
@@ -1313,10 +1297,10 @@ async def get_series_upcoming(
     """
     second = await _graphql_outcome(query_fallback, {"name": series_name}, token=token, client=client)
     if second.found:
-        rows = (second.payload or {}).get("series") or []
-        if rows:
-            entries = (rows[0] or {}).get("book_series") or []
-            return second.with_payload(_parse_series_upcoming(entries, today))
+        series = objects(record(second.payload).get("series"))
+        if series:
+            return second.with_payload(
+                _parse_series_upcoming(series[0].get("book_series"), today))
         return provider_result.no_match("hardcover", status=second.status)
     return second
 

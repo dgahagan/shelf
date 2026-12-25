@@ -84,10 +84,10 @@ def browse(browser, live_server, setup_admin, books):
     """Opens a signed-in Browse page at a size, with Select pressed."""
     opened = []
 
-    def _open(width, height, query=MANY, locale="en-US"):
+    def _open(width, height, query=MANY, locale="en-US", touch=True):
         ctx = browser.new_context(
             viewport={"width": width, "height": height}, locale=locale,
-            has_touch=True, is_mobile=width < 1024,
+            has_touch=touch, is_mobile=touch and width < 1024,
         )
         pg = attach_page_guard(ctx.new_page())
         opened.append((ctx, pg))
@@ -110,9 +110,17 @@ def _start(pg, server, query=MANY):
     pg.goto(f"{server['url']}/browse?q={query.replace(' ', '+')}")
     pg.wait_for_load_state("networkidle")
     expect(_cards(pg)).to_have_count(COUNT[query])
-    pg.locator(SELECT).tap()
+    _press(pg.locator(SELECT))
     expect(pg.locator(SELECT_ALL)).to_be_visible()
     _painted(pg)
+
+
+def _press(control):
+    """A tap, or a click in a window that has no touch screen."""
+    if control.evaluate("() => matchMedia('(pointer: coarse)').matches"):
+        control.tap()
+    else:
+        control.click()
 
 
 def _painted(pg):
@@ -289,9 +297,9 @@ def test_the_panel_does_not_open_by_itself_after_the_selection_was_empty(browse,
 # --- 5. Escape ---------------------------------------------------------------
 
 
-def _open_panel(browse, width=390, height=844):
-    pg = browse(width, height)
-    _cards(pg).first.tap()
+def _open_panel(browse, width=390, height=844, touch=True):
+    pg = browse(width, height, touch=touch)
+    _press(_cards(pg).first)
     _expect_count(pg, 1)
     open_bulk_actions(pg)
     expect(_panel(pg)).to_be_visible()
@@ -347,10 +355,11 @@ def test_one_escape_leaves_select_mode_in_a_wide_window(browse, opened_narrow):
 @pytest.mark.parametrize("width, panel_open", [(390, True), (390, False), (1280, True)])
 def test_escape_in_the_keyboard_help_closes_only_the_help(browse, width, panel_open, focus):
     """A click on plain text in the help leaves the focus on the page's body, so the
-    key does not come from inside the help."""
-    pg = _open_panel(browse, width, 844)
+    key does not come from inside the help. With a mouse, because a touch screen
+    has no button for the help."""
+    pg = _open_panel(browse, width, 844, touch=False)
     if not panel_open:
-        _actions(pg).tap()
+        _press(_actions(pg))
         _expect_closed(pg)
     modal = pg.locator("#shortcut-modal")
     pg.locator(HELP).focus()
@@ -428,27 +437,32 @@ def test_tab_goes_from_actions_into_the_panel(browse):
 # --- 7. The narrowest window -------------------------------------------------
 
 
+@pytest.mark.parametrize("touch", [True, False])
 @pytest.mark.parametrize("locale, lang", [("en-US", "en"), ("de-DE", "de")])
-def test_the_row_fits_at_320_px(browse, locale, lang):
-    """Element boxes, not only the page width (G43)."""
-    pg = browse(320, 568, locale=locale)
+def test_the_row_fits_at_320_px(browse, locale, lang, touch):
+    """Element boxes, not only the page width (G43). Only a window with a mouse has
+    the round help button, which the row must clear."""
+    pg = browse(320, 568, locale=locale, touch=touch)
+    if touch:
+        expect(pg.locator(HELP)).to_be_hidden()
     expect(pg.locator("html")).to_have_attribute("lang", lang)
     label = _bar(pg).locator("[x-text='selectedLabel']")
     for count in (0, COUNT[MANY]):
         if count:
-            pg.locator(SELECT_ALL).tap()
+            _press(pg.locator(SELECT_ALL))
         expect(label).to_contain_text(str(count))
         _painted(pg)
         boxes = {
             "count": _box(pg, "[x-text='selectedLabel']"),
             "actions": _box(pg, "[data-testid=bulk-actions]"),
-            "help": _box(pg, HELP),
         }
+        if not touch:
+            boxes["help"] = _box(pg, HELP)
         for name, (left, top, width, height) in boxes.items():
             assert width and height, boxes
             assert left >= 0 and left + width <= 320, (name, boxes)
             assert top >= 0 and top + height <= 568, (name, boxes)
-        in_order = [boxes[name] for name in ("help", "count", "actions")]
+        in_order = [boxes[name] for name in ("help", "count", "actions") if name in boxes]
         for one, following in zip(in_order, in_order[1:]):
             assert one[0] + one[2] <= following[0], boxes
         assert pg.evaluate(

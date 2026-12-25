@@ -321,10 +321,17 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
     return await call_next(request)
 
 
+def _access_refused(text: str) -> Response:
+    """The auth stage's 403 for `/api` and htmx: plain text, and the event the
+    page words as a toast. htmx never shows a 4xx body (G145)."""
+    trigger = {"shelfRefused": {"target": "body", "kind": "access"}}
+    return PlainTextResponse(text, status_code=403, headers={"HX-Trigger": json.dumps(trigger)})
+
+
 def _no_library_response(request: Request, path: str) -> Response:
     """403 for a signed-in user who belongs to no library (D5)."""
     if path == "/api" or path.startswith("/api/") or request.headers.get("hx-request"):
-        return PlainTextResponse("No library membership", status_code=403)
+        return _access_refused("No library membership")
     return templates.TemplateResponse(request, "no_library.html", {}, status_code=403)
 
 
@@ -336,7 +343,7 @@ def _proxy_refused_response(request: Request, path: str, refusal: str, name: str
     """
     from app.auth import PROXY_REFUSAL_TEXT
     if path == "/api" or path.startswith("/api/") or request.headers.get("hx-request"):
-        return PlainTextResponse(PROXY_REFUSAL_TEXT[refusal], status_code=403)
+        return _access_refused(PROXY_REFUSAL_TEXT[refusal])
     request.state.user = None
     return templates.TemplateResponse(
         request, "proxy_notice.html", {"kind": refusal, "name": name}, status_code=403)

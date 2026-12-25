@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>{{ link.label or ('Wishlist' if scope == 'wishlist' else 'Library') }} - Shelf</title>
+    <title>{{ link.label or (_('Wishlist') if scope == 'wishlist' else _('Library')) }} - Shelf</title>
     <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
 </head>
 {% macro pager() %}
@@ -19,7 +19,7 @@
 <body class="min-h-screen">
     <header class="bg-shelf-card border-b border-shelf-border">
         <div class="max-w-6xl mx-auto px-4 py-5">
-            <h1 class="text-2xl font-bold">{{ link.label or ('Wishlist' if scope == 'wishlist' else 'Library') }}</h1>
+            <h1 class="text-2xl font-bold">{{ link.label or (_('Wishlist') if scope == 'wishlist' else _('Library')) }}</h1>
             <p class="text-sm text-shelf-muted mt-1">
                 {% if scope == 'wishlist' %}{{ ngettext('%(num)s book on this wishlist', '%(num)s books on this wishlist', total) }}{% else %}{{ ngettext('%(num)s item in this collection', '%(num)s items in this collection', total) }}{% endif %}
                 · {{ _('shared read-only via') }} <span class="text-shelf-accent2 font-medium">Shelf</span>

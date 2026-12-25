@@ -86,6 +86,16 @@ def _openai_save_would_move(db, new_url: str, typed: bool, cleared: bool) -> boo
     )
 
 
+def _abs_refused(request: Request, refusal: str, plain_url: str):
+    """The answer to a refused save of the Audiobookshelf card, as
+    `_vision_refused` below. Only that card sends htmx here; the other forms on
+    this route are plain and get the redirect."""
+    if request.headers.get("HX-Request") != "true":
+        return RedirectResponse(url=plain_url, status_code=303)
+    return request.app.state.templates.TemplateResponse(
+        request, "fragments/settings/abs_refusal.html", {"abs_refusal": refusal})
+
+
 @router.post("")
 async def update_settings(request: Request):
     """Save integration settings.
@@ -101,9 +111,7 @@ async def update_settings(request: Request):
         # Blank is decided before the slashes go: "///" is a bad address.
         public_url = (form.get("abs_public_url") or "").strip()
         if public_url and audiobookshelf.validate_url(public_url.rstrip("/")):
-            return RedirectResponse(
-                url="/settings?abs_public_url_error=invalid", status_code=303
-            )
+            return _abs_refused(request, "public_invalid", "/settings?abs_public_url_error=invalid")
     if "abs_url" in form:
         abs_url = (form.get("abs_url") or "").strip()
         # The card shows `ABS_URL` when it is set and posts it back: that
@@ -111,9 +119,8 @@ async def update_settings(request: Request):
         from_env = config.is_env_override("abs_url") and abs_url.rstrip("/") == (
             config.get_setting_value("abs_url").strip().rstrip("/"))
         if abs_url and not from_env and audiobookshelf.validate_url(abs_url.rstrip("/")):
-            return RedirectResponse(
-                url="/settings?tab=integrations&abs_url_error=invalid#abs_url", status_code=303
-            )
+            return _abs_refused(
+                request, "invalid", "/settings?tab=integrations&abs_url_error=invalid#abs_url")
     keep_abs_url = False
     with get_db() as db:
         if "abs_url" in form:
@@ -127,9 +134,9 @@ async def update_settings(request: Request):
                 keep_abs_url = stored_credential.may_use_stored(
                     form.get("abs_url"), get_setting(db, "abs_url"))
                 if not keep_abs_url:
-                    return RedirectResponse(
-                        url="/settings?abs_url_error=token_needed", status_code=303
-                    )
+                    # The answer reads the database, so the lock goes first.
+                    db.rollback()
+                    return _abs_refused(request, "token_needed", "/settings?abs_url_error=token_needed")
         for key in _INTEGRATION_KEYS:
             if key not in form or (key == "abs_url" and keep_abs_url):
                 continue
@@ -141,6 +148,9 @@ async def update_settings(request: Request):
         from app.services.librarything import reset_cache
         reset_cache()
     invalidate_nav_cache()  # hardcover_token gates the Discover tab
+    if request.headers.get("HX-Request") == "true":
+        # A new page, so the token field is empty again.
+        return Response(headers={"HX-Redirect": "/settings"})
     return RedirectResponse(url="/settings", status_code=303)
 
 

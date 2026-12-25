@@ -5,7 +5,8 @@ The lookup chain for a scanned music barcode, entered from
 
 1. Duplicate check on the barcode alone — done by `_scan_upc` before it hands
    over, so a disc already on the shelf costs no lookup (and is promoted off
-   the wishlist there, G100).
+   the wishlist there, G100). An item changed from music to another type is
+   not the disc, so an explicit music pick passes over it.
 2. **Explicit music type** (`route_scan`): MusicBrainz is asked by barcode
    *before* UPC Item DB. A barcode is an exact identifier there, so the title
    ladder adds nothing. A miss or a failure is kept on `request.state` and

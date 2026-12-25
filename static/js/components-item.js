@@ -597,6 +597,14 @@ document.addEventListener('alpine:init', function () {
                 return creatorLabels[this.mediaType] || t('Author(s)');
             },
 
+            // The title goes in through a function, because it may hold `$&` (G206).
+            get copiedLine() {
+                var title = this.copiedFrom;
+                if (!title) return '';
+                return t('Copied fields from {title} — edit anything below before adding.')
+                    .replace('{title}', function () { return title; });
+            },
+
             // Every programmatic type change goes through here, so
             // this.mediaType, the select, the creator label and the platform
             // x-show/:disabled can never disagree with what is submitted.
@@ -634,6 +642,7 @@ document.addEventListener('alpine:init', function () {
                 this.copyQuery = '';
                 this.copyError = '';
                 this.copyKept = false;
+                this.copiedFrom = '';
                 var before = this.currentFields();
                 fetch(shelfUrl('/api/items/' + s.id + '/copy-template'), {
                     headers: { 'X-CSRF-Token': window.csrfToken() }

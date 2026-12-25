@@ -74,9 +74,12 @@ def pair_file(db, rows: Sequence[tuple[int, dict]], *, fmt: str,
             settled.append(Settled(place, library.keys[found.id], found))
             continue
         if upc and not asin:
-            # A barcode nothing holds is a new item, never a title match.
-            if not doomed and first.setdefault((upc, media), place) == place:
-                settled.append(Settled(place, key, None, live=not deleted))
+            # A barcode nothing holds is a new item, never a title match. A
+            # repeat finds that item, unless the rows before it fail.
+            if not doomed:
+                settled.append(Settled(place, key, None, live=not deleted,
+                                       follows=first.get((upc, media))))
+                first[(upc, media)] = place
             continue
         owned, wishlisted, owned_given, wishlisted_given = csv_import.resolve_state(
             norm, to_read_wishlist, tracker=not generic)

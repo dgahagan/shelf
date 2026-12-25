@@ -3,9 +3,12 @@
 Seeded rows are committed before the first request (G48).
 """
 
+import json
+
 import pytest
 
 from app import household
+from app.auth import PROXY_REFUSAL_TEXT
 from app.database import get_db
 from app.services import invites
 from tests.conftest import _create_user
@@ -37,6 +40,7 @@ def test_an_unknown_name_gets_the_notice_page(proxied_client, server_admin):
     assert "<b>x</b>" not in r.text
     assert "&lt;b&gt;x&lt;/b&gt;" in r.text
     assert "<form" not in r.text and "<script" not in r.text
+    assert "hx-trigger" not in r.headers
 
 
 def test_an_admin_without_the_opt_in_gets_its_own_kind(proxied_client, server_admin):
@@ -54,6 +58,9 @@ def test_api_and_htmx_keep_plain_text(proxied_client, server_admin, name, extra)
     assert r.status_code == 403
     assert r.headers["content-type"].startswith("text/plain")
     assert "proxy-notice" not in r.text
+    assert r.text == PROXY_REFUSAL_TEXT["unknown_user" if name == "nobody" else "admin_not_allowed"]
+    assert json.loads(r.headers["hx-trigger"]) == {
+        "shelfRefused": {"target": "body", "kind": "access"}}
 
 
 def test_the_page_follows_accept_language(proxied_client, server_admin, monkeypatch):

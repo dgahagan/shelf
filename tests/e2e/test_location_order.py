@@ -6,10 +6,18 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
+from tests.e2e.conftest import assert_page_clean, attach_page_guard
+
 pytestmark = pytest.mark.e2e
 
 _SAVED = "Shelf order saved."
 _CHANGED_SINCE = "An earlier order was saved. The order has changed since then, so save again."
+_NO_REPLY = ("No reply from Shelf, so this may not have been saved. "
+             "Check your connection and try again.")
+_SIGNED_OUT = ("You are signed out, so nothing was saved. "
+               "Sign in in another tab, then try again here.")
+_COPIES_CHANGED = ("A copy was added here or taken away since you opened this page, so nothing "
+                   "was saved. Reload the page and set the order again.")
 
 
 @pytest.fixture
@@ -94,8 +102,28 @@ def _status(page):
     return page.locator("[data-order-status]")
 
 
-def _save(page):
+def _saves(page):
     return page.locator("[data-save-order]")
+
+
+def _save(page):
+    """The upper **Save order**; `_lower_save` is the one below the list."""
+    return _saves(page).first
+
+
+def _lower_save(page):
+    expect(_saves(page)).to_have_count(2)
+    return _saves(page).last
+
+
+def _lower_status(page):
+    return page.locator("[data-order-status-copy]")
+
+
+def _expect_message(page, text):
+    """The same words beside both **Save order** buttons."""
+    expect(_status(page)).to_have_text(text)
+    expect(_lower_status(page)).to_have_text(text)
 
 
 def _drag_below(page, copy_id, target_id):
@@ -673,8 +701,13 @@ def test_a_long_title_in_the_status_line_does_not_widen_the_page(
             ("down", f"{_LONG_TITLE}: place 2 of 2. Order changed — save when ready.")):
         _press_move(page, a, way)
         # The whole text first: a shortened title would fit too (G284).
-        expect(_status(page)).to_have_text(said)
+        _expect_message(page, said)
         _no_sideways_scroll(page)
+        for line in (_status(page), _lower_status(page)):
+            # A line that ends its row grows to the left, where nothing scrolls.
+            left, right = line.evaluate(
+                "line => { const r = line.getBoundingClientRect(); return [r.left, r.right]; }")
+            assert left >= 0 and right <= width, (left, right)
 
 
 @pytest.mark.parametrize("width", [390, 768])
@@ -795,3 +828,224 @@ def test_the_help_button_leaves_the_last_move_up_clear(
     # And with the page scrolled as far as it goes.
     page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
     assert up.evaluate(corner), "covered at the end of the page"
+
+
+def test_the_lower_button_saves_and_both_are_busy_together(
+        live_server, authed_page, make_shelf):
+    page = authed_page
+    location_id, (a, b, c) = make_shelf("A", "B", "C")
+    _open(page, live_server, location_id, 3)
+    lower = _lower_save(page)
+    _press_move(page, a, "down")
+    held, calls = _hold(page, location_id)
+
+    # On from the last row, by Tab (G288).
+    _move(page, c, "down").focus()
+    page.keyboard.press("Tab")
+    expect(lower).to_be_focused()
+    page.keyboard.press("Enter")
+    _wait_held(page, held)
+    _expect_message(page, "Saving…")
+    for button in (_save(page), lower):
+        expect(button).to_have_attribute("aria-disabled", "true")
+        button.focus()
+        page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    assert len(calls) == 1, calls
+    _release(held)
+
+    _expect_message(page, _SAVED)
+    expect(lower).to_be_focused()
+    expect(page.locator("[data-save-order][aria-disabled]")).to_have_count(0)
+    assert _stored(live_server, location_id) == _numbered(b, a, c)
+
+
+def _press(page, button):
+    button.focus()
+    page.keyboard.press("Enter")
+
+
+@pytest.mark.parametrize("press", ["upper", "lower", "auto"])
+@pytest.mark.parametrize("case", ["no reply", "unreadable reply"])
+def test_no_reply_says_so_and_keeps_the_order(
+        live_server, authed_page, make_shelf, press, case):
+    page = authed_page
+    location_id, (b, a, c) = make_shelf("B", "A", "C", positions=True)
+    _open(page, live_server, location_id, 3)
+    _press_move(page, c, "up")
+    assert _shown(page) == [b, c, a]
+    button = {"upper": _save(page), "lower": _lower_save(page),
+              "auto": page.locator("[data-auto-order='title']")}[press]
+    page.route(
+        f"**/api/locations/{location_id}/**",
+        lambda route: (route.abort("internetdisconnected") if case == "no reply"
+                       else route.fulfill(status=200, body="cut off")),
+        times=1,
+    )
+
+    _press(page, button)
+    _expect_message(page, _NO_REPLY)
+    for line in (_status(page), _lower_status(page)):
+        assert "text-shelf-error" in line.get_attribute("class")
+    expect(button).to_be_focused()
+    assert _shown(page) == [b, c, a]
+    assert _stored(live_server, location_id) == _numbered(b, a, c)
+
+    _press(page, button)
+    _expect_message(page, _SAVED)
+    for line in (_status(page), _lower_status(page)):
+        assert "text-shelf-error" not in line.get_attribute("class")
+    assert _stored(live_server, location_id) == (
+        _numbered(a, b, c) if press == "auto" else _numbered(b, c, a))
+
+
+@pytest.mark.parametrize("press", ["lower", "auto"])
+def test_signed_out_says_so_and_a_second_press_saves(
+        live_server, authed_page, setup_admin, make_shelf, press):
+    page = authed_page
+    location_id, (b, a, c) = make_shelf("B", "A", "C", positions=True)
+    _open(page, live_server, location_id, 3)
+    _press_move(page, c, "up")
+    button = _lower_save(page) if press == "lower" else page.locator("[data-auto-order='title']")
+    page.context.clear_cookies()
+
+    _press(page, button)
+    _expect_message(page, _SIGNED_OUT)
+    expect(button).to_be_focused()
+    assert _shown(page) == [b, c, a]
+    assert _stored(live_server, location_id) == _numbered(b, a, c)
+
+    other = attach_page_guard(page.context.new_page())
+    other.goto(f"{live_server['url']}/login")
+    other.fill("input[name=username]", setup_admin["username"])
+    other.fill("input[name=password]", setup_admin["password"])
+    with other.expect_navigation():
+        other.click("button[type=submit]")
+    assert not other.url.endswith("/login")
+    assert_page_clean(other)
+    other.close()
+
+    _press(page, button)
+    _expect_message(page, _SAVED)
+    assert _stored(live_server, location_id) == (
+        _numbered(a, b, c) if press == "auto" else _numbered(b, c, a))
+
+
+def test_a_401_reads_as_signed_out(live_server, authed_page, make_shelf):
+    page = authed_page
+    location_id, _ids = make_shelf("A", "B")
+    _open(page, live_server, location_id, 2)
+    page.route(f"**/api/locations/{location_id}/**",
+               lambda route: route.fulfill(status=401, json={"detail": "Not authenticated"}),
+               times=1)
+    _press(page, _save(page))
+    _expect_message(page, _SIGNED_OUT)
+
+
+@pytest.mark.parametrize("which", ["upper", "lower"])
+def test_a_copy_added_elsewhere_says_what_to_do(live_server, authed_page, make_shelf, which):
+    page = authed_page
+    location_id, (a, b) = make_shelf("A", "B", positions=True)
+    _open(page, live_server, location_id, 2)
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        conn.execute(
+            "INSERT INTO item_copies (item_id, copy_number, location_id, is_primary) "
+            "SELECT item_id, 2, location_id, 0 FROM item_copies WHERE id = ?", (a,))
+        conn.commit()
+    finally:
+        conn.close()
+    before = _stored(live_server, location_id)
+
+    button = _save(page) if which == "upper" else _lower_save(page)
+    button.focus()
+    with page.expect_response(_is_order_post(location_id)) as info:
+        page.keyboard.press("Enter")
+    assert info.value.status == 409
+    _expect_message(page, _COPIES_CHANGED)
+    expect(button).to_be_focused()
+    assert _shown(page) == [a, b]
+    assert _stored(live_server, location_id) == before
+
+
+def test_a_refused_sort_shows_its_reason_at_both_places(live_server, authed_page, make_shelf):
+    """A sort meets a changed shelf only in a race, so its answer is routed."""
+    page = authed_page
+    location_id, _ids = make_shelf("A", "B")
+    _open(page, live_server, location_id, 2)
+    page.route(f"**/api/locations/{location_id}/auto-order",
+               lambda route: route.fulfill(
+                   status=400, json={"ok": False, "message": _COPIES_CHANGED}),
+               times=1)
+    _press(page, page.locator("[data-auto-order='title']"))
+    _expect_message(page, _COPIES_CHANGED)
+
+
+# All four corners: the round "?" button comes from below, at the left.
+_CORNERS = """button => {
+    const r = button.getBoundingClientRect();
+    return [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4],
+            [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]].every(
+        ([x, y]) => button.contains(document.elementFromPoint(x, y)));
+}"""
+
+
+@pytest.mark.parametrize("width", [320, 390, 640, 768, 1023, 1024, 1280])
+def test_the_end_of_the_page_is_clear_of_the_help_button(
+        live_server, authed_page, make_shelf, width):
+    page = authed_page
+    page.set_viewport_size({"width": width, "height": 800})
+    location_id, ids = make_shelf(*[f"T{n:02d}" for n in range(12)])
+    _open(page, live_server, location_id, 12)
+    expect(page.locator("#shortcut-help-trigger")).to_be_visible()
+    lower = _lower_save(page)
+    page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
+    for name, button in (("Save order", lower),
+                         ("Move up", _move(page, ids[-1], "up")),
+                         ("Move down", _move(page, ids[-1], "down"))):
+        assert button.evaluate(_CORNERS), f"{name} is covered at {width}px"
+    # A message as wide as the row starts where "?" stands, so the row must end
+    # above it or start to the right of it.
+    clear = lower.evaluate("""button => {
+        const row = button.parentElement.getBoundingClientRect();
+        const help = document.getElementById('shortcut-help-trigger').getBoundingClientRect();
+        return button.getBoundingClientRect().bottom <= help.top || row.left >= help.right;
+    }""")
+    assert clear, f"a full-width message is covered at {width}px"
+    _no_sideways_scroll(page)
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("answer", ["saved", "refused"])
+def test_the_lower_button_and_its_message_stay_in_view(
+        live_server, authed_page, make_shelf, width, answer):
+    page = authed_page
+    page.set_viewport_size({"width": width, "height": 800})
+    location_id, _ids = make_shelf(*[f"T{n:02d}" for n in range(12)])
+    _open(page, live_server, location_id, 12)
+    lower = _lower_save(page)
+    lower.focus()
+    page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
+    if answer == "refused":
+        _refuse_once(page, location_id, " ".join([_COPIES_CHANGED] * 3))
+
+    page.keyboard.press("Enter")
+    said = _SAVED if answer == "saved" else " ".join([_COPIES_CHANGED] * 3)
+    _expect_message(page, said)
+    expect(lower).to_be_focused()
+    _assert_reachable(lower, f"Save order at {width}px")
+    line = _lower_status(page).evaluate("""line => {
+        const r = line.getBoundingClientRect();
+        const bar = document.querySelector('nav.sticky').getBoundingClientRect();
+        return [r.top, bar.bottom, r.bottom, window.innerHeight];
+    }""")
+    assert line[1] <= line[0] and line[2] <= line[3], line
+
+
+def test_only_one_status_line_is_read_aloud(live_server, authed_page, make_shelf):
+    page = authed_page
+    location_id, _ids = make_shelf("A", "B")
+    _open(page, live_server, location_id, 2)
+    expect(_lower_status(page)).to_have_count(1)
+    expect(page.locator("[data-location-order] [aria-live]")).to_have_count(1)
+    expect(_status(page)).to_have_attribute("aria-live", "polite")

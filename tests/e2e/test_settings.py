@@ -601,40 +601,55 @@ def test_a_refused_vision_save_keeps_every_edit(vision_card, case):
         expect(form.locator(f"#{name}")).to_have_value("")
 
 
-@pytest.mark.parametrize("edge", ["bottom", "top"])
-@pytest.mark.parametrize("width,height", [(390, 844), (1280, 800)], ids=["phone", "desktop"])
-def test_a_vision_refusal_at_the_window_edge_shows_whole_with_save(vision_card, width, height, edge):
-    """The message pushes Save down, so at the edge one of the two would go out
-    of view, with the keyboard focus on it."""
-    _, page, form = vision_card
-    page.set_viewport_size({"width": width, "height": height})
-    form.locator("#vision_provider").select_option("ollama")
-    form.locator("#ollama_ingest_long_edge").fill("7")
-    save = form.locator("#vision-save")
+def _refusal_at_the_edge(page, card, edge):
+    """Put Save at one edge of the free part of the window, press Enter on it, and
+    say where the message and Save stand after the refusal."""
+    save = page.locator(f"#{card}-save")
     save.focus()
     place = page.evaluate(
-        """edge => {
-            const s = document.getElementById('vision-save');
+        """([id, edge]) => {
+            const s = document.getElementById(id);
             const bar = document.querySelector('nav.sticky').getBoundingClientRect().bottom;
             const r = s.getBoundingClientRect();
             window.scrollBy(0, edge === 'bottom' ? r.bottom - innerHeight : r.top - bar);
             const now = s.getBoundingClientRect();
             return edge === 'bottom' ? innerHeight - now.bottom : now.top - bar;
-        }""", edge)
+        }""", [f"{card}-save", edge])
     assert abs(place) < 2, place
-    page.keyboard.press("Enter")
-    expect(form.locator("#vision-message").get_by_role("alert")).to_be_visible()
+    with page.expect_response(lambda r: "/api/settings" in r.url and r.request.method == "POST") as answer:
+        page.keyboard.press("Enter")
+    assert answer.value.status == 200
     page.wait_for_timeout(300)
     page.evaluate(TWO_FRAMES)
+    expect(page.locator(f"#{card}-message").get_by_role("alert")).to_be_visible()
     expect(save).to_be_focused()
-    edges = page.evaluate(
-        """() => {
-            const m = document.querySelector('#vision-message [role="alert"]').getBoundingClientRect();
-            const s = document.getElementById('vision-save').getBoundingClientRect();
+    return page.evaluate(
+        """card => {
+            const m = document.querySelector(`#${card}-message [role="alert"]`).getBoundingClientRect();
+            const s = document.getElementById(`${card}-save`).getBoundingClientRect();
             const bar = document.querySelector('nav.sticky').getBoundingClientRect();
             return {bar: bar.bottom, top: m.top, save: s.bottom, height: innerHeight};
-        }""")
-    assert edges["bar"] <= edges["top"] < edges["save"] <= edges["height"], edges
+        }""", card)
+
+
+def _hidden(seen):
+    """The refusals of `seen` that do not show whole, with Save, under the bar."""
+    return {name: e for name, e in seen.items()
+            if not e["bar"] <= e["top"] < e["save"] <= e["height"]}
+
+
+@pytest.mark.parametrize("edge", ["bottom", "top"])
+@pytest.mark.parametrize("width,height", [(390, 844), (1280, 800)], ids=["phone", "desktop"])
+def test_a_vision_refusal_at_the_window_edge_shows_whole_with_save(vision_card, width, height, edge):
+    """The message pushes Save down, so at the edge one of the two would go out
+    of view, with the keyboard focus on it. The second refusal takes the first
+    one's place: Save does not move, and the message can stand under the bar."""
+    _, page, form = vision_card
+    page.set_viewport_size({"width": width, "height": height})
+    form.locator("#vision_provider").select_option("ollama")
+    form.locator("#ollama_ingest_long_edge").fill("7")
+    seen = {n: _refusal_at_the_edge(page, "vision", edge) for n in ("first", "second")}
+    assert not _hidden(seen), _hidden(seen)
 
 
 @pytest.mark.parametrize("arrived", [False, True], ids=["on-the-way", "stored-already"])
@@ -715,6 +730,221 @@ def test_a_vision_refusal_is_replaced_and_gone_after_a_save(vision_card):
         save.click()
     expect(form.locator("#ollama_ingest_long_edge")).to_have_value("1024")
     assert _vision_rows(server)["ollama_ingest_long_edge"] == "1024"
+
+
+# --- The Audiobookshelf card after a refusal ---------------------------------
+
+ABS_SAYS = {
+    "token_needed": 'Changing the address needs the token again. Enter it, or tick "Remove saved token". Nothing was saved.',
+    "invalid": "Audiobookshelf URL must be a valid http:// or https:// URL. Nothing was saved.",
+    "public_invalid": "Browser URL must be a valid http:// or https:// URL.",
+}
+_ABS_EDGES = """() => {
+    const m = document.querySelector('#abs-message [role="alert"]').getBoundingClientRect();
+    const s = document.getElementById('abs-save').getBoundingClientRect();
+    const bar = document.querySelector('nav.sticky').getBoundingClientRect();
+    return {bar: bar.bottom, top: m.top, bottom: m.bottom, save: s.top, end: s.bottom, height: innerHeight};
+}"""
+
+
+def _abs_rows(server):
+    conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+    try:
+        return dict(conn.execute("SELECT key, value FROM settings WHERE key LIKE 'abs_%'").fetchall())
+    finally:
+        conn.close()
+
+
+def _abs_form(page):
+    page.get_by_role("button", name="Integrations").click()
+    form = page.locator('form:has(#abs_url)')
+    expect(form).to_be_visible()
+    return form
+
+
+@pytest.fixture
+def abs_card(server_factory, browser):
+    """A server of the test's own whose Audiobookshelf card has a stored token."""
+    server = server_factory()
+    page = _sign_in(browser, server["url"], _run_setup_wizard(browser, server["url"]))
+    page.goto(f"{server['url']}/settings")
+    _abs_form(page)
+    page.fill("#abs_url", "http://saved.example:13378")
+    page.fill("#abs_token", "abs-stored-token")
+    with page.expect_navigation(url=f"{server['url']}/settings"):
+        page.click("#abs-save")
+    yield server, page, _abs_form(page)
+    assert_page_clean(page)
+    page.context.close()
+
+
+def _abs_save_by_keyboard(page):
+    """Tab from Remove saved token, the control before Save."""
+    page.locator("[name=clear_abs_token]").focus()
+    page.keyboard.press("Tab")
+    expect(page.locator("#abs-save")).to_be_focused()
+    with page.expect_response("**/api/settings") as answer:
+        page.keyboard.press("Enter")
+    return answer.value
+
+
+# A typed token or a ticked box makes a new address legal, and removal wins over
+# a typed token, so each is left alone in the case that can hold it.
+@pytest.mark.parametrize("case,bad,typed,remove,good", [
+    ("token_needed", {"abs_url": "http://other.example:1"}, "", False, None),
+    ("invalid", {"abs_url": "foo"}, "abs-typed-token", False, {"abs_url": "http://other.example:1"}),
+    ("invalid", {"abs_url": "foo"}, "", True, {"abs_url": "http://other.example:1"}),
+    ("public_invalid", {"abs_public_url": "foo"}, "abs-typed-token", False,
+     {"abs_public_url": "https://right.example"}),
+], ids=["token-needed", "address-typed-token", "address-remove-token", "browser-address"])
+def test_a_refused_audiobookshelf_save_keeps_every_edit(abs_card, case, bad, typed, remove, good):
+    server, page, form = abs_card
+    before = _abs_rows(server)
+    values = {"abs_url": "http://new.example:13378", "abs_public_url": "https://audio.example", **bad}
+    for name, value in values.items():
+        page.fill(f"#{name}", value)
+    page.fill("#abs_token", typed)
+    box = page.locator("[name=clear_abs_token]")
+    if remove:
+        box.check()
+
+    answer = _abs_save_by_keyboard(page)
+    body = answer.text()
+    for word in ("abs-typed-token", "abs-stored-token", before["abs_token"]):
+        assert word not in body
+    message = form.get_by_role("alert")
+    expect(message).to_have_count(1)
+    expect(message).to_have_text(ABS_SAYS[case])
+    page.evaluate(TWO_FRAMES)
+    expect(page.locator("#abs-save")).to_be_focused()
+    edges = page.evaluate(_ABS_EDGES)
+    assert edges["bar"] <= edges["top"] < edges["end"] <= edges["height"], edges
+    assert 0 <= edges["save"] - edges["bottom"] < 30, edges
+    for name, value in values.items():
+        expect(page.locator(f"#{name}")).to_have_value(value)
+    expect(page.locator("#abs_token")).to_have_value(typed)
+    expect(box).to_be_checked(checked=remove)
+    assert _abs_rows(server) == before
+
+    # Correct the one value; everything else is stored as it was left.
+    if good:
+        for name, value in good.items():
+            page.fill(f"#{name}", value)
+        values.update(good)
+    else:
+        page.fill("#abs_token", "abs-second-token")
+    with page.expect_navigation(url=f"{server['url']}/settings"):
+        _abs_save_by_keyboard(page)
+    form = _abs_form(page)
+    for name, value in values.items():
+        expect(page.locator(f"#{name}")).to_have_value(value)
+    expect(page.locator("#abs_token")).to_have_value("")
+    expect(form.get_by_role("alert")).to_have_count(0)
+    after = _abs_rows(server)
+    assert {k: after[k] for k in values} == values
+    assert (after["abs_token"] == "") == remove
+    assert after["abs_token"] != before["abs_token"]
+
+
+@pytest.mark.parametrize("edge", ["bottom", "top"])
+@pytest.mark.parametrize("width,height", [(390, 844), (1280, 560)], ids=["phone", "desktop"])
+def test_an_audiobookshelf_refusal_at_the_window_edge_shows_whole_with_save(abs_card, width, height, edge):
+    """The card is the first on the page, so only a low window has Save at its end.
+    Each refusal comes twice: the second takes the first one's place."""
+    _, page, form = abs_card
+    page.set_viewport_size({"width": width, "height": height})
+    seen = {}
+    for case, url, public in (("token_needed", "http://other.example:1", ""),
+                              ("invalid", "foo", ""),
+                              ("public_invalid", "http://saved.example:13378", "foo")):
+        page.fill("#abs_url", url)
+        page.fill("#abs_public_url", public)
+        for turn in ("first", "second"):
+            seen[f"{case} {turn}"] = _refusal_at_the_edge(page, "abs", edge)
+            expect(form.get_by_role("alert")).to_have_text(ABS_SAYS[case])
+    assert not _hidden(seen), _hidden(seen)
+
+
+@pytest.mark.parametrize("card", ["abs", "vision"])
+def test_enter_in_a_field_shows_the_message_and_keeps_the_focus(abs_card, card):
+    """Save is below the window then, and the message with it: a phone with its
+    keyboard open."""
+    _, page, _ = abs_card
+    page.set_viewport_size({"width": 390, "height": 360})
+    if card == "abs":
+        field, message = page.locator("#abs_url"), page.locator("#abs-message")
+        field.fill("foo")
+    else:
+        page.locator("#vision_provider").select_option("openai")
+        page.fill("#openai_ingest_long_edge", "7")
+        field, message = page.locator("#openai_base_url"), page.locator("#vision-message")
+    field.focus()
+    field.evaluate("el => window.scrollBy(0, el.getBoundingClientRect().top - 80)")
+    assert page.locator(f"#{card}-save").evaluate("el => el.getBoundingClientRect().top > innerHeight")
+    page.keyboard.press("Enter")
+    alert = message.get_by_role("alert")
+    expect(alert).to_be_visible()
+    page.wait_for_timeout(300)
+    page.evaluate(TWO_FRAMES)
+    expect(field).to_be_focused()
+    edges = alert.evaluate("""el => {
+        const r = el.getBoundingClientRect();
+        return {bar: document.querySelector('nav.sticky').getBoundingClientRect().bottom,
+                top: r.top, bottom: r.bottom, height: innerHeight};
+    }""")
+    assert edges["bar"] <= edges["top"] < edges["bottom"] <= edges["height"], edges
+
+
+def test_a_second_audiobookshelf_save_replaces_the_one_in_flight(abs_card):
+    """The store holds the card as it was at the second press."""
+    server, page, _ = abs_card
+    field, held = page.locator("#abs_public_url"), []
+    page.route("**/api/settings", lambda route: held.append(route))
+    for value in ("foo", "https://second.example"):
+        field.fill(value)
+        page.locator("#abs-save").focus()
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(500)
+    field.fill("https://later.example")  # typed, not saved
+    posted = [parse_qs(r.request.post_data)["abs_public_url"] for r in held]
+    assert posted == [["foo"], ["https://second.example"]]
+    expect(page.locator("#toast-container > *")).to_have_count(0)
+    with page.expect_navigation(url=f"{server['url']}/settings"):
+        held[1].continue_()
+    expect(field).to_have_value("https://second.example")
+    assert _abs_rows(server)["abs_public_url"] == "https://second.example"
+
+
+def test_an_old_audiobookshelf_message_goes_when_a_save_starts(abs_card):
+    """The plain page's message stands by its field. It must be gone even while
+    Settings loads slowly, and Save still works when that load is stopped."""
+    server, page, _ = abs_card
+    page.goto(f"{server['url']}/settings?abs_public_url_error=invalid&abs_url_error=token_needed")
+    form = _abs_form(page)
+    expect(form.get_by_role("alert")).to_have_text([ABS_SAYS["token_needed"], ABS_SAYS["public_invalid"]])
+
+    held = []
+    page.evaluate("""() => document.addEventListener('htmx:afterRequest', () => setTimeout(() => {
+        window.__alertsWhileLoading = document.querySelectorAll('[data-keep-edits] [role="alert"]').length;
+    }, 200), {once: true})""")
+    page.route(f"{server['url']}/settings", lambda route: held.append(route))
+    page.fill("#abs_public_url", "https://first.example")
+    page.click("#abs-save")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert held, "the save did not load Settings again"
+    page.wait_for_timeout(500)
+    held[0].fulfill(status=204)  # stops the load and leaves the old page
+    page.wait_for_timeout(300)
+    page.unroute(f"{server['url']}/settings")
+    assert page.evaluate("window.__alertsWhileLoading") == 0
+    assert _abs_rows(server)["abs_public_url"] == "https://first.example"
+    page.fill("#abs_public_url", "https://second.example")
+    with page.expect_navigation(url=f"{server['url']}/settings"):
+        page.click("#abs-save")
+    expect(page.locator("#abs_public_url")).to_have_value("https://second.example")
 
 
 # --- Backup & Restore -------------------------------------------------------
