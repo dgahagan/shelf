@@ -13,13 +13,9 @@ from app.services import editions, media_groups
 router = APIRouter()
 
 
-def _panel_context(db, item_id: int) -> dict | None:
-    item = db.execute(
-        "SELECT id, title, media_type FROM items_live WHERE id = ?", (item_id,)
-    ).fetchone()
-    if not item:
-        return None
-
+def related_items(db, item_id: int) -> list[dict]:
+    """The rows of the panel: the item's whole group, each with its own link if it
+    has one. The item page reads them too, in its own snapshot."""
     direct = {row["item_id"]: row for row in media_groups.direct_links(db, item_id)}
     related = []
     for row in media_groups.related_items(db, item_id):
@@ -28,7 +24,16 @@ def _panel_context(db, item_id: int) -> dict | None:
         value["direct"] = edge is not None
         value["link_type"] = edge["link_type"] if edge else None
         related.append(value)
-    return {"item": item, "related_items": related}
+    return related
+
+
+def _panel_context(db, item_id: int) -> dict | None:
+    item = db.execute(
+        "SELECT id, title, media_type FROM items_live WHERE id = ?", (item_id,)
+    ).fetchone()
+    if not item:
+        return None
+    return {"item": item, "related_items": related_items(db, item_id)}
 
 
 def _render_panel(request: Request, item_id: int, *, refresh_also_available: bool = False):
@@ -64,6 +69,8 @@ async def related_media_panel(
     item_id: RowId,
     _=Depends(require_role("viewer")),
 ):
+    """The panel alone. The item page draws it itself now; a page that was open
+    before that upgrade still asks here."""
     return _render_panel(request, item_id)
 
 

@@ -49,17 +49,23 @@ def _refuse(message: str, status: int) -> HTMLResponse:
                         headers={"HX-Trigger": items_common._toast_header(message, "error")})
 
 
-def _to_the_list() -> Response:
-    return Response(headers={"HX-Redirect": "/trip"})
+def _to_the_list(left_out: list[int] = ()) -> Response:
+    # Ids and no names: the page looks the names up itself.
+    query = "?left_out=" + ",".join(map(str, left_out)) if left_out else ""
+    return Response(headers={"HX-Redirect": "/trip" + query})
 
 
 @router.get("/trip")
-async def trip_page(request: Request, plan: str = "", q: str = "", show_all: str = Query("", alias="all")):
+async def trip_page(request: Request, plan: str = "", q: str = "", show_all: str = Query("", alias="all"),
+                    left_out: str = ""):
     """The packing list, or with `plan` the suggestions to choose from. The search
     is the form of the boxes, so it sends the ticked books (`item_ids`), and the
     page shows them first, still ticked. Nothing about them is stored. A ticked book
     that cannot be added any more is named. `all` (Show all suggestions) sends the
-    same form and drops the search words."""
+    same form and drops the search words.
+
+    `left_out` is what an add could not put on the list (`_to_the_list`). The page
+    names those above the list, except one that is listed by now."""
     q = "" if show_all else q.strip()[:_QUERY_MAX]
     lending, series = feature_enabled("lending"), feature_enabled("series")
     ticked = [i for i in map(_id, request.query_params.getlist("item_ids")) if i]
@@ -73,6 +79,9 @@ async def trip_page(request: Request, plan: str = "", q: str = "", show_all: str
             context["sections"] = trip.suggestions(db, q, lending=lending, series=series, skip=kept)
         else:
             rows = trip.listing(db, lending=lending)
+            listed = {r["id"] for r in rows}
+            left = [i for i in map(_id, left_out.split(",")) if i and i not in listed]
+            context["dropped"], context["gone"] = trip.dropped(db, left)
             context.update(rows=rows, counts=trip.counts(db), in_trash=0 if rows else trip.in_trash(db))
     return _render(request, "trip.html", **context)
 
@@ -87,21 +96,23 @@ def _id(raw) -> int | None:
 
 @router.post("/api/trip/add")
 async def add_books(request: Request):
-    """Put the ticked books (`item_ids`, repeated) on the list."""
+    """Put the ticked books (`item_ids`, repeated) on the list. The page that opens
+    then names the ones that were left out."""
     raw = (await request.form()).getlist("item_ids")
     if len(raw) > trip.ADD_MAX:  # ticks add up from search to search
         return _refuse(i18n.gettext("Choose at most %(n)s books at a time") % {"n": trip.ADD_MAX}, 400)
     ids = row_ids.id_list([_id(i) for i in raw], trip.ADD_MAX)
-    listed = 0
+    listed, left_out = 0, []
     if ids:
         lending = feature_enabled("lending")
         with get_db() as db:
             # The lock first: what can go in the bag is checked again under it (G18).
             db.execute("BEGIN IMMEDIATE")
             listed = trip.add(db, ids, lending=lending)
+            left_out = trip.not_listed(db, ids)
     if not listed:
         return _refuse(i18n.gettext("No book was added"), 400)
-    return _to_the_list()
+    return _to_the_list(left_out)
 
 
 @router.post("/api/trip/clear")

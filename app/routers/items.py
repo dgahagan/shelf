@@ -37,7 +37,7 @@ from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      validated_location_id)
 from app.services import item_write  # _coerce_owned (bulk update), promote_wishlisted (scan), trash_item (delete)
 from app.services import hardcover, covers
-from app.services import detect
+from app.services import detect, edit_form
 from app.services import cover_queue
 from app.services import legacy_book
 from app.services import periodicals as periodicals_svc
@@ -1252,7 +1252,8 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT isbn, upc, media_type, series_name, reading_status, date_started, "
-            "date_finished, location_id FROM items_live WHERE id = ?",
+            "date_finished, location_id, min_players, max_players, platform, disc_format, "
+            "min_age, narrator, asin FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
         # Missing or in Trash — a stale edit form must not write to either.
@@ -1325,6 +1326,10 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
 
         if fields.get("media_type"):
             fields["media_type"] = canonical_media_type(fields["media_type"])
+        # After the canonical type: an old form's `kids_book` is no change of type.
+        refusal = edit_form.settle(db, row, fields, form, drawn_empty)
+        if refusal:
+            return _refused(refusal)
 
         # Keep the same duplicate identity rule used by normal scan/add:
         # a retail barcode may repeat across media types, never within one.

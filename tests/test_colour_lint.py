@@ -64,6 +64,10 @@ def test_the_colours_with_a_light_value_pass(lint):
     # Not solid enough for white in light.
     '<b class="bg-shelf-accent/80 text-white">x</b>',
     '<b class="bg-shelf-accent/20 text-white">x</b>',
+    # The error fill is light in the dark theme, so its text is text-shelf-bg (G313).
+    '<b class="bg-shelf-error text-white">x</b>',
+    '<b class="bg-shelf-error/90 text-white">x</b>',
+    '<b class="{% if late %}bg-shelf-error/90{% else %}bg-orange-700{% endif %} text-white">x</b>',
     # A fill that is there only on hover, and one in another branch.
     '<b class="hover:bg-shelf-accent text-white">x</b>',
     '<b class="{% if on %}bg-shelf-accent{% endif %} text-white">x</b>',
@@ -88,9 +92,8 @@ def test_white_text_without_its_fill_is_refused(lint, markup):
 
 @pytest.mark.parametrize("markup", [
     '<b class="bg-shelf-accent text-white hover:bg-shelf-accent2">x</b>',
-    '<b class="bg-shelf-error/90 text-white">x</b>',
     '<b class="hover:bg-shelf-accent hover:text-white">x</b>',
-    '<b class="{% if late %}bg-shelf-error/90{% else %}bg-orange-700{% endif %} text-white">x</b>',
+    '<b class="{% if late %}bg-shelf-error text-shelf-bg{% else %}bg-orange-700 text-white{% endif %}">x</b>',
     '<b class="{% if on == "a" %}bg-shelf-accent text-white{% else %}text-shelf-muted{% endif %}">x</b>',
     """<b :class="on ? 'bg-shelf-accent text-white' : 'text-shelf-muted'">x</b>""",
     """<b class="{{ 'bg-shelf-accent text-white' if on else 'text-shelf-muted' }}">x</b>""",

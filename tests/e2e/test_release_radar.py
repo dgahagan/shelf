@@ -276,3 +276,38 @@ def test_a_wishlist_press_on_upcoming_is_told_after_the_reload(live_server, auth
         finally:
             _cleanup(data_dir, series, base_id, preexisting)
     assert_page_clean(pg)
+
+
+@pytest.mark.parametrize("answer, said", [
+    (lambda route: route.fulfill(status=500, body="Internal Server Error"),
+     "That did not work. Reload the page to see what is saved, then try again."),
+    (lambda route: route.abort("failed"),
+     "No reply from Shelf. If you made a change, reload to check whether it was saved."),
+], ids=["500", "cut"])
+def test_a_wishlist_press_on_upcoming_that_fails_says_why(live_server, authed_page, answer, said):
+    pg, base, data_dir = authed_page, live_server["url"], live_server["data_dir"]
+    series, base_id = "RR Failing", 9_300_000
+    preexisting = [r["id"] for r in _query(data_dir, "SELECT id FROM release_watches")]
+    try:
+        _cleanup(data_dir, series, base_id, None)
+        _set_token(pg, base, "e2e-fake-hardcover-token")
+        _write(data_dir, "INSERT INTO release_watches (series_name, household_id) VALUES (?, 1)", (series,))
+        rel = _seed_releases(data_dir, series, base_id)
+        pg.add_init_script(_WATCH)
+        pg.goto(f"{base}/upcoming")
+        row = pg.get_by_test_id("upcoming-row").filter(has_text=rel["wish"])
+        button = row.get_by_test_id("upcoming-row-wishlist")
+        pg.route("**/api/hardcover/add-to-shelf", answer)
+        for _ in range(2):  # the button works again after a failure
+            pg.evaluate("window.__toasts.length = 0")
+            button.click()
+            expect(pg.locator("#toast-container > div").last).to_have_text(said)
+            expect(button).to_be_enabled()
+            assert pg.evaluate("window.__toasts") == [said]
+        expect(row).to_be_visible()
+    finally:
+        try:
+            _clear_token(pg, base)
+        finally:
+            _cleanup(data_dir, series, base_id, preexisting)
+    assert_page_clean(pg)

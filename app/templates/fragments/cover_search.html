@@ -64,7 +64,7 @@
             <img src="{{ c.thumbnail }}" alt="{{ _('Cover candidate') }}" class="w-full aspect-2/3 object-cover" loading="lazy"
                  data-cover-shape="{{ cover_shape(media_type) }}">
             {% if failed_url and failed_url == c.url %}
-            <div class="absolute top-0 inset-x-0 bg-shelf-error/90 text-[10px] text-white px-1 py-0.5 text-center">{{ _('Failed') }}</div>
+            <div class="absolute top-0 inset-x-0 bg-shelf-error text-[10px] text-shelf-bg px-1 py-0.5 text-center">{{ _('Failed') }}</div>
             {% endif %}
             <div class="absolute bottom-0 inset-x-0 bg-black/70 text-[10px] text-gray-300 px-1 py-0.5 text-center leading-tight wrap-break-word">{{ c.source }}{% if c.label %}<br>{{ c.label }}{% endif %}</div>
         </button>

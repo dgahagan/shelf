@@ -5,8 +5,9 @@ or a comma-joined set of `KEYS`, always in that order, so a 4K combo pack is
 `bluray,uhd`. `item_write.validate_item_fields` calls `parse` on every write,
 so no other spelling reaches the table.
 
-The value means something on `dvd` items only. An item whose type changes
-keeps it, unshown and uncounted, which is why `condition` tests the type too.
+The value means something on `dvd` items only. An item whose type changes can
+keep it (`edit_form` clears only one its form never showed), uncounted, which is
+why `condition` tests the type too.
 
 Pure functions only: no I/O and no DB. This module must not import
 `item_write`, which imports it.

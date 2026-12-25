@@ -222,6 +222,20 @@ function updateEditSectionVisibility(root) {
     });
 }
 
+// A minimum of players above the maximum is held back here, because the route's
+// refusal draws the form anew and loses what was typed. As in the route, a pair that
+// the form was opened with does not stop another edit. A hidden field never holds a
+// save back: the browser could not show why.
+function checkPlayerLimits(root) {
+    var block = root.querySelector('[data-players-order]');
+    if (!block) return;
+    var min = block.querySelector('#min_players'), max = block.querySelector('#max_players');
+    var wrong = !max.closest('[hidden]') && min.value !== '' && max.value !== '' &&
+        Number(min.value) > Number(max.value) &&
+        (min.value !== min.defaultValue || max.value !== max.defaultValue);
+    max.setCustomValidity(wrong ? block.dataset.playersOrder : '');
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     var root = document.querySelector('[data-item-edit-sections]');
     if (!root) return;
@@ -230,8 +244,14 @@ document.addEventListener('DOMContentLoaded', function () {
     if (mediaSelect) {
         mediaSelect.addEventListener('change', function () {
             updateEditSectionVisibility(root);
+            checkPlayerLimits(root);
         });
     }
+    root.addEventListener('input', function () { checkPlayerLimits(root); });
+    // Before the browser judges the form. Enter in a field clicks this button too, and
+    // values that Back restored came without an input event.
+    var save = root.querySelector('#item-edit-form [type="submit"]');
+    if (save) save.addEventListener('click', function () { checkPlayerLimits(root); });
 });
 
 // The edit form's two ownership checkboxes (#125). Owned and wishlisted are

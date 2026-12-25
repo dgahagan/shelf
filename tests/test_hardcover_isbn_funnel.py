@@ -515,3 +515,30 @@ class TestSyncReadingStatuses:
         ).fetchone()["updated_at"]
         assert personal_state(db, item_id)["reading_status"] == "reading"
         assert updated_at
+
+
+class TestTheAnswerSaysWhetherTheBookIsOwned:
+    """A book back from Trash keeps its ownership, and the series card marks it by
+    this. Two ways in restore one: by Hardcover id here, by ISBN in the funnel."""
+
+    ISBN = "9780441013593"
+
+    def _wishlisted(self, db, item_id):
+        return lists.is_member(db, lists.WISHLIST, item_id)
+
+    def test_a_new_book_is_not_owned(self, editor_client, db):
+        body = _add(editor_client, self.ISBN, hardcover_book_id=77).json()
+        assert (body["ok"], body["restored"], body["owned"]) == (True, False, False)
+        assert self._wishlisted(db, body["item_id"])
+
+    @pytest.mark.parametrize("owned", [1, 0])
+    @pytest.mark.parametrize("found_by", ["hardcover id", "isbn"])
+    def test_a_restored_book_says_what_it_is(self, editor_client, db, owned, found_by):
+        by_id = found_by == "hardcover id"
+        item_id = _insert_item(db, title="Back Again", isbn=None if by_id else self.ISBN, owned=owned,
+                               hardcover_book_id=77 if by_id else None, deleted_at="2026-12-01T00:00:00")
+        db.commit()
+        body = _add(editor_client, None if by_id else self.ISBN, hardcover_book_id=77).json()
+        assert (body["ok"], body["item_id"], body["restored"]) == (True, item_id, True)
+        assert body["owned"] is bool(owned)
+        assert self._wishlisted(db, item_id) is not bool(owned)

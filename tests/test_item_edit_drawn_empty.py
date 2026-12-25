@@ -9,11 +9,14 @@ item is judged by the constraint SQLite names, not by which keys are left.
 """
 import ast
 import inspect
+import re
 import sqlite3
+from html.parser import HTMLParser
 
 import pytest
 
 from app.routers import items
+from app.services import edit_form
 from tests.conftest import _insert_item, _insert_location
 from tests.test_item_edit_asin import _rendered_form
 
@@ -213,3 +216,250 @@ def test_another_integrity_error_is_not_swallowed(editor_client, db, monkeypatch
     monkeypatch.setattr(items, "update_item_fields", broken)
     with pytest.raises(sqlite3.IntegrityError):
         editor_client.post(f"/api/items/{item_id}", data={"title": "x", "upc": ""})
+
+
+# --- values that belong together ----------------------------------------------
+
+
+BARCODE = "4006381333931"
+PLAYERS = ("min_players", "max_players")
+GAME = {"platform": "switch", "disc_format": "dvd", "min_players": 2, "max_players": 4, "min_age": 8}
+
+
+def _opened_form(client, db, item_id, drawn=None, since=None):
+    """The form as drawn over `drawn`; `since` is filled in after that."""
+    _update(db, item_id, **(drawn or {"notes": None}))
+    _, form = _rendered_form(client, item_id)
+    if since:
+        _update(db, item_id, **since)
+    return form
+
+
+def _new(db, media_type, **values):
+    item_id = _insert_item(db, title="Tidefall", isbn=None, media_type=media_type)
+    _update(db, item_id, **values) if values else db.commit()
+    return item_id
+
+
+@pytest.mark.parametrize("drawn, since, typed, saved", [
+    # The person's number wins over a fetched one that contradicts it.
+    ({}, (2, 4), {"min_players": "5"}, (5, None)),
+    ({}, (2, 4), {"max_players": "1"}, (None, 1)),
+    ({"min_players": 2}, (2, 4), {"min_players": "5"}, (5, None)),
+    # A fetched number that fits stays, equal numbers included.
+    ({}, (2, 4), {"min_players": "3"}, (3, 4)),
+    ({}, (2, 4), {"min_players": "4"}, (4, 4)),
+    ({}, (2, 4), {}, (2, 4)),
+    ({}, (None, None), {"min_players": "5"}, (5, None)),
+    ({}, (None, None), {"min_players": "4", "max_players": "4"}, (4, 4)),
+    # Zero is a number, not an empty field.
+    ({}, (2, 4), {"max_players": "0"}, (None, 0)),
+    # A row that is inverted already does not block another edit.
+    ({"min_players": 5, "max_players": 4}, (5, 4), {}, (5, 4)),
+    ({"min_players": 5}, (5, 4), {}, (5, 4)),
+    # A shown number that the person empties goes, and the other stays.
+    ({"min_players": 5, "max_players": 4}, (5, 4), {"min_players": ""}, (None, 4)),
+])
+def test_the_players_are_judged_as_a_pair(editor_client, db, drawn, since, typed, saved):
+    item_id = _new(db, "board_game")
+    form = _opened_form(editor_client, db, item_id, drawn, dict(zip(PLAYERS, since)))
+    _save(editor_client, item_id, form | {"notes": "x"} | typed)
+    row = _row(db, item_id)
+    assert (tuple(row[k] for k in PLAYERS), row["notes"]) == (saved, "x")
+
+
+@pytest.mark.parametrize("drawn, typed", [
+    ({}, {"min_players": "5", "max_players": "4"}),
+    ({"min_players": 2, "max_players": 4}, {"min_players": "5"}),
+    ({"min_players": 2, "max_players": 4}, {"max_players": "1"}),
+    # A repair that still leaves them the wrong way round.
+    ({"min_players": 5, "max_players": 4}, {"min_players": "6"}),
+])
+def test_two_numbers_the_person_knows_are_refused_and_never_cleared(editor_client, db, drawn, typed):
+    item_id = _new(db, "board_game")
+    form = _opened_form(editor_client, db, item_id, drawn)
+    before = _row(db, item_id)
+    resp = _save(editor_client, item_id, form | {"title": "Another title"} | typed, "players_order")
+    assert resp.headers["location"] == f"/item/{item_id}/edit?error=players_order"
+    assert _row(db, item_id) == before
+    page = editor_client.get(resp.headers["location"]).text
+    [banner] = re.findall(r'data-testid="edit-error"[^>]*>\s*([^<]*?)\s*<', page)
+    assert banner == "The minimum number of players is above the maximum. Nothing was saved."
+
+
+@pytest.mark.parametrize("stored, typed", [("max_players", "min_players"), ("min_players", "max_players")])
+def test_a_limit_that_is_text_does_not_stop_the_save(editor_client, db, stored, typed):
+    """An archive edited by hand can put a word there while the form is open."""
+    item_id = _new(db, "board_game")
+    form = _opened_form(editor_client, db, item_id, since={stored: "many"})
+    _save(editor_client, item_id, form | {"notes": "x", typed: "3"})
+    row = _row(db, item_id)
+    assert (row[stored], row[typed], row["notes"]) == ("many", 3, "x")
+
+
+@pytest.mark.parametrize("limits, saved", [(("5", "4"), (None, None)), (("2", "4"), (2, 4))])
+def test_an_impossible_pair_that_left_the_screen_does_not_stop_the_save(editor_client, db, limits, saved):
+    """Typed, and then another type hid the fields. Nobody could see what is refused."""
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id)
+    row = _retype(editor_client, db, item_id, form, "book", min_players=limits[0], max_players=limits[1])
+    assert tuple(row[k] for k in PLAYERS) == saved
+
+
+@pytest.mark.parametrize("drawn", [{"min_players": 2}, {"max_players": 4}, {"min_age": 8}])
+def test_an_impossible_pair_that_is_on_the_screen_is_refused_for_every_type(editor_client, db, drawn):
+    """The form keeps the three fields in sight when it was opened with one of them."""
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, drawn)
+    before = _row(db, item_id)
+    _save(editor_client, item_id, form | {"media_type": "book", "min_players": "5", "max_players": "4"},
+          "players_order")
+    assert _row(db, item_id) == before
+
+
+def test_a_form_without_the_list_never_loses_a_number(editor_client, db):
+    """Without `drawn_empty` nothing is known to be unseen, so the pair is refused."""
+    item_id = _new(db, "board_game", min_players=2, max_players=4)
+    before = _row(db, item_id)
+    _save(editor_client, item_id, {"title": "New", "min_players": "5"}, "players_order")
+    assert _row(db, item_id) == before
+    _save(editor_client, item_id, {"title": "New", "min_players": "3"})
+    assert [_row(db, item_id)[k] for k in PLAYERS] == [3, 4]
+
+
+def _retype(client, db, item_id, form, media_type, **typed):
+    """Save another media type, and see that the barcode came through (G303)."""
+    _save(client, item_id, form | {"media_type": media_type} | typed)
+    row = _row(db, item_id)
+    assert (row["media_type"], row["upc"]) == (media_type, BARCODE)
+    return row
+
+
+def test_a_new_type_drops_what_the_form_never_showed(editor_client, db):
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, since=GAME)
+    assert set(GAME) <= set(form["drawn_empty"].split())
+    row = _retype(editor_client, db, item_id, form, "book")
+    assert {k: row[k] for k in GAME} == dict.fromkeys(GAME)
+
+
+def test_a_new_type_keeps_its_own_unseen_fields(editor_client, db):
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, since=GAME)
+    row = _retype(editor_client, db, item_id, form, "video_game")
+    assert {k: row[k] for k in GAME} == dict.fromkeys(GAME) | {"platform": "switch"}
+
+
+def test_a_new_type_keeps_what_the_form_showed(editor_client, db):
+    shown = {"platform": "switch", "disc_format": "dvd", "min_players": 2, "max_players": 4, "min_age": 0,
+             "narrator": "Ada", "asin": "B0D1234567"}
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, shown)
+    row = _retype(editor_client, db, item_id, form, "book")
+    assert {k: row[k] for k in shown} == shown
+
+
+def test_a_new_type_keeps_what_was_typed(editor_client, db):
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, since=GAME | {"narrator": "Fetched"})
+    row = _retype(editor_client, db, item_id, form, "book", narrator="Ada", min_age="6", platform="ps5",
+                  min_players="9")
+    assert [row[k] for k in ("narrator", "min_age", "platform", "min_players", "max_players", "disc_format")] == \
+        ["Ada", 6, "ps5", 9, None, None]
+
+
+def test_a_new_type_keeps_every_field_that_several_types_use(editor_client, db):
+    since = FETCHED | {"duration_mins": 90, "subtitle": "S", "authors": "A", "publish_year": 1999}
+    item_id = _new(db, "audiobook", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, since=since)
+    row = _retype(editor_client, db, item_id, form, "ebook")
+    assert {k: row[k] for k in since} == since
+
+
+def test_an_audiobook_that_becomes_an_ebook_drops_only_the_unseen(editor_client, db):
+    item_id = _new(db, "audiobook", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, {"narrator": "Ada"}, {"asin": "B0D1234567"})
+    row = _retype(editor_client, db, item_id, form, "ebook")
+    assert (row["narrator"], row["asin"]) == ("Ada", None)
+
+
+@pytest.mark.parametrize("values", [{"platform": "no-such-console"}, {"disc_format": "laserdisc"}])
+def test_a_new_type_keeps_a_choice_that_left_the_list(editor_client, db, values):
+    """Its select shows it as empty, but a person chose it once: no search did."""
+    [(key, value)] = values.items()
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, values)
+    assert key in form["drawn_empty"].split()
+    assert _retype(editor_client, db, item_id, form, "book")[key] == value
+
+
+@pytest.mark.parametrize("stored, posted", [("book", "book"), ("book", "kids_book")])
+def test_the_same_type_drops_nothing(editor_client, db, stored, posted):
+    """`kids_book` is what an old form sends for a book."""
+    item_id = _new(db, stored, upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, since=GAME)
+    _save(editor_client, item_id, form | {"media_type": posted})
+    row = _row(db, item_id)
+    assert row["media_type"] == stored and {k: row[k] for k in GAME} == GAME
+
+
+def test_a_new_type_without_the_list_drops_only_what_was_sent_empty(editor_client, db):
+    item_id = _new(db, "board_game", upc=BARCODE, **GAME)
+    _save(editor_client, item_id, {"media_type": "book", "min_age": ""})
+    row = _row(db, item_id)
+    assert {k: row[k] for k in GAME} == GAME | {"min_age": None}
+
+
+@pytest.mark.parametrize("type_now", ["video_game", "ebook"])
+def test_a_form_whose_type_nobody_changed_drops_nothing(editor_client, db, type_now):
+    """The type changed in another tab, where somebody chose the platform too. This
+    form posts the type it was drawn with, as every save does."""
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, since=GAME | {"media_type": type_now})
+    row = _retype(editor_client, db, item_id, form, "board_game")
+    assert {k: row[k] for k in GAME} == GAME
+
+
+def test_a_form_that_does_not_say_its_type_drops_nothing(editor_client, db):
+    """A page of 0.160.2, open during the upgrade."""
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, since=GAME)
+    assert form.pop("drawn_media_type") == "board_game"
+    row = _retype(editor_client, db, item_id, form, "book")
+    assert {k: row[k] for k in GAME} == GAME
+
+
+def test_a_refused_save_drops_nothing(editor_client, db):
+    item_id = _new(db, "board_game", upc=BARCODE)
+    form = _opened_form(editor_client, db, item_id, since=GAME)
+    before = _row(db, item_id)
+    _save(editor_client, item_id, form | {"media_type": "book", "isbn": "9780306406158"}, "invalid_isbn")
+    assert _row(db, item_id) == before
+
+
+class _Homes(HTMLParser):
+    """Each named control of the edit form -> the types of the nearest block that names some."""
+
+    def __init__(self):
+        super().__init__()
+        self.open, self.homes = [], {}
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ("input", "select", "textarea") and a.get("name"):
+            self.homes[a["name"]] = next((t for _, t in reversed(self.open) if t), None)
+        if tag in ("div", "section", "form"):
+            self.open.append((tag, a.get("data-media-types")))
+
+    def handle_endtag(self, tag):
+        if tag in ("div", "section", "form"):
+            self.open.pop()
+
+
+def test_the_type_table_is_what_the_form_shows(editor_client, db):
+    item_id = _new(db, "book")
+    parser = _Homes()
+    parser.feed(_rendered_form(editor_client, item_id)[0])
+    one_type = {k: v for k, v in parser.homes.items() if v and len(v.split()) == 1}
+    assert one_type.pop("duration_mins") == "audiobook"  # several types use it
+    assert edit_form.TYPE_FIELDS == one_type

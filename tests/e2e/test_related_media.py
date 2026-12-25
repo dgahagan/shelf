@@ -3,7 +3,8 @@
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import insert_item, scoped_connect
+from tests.e2e.conftest import assert_page_clean, insert_item, scoped_connect
+from tests.e2e.test_up_next import _login
 
 pytestmark = pytest.mark.e2e
 
@@ -32,8 +33,7 @@ def test_search_offers_the_shared_creator_first_and_leaves_the_choice_to_the_edi
     panel = page.locator("#related-media-panel")
     panel.get_by_text("Link another catalogue item", exact=True).press("Enter")
     query = panel.locator('input[name="q"]')
-    # Typed, not filled: a value set before htmx has settled the late-loaded
-    # panel counts as unchanged, and the search is never sent.
+    # Typed, not filled: the search listens for keyup.
     query.press_sequentially("Midsummer", delay=20)
     offers = panel.locator('input[name="other_item_id"]')
     expect(offers).to_have_count(2)
@@ -89,3 +89,70 @@ def test_first_format_link_and_last_unlink_need_no_reload(live_server, authed_pa
     expect(formats).to_have_text("")
     expect(panel.get_by_role("button", name="Unlink", exact=True)).to_have_count(0)
     assert navigations == []
+
+
+@pytest.mark.parametrize("locale", ["en-US", "de-DE"])
+def test_nothing_below_the_panel_moves_after_the_page_has_loaded(live_server, browser, setup_admin, locale):
+    item_id = insert_item(live_server["data_dir"], title="Steady page novel")
+    ctx, page = _login(browser, live_server, setup_admin,
+                       {"viewport": {"width": 390, "height": 1600}, "locale": locale})
+    try:
+        # A panel that is still fetched would be held here, so that both heights are read.
+        late = []
+        page.route("**/api/related-media/**", lambda route: late.append(route))
+        page.goto(f"{live_server['url']}/item/{item_id}")
+        expect(page.locator("#related-media-panel")).to_have_count(0 if late else 1)
+        below = page.locator("p", has_text="Status").first
+        before = below.bounding_box()["y"]
+        for route in late:
+            route.continue_()
+        page.wait_for_load_state("networkidle")
+        expect(page.locator(".htmx-added")).to_have_count(0)
+        assert late == [] and below.bounding_box()["y"] == before
+        assert before > page.locator("#related-media-panel").bounding_box()["y"]
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+
+
+def test_link_and_unlink_by_keyboard_straight_after_the_page_load(live_server, authed_page):
+    page = authed_page
+    item_id = insert_item(live_server["data_dir"], title="Keyboard novel")
+    film_id = insert_item(live_server["data_dir"], title="Keyboard Zeppelin", media_type="dvd")
+    page.goto(f"{live_server['url']}/item/{item_id}")
+    panel = page.locator("#related-media-panel")
+    outside = page.locator("#item-tags input[name=name]")
+
+    def into_the_panel(first):
+        """Tab from the tag field, which stands before the panel, to `first`."""
+        outside.focus()
+        for _ in range(12):
+            page.keyboard.press("Tab")
+            if page.evaluate("document.activeElement.closest('#related-media-panel') !== null"):
+                break
+        expect(first).to_be_focused()
+
+    summary = panel.locator("summary")
+    into_the_panel(summary)
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    expect(panel.locator('input[name="q"]')).to_be_focused()
+    page.keyboard.type("Zeppelin", delay=20)
+    form = panel.locator(f'form:has(input[name="other_item_id"][value="{film_id}"])')
+    expect(form).to_be_visible()
+    expect(page.locator(".htmx-added")).to_have_count(0)
+    page.keyboard.press("Tab")
+    expect(form.locator("select")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(form.get_by_role("button", name="Link", exact=True)).to_be_focused()
+    page.keyboard.press("Enter")
+    title = panel.get_by_role("link", name="Keyboard Zeppelin", exact=True)
+    expect(title).to_be_visible()
+    expect(page.locator(".htmx-added")).to_have_count(0)
+
+    into_the_panel(title)
+    page.keyboard.press("Tab")
+    expect(panel.get_by_role("button", name="Unlink", exact=True)).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(title).to_have_count(0)
+    expect(panel.get_by_text("No related media linked yet.", exact=True)).to_be_visible()

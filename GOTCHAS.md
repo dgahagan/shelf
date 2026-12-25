@@ -6663,7 +6663,9 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   and raises `shelfRefused` from a 403 that carries it, and from no other status.
   A 4xx or 5xx **without** any `HX-*` header that answers a click, a submit or a
   changed control is worded by `app.js`: with the body, if that is a short sentence
-  and not a 403, else with a general one. Still send the header where the sentence
+  and not a 403, else with a general one. On a GET a change counts when the changed
+  control sent the request itself (every Browse filter), and then a lost reply is
+  said too (`sentByAPress`). Still send the header where the sentence
   matters, and for a request that no press started: those stay silent.
 - **Why:** htmx's default `responseHandling` maps `[45]..` to `swap: false`.
   The fragment is correct, the test reading it is green, and the user sees a
@@ -8505,8 +8507,12 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `xhr.status`, never from `detail.successful`.
 - **Why:** disabling a button drops its focus to `<body>` at once, so a later
   read always says "not focused". On Scan and Shelf Fill `scan-queue.js` puts
-  focus in the barcode field when a scan is submitted and when a scan card is
-  answered, and a reply with a card does not move it. After a failed answer only the
+  focus in the barcode field when a scan is submitted, when a scan card is
+  answered, and when anything but the barcode form sends a change into the results
+  list (a title **Add**, **Add by hand**, **Look up again**). A reply with a card does
+  not move it. A new sender whose reply can bring a five-digit card also needs the
+  empty-text baseline in `app.js`'s autofocus listener, or that card takes the focus
+  in the middle of a code. After a failed answer only the
   five-digit field gets it back, never a button: a scan's Enter would press it (until 2026-12-22 `clear-scan-input` did). That is deliberate:
   a barcode scanner types into whatever has focus. htmx leaves `detail.successful` unset when a listener
   cancels the swap. And a control removed during its request gets
@@ -9362,7 +9368,9 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   (G117), and leaves the page before `htmx:beforeSwap`. A control that must stay
   on the page cancels at `htmx:beforeOnLoad`, on a listener added to the sender at
   `beforeSend` and removed at `loadend`: a swap may take the sender off the page
-  while its request is out, and then its events never reach `<body>`. `detail.elt` can be absent on a test's
+  while its request is out, and then its events never reach `<body>`. On Scan and Shelf
+  Fill a new card's cover check is stopped there too, without a message, known by its
+  sender's `data-cover-pending`. `detail.elt` can be absent on a test's
   synthetic event.
 - **Why:** htmx sets `detail.elt` again for each event, and at `beforeSwap` it is
   the swap target. Two answers can overlap, so the first card in the list may
@@ -9985,7 +9993,8 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Rule:** name a colour of the one list in `static/css/input.css`: a `shelf-*` class,
   or `var(--shelf-…)` in a style or an SVG. A new colour gets a light and a dark value
   there. To show that something is done or less important, use `text-shelf-muted`,
-  never `opacity-*` on its text.
+  never `opacity-*` on its text. Text on `bg-shelf-error` is `text-shelf-bg`: that fill
+  is light in the dark theme, and the lint refuses white on it.
 - **Why:** you see only the theme of your own device, so a fixed colour looks right to
   whoever writes it. `make check-colours` refuses fixed colours and faded text classes,
   but it cannot see an `opacity-60` on the element around the text.

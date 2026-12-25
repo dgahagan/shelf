@@ -668,3 +668,184 @@ def test_an_add_that_may_change_the_line_hides_it(server_factory, browser, case)
     expect(line).to_be_visible()
     assert_page_clean(page)
     ctx.close()
+
+
+GENERAL = "That did not work. Reload the page to see what is saved, then try again."
+NO_REPLY = "No reply from Shelf. If you made a change, reload to check whether it was saved."
+
+
+@pytest.mark.parametrize("press, address", [
+    ("watch", "**/api/series/*/watch"), ("complete", "**/api/series/*/complete"),
+    ("wishlist", "**/api/hardcover/add-to-shelf")])
+def test_a_series_press_that_fails_says_why_and_can_be_repeated(server_factory, browser, press, address):
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    name = "Failing Saga"
+    insert_item(data_dir, title="One", series_name=name, series_position=1, owned=1)
+    _store_books(data_dir, name, [
+        {"hardcover_book_id": HC + 2, "title": "Two", "authors": "A. Writer", "cover_url": None,
+         "year": 2011, "series_position": 2, "_missing": True}])
+    _set_token(page, base, "e2e-fake-hardcover-token")  # Watch needs one
+    page.add_init_script(f"({_WATCH_TOASTS})()")
+    page.goto(f"{base}/series/{quote(name)}")
+    card = page.get_by_test_id("series-card")
+    button = {"watch": card.get_by_test_id("watch-series"), "complete": card.get_by_test_id("toggle-complete"),
+              "wishlist": page.get_by_test_id("series-missing-row").get_by_role("button", name="+ Wishlist")}[press]
+    label = button.inner_text() if press == "wishlist" else None
+    answers = [
+        (lambda route: route.fulfill(status=500, body="Internal Server Error"), GENERAL),
+        (lambda route: route.abort("failed"), NO_REPLY),
+        (lambda route: route.fulfill(content_type="application/json", body="null"), GENERAL),
+        (lambda route: route.fulfill(json={"ok": False, "message": "Said by Shelf"}), "Said by Shelf"),
+    ]
+    said = []
+    page.evaluate("window.__toasts.length = 0")
+    for answer, sentence in answers:
+        page.route(address, answer)
+        if press != "wishlist" and not button.is_visible():
+            card.get_by_test_id("series-actions").click()
+        button.click()
+        said.append([sentence, "bg-shelf-error"])
+        expect(page.locator("#toast-container > div").last).to_have_text(sentence)
+        assert page.evaluate("window.__toasts") == said
+        expect(button).to_be_enabled()
+        page.unroute(address)
+    if label:
+        expect(button).to_have_text(label)
+    assert_page_clean(page)
+    ctx.close()
+
+
+def _saga_with_a_trashed_book(server_factory, browser, name, owned, third_wished=False):
+    """#1 is owned, #2 is in Trash, #3 is missing (or on the wishlist); the stored
+    list names all three."""
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    insert_item(data_dir, title="One", series_name=name, series_position=1, owned=1, hardcover_book_id=HC + 1)
+    trashed = insert_item(data_dir, title="Two", series_name=name, series_position=2, owned=owned,
+                          hardcover_book_id=HC + 2, deleted_at="2026-12-20 00:00:00")
+    if third_wished:
+        insert_item(data_dir, title="Three", series_name=name, series_position=3, owned=0, wishlisted=1,
+                    hardcover_book_id=HC + 3)
+    books = [{"hardcover_book_id": HC + n, "title": title, "authors": "A. Writer", "cover_url": None,
+              "year": 2010 + n, "series_position": n, "_missing": n == 2 or (n == 3 and not third_wished)}
+             for n, title in enumerate(("One", "Two", "Three"), start=1)]
+    _store_books(data_dir, name, books)
+    page.add_init_script(f"({_WATCH_TOASTS})()")
+    return base, ctx, page, trashed
+
+
+@pytest.mark.parametrize("owned", [1, 0], ids=["owned", "wished"])
+def test_a_book_back_from_trash_shows_what_it_is_on_the_series_page(server_factory, browser, owned):
+    name = "Restored Saga"
+    base, ctx, page, _trashed_id = _saga_with_a_trashed_book(server_factory, browser, name, owned)
+    page.goto(f"{base}/series/{quote(name)}")
+    card = page.get_by_test_id("series-card")
+    rows = card.locator("[data-testid=series-book-row], [data-testid=series-missing-row]")
+    row = rows.filter(has_text="#2")
+    expect(card.get_by_test_id("series-missing-badge")).to_have_text(re.compile(r"^2 missing( · checked [0-9-]{10})?$"))
+    page.evaluate("window.__toasts.length = 0")
+    with page.expect_response(lambda r: r.url.endswith("/api/hardcover/add-to-shelf")) as added:
+        row.get_by_role("button", name="+ Wishlist").click()
+    assert added.value.json()["owned"] is bool(owned)
+    shown, other = "series-book-owned", "series-book-wishlist"
+    if not owned:
+        shown, other = other, shown
+    for reload in (False, True):
+        if reload:
+            assert page.evaluate("window.__toasts") == [["Restored from Trash", "bg-shelf-accent2"]]
+            page.reload()
+        expect(row.get_by_test_id(shown)).to_be_visible()
+        expect(row.get_by_test_id(other)).to_be_hidden()
+        expect(row.get_by_test_id("series-book-missing")).to_be_hidden()
+        expect(card.get_by_test_id("series-missing-badge")).to_have_text(re.compile(r"^1 missing( · checked [0-9-]{10})?$"))
+        expect(card.get_by_test_id("series-missing-row")).to_have_count(1)
+        expect(card.get_by_test_id("series-book-wishlist").filter(visible=True)).to_have_count(0 if owned else 1)
+    assert_page_clean(page)
+    ctx.close()
+
+
+def _summary(card):
+    return card.locator("p").filter(has_text="Hardcover lists")
+
+
+@pytest.mark.parametrize("owned, wished", [(1, 1), (0, 2)], ids=["owned", "wished"])
+def test_the_last_missing_book_back_from_trash_is_counted_as_what_it_is(server_factory, browser, owned, wished):
+    """#3 is on the wishlist, so the summary shows that count as soon as none is missing."""
+    name = "Counted Saga"
+    base, ctx, page, _trashed_id = _saga_with_a_trashed_book(server_factory, browser, name, owned, third_wished=True)
+    page.goto(f"{base}/series/{quote(name)}")
+    card = page.get_by_test_id("series-card")
+    expect(_summary(card)).to_have_text("Hardcover lists 3 volumes — 1 missing:", use_inner_text=True)
+    card.get_by_test_id("series-missing-row").get_by_role("button", name="+ Wishlist").click()
+    for reload in (False, True):
+        if reload:
+            page.reload()
+        expect(_summary(card)).to_have_text(
+            f"Hardcover lists 3 volumes — none missing; {wished} on your wishlist.", use_inner_text=True)
+        expect(card.get_by_test_id("series-missing-badge")).to_be_hidden()
+        expect(card.get_by_test_id("series-missing-row")).to_have_count(0)
+        expect(card.get_by_test_id("series-book-wishlist").filter(visible=True)).to_have_count(wished)
+    assert_page_clean(page)
+    ctx.close()
+
+
+def test_a_refresh_during_a_restore_counts_the_book_once(server_factory, browser):
+    """The new list already knows the book as owned when the restore's own answer comes."""
+    name = "Raced Saga"
+    base, ctx, page, _trashed_id = _saga_with_a_trashed_book(server_factory, browser, name, 1)
+    _set_token(page, base, "e2e-fake-hardcover-token")
+    held = []
+    page.route("**/api/hardcover/add-to-shelf", lambda route: held.append((route, route.fetch())))
+    fresh = [{"hardcover_book_id": HC + n, "title": title, "authors": "A. Writer", "cover_url": None, "year": 2010 + n,
+              "series_position": n, "status": "missing" if n == 3 else "owned", "series_name": name, "buy_links": []}
+             for n, title in enumerate(("One", "Two", "Three"), start=1)]
+    page.route("**/api/series/check?*", lambda route: route.fulfill(json={
+        "ok": True, "series": name, "total": 3, "missing": 1, "wishlisted": 0, "books": fresh,
+        "buy_links_disclosure": None}))
+    page.goto(f"{base}/series/{quote(name)}")
+    card = page.get_by_test_id("series-card")
+    with page.expect_request("**/api/hardcover/add-to-shelf"):
+        card.get_by_test_id("series-missing-row").filter(has_text="#2").get_by_role("button", name="+ Wishlist").click()
+    card.get_by_test_id("check-series").click()
+    expect(card.get_by_test_id("series-missing-row")).to_have_count(1)
+    [(route, reply)] = held
+    assert reply.json()["owned"] is True
+    route.fulfill(response=reply)
+    expect(page.locator("#toast-container")).to_contain_text("Restored from Trash")
+    for reload in (False, True):
+        if reload:
+            page.reload()
+        expect(_summary(card)).to_have_text("Hardcover lists 3 volumes — 1 missing:", use_inner_text=True)
+        expect(card.get_by_test_id("series-missing-badge")).to_have_text(re.compile(r"^1 missing( · checked [0-9-]{10})?$"))
+        expect(card.get_by_test_id("series-missing-row")).to_have_count(1)
+        expect(card.get_by_test_id("series-book-owned").filter(visible=True)).to_have_count(2)
+    assert_page_clean(page)
+    ctx.close()
+
+
+@pytest.mark.parametrize("owned", [1, 0], ids=["owned", "wished"])
+def test_a_book_back_from_trash_shows_what_it_is_on_the_series_list(server_factory, browser, owned):
+    name = "Restored List Saga"
+    base, ctx, page, trashed = _saga_with_a_trashed_book(server_factory, browser, name, owned)
+    _set_token(page, base, "e2e-fake-hardcover-token")
+    volume = {"hardcover_book_id": HC + 2, "title": "Two", "authors": "A. Writer", "cover_url": None,
+              "year": 2012, "series_position": 2, "status": "missing", "series_name": name, "buy_links": []}
+    page.route("**/api/series/check?*", lambda route: route.fulfill(json={
+        "ok": True, "series": name, "total": 2, "missing": 1, "books": [volume], "buy_links_disclosure": None}))
+    page.goto(f"{base}/series")
+    card = page.get_by_test_id("series-card")
+    card.get_by_test_id("check-series").click()
+    row = card.get_by_test_id("series-missing-row")
+    with page.expect_response(lambda r: r.url.endswith("/api/hardcover/add-to-shelf")):
+        row.get_by_role("button", name="+ Wishlist").click()
+    link, wished = row.get_by_test_id("series-book-held"), row.get_by_text("Wishlisted", exact=True)
+    if owned:
+        expect(link).to_have_text("Already in your library")
+        expect(link).to_be_visible()
+        expect(wished).to_be_hidden()
+        link.click()
+        page.wait_for_url(f"{base}/item/{trashed}")
+    else:
+        expect(wished).to_be_visible()
+        expect(link).to_be_hidden()
+    assert_page_clean(page)
+    ctx.close()

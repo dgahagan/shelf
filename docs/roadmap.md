@@ -107,11 +107,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.160.2](https://github.com/dgahagan/shelf/releases/tag/v0.160.2) | **The right synopsis, and pages that say what went wrong.** Fetch synopsis and Photo Intake refuse an answer about another book. A press that fails says so, messages are easier to read, and many small faults on the pages are gone. |
 | [0.160.1](https://github.com/dgahagan/shelf/releases/tag/v0.160.1) | **Scans no longer go astray.** A scan is never filed for another person or library, and the next book can be scanned right after you answer a card. Books that share a series name stay separate when you import, link or fetch a synopsis. |
 | [0.160.0](https://github.com/dgahagan/shelf/releases/tag/v0.160.0) | **A light theme.** Shelf follows your device, or your own choice under Account → Theme, thanks to GpsM2. Messages after an action can now be translated, and are in German. |
 | [0.159.0](https://github.com/dgahagan/shelf/releases/tag/v0.159.0) | **Choose books for a trip, and fetch the series of older books.** The trip list suggests unread books and keeps one packing list; it is off until you turn it on. Fetch Missing Series asks Hardcover about the books you already have. Both thanks to GpsM2. |
 | [0.158.0](https://github.com/dgahagan/shelf/releases/tag/v0.158.0) | **A bell for what needs you, and who has finished a book.** The bell lists borrow requests, price drops, new volumes and updates. Finished by is off until you turn it on, thanks to GpsM2. Many small faults in adding and importing are gone. |
-| [0.157.0](https://github.com/dgahagan/shelf/releases/tag/v0.157.0) | **Your next volume in each series.** A started series says which volume is next for you, or that it is missing, thanks to GpsM2. What you save while Shelf looks for a cover is kept. |
 ---
 
 ## Suggesting something

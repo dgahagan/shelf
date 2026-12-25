@@ -1894,6 +1894,83 @@ def test_a_refused_add_whose_result_was_replaced_keeps_the_page(scan_at, live_se
     expect(_elsewhere(pg)).to_be_visible()
 
 
+# --- A cover check, which nobody pressed, is refused ---
+
+
+def _held_cover_check(pg, held, code):
+    """Answer the oldest scan with a new card whose cover is still on its way, sign
+    out, and hold the check the card sends after 1.5 s."""
+    checks = []
+    pg.route("**/cover-status**", lambda route: checks.append(route))
+    pg.context.clear_cookies()
+    held.answer(content_type="text/html", body=template_env().get_template("fragments/scan_result.html").render(
+        status="added", isbn=code, title=f"Book {code}", item_id=7, media_type="book", mode="add",
+        cover_pending=True))
+    _shown(pg, held.where, code)
+    return checks
+
+
+def _refuse_cover_check(pg, checks):
+    """Let the server refuse the check. The card's own toast is out of the way first."""
+    for _ in range(100):
+        if checks:
+            break
+        pg.wait_for_timeout(50)
+    pg.evaluate("window.__samePage = true; window.__toasts = []")
+    with pg.expect_response(lambda r: "/cover-status" in r.url and r.status == 401):
+        checks[0].continue_()
+    pg.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+
+
+@pytest.mark.parametrize("behind", [[], [B, C]], ids=["nothing behind", "two behind"])
+def test_a_refused_cover_check_does_not_leave_the_page(
+        scan_at, where, live_server, setup_admin, behind):
+    """The next code would land in Username and be lost."""
+    pg = scan_at(where)
+    held = Held(pg, where)
+    for code in [A, *behind]:
+        _scan(pg, where, code)
+    held.wait(1)
+    checks = _held_cover_check(pg, held, A)
+    if behind:
+        held.wait(2)
+        _fail(pg, held, "401")
+        _listed(pg, *behind)
+    _refuse_cover_check(pg, checks)
+    assert pg.evaluate("window.__toasts") == []
+    n, last = len(held.routes), "9780000118004"
+    pg.keyboard.type(last)
+    pg.keyboard.press("Enter")
+    held.wait(n + 1)
+    _fail(pg, held, "401")
+    _listed(pg, *behind, last)
+    assert pg.evaluate("window.__samePage") is True
+    assert _toasts(pg) == [[SIGNED_OUT, "bg-shelf-error"]]
+    expect(pg.locator(f"{where['list']} [data-cover-pending]")).to_have_count(1)
+
+    pg.get_by_test_id("scan-queue-sign-in").click()
+    pg.wait_for_url("**/login")
+    _fill_sign_in(pg, live_server["url"], setup_admin)
+    pg.goto(live_server["url"] + where["path"])
+    pg.wait_for_load_state("networkidle")
+    _listed(pg, *behind, last)
+    _delivers(pg, held, where, [*behind, last])
+
+
+def test_a_refused_cover_check_says_so_when_the_list_is_only_in_memory(scan_at, where):
+    pg = scan_at(where)
+    _without_storage(pg, _WRITES_REFUSED)
+    held = Held(pg, where)
+    _fail_one(pg, held, where, B)
+    _scan(pg, where, A)
+    held.wait(2)
+    _refuse_cover_check(pg, _held_cover_check(pg, held, A))
+    assert _toasts(pg) == [[SIGNED_OUT, "bg-shelf-error"]]
+    assert pg.evaluate("window.__samePage") is True
+    _listed(pg, B)
+    expect(pg.get_by_test_id("scan-queue-sign-in")).to_be_visible()
+
+
 # --- The block comes into view ---
 
 
@@ -1986,3 +2063,145 @@ def test_a_refused_camera_scan_does_not_scroll_the_page(scan_at, live_server, se
     expect(_elsewhere(pg)).to_be_visible()
     # The block above makes the page longer, and the browser keeps what is on screen.
     assert _box(search) == before
+
+
+def _far_below(pg, where, card):
+    """Put the card where many newer ones would push it, scroll to its five-digit
+    field, and prove that the barcode form is above the window."""
+    pg.evaluate("""list => {
+        document.querySelector(list).style.paddingTop = '1500px';
+        document.body.style.paddingBottom = '3000px';
+    }""", where["list"])
+    five = card.locator("input[name=legacy_supplement]")
+    five.evaluate("(el, top) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - top)",
+                  _bar_bottom(pg) + 20)
+    form = _box(pg.locator("form[data-scan-queue]"))
+    assert form[2] > 0 and form[1] <= _bar_bottom(pg), form
+    return five
+
+
+def _refuse_scan(pg, held, how):
+    """Answer the oldest scan that is out as the server does when it refuses one.
+    Returns the block this shows."""
+    if how == "signed out":
+        held.answer(status=401, headers={"HX-Redirect": "/login"}, body="")
+        return _line(pg)
+    held.answer(status=409, headers={"HX-Refresh": "true"}, body="")
+    return _elsewhere(pg)
+
+
+REFUSED = pytest.mark.parametrize("how", ["signed out", "elsewhere"])
+
+
+@REFUSED
+@WIDTHS
+def test_the_block_comes_into_view_after_a_scan_from_a_card(scan_at, where, width, height, how):
+    pg = scan_at(where)
+    pg.set_viewport_size({"width": width, "height": height})
+    held = Held(pg, where)
+    five = _far_below(pg, where, _with_card(pg, held, where, "legacy_incomplete", A))
+    five.focus()
+    pg.keyboard.type(B)
+    pg.keyboard.press("Enter")
+    held.wait(2)
+    pg.evaluate("window.__toasts = []")
+    block = _refuse_scan(pg, held, how)
+    _assert_in_view(pg, block)
+    if how == "signed out":
+        _assert_in_view(pg, pg.get_by_test_id("scan-queue-sign-in"))
+    expect(pg.locator(where["field"])).to_be_focused()
+    assert _toasts(pg) == [[SIGNED_OUT if how == "signed out" else OTHER, "bg-shelf-error"]]
+    _listed(pg, B)
+
+
+@REFUSED
+def test_the_block_comes_into_view_for_a_card_scan_that_was_still_waiting(scan_at, where, how):
+    """The refused scan came from the barcode field, but the person has gone on to
+    the card since."""
+    pg = scan_at(where)
+    pg.set_viewport_size({"width": 390, "height": 844})
+    held = Held(pg, where)
+    card = _with_card(pg, held, where, "legacy_incomplete", A)
+    _scan(pg, where, B)
+    held.wait(2)
+    _far_below(pg, where, card).focus()
+    pg.keyboard.type(C)
+    pg.keyboard.press("Enter")
+    held.wait(2)
+    _assert_in_view(pg, _refuse_scan(pg, held, how))
+    _listed(pg, B, C)
+
+
+@REFUSED
+@pytest.mark.parametrize("sent_again", [False, True], ids=["scanned", "sent again"])
+def test_a_refused_scan_from_the_barcode_field_does_not_scroll(scan_at, where, how, sent_again):
+    """The person is at the field, and the list is just below it. The same after Send
+    again, even for a scan that first came from a card."""
+    pg = scan_at(where)
+    held = Held(pg, where)
+    n = 1
+    if sent_again:
+        card = _with_card(pg, held, where, "legacy_incomplete", A)
+        card.locator("input[name=legacy_supplement]").fill(B)
+        card.locator("input[name=legacy_supplement]").press("Enter")
+        held.wait(2)
+        _fail(pg, held, "500")
+        _listed(pg, B)
+        pg.get_by_test_id("scan-queue-resend").click()
+        n = 3
+    else:
+        _scan(pg, where, B)
+    held.wait(n)
+    pg.set_viewport_size({"width": 390, "height": 320})
+    field = pg.locator(where["field"])
+    pg.evaluate("document.body.style.paddingBottom = '3000px'")
+    field.evaluate("el => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - innerHeight + 10)")
+    before = pg.evaluate("window.scrollY")
+    block = _refuse_scan(pg, held, how)
+    expect(block).to_be_visible()
+    _listed(pg, B)
+    assert _box(block)[1] > pg.evaluate("window.innerHeight")  # it does not fit, so it could have scrolled
+    assert pg.evaluate("window.scrollY") == before
+    expect(field).to_be_focused()
+
+
+TAGS = "#default-tags"
+TITLE = "[data-manual-host=panel] input[name=title]"
+
+
+@REFUSED
+@pytest.mark.parametrize("where, other", [(SCAN, TITLE), (FILL, TAGS), (SCAN, None), (FILL, None)],
+                         ids=["scan-title", "fill-tags", "scan-nothing", "fill-nothing"])
+def test_the_block_leaves_somebody_who_types_elsewhere_alone(scan_at, where, other, how):
+    """The answer is slow, and the person has gone on in another field meanwhile. With
+    the focus nowhere the block still comes into view."""
+    pg = scan_at(where)
+    pg.set_viewport_size({"width": 390, "height": 500})
+    held = Held(pg, where)
+    if other == TITLE:
+        pg.locator("[data-manual-toggle]").click()
+        expect(pg.locator(TITLE)).to_be_visible()
+    five = _far_below(pg, where, _with_card(pg, held, where, "legacy_incomplete", A))
+    five.focus()
+    pg.keyboard.type(B)
+    pg.keyboard.press("Enter")
+    held.wait(2)
+    if other is None:
+        pg.evaluate("document.activeElement.blur()")
+        _assert_in_view(pg, _refuse_scan(pg, held, how))
+        return
+    field = pg.locator(other)
+    field.evaluate("""(el, top) => {
+        window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - top);
+        el.focus({preventScroll: true});
+    }""", _bar_bottom(pg) + 20)
+    pg.keyboard.type("Du")
+    before = _box(field)
+    block = _refuse_scan(pg, held, how)
+    expect(block).to_be_visible()
+    top, bottom, _height = _box(block)
+    assert top < _bar_bottom(pg) or bottom > 500, "in view, so nothing would have scrolled"
+    assert _box(field) == before
+    pg.keyboard.type("ne")
+    expect(field).to_be_focused()
+    expect(field).to_have_value("Dune")

@@ -160,6 +160,10 @@ function shelfFillPage() {
         lastScanTime: 0,
 
         init() {
+            // scan-queue.js leaves the barcode field alone while the camera is open.
+            this.$watch('cameraActive', function (open) {
+                document.dispatchEvent(new CustomEvent('shelf:camera-open', { detail: open }));
+            });
             // A location page's Shelf Fill link seeds the shelf on the root.
             // It wins over the stored one and is stored like a pick. Absent
             // or empty is fine (G91).

@@ -26,6 +26,7 @@ from tests.e2e.conftest import (
     insert_item,
     scoped_connect,
 )
+from tests.e2e.test_up_next import _login
 
 pytestmark = pytest.mark.e2e
 
@@ -129,7 +130,7 @@ def _reads_count(live_server) -> int:
 def _open_data_tab(page, live_server):
     page.goto(f"{live_server['url']}/settings")
     page.wait_for_load_state("networkidle")
-    page.locator("button:has-text('Data')").click()
+    page.get_by_test_id("tab-data").click()
 
 
 def _result_text(page) -> str:
@@ -608,7 +609,8 @@ def _preview_archive(page, live_server, zip_path) -> None:
     with page.expect_response("**/api/import/archive/plan") as resp_info:
         preview_btn.click()
     assert resp_info.value.json().get("error") is None, resp_info.value.json()
-    expect(page.locator(_PANEL).get_by_text("This archive holds")).to_be_visible()
+    # By what it is bound to: the words depend on the language.
+    expect(page.locator(_PANEL).locator('[x-text="plan.summary.items_total"]')).to_be_visible()
 
 
 def _hand_built_archive(path, library=None, items=None):
@@ -788,3 +790,27 @@ def test_archive_card_reads_answers_without_the_newer_keys(
     expect(panel.locator(_REPORT_LIST)).to_have_count(0)
     assert authed_page.evaluate("window.olderAnswers") == 2
     assert_page_quiet(authed_page)
+
+
+@pytest.mark.parametrize("locale, again", [("en-US", "Start over"), ("de-DE", "Neu beginnen")])
+def test_the_preview_buttons_stay_on_the_card_of_a_narrow_phone(
+    live_server, browser, setup_admin, tmp_path, locale, again
+):
+    zip_path = _hand_built_archive(tmp_path / "narrow.zip")
+    ctx, page = _login(browser, live_server, setup_admin,
+                       {"viewport": {"width": 320, "height": 800}, "locale": locale})
+    try:
+        _preview_archive(page, live_server, zip_path)
+        panel = page.locator(_PANEL)
+        buttons = [panel.locator(r'button[\@click="doApply"]'),
+                   panel.get_by_role("button", name=again, exact=True).filter(visible=True)]
+        card = panel.bounding_box()
+        for button in buttons:
+            expect(button).to_be_visible()
+            box = button.bounding_box()
+            assert card["x"] <= box["x"] and box["x"] + box["width"] <= card["x"] + card["width"], box
+        assert page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+        assert_page_clean(page)
+    finally:
+        ctx.close()

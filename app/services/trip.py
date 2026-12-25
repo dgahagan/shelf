@@ -191,8 +191,9 @@ def chosen(db, ids: list[int], *, lending: bool) -> list[dict]:
 
 
 def dropped(db, ids: list[int]) -> tuple[list[str], int]:
-    """What became of ticked books that `chosen` left out: the names of those still
-    in the library, in tick order, and how many are not. Reads at most ADD_MAX."""
+    """What became of ticked books that `chosen` or `add` left out: the names of
+    those still in the library, in tick order, and how many are not. Reads at most
+    ADD_MAX."""
     ids = list(dict.fromkeys(ids))[:ADD_MAX]
     # As JSON, because an id can be longer than SQLite's integers (as in `chosen`).
     names = {r["id"]: name(r) for r in db.execute(
@@ -250,6 +251,15 @@ def add(db, item_ids: list[int], *, lending: bool) -> int:
     return db.execute(
         "SELECT COUNT(*) FROM trip_items_live t JOIN items_live i ON i.id = t.item_id "
         "WHERE t.item_id IN (SELECT value FROM json_each(:ids))", asked).fetchone()[0]
+
+
+def not_listed(db, item_ids: list[int]) -> list[int]:
+    """Which of these books are not on the list, in the order given: after `add`,
+    the ones it left alone. One in Trash is not on it, its hidden row or not."""
+    on = {r[0] for r in db.execute(
+        "SELECT t.item_id FROM trip_items_live t JOIN items_live i ON i.id = t.item_id "
+        "WHERE t.item_id IN (SELECT value FROM json_each(?))", (json.dumps(item_ids),))}
+    return [i for i in dict.fromkeys(item_ids) if i not in on]
 
 
 def set_packed(db, item_id: int, packed: bool) -> None:

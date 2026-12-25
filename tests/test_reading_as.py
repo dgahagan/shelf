@@ -275,6 +275,7 @@ def test_a_plain_form_drawn_for_someone_else_gets_the_notice_page(client, world)
     assert "HX-Refresh" not in resp.headers
     assert 'data-testid="reading-as-stale"' in resp.text
     assert 'href="/"' in resp.text
+    assert "This page was open for another person or library, so nothing was done." in resp.text
     assert "reload" not in resp.text.lower()
     assert _states(world["item"]) == {world["owner"]["id"]: "read"}
 

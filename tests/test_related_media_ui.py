@@ -59,14 +59,38 @@ def _item(db, title, media_type="book", authors=None):
     ).lastrowid
 
 
-def test_item_detail_loads_related_media_panel(admin_client, db):
-    item_id = _item(db, "The Book")
+def _panel(html):
+    """The one related-media panel of a page or reply."""
+    [panel] = re.findall(r'<section id="related-media-panel".*?</section>', html, re.S)
+    return panel
+
+
+def test_the_item_page_holds_the_panel_that_the_route_sends(admin_client, db):
+    a, b, c = _item(db, "Novel"), _item(db, "Novel audio", "audiobook"), _item(db, "The Film", "dvd")
+    media_groups.link_items(db, a, b, link_type="format")
+    media_groups.link_items(db, b, c, link_type="adaptation")
     db.commit()
 
-    response = admin_client.get(f"/item/{item_id}")
+    response = admin_client.get(f"/item/{a}")
 
     assert response.status_code == 200
-    assert f'hx-get="/api/related-media/items/{item_id}/panel"' in response.text
+    assert "/panel" not in response.text and "hx-swap-oob" not in response.text
+    panel = _panel(response.text)
+    assert "Novel audio" in panel and "The Film" in panel and "via related group" in panel
+    assert f"/links/{b}" in panel and f"/links/{c}" not in panel
+    # A page opened before the upgrade still asks for it.
+    assert panel == _panel(admin_client.get(f"/api/related-media/items/{a}/panel").text)
+
+
+def test_a_viewer_sees_the_links_on_the_page_and_no_controls(viewer_client, db):
+    a, b = _item(db, "Novel"), _item(db, "The Film", "dvd")
+    media_groups.link_items(db, a, b, link_type="adaptation")
+    db.commit()
+
+    page = viewer_client.get(f"/item/{a}").text
+
+    assert "The Film" in _panel(page)
+    assert "/api/related-media/" not in page and "Link another catalogue item" not in page
 
 
 def test_panel_shows_full_transitive_group_and_directness(admin_client, db):
@@ -380,7 +404,7 @@ def test_missing_edge_does_not_refresh_or_remove_another_format(editor_client, d
     ("series", "series"), ("stats", "stats"), ("", ""),
     ("https://evil.example", ""), ('"><script>alert(1)</script>', ""),
 ])
-def test_back_context_survives_lazy_panel_search_link_and_unlink(
+def test_back_context_survives_page_panel_search_link_and_unlink(
     editor_client, db, origin, key
 ):
     a = _item(db, "Novel")
@@ -393,7 +417,10 @@ def test_back_context_survives_lazy_panel_search_link_and_unlink(
     base = f"/api/related-media/items/{a}"
 
     detail = editor_client.get(f"/item/{a}{query}")
-    assert f'hx-get="{base}/panel{suffix}"' in detail.text
+    drawn = _panel(detail.text)
+    assert f'hx-get="{base}/search{suffix}"' in drawn
+    assert f'hx-delete="{base}/links/{b}{suffix}"' in drawn
+    assert re.findall(r'<a href="([^"]*)"', drawn) == [f"/item/{b}{suffix}"]
     assert _format_block(detail.text).hrefs == [f"/item/{b}{suffix}"]
 
     panel = editor_client.get(f"{base}/panel{query}")
@@ -541,3 +568,30 @@ class TestOneSnapshot:
         assert _format_block(reply.text, oob=True).hrefs == [f"/item/{b}"]
         # The rival did commit: the next page shows it.
         assert f"/item/{rival}" in _format_block(editor_client.get(f"/item/{a}").text).hrefs
+
+    def test_a_link_written_between_the_two_reads_of_the_page_is_in_neither(
+        self, editor_client, db, monkeypatch
+    ):
+        a, b = _item(db, "Novel"), _item(db, "Novel audio", "audiobook")
+        rival = _item(db, "Rival ebook", "ebook")
+        media_groups.link_items(db, a, b, link_type="format")
+        db.commit()
+        real, raced = editions.block, []
+
+        def block_before_a_rival(conn, item_id):
+            found = real(conn, item_id)
+            if not raced:
+                raced.append(item_id)
+                with household.household_scope(1), get_db() as other:
+                    assert media_groups.link_items(other, a, rival, link_type="format")
+            return found
+
+        monkeypatch.setattr(editions, "block", block_before_a_rival)
+        page = editor_client.get(f"/item/{a}").text
+
+        assert raced == [a] and "Rival ebook" not in page
+        assert f"/item/{b}" in _panel(page)
+        assert _format_block(page).hrefs == [f"/item/{b}"]
+        # The rival did commit: the next page shows it in both places.
+        page = editor_client.get(f"/item/{a}").text
+        assert f"/item/{rival}" in _panel(page) and f"/item/{rival}" in _format_block(page).hrefs

@@ -28,6 +28,7 @@
 </fieldset>
 {% endif %}
 {% endmacro %}
+{% macro gone_line() %}<p data-testid="trip-gone">{{ ngettext('%(num)s ticked book is no longer in the library.', '%(num)s ticked books are no longer in the library.', gone) }}</p>{% endmacro %}
 {% block content %}
 <div class="max-w-3xl mx-auto" data-testid="trip-page">
     <h1 class="text-2xl font-bold mb-6">{{ _('Trip list') }}</h1>
@@ -35,17 +36,24 @@
     {#- The packing list. Each press replaces its own row and the count (trip_row.html). -#}
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         {% include "fragments/trip_progress.html" %}
-        {% if rows or in_trash %}
+        {% if rows or in_trash or dropped or gone %}
         <div class="flex flex-wrap gap-2">
-            {#- An installed app has no reload button, and somebody else may be packing too. -#}
+            {#- An installed app has no reload button, and somebody else may be packing too.
+                It also takes the lines about books that were left out away. -#}
             <a href="{{ base_path }}/trip" data-testid="trip-refresh" class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Refresh') }}</a>
             {% if rows %}<a href="{{ base_path }}/trip?plan=1" data-testid="trip-plan" class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Add more books') }}</a>{% endif %}
-            <button type="button" hx-post="{{ base_path }}/api/trip/clear" hx-vals='{"household_id": "{{ user.household_id }}"}' hx-swap="none"
+            {% if rows or in_trash %}<button type="button" hx-post="{{ base_path }}/api/trip/clear" hx-vals='{"household_id": "{{ user.household_id }}"}' hx-swap="none"
                     hx-confirm="{{ _('Clear the packing list for everyone in this library?') }}" data-testid="trip-clear"
-                    class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Clear list') }}</button>
+                    class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Clear list') }}</button>{% endif %}
         </div>
         {% endif %}
     </div>
+    {% if dropped or gone %}
+    <div class="mb-6 space-y-1 text-sm text-shelf-warning wrap-anywhere">
+        {% if dropped %}<p data-testid="trip-left-out">{{ _('Not added – cannot be packed now: %(names)s', names=dropped | join(', ')) }}</p>{% endif %}
+        {% if gone %}{{ gone_line() }}{% endif %}
+    </div>
+    {% endif %}
     {% if rows %}
     <ul class="space-y-2" data-testid="trip-rows">
         {% for row in rows %}{% include "fragments/trip_row.html" %}{% endfor %}
@@ -80,7 +88,7 @@
             {% if dropped or gone %}
             <div class="mb-6 space-y-1 text-sm text-shelf-warning wrap-anywhere">
                 {% if dropped %}<p data-testid="trip-dropped">{{ _('No longer ticked, because they are on the list already or cannot be packed now: %(names)s', names=dropped | join(', ')) }}</p>{% endif %}
-                {% if gone %}<p data-testid="trip-gone">{{ ngettext('%(num)s ticked book is no longer in the library.', '%(num)s ticked books are no longer in the library.', gone) }}</p>{% endif %}
+                {% if gone %}{{ gone_line() }}{% endif %}
             </div>
             {% endif %}
             {% if chosen %}

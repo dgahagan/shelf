@@ -11,6 +11,8 @@ from tests.conftest import _create_user, _insert_location, signed_in
 
 
 BARCODE = "977016173700805"
+NOTICE = ("This page was open for another person or library, so nothing was done. "
+          "Open it again from Shelf and try again.")
 SCAN_TEMPLATE = (
     Path(__file__).resolve().parents[1]
     / "app"
@@ -438,3 +440,30 @@ def test_a_magazine_is_filed_only_by_the_person_its_page_was_drawn_for(client, d
     else:
         assert resp.status_code == 409 and issues == 0
         assert 'data-testid="reading-as-stale"' in resp.text
+        assert NOTICE in resp.text
+
+
+def test_a_refused_magazine_is_explained_in_the_language_of_who_is_signed_in(client, db):
+    first = _create_user("ada", "password123", "Ada", "editor")
+    second = _create_user("bob", "password123", "Bob", "editor")
+    db.execute("UPDATE users SET language = 'de' WHERE id = ?", (second["id"],))
+    db.commit()
+    signed_in(client, first)
+    card = _scan_card(client, "")
+    signed_in(client, second)
+    resp = _confirm(client, card)
+    assert resp.status_code == 409
+    assert ("Diese Seite war für eine andere Person oder Bibliothek geöffnet, deshalb ist nichts "
+            "passiert. Öffne sie in Shelf neu und versuche es noch einmal.") in resp.text
+
+
+@pytest.mark.parametrize("with_shelf", [False, True], ids=["no shelf", "a shelf"])
+def test_a_magazine_search_keeps_the_choice_of_shelf(admin_client, db, with_shelf):
+    """"No shelf" must not go into an address as an empty number: the route refuses
+    that, and htmx shows nothing."""
+    location = _insert_location(db, "Rack") if with_shelf else ""
+    db.commit()  # the scan opens a transaction of its own (G48)
+    card = _use_result(admin_client, _search(admin_client, _scan_card(admin_client, location)))
+    assert _confirm(admin_client, card).status_code == 303
+    [item] = db.execute("SELECT location_id FROM items_live").fetchall()
+    assert item["location_id"] == (location or None)

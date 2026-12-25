@@ -165,16 +165,16 @@ class TestEditPageTagsIsland:
         assert 'id="item-tags"' in html
         assert "/browse?tag=signed" in html
 
-    def test_edit_page_has_no_related_media_loader_detail_page_has_exactly_one(
+    def test_edit_page_has_no_related_media_panel_detail_page_has_exactly_one(
         self, editor_client, db
     ):
         item_id = _insert_item(db)
         db.execute("COMMIT")
         edit_html = editor_client.get(f"/item/{item_id}/edit").text
-        assert "/api/related-media/" not in edit_html
+        assert "related-media" not in edit_html
 
         detail_html = editor_client.get(f"/item/{item_id}").text
-        assert detail_html.count("/api/related-media/") == 1
+        assert detail_html.count('id="related-media-panel"') == 1
 
     def test_edit_page_suggestions_are_scoped_to_the_items_media_type(self, editor_client, db):
         book_id = _insert_item(db, title="A Book", isbn="9789100000109", media_type="book")

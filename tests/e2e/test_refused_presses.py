@@ -3,6 +3,8 @@
 htmx swaps no 4xx or 5xx, so without the listener in static/js/app.js such a press
 looks like a button that does nothing. The other half is as important: an answer
 that words itself, and a request nobody pressed, must not get a second message.
+A press that asks for something (a GET) also says when no reply came at all; for
+the other verbs that is test_lost_reply.py.
 
 Toasts are recorded from before the first page load (G82), and compared whole. The
 refusals log console errors, so the tests end with `assert_page_clean` (G168). What
@@ -21,6 +23,9 @@ pytestmark = pytest.mark.e2e
 GENERAL = "That did not work. Reload the page to see what is saved, then try again."
 GENERAL_DE = ("Das hat nicht geklappt. Lade die Seite neu, um zu sehen, was gespeichert ist, "
               "und versuche es dann noch einmal.")
+NO_REPLY = "No reply from Shelf. If you made a change, reload to check whether it was saved."
+
+FAILURES = pytest.mark.parametrize("failure, said", [("500", GENERAL), ("cut", NO_REPLY)])
 
 _WATCH = """
 window.__toasts = [];
@@ -92,6 +97,21 @@ def _trash(server, item):
 
 def _answer(page, **answer):
     page.route("**/api/refused-press*", lambda route: route.fulfill(**answer))
+
+
+def _fail(page, pattern, failure):
+    """Every request to `pattern` ends in a 500 or gets no reply."""
+    if failure == "cut":
+        page.route(pattern, lambda route: route.abort("failed"))
+    else:
+        page.route(pattern, lambda route: route.fulfill(status=500, body=""))
+
+
+def _failed(page, part, failure):
+    """Wait for one of those requests to end that way."""
+    if failure == "cut":
+        return page.expect_event("requestfailed", predicate=lambda r: part in r.url)
+    return page.expect_response(lambda r: part in r.url and r.status == 500)
 
 
 def _press(page, attrs='hx-post="/api/refused-press" hx-swap="none"'):
@@ -238,36 +258,55 @@ def test_an_answer_that_leads_away_gets_no_message(go, status, header):
     assert _toasts(page) == []
 
 
+@FAILURES
 @pytest.mark.parametrize("attrs, act", [
     pytest.param('hx-get="{}" hx-trigger="load"', None, id="load"),
-    pytest.param('hx-post="{}" hx-trigger="load delay:50ms"', None, id="post-on-load"),
     pytest.param('hx-get="{}" hx-trigger="every 200ms"', None, id="poll"),
     pytest.param('hx-get="{}" hx-trigger="revealed"', None, id="revealed"),
     pytest.param('hx-get="{}" hx-trigger="something-happened from:body"',
                  "htmx.trigger(document.body, 'something-happened')", id="event"),
 ])
-def test_a_request_nobody_pressed_stays_quiet(go, attrs, act):
+def test_a_request_nobody_pressed_stays_quiet(go, attrs, act, failure, said):
     page = go("/account")
-    _answer(page, status=500, content_type=_HTML, body="No")
-    with page.expect_response("**/api/refused-press*"):
+    _fail(page, "**/api/refused-press*", failure)
+    with _failed(page, "/api/refused-press", failure):
         page.evaluate(_PLANT, [f"<div {attrs.format('/api/refused-press')}>x</div>"])
         if act:
             page.evaluate(act)
     assert _toasts(page) == []
 
 
-@pytest.mark.parametrize("markup, act", [
-    ('<input id="press" name="q" hx-get="/api/refused-press" hx-trigger="keyup changed delay:50ms">',
-     lambda box: box.press_sequentially("ab")),
-    ('<select id="press" name="q" hx-get="/api/refused-press" hx-trigger="change"><option>a<option>b</select>',
-     lambda box: box.select_option("b")),
-])
-def test_a_search_while_typing_and_a_filter_stay_quiet(go, markup, act):
+def test_a_post_that_nobody_pressed_stays_quiet_when_it_is_refused(go):
     page = go("/account")
     _answer(page, status=500, content_type=_HTML, body="No")
-    page.evaluate(_PLANT, [markup])
     with page.expect_response("**/api/refused-press*"):
-        act(page.locator("#press"))
+        page.evaluate(_PLANT, ['<div hx-post="/api/refused-press" hx-trigger="load delay:50ms">x</div>'])
+    assert _toasts(page) == []
+
+
+@FAILURES
+def test_a_count_that_listens_to_its_form_stays_quiet(go, failure, said):
+    """The number of labels: the control that changed is not the one that asks."""
+    page = go("/account")
+    _fail(page, "**/api/refused-press*", failure)
+    page.evaluate(_PLANT, ['<form><select id="press" name="q"><option>a<option>b</select>'
+                           '<p hx-get="/api/refused-press" hx-trigger="change from:closest form">1</p></form>'])
+    with _failed(page, "/api/refused-press", failure):
+        page.locator("#press").select_option("b")
+    assert _toasts(page) == []
+
+
+@FAILURES
+def test_a_search_while_typing_stays_quiet(go, failure, said):
+    page = go("/browse")
+    page.wait_for_load_state("networkidle")
+    _fail(page, "**/api/search*", failure)
+    box = page.locator("[data-testid='search-input']:visible")
+    with _failed(page, "/api/search", failure):
+        box.press_sequentially("ab")
+    # Leaving the field sends `change` too.
+    page.keyboard.press("Tab")
+    expect(box).not_to_be_focused()
     assert _toasts(page) == []
 
 
@@ -277,3 +316,109 @@ def test_the_bell_says_it_in_its_own_panel_only(go):
     with page.expect_response("**/api/notices/open"):
         page.get_by_test_id("notice-bell-button").click()
     assert _toasts(page) == []
+
+
+# --- a press that only asks for something -----------------------------------------
+
+
+STATUS = "select[name=reading_status]"
+
+
+@FAILURES
+def test_a_browse_filter_that_fails_says_so_and_keeps_its_value(live_server, go, failure, said):
+    insert_item(live_server["data_dir"], title="Filter Failure Book", reading_status="read")
+    page = go("/browse")
+    page.wait_for_load_state("networkidle")
+    _fail(page, "**/api/search*", failure)
+    with _failed(page, "/api/search", failure):
+        page.locator(STATUS).first.select_option("read")
+    assert _toasts(page) == [[said, "bg-shelf-error"]]
+    expect(page.locator(STATUS).first).to_have_value("read")
+
+
+@FAILURES
+def test_the_cover_picker_that_fails_says_so(live_server, go, failure, said):
+    item = insert_item(live_server["data_dir"], title="Picker Failure Book")
+    page = go(f"/item/{item}")
+    _fail(page, "**/cover-search*", failure)
+    with _failed(page, "/cover-search", failure):
+        page.locator('button[hx-get$="/cover-search"]').first.click()
+    assert _toasts(page) == [[said, "bg-shelf-error"]]
+
+
+def test_a_filter_changed_again_before_its_answer_stays_quiet(live_server, go):
+    """The newer request takes the place of the older one, which is no failure."""
+    insert_item(live_server["data_dir"], title="Quick Filter Book", reading_status="read")
+    page = go("/browse")
+    page.wait_for_load_state("networkidle")
+    held = []
+
+    def hold_the_first(route):
+        if held:
+            route.continue_()
+        else:
+            held.append(route)
+
+    page.route("**/api/search*", hold_the_first)
+    status = page.locator(STATUS).first
+    with page.expect_event("requestfailed", predicate=lambda r: "/api/search" in r.url) as replaced:
+        with page.expect_request(lambda r: "/api/search" in r.url):
+            status.select_option("read")
+        with page.expect_response(lambda r: "/api/search" in r.url and r.ok):
+            status.select_option("reading")
+    assert len(held) == 1 and replaced.value.url == held[0].request.url
+    assert _toasts(page) == []
+
+
+# --- the same message again -------------------------------------------------------
+
+
+def test_equal_failures_renew_one_message_and_another_text_gets_its_own(go):
+    """`page.clock` moves the toast's 3 s, so the edges are exact. While it stands
+    still no frame comes, so the recorder is read directly (G236)."""
+    page = go("/account")
+    page.clock.install()
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 5)
+
+    def fire(after_ms, body):
+        """Move the clock, refuse a press, and return every toast so far and those up."""
+        if after_ms:
+            page.clock.run_for(after_ms)
+        return page.evaluate("""async (body) => {
+            const xhr = Object.assign(new EventTarget(), {
+                status: body ? 400 : 500, responseText: body, getResponseHeader: () => null});
+            document.body.dispatchEvent(new CustomEvent('htmx:beforeSend', {detail: {xhr, requestConfig: {
+                verb: 'post', triggeringEvent: new Event('click')}}}));
+            xhr.dispatchEvent(new Event('load'));
+            await Promise.resolve();
+            return [window.__toasts.map(t => t[0]),
+                    [...document.querySelectorAll('#toast-container > *')].map(e => e.textContent)];
+        }""", body)
+
+    one = [GENERAL]
+    for after in (0, 900, 900, 900):  # four presses within 3 s
+        assert fire(after, "") == [one, one]
+    # 2.9 s after the last, which is 5.6 s after the first, it is still the same one.
+    assert fire(2900, "") == [one, one]
+    # Another text stands beside it, and is renewed in its turn.
+    assert fire(100, "Said by Shelf") == [[GENERAL, "Said by Shelf"]] * 2
+    assert fire(100, "Said by Shelf") == [[GENERAL, "Said by Shelf"]] * 2
+    # Back to the first words: that message is still up, so it is renewed (A, B, A).
+    assert fire(100, "") == [[GENERAL, "Said by Shelf"]] * 2
+    # The other one was not, so it goes first.
+    assert fire(2950, "") == [[GENERAL, "Said by Shelf"], [GENERAL]]
+    # Once it has gone, the same failure is a new message.
+    toasts, up = fire(4000, "Said by Shelf")
+    assert toasts == [GENERAL, "Said by Shelf", "Said by Shelf"] and up == ["Said by Shelf"]
+
+
+def test_four_presses_on_a_button_that_fails_leave_one_message(go):
+    page = go("/account")
+    _answer(page, status=500, body="")
+    page.evaluate(_PLANT, ['<button type="button" id="press" hx-post="/api/refused-press" hx-swap="none">Press</button>'])
+    for _ in range(4):
+        with page.expect_response("**/api/refused-press*"):
+            page.locator("#press").click()
+    assert _toasts(page) == [[GENERAL, "bg-shelf-error"]]

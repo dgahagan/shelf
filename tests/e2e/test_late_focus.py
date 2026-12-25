@@ -23,7 +23,22 @@ from tests.e2e.test_copy_departures import own_rows as own_rows
 from tests.e2e.test_scan import _render_status_card
 from tests.e2e.test_scan_failures import PAGES, _on_scan, _toasts
 from tests.e2e.test_scan_failures import scan_at as scan_at, shelf_id as shelf_id, where as where
-from tests.e2e.test_scan_queue import A, B, C, FILL, PICKER, SCAN, Held, _fail, _scan, _shown
+from tests.e2e.test_scan_queue import (
+    A,
+    B,
+    C,
+    FILL,
+    PICKER,
+    SCAN,
+    Held,
+    _card,
+    _fail,
+    _scan,
+    _session,
+    _shown,
+    _title_results,
+    _with_card,
+)
 from tests.e2e.test_scan_queue import other_shelf as other_shelf
 
 pytestmark = pytest.mark.e2e
@@ -307,6 +322,19 @@ def test_after_a_failed_answer_the_five_digits_have_the_focus_again(scan_at, whe
     expect(five).to_have_value("54321")
 
 
+def test_five_digits_answered_by_a_server_error_get_one_message(scan_at, where):
+    """The card stays as it is, so without the message nothing says that the press failed."""
+    pg, held = _waiting_for(scan_at, where, "digits")
+    pg.evaluate("window.__toasts = []")
+    _answer_card(pg, held, "digits")
+    _fail(pg, held, "500")
+    assert _toasts(pg) == [[
+        "That did not work. Reload the page to see what is saved, then try again.", "bg-shelf-error"]]
+    five = pg.locator(FIVE)
+    expect(five).to_be_focused()
+    assert five.evaluate("el => [el.selectionStart, el.selectionEnd]") == [0, 5]
+
+
 def _manual_for(where, code):
     """A "not found" card, with the form to add the item by hand."""
     return {"content_type": "text/html", "body": _render_status_card("not_found", isbn=code)}
@@ -431,6 +459,247 @@ def test_a_card_that_answers_a_pick_takes_the_focus_only_from_an_empty_field(sca
     expect(pg.locator(FIVE)).to_be_visible()
     _settled(pg)
     expect(pg.locator(where["field"] if typed else FIVE)).to_be_focused()
+
+
+# --- An item added from elsewhere on the page gives the barcode field the focus ---
+
+
+def _held_title_add(pg, how="click"):
+    """Add a title search result, and hold the request."""
+    adds = _hold(pg, "**/api/games/add")
+    add = _title_results(pg)
+    add.scroll_into_view_if_needed()
+    before = pg.evaluate("window.scrollY")
+    if how == "click":
+        add.click()
+    else:
+        add.focus()
+        pg.keyboard.press("Enter")
+    _wait_held(pg, adds)
+    assert abs(pg.evaluate("window.scrollY") - before) <= 1
+    return adds[0]
+
+
+@pytest.mark.parametrize("how", ["click", "enter"])
+@pytest.mark.parametrize("width, height", [(390, 844), (1280, 800)], ids=["phone", "desktop"])
+def test_the_next_scan_can_follow_a_title_add_at_once(scan_at, how, width, height):
+    pg = scan_at(SCAN)
+    pg.set_viewport_size({"width": width, "height": height})
+    held = Held(pg, SCAN)
+    field = pg.locator(SCAN["field"])
+    add = _held_title_add(pg, how)
+    expect(field).to_be_focused()
+    add.fulfill(**_html(_card(A)))
+    _shown(pg, SCAN, A)
+    _settled(pg)
+    expect(field).to_be_focused()
+    _next_request_is_the_scan(pg, held, SCAN, B)
+    assert held.sent() == [B]
+
+
+@pytest.mark.parametrize("how", ["button", "enter"])
+def test_the_next_scan_can_follow_an_item_added_by_hand(scan_at, live_server, how):
+    """With the server's own answer. The code must not land behind the title, where
+    its Enter would file a second item."""
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    name = f"Late focus by hand {how}"
+    pg.locator("[data-manual-toggle]").click()
+    panel = pg.locator("[data-manual-host=panel]")
+    title = panel.locator("input[name=title]")
+    title.fill(name)
+    with pg.expect_response(lambda r: r.url.endswith("/api/items/manual") and r.ok):
+        if how == "button":
+            panel.get_by_role("button", name="Add to Collection").click()
+        else:
+            title.press("Enter")
+    expect(pg.locator(f"{SCAN['list']} .scan-result", has_text=name)).to_be_visible()
+    _settled(pg)
+    expect(pg.locator(SCAN["field"])).to_be_focused()
+    _next_request_is_the_scan(pg, held, SCAN, B)
+    expect(title).to_have_value(name)
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        filed = conn.execute("SELECT title FROM items WHERE title LIKE ?", (name + "%",)).fetchall()
+    finally:
+        conn.close()
+    assert filed == [(name,)]
+
+
+def _session_with_a_scan_to_decide(scan_at, live_server, shelf_id):
+    """A session's page, and its Look up again button."""
+    session = _session(live_server, shelf_id, "Late focus")
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        conn.execute(
+            "INSERT INTO fill_entries (household_id, session_id, request_key, barcode, location_id, result) "
+            "SELECT household_id, id, 'late-focus-' || id, ?, location_id, 'deferred' FROM fill_sessions WHERE id = ?",
+            (A, session))
+        conn.commit()
+    finally:
+        conn.close()
+    pg = scan_at(FILL)
+    held = Held(pg, FILL)
+    pg.goto(f"{live_server['url']}/shelf-fill?session={session}")
+    pg.wait_for_load_state("networkidle")
+    return pg, held, pg.get_by_role("button", name="Look up again")
+
+
+def test_the_next_scan_can_follow_look_up_again_at_once(scan_at, live_server, shelf_id):
+    """The button is far below the barcode field, and the page stays where it is."""
+    pg, held, button = _session_with_a_scan_to_decide(scan_at, live_server, shelf_id)
+    field = pg.locator(FILL["field"])
+    pg.evaluate("document.body.style.paddingBottom = '3000px'")
+    button.evaluate("el => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 80)")
+    before = pg.evaluate("window.scrollY")
+    assert field.evaluate("el => el.getBoundingClientRect().bottom") < 0
+    button.click()
+    held.wait(1)
+    expect(field).to_be_focused()
+    assert abs(pg.evaluate("window.scrollY") - before) <= 1
+    held.answer()
+    _shown(pg, FILL, A)
+    _settled(pg)
+    expect(field).to_be_focused()
+    assert abs(pg.evaluate("window.scrollY") - before) <= 1
+    _next_request_is_the_scan(pg, held, FILL, B)
+    assert held.sent() == [A, B]
+
+
+@pytest.mark.parametrize("typed", ["", B[:8]], ids=["nothing typed", "digits typed"])
+def test_a_card_that_answers_look_up_again_does_not_cut_a_code_in_two(
+        scan_at, live_server, shelf_id, typed):
+    """The digits were in the field before the press. If the card took the focus, the
+    last five would go out as the older book's (codex-R1)."""
+    pg, held, button = _session_with_a_scan_to_decide(scan_at, live_server, shelf_id)
+    pg.locator(FILL["field"]).fill(typed)
+    button.click()
+    held.wait(1)
+    held.answer(**_five_for(FILL, A))
+    expect(pg.locator(FIVE)).to_be_visible()
+    _settled(pg)
+    if not typed:
+        expect(pg.locator(FIVE)).to_be_focused()
+        return
+    pg.keyboard.type(B[len(typed):])
+    pg.keyboard.press("Enter")
+    held.wait(2)
+    assert held.sent() == [A, B]
+    assert held.values("legacy_supplement") == [None, None]
+
+
+@pytest.mark.parametrize("status", [500, 401])
+def test_a_failed_title_add_does_not_give_the_focus_to_a_card(scan_at, status):
+    """The five digits that wait belong to another book. The 401 is a plain one:
+    with `HX-Redirect` the page would go to sign-in."""
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    _with_card(pg, held, SCAN, "legacy_incomplete", A)
+    add = _held_title_add(pg)
+    pg.evaluate("window.__toasts = []")
+    add.fulfill(status=status, body="")
+    assert len(_toasts(pg)) == 1  # and 300 ms for a focus that must not come
+    expect(pg.locator(FIVE)).to_be_visible()
+    expect(pg.locator(SCAN["field"])).to_be_focused()
+    _next_request_is_the_scan(pg, held, SCAN, B)
+
+
+@pytest.mark.parametrize("by", ["title add", "by hand"])
+def test_a_late_failure_takes_nothing_after_an_item_was_added(scan_at, by):
+    """The five digits fail after the person has gone on to add another item. A label
+    of under eight characters would stay in the card's field (codex-B1)."""
+    pg, held = _waiting_for(scan_at, SCAN, "digits")
+    _answer_card(pg, held, "digits")
+    if by == "title add":
+        add = _held_title_add(pg)
+    else:
+        adds = _hold(pg, "**/api/items/manual")
+        pg.locator("[data-manual-toggle]").click()
+        title = pg.locator("[data-manual-host=panel] input[name=title]")
+        title.fill("Late focus after digits")
+        title.press("Enter")
+        _wait_held(pg, adds)
+        add = adds[0]
+    _fail(pg, held, "500")
+    pg.wait_for_timeout(300)  # time for a focus that must not come
+    expect(pg.locator(SCAN["field"])).to_be_focused()
+    _next_request_is_the_scan(pg, held, SCAN, "COPY-42")
+    add.fulfill(**_html(_card(B)))
+    _shown(pg, SCAN, B)
+
+
+def _camera(pg, where, active):
+    """Open or close the page's camera, without a device behind it."""
+    pg.evaluate("([name, on]) => { Alpine.$data(document.querySelector(`[x-data=\"${name}\"]`)).cameraActive = on; }",
+                [where["data"], active])
+    expect(pg.get_by_text("Stop Camera", exact=True)).to_be_visible(visible=active)
+
+
+@pytest.mark.parametrize("then", ["open", "closed", "typed scan"])
+def test_an_open_camera_counts_before_its_first_scan(scan_at, live_server, shelf_id, where, then):
+    """The keyboard would cover the camera's picture. Closing it unused, or a typed
+    scan beside it, ends that: a scanner's next code must not get lost."""
+    if where["path"] == FILL["path"]:
+        pg, held, button = _session_with_a_scan_to_decide(scan_at, live_server, shelf_id)
+    else:
+        pg = scan_at(where)
+        held = Held(pg, where)
+        adds = _hold(pg, "**/api/games/add")
+        button = _title_results(pg)
+    _camera(pg, where, True)
+    if then == "closed":
+        _camera(pg, where, False)
+    elif then == "typed scan":
+        _scan(pg, where, B)
+        held.wait(1)
+        held.answer()
+        _shown(pg, where, B)
+        _settled(pg)
+    before = len(held.routes)
+    button.click()
+    if where["path"] == FILL["path"]:
+        held.wait(before + 1)
+    else:
+        _wait_held(pg, adds)
+    field = pg.locator(where["field"])
+    if then == "open":
+        expect(field).not_to_be_focused()
+    else:
+        expect(field).to_be_focused()
+
+
+def test_after_a_camera_scan_a_title_add_does_not_open_the_keyboard(scan_at):
+    pg = scan_at(SCAN)
+    Held(pg, SCAN)
+    pg.unroute("**" + SCAN["api"])
+    pg.route("**" + SCAN["api"], lambda route: route.fulfill(**_html(_card(A))))
+    _on_scan(pg, SCAN)
+    overlay = pg.locator('[x-show="scanPaused"]')
+    overlay.get_by_role("button", name="Scan Next").click()
+    expect(overlay).to_be_hidden()
+    add = _held_title_add(pg)
+    expect(pg.locator(SCAN["field"])).not_to_be_focused()
+    add.fulfill(**_html(_card(B)))
+    _shown(pg, SCAN, B)
+    _settled(pg)
+    expect(pg.locator(SCAN["field"])).not_to_be_focused()
+
+
+def test_a_waiting_scan_that_goes_out_takes_no_focus(scan_at, where):
+    pg = scan_at(where)
+    held = Held(pg, where)
+    _scan(pg, where, A)
+    _scan(pg, where, B)
+    held.wait(1)
+    tags = pg.locator("#default-tags")
+    tags.focus()
+    held.answer()
+    _shown(pg, where, A)
+    held.wait(2)
+    expect(tags).to_be_focused()
+    held.answer()
+    _shown(pg, where, B)
+    expect(tags).to_be_focused()
 
 
 # --- A whole code in the five-digit field is the next scan ---

@@ -1,7 +1,8 @@
 """E2E coverage for the notice a write raises when the server never answers.
 
 A request whose XHR fires `error` or `timeout` raises one error toast when its
-verb is not GET, and none for a GET. The listeners sit on the XHR, added at
+verb is not GET, or when a person pressed for a GET (a filter, the cover picker:
+tests/e2e/test_refused_presses.py), and none for any other GET. The listeners sit on the XHR, added at
 `htmx:beforeSend`, so a sender another swap removed still reports. Toasts are counted by a
 `MutationObserver` installed before the first navigation and filtered on the
 exact sentence (G82): a toast removes itself after 3 s, so the DOM cannot say
@@ -216,6 +217,19 @@ def test_a_burst_raises_one_toast_per_window(server_factory, browser):
         assert fire(4000, "error", verb("GET")) == 2
         assert fire(4000, "error", {}) == 2
         assert fire(4000, "timeout", None) == 2
+
+        # A GET that a person pressed for speaks, whichever way it was lost.
+        def pressed_get(how):
+            return page.evaluate("""async (how) => {
+                const xhr = new EventTarget(), elt = document.body;
+                document.body.dispatchEvent(new CustomEvent('htmx:beforeSend', {detail: {xhr, requestConfig: {
+                    verb: 'get', elt, triggeringEvent: {type: 'change', target: elt}}}}));
+                xhr.dispatchEvent(new Event(how));
+                await Promise.resolve();
+                return window.__lostReplyAppends;
+            }""", how)
+        assert pressed_get("timeout") == 3
+        assert pressed_get("error") == 3
         assert_page_clean(page)
     finally:
         ctx.close()

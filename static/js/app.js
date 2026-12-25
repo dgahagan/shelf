@@ -122,6 +122,15 @@ function isScanRequest(detail) {
     return !!(target && target.classList && target.classList.contains('scan-result'));
 }
 
+// Look up again, in Shelf Fill's session panel, scans too. It is not in
+// isScanRequest because scan-sound.js shares that, and this button is silent.
+function isLookUpAgain(detail) {
+    var cfg = detail && detail.requestConfig;
+    return !!cfg && String(cfg.verb).toLowerCase() === 'post' &&
+        cfg.path === shelfUrl('/api/shelf-fill/scan') &&
+        !!detail.target && detail.target.id === 'shelf-fill-results';
+}
+
 // A notice is a line, not a page: a title can run to 1,500 characters and
 // would push the detail (the borrower, the shelf) off the screen. Cap it at
 // 80. Array.from counts whole characters, so an emoji is never cut in half.
@@ -415,7 +424,8 @@ document.body.addEventListener('showToast', function(e) {
 // - A scan is sent by scan-queue.js, which emptied the barcode field when the scan
 //   was made. A scan that had to wait goes out later, with the next code perhaps
 //   half typed already, so any text in that field counts. The same holds when the
-//   answer to a scan card is sent, which puts the focus in that field.
+//   answer to a scan card is sent, and for Look up again: both put the focus in
+//   that field, and both can bring a card that asks for five digits.
 // - Decided at the swap, not when htmx settles 20 ms later. By then htmx may have
 //   given the focus back to a new element with the old id, and the two cases look
 //   alike. Somebody who types in those 20 ms has moved on too: a barcode scanner
@@ -434,7 +444,8 @@ document.body.addEventListener('showToast', function(e) {
         var form = evt.detail.elt;
         var barcode = document.querySelector('form[data-scan-queue] input[name="isbn"]');
         if ((form && form.matches && form.matches('form[data-scan-queue]')) ||
-                (barcode && document.activeElement === barcode && isScanRequest(evt.detail))) {
+                (barcode && document.activeElement === barcode &&
+                    (isScanRequest(evt.detail) || isLookUpAgain(evt.detail)))) {
             sent.set(xhr, { el: barcode, text: '' });
         } else {
             sent.set(xhr, { el: document.activeElement, text: textOf(document.activeElement) });
@@ -540,21 +551,42 @@ document.body.addEventListener('showToast', function(e) {
     };
 })();
 
+// Whether a person's own act sent this htmx request, judged by the event that
+// started it: a click, a submit, or a changed control. On a GET a change counts only
+// when the changed control sent the request itself, as every Browse filter does. The
+// label count listens to its whole form, so it stays quiet, and so do a poll, a part
+// that loads with the page, a search while typing and the bell. The two blocks below
+// share it, so that a refused answer and a lost one speak for the same presses.
+function sentByAPress(cfg) {
+    var by = cfg && cfg.triggeringEvent;
+    if (!by) return false;
+    return by.type === 'click' || by.type === 'submit' || (by.type === 'change' &&
+        (String(cfg.verb).toLowerCase() !== 'get' || by.target === cfg.elt));
+}
+
 // A press that Shelf refused or could not finish changes nothing on the page: htmx
 // swaps no 4xx or 5xx (G145). So the press gets one toast here, unless somebody has
 // answered already:
 // - An answer with HX-Trigger, HX-Redirect or HX-Refresh words itself or leads
 //   away. A route whose sentence matters still sends its own header.
 // - The barcode forms (clear-scan-input, below) say "Scan failed" themselves.
-// Only what a person pressed counts, so the event that started the request decides:
-// a click, a submit, or a changed control that saves something. A poll, a part that
-// loads with the page, a search while typing and the bell stay quiet.
+// Only what a person pressed counts (sentByAPress). While the same words are still up,
+// a repeat renews that toast and adds none, also when other words came in between
+// (A, B, A shows two); other words get a toast of their own.
 // The words are the server's own if it sent a short sentence with a 4xx. The rest is
 // for programs (every 403, a list, a page, the framework's bare "Not Found") and
 // gets the general sentence. showToast sets it as text, never as HTML.
 // It listens on the request's XHR, for the reason given at lostReply below.
 (function() {
     var LONGEST = 200;
+    var shown = [];  // {text, toast}: the messages that are still up
+    function say(text) {
+        shown = shown.filter(function(s) { return s.toast.isUp(); });
+        for (var i = 0; i < shown.length; i++) {
+            if (shown[i].text === text && shown[i].toast.renew()) return;
+        }
+        shown.push({text: text, toast: showToast(text, 'error')});
+    }
     function sentence(xhr) {
         if (xhr.status >= 500 || xhr.status === 403) return '';
         var text = xhr.responseText;
@@ -567,39 +599,36 @@ document.body.addEventListener('showToast', function(e) {
         text = text.trim();
         return text.length > LONGEST || text.indexOf('<') !== -1 || text === 'Not Found' ? '' : text;
     }
-    function pressed(cfg) {
-        var by = cfg.triggeringEvent && cfg.triggeringEvent.type;
-        return by === 'click' || by === 'submit' ||
-            (by === 'change' && String(cfg.verb).toLowerCase() !== 'get');
-    }
     document.body.addEventListener('htmx:beforeSend', function(evt) {
         var d = evt.detail;
-        if (!d || !d.xhr || !d.requestConfig || !pressed(d.requestConfig)) return;
+        if (!d || !d.xhr || !sentByAPress(d.requestConfig)) return;
         var elt = d.elt, xhr = d.xhr;
         if (elt && elt.getAttribute && elt.getAttribute('data-after-request') === 'clear-scan-input') return;
         xhr.addEventListener('load', function() {
             if (xhr.status < 400) return;
             if (['HX-Trigger', 'HX-Redirect', 'HX-Refresh'].some(function(h) { return xhr.getResponseHeader(h); })) return;
-            showToast(sentence(xhr) || t('That did not work. Reload the page to see what is saved, then try again.'), 'error');
+            say(sentence(xhr) || t('That did not work. Reload the page to see what is saved, then try again.'));
         }, {once: true});
     });
 })();
 
 // A request that got no reply at all (the XHR's `error`: the network dropped
 // it; `timeout`: htmx.config.timeout ran out) leaves the page as it was, so the
-// user cannot tell whether the server acted. The verb is the filter: every
-// background request in Shelf is a GET, and a GET changes nothing, so a lost
-// GET (a search, a poll) stays quiet. Not every non-GET is a change (Scan's
-// Lookup POSTs and only reads), which is why the sentence says "if you made a
-// change". One message, so one toast: while it is up, another lost reply renews
-// it (lifts it over a dialog opened since, and starts its 3 s again) and adds
-// none. Once it has gone, the next one raises a new toast. The window is the
-// toast's own life, so the two cannot drift apart.
+// user cannot tell whether the server acted. Every background request in Shelf
+// is a GET, and a GET changes nothing, so a lost GET speaks only when a person
+// pressed for it (sentByAPress): the cover picker or a filter would look dead
+// otherwise, while a search and a poll stay quiet. Not every request is a
+// change, which is why the sentence says "if you made a change". One message, so
+// one toast: while it is up, another lost reply renews it (lifts it over a dialog
+// opened since, and starts its 3 s again) and adds none. Once it has gone, the
+// next one raises a new toast. The window is the toast's own life, so the two
+// cannot drift apart.
 // htmx dispatches htmx:sendError and htmx:timeout
 // only on the element that sent the request, so a sender another swap has
 // removed (Add copy, replaced by Edit) would swallow them. The listeners go on
 // the request's own XHR at htmx:beforeSend instead, which no swap can detach.
-// A deliberate abort fires neither event.
+// A deliberate abort fires neither event, so a filter replaced by the next one
+// says nothing.
 (function() {
     var toast = null;
     function lostReply() {
@@ -610,7 +639,7 @@ document.body.addEventListener('showToast', function(e) {
         var d = evt.detail;
         var cfg = d && d.requestConfig;
         var xhr = d && d.xhr;
-        if (!cfg || !xhr || String(cfg.verb).toLowerCase() === 'get') return;
+        if (!cfg || !xhr || (String(cfg.verb).toLowerCase() === 'get' && !sentByAPress(cfg))) return;
         xhr.addEventListener('error', lostReply, {once: true});
         xhr.addEventListener('timeout', lostReply, {once: true});
     });
@@ -624,6 +653,10 @@ document.body.addEventListener('showToast', function(e) {
 //   the header is left to clear-scan-input, which words it: one toast, not two.
 //   While unsent scans exist only in memory, it is refused for every request on
 //   the page, not only for a scan.
+// - A new card's cover check never follows that header either. It is the only
+//   request on these pages that a timer sends, so the page would leave in the middle
+//   of the next code. It is stopped without a message: ten new cards would raise
+//   ten, and the next scan gets a 401 of its own.
 // - A page drawn for another person or library gets a 409 with HX-Refresh. Scan and
 //   Shelf Fill never follow it, whatever sent the request: after a reload the page
 //   belongs to somebody else, and the code just scanned is out of sight with
@@ -636,14 +669,6 @@ document.body.addEventListener('showToast', function(e) {
 //   marks the request successful (G237).
 (function() {
     var scans = new WeakSet();
-    // Look up again, in Shelf Fill's session panel, scans too. It is not in
-    // isScanRequest because scan-sound.js shares that, and this button is silent.
-    function isLookUpAgain(d) {
-        var cfg = d.requestConfig;
-        return !!cfg && String(cfg.verb).toLowerCase() === 'post' &&
-            cfg.path === shelfUrl('/api/shelf-fill/scan') &&
-            !!d.target && d.target.id === 'shelf-fill-results';
-    }
     document.body.addEventListener('htmx:beforeSend', function(evt) {
         var d = evt.detail;
         if (!d || !d.xhr) return;
@@ -651,21 +676,24 @@ document.body.addEventListener('showToast', function(e) {
         if (isScanRequest(d) || isLookUpAgain(d)) scans.add(xhr);
         if (!sender || !document.querySelector('form[data-scan-queue]')) return;
         function onAnswer(answer) {
-            if (answer.detail.xhr === xhr) refuse(answer, xhr);
+            if (answer.detail.xhr === xhr) refuse(answer, xhr, sender);
         }
         sender.addEventListener('htmx:beforeOnLoad', onAnswer);
         xhr.addEventListener('loadend', function() {
             sender.removeEventListener('htmx:beforeOnLoad', onAnswer);
         }, {once: true});
     });
-    function refuse(evt, xhr) {
+    function refuse(evt, xhr, sender) {
         if (xhr.status === 409 && xhr.getResponseHeader('HX-Refresh')) {
             evt.preventDefault();
             showToast(announceDrawnForAnother(xhr), 'error');
             return;
         }
-        if (!(scans.has(xhr) || scansOnlyInMemory())) return;
         if (xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
+        if (!(scans.has(xhr) || scansOnlyInMemory())) {
+            if (sender.hasAttribute('data-cover-pending')) evt.preventDefault();
+            return;
+        }
         evt.preventDefault();
         announceSignedOut(xhr);
         showToast(t('You are signed out. Sign in and try again.'), 'error');

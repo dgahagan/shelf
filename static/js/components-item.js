@@ -16,6 +16,21 @@
 // root later capture it in init() via a closure variable from the Alpine.data
 // factory, which runs once per component instance.
 
+// The fields of a JSON answer. `null` or a number has none, and reading one off `null`
+// would throw the error that stands for a lost connection below (G296).
+function answerFields(response) {
+    return response.json().then(d => (d && typeof d === 'object') ? d : {});
+}
+
+// Why a `fetch` brought no result, as a sentence. Without an error Shelf answered and
+// gave no reason; a SyntaxError is an answer that is no JSON (a 500, a 429). Any other
+// error is `fetch`'s own: no answer came.
+function failureSentence(err) {
+    return !err || err instanceof SyntaxError
+        ? t('That did not work. Reload the page to see what is saved, then try again.')
+        : t('No reply from Shelf. If you made a change, reload to check whether it was saved.');
+}
+
 document.addEventListener('alpine:init', function () {
 
     // series.html — per-series card: Hardcover completeness check + add-to-wishlist
@@ -124,16 +139,16 @@ document.addEventListener('alpine:init', function () {
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': window.csrfToken() },
                     body: body.toString()
                 })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => {
                         self.watching = false;
-                        if (!d.ok) { showToast(d.message || t('Failed'), 'error'); return; }
+                        if (!d.ok) { showToast(d.message || failureSentence(), 'error'); return; }
                         self.watched = d.watched;
                         showToast(d.watched ? t('Watching for new volumes') : t('Stopped watching'));
                         // Reload so the not-found line and the filter read fresh state.
                         setTimeout(() => location.reload(), 600);
                     })
-                    .catch(() => { self.watching = false; showToast(t('Failed'), 'error'); });
+                    .catch(err => { self.watching = false; showToast(failureSentence(err), 'error'); });
             },
             toggleComplete() {
                 this.markingComplete = true;
@@ -146,17 +161,17 @@ document.addEventListener('alpine:init', function () {
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': window.csrfToken() },
                     body: body.toString()
                 })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => {
                         self.markingComplete = false;
                         self.menuOpen = false;
-                        if (!d.ok) { showToast(d.message || t('Failed'), 'error'); return; }
+                        if (!d.ok) { showToast(d.message || failureSentence(), 'error'); return; }
                         showToast(d.complete ? t('Marked complete') : t('Completeness cleared'));
                         // Reload for the same reason rename/disband do: the
                         // badge and the filter both read server-rendered state.
                         setTimeout(() => location.reload(), 600);
                     })
-                    .catch(() => { self.markingComplete = false; showToast(t('Failed'), 'error'); });
+                    .catch(err => { self.markingComplete = false; showToast(failureSentence(err), 'error'); });
             },
             startRename() {
                 this.menuOpen = false;
@@ -357,7 +372,7 @@ document.addEventListener('alpine:init', function () {
                     headers: window.withReadingAs({ 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() }),
                     body: JSON.stringify({ title: b.title, authors: b.authors, cover_url: b.cover_url, hardcover_book_id: b.hardcover_book_id, series_name: b.series_name, series_position: b.series_position })
                 })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => {
                         if (!d.ok && d.item_id) {
                             // Held already, perhaps under another series name.
@@ -365,17 +380,27 @@ document.addEventListener('alpine:init', function () {
                             self.held[b.hardcover_book_id] = shelfUrl('/item/' + d.item_id);
                             showToast(d.message, 'info');
                         } else if (d.ok) {
-                            self.added[b.hardcover_book_id] = true;
                             // The page shows every row's status and the summary
                             // counts, so move this row from missing to wishlist
-                            // there (diff triage codex-m1). A list card shows
-                            // missing rows only and keeps the row, marked
-                            // Wishlisted, until reload. `b` and `self` were
-                            // captured before the await (G2).
-                            if (self.onPage && b.status === 'missing' && self.result) {
-                                b.status = 'wishlist';
+                            // there (diff triage codex-m1), or to owned when the
+                            // book came back from Trash as one you own. A list
+                            // card shows missing rows only and keeps the row until
+                            // reload, marked Wishlisted, or with the link to the
+                            // book you own. `b` and `self` were captured before
+                            // the await (G2). A refresh may have brought a new list
+                            // meanwhile, so the row is looked up in the list of now,
+                            // and one that is not missing there is counted already.
+                            if (d.owned) {
+                                self.held[b.hardcover_book_id] = shelfUrl('/item/' + d.item_id);
+                            } else {
+                                self.added[b.hardcover_book_id] = true;
+                            }
+                            var row = self.onPage && self.result &&
+                                self.result.books.find(x => x.hardcover_book_id === b.hardcover_book_id);
+                            if (row && row.status === 'missing') {
+                                row.status = d.owned ? 'owned' : 'wishlist';
                                 self.result.missing = Math.max(0, self.result.missing - 1);
-                                self.result.wishlisted = (self.result.wishlisted || 0) + 1;
+                                if (!d.owned) self.result.wishlisted = (self.result.wishlisted || 0) + 1;
                                 self.hcMissing = self.result.missing;
                             }
                             // Only a new row answers restored: false. Any other
@@ -390,10 +415,10 @@ document.addEventListener('alpine:init', function () {
                             }
                             showToast(d.restored ? t('Restored from Trash') : t('Added to wishlist'));
                         } else {
-                            showToast(d.message || t('Failed'), 'error');
+                            showToast(d.message || failureSentence(), 'error');
                         }
                     })
-                    .catch(() => showToast(t('Failed'), 'error'));
+                    .catch(err => showToast(failureSentence(err), 'error'));
             }
         };
     });
@@ -419,7 +444,7 @@ document.addEventListener('alpine:init', function () {
                     headers: window.withReadingAs({ 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() }),
                     body: JSON.stringify({ title: d.title, authors: d.authors || null, cover_url: d.coverUrl || null, hardcover_book_id: Number(d.hardcoverBookId), series_name: d.seriesName, series_position: pos })
                 })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(res => {
                         // Before the reload too: it can be stopped (G287).
                         self.busy = false;
@@ -431,10 +456,10 @@ document.addEventListener('alpine:init', function () {
                                 : { message: res.message, type: 'info' };
                             document.body.dispatchEvent(new CustomEvent('shelfReloadWithToast', { detail: detail }));
                         } else {
-                            showToast(res.message || t('Failed'), 'error');
+                            showToast(res.message || failureSentence(), 'error');
                         }
                     })
-                    .catch(() => { self.busy = false; showToast(t('Failed'), 'error'); });
+                    .catch(err => { self.busy = false; showToast(failureSentence(err), 'error'); });
             }
         };
     });
@@ -477,17 +502,17 @@ document.addEventListener('alpine:init', function () {
     // item_detail.html — "Fetch synopsis" button
     Alpine.data('synopsisFetcher', function () {
         return {
-            fetching: false, failed: false, closest: '',
+            fetching: false, failure: '', closest: '',
             itemId: '',
             init() {
                 this.itemId = this.$el.dataset.itemId || '';
             },
             fetchSynopsis() {
-                this.fetching = true; this.failed = false; this.closest = '';
+                this.fetching = true; this.failure = ''; this.closest = '';
                 fetch(shelfUrl('/api/items/' + this.itemId + '/fetch-synopsis'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() } })
-                    .then(r => r.json())
-                    .then(d => { this.fetching = false; if (d.ok) { location.reload(); } else { this.failed = true; this.closest = d.closest || ''; } })
-                    .catch(() => { this.failed = true; this.fetching = false; });
+                    .then(answerFields)
+                    .then(d => { this.fetching = false; if (d.ok) { location.reload(); } else { this.failure = d.message || failureSentence(); this.closest = d.closest || ''; } })
+                    .catch(err => { this.failure = failureSentence(err); this.fetching = false; });
             }
         };
     });

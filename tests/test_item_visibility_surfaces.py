@@ -270,6 +270,25 @@ def test_the_related_panel_leaves_the_private_item_out(client, world):
     assert (own.status_code, own.text) == (miss.status_code, miss.text) and own.status_code == 404
 
 
+def test_the_panel_drawn_with_the_page_names_only_what_the_reader_may_see(client, world, db):
+    """The item page draws the panel itself, so the page is a surface of it."""
+    binned = _insert_item(db, title="Binned Lantern", isbn="9780000000404", deleted_at="2026-12-01T00:00:00")
+    db.executemany("INSERT INTO item_links (item_a_id, item_b_id, link_type) VALUES (?, ?, 'related')",
+                   [(world["shown"], world["trashed"]), (world["shown"], binned)])
+    db.commit()
+
+    def panel(who):
+        _as(client, world, who)
+        html = _item_page(client, world["shown"]).text
+        assert "Trashed Private" not in html and "Binned Lantern" not in html
+        [found] = re.findall(r'<section id="related-media-panel".*?</section>', html, re.S)
+        return found
+    for who in SEERS:
+        assert HIDDEN in panel(who), who
+    seen = panel("viewer")
+    assert HIDDEN not in seen and str(world["hidden"]) not in seen and "No related media linked yet." in seen
+
+
 def test_an_edition_row_of_the_private_item_shows_only_to_its_seers(client, world, db):
     place = _insert_location(db, "Wainscot Nook")
     item_write.update_item_fields(db, world["hidden"], {"location_id": place, "abs_id": "li_hushed"})

@@ -31,6 +31,10 @@
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _('The start date is after the end date') }}
     </div>
+    {% elif error == "players_order" %}
+    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
+        {{ _('The minimum number of players is above the maximum. Nothing was saved.') }}
+    </div>
     {% elif error == "invalid_asin" %}
     <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _('An ASIN is ten letters or digits, like B0D1234567.') }}
@@ -119,6 +123,9 @@
             'platform': game_platforms.keys()|list,
             'disc_format': disc_format_options()|map('first')|list} %}
         <input type="hidden" name="drawn_empty" value="{% for name in ('subtitle', 'original_title', 'authors', 'isbn', 'upc', 'publisher', 'publish_year', 'page_count', 'description', 'series_name', 'series_position', 'narrator', 'duration_mins', 'location_id', 'notes', 'reading_status', 'date_started', 'date_finished', 'platform', 'manual_value', 'language', 'asin', 'min_players', 'max_players', 'min_age', 'disc_format') %}{% set shown = item|series_number if name == 'series_position' else item[name] %}{% if shown is none or shown == '' or (name in listed and shown not in listed[name]) %}{{ name }} {% endif %}{% endfor %}">
+
+        {# So that the route can tell a type changed here from one changed in another tab. #}
+        <input type="hidden" name="drawn_media_type" value="{{ item.media_type }}">
 
         {% macro field(name, label, value, type="text", placeholder="", step="", inputmode="") %}
         <div>
@@ -442,8 +449,9 @@
             </div>
 
             {# Play time stays in the audiobook block's duration field: one
-               input per column, or both would post. #}
-            <div data-media-types="board_game" data-always-visible="{{ 'true' if item.min_players is not none or item.max_players is not none or item.min_age is not none else 'false' }}" class="grid grid-cols-3 gap-4">
+               input per column, or both would post. item_edit.js holds a save back
+               with the sentence of `data-players-order`; the route checks again. #}
+            <div data-media-types="board_game" data-players-order="{{ _('The minimum number of players is above the maximum. Nothing was saved.') }}" data-always-visible="{{ 'true' if item.min_players is not none or item.max_players is not none or item.min_age is not none else 'false' }}" class="grid grid-cols-3 gap-4">
                 {{ field("min_players", _("Min. players"), item.min_players, type="number") }}
                 {{ field("max_players", _("Max. players"), item.max_players, type="number") }}
                 {{ field("min_age", _("Minimum age"), item.min_age, type="number") }}

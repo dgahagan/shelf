@@ -42,9 +42,10 @@ brings all suggestions back and keeps your ticks too. The browser's **Back**
 button does not keep ticks made since the page before.
 
 A ticked book that cannot go in the bag any more, for example because somebody lent it
-out or put it on the list first, is left out. **Search** and **Show all suggestions**
-name such books, and count ticked books that are no longer in the library. **Add to
-packing list** adds the others without saying so.
+out, is left out. **Search** and **Show all suggestions** name such books, also those
+that somebody else put on the list first, and count ticked books that are no longer in
+the library. **Add to packing list** adds the others. The lines above the list then say
+which books were not added, until you press **Refresh**.
 
 ## Pack
 

@@ -168,7 +168,7 @@
                         <span x-show="!fetching">{{ _('Fetch synopsis') }}</span>
                         <span x-show="fetching">{{ _('Searching…') }}</span>
                     </button>
-                    <p x-show="failed" x-cloak class="text-xs text-shelf-muted mt-1.5">{{ _('No synopsis found on Open Library or Google Books.') }}</p>
+                    <p x-show="failure" x-cloak x-text="failure" data-testid="synopsis-failure" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
                     <p x-show="closest" x-cloak x-text="closest" data-testid="synopsis-closest" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
                 </div>
                 {% endif %}
@@ -187,15 +187,12 @@
 
                 {% include "fragments/item_tags.html" %}
 
-                {# Outside #item-tags: tag mutations swap that fragment
-                   whole, and a loader inside it would reload (and briefly
-                   duplicate) this panel on every add/remove. #}
+                {# Drawn with the page, so nothing below it moves. Outside
+                   #item-tags, which every tag change swaps whole. #}
                 {# This wrapper stays on the page while the panel replaces
                    itself, so every Link and Unlink syncs on it (G212). #}
                 <div id="related-media-actions">
-                    <div hx-get="{{ base_path }}/api/related-media/items/{{ item_id }}/panel{% if back.key %}?from={{ back.key }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
-                        <div class="mt-4 text-xs text-shelf-muted">{{ _('Loading related media…') }}</div>
-                    </div>
+                    {% include "fragments/related_media_panel.html" %}
                 </div>
 
                 {% if item.notes %}

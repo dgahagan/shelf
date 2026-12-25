@@ -350,6 +350,34 @@ def test_an_add_that_adds_nothing_keeps_the_page_and_the_ticks(shelf):
     assert_page_clean(page)
 
 
+@pytest.mark.parametrize("width", [390, 1280])
+def test_a_book_lent_out_meanwhile_is_named_above_the_list(shelf, width):
+    """The longest title an import takes, without a space (G195, G284)."""
+    long = "W" * 1000
+    good, lent = shelf.books("Alpha", long, listed=False)
+    page = shelf.page("/trip?plan=1", viewport={"width": width, "height": 844})
+    page.get_by_test_id(f"trip-pick-{good}").check()
+    page.get_by_test_id(f"trip-pick-{lent}").check()
+    shelf.run("INSERT INTO borrowers (name) VALUES ('Sam')")
+    shelf.run("INSERT INTO checkouts (item_id, borrower_id) SELECT ?, MAX(id) FROM borrowers", lent)
+    page.get_by_test_id("trip-add").click()
+    line = page.get_by_test_id("trip-left-out")
+    expect(line).to_be_visible()
+    assert line.inner_text() == f"Not added – cannot be packed now: {long}"
+    assert page.evaluate(OVERFLOW) <= 0
+    rows = page.get_by_test_id("trip-rows").bounding_box()
+    above = line.bounding_box()
+    assert above["y"] + above["height"] <= rows["y"]
+    _says(page, good, False)
+    assert set(shelf.packed()) == {good}
+
+    page.get_by_test_id("trip-refresh").click()
+    expect(line).to_have_count(0)
+    assert page.url == shelf.url + "/trip"
+    _says(page, good, False)
+    assert_page_clean(page)
+
+
 def test_a_search_keeps_the_ticks_and_add_takes_them_all(shelf):
     first, second, third, other = shelf.books("Alpha", "Beta", "Gamma", "Delta", listed=False)
     page = shelf.page("/trip?plan=1", **PHONE)

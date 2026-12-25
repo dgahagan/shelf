@@ -318,6 +318,10 @@ the [default reading status](#default-reading-status) set on the card. It goes
 on the location, and a video game gets the platform, that is chosen when you
 press **Add**. You can change them after the results appear.
 
+As soon as you press **Add**, the barcode field is ready again, so you can scan the
+next item without clicking first. While the camera is open, and after a camera scan,
+the field is left alone, so that a phone's keyboard stays closed.
+
 **In Wishlist mode, a result you add goes on your wishlist**, not in as owned.
 An item you already have is left as it is. What counts is the mode the page is
 in when you press **Add**.
@@ -363,6 +367,10 @@ anywhere else switches you to Add mode so the panel is there when you land.
 - The **platform** picker appears only for video games.
 - The card's [default tags](#default-tags) and [default reading
   status](#default-reading-status) apply here too.
+
+As soon as you add the item, the barcode field is ready for the next scan, except while
+the camera is open or after a camera scan: then click into it first. The panel keeps
+what you typed. To add another item by hand, click into **Title** first.
 
 Five ways in, all landing on the same panel:
 

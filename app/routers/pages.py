@@ -48,6 +48,7 @@ from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
 from app.routers.series import find_gaps
 from app.routers import journal as journal_routes
+from app.routers import related_media
 from app.services import copy_departures, item_copies, item_template, item_write
 from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
@@ -402,6 +403,7 @@ async def item_detail(
         )
 
         edition_block = editions.block(db, item_id)
+        related_items = related_media.related_items(db, item_id)
 
         # This item's own playback link.
         abs_url = None
@@ -510,6 +512,7 @@ async def item_detail(
             "borrow_notice": borrow_notice,
             "now_date": date.today().isoformat(),
             **edition_block,
+            "related_items": related_items,
             "abs_url": abs_url,
             "reading_history": reading_history,
             "finish_panel": finish_panel,

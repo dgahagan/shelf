@@ -67,7 +67,9 @@
         // location, which means nothing elsewhere, and someone else on this
         // device must not see it. The form's URL carries the base path.
         var key = 'shelf-scan-queue:' + form.getAttribute('data-scan-owner') + ':' + form.getAttribute('hx-post');
-        var waiting = [];     // scans not sent yet, oldest first: {fields, headers, started}
+        // Scans not sent yet, oldest first: {fields, headers, started, fromCard}. The last
+        // says that the code was scanned into a card's five-digit field.
+        var waiting = [];
         var failed = load(key); // scans that got no answer, listed until sent again or discarded
         var current = null;   // the scan whose request is out
         var currentXhr = null; // and that request
@@ -86,7 +88,11 @@
         // The last scan on the page came from the camera. The next one will too, so
         // the barcode field is left alone: focusing it opens a phone's keyboard.
         var byCamera = false;
-        // How many scans the page has taken into the queue.
+        // The camera is open and no typed scan has been made since. Its first scan is
+        // still to come, so it counts as used.
+        var cameraOpen = false;
+        // How often something has claimed the barcode field: a scan taken into the
+        // queue, the answer to a card, an item added from elsewhere on the page.
         var taken = 0;
         // How many refusals the page has had. A scan that went out before the
         // last of them cannot say that the session is good again.
@@ -151,9 +157,9 @@
             if (!allowed) return false;
             from.value = '';
             field.focus({ preventScroll: from !== field });
-            byCamera = false;
+            byCamera = cameraOpen = false;
             taken++;
-            waiting.push({ fields: fields, headers: headersFor(fields), started: false });
+            waiting.push({ fields: fields, headers: headersFor(fields), started: false, fromCard: from !== field });
             pump();
             draw();
             return true;
@@ -215,14 +221,23 @@
 
         // Answered means a reply with a scan card, whatever the card says.
         // After a refusal the scans behind this one would be refused too, each with
-        // its own message, so they join the list unsent, in order.
+        // its own message, so they join the list unsent, in order. If one of them came
+        // from a card, the person may be far below the list, so it comes into view.
         function settle(scan, answered, refused) {
             current = null;
             currentXhr = null;
             if (!answered) notSent(scan);
-            if (refused) waiting.splice(0).forEach(notSent);
+            var below = false;
+            if (refused) {
+                below = [scan].concat(waiting).some(function (s) { return s.fromCard; });
+                waiting.splice(0).forEach(notSent);
+            }
             pump();
             draw();
+            // Once drawn: a hidden block has no height. Not if the person has gone on in
+            // another field meanwhile, which would leave the window while they type.
+            var at = document.activeElement;
+            if (below && (!at || at === field || at === document.body)) show(signedOut ? signedOutLine : elsewhereLine);
         }
 
         // A scan that got no answer, or that must no longer be sent, is listed
@@ -293,11 +308,12 @@
 
         // The refused control can be far below the list. The block is brought to the
         // middle of the window if it is outside it or under the top bar, and the
-        // focus stays. Not for a scan of the queue's own, whose field is just above
-        // the list, nor for a camera scan, which has no htmx request: its overlay
-        // says it all.
+        // focus stays. Not for a scan of the queue's own, which settle() looks after,
+        // nor for a camera scan, which has no htmx request: its overlay says it all.
         function bringIntoView(block, xhr) {
-            if (!xhr || xhr === currentXhr) return;
+            if (xhr && xhr !== currentXhr) show(block);
+        }
+        function show(block) {
             var box = block.getBoundingClientRect();
             if (!box.height) return; // not shown
             var bar = document.querySelector('[data-top-bar]');
@@ -305,25 +321,36 @@
             if (box.top < top || box.bottom > window.innerHeight) block.scrollIntoView({ block: 'center' });
         }
 
-        // --- The answer to a scan card (a pick, the five digits, Restore, Add copy) ---
-        // The focus goes to the barcode field when the answer is sent, as at a scan,
+        // --- The answer to a scan card (a pick, the five digits, Restore, Add copy),
+        // and an item added from elsewhere on the page ---
+        // The focus goes to the barcode field when the request is sent, as at a scan,
         // so a code scanned while the reply is out, or after it, joins the queue. The
         // page does not scroll, and the reply moves nothing.
+        // "From elsewhere" is any other form whose reply goes into this page's list:
+        // Add on a title search result, Add by hand, and Look up again in a Shelf Fill
+        // session. Not the barcode form itself: a scan that had to wait goes out
+        // later, when the person may be in another field.
         // In the capture phase, so the focus has left the pressed button before
         // app.js disables it (G237).
         document.addEventListener('shelf:camera-scan', function () { byCamera = true; });
+        document.addEventListener('shelf:camera-open', function (evt) { cameraOpen = evt.detail; });
         document.addEventListener('htmx:beforeRequest', function (evt) {
             var d = evt.detail;
-            if (byCamera || !d || !d.xhr || !d.requestConfig || !d.target || !d.target.classList) return;
-            if (!d.target.classList.contains('scan-result') || String(d.requestConfig.verb).toLowerCase() === 'get') return;
-            var card = d.target, xhr = d.xhr, before = taken;
+            if (byCamera || cameraOpen || !d || !d.xhr || !d.requestConfig || !d.target || !d.target.classList) return;
+            if (String(d.requestConfig.verb).toLowerCase() === 'get') return;
+            var added = d.elt !== form && d.target === document.querySelector(form.getAttribute('hx-target'));
+            if (!added && !d.target.classList.contains('scan-result')) return;
+            var card = d.target, xhr = d.xhr, before = ++taken;
             field.focus({ preventScroll: true });
+            // The target is the whole list here, so the five digits found in it below
+            // would be another book's.
+            if (added) return;
             // No card came back, so the old one is still there to be answered. Only
             // the five digits get the focus again, selected: they can be typed anew,
             // and a barcode scanned there replaces them and is sent whole. On a button
             // the next scan would be lost and its Enter would press the button; in the
             // manual form it would become the title. For those the focus stays here,
-            // and for the digits too once another scan was made.
+            // and for the digits too once another scan, answer or Add was made.
             xhr.addEventListener('loadend', function () {
                 if (xhr.status >= 200 && xhr.status < 300 && scanReplyCard(xhr.responseText)) return;
                 if (taken !== before || document.activeElement !== field || field.value) return; // they moved on
@@ -354,7 +381,7 @@
         form.querySelector('[data-scan-queue-resend]').addEventListener('click', function () {
             field.focus();
             failed.splice(0).forEach(function (scan) {
-                scan.started = false;
+                scan.started = scan.fromCard = false; // the person is at the list now
                 if (!scan.headers) scan.headers = headersFor(scan.fields);
                 waiting.push(scan);
             });

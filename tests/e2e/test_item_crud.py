@@ -528,7 +528,7 @@ def test_the_closest_answer_is_named_and_goes_before_the_next_try(live_server, a
 
     page.route("**/fetch-synopsis", answer)
     button, closest = page.get_by_test_id("fetch-synopsis"), page.get_by_test_id("synopsis-closest")
-    missed = page.get_by_text("No synopsis found on Open Library or Google Books.")
+    missed = page.get_by_test_id("synopsis-failure")
     page.goto(f"{live_server['url']}/item/{item_id}")
     expect(closest).to_be_hidden()
     button.click()
@@ -536,6 +536,7 @@ def test_the_closest_answer_is_named_and_goes_before_the_next_try(live_server, a
         page.set_viewport_size({"width": width, "height": 900})
         expect(closest).to_be_visible()
         expect(closest).to_have_text(sentence)
+        assert missed.inner_text() == "No synopsis found"
         assert closest.locator("b").count() == 0
         assert page.evaluate(
             "document.documentElement.scrollWidth <= document.documentElement.clientWidth"), width
@@ -554,3 +555,39 @@ def test_the_closest_answer_is_named_and_goes_before_the_next_try(live_server, a
     expect(label).to_have_text("Fetch synopsis")
     page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
     expect(closest).to_be_hidden()
+
+
+def test_a_synopsis_that_did_not_come_says_why(live_server, authed_page):
+    """Each reason in its own words, and the old one goes when the next try starts."""
+    page = authed_page
+    item_id = insert_item(live_server["data_dir"], title="Reason Book", authors="A. Kumar")
+    held = []
+    page.route("**/fetch-synopsis", lambda route: held.append(route))
+    page.goto(f"{live_server['url']}/item/{item_id}")
+    button, why = page.get_by_test_id("fetch-synopsis"), page.get_by_test_id("synopsis-failure")
+    expect(why).to_be_hidden()
+    general = "That did not work. Reload the page to see what is saved, then try again."
+    markup = "<b>Not</b> " + "W" * 200
+    tries = [
+        (lambda route: route.fulfill(status=500, body="Internal Server Error"), general),
+        (lambda route: route.fulfill(status=429, body="Rate limit exceeded"), general),
+        (lambda route: route.abort("failed"),
+         "No reply from Shelf. If you made a change, reload to check whether it was saved."),
+        (lambda route: route.fulfill(json={"ok": False, "message": "Item not found"}), "Item not found"),
+        (lambda route: route.fulfill(json={"ok": False, "message": "No synopsis found"}), "No synopsis found"),
+        (lambda route: route.fulfill(content_type="application/json", body="null"), general),
+        (lambda route: route.fulfill(json={"ok": False}), general),
+        (lambda route: route.fulfill(json={"ok": False, "message": markup}), markup),
+    ]
+    page.set_viewport_size({"width": 390, "height": 900})
+    for number, (answer, said) in enumerate(tries, start=1):
+        button.click()
+        _wait_held(page, held, number)
+        expect(button).to_be_disabled()
+        expect(why).to_be_hidden()
+        answer(held[-1])
+        expect(why).to_be_visible()
+        assert why.inner_text() == said
+        expect(button).to_be_enabled()
+    assert why.locator("b").count() == 0
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")

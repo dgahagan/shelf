@@ -4,6 +4,43 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.160.3] - 2026-12-25
+
+The last known faults on the scan page are gone, and more pages say why a press failed.
+
+### Fixed
+
+- **Scan on after adding an item another way.** After **Add** on a title search result,
+  **Add by hand** or **Look up again**, the next barcode you scan is taken as a scan.
+  Before, it was lost, or it was typed behind the title and filed a second item.
+- **Scan no longer changes to the sign-in page by itself.** If your sign-in ended just
+  after you scanned a new book, the page left while it looked for the cover, and the next
+  code was lost. Now it stays, and that code is listed with a **Sign in** link.
+- **Magazine search works with no shelf chosen.** **Search** and **Use result** on a
+  magazine's card did nothing without one.
+- **The sign-in link comes into view.** If you scan the next book into the five-digit
+  field of a card and Shelf refuses the scan, the page scrolls to the list of unsent scans.
+- **A refused form names the reason better.** The page says that it was open for another
+  person or library. Before, it said "someone else" even if only the library had changed.
+- **A board game cannot need more players than it takes.** The edit form saved "5 to 4
+  players". Now it refuses a minimum above the maximum and keeps what you typed. If Shelf filled in one of the two
+  while the form was open, your number is kept and the other one is cleared. When you
+  change the media type, details of the old type that were filled in meanwhile, and that
+  the form never showed you, go too.
+- **You see why a synopsis did not come.** An error, a lost connection and a deleted item
+  all read "No synopsis found". The buttons on a series and on **Upcoming** also give the
+  reason now, where they only said "Failed". A book you own that comes back from Trash
+  with **+ Wishlist** is shown as owned.
+- **The trip list names the books it did not add.** If a ticked book was lent out or
+  deleted meanwhile, **Add to packing list** says so above the list.
+- **A Browse filter or the cover picker that fails says so.** They did nothing visible
+  when Shelf had an error or the connection was lost. If the same press fails several
+  times, you see one message and not a pile of them.
+- **The item page no longer jumps while it loads.** The part with the related media comes
+  with the page, so the buttons below it stay where they are.
+- **"Overdue" and "Failed" labels are easier to read in the dark theme,** and the buttons
+  of the archive preview stay on the screen of a narrow phone.
+
 ## [0.160.2] - 2026-12-25
 
 A synopsis or a printed ISBN from another book is refused, and many small faults on the
@@ -10549,6 +10586,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.160.3]: https://github.com/dgahagan/shelf/releases/tag/v0.160.3
 [0.160.2]: https://github.com/dgahagan/shelf/releases/tag/v0.160.2
 [0.160.1]: https://github.com/dgahagan/shelf/releases/tag/v0.160.1
 [0.160.0]: https://github.com/dgahagan/shelf/releases/tag/v0.160.0

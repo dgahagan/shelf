@@ -50,7 +50,10 @@ its home.
   synopsis. **Fetch synopsis** pulls
   a description from Open Library, Google Books or Hardcover if one wasn't
   captured on add. It never replaces one you typed, even if you save yours while
-  the search is running.
+  the search is running. **No synopsis found** means that no source gave a fitting
+  text. Shelf says the same when the sources did not answer, so try again later if you
+  expected one. When the press itself failed, for example because your browser lost the
+  connection to Shelf, the line below the button says that instead.
 
   When it searches by title, the author must match and the title must name your
   book, in any script. The subtitle counts as part of the title, on your item and in
@@ -406,8 +409,10 @@ shows its disc format, and
 changing the **Media type** dropdown updates what is shown straight away.
 Anything the item *already* has a value for stays visible even when its
 media type would normally hide it, so an existing value is never put out of
-reach — and nothing is dropped on save either way. Changing the ISBN does *not* re-fetch metadata
-automatically — use **Retry cover** / **Fetch synopsis** afterwards. If the
+reach. If you change the media type, Shelf clears a type-specific field that no longer
+applies when it looked empty on the form and you left it blank, because a search filled
+it in since. A value the form showed you is kept, and you can still edit it. Changing
+the ISBN does *not* re-fetch metadata automatically — use **Retry cover** / **Fetch synopsis** afterwards. If the
 record was wrong from the start, delete it, have an owner **Delete
 permanently** from Trash, and rescan: rescanning an item that is still in
 Trash restores it with its old details rather than adding a fresh record.
@@ -418,8 +423,12 @@ you changed it there, so a form left open while you rate the item from its
 stars, in another tab, does not undo that rating when you save it. The same goes
 for a field that was empty when you opened the form: if Shelf has filled it in
 since, for example with **Fetch Missing Series**, and you left it empty, saving
-keeps what Shelf found. A series name and its number belong together: if you
-enter another series and leave the number empty, no number is saved.
+usually keeps what Shelf found. A series name and its number belong together: if you
+enter another series and leave the number empty, no number is saved. If you enter one
+player limit and Shelf has since filled in a conflicting limit in the other empty
+field, Shelf keeps yours and clears the other. A minimum number of players above the
+maximum is refused: the form stays as you filled it in until you correct one of them. If
+you typed such a pair and then chose a type without players, the two are left out.
 
 The **Identifiers** section has a **Scan ISBN** button. It opens the same
 camera scanner the Scan tab uses, with the same per-device decoder, and is the

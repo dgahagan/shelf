@@ -281,6 +281,10 @@ function scanPage() {
             this.refreshStatusLabels();
             this.$watch('mediaType', function () { self.refreshStatusLabels(); });
             this.$watch('mode', function () { self.refreshStatusLabels(); });
+            // scan-queue.js leaves the barcode field alone while the camera is open.
+            this.$watch('cameraActive', function (open) {
+                document.dispatchEvent(new CustomEvent('shelf:camera-open', { detail: open }));
+            });
 
             // One delegated listener for every way in (#120). A button in a
             // swapped-in search-result fragment has no reliable Alpine scope

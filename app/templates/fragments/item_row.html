@@ -59,7 +59,7 @@
             {% if item.lent_to and feature_on('lending') %}
             <span x-data="{ show: false }" @click.stop.prevent="show = !show" @mouseleave="show = false"
                   data-testid="loan-badge"
-                  class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.lent_overdue %}bg-shelf-error/90{% else %}bg-orange-700{% endif %} text-white shrink-0 cursor-pointer"
+                  class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.lent_overdue %}bg-shelf-error text-shelf-bg{% else %}bg-orange-700 text-white{% endif %} shrink-0 cursor-pointer"
                   title="{{ _('Loaned to %(name)s', name=item.lent_to) }}">
                 <span x-show="!show">{% if item.lent_overdue %}{{ _('Overdue') }}{% else %}{{ _('Loaned') }}{% endif %}</span><span x-show="show" style="display:none">{{ _('To: %(name)s', name=item.lent_to) }}</span>
             </span>

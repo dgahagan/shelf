@@ -371,7 +371,8 @@ passes all three. Assert on the heading, row or control the test is named for.
   `static/css/input.css`. `make check-colours` enforces the rest:
   - emphasis on a neutral surface is `text-shelf-strong`. `text-white` is only
     for a solid coloured fill, with both in the same class list
-    (`bg-shelf-accent text-white`);
+    (`bg-shelf-accent text-white`). The error fill is light in the dark theme, so its
+    text is `text-shelf-bg`;
   - do not fade text (`text-shelf-muted/70`) and give a placeholder no colour.
     `text-shelf-muted` is the faintest text that can be read in both themes;
   - `dark` on an element gives that part of a page the dark colours, for text over

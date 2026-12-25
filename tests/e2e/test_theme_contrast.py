@@ -222,6 +222,44 @@ def test_remove_books_can_be_read(themed, shelf, theme):
     assert_readable(page, "Remove books", 10, shows=["Remove books"], theme=theme)
 
 
+@_BOTH_THEMES
+def test_the_loan_and_failed_labels_can_be_read(themed, shelf, theme):
+    """The labels only: the rest of these pages in the dark theme is another matter."""
+    page = themed(theme, 1280)
+
+    def measured(*labels):
+        expect(page.locator("body")).to_have_css("background-color", _GROUND[theme])
+        seen = page.evaluate(CONTRAST)
+        assert set(labels) <= set(seen["texts"]), seen["texts"]
+        assert not [row for row in seen["failures"] for label in labels if f"| {label}" in row], seen["failures"]
+
+    page.goto(f"{shelf['url']}/browse")
+    badges = page.locator("#item-grid").get_by_test_id("loan-badge").filter(visible=True)
+    expect(badges).to_have_count(2)  # the grid is on the screen, one lent and one late
+    expect(page.locator("#item-grid a[data-item-id]").first).to_be_visible()
+    measured("Overdue", "Loaned")
+    with page.expect_response(lambda r: "/api/search" in r.url):
+        page.get_by_test_id("view-list").click()
+    expect(page.locator("#item-grid tr[data-item-id]").first).to_be_visible()
+    expect(badges).to_have_count(2)
+    measured("Overdue", "Loaned")
+
+    # The label of a cover that could not be stored, as its template writes it. A real
+    # one needs a provider that offers a cover and then refuses it.
+    source = (Path(__file__).parents[2] / "app/templates/fragments/cover_search.html").read_text(encoding="utf-8")
+    [label] = re.findall(r"""<div class="([^"]*)">\{\{ _\('Failed'\) \}\}</div>""", source)
+    page.goto(f"{shelf['url']}/item/{shelf['item']}")
+    page.locator("main").evaluate("""(main, label) => {
+        const card = document.createElement('div');
+        card.className = 'relative h-40 bg-shelf-card';
+        card.innerHTML = '<div>Failed</div>';
+        card.firstChild.className = label;
+        main.prepend(card);
+    }""", label)
+    expect(page.get_by_text("Failed", exact=True)).to_be_visible()
+    measured("Failed")
+
+
 _EDGE = """e => { const s = getComputedStyle(e); return [s.borderTopColor, s.boxShadow]; }"""
 
 

@@ -373,7 +373,7 @@ def test_plan_pack_and_clear(editor_client, db):
 
     # Some fit and one does not: the ones that fit go on the list.
     added = editor_client.post("/api/trip/add", data={"item_ids": [a, b, ebook]})
-    assert (added.status_code, added.headers["HX-Redirect"], added.text) == (200, "/trip", "")
+    assert (added.status_code, added.headers["HX-Redirect"], added.text) == (200, f"/trip?left_out={ebook}", "")
     html = editor_client.get("/trip").text
     assert "0 of 2 packed" in html and "Hall" in html and "Ann" in html
     assert (_box(html, a), _box(html, b), _box(html, ebook)) == (False, False, None)
@@ -578,6 +578,115 @@ def test_ticked_books_that_fell_out_are_named_or_counted(editor_client, db):
 def test_more_dropped_ticks_than_one_add_takes(editor_client, db):
     page = _search(editor_client, "nosuch", *range(500_000, 500_000 + trip.ADD_MAX + 5))
     assert _dropped(page) == (None, f"{trip.ADD_MAX} ticked books are no longer in the library.")
+
+
+# --- books that an add left out ------------------------------------------------
+
+
+def _left_out(html):
+    """The whole lines above the list, as a person reads them, or None each."""
+    return tuple(found and unescape(found[1]) for found in (
+        re.search(rf'data-testid="{name}">([^<]*)<', html) for name in ("trip-left-out", "trip-gone")))
+
+
+NOT_ADDED = "Not added – cannot be packed now: "
+
+
+@pytest.mark.parametrize("binned, gone", [
+    (0, None),
+    (1, "1 ticked book is no longer in the library."),
+    (2, "2 ticked books are no longer in the library."),
+])
+def test_an_add_names_the_books_it_left_out(editor_client, db, binned, gone):
+    good, lent = _item(db, "Good"), _item(db, "<b>Lent</b>")
+    saga = _item(db, "Saga", series_name="Saga", series_position=2, owned=0)
+    trashed = [_item(db, f"Binned {n}") for n in range(binned)]
+    db.commit()
+    _lend(db, lent)
+    db.commit()
+    for item in trashed:
+        _trash(item)
+    ticked = [saga, *trashed, good, lent, saga]
+    added = editor_client.post("/api/trip/add", data={"item_ids": ticked})
+    # In the order of the ticks, each once, and no name in the address.
+    left = ",".join(map(str, [saga, *trashed, lent]))
+    assert (added.status_code, added.headers["HX-Redirect"]) == (200, f"/trip?left_out={left}")
+    assert _rows(db) == [(good, 1, 0)]
+    page = editor_client.get(added.headers["HX-Redirect"]).text
+    assert _left_out(page) == (NOT_ADDED + "Saga #2, <b>Lent</b>", gone)
+    assert "<b>Lent" not in page and "Binned" not in page and _box(page, good) is False
+    # Refresh leads to the plain page, which says nothing about them.
+    assert re.search(r'href="([^"]*)" data-testid="trip-refresh"', page)[1] == "/trip"
+    assert _left_out(editor_client.get("/trip").text) == (None, None)
+
+
+def test_an_add_that_took_every_book_says_nothing(editor_client, db):
+    fresh, listed = _item(db, "Fresh"), _item(db, "Listed")
+    db.commit()
+    _add(listed)
+    added = editor_client.post("/api/trip/add", data={"item_ids": [fresh, listed]})
+    assert (added.status_code, added.headers["HX-Redirect"]) == (200, "/trip")
+
+
+def test_an_add_that_took_no_book_is_refused_and_names_none(editor_client, db):
+    lent = _item(db, "Lent")
+    db.commit()
+    _lend(db, lent)
+    db.commit()
+    refused = editor_client.post("/api/trip/add", data={"item_ids": [lent]})
+    assert refused.status_code == 400 and "HX-Redirect" not in refused.headers
+    assert _toast(refused) == {"message": "No book was added", "type": "error"}
+
+
+def test_a_book_that_is_listed_by_now_is_not_named_as_left_out(editor_client, db):
+    book, other = _item(db, "Alpha"), _item(db, "Beta")
+    db.commit()
+    _add(book)
+    assert _left_out(editor_client.get(f"/trip?left_out={book}").text) == (None, None)
+    page = editor_client.get(f"/trip?left_out={book},{other}").text
+    assert _left_out(page) == (NOT_ADDED + "Beta", None)
+
+
+@pytest.mark.parametrize("value, gone", [
+    ("", None), ("abc", None), (",,", None), ("0", None), ("-1", None), ("1.5", None), ("\u0663", None),
+    ("9" * 25, None), ("9" * 5000, None),
+    ("9" * 19, "1 ticked book is no longer in the library."),
+    ("x,987654,", "1 ticked book is no longer in the library."),
+    (",".join(map(str, range(500_000, 500_000 + trip.ADD_MAX + 5))),
+     f"{trip.ADD_MAX} ticked books are no longer in the library."),
+])
+def test_an_address_with_other_things_in_it_names_nothing(editor_client, db, value, gone):
+    book = _item(db, "Alpha")
+    db.commit()
+    _add(book)
+    page = editor_client.get("/trip", params={"left_out": value})
+    assert page.status_code == 200 and _left_out(page.text) == (None, gone)
+
+
+def test_a_book_of_another_library_is_not_named_as_left_out(client, db, two_libraries):
+    page = client.get(f"/trip?left_out={two_libraries[2]}").text
+    assert _left_out(page) == (None, "1 ticked book is no longer in the library.")
+    assert "Book of 2" not in page
+
+
+def test_the_lines_and_refresh_stay_when_somebody_empties_the_list(editor_client, db):
+    good, lent = _item(db, "Good"), _item(db, "Lent")
+    db.commit()
+    _lend(db, lent)
+    db.commit()
+    added = editor_client.post("/api/trip/add", data={"item_ids": [good, lent]})
+    _clear(editor_client)
+    page = editor_client.get(added.headers["HX-Redirect"]).text
+    assert _left_out(page) == (NOT_ADDED + "Lent", None) and 'data-testid="trip-empty"' in page
+    assert 'data-testid="trip-refresh"' in page and "trip-clear" not in page and "Add more books" not in page
+    page = editor_client.get("/trip").text
+    assert _left_out(page) == (None, None) and "trip-refresh" not in page
+
+
+def test_the_plan_does_not_read_the_ids_of_the_list(editor_client, db):
+    lent = _item(db, "Lent")
+    db.commit()
+    assert _left_out(editor_client.get(f"/trip?plan=1&left_out={lent}").text) == (None, None)
 
 
 def test_show_all_suggestions_drops_the_words_and_keeps_the_ticks(editor_client, db):

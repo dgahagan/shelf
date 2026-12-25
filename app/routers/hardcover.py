@@ -199,6 +199,7 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
     item_id = None
     value_error = None
     promoted_to_wishlist = False
+    owned = False
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         if hc_book_id:
@@ -261,6 +262,10 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
             # second row" — join the existing one to the wishlist instead.
             update_item_fields(db, existing["id"], {"wishlisted": True})
             promoted_to_wishlist = True
+        # Both ways in can restore a book that is owned already, which then joins no
+        # wishlist. The series card marks it by this.
+        if item_id is not None:
+            owned = bool(db.execute("SELECT owned FROM items_live WHERE id = ?", (item_id,)).fetchone()["owned"])
 
     if promoted_to_wishlist:
         return {"ok": True, "message": i18n.gettext("Added to wishlist"), "item_id": existing["id"]}
@@ -281,7 +286,7 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
 
     return {
         "ok": True, "item_id": item_id, "title": title,
-        "restored": item_write.was_restored(item_id),
+        "restored": item_write.was_restored(item_id), "owned": owned,
     }
 
 

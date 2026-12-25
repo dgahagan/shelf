@@ -276,7 +276,8 @@ def test_look_up_again_with_an_expired_session_keeps_the_page(scan_at, live_serv
     toasts = _toasts(pg)
     assert pg.url == address
     _assert_no_sign_in_page(pg, where)
-    expect(button).to_be_focused()
+    # Not the button: the next scan would be lost there, and its Enter would press it.
+    expect(pg.locator(where["field"])).to_be_focused()
     assert toasts == [[SIGNED_OUT, "bg-shelf-error"]]
 
 

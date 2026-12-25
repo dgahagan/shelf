@@ -119,9 +119,6 @@ def test_rating_end_to_end(browser, live_server, setup_admin, context_kwargs, la
         control = page.locator('[data-testid="rating-control"]')
         expect(control).to_be_visible()
         expect(page.locator('[data-testid="rating-value"]')).to_have_count(0)
-        # Related media loads after the page and is taller than its placeholder, so
-        # it moves the stars down. A tap begun before that ends beside its star.
-        expect(page.locator("#related-media-panel")).to_be_visible()
         _bound(page)
         _rate(page, page.locator(f"#rating-{item}-8"), label)
         expect(page.locator('[data-testid="rating-value"]')).to_have_text("4")

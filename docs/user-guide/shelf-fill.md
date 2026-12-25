@@ -78,7 +78,7 @@ Some cards stop and ask you rather than guess: which older book a legacy barcode
 
 The scans to decide are listed first under **Filed this session**, each with two buttons:
 
-- **Look up again** sends the barcode through again, with its own shelf, type, platform and tags. The card comes back, and what you pick or confirm is filed and counts as added or moved. This card does not offer **Decide later** again: the barcode is already put aside.
+- **Look up again** sends the barcode through again, with its own shelf, type, platform and tags. The card comes back, and what you pick or confirm is filed and counts as added or moved. This card does not offer **Decide later** again: the barcode is already put aside. As soon as you press the button, the barcode field is ready for the next scan, except while the camera is open or after a camera scan. If the card asks for an older book's five digits and the barcode field is still empty, the card's own field takes over.
 - **Remove** drops the barcode, for a misread one. Only a scan still to decide can be removed.
 
 If two people decide the same scan, the second gets **Already decided** and nothing is filed twice.

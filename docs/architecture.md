@@ -124,14 +124,19 @@ nothing.
    that carries it, then hands the caller the same unread response.
    **Any other refusal of an htmx press is worded by `app.js`.** htmx swaps no
    4xx or 5xx, so without this the press would seem to do nothing. The listener
-   speaks only for what a person started: a click, a submit, or a changed control
-   that saves. Polls, parts that load with the page and searches while typing stay
-   quiet. It leaves alone an answer with `HX-Trigger`, `HX-Redirect` or
+   speaks only for what a person started (`sentByAPress`): a click, a submit, or a
+   changed control. On a GET a change counts only when the changed control sent the
+   request itself, as every Browse filter does, so the label count, which listens to
+   its form, stays quiet. So do polls, parts that load with the page and searches
+   while typing. The same words again renew the notice that is still up; other words
+   get their own. It leaves alone an answer with `HX-Trigger`, `HX-Redirect` or
    `HX-Refresh`, and the barcode forms, which say "Scan failed" themselves. The
    words are the server's own when it sent a short sentence with a 4xx other than
    `403`; everything else gets one general sentence. It sits on the request's own
    XHR, as the lost reply does, because htmx reports an error on the pressed
-   control only, and another swap may have removed that. A route whose sentence
+   control only, and another swap may have removed that. A lost reply speaks for
+   every verb but GET, and for a GET by the same `sentByAPress`: the cover picker
+   and a filter say so, a search and a poll do not. A route whose sentence
    matters still sends its own `HX-Trigger`.
    **A sign-in over its limit is not refused by the limiter.** It sets
    `request.state.rate_limited` to the wait and calls the route.
@@ -855,7 +860,8 @@ Series page's own rule. What can go in the bag is decided in SQL when the
 suggestions are read, and again under the write lock when they are added.
 The search and the boxes are one GET form: a search carries the ticks in the
 address (`item_ids`), and `trip.chosen` draws them first, still ticked. No script
-or storage keeps them.
+or storage keeps them. An add that left books out leads to `/trip?left_out=<ids>`,
+and the page looks up their names itself, without those that are listed by now.
 A press names the state it wants (`packed`, `listed`, `removed`, `back`), so a
 repeat after a lost reply is harmless, and `packed` never inserts: a book that
 somebody else took off stays off. The box is a button with `role="checkbox"`
@@ -2834,11 +2840,13 @@ block is the shared fragment `fragments/also_available_as.html`, which always
 renders its `#also-available-as` target (empty when nothing is linked); a
 successful link or unlink response carries it as an HTMX out-of-band swap
 beside the panel, so the block follows the edit without a reload. The panel's own GETs and refused mutations send no
-replacement. The **Related Media panel** (`routers/related_media.py`,
-lazy-loaded into `item_detail.html` below the tags) shows the whole connected
+replacement. The **Related Media panel** (`routers/related_media.py`, drawn with
+`item_detail.html` below the tags, in the page's own read snapshot, so that nothing
+below it moves after the page has loaded) shows the whole connected
 group across all three types, labelling a direct link apart from a member
 reached only through a third item. Its four endpoints sit under
-`/api/related-media/` — panel, catalogue search, link, unlink — and the search
+`/api/related-media/` — panel (kept for a page that was open before the panel came
+with it), catalogue search, link, unlink — and the search
 excludes every item already in the component, so a redundant edge cannot be
 added merely to make a transitive member direct. Adding and removing need
 editor or admin; the panel itself is readable by a viewer. Reads go through
@@ -4499,13 +4507,20 @@ Shelf Fill barcode forms are the exception.** Their buttons are never disabled,
 and the scan queue puts focus in the barcode field when a scan is submitted,
 because a barcode scanner types into whatever has focus. The same happens when the
 answer to a scan card is sent: a pick, the five digits, **Restore** or **Add
-copy**. It does not scroll the page. After a camera scan it does not happen,
-because it would open a phone's keyboard; the next typed scan ends that. Nothing
+copy**. It also happens when anything but the barcode form itself sends a change
+whose reply goes into the page's results list: **Add** on a title search result,
+**Add by hand**, and **Look up again** in a Shelf Fill session. The barcode form is
+left out because a scan that had to wait goes out later, when the user may be in
+another field. None of this scrolls the page. After a camera scan, or while the camera
+is open, it does not happen, because it would open a phone's keyboard; the next typed
+scan ends that. Nothing
 moves focus when a card comes back: the next code may be half typed, or the user
 may be in another field. If no card comes back for the five digits, their field
 gets the focus again with the digits selected, unless the user has moved on or
 made another scan. After any other failed answer the focus stays in the barcode
-field: on a button or in the manual form the next code would be lost. The one
+field: on a button or in the manual form the next code would be lost. A failed
+request into the results list never gives the focus to a card, because the five
+digits waiting there belong to another book. The one
 other thing that may take the focus is a card with `autofocus`, by the next
 rule.
 
@@ -4526,7 +4541,8 @@ The state is kept by the request's `xhr`, so with two requests out each answer i
 judged by its own. There are two special cases. A queued scan (below) is sent
 after its field was emptied, perhaps with the next code half typed already, so
 any text in the barcode field counts as moving on, even if it was there when the
-request went out. The same holds for the answer to a scan card. And if the answer replaced the element the user had moved to,
+request went out. The same holds for the answer to a scan card and for **Look up
+again**, which can also bring a card that asks for five digits. And if the answer replaced the element the user had moved to,
 nobody has the focus after the swap, so the new control still gets it. The
 decision is made at the swap because htmx may put the focus back on a new element
 with the old id before it settles, 20 ms later, and the two cases then look the
@@ -4566,8 +4582,11 @@ a pick: `shelf:signed-out` and `shelf:drawn-for-another`. The first counts only
 while the list is in memory only, the second only while there are scans to lose.
 The message for the second also advises a reload, but only when the page has no
 scan to lose. If the refused request was an htmx one other than the current scan, the block is
-scrolled into view when it is outside the window or under the top bar. The focus
-stays.
+scrolled into view when it is outside the window or under the top bar. The same
+happens when the refused scan, or one waiting behind it, came from the five-digit
+field of a card, which can be far below the list, but only while the barcode field or
+nothing has the focus: somebody typing elsewhere must not lose sight of it. A refused scan from the barcode
+field scrolls nothing. The focus stays.
 
 A lost connection changes neither flag. Any other answer to a queued scan clears
 both, but only if the scan went out after the last refusal on the page
@@ -4580,7 +4599,11 @@ With the mark, every sign-in link on the page opens a new tab, and `app.js`
 refuses the 401 with `HX-Redirect` for every htmx request on the page, such as a
 title search or a change of shelf, not only for a scan. `checkReadingAs()` does
 not reload the page either. The 409 with `HX-Refresh` needs no mark: `app.js`
-never follows it on these two pages. Both are refused at `htmx:beforeOnLoad` by a
+never follows it on these two pages. A new card's cover check
+(`data-cover-pending`) never follows the 401 either, wherever the list is. A timer
+sends it, so the page would leave in the middle of the next code. While the list is
+stored it is stopped without a message, and the next scan gets a 401 of its own.
+Both are refused at `htmx:beforeOnLoad` by a
 listener on the element that sent the request, because a swap may have taken that
 element off the page, and its events then never reach `<body>`.
 
@@ -5078,7 +5101,7 @@ only the canonical form is stored. It is a column and not a child table because
 nothing needs a value per disc, and a combo pack stays one row in every count.
 
 - **The value is dormant on any other type.** Changing a film's type keeps it,
-  as with `platform`. The item page, the Browse filter, the Duplicates page and
+  as with `platform`, unless the edit form never showed it (`services/edit_form.py`). The item page, the Browse filter, the Duplicates page and
   API v1 read it on `dvd` items only, so it is neither shown nor counted until
   the type changes back.
 - **A scan takes it from the raw retail title, and only when it files the

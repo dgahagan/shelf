@@ -106,7 +106,7 @@ def seed(live_server, authed_page):
 
 
 def _open(page, base, item_id, suffix=""):
-    """Open the item page and wait until the panel and the block are settled."""
+    """Open the item page: the panel and the block come with it."""
     page.goto(f"{base}/item/{item_id}{suffix}")
     expect(page.locator("#related-media-panel")).to_be_visible()
     expect(page.locator("#also-available-as")).to_be_attached()
