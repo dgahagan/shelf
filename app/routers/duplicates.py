@@ -22,11 +22,13 @@ logs under it (G3).
 
 from fastapi import APIRouter, Depends, Request
 
+from app import i18n
 from app.auth import require_role
 from app.config import MEDIA_TYPES
 from app.database import get_db
 from app.features import require_feature
-from app.services import duplicates, item_merge
+from app.json_body import json_object
+from app.services import duplicates
 
 page_router = APIRouter()
 router = APIRouter(prefix="/api/duplicates")
@@ -44,25 +46,23 @@ async def duplicates_page(
     return request.app.state.templates.TemplateResponse(
         request, "duplicates.html", {
             "lists": (
-                ("identifier", "Same ISBN or barcode", None, identifier),
-                ("title_author", "Same title and author",
-                 "Probably duplicates — check before merging.", title_author),
+                ("identifier", i18n.gettext("Same ISBN or barcode"), None, identifier),
+                ("title_author", i18n.gettext("Same title and author"),
+                 i18n.gettext("Probably duplicates — check before merging."), title_author),
             ),
             "hidden": hidden,
             "dismissed": dismissed,
             "media_types": MEDIA_TYPES,
-            "fillable": sorted(item_merge.MERGE_FILLABLE),
+            "field_labels": duplicates.FIELD_LABELS,
             "max_ids": duplicates.MAX_IDS,
+            "max_planned": duplicates.MAX_PLANNED,
         })
 
 
 async def _ids(request: Request, *, exact: int | None = None) -> list[int] | str:
-    try:
-        body = await request.json()
-    except ValueError:
-        return "Invalid request"
-    if not isinstance(body, dict):
-        return "Invalid request"
+    body = await json_object(request)
+    if body is None:
+        return i18n.gettext("Invalid request")
     return duplicates.parse_ids(body.get("item_ids"), exact=exact)
 
 

@@ -106,3 +106,119 @@ def test_translated_review_fits_phone(live_server, authed_page, locale, heading,
     expect(form.locator('input[value="title"]')).not_to_be_checked()
     expect(form.get_by_role("button")).to_be_visible()
     fits()
+
+
+# ── The address after a refused form ────────────────────────────────────────
+
+GONE = "c0de0000-0000-4000-8000-00000000dead"  # the stub knows no such release
+
+
+def bind_release(data_dir, item, release_id=GONE):
+    with closing(sqlite3.connect(data_dir / "shelf.db")) as db:
+        db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id) VALUES (?, ?)",
+                   (item, release_id))
+        db.commit()
+
+
+def assert_reload_is_a_get(page, address, refusal):
+    """A refused form left the page at `address`, so a reload is an ordinary GET."""
+    expect(refusal).to_be_visible()
+    assert page.url == address
+    with page.expect_request(lambda r: r.is_navigation_request()) as sent:
+        page.reload()
+    assert (sent.value.method, sent.value.url) == ("GET", address)
+    expect(page.locator("h1")).to_be_visible()
+    expect(refusal).to_have_count(0)
+
+
+def test_after_a_refused_refresh_a_reload_does_not_send_it_again(live_server, authed_page):
+    page = authed_page
+    item = insert_item(live_server["data_dir"], title="Refused refresh", media_type="cd")
+    bind_release(live_server["data_dir"], item)
+    page.goto(f"{live_server['url']}/music/item/{item}")
+    with page.expect_navigation():
+        page.get_by_role("button", name="Refresh metadata").click()
+    refusal = page.get_by_test_id("music-refusal")
+    expect(refusal).to_have_text("MusicBrainz has no release with this id.")
+    expect(page.locator("h1")).to_have_text("Refused refresh")
+    assert_reload_is_a_get(page, f"{live_server['url']}/music/item/{item}", refusal)
+
+
+def test_after_a_refused_match_a_reload_does_not_send_it_again(live_server, authed_page):
+    page = authed_page
+    item = insert_item(live_server["data_dir"], title="Refused match", media_type="cd")
+    page.goto(f"{live_server['url']}/music/item/{item}")
+    page.get_by_text("Match MusicBrainz release", exact=True).click()
+    panel = page.locator('form[action$="/match"]')
+    for name in ("q", "artist", "barcode", "catalog_number"):
+        panel.locator(f'input[name="{name}"]').fill("")
+    with page.expect_navigation():
+        panel.get_by_role("button", name="Search MusicBrainz").click()
+    refusal = page.get_by_test_id("music-refusal")
+    expect(refusal).to_have_text("Choose a release or enter a search term.")
+    expect(page.locator("h1")).to_have_text("Refused match")
+    assert_reload_is_a_get(page, f"{live_server['url']}/music/item/{item}", refusal)
+
+
+def refuse_an_add(page, base_url, data_dir):
+    """Search, choose a location that is then deleted, and press **Add release**.
+    Answers the address of the search."""
+    with closing(sqlite3.connect(data_dir / "shelf.db")) as db:
+        shelf = db.execute("INSERT INTO locations (name) VALUES ('Short-lived shelf')").lastrowid
+        db.commit()
+    page.goto(f"{base_url}/music")
+    page.fill("#music-barcode", "5050505050531")
+    with page.expect_navigation():
+        page.get_by_role("button", name="Search MusicBrainz").click()
+    search = page.url
+    card = page.locator("article").filter(has_text="CD · 1999")
+    card.locator("select[name=location_id]").select_option(str(shelf))
+    with closing(sqlite3.connect(data_dir / "shelf.db")) as db:
+        db.execute("DELETE FROM locations WHERE id = ?", (shelf,))
+        db.commit()
+    with page.expect_navigation():
+        card.get_by_role("button", name="Add release").click()
+    return search
+
+
+def test_after_a_refused_add_reload_and_back_are_safe(live_server, authed_page):
+    page = authed_page
+    search = refuse_an_add(page, live_server["url"], live_server["data_dir"])
+    refusal = page.get_by_test_id("music-error")
+    expect(refusal).to_have_text("Selected location no longer exists")
+    expect(page.locator("article")).to_have_count(0)
+    assert_reload_is_a_get(page, f"{live_server['url']}/music", refusal)
+    page.go_back()
+    assert page.url == search
+    expect(page.locator("article")).to_have_count(2)
+
+
+def test_a_refused_add_is_on_the_screen_of_a_phone(live_server, authed_page):
+    """The page opens at its top, so the reason must stand above the search form."""
+    page = authed_page
+    page.set_viewport_size({"width": 320, "height": 640})
+    refuse_an_add(page, live_server["url"], live_server["data_dir"])
+    refusal = page.get_by_test_id("music-error")
+    expect(refusal).to_have_text("Selected location no longer exists")
+    expect(refusal).to_be_in_viewport(ratio=1)
+
+
+def test_a_refused_discogs_choice_says_why_on_the_items_page(live_server, authed_page):
+    """The server has no Discogs token, so it lists no pressing: the panel's
+    answer is routed, and the form in it reaches the real route."""
+    page = authed_page
+    item = insert_item(live_server["data_dir"], title="Refused pressing", media_type="cd")
+    bind_release(live_server["data_dir"], item, "a-release-of-its-own")
+    address = f"{live_server['url']}/music/item/{item}"
+    form = (f'<section id="discogs-panel"><form method="post" action="/api/music/items/{item}/discogs/select">'
+            '<input type="hidden" name="release_id" value="123"><button type="submit">Use this pressing</button>'
+            "</form></section>")
+    panel = f"**/api/music/items/{item}/discogs"
+    page.route(panel, lambda route: route.fulfill(content_type="text/html", body=form))
+    page.goto(address)
+    with page.expect_navigation():
+        page.get_by_role("button", name="Use this pressing").click()
+    refusal = page.get_by_test_id("music-refusal")
+    expect(refusal).to_have_text("Discogs is not configured")
+    expect(page.locator("h1")).to_have_text("Refused pressing")
+    assert_reload_is_a_get(page, address, refusal)

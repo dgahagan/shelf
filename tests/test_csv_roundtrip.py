@@ -15,7 +15,8 @@ import io
 
 import pytest
 
-from tests.conftest import _insert_item
+from tests.conftest import _insert_item, _insert_location
+from tests.test_audible_import_route import ASIN_A, _cli_tsv
 
 
 def _export(client):
@@ -352,7 +353,7 @@ class TestIsbnFormMatching:
         assert _count(db) == before + 1
         assert result["imported"] == 1 and result["skipped"] == 1
 
-    def test_bad_checksum_isbn_reports_invalid_isbn_and_next_row_still_imports(self, admin_client, db):
+    def test_bad_checksum_isbn_is_dropped_and_listed_and_both_rows_import(self, admin_client, db):
         before = _count(db)
         csv = (
             "title,authors,isbn,media_type\n"
@@ -361,14 +362,14 @@ class TestIsbnFormMatching:
         )
         result = _import(admin_client, csv, mode="skip")
 
-        assert _count(db) == before + 1
-        assert result["imported"] == 1
-        assert len(result["errors"]) == 1
-        assert "Invalid ISBN" in result["errors"][0]
-        row = db.execute(
-            "SELECT id FROM items WHERE title = 'Good Row'"
-        ).fetchone()
-        assert row is not None
+        assert _count(db) == before + 2
+        assert (result["imported"], result["errors"]) == (2, [])
+        assert result["isbn_dropped"] == [
+            {"row": 2, "title": "Bad Checksum Book", "isbn": "9999999999999"}]
+        assert result["isbn_dropped_count"] == 1
+        assert [tuple(r) for r in db.execute(
+            "SELECT title, isbn FROM items ORDER BY title")] == [
+            ("Bad Checksum Book", None), ("Good Row", None)]
 
 
 class TestUnknownMode:
@@ -856,6 +857,68 @@ class TestRoundTripUpdateMode:
             (item_id,),
         ).fetchone()["location_id"] == loc
 
+    def _copies(self, db, item_id):
+        return [r["location_id"] for r in db.execute(
+            "SELECT location_id FROM item_copies WHERE item_id = ?", (item_id,))]
+
+    def _given_away(self, client, db):
+        """Import a row that says the item is no longer owned, with a shelf."""
+        result = _import(client, _csv(
+            {"title": "Given Away", "location": "New Shelf", "owned": "0"}), mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        row = _item(db, "Given Away")
+        assert (row["owned"], row["location_name"]) == (0, "New Shelf")
+        return row
+
+    def test_a_row_that_ends_unowned_gains_no_copy(self, admin_client, db):
+        item_id = _insert_item(db, title="Given Away", isbn=None, owned=1)
+        db.execute("COMMIT")
+
+        self._given_away(admin_client, db)
+
+        assert self._copies(db, item_id) == []
+
+    def test_a_row_that_ends_unowned_still_moves_a_copy(self, admin_client, db):
+        from app.services import item_write
+        item_id = item_write.insert_item(
+            db, title="Given Away", owned=1, location_id=_insert_location(db, "Old Shelf"))
+        db.execute("COMMIT")
+        assert len(self._copies(db, item_id)) == 1
+
+        row = self._given_away(admin_client, db)
+
+        assert self._copies(db, item_id) == [row["location_id"]]
+
+    def test_a_row_that_makes_an_item_owned_gives_it_one_copy(self, admin_client, db):
+        item_id = _insert_item(db, title="Bought", isbn=None, owned=0,
+                               location_id=_insert_location(db, "Old Shelf"))
+        db.execute("COMMIT")
+
+        result = _import(admin_client, _csv(
+            {"title": "Bought", "location": "New Shelf", "owned": "1"}), mode="update")
+
+        assert (result["imported"], result["errors"]) == (1, [])
+        row = _item(db, "Bought")
+        assert (row["owned"], row["location_name"]) == (1, "New Shelf")
+        assert self._copies(db, item_id) == [row["location_id"]]
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    def test_an_export_of_unowned_located_items_adds_no_copy(self, admin_client, db, mode):
+        shelf = _insert_location(db, "Someday Shelf")
+        wished = _insert_item(db, title="Wished", isbn="9780441013593", owned=0,
+                              wishlisted=True, location_id=shelf)
+        neither = _insert_item(db, title="Neither", isbn=None, owned=0, location_id=shelf)
+        db.execute("COMMIT")
+
+        result = _import(admin_client, _export(admin_client), mode=mode)
+
+        done = "imported" if mode == "update" else "skipped"
+        assert (result[done], result["errors"]) == (2, [])
+        assert _count(db) == 2
+        assert (_item(db, "Wished")["location_id"], _item(db, "Neither")["location_id"]) == (
+            shelf, shelf)
+        assert self._copies(db, wished) == self._copies(db, neither) == []
+
     def test_chinese_script_survives_new_row_and_overwrite(self, admin_client, db):
         _insert_item(db, title="Script Book", isbn=None, authors="Q", language="zh-Hant")
         db.execute("COMMIT")
@@ -1022,10 +1085,37 @@ class TestRoundTripRowErrors:
         self._assert_nothing_written(admin_client, db, {"location": "A / B"},
                                      'location "A / B" not found')
 
-    def test_invalid_isbn_with_a_new_location(self, admin_client, db):
-        self._assert_nothing_written(admin_client, db,
-                                     {"isbn": "9780000000000", "location": "Brand New"},
-                                     "Invalid ISBN")
+    @pytest.mark.parametrize("held_asin", [ASIN_A, None], ids=["asin", "title"])
+    def test_unmatched_nested_location_on_an_audible_match(
+        self, admin_client, db, monkeypatch, held_asin
+    ):
+        """Refused before the ASIN stamp a title match writes. The savepoint
+        would undo the stamp, so the calls are recorded. No Audible export has
+        a location, so the normalizer is patched to add one."""
+        from app.services import item_write, reading_imports
+
+        _insert_item(db, title="Heard It", isbn=None, authors="A. Reader",
+                     media_type="audiobook", asin=held_asin)
+        db.execute("COMMIT")
+        real = reading_imports.NORMALIZERS[reading_imports.AUDIBLE_CLI]
+        monkeypatch.setitem(reading_imports.NORMALIZERS, reading_imports.AUDIBLE_CLI,
+                            lambda row: {**real(row), "location": "Missing / Shelf"})
+        writes = []
+        real_update = item_write.update_item_fields
+
+        def recording(conn, item_id, fields):
+            writes.append(fields)
+            return real_update(conn, item_id, fields)
+
+        monkeypatch.setattr(item_write, "update_item_fields", recording)
+
+        result = _import(admin_client, _cli_tsv(
+            {"asin": ASIN_A, "title": "Heard It", "authors": "A. Reader"}))
+
+        assert result["format"] == "audible_cli"
+        assert result["errors"] == ['Row 2: location "Missing / Shelf" not found']
+        assert writes == []
+        assert (_count(db), _location_count(db)) == (1, 0)
 
     def test_unknown_platform_with_a_new_location(self, admin_client, db):
         self._assert_nothing_written(
@@ -1035,8 +1125,9 @@ class TestRoundTripRowErrors:
 
 
 class TestDateValuedYear:
-    """A stored `publish_year` can be a full date; Shelf's own CSV carries it
-    out and must bring it back without losing it (G101, design 5)."""
+    """A stored `publish_year` can still be a full date. Shelf's own CSV carries
+    it out, and an import stores its year (G101). A row that matched by title
+    and has a twin never replaces a stored year (G232)."""
 
     DATE, STAMP = "2013-07-08", "2013-07-08T00:00:00.000Z"
 
@@ -1054,15 +1145,15 @@ class TestDateValuedYear:
         return _import(client, f"title,isbn,{header}\nDated,9780441013593,{cell}\n",
                        mode="update")
 
-    def test_export_reimports_in_update_mode_with_both_dates_unchanged(self, admin_client, db):
+    def test_export_reimports_in_update_mode_and_stores_both_years(self, admin_client, db):
         self._seed(db, self.DATE)
         self._seed(db, self.STAMP, title="Stamped", isbn="9780553283686")
         exported = _export(admin_client)
         result = _import(admin_client, exported, mode="update")
         assert result["errors"] == []
         assert {d["column"] for d in result["dropped"]} == {"source"}
-        assert self._year(db) == self.DATE
-        assert self._year(db, "Stamped") == self.STAMP
+        assert self._year(db) == 2013
+        assert self._year(db, "Stamped") == 2013
 
     def test_export_into_an_empty_library_stores_the_year(self, admin_client, db):
         self._seed(db, self.DATE)
@@ -1076,12 +1167,11 @@ class TestDateValuedYear:
         assert self._year(db, "Stamped") == 2013
 
     @pytest.mark.parametrize("header", ["publish_year", "year"])
-    def test_the_same_year_leaves_the_stored_date(self, admin_client, db, header):
+    @pytest.mark.parametrize("cell", ["2013", STAMP])
+    def test_the_same_year_replaces_the_stored_date(self, admin_client, db, header, cell):
         self._seed(db, self.DATE)
-        assert self._update(admin_client, "2013", header)["errors"] == []
-        assert self._year(db) == self.DATE
-        self._update(admin_client, self.STAMP, header)
-        assert self._year(db) == self.DATE
+        assert self._update(admin_client, cell, header)["errors"] == []
+        assert self._year(db) == 2013
 
     @pytest.mark.parametrize("cell", ["2014", "2014-01-01"])
     def test_another_year_replaces_the_stored_date(self, admin_client, db, cell):
@@ -1098,7 +1188,7 @@ class TestDateValuedYear:
         self._update(admin_client, self.DATE)
         assert self._year(db) == 2013
 
-    def test_a_restored_row_keeps_its_date(self, admin_client, db):
+    def test_a_restored_row_takes_the_year(self, admin_client, db):
         from app.services import item_write
         item_id = _insert_item(db, title="Dated", isbn="9780441013593",
                                media_type="book", publish_year=self.DATE)
@@ -1110,7 +1200,7 @@ class TestDateValuedYear:
             "SELECT publish_year, deleted_at FROM items WHERE id = ?", (item_id,)
         ).fetchone()
         assert row["deleted_at"] is None
-        assert row["publish_year"] == self.DATE
+        assert row["publish_year"] == 2013
 
     @pytest.mark.parametrize("cell", ["2013-02-31", "2013-07", "c. 2023",
                                       "2013-07-08 approx", "0000-01-01"])
@@ -1122,23 +1212,59 @@ class TestDateValuedYear:
         assert result["dropped"] == [{"column": header, "reason": "invalid_number"}]
         assert self._year(db) == self.DATE
 
-    @pytest.mark.parametrize("trash_first", [False, True])
-    @pytest.mark.parametrize("titles", [("same", "Same"), ("Same", "Same")])
-    def test_twins_with_no_isbn_keep_their_own_dates(self, admin_client, db, titles, trash_first):
-        """Two audiobooks with one title and author share one match, so a row
-        of the export can land on the other's item."""
-        from app.services import item_write
-        dates = ("2001-03-04", "2019-05-01")
+    @staticmethod
+    def _seed_twins(db, years, titles=("Same", "Same"), media="audiobook"):
         ids = [_insert_item(db, title=title, isbn=None, authors="A",
-                            media_type="audiobook", publish_year=date)
-               for title, date in zip(titles, dates)]
-        if trash_first:
-            item_write.trash_item(db, ids[0])
+                            media_type=media, publish_year=year)
+               for title, year in zip(titles, years)]
         db.execute("COMMIT")
+        return ids
+
+    @staticmethod
+    def _years(db, ids):
+        return [db.execute("SELECT publish_year FROM items WHERE id = ?", (i,)
+                           ).fetchone()[0] for i in ids]
+
+    @pytest.mark.parametrize("trashed", [None, 0, 1])
+    @pytest.mark.parametrize("titles", [("same", "Same"), ("Same", "Same")])
+    @pytest.mark.parametrize("years", [(2001, 2019), (2019, 2001),
+                                       ("2001-03-04", "2019-05-01")])
+    def test_twins_with_no_isbn_keep_their_own_years(
+            self, admin_client, db, years, titles, trashed):
+        """Two audiobooks with one title and author: each row of the export
+        lands on its own item, and a full date it agrees with becomes a year."""
+        from app.services import item_write
+        ids = self._seed_twins(db, years, titles)
+        if trashed is not None:
+            item_write.trash_item(db, ids[trashed])
+            db.execute("COMMIT")
         result = _import(admin_client, _export(admin_client), mode="update")
         assert result["errors"] == []
-        assert [db.execute("SELECT publish_year FROM items WHERE id = ?", (i,)
-                           ).fetchone()[0] for i in ids] == list(dates)
+        expected = [2001, 2019] if trashed is None and years[0] == "2001-03-04" else list(years)
+        assert self._years(db, ids) == expected
+
+    @pytest.mark.parametrize("empty", [None, "", "  "], ids=repr)
+    def test_a_twin_with_no_year_is_filled(self, admin_client, db, empty):
+        """An archive can hold a missing year as blank text."""
+        ids = self._seed_twins(db, (empty, 2019))
+        _import(admin_client, "title,authors,media_type,publish_year\nSame,A,audiobook,2014\n",
+                mode="update")
+        assert self._years(db, ids) == [2014, 2019]
+
+    GOODREADS = "Title,Author,Exclusive Shelf,Year Published\nSame,A,read,2019\n"
+
+    def test_a_goodreads_row_leaves_a_twins_stored_year(self, admin_client, db):
+        ids = self._seed_twins(db, (2001, 2005), media="book")
+        result = _import(admin_client, self.GOODREADS, mode="update")
+        assert (result["imported"], result["errors"]) == (0, [])
+        assert result["set_aside"] == [{"row": 2, "title": "Same", "reason": "unsure"}]
+        assert self._years(db, ids) == [2001, 2005]
+
+    def test_a_goodreads_row_with_no_twin_replaces_the_stored_year(self, admin_client, db):
+        ids = self._seed_twins(db, (2001,), media="book")
+        result = _import(admin_client, self.GOODREADS, mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert self._years(db, ids) == [2019]
 
     def test_a_title_match_with_no_twin_still_takes_another_year(self, admin_client, db):
         _insert_item(db, title="Alone", isbn=None, authors="A",
@@ -1337,3 +1463,400 @@ class TestDigitization:
         html = admin_client.get("/settings").text
         assert f"{column})" in html or f"{column}," in html
         assert f"""<span x-show="d.reason === '{reason}'"> {words}</span>""" in html
+
+
+class TestLiveAndTrashedTwinRoundTrip:
+    """A live item and a trashed one with the same title and no ISBN come back
+    as the same live item, whichever of the two the file lists first."""
+
+    @pytest.mark.parametrize("library", ["empty", "full"])
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("trashed_first", [True, False])
+    def test_the_live_twin_survives(self, admin_client, db, trashed_first, mode, library):
+        from app.services import item_write
+
+        def add(upc, publisher):
+            return _insert_item(db, title="Dune", isbn=None, media_type="dvd",
+                                upc=upc, publisher=publisher)
+
+        if trashed_first:
+            trashed = add("0000000000017", "Old Pub")
+            live = add("0000000000024", "Live Pub")
+        else:
+            live = add("0000000000024", "Live Pub")
+            trashed = add("0000000000017", "Old Pub")
+        item_write.trash_item(db, trashed)
+        db.execute("COMMIT")
+
+        exported = _export(admin_client)
+        order = [r["publisher"] for r in csv.DictReader(io.StringIO(exported))]
+        assert (order[0] == "Old Pub") is trashed_first  # both file orders are run
+        if library == "empty":
+            db.execute("DELETE FROM items")
+            db.execute("COMMIT")
+
+        result = _import(admin_client, exported, mode=mode)
+
+        assert result["errors"] == []
+        rows = db.execute(
+            "SELECT id, publisher FROM items WHERE deleted_at IS NULL"
+        ).fetchall()
+        assert [r["publisher"] for r in rows] == ["Live Pub"]
+        if library == "full":
+            assert rows[0]["id"] == live
+            assert _count(db) == 2
+
+
+class TestRefusedIsbn:
+    """A row whose ISBN the validator refuses keeps its item: it is matched by
+    barcode, else by title, written without the ISBN, and listed when the text
+    was lost."""
+
+    BAD = "9999999999999"
+    OTHER_BAD = "9780441172710"
+
+    def _book(self, db, title="Dune", **fields):
+        return _insert_item(db, **{"title": title, "authors": "F. Herbert",
+                                   "isbn": None, "media_type": "book", **fields})
+
+    @staticmethod
+    def _publishers(db, ids):
+        return [db.execute("SELECT publisher FROM items WHERE id = ?", (i,)).fetchone()[0]
+                for i in ids]
+
+    def test_a_new_location_is_created_and_the_row_is_listed(self, admin_client, db):
+        result = _import(admin_client, _csv(
+            {"title": "Shelved", "isbn": self.BAD, "location": "Brand New"}))
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert result["locations_created"] == ["Brand New"]
+        assert result["isbn_dropped"] == [{"row": 2, "title": "Shelved", "isbn": self.BAD}]
+        row = _item(db, "Shelved")
+        assert (row["isbn"], row["isbn10"], row["location_name"]) == (None, None, "Brand New")
+
+    def test_the_list_is_capped_and_the_count_is_not(self, admin_client, db):
+        result = _import(admin_client, _csv(
+            *({"title": f"Book {i}", "isbn": self.BAD} for i in range(30))))
+        assert (result["imported"], result["error_count"]) == (30, 0)
+        assert [d["row"] for d in result["isbn_dropped"]] == list(range(2, 22))
+        assert result["isbn_dropped_count"] == 30
+
+    def test_the_list_is_in_row_order_though_deleted_rows_run_last(self, admin_client, db):
+        result = _import(admin_client, _csv(
+            {"title": "Thrown Away", "isbn": self.BAD, "deleted": "1"},
+            {"title": "Kept", "isbn": self.OTHER_BAD}))
+        assert (result["trashed"], result["imported"]) == (1, 1)
+        assert result["isbn_dropped"] == [
+            {"row": 2, "title": "Thrown Away", "isbn": self.BAD},
+            {"row": 3, "title": "Kept", "isbn": self.OTHER_BAD}]
+
+    def test_a_long_text_is_cut_in_the_report(self, admin_client, db):
+        result = _import(admin_client, _csv({"title": "Long", "isbn": "9" * 150}))
+        assert result["isbn_dropped"] == [{"row": 2, "title": "Long", "isbn": "9" * 100}]
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    def test_an_export_into_its_own_library_changes_nothing(self, admin_client, db, mode):
+        item_id = self._book(db, isbn=self.BAD)
+        self._book(db, "Valid", isbn="9780441013593")
+        db.commit()
+        result = _import(admin_client, _export(admin_client), mode=mode)
+        assert result["errors"] == []
+        assert result["imported" if mode == "update" else "skipped"] == 2
+        assert (result["isbn_dropped"], result["isbn_dropped_count"]) == ([], 0)
+        assert _count(db) == 2
+        assert db.execute("SELECT isbn FROM items WHERE id = ?",
+                          (item_id,)).fetchone()["isbn"] == self.BAD
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    def test_an_export_into_an_empty_library_keeps_every_item(self, admin_client, db, mode):
+        self._book(db, "A Valid One", isbn="9780441013593")
+        self._book(db, "Refused", isbn=self.BAD)
+        db.commit()
+        exported = _export(admin_client)
+        _wipe_library(db)
+
+        result = _import(admin_client, exported, mode=mode)
+        assert (result["imported"], result["errors"]) == (2, [])
+        assert result["isbn_dropped"] == [{"row": 3, "title": "Refused", "isbn": self.BAD}]
+        assert _item(db, "Refused")["isbn"] is None
+
+        again = _import(admin_client, exported, mode=mode)
+        assert again["errors"] == []
+        assert _count(db) == 2
+
+    def test_an_update_of_an_item_with_no_isbn_is_listed_and_a_skip_is_not(
+            self, admin_client, db):
+        self._book(db)
+        db.commit()
+        content = _csv({"title": "Dune", "authors": "F. Herbert", "isbn": self.BAD})
+        skipped = _import(admin_client, content)
+        assert (skipped["skipped"], skipped["isbn_dropped_count"]) == (1, 0)
+        updated = _import(admin_client, content, mode="update")
+        assert (updated["imported"], updated["isbn_dropped_count"]) == (1, 1)
+        assert (_count(db), _item(db, "Dune")["isbn"]) == (1, None)
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("held, listed", [(BAD, 0), (None, 1)])
+    def test_a_restored_item_is_listed_only_when_it_lacks_the_text(
+            self, admin_client, db, held, listed, mode):
+        from app.services import item_write
+        item_write.trash_item(db, self._book(db, isbn=held))
+        db.commit()
+        result = _import(admin_client, _csv(
+            {"title": "Dune", "authors": "F. Herbert", "isbn": self.BAD}), mode=mode)
+        assert (result["restored"], result["isbn_dropped_count"]) == (1, listed)
+        assert (_count(db), _item(db, "Dune")["isbn"]) == (1, held)
+
+    @pytest.mark.parametrize("trashed", [None, 0, 1])
+    @pytest.mark.parametrize("titles", [("dune", "Dune"), ("Dune", "Dune"), ("Dune", "dune")])
+    @pytest.mark.parametrize("isbns", [(BAD, None), (None, BAD)])
+    def test_twins_keep_their_own_publishers(self, admin_client, db, isbns, titles, trashed):
+        """One title and author, one refused ISBN and one none, in either id
+        order and either file order: each row lands on its own item."""
+        from app.services import item_write
+        ids = [self._book(db, title, isbn=isbn, publisher=publisher)
+               for title, isbn, publisher in zip(titles, isbns, ("First", "Second"))]
+        if trashed is not None:
+            item_write.trash_item(db, ids[trashed])
+        db.commit()
+        rows = list(csv.DictReader(io.StringIO(_export(admin_client))))
+        # Edited, so a row that is skipped or lands elsewhere is seen.
+        result = _import(admin_client, _csv(
+            *({**r, "publisher": r["publisher"] + " Press"} for r in rows)), mode="update")
+        assert (result["errors"], result["isbn_dropped"]) == ([], [])
+        expected = ["First Press", "Second Press"]
+        if trashed is not None:  # its row is skipped
+            expected[trashed] = expected[trashed].removesuffix(" Press")
+        assert self._publishers(db, ids) == expected
+        assert _count(db) == 2
+
+    def test_a_live_item_with_no_isbn_beats_a_trashed_exact_match(self, admin_client, db):
+        from app.services import item_write
+        trashed = self._book(db, isbn=self.BAD, publisher="Old")
+        live = self._book(db, publisher="Live")
+        item_write.trash_item(db, trashed)
+        db.commit()
+        result = _import(admin_client, _csv(
+            {"title": "Dune", "authors": "F. Herbert", "isbn": self.BAD,
+             "publisher": "New"}), mode="update")
+        assert (result["imported"], result["restored"]) == (1, 0)
+        assert self._publishers(db, [trashed, live]) == ["Old", "New"]
+
+    def test_one_text_on_two_titles_is_two_items(self, admin_client, db):
+        content = _csv({"title": "One", "isbn": self.BAD}, {"title": "Two", "isbn": self.BAD})
+        assert _import(admin_client, content)["imported"] == 2
+        self._book(db, "Three", authors=None, isbn=self.BAD)
+        db.commit()
+        result = _import(admin_client, content, mode="update")
+        assert (result["imported"], _count(db)) == (2, 3)
+        result = _import(admin_client, _csv({"title": "Four", "isbn": self.BAD}), mode="update")
+        assert (result["imported"], _count(db)) == (1, 4)
+
+    def test_a_different_stored_isbn_is_no_match(self, admin_client, db):
+        self._book(db, isbn=self.OTHER_BAD)
+        self._book(db, isbn="9780441013593")
+        db.commit()
+        result = _import(admin_client, _csv(
+            {"title": "Dune", "authors": "F. Herbert", "isbn": self.BAD}), mode="update")
+        assert (result["imported"], _count(db)) == (1, 3)
+
+    @pytest.mark.parametrize("stored_upc, count", [("5012345678900", 2), (None, 3)])
+    def test_a_barcode_decides_before_the_title(
+            self, admin_client, db, monkeypatch, stored_upc, count):
+        """No production normalizer emits a barcode beside a refused ISBN, so
+        one is patched in. A barcode nothing holds does not go on to the title."""
+        from app.services import reading_imports
+        by_title = self._book(db, isbn=self.BAD, publisher="Title")
+        by_barcode = self._book(db, "Other Name", upc=stored_upc, publisher="Barcode")
+        db.commit()
+        real = reading_imports.NORMALIZERS[reading_imports.GENERIC]
+        monkeypatch.setitem(reading_imports.NORMALIZERS, reading_imports.GENERIC,
+                            lambda row: {**real(row), "upc": "5012345678900"})
+        result = _import(admin_client, _csv(
+            {"title": "Dune", "authors": "F. Herbert", "isbn": self.BAD,
+             "publisher": "New"}), mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert result["isbn_dropped_count"] == 1
+        assert _count(db) == count
+        assert self._publishers(db, [by_title, by_barcode]) == [
+            "Title", "New" if stored_upc else "Barcode"]
+
+    def test_a_failed_row_is_an_error_and_not_listed(self, admin_client, db):
+        result = _import(admin_client, _csv(
+            {"title": "Fails", "isbn": self.BAD, "location": "Missing / Shelf"}))
+        assert result["errors"] == ['Row 2: location "Missing / Shelf" not found']
+        assert (result["isbn_dropped"], result["isbn_dropped_count"]) == ([], 0)
+        assert _count(db) == 0
+
+
+def _dune(isbn, publisher, title="Dune", **cells):
+    return {"title": title, "authors": "F. Herbert", "isbn": isbn,
+            "media_type": "book", "publisher": publisher, **cells}
+
+
+class TestSameTitleRowsInOneFile:
+    """Two rows with one title, author and type and different ISBN cells are two
+    books. A row never lands on the item an earlier row of its file took."""
+
+    BAD = TestRefusedIsbn.BAD
+    OTHER_BAD = TestRefusedIsbn.OTHER_BAD
+
+    @staticmethod
+    def _rows(db):
+        return [(r["title"], r["publisher"], r["deleted_at"] is not None) for r in db.execute(
+            "SELECT title, publisher, deleted_at FROM items ORDER BY id")]
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("isbns", [
+        (BAD, ""), ("", BAD), (BAD, OTHER_BAD), (OTHER_BAD, BAD), (BAD, "", OTHER_BAD)])
+    def test_each_row_keeps_its_own_item(self, admin_client, db, isbns, mode):
+        names = [f"Pub {i}" for i in range(len(isbns))]
+        # The page count stays, so an edited row still agrees with its own item.
+        content = _csv(*(_dune(i, n, page_count=100 + k)
+                         for k, (i, n) in enumerate(zip(isbns, names))))
+        expected = [("Dune", n, False) for n in names]
+
+        first = _import(admin_client, content, mode=mode)
+        assert (first["imported"], first["skipped"], first["errors"]) == (len(isbns), 0, [])
+        assert first["isbn_dropped_count"] == sum(map(bool, isbns))
+        assert self._rows(db) == expected
+
+        # Edited, so an Update that lands on the other item is seen.
+        edited = _csv(*(_dune(i, n + " Press", page_count=100 + k)
+                        for k, (i, n) in enumerate(zip(isbns, names))))
+        again = _import(admin_client, edited, mode=mode)
+        assert again["imported" if mode == "update" else "skipped"] == len(isbns)
+        if mode == "update":
+            expected = [("Dune", n + " Press", False) for n in names]
+        assert self._rows(db) == expected
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("isbn", [BAD, ""])
+    @pytest.mark.parametrize("field", ["title", "authors"])
+    def test_only_ascii_letters_fold(self, admin_client, db, field, isbn, mode):
+        content = _csv(_dune(isbn, "Upper", **{field: "\u00c9t\u00e9"}),
+                       _dune(isbn, "Lower", **{field: "\u00e9t\u00e9"}))
+        for _ in range(2):
+            assert _import(admin_client, content, mode=mode)["errors"] == []
+            assert [r[1] for r in self._rows(db)] == ["Upper", "Lower"]
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("live_isbn, deleted_isbn", [("", ""), (BAD, ""), ("", BAD)])
+    def test_a_deleted_row_is_skipped_on_the_item_its_twin_took(
+            self, admin_client, db, live_isbn, deleted_isbn, mode):
+        # With no `source` column the file is not Shelf's own, where the twin
+        # would go to Trash.
+        content = _csv(_dune(deleted_isbn, "Old", deleted="1"), _dune(live_isbn, "Live"))
+        header, rows = content.split("\n", 1)
+        content = header.replace("source", "notes") + "\n" + rows
+        for _ in range(2):
+            result = _import(admin_client, content, mode=mode)
+            assert (result["trashed"], result["errors"]) == (0, [])
+            assert self._rows(db) == [("Dune", "Live", False)]
+
+    def test_a_failed_row_takes_no_item(self, admin_client, db, monkeypatch):
+        """The first row matches the held item and then fails, so the item is
+        still free for the second row."""
+        from app.services import tags
+        real = tags.attach_tags
+
+        def failing(conn, item_id, names):
+            if names == ["boom"]:
+                raise ValueError("no tags today")
+            return real(conn, item_id, names)
+
+        monkeypatch.setattr(tags, "attach_tags", failing)
+        _insert_item(db, title="Dune", authors="F. Herbert", isbn=None,
+                     media_type="book")
+        db.commit()
+        result = _import(admin_client, _csv(
+            _dune(self.BAD, "First", tags="boom"), _dune("", "Second")), mode="update")
+        assert result["errors"] == ["Row 2: no tags today"]
+        assert self._rows(db) == [("Dune", "Second", False)]
+
+    def test_a_taken_item_still_counts_as_a_twin(self, admin_client, db):
+        """The second row has one free item left, and is still not trusted with
+        a disc format."""
+        content = _csv(_dune(self.BAD, "A", media_type="dvd"), _dune("", "B", media_type="dvd"))
+        _import(admin_client, content)
+        _import(admin_client, _csv(
+            _dune(self.BAD, "A", media_type="dvd", disc_format="dvd"),
+            _dune("", "B", media_type="dvd", disc_format="uhd")), mode="update")
+        assert [r[0] for r in db.execute("SELECT disc_format FROM items ORDER BY id")] == [None, None]
+
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("isbns", [(BAD, ""), ("", BAD)])
+    def test_an_old_export_adds_no_second_copy_of_a_deleted_book(
+            self, admin_client, db, isbns, mode):
+        """Both books were live when the file was written. The one that holds the
+        refused text is in Trash now."""
+        from app.services import item_write
+        _insert_item(db, title="Dune", authors="F. Herbert", isbn=None,
+                     media_type="book", publisher="Kept")
+        gone = _insert_item(db, title="Dune", authors="F. Herbert", isbn=self.BAD,
+                            media_type="book", publisher="Gone")
+        item_write.trash_item(db, gone)
+        db.commit()
+        result = _import(admin_client, _csv(
+            *(_dune(i, "Gone" if i else "Kept") for i in isbns)), mode=mode)
+        assert result["errors"] == []
+        assert [r[:2] for r in self._rows(db)] == [("Dune", "Kept"), ("Dune", "Gone")]
+
+
+@pytest.mark.parametrize("mode", ["skip", "update"])
+def test_a_repeated_barcode_still_makes_an_item_when_its_first_row_fails(
+        admin_client, db, monkeypatch, mode):
+    """Libib is the one format that carries a barcode (G282). Rows one and two
+    share a new one. The first fails, so the second makes the item, and the
+    third, with the title alone, cannot be told from it."""
+    from app.services import item_write
+    held = _insert_item(db, title="Album", authors="Band", isbn=None, media_type="cd",
+                        publisher="Kept", publish_year=1999)
+    db.commit()
+    real, reached = item_write.insert_item, []
+
+    def failing(conn, *args, **fields):
+        if fields.get("upc"):
+            reached.append(fields["publisher"])
+            if len(reached) == 1:
+                raise ValueError("no room")
+        return real(conn, *args, **fields)
+
+    monkeypatch.setattr(item_write, "insert_item", failing)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["item_type", "title", "creators", "ean_isbn13", "upc_isbn10",
+                     "publisher", "publish_date", "status"])
+    for code, publisher, year in (("0098707418228", "One", 2001), ("0098707418228", "Two", 2002),
+                                  ("", "Three", 2003)):
+        writer.writerow(["music", "Album", "Band", code, "", publisher, year, ""])
+
+    result = _import(admin_client, out.getvalue(), mode=mode)
+
+    assert reached == ["One", "Two"]
+    assert result["errors"] == ["Row 2: no room"]
+    assert result["set_aside"] == [{"row": 4, "title": "Album", "reason": "unsure"}]
+    assert [tuple(r) for r in db.execute("SELECT id, publisher, publish_year FROM items ORDER BY id")] == [
+        (held, "Kept", 1999), (held + 1, "Two", 2002)]
+
+
+@pytest.mark.parametrize("mode", ["skip", "update"])
+def test_a_repeated_asin_is_one_item_when_a_middle_row_fails(admin_client, db, monkeypatch, mode):
+    """The first row made the item, so the third finds it, and a last row with
+    the title alone is the title's other book. Skip mode was always right."""
+    from app.services import csv_import
+    real, reached = csv_import.match_audiobook, []
+
+    def failing(conn, asin):
+        reached.append(asin)
+        if len(reached) == 2:
+            raise ValueError("no answer")
+        return real(conn, asin)
+
+    monkeypatch.setattr(csv_import, "match_audiobook", failing)
+    result = _import(admin_client, _cli_tsv({}, {}, {}, {"asin": ""}), mode=mode)
+
+    assert result["format"] == "audible_cli"
+    assert reached == [ASIN_A] * 3
+    assert result["errors"] == ["Row 3: no answer"]
+    assert [(r["row"], r["reason"]) for r in result["set_aside"]] == [(4, "repeat")]
+    assert [r[0] for r in db.execute("SELECT asin FROM items ORDER BY id")] == [ASIN_A, None]

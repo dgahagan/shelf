@@ -54,7 +54,7 @@ from app import browse_columns, browse_filters, household, i18n
 from app import config as app_config
 from app.base_path import BasePathHeadersMiddleware
 from app.body_limit import BodyLimitMiddleware
-from app import proxy_trust, sign_in_return
+from app import proxy_trust, sign_in_return, version
 from app.proxy_trust import PeerCapture
 from app.routers.auth_routes import _log_name
 from app.config import (
@@ -81,9 +81,11 @@ from app.services import audnexus
 from app.services import backup_tmp
 from app.services import borrow_notify
 from app.services import rating
+from app.services import release_notes
+from app.services import update_check
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, readers
+from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -107,8 +109,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["X-XSS-Protection"] = "1; mode=block"
-        # No 'unsafe-inline', no CDN hosts, and no 'unsafe-eval': all JS is
-        # served from /static and Alpine is the CSP build (no new Function) —
+        # Scripts come only from Shelf itself: no inline scripts, no CDN hosts and
+        # no eval. All JS is served from /static and Alpine is the CSP build (no
+        # new Function). Inline styles are allowed —
         # see .devdocs/archive/completed/CSP_BUNDLING.md and .devdocs/archive/completed/ALPINE_CSP.md.
         # scripts/check_alpine_csp.py keeps template expressions parseable.
         response.headers["Content-Security-Policy"] = (
@@ -318,10 +321,17 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
     return await call_next(request)
 
 
+def _access_refused(text: str) -> Response:
+    """The auth stage's 403 for `/api` and htmx: plain text, and the event the
+    page words as a toast. htmx never shows a 4xx body (G145)."""
+    trigger = {"shelfRefused": {"target": "body", "kind": "access"}}
+    return PlainTextResponse(text, status_code=403, headers={"HX-Trigger": json.dumps(trigger)})
+
+
 def _no_library_response(request: Request, path: str) -> Response:
     """403 for a signed-in user who belongs to no library (D5)."""
     if path == "/api" or path.startswith("/api/") or request.headers.get("hx-request"):
-        return PlainTextResponse("No library membership", status_code=403)
+        return _access_refused("No library membership")
     return templates.TemplateResponse(request, "no_library.html", {}, status_code=403)
 
 
@@ -333,7 +343,7 @@ def _proxy_refused_response(request: Request, path: str, refusal: str, name: str
     """
     from app.auth import PROXY_REFUSAL_TEXT
     if path == "/api" or path.startswith("/api/") or request.headers.get("hx-request"):
-        return PlainTextResponse(PROXY_REFUSAL_TEXT[refusal], status_code=403)
+        return _access_refused(PROXY_REFUSAL_TEXT[refusal])
     request.state.user = None
     return templates.TemplateResponse(
         request, "proxy_notice.html", {"kind": refusal, "name": name}, status_code=403)
@@ -1283,6 +1293,16 @@ async def _periodic_release_radar():
             logger.exception("Release-radar pass failed")
 
 
+async def _periodic_update_check():
+    """Background task: look for a newer Shelf once a day, while the check is on."""
+    while True:
+        await asyncio.sleep(300)  # check every 5 minutes
+        try:
+            await update_check.run_if_due()
+        except Exception:
+            logger.exception("Update check failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -1295,6 +1315,9 @@ async def lifespan(app: FastAPI):
     # Runs every startup (idempotent), which also covers restored backups.
     from app.crypto import migrate_sensitive_settings
     migrate_sensitive_settings()
+    # After init_db(): an unreadable changelog logs a warning, and that goes to
+    # the database.
+    release_notes.record_start(version.current())
     # Proxy sign-in verdict, logged once, outside any DB block (G3).
     proxy_trust.startup_report()
     # A backup copy left by a process that was killed. Never raises.
@@ -1309,6 +1332,7 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(_periodic_loan_reminders(), name="loan_reminders"))
         tasks.append(asyncio.create_task(_periodic_price_alerts(), name="price_alerts"))
         tasks.append(asyncio.create_task(_periodic_release_radar(), name="release_radar"))
+        tasks.append(asyncio.create_task(_periodic_update_check(), name="update_check"))
         from app.services import cover_queue
         cover_task = cover_queue.start()
         if cover_task is not None:
@@ -1620,6 +1644,57 @@ class _ReadersNav:
         return bool(self._load())
 
 
+class _NoticeBell:
+    """The header's bell for one render (`app/services/notices.py`).
+
+    Built like `_BorrowNav`, with **no query at construction**: a fragment,
+    which draws no header, pays nothing. No module-level cache (G13) and no
+    Jinja global (G92).
+
+    `.shown`: does this person have a bell? Their role and the feature flags
+    decide. Not while reading as a managed reader: the screen may be in a
+    child's hands, and opening the bell would mark the guardian's notices.
+
+    `.new`: is the dot lit? Asked once per render, on one connection. A failed
+    read logs one warning and answers no: the bell never fails a page.
+    """
+
+    def __init__(self, user, reading_as):
+        self._user = None if reading_as else user
+        self._kinds = None
+        self._new = None
+
+    def _allowed(self):
+        if self._kinds is None:
+            from app.services import notices as notice_rules
+            self._kinds = notice_rules.kinds(self._user)
+        return self._kinds
+
+    @property
+    def shown(self) -> bool:
+        return bool(self._allowed())
+
+    @property
+    def new(self) -> bool:
+        if self._new is None:
+            self._new = False
+            allowed = self._allowed()
+            if allowed:
+                from app.services import notices as notice_rules
+                try:
+                    build = version.current()
+                    with get_db() as db:
+                        self._new = notice_rules.has_new(db, self._user, allowed, build)
+                except Exception:
+                    logger.warning("Could not read the notices", exc_info=True)
+        return self._new
+
+    @property
+    def household_id(self) -> int | None:
+        """The library this page is drawn for; the form sends it back (G226)."""
+        return self._user["household_id"] if self._user else None
+
+
 def _household_context(user):
     """`household` and `households` for every render (Households 2a, design §2).
 
@@ -1651,6 +1726,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
     borrow_nav = _BorrowNav(user)
     reading_as = getattr(request.state, "reading_as", None)
     readers_nav = _ReadersNav(user)
+    bell = _NoticeBell(user, reading_as)
     active, memberships = _household_context(user)
     context = kwargs.get('context', None)
     if context is None:
@@ -1663,6 +1739,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
                 a.setdefault("borrow_nav", borrow_nav)
                 a.setdefault("reading_as", reading_as)
                 a.setdefault("readers_nav", readers_nav)
+                a.setdefault("bell", bell)
                 a.setdefault("household", active)
                 a.setdefault("households", memberships)
                 break
@@ -1673,6 +1750,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
         context.setdefault("borrow_nav", borrow_nav)
         context.setdefault("reading_as", reading_as)
         context.setdefault("readers_nav", readers_nav)
+        context.setdefault("bell", bell)
         context.setdefault("household", active)
         context.setdefault("households", memberships)
 
@@ -1764,6 +1842,7 @@ async def health():
 app.include_router(auth_routes.router)
 app.include_router(pages.router)
 app.include_router(setup_guide.router)
+app.include_router(version_page.router)
 app.include_router(libraries.router)
 app.include_router(libraries.page_router)
 app.include_router(account.page_router)
@@ -1786,10 +1865,12 @@ app.include_router(items_catalog.router)
 app.include_router(items_rating.router)
 app.include_router(items_reads.router)
 app.include_router(digitization.router)
+app.include_router(trip.router)
 app.include_router(journal.router)
 app.include_router(reading_goals.router)
 app.include_router(up_next.router)
 app.include_router(saved_searches.router)
+app.include_router(notices.router)
 app.include_router(items_board_games.router)
 app.include_router(items_music_scan.router)
 app.include_router(locations.router)

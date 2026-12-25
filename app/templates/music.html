@@ -11,6 +11,12 @@
         <a href="{{ base_path }}/browse" class="text-sm px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-shelf-muted hover:text-shelf-text">{{ _('Browse all media') }}</a>
     </div>
 
+    {# A refused add answers at the address of its form: see `data-page-address` in
+       app.js. A search error keeps its address, which holds the search. #}
+    {% if error %}
+    <div data-testid="music-error" {% if refused_add %}data-page-address="{{ base_path }}/music" {% endif %}role="alert" class="mb-6 rounded-lg border border-shelf-border bg-shelf-card px-4 py-3 text-sm text-shelf-error">{{ error }}</div>
+    {% endif %}
+
     <form method="get" action="{{ base_path }}/music" class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6">
         <h2 class="text-lg font-semibold mb-4">{{ _('Find a release') }}</h2>
         <div class="space-y-3">
@@ -36,10 +42,6 @@
             {% if q or artist or barcode or catalog_number %}<a href="{{ base_path }}/music" class="px-4 py-2 text-sm text-shelf-muted hover:text-shelf-text">{{ _('Clear') }}</a>{% endif %}
         </div>
     </form>
-
-    {% if error %}
-    <div role="alert" class="mb-6 rounded-lg border border-shelf-border bg-shelf-card px-4 py-3 text-sm text-shelf-error">{{ error }}</div>
-    {% endif %}
 
     {% if results %}
     <section class="mb-6">
@@ -68,7 +70,7 @@
                             <option value="" selected disabled>{{ _('Choose format') }}</option>
                             {% endif %}
                             {% for key, label in music_media_types.items() %}
-                            <option value="{{ key }}" {% if key == release.shelf_media_type %}selected{% endif %}>{{ label }}</option>
+                            <option value="{{ key }}" {% if key == release.shelf_media_type %}selected{% endif %}>{{ _(label) }}</option>
                             {% endfor %}
                         </select>
                         <select name="location_id" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
@@ -97,7 +99,7 @@
                 <div class="flex items-center justify-between gap-4">
                     <div class="min-w-0">
                         <p class="font-medium">{{ item.title }}</p>
-                        <p class="text-xs text-shelf-muted mt-1">{% if item.authors %}{{ item.authors }} · {% endif %}{{ music_media_types.get(item.media_type, item.media_type) }}{% if item.release_date %} · {{ item.release_date }}{% elif item.publish_year %} · {{ item.publish_year }}{% endif %}{% if item.catalog_number %} · {{ item.catalog_number }}{% endif %}</p>
+                        <p class="text-xs text-shelf-muted mt-1">{% if item.authors %}{{ item.authors }} · {% endif %}{{ _(music_media_types[item.media_type]) if item.media_type in music_media_types else item.media_type }}{% if item.release_date %} · {{ item.release_date }}{% elif item.publish_year %} · {{ item.publish_year }}{% endif %}{% if item.catalog_number %} · {{ item.catalog_number }}{% endif %}</p>
                     </div>
                     <span class="text-sm text-shelf-muted">{{ _('View') }}</span>
                 </div>

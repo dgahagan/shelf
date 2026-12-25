@@ -543,9 +543,10 @@ PY
   `BEGIN IMMEDIATE` race then tolerated the winner's duplicate column and
   died on `UNIQUE constraint failed: schema_version.version`, crashing one
   startup while the database itself stayed consistent. Reachable on a single
-  container, not just multi-replica: the backup-restore endpoint
-  (`app/routers/settings.py`) runs `init_db()` against the live database
-  while a boot may be in progress.
+  container then, not just multi-replica: the backup-restore endpoint ran
+  `init_db()` against the live database while a boot could be in progress.
+  Since 2026-12-23 a restore migrates its own temp file instead
+  (`app/services/db_restore.py`), so only overlapping boots are left.
 - **Evidence:** `b9d3ccf` (2026-08-20, found by the Codex plan review of
   issue #24 and reproduced in
   `tests/test_items.py::TestManualValueMigration::test_overlapping_runners_do_not_double_apply`).
@@ -871,8 +872,9 @@ assert messages == ["Delete location 'Shelf A'?"]
   and restoring the dead inline `onclick` — the exact state shipped in
   v0.10.1 — fails 3 of 4. Two older call sites had the same blind spot;
   `tests/e2e/test_item_crud.py`'s delete test was tightened on 2026-08-22
-  (`fab8e05`, item-detail-hidden-fields T5) and now records the message and
-  asserts `["Delete 'Book To Delete'?"]`. The last bare handler,
+  (`fab8e05`, item-detail-hidden-fields T5) to record the message. It was
+  removed on 2026-12-24: `tests/e2e/test_trash.py`'s delete-and-restore test
+  records the same dialog. The last bare handler,
   `tests/e2e/test_csrf_and_xss_fixes.py`'s bulk-delete test, was tightened in
   the Lever 1 verification-gate branch (2026-08-24): it now records the message
   and pins it to `Delete <n> items?` with `n >= 1` — the shared session DB makes
@@ -1416,9 +1418,10 @@ python -c "from app.services.openlibrary import USER_AGENT as U; assert 'http' i
     (29 ms, wrong result) — same site, same test, opposite verdicts. Ask which
     edge of the race your instrument actually moves.
   - A corollary worth stating once: **an assertion that cannot fail cannot be
-    mutation-checked at all.** `test_item_delete`'s post-delete tail is an
-    `if/else` whose branches are `assert True` and
-    `assert body.inner_text() != ""`. No waiter, however broken, reddens it. If
+    mutation-checked at all.** The post-delete tail of `test_item_delete`
+    (removed 2026-12-24) was an `if/else` whose branches were `assert True` and
+    `assert body.inner_text() != ""`. No waiter, however broken, reddened it.
+    `make check-tests` now refuses both lines in `tests/e2e/`. If
     a mutation check comes back green, read the assertion before you trust the
     code — it may not be asserting anything.
 
@@ -1788,12 +1791,23 @@ grep -rn "setattr(.*_enrich_import_covers\|setattr(.*_lookup_metadata\|setattr(.
   down: a `start()` that swallows a post-`getUserMedia` failure (`await
   video.play().catch(() => {})`) reports success and leaves the acquired
   tracks running behind a viewfinder the page then closes.
-- **Verify:** the three lifecycle pins must be green — and see G31 on
-  mutating **both** re-entry guards, not one:
+- **The exit that comes before the stream.** Cancel can be pressed while the
+  browser is still asking for permission. Then there is no stream to stop yet,
+  and a teardown that only ends the current stream does nothing: the late stream
+  is attached behind a closed viewfinder. So `stop()` must cancel the start in
+  flight, each start must own its own stream, and a cancelled start must resolve
+  `false` instead of rejecting, or its page's `catch` closes the newer camera.
+  Reproduced on 2026-12-24 for every camera in Shelf, on both decoders: the
+  track stayed live after Cancel, and on Scan with ZXing the hidden camera
+  posted a barcode to `/api/scan`. Fixed in `a2ceccd5` (Photo Intake), `9db2f3f2`
+  (`scanner-engine.js`) and `938ab21e` (the pages).
+- **Verify:** the three lifecycle pins and the cancel tests must be green — and
+  see G31 on mutating **both** re-entry guards, not one:
 
 ```bash
 python -m pytest tests/e2e/test_intake.py -m e2e -q \
   -k 'read_photo_unavailable or repeated_take_photo or play_failure'
+python -m pytest tests/e2e/test_camera_cancel.py -m e2e -q
 ```
 
 - **Status:** documented. Not a lint candidate — it is a state-machine rule,
@@ -2005,8 +2019,10 @@ python -m pytest tests/e2e/test_responsive.py -m e2e -q
 - **Gap (deferred, codex-M3):** a page the browser opens itself is guarded
   only after it exists. `tests/e2e/test_card_creator_links.py:38-41` attaches
   after the Ctrl-click tab opens, so the tab's first request is missing from
-  its record; the lint checks `new_page()` only. Revisit trigger: a second
-  `expect_page` site, or a red run of that test with an empty popup record.
+  its record; the lint checks `new_page()` only. The second `expect_page` site
+  (`tests/e2e/test_scan_queue.py`) attaches before the click, with
+  `ctx.once("page", attach_page_guard)`; copy that. Revisit trigger: a red run
+  of the first test with an empty popup record.
 - **Status:** linted — `make check-tests`.
 
 ## G45 — When one helper fans out over several metadata providers
@@ -2046,6 +2062,11 @@ python -m pytest tests/e2e/test_responsive.py -m e2e -q
   `httpx.HTTPError` alone, so `fetch-synopsis` would have answered 500.
   Cross-vendor plan review caught it before any code existed (`da58115`).
   List the enclosing function of each call site, not only the module.
+- **Updated 2026-12-24** (plan `defect-sweep-2026-12m`): Open Library, Google
+  Books and Hardcover's edition and library answers no longer lean on a parse
+  guard for this. They read the list through `provider_fields.texts`/`objects`,
+  which drop a bare string or mapping, so the raise is not reached and the book
+  is kept without authors.
 - **Why:** the failure is invisible on paper and total at runtime. Issue #36's
   implementation plan specified one search ladder for the film and game paths
   and asserted the save tail was unchanged — correct for TMDb, wrong for IGDB,
@@ -3270,17 +3291,15 @@ grep -rn "netloc" app/services/*.py app/routers/*.py
 
 ## G67 — When your change adds lines to a module at its size cap
 
-- **Rule:** `tests/test_module_sizes.py` caps ten files, and
-  `app/routers/items_common.py` sits nine lines under its cap of 900 (**891 as
-  of `7a1b5ec`, 2026-09-03**, when plan `intake-media-lookup`'s T2 moved
-  `UPC_METADATA_PROVIDERS` and `search_one_game` out to
-  `app/services/title_lookup.py` under a hard net-negative budget; it was 899
-  as of `a8e97a5`, 2026-09-02, and 900 before that). **Do not read that
-  headroom as comfort** — it was bought once, by a task scoped to buy it, and
-  the file has been at or within one line of the cap twice. Before scoping work
-  that touches it, read `LIMITS` in that test and check the headroom you
-  actually have —
-  and when there is none, plan the extraction as part of the task rather than
+- **Rule:** `tests/test_module_sizes.py` caps 25 files. The ones with the
+  least room on 2026-12-24 are `app/services/archive_apply.py` (**1250 of
+  1250**), `app/services/archive_reader.py` (698/700),
+  `app/services/csv_import.py` (748/750), `app/routers/item_copies.py`
+  (397/400) and `app/routers/items.py` (1598/1600).
+  `app/routers/items_common.py`, which this entry was written about, has room
+  again (820/900). Before scoping work that touches a capped file, read
+  `LIMITS` in that test and check the headroom you actually have — and when
+  there is none, plan the extraction as part of the task rather than
   discovering it when the suite goes red. The cap's own instruction says where
   the lines should go: *"move domain logic to `app/services/`"*.
 - **Why:** it is a tripwire that fires on the change *after* the one that
@@ -3309,13 +3328,6 @@ for path, cap in re.findall(r'\"([^\"]+\.(?:py|html))\": \((\d+),', src):
 "
 ```
 
-- **Also `app/routers/items.py`:** 1571/1600 as of plan
-  `scan-977-periodicals` (2026-10-15). It reached 1596, then
-  `_find_item_by_barcode` was extracted (−30), and the 977 dispatch added +5.
-  29 lines are left. `items_scan_modes.py` now holds `_find_item_by_barcode`.
-  Plan `audit-sessions` (2026-10-21, `a60780e`) deleted `/api/inventory/missing`
-  from `items.py`: **1527/1600**. `items_scan_modes.py` 317/400,
-  `scan_inventory.py` 212/300, `routers/item_copies.py` 375/400 at that point.
 - **Status:** documented. The cap is already mechanically enforced — what is
   missing is the *warning* before the budget is spent, not the failure after.
   A lint that fails at 95% of a cap would move the signal to the change that
@@ -3628,6 +3640,10 @@ EOF
   it belongs in the changelog and the integrations page, because a user
   who exported an archive before it and restores it after will see the
   ASIN rows reported as "imported without its ISBN".
+- **The scrub is now a named exception.** A sync now leaves out a
+  field ABS has no value for, so an ISBN is no longer cleared as a side effect
+  of always writing it. `clear_isbn` in `audiobookshelf.sync` clears only a
+  value that is not a valid ISBN and has an ASIN's shape. A typed ISBN stays.
 - **Two-stage flows must pre-clean in both stages.** Archive import plans a
   verdict per row and applies it later; pre-cleaning only `apply_plan` made
   the plan dedupe on the raw ISBN (no match → `create`) and the apply on the
@@ -4180,10 +4196,12 @@ grep -n "__guardToastAppends" tests/e2e/test_component_load_guard.py
   - **Mechanism and assertion disagree, at two sites out of twenty-five.**
     `test_bulk_actions.py` fires an Alpine `fetch` *and* a `location.reload()`,
     but its assertion reads the **database**, so the response is the whole
-    contract and the reload is irrelevant. `test_item_crud.py` fires HTMX, but
-    the DELETE answers 200 with a body and the navigation is a *second*,
-    JS-driven step (`static/js/app.js:206`), and its assertion reads
-    `page.url` — so it needs `expect_navigation`, not `expect_response`.
+    contract and the reload is irrelevant. The delete test in
+    `test_item_crud.py` (removed 2026-12-24; `test_trash.py` has the same
+    shape) fired HTMX, but the DELETE answers 200 with a body and the
+    navigation is a *second*, JS-driven step (`goto-browse` in
+    `static/js/app.js`), and its assertion read `page.url` — so it needed
+    `expect_navigation`, not `expect_response`.
     Classifying by mechanism gets both of these wrong.
   - **A wrapper helper would re-introduce the bug.** `click_and_wait(...)`
     reads as "click, then wait", which is exactly the defect written to look
@@ -4400,12 +4418,12 @@ python -m pytest "tests/test_archive.py::TestArchiveCopiesImport::test_a_rejecte
   only copy is trashed is a zero-copy item** — it falls back to the seam,
   which is the same answer `delete_copy` already produces for a hard-deleted
   last copy.
-- **Why:** the copy backfill is deliberately conservative — migration 26 and
-  `backfill_legacy_locations` create a primary copy only for rows that are
-  `owned = 1` **and** already located, because `owned` alone is not evidence
-  that a row is physical. So an upgraded database's **wishlist item with a
-  location has no copy row**, and the shelf audit has never filtered on
-  `owned`. A plain inner join drops those rows from every audit silently. The
+- **Why:** a location makes a first copy only for an **owned** item.
+  `sync_primary_location` has had that rule since `dbd8e69f` (2026-12-23), and
+  migration 26 and `backfill_legacy_locations` had it before. So **an unowned
+  item with a location has no copy row** unless a person added one or it was
+  owned before. That holds for one added today as well as one from an upgrade,
+  and the shelf audit has never filtered on `owned`. A plain inner join drops those rows from every audit silently. The
   same absence appears in tests, where `_insert_item` writes `items` directly
   and never reaches `sync_primary_location` — which makes it look like a test
   artefact and invites the wrong fix.
@@ -4428,6 +4446,12 @@ python -m pytest tests/test_scan_modes.py tests/test_audits_service.py -q
   `audits.expected_rows` (moved verbatim from the removed
   `/api/inventory/missing`), widened to one row per copy; the copy-less row has
   `copy_id` NULL.
+
+  **A write that moves or deletes copies must decide it too.** A duplicate
+  merge gives an owned, located item with no copy row its first copy before the
+  copies move (`item_merge._seed_first_copy`, `9e666b1f`, 2026-12-22);
+  otherwise that shelf goes with the deleted row, or an arriving copy's
+  overwrites it.
 
 - **Status:** documented. **Retire when `items.location_id` is retired** — the
   entry exists only because the seam does. Lint candidate, weakly: a query
@@ -4726,21 +4750,20 @@ done
   command ignores that directory by path — the marker is a second fence, never
   the only one.
 - **Why:** the two commands report in different formats and only one of them
-  parses. `scripts/stamp_test_badges.py` and `make verify` both read the count
-  out of the collection summary with a regex anchored on
-  `^(\d+) tests? collected`. With nothing deselected pytest prints
+  parses. `scripts/stamp_test_badges.py` reads the count out of the collection
+  summary with a regex anchored on `^(\d+) tests? collected` (`make verify` did
+  too, until its own count was removed on 2026-12-24). With nothing deselected pytest prints
   `239 tests collected`, which matches. Deselect a single test and it prints
-  `238/239 tests collected (1 deselected)` — which matches **neither** regex,
-  so `verify` exits `ERROR: could not determine unit test count` and the badge
-  stamper raises. The failure names the count, not the flag that broke it, so
+  `238/239 tests collected (1 deselected)` — which does **not** match, so the
+  badge stamper raises. The failure names the count, not the flag that broke it, so
   it reads as a collection problem rather than as the `-m` someone just added
   one line away. A *run* is unaffected: `N passed, 1 deselected` is a format
   nothing here parses.
 - **Evidence:** measured on pytest 9.0.3 while planning issue #123
   (2026-09-10), before the code existed — which is why `tests/contract/` is a
   directory rather than a bare `live` marker. `766d57c` added
-  `--ignore=tests/contract` to `test`, `test-verbose`, `test-fast`, `verify`'s
-  count and `stamp_test_badges.py`'s unit suite, and `-m "not live"` only to
+  `--ignore=tests/contract` to `test`, `test-verbose`, `test-fast`, the count
+  `verify` had then and `stamp_test_badges.py`'s unit suite, and `-m "not live"` only to
   `test` and `test-e2e`, the two that run. Both fences are deliberate: the path
   ignore is what keeps the counts parseable, the marker is what catches a
   `live` test landing in the wrong directory later.
@@ -4751,7 +4774,7 @@ done
 python -m pytest tests/ --ignore=tests/e2e --co -q | tail -1
 # -> 3059 tests collected                       <- parses
 python -m pytest tests/ --ignore=tests/e2e -m "not live" --co -q | tail -1
-# -> 3058/3059 tests collected (1 deselected)   <- matches neither regex
+# -> 3058/3059 tests collected (1 deselected)   <- does not match
 grep -n 'tests\? collected' Makefile scripts/stamp_test_badges.py
 ```
 
@@ -4769,12 +4792,13 @@ grep -n 'tests\? collected' Makefile scripts/stamp_test_badges.py
 
 - **Rule:** `item_write.update_item_fields(db, item_id, {"location_id": …})`
   re-enters `item_copies.sync_primary_location`, which **creates** a primary
-  copy when it finds none. So any code that removes or demotes copies and then
-  writes the `items.location_id` seam must leave the item with its intended
-  primary **before** the seam write — or the seam write puts back the row that
-  was just removed. Order the promotion first, then the seam. The same applies
-  to any future path that clears copies and re-points the seam in one
-  transaction.
+  copy of an **owned** item when it finds none (an unowned item gets none, so a
+  test of this order needs an owned one). So any code that removes or demotes
+  copies and then writes the `items.location_id` seam must leave the item with
+  its intended primary **before** the seam write — or the seam write puts back
+  the row that was just removed. Order the promotion first, then the seam. The
+  same applies to any future path that clears copies and re-points the seam in
+  one transaction.
 - **Why:** the two funnels call each other by design — the seam mirrors the
   primary, and `update_item_fields` exists partly to keep that true — so the
   re-entry is invisible at the call site. It reads as one ordinary funnel call.
@@ -5390,8 +5414,8 @@ EOF
   (`feat/soft-delete-collisions`, 2026-09-21.) The class grew with
   `feat/soft-delete-export` (2026-09-23): the two portable exports that carry
   Trash (the archive's item and copy reads, the CSV export's editor/admin
-  branch) and the archive import's trashed-twin lookup, whose title/author
-  base is covered by no constraint at all. Take the current count from
+  branch) and the archive import's trashed-twin lookup. The title pairing
+  (`import_pairs.read_library`) is one too. Take the current count from
   `scripts/check_items_live.py`, never from prose (G105).
 - **Why:** the failure is a 500 on a path that has a designed, friendly refusal
   a few lines away, and it cannot happen until something starts writing
@@ -6142,8 +6166,8 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
   `one_share_link` fixture in `tests/e2e/test_features.py` is the shape.
   **Cleaning up through raw `sqlite3.connect` runs with foreign keys OFF**, so
   deleting an `items` row does not cascade and does not refuse: an item that
-  gained a primary copy (any write carrying `location_id` — a CSV `location`
-  cell, the edit form, a bulk Move) leaves an orphan `item_copies` row
+  gained a primary copy (a write that gives an owned item a `location_id` — a
+  CSV `location` cell, the edit form, a bulk Move) leaves an orphan `item_copies` row
   pointing at a deleted item and at the location you delete next. Delete
   `item_copies` for the item first (`tests/e2e/test_csv.py`
   `test_import_card_lists_created_locations`, `4a4925f`, 2026-10-09).
@@ -6502,7 +6526,8 @@ python3 -c "from app.config import MEDIA_TYPES, STATUS_MEDIA_TYPES as S; print([
 
 - **Rule:** filter `upc_stub["requests"]` by path (`/lookup` is UPC Item DB),
   and never assert on the total length of the list. To prove a request went to
-  the second provider, assert that its own path is present.
+  the second provider, assert that its own path is present. A call to an outside
+  host is refused and recorded in `upc_stub["refused"]`, never here (G292).
 - **Why:** one stdlib stub fronts more than one provider. `_UpcStubHandler`
   appends **every** GET before it dispatches, and since
   `scan-977-periodicals` every E2E server also points `SHELF_ISSN_PORTAL_URL`
@@ -6632,6 +6657,10 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   which `static/js/app.js` words from the page's own catalog. Keep the fixed
   `"target": "body"`: htmx dispatches `HX-Trigger` on the control that sent
   the request, and a swap that removed it meanwhile swallows the event.
+  Auth's 403 for `/api` and htmx (no library, a refused proxy sign-in) sends the
+  same event with kind `access` and **keeps its text**, which other clients
+  read. A plain `fetch` never reads `HX-Trigger`: `app.js` wraps `window.fetch`
+  and raises `shelfRefused` from a 403 that carries it, and from no other status.
 - **Why:** htmx's default `responseHandling` maps `[45]..` to `swap: false`.
   The fragment is correct, the test reading it is green, and the user sees a
   click that did nothing. `HX-Trigger` is read before that rule is consulted,
@@ -6644,7 +6673,8 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   was already stated in `app/routers/item_copies.py`'s `_refusal` docstring,
   where a plan author cannot be expected to find it.
   `shelfRefused` and its `target`: plan `request-edge-limits` review codex-R1
-  (`070ae617`, `efa1580c`, 2026-12-10).
+  (`070ae617`, `efa1580c`, 2026-12-10). Kind `access` and the `fetch` wrapper:
+  `defect-sweep-2026-12l` (2026-12-24), pinned by `tests/e2e/test_access_lost.py`.
 - **Verify:** there are two `beforeSwap` overrides: Shelf Fill's, scoped to its
   summary (`static/js/shelf-fill.js`), and Home's Update dialog, scoped to its
   error slot (`app/templates/home.html`, G241). No `responseHandling` override
@@ -6843,8 +6873,15 @@ grep -rnE "^[A-Z_]+ *= *.*\bgettext\(" app/          # module-level translation:
 grep -rn "import gettext as _" app/routers/            # expect no hits
 ```
 
-- **Status:** documented. `make check-i18n` catches unextracted strings but 
-  not import-time translation.
+- **Status:** documented. `make check-i18n` catches unextracted strings, and
+  most unmarked text in templates, script messages and the common Python shapes
+  (toasts, refusals, `message` keys, shown errors), but not import-time
+  translation, nor a Python text in a tuple or built with `+=`.
+- **Also:** do not translate a text that code compares. The service returns the
+  English, wrapped in `N_()`, and the route translates it after the comparison.
+  Evidence: the Hardcover export counts a book as "not found" by the message
+  `services/hardcover.py` returns; translated there, every such book counted as an
+  error in German (`tests/test_messages_providers.py`).
 - **Also:** `i18n.gettext(message)` and `i18n.ngettext(singular, plural, n)`
   take **no format keywords**. Unlike Jinja's `_('… %(x)s', x=…)`, a router
   interpolates after translating: `i18n.gettext("Filled %(count)s") % {"count": n}`.
@@ -6873,7 +6910,7 @@ grep -rn "import gettext as _" app/routers/            # expect no hits
 - **Verify:**
 
 ```bash
-grep -n -A16 'desired = {' app/services/audiobookshelf.py   # every key here, and any desired["…"] = below it…
+grep -n -A22 'desired = {' app/services/audiobookshelf.py   # every key in `desired` and `optional`…
 grep -n 'FROM items\(_live\)\? WHERE' app/services/audiobookshelf.py   # …is in both SELECTs above these
 ```
 
@@ -7025,9 +7062,13 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   narrower regex and with the nested-scope rule disabled.
 - **Verify:** parse each adversarial fixture as YAML first, then require the
   guard to reject it; mutation-check by restoring the narrower pattern.
-- **Status:** active. Covered for `check_workflows.py` by
-  `tests/test_workflow_lint.py`. A YAML parser would close the class; the
-  design keeps the lint stdlib-only, so the fixtures are the backstop.
+- **Status:** enforced for `check_workflows.py`, with the fixtures in
+  `tests/test_workflow_lint.py`. Rule 6 (time limits) reads YAML. Rules 1 to 5
+  still read lines, because a parser drops the version comment, and rule 7
+  refuses each of their keys that YAML sees and they cannot. A new line rule
+  must therefore add its key to `_LINE_RULES`, or rule 7 does not guard it.
+- **Also:** parse a fixture that has a list as a key with `yaml.compose`.
+  `yaml.safe_load` refuses such a key, although it is valid YAML.
 
 ## G162 — When an E2E test waits on `navigator.serviceWorker.ready`
 
@@ -7049,6 +7090,8 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `wait_for_function`, which carries Playwright's own timeout
   (`test_store_pwa.py:66`). A bare `page.evaluate` has none.
 - **Status:** active. Lint candidate (the grep above is mechanical).
+- **Also:** a browser test that hangs names itself in the log after five minutes
+  (`STILL RUNNING`, `tests/e2e/still_running.py`). It still hangs: bound the wait.
 
 ## G163 — When the same cookie name can exist at two paths
 
@@ -7278,8 +7321,16 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   8 failures in `test_author_filter`, `test_card_creator_links` and
   `test_creator_caption_prefix`, all seeding through
   `author_index.reindex_item` on `sqlite3.connect`. Fixed in `be7e82a7`.
+- **`scoped_connect` gives the scope table and no views.** `get_db()` creates
+  the `*_live` views, so a seed calling a service that reads one uses
+  `with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:`.
+  A service can start reading a view several calls down: when the copy funnel
+  began to check locations, seven E2E files had to change (`4326655b`,
+  2026-12-24).
 - **Verify:** `grep -rn "sqlite3.connect" tests/e2e/*.py | grep -v conftest` —
   read each hit that is followed by an `app.services` call.
+  `python -c 'from tests.e2e.conftest import scoped_connect; print([r[0] for r in scoped_connect(":memory:").execute("SELECT name FROM sqlite_temp_master")])'`
+  lists `_scope` alone.
 - **Status:** active.
 
 ## G176 — When a lost-race handler re-reads the winner of a key that is still global
@@ -7397,7 +7448,7 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   changing a scoped view's shape, run `EXPLAIN QUERY PLAN` on every
   `LEFT JOIN items_live` site and look for `MATERIALIZE`.
 - **Verify:** that test and `test_init_db_gathers_planner_statistics` pass.
-  Deleting the `ANALYZE` in `init_db()` makes the second one red. The first
+  Deleting the `ANALYZE` in `prepare_database()` makes the second one red. The first
   runs its own `ANALYZE`, so it pins the planner, not the boot step.
 - **Status:** documented. With two equal households Browse still sorts
   (1.56 ms at 20k); a `(household_id, title)` index is item 14's call.
@@ -7567,10 +7618,22 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   (`4e123613`, 2026-12-12), pinned by
   `tests/e2e/test_up_next.py::test_second_press_after_a_lost_move_reply_moves_once`.
 - **Verify:** `grep -rln "data-busy-keep-enabled" static/js/app.js app/templates`
-  (expect the listener in `app.js` and six fragments: `rating_control`,
+  (expect the listener in `app.js`; twelve fragments: `rating_control`,
   `gift_row`, `reading_goal`, `reading_status`, `up_next_control`,
-  `up_next_list`; each must be idempotent or check a precondition).
-- **Status:** documented. Other self-swapping keyboard controls were not audited.
+  `up_next_list`, `digitization_control`, and under `settings/` `integrations`,
+  `library`, `buy_links`, `price_alerts`, `release_radar`; and the
+  barcode forms in `scan.html` and `shelf_fill.html`. `finish_panel` matches
+  too, but only in a comment that says why it goes without. Each must be
+  idempotent or check a precondition; the barcode forms are safe because
+  `scan-queue.js` empties the field at submit).
+- **Status:** documented. The item page's copies block is solved another way: its
+  answer removes the pressed control, so the server names the next one
+  (`items_common.with_focus`, event `shelfFocus`), and `app.js` focuses it only
+  while `<body>` has the focus. `autofocus` in an answer acts only if the person
+  has not moved on since the request was sent, or if the swap removed what they
+  had moved to; a listener in `app.js` takes it off otherwise
+  (`tests/e2e/test_late_focus.py`). Other self-swapping keyboard controls were not
+  audited.
 
 ## G189 — When an E2E test acts on a button right after an htmx swap inserted it
 
@@ -7583,6 +7646,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   Inside that window the markup assertions pass and a click does nothing — the
   request is never sent, and the next `expect_response` times out at 30 s with
   a healthy server. It is load-sensitive, so it flakes rather than fails.
+  The same window is why a server event that acts on swapped-in content goes in
+  `HX-Trigger-After-Settle`, not `HX-Trigger-After-Swap`, as `shelfFocus` does
+  (`items_common.with_focus`).
 - **Evidence:** `tests/e2e/test_rating.py` failed 5/10 at `56845bd2`; with
   `defaultSettleDelay = 1500` it failed every run; the `_bound(page)` helper
   made it 16/16 (reading-life diff-fix, 2026-12-02).
@@ -8317,21 +8383,40 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented. Lint candidate: `get_by_text(` in an e2e file that
   also selects an option with the same literal.
 
-## G232 — When a CSV Update starts to write a field it used to skip
+## G232 — When a CSV Update starts to write a field it used to skip, or a row starts to match by title
 
 - **Rule:** round-trip two items that share the import's fallback key (title and
   author, no ISBN) through a real export and an Update import, and compare both
   stored values by id. Do it for two live items whose titles differ only in
   case, and for a trashed one beside a live one.
-- **Why:** the export sorts by title, the match takes the lowest live id, and
-  the second row is skipped as a repeat. So a row can land on its twin, and a
+  **Then import the same file into an empty library, twice.** Each row must get
+  its own item, and the second import must add none. Do both for the archive as
+  well as the CSV.
+  **Then make the same change in the projection** (`csv_pairs._written` or
+  `archive_pairs._written`), or the second-run check compares the wrong thing.
+- **Why:** two items can share all that a row without an ISBN is matched on. A
+  match that takes the lowest id lets a row land on its twin, and a
   field that was ignored before now overwrites the twin's value in a file
   nobody edited. A single-item round trip cannot show it.
 - **Evidence:** `d9196fc4` read the year from a full date, and an unedited
   export then replaced one audiobook's date with its twin's year (diff-review
   codex B1, 2026-12-13; fixed in `a70c1a31`).
-- **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k twins -q`
-- **Status:** documented.
+  A trashed twin did the same to a live one until rows marked deleted were made
+  to run last and never edit a match (`csv_import.rows_deleted_last`,
+  `e3e1007f`, 2026-12-22). Two live twins landed on each other until
+  `title_pairs` compared their details (2026-12-24).
+  When a row with a refused ISBN began to match by title, an empty library
+  merged it with its twin: the first row's new item answered to the second
+  (diff-review codex B1, 2026-12-23; `7ef2a36f` closes an item to later rows).
+  The archive let a deleted record edit a live twin while its own item was in
+  Trash (codex B3; `07da8e8f`).
+  The rule that protects a twin's year first covered full dates only, so
+  converting stored dates to years (migration 145) would have removed it. It now
+  covers any stored year, and only where the match is a guess
+  (`Answer.keep_year`): one live item, and another with the title in Trash.
+- **Verify:** `python -m pytest tests/test_same_title_random.py tests/test_same_title_csv.py tests/test_same_title_archive.py -q`
+- **Status:** pinned by the random test, which compares what the pairing expected
+  with what was stored.
 
 ## G233 — When you boot a copy of real data
 
@@ -8390,6 +8475,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
     them a step apart, so that one step fires one timer.
   - It does not move a CSS transition. Read the end state with a retrying
     matcher such as `to_have_css`.
+  - A page load under a stopped clock hangs the test, with no timeout. If the old
+    code would load a page, abort navigation requests in a route, so that the
+    test fails instead (`_answer` in `tests/e2e/test_logs.py`).
 - **Why:** `install()` alone lets time run on. A test that "holds" a 1.5 s
   timer then passes on a fast machine, and fails or proves nothing on a slow
   one. Milliseconds in `pause_at` jump the page tens of thousands of years
@@ -8411,10 +8499,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   delegated `data-after-request` actions included. Read failure from
   `xhr.status`, never from `detail.successful`.
 - **Why:** disabling a button drops its focus to `<body>` at once, so a later
-  read always says "not focused". On Scan and Shelf Fill a second listener,
-  `clear-scan-input`, runs after the busy release and puts focus in the barcode
-  field after every outcome. That is deliberate: a barcode scanner types into
-  whatever has focus. htmx leaves `detail.successful` unset when a listener
+  read always says "not focused". On Scan and Shelf Fill `scan-queue.js` puts
+  focus in the barcode field when a scan is submitted, and nothing moves it when
+  the reply lands (until 2026-12-22 `clear-scan-input` did). That is deliberate:
+  a barcode scanner types into whatever has focus. htmx leaves `detail.successful` unset when a listener
   cancels the swap. And a control removed during its request gets
   `htmx:afterRequest` itself; `<body>` never hears it.
 - **To act after the busy release (2026-12-14):** listen for the kebab-case
@@ -8506,6 +8594,377 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
   (Browse's `bulkDelete`).
 - **Verify:** `python -m pytest tests/e2e/test_journal.py -q -m e2e -k late`
 - **Status:** documented; pinned for Home's Update dialog.
+
+## G276 — When code sends the next htmx request as soon as the last one ends
+
+- **Rule:** advance on the XHR's `loadend` (attach it in `htmx:beforeSend`),
+  never on `htmx:afterRequest`. To send a form's own htmx request with values
+  captured earlier, replace `detail.parameters` in an `htmx:configRequest`
+  listener **on the form**, so it runs before the listeners on `document`.
+- **Why:** at `htmx:afterRequest` htmx still holds the element's request. A
+  submit triggered there goes into htmx's own queue, which keeps only the last
+  one by default, so a scan is lost with no error. `loadend` fires after a
+  reply, a lost connection and an abort alike.
+- **Evidence:** `static/js/scan-queue.js` (`b02970dc`, 2026-12-22, plan
+  `lost-scans`); htmx 2.0.4.
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -n 4`
+- **Status:** pinned for Scan and Shelf Fill by `tests/e2e/test_scan_queue.py`.
+
+## G277 — When queued requests are retried beside an idempotency-key map
+
+- **Rule:** keep the request key **on the queued scan**, chosen when the scan is
+  made, not only in a map keyed by path, code and shelf. A scan that matches one
+  already lost (a rescan) shares the lost one's key. Any other scan gets a new
+  key, even for the same barcode. **Send again** always uses the scan's own key.
+- **Why:** the map cannot tell a second copy from a retry. If the first of two
+  quick scans fails after the server filed it, the second takes its pending key
+  and is answered as a repeat, which clears the map. Send again then makes a new
+  key, and the first copy is filed twice. The opposite fix, a new key for every
+  scan, breaks the rescan that `shelf-fill.md` promises is recognised.
+- **Evidence:** diff review of `lost-scans`, F1, 2026-12-22;
+  `static/js/scan-queue.js` and `static/js/shelf-fill.js`.
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k key`
+- **Status:** pinned by the key tests in `tests/e2e/test_scan_queue.py`.
+
+## G278 — When you drop `isbn` from values `validate_item_fields` has returned
+
+- **Rule:** drop `isbn10` with it. Compare the ISBN with other rows only after
+  validation, when it is in the 13-digit form that would be written.
+- **Why:** validation fills in both columns whenever either is present, and the
+  write funnel validates again. A leftover `isbn10` brings the ISBN back, and
+  the write fails on the unique key as a 500. Checking before validation misses
+  a value stored in its 10-digit or hyphenated form.
+- **Evidence:** the duplicate merge's third-holder rule
+  (`item_merge._drop_taken_identifiers`, `ed2b308d`, 2026-12-22), found by
+  plan review and confirmed by a probe.
+- **Verify:** `python -m pytest tests/test_item_merge.py -q`
+- **Status:** pinned for the merge; documented for any other caller.
+
+## G279 — When a sync stops clearing a column that is half of a unique key
+
+- **Rule:** check for the collision with the value the row **will hold** after
+  the write, not only the value the provider sent. If the sync still writes the
+  key's other column, a kept value can now meet a twin.
+- **Why:** `items` has `UNIQUE(household_id, isbn, media_type)`, and the
+  Audiobookshelf sync always writes `media_type`. While it also cleared an ISBN
+  that ABS did not send, a format change could not collide. Once the ISBN was
+  kept, an audiobook that ABS turned into an eBook could land on another live
+  item's slot. That raises `sqlite3.IntegrityError`, which the item arm does
+  not catch, so **the whole sync aborts, on every run**.
+- **Evidence:** `b0260f8b` (2026-12-22, plan `abs-sync-keeps-hand-edits` T1),
+  found by the plan's recon and not named in its design. `held_isbn` in
+  `audiobookshelf.sync` is the value to check.
+  **Check every unique key the written column is in.** `media_type` is also in
+  the one on `upc`, which this sync never writes, so a hand-entered barcode hit
+  the same abort until `276a9025` (2026-12-23).
+- **Verify:** `python -m pytest tests/test_abs_sync_keeps_values.py -q`.
+  `test_a_format_change_onto_a_live_twin_is_skipped` there fails when the query
+  uses `isbn` again.
+- **Status:** documented and pinned by that file, for both keys.
+
+## G280 — When SQL falls back from a `user_settings` value to an integer column
+
+- **Rule:** wrap the whole `COALESCE` in `CAST(… AS INTEGER)` before you
+  compare it with a number.
+- **Why:** `user_settings.value` is text, and a column such as `users.managed`
+  is an integer. A bare column gives the comparison its affinity, but an
+  expression has none, so a stored `'1'` is never equal to `1`. Nothing errors:
+  the default works, and a choice the person made is ignored.
+- **Evidence:** `21f25e26` (2026-12-22, plan `shared-reading-sessions` T4).
+  `_counts_for` in `app/services/shared_reads.py` is the shape to copy.
+  Without the cast, 7 tests in four files fail.
+- **Verify:** `python -m pytest tests/test_shared_reads.py -q`
+- **Status:** pinned for `count_shared_reads`; documented for the next setting.
+
+## G281 — When copying a database with sqlite3's `backup()`
+
+- **Rule:** pass a `progress` callback that raises after a deadline while the
+  status is `SQLITE_BUSY` or `SQLITE_LOCKED`, and open both connections with
+  `timeout=0`. Use `_copy_database` in `app/services/db_restore.py`.
+- **Why:** `backup()` retries a locked database for ever. On the event loop,
+  a lock held across an `await` then hangs the whole server. With the default
+  timeout, SQLite waits 5 seconds before each callback, so a short deadline
+  overshoots. Never raise on `SQLITE_DONE`: the copy is already committed.
+- **Evidence:** `46b82340` (2026-12-23, plan `restore-checks-backup-first` T3,
+  gemini R1). A 0.3 s deadline aborted at 5.51 s with the default timeout and
+  at 0.5 s with `timeout=0`.
+- **Verify:** `python -m pytest tests/test_db_restore.py -q`
+- **Status:** pinned for the restore; documented for the next copy.
+
+## G282 — When a CSV test needs a field that only another format's normalizer emits
+
+- **Rule:** wrap the format's entry in `reading_imports.NORMALIZERS` with
+  `monkeypatch.setitem` and add the field to what it returns. A column in the
+  test's file is not enough. First check which normalizers emit the field.
+- **Why:** `import_row` reads the normalizer's output, not the file. A generic
+  row with a `upc` column has no `norm["upc"]`, because only `normalize_libib`
+  emits one. The row goes to the title match instead, and nothing errors. A test
+  that expects "matched" then passes without touching the barcode arm.
+- **Evidence:** `20cc5ed0` (2026-12-23). No normalizer emits a barcode beside a
+  refused ISBN, so `test_a_barcode_decides_before_the_title` in
+  `tests/test_csv_roundtrip.py` patches one in.
+- **Verify:** `python -m pytest tests/test_csv_roundtrip.py -k barcode_decides -q`,
+  and `grep -n '"upc":' app/services/reading_imports.py` shows a real value in
+  `normalize_libib` only.
+- **Status:** documented. Related: G31, on a fallback key that hides a new one.
+
+## G283 — When SQL and Python must agree on trimmed text
+
+- **Rule:** pass SQLite's `trim`/`ltrim` the characters to strip. With one
+  argument they strip spaces only, while `str.strip()` and `\s` strip 29
+  characters, tabs, line breaks and the nonbreaking space among them. Run one
+  list of samples through both sides, with a nonbreaking space in it.
+- **Why:** the two sides disagree on exactly the values nobody types on purpose.
+  Nothing errors: a match is missed and an import adds a second item, or a
+  migration leaves a row behind.
+- **Evidence:** plan review codex R2, 2026-12-23: a date after a nonbreaking
+  space would have stayed text although the API reads its year. Migration 145
+  spells the list out. A stored title or ISBN padded with a tab was a second
+  case: the imports now strip both sides in Python (`title_pairs.title_key`).
+- **Verify:** `python -m pytest tests/test_publish_year_migration.py -k agree -q`
+- **Status:** documented.
+
+## G284 — When a browser test promises that a long message is shown in full
+
+- **Rule:** compare the rendered text with the input before you measure
+  overflow and height.
+- **Why:** a shortened message still wraps and fits every box, so the geometry
+  checks pass on it.
+- **Evidence:** the Audiobookshelf sync details, 2026-12-23. With the line cut
+  to 60 characters the ISBN was gone and the phone test stayed green.
+- **Verify:** in `static/js/components-settings.js`, shorten `d.title` to 60
+  characters in the ABS log push, then run
+  `python -m pytest tests/e2e/test_settings_abs_sync_guard.py -q -m e2e -k sync_details_wrap`.
+- **Status:** pinned for the sync details.
+
+## G285 — When you keep a scrolled row clear of a fixed bar
+
+- **Rule:** put `scroll-padding` on the scroller, not `scroll-margin` on the
+  row, when the scroll is `scrollIntoView({block: 'nearest'})`.
+- **Why:** Chromium does not scroll at all while the row's own box is inside
+  the window, whatever its margin says. The row stays under the bar.
+- **Evidence:** the Arrange page, 2026-12-23: at 1280x800 the focused
+  **Move up** button sat at 51 px under a bar that ends at 57 px.
+- **Verify:** `python -m pytest tests/e2e/test_location_order.py -q -m e2e`
+- **Status:** pinned on the Arrange page. Only Chromium was checked.
+
+## G286 — When a browser test checks that something is hidden or not there
+
+- **Rule:** let the page paint before the check: wait two animation frames, or
+  for something the same state change makes visible. Before "this row is not
+  there", wait for a row that is.
+- **Why:** Alpine shows an `x-show` element a frame after its state changes, and
+  draws the Browse cards after the page has loaded. A "still hidden" or "is
+  missing" check that runs at once passes on the fault it is there for.
+- **Evidence:** Photo Intake, 2026-12-23: the first version of the late-add
+  test passed on the old code, which did show the wrong panel. The delete test,
+  2026-12-24: a rewrite looked for the missing card on Browse before the page
+  had drawn any, and passed while delete did nothing.
+- **Verify:** `python -m pytest tests/e2e/test_intake.py -q -m e2e`
+- **Status:** pinned there by `_expect_photo_b_untouched`.
+
+## G287 — When a successful write reloads an editable page
+
+- **Rule:** draw the result on the page when the answer holds enough to do it.
+  Where a reload must stay, clear the busy state before calling it. Test the
+  time between the answer and the new page: hold the next page load, use the
+  old page, and let the load both finish and be stopped.
+- **Why:** the old page stays usable until the new one arrives. An edit made
+  then is lost, and a busy flag that was meant to go with the page stays set
+  when the load is stopped, so its buttons do nothing.
+- **Evidence:** the Arrange page's automatic sort, 2026-12-23 (diff review
+  codex-B1). A move made during the reload was announced and then lost, and
+  with the reload stopped **Save order** stayed dead.
+- **Verify:** the sort now reloads only when a copy came or went elsewhere. In
+  `static/js/location-order.js`, delete the `setBusy(false);` just above
+  `window.location.reload();`, then run
+  `python -m pytest tests/e2e/test_location_order.py -q -m e2e -k reloads_when_a_copy_has_gone`:
+  it fails, because the test stops the reload and finds the buttons still
+  disabled. `-k without_a_page_load` pins the ordinary sort.
+- **Status:** pinned on the Arrange page. Other pages were not checked.
+
+## G288 — When a browser test promises keyboard access
+
+- **Rule:** start outside the new controls and reach them with Tab before you
+  press them. Check which element has the focus after each key.
+- **Why:** a button with `tabindex="-1"` accepts `.focus()` and Enter from a
+  test, while Tab skips it for a person.
+- **Evidence:** the Arrange page, 2026-12-23 (diff review codex-M1). Both
+  keyboard tests passed with every Move button out of the Tab order.
+- **Verify:** add `tabindex="-1"` to the button in the `move_button` macro in
+  `app/templates/location_order.html`, then run
+  `python -m pytest tests/e2e/test_location_order.py -q -m e2e -k keyboard_alone`:
+  it fails at the first Tab that should reach a Move button.
+- **Status:** pinned on the Arrange page.
+
+## G289 — When a test sends a JSON null with HTTPX
+
+- **Rule:** write `content=b"null"` with an `application/json` content type.
+  `json=None` sends an empty body. Give the empty body its own case.
+- **Why:** an empty body fails to parse, so the test takes the parse-error
+  branch and never reaches the code that handles a parsed `None`. It passes,
+  and its name claims a case it does not cover.
+- **Evidence:** `a46453f9` (2026-12-23, plan `odd-provider-answers`, diff review
+  codex M2). All 27 envelope cases stayed green while the Ollama reader was
+  changed to answer "no books" for a real `null`.
+- **Verify:** `python -c 'import httpx; assert httpx.Response(200, json=None).content == b""; assert httpx.Response(200, content=b"null").json() is None'`
+- **Status:** documented. Related: G31.
+
+## G290 — When reading a provider's error body
+
+- **Rule:** give the HTTP client a response hook that sets
+  `response.encoding = "utf-8"` before anything reads `response.text`. In
+  `app/services/vision.py` that hook is `_read_as_utf8`: pass
+  `event_hooks=_EVENT_HOOKS` to every client there, and to an SDK through its
+  `http_client`. Do not add exception types to the guards instead.
+- **Why:** HTTPX decodes `.text` with the charset the server declares. When
+  that charset cannot decode the body, reading it raises, even as an argument
+  of a log call inside an error handler, and the person gets a 500. The SDK
+  reads `.text` too. The errors include `AssertionError` and `TypeError`, and
+  a guard that caught those would hide real bugs (G115).
+- **Evidence:** `c395ca0a` (2026-12-23, diff review codex B1). A 400 reply that
+  declared `charset=base64` made Analyze answer 500 on all three backends, and
+  on Anthropic a 200 did too. `utf-16` without a byte order mark did it on
+  OpenAI and Ollama.
+- **Verify:** `python -m pytest tests/test_intake.py -k cannot_decode_the_body -q`
+- **Status:** pinned for Photo Intake; documented for other provider clients.
+
+## G291 — When an add can bring an item back from Trash
+
+- **Rule:** take the title for the toast from the same place as the card's.
+  A restored row keeps its stored title and authors
+  (`restore_report.restored_card`), not the ones a provider or a form sent.
+- **Why:** `insert_item` restores a trashed row that holds the same ISBN or
+  barcode. The card then names the stored title, while a toast built from the
+  request names the other one.
+- **Evidence:** the title search's Wishlist toast, 2026-12-24. The title search
+  in Add mode and the manual add had the same fault, fixed the same day
+  (`9b8a3a10`).
+- **Verify:** `python -m pytest tests/test_title_search_wishlist.py -k "trash or toast" -q`
+- **Status:** documented.
+
+## G292 — When a browser test ends in a teardown error that names outside hosts
+
+- **Rule:** a server in that test, or in the test before it on the same worker,
+  asked a real site. The call was refused. Run the file alone to find the test.
+  Then route the answer in the browser, use a stub, or mark the test
+  `@pytest.mark.refuses("host", ...)` when asking is what it checks.
+- **Why:** `_boot_server` points the standard proxy variables at the local stub,
+  which refuses every other host, and an autouse fixture compares the hosts seen
+  with the ones declared. A late call is charged to the next test. Three calls go
+  round the proxy: a cover from a typed address (`manual_cover.py`, its own
+  transport), the Hungarian library (`oszk.py`, a subprocess), and the container's
+  health check (`healthcheck.py`), which asks only 127.0.0.1 and which no browser
+  test server loads.
+- **Evidence:** two Store tests asked three live libraries until 2026-12-24, and
+  one timed out in CI. The first full run under the guard named no other test.
+- **Verify:** `python -m pytest tests/test_outbound_blind_spots.py -q`
+- **Status:** enforced by the fixture; that test reads all of `app/` and pins the
+  three blind spots.
+
+## G293 — When a page can repeat a write it holds in memory after somebody signs in
+
+- **Rule:** before the repeat, ask the server who the page would now write for,
+  and keep the unsent work when the answer is somebody else. Do not reload the
+  page while the work exists only in its memory.
+- **Why:** tabs share the sign-in cookie. An open page then sends its old fields
+  under the new person's session, and two people who act for themselves both
+  send `self`, so the reading-as check passes. A key in `sessionStorage` helps
+  only when the page is loaded again.
+- **Evidence:** plan review of `unsent-scans-say-why`, codex-R1, 2026-12-24:
+  Send again on Scan and Shelf Fill (`static/js/scan-queue.js`, `askWho`). The
+  first version asked only after a queued scan had said "signed out", so a camera
+  scan or a pick left it unasked: arm it from every path that gets that answer.
+  A new scan typed on that page is still filed for whoever is signed in.
+- **Verify:** `grep -c "askWho" static/js/scan-queue.js` prints more than 0.
+- **Status:** documented.
+
+## G294 — When you call a camera barcode library, or change `scanner-engine.js`
+
+- **Rule:** let `scanner-engine.js` own the libraries, and know these seven facts.
+  1. html5-qrcode's `start()` resolves before its picture plays, and its
+     `stop()` fails until then. Removing the video while `play()` is pending
+     raises an uncaught error. End the tracks at once, hide the box, and stop the
+     library on `playing`.
+  2. html5-qrcode writes the usable width back into the caller's `qrbox`. That is
+     0 for a box that is not shown, and the next start with that object throws.
+     Pass a copy.
+  3. ZXing clears the video element whatever it shows, in `controls.stop()` and
+     also before it hands the controls over. So a late end of an old run blanks a
+     newer one's picture. Put back the newer run's own stream, not what the element
+     showed a moment before.
+  4. In an Alpine component, `this.scanner` is a proxy and never equals the object
+     you assigned. Read it back before you keep it for a comparison.
+  5. html5-qrcode applies `aspectRatio` to a stream it has not handed over. If that
+     fails, nothing can end the stream. Put the ratio in `videoConstraints`.
+  6. If html5-qrcode's `play()` is refused, it raises an uncaught error and the
+     preview stays dead until Stop. `scanner-engine.js` does not detect this.
+  7. html5-qrcode measures its box when it starts. `$nextTick` is too early:
+     `x-show` shows the element later, and the video is laid out 0 px wide. The
+     engine waits until the box has a width.
+- **Why:** each broke a cancelled or restarted camera in a way that no error named.
+- **Evidence:** `camera-off-after-cancel`, 2026-12-24 (`9db2f3f2`, `938ab21e`).
+- **Verify:** `python -m pytest tests/e2e/test_camera_cancel.py -m e2e -q`. A test
+  that awaits a held promise inside `page.evaluate` hangs on broken code instead
+  of failing, so start the camera without awaiting it there.
+- **Status:** enforced by those tests.
+
+## G295 — When you add a `##` heading or a link definition to `CHANGELOG.md`
+
+- **Rule:** a release heading is exactly `## [X.Y.Z] - YYYY-MM-DD`. Any other
+  `## ` line, or a line that starts `[words]: `, ends that version's notes.
+- **Why:** `app/version.py` reads Shelf's version and the notes in Settings from
+  this file. With a misspelt top heading Shelf shows the version before it, and
+  the publish workflow refuses the tag after the GitHub release already exists.
+- **Evidence:** `version-page`, 2026-12-24 (`ad32c411`).
+- **Verify:** `python3 -m app.version` prints the top heading with `+source`.
+- **Status:** enforced for the image by `scripts/check_image.sh`.
+
+## G296 — When code parses JSON it did not write
+
+- **Rule:** catch `(ValueError, RecursionError)`, never
+  `json.JSONDecodeError` alone, and then check the type: `null`, a list or a
+  number parses too. A route reading its body uses `app/json_body.py`'s
+  `json_object`, which does both.
+- **Why:** two kinds of bad text raise something else. Thousands of nested
+  brackets raise `RecursionError`, which is no `ValueError`. A number of more
+  than 4,300 digits raises a plain `ValueError`, which is no
+  `JSONDecodeError`. Either is a 500 from a request, or a failed restore with
+  no message from a backup.
+- **Evidence:** the defect sweep of 2026-12-24 (`0f37ed92`, `3d98de83`): the
+  routes that read a body by hand, and `archive_reader.py`.
+- **Verify:** `python -m pytest tests/test_json_bodies.py -q`, and
+  `python -m pytest tests/test_archive.py -q -k Unreadable`
+- **Status:** pinned for the routes and the archive reader. A new parse site
+  needs its own case.
+
+## G297 — When a form or query number needs a bound
+
+- **Rule:** put the bound inside the `Form` or `Query`, and the default after
+  `=`: `x: FormInt = 14`. `StoredInt` and `FiniteFloat` are for a union or a
+  list only: `x: StoredInt | None = Form(None)`. Never
+  `x: Annotated[int, Ge(1)] = Form(1)`.
+- **Why:** in that last form FastAPI drops the bound and says nothing. The
+  route still works for every ordinary number, so only an out-of-range one
+  shows it, as a 500 when SQLite binds it.
+- **Evidence:** `4fe8e333`, 2026-12-24. The number types and how to write them
+  are in the docstring of `app/row_ids.py`.
+- **Verify:** `python -m pytest tests/test_row_ids.py -q`
+- **Status:** pinned. The census reads the limits FastAPI kept, not the
+  annotation, and fails for a parameter without them.
+
+## G298 — When a browser test changes Shelf's script translations
+
+- **Rule:** put the changed `#i18n-catalog` in the document response, before any
+  script runs. To compare two languages, load the page twice and collect what each
+  document shows on its own.
+- **Why:** `t()` in `static/js/app.js` reads the catalog once and keeps it, so
+  editing the element later changes nothing. A canvas that is already drawn keeps
+  its old words too.
+- **Evidence:** the plan review of `defect-sweep-2026-12j`, 2026-12-24. Its first
+  test design edited the element on a loaded page.
+- **Verify:** `python -m pytest tests/e2e/test_wrapup.py -m e2e -q -k catalog`
+- **Status:** documented. That test routes the document.
 
 ## Graveyard
 
@@ -9167,12 +9626,33 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Rule:** the bar sticks to the bottom and wraps, so each group adds height on
   a phone. Keep its half-screen cap and inner scroll, and run the whole browser
   suite: the test that breaks may be about something else.
+- **Rule (the first tap):** nothing may appear or move on the first tap after
+  **Select**. Below `lg` the short row is there from the start, and **Deselect
+  All** keeps its place (`invisible`, not `x-show`). Anything that opens on that
+  tap takes a quick second tap meant for the next card.
 - **Why:** at 320 px wide the stack reached the page's own controls and covered
   **Done**, so select mode could not be left without clearing the selection.
 - **Evidence:** `93ccd4e5` (2026-12-19). The disc format group turned a base-path
   test red; five files of bulk and layout tests had passed. Width is G43's half.
-- **Verify:** `grep -n "max-h-\[50vh\] overflow-y-auto" app/templates/browse.html`
-- **Status:** pinned by `test_bulk_bar_leaves_half_the_screen_and_reaches_its_last_control`.
+  First tap: `38b4ca32` (2026-12-24). On the old bar 0 of 16 pairs of quick taps
+  at 390x844 selected both cards, with 100 to 500 ms between the taps.
+- **Verify:** two hits:
+  `grep -n 'max-h-\[50vh\]\|id="bulk-panel"' app/templates/browse.html`
+- **Status:** pinned by `test_bulk_bar_leaves_half_the_screen_and_reaches_its_last_control`
+  and by `tests/e2e/test_bulk_bar_phone.py`.
+
+## G299 — When something small hangs from a button on a page used on a phone
+
+- **Rule:** keep a tip or panel inside the window at 320 and 390 px while it is
+  open. Below `sm`, position it against the row (`inset-x-0`), not the button.
+- **Why:** on a phone one element past the edge lays the whole page out wider,
+  and everything moves when it goes. No desktop test shows it, and a tip shown
+  once per browser is missed by a check that reloads the page.
+- **Evidence:** the first-use tip on Browse's **Select** ended at 447 px in a
+  390 px window (`4596a517`, 2026-12-24). It showed as one lost tap in a combined
+  run that looked like machine load.
+- **Verify:** `python -m pytest tests/e2e/test_bulk_bar_phone.py -q -m e2e -k first_use_tip`
+- **Status:** pinned for that tip.
 
 ## G269 — When an import refuses one field because the match is doubtful
 
@@ -9186,8 +9666,9 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Verify:** `python -m pytest tests/test_archive_fidelity.py -q -k repeated_update`
 - **Status:** pinned for the disc format (`disc_format.withheld`) and for the
   digitization state and note, which are refused together
-  (`digitization.withheld`). Other fields of a title match still follow the older
-  rule and are written.
+  (`digitization.withheld`). For every other field, `import_pairs` pairs each title
+  again in memory with the values the rows would write, and sets the title aside
+  if the next import would differ (the second-run check).
 
 ## G270 — When an htmx form field has a limit the server also checks
 
@@ -9276,6 +9757,9 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   its own row in `tests/test_reading_as_follows.py`. To tell the actor from
   the scope user in a test, delete the reader mid-session: a route that
   re-checks the wrong id then answers `UserGone`.
+- **The one writer that names its reader:** `finish_together` opens
+  `acting_scope(reader, actor)` for each person ticked, so who it offers follows
+  the actor even while reading as somebody.
 
 ## G275 — When you change the SQL text of a read `check_items_live.py` allowlists
 
@@ -9289,3 +9773,238 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   (`e6cee986`), 2026-12-22.
 - **Verify:** `make check-deleted`
 - **Status:** documented; the lint itself reports the mismatch.
+
+## G300 — When a form removes an old message before it shows the next one
+
+- **Rule:** test the second refusal, not only the first, with the button at the
+  lower edge of the sticky bar. After settle, measure the message and the button
+  together against `[data-top-bar]` and the bottom of the window.
+- **Why:** the first message pushes the button down. The second takes the first
+  one's place, so the button does not move, `scrollIntoView({block: 'nearest'})`
+  on it does nothing, and the message stands under the bar (G285).
+- **Evidence:** the Audiobookshelf and vision cards, 2026-12-24: the second
+  message began at 13 to 29 px under a bar that ends at 57 px, at 390 and at
+  1280 px.
+- **Verify:** `python -m pytest tests/e2e/test_settings.py -q -m e2e -k "at_the_window_edge or shows_why_above_save"`
+- **Status:** pinned on all seven cards that carry `data-keep-edits`.
+
+## G301 — When a provider's answer supplies evidence for a duplicate check
+
+- **Rule:** the check under the insert lock must still find every item that the
+  check before the lookup would have found. New provider fields may find more,
+  but may not rule out an item found without them. Test with a looked-up author
+  who matches neither stored item, with the item there early and late.
+- **Why:** a search's guess can turn a skip into an insert only when the item
+  arrived during the lookup, so the result depends on timing, and a test with
+  the item in place from the start stays green.
+- **Evidence:** Photo Intake, 2026-12-24. Two items with one title and a photo
+  without an author gave two or three items, depending on when they were added.
+- **Verify:** `python -m pytest tests/test_add_paths_holder.py -q -k "neither_of_two_books or hide_the_only_item"`
+- **Status:** pinned for Photo Intake by those two tests.
+- **Exception:** the question under the catalogue's title
+  (`other_editions=False`) stays strict. That title comes from the lookup too,
+  so its author may rule an item out.
+
+## G302 — When a guard is built on `title_key`
+
+- **Rule:** run the volume pairs of `tests/test_title_scripts.py` through the
+  guard itself, both ways round, and add a longer title for each kind of volume
+  mark.
+- **Why:** the key can be right and the guard still wrong. A guard that splits
+  the title first can drop a sign the key keeps (㊤). A guard that counts shared
+  words lets one differing volume mark be outvoted in a long title.
+- **Evidence:** 2026-12-24: `synopsis._title_close_enough` accepted 上 for 下
+  while every key test was green.
+- **Verify:** `python -m pytest tests/test_synopsis.py -q -k TitlesInEveryScript`
+- **Status:** pinned for the synopsis guard.
+
+## G303 — When a test changes an item to another type
+
+- **Rule:** give the item its barcode, and check that it still has it after the
+  change. A type change keeps `upc`, and the scan's first check matches on the
+  barcode before any type-specific code runs. For music, tell a retyped item by
+  its `music_releases` row, not by the release id: `music_catalog.save_release`
+  clears the id once the disc is filed again.
+- **Why:** a retyped item seeded without a barcode skips the early check of
+  `items_common._scan_upc`, so the test passes while the real scan still answers
+  with the old item.
+- **Evidence:** 2026-12-24: scanning a CD's own barcode marked the book it had
+  become as bought and filed no CD. The scan test had seeded no barcode.
+- **Verify:** `python -m pytest tests/test_scan_music.py -k its_own_barcode -q`
+- **Status:** documented.
+
+## G304 — When a centred dialog holds text that is translated
+
+- **Rule:** give the card `max-h-[calc(100dvh-2rem)] overflow-y-auto`, and test a
+  long one by itself on a short screen in German.
+- **Why:** a `fixed inset-0 flex items-center justify-center` overlay centres its
+  card, so a card that is too tall runs off both edges with its title and its
+  close button, and the page behind cannot scroll it back.
+- **Evidence:** 2026-12-24: the TMDb help in Settings fitted in English and not in
+  German at 320x610. The page walk in `test_responsive.py` opens no dialog.
+- **Verify:** `python -m pytest tests/e2e/test_responsive.py -q -m e2e -k dialog`
+- **Status:** pinned for the two longest of the six dialogs in Settings.
+
+## G305 — When several records of one file compete for a new identifier
+
+- **Rule:** let a record claim an identifier only if it could be written, asked
+  with the same check the import uses. Settle a live record and its deleted twin
+  before any claim, by reading all records first, never by their order in the file.
+- **Why:** the pairing decides every repeat before the first insert. A record that
+  is refused later leaves its claim behind, and the good record after it is dropped.
+  A deleted twin that comes first gives a live book its old details.
+- **Evidence:** 2026-12-25, at `787e4ede`: a record with bad `copies` before a good
+  one of the same ISBN added no book, and a deleted record's title and publisher
+  were written over a held book.
+- **Verify:** `python -m pytest tests/test_archive_isbn_forms.py -q -k "gives_the_details or cannot_be_added"`
+- **Status:** pinned for the portable archive. A record that passes the check and
+  then fails in the database still keeps its claim.
+
+## G306 — When answers to several requests set one message about the session
+
+- **Rule:** order them by when the requests went out. Count the refusals, note the
+  count when a request is sent, and let its good answer clear the message only if
+  the count has not moved since.
+- **Why:** the answer that arrives last is not the newest fact. A good answer to a
+  request from before the sign-out took away the only sign-in link that keeps the
+  page, beside scans that were still not sent.
+- **Evidence:** 2026-12-25, at `787e4ede`, in `static/js/scan-queue.js` with storage
+  refused, on Scan and Shelf Fill.
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k late_answer`
+- **Status:** pinned for the scan queue.
+
+## G307 — When a native checkbox saves through a deferred Alpine listener
+
+- **Rule:** render a switch that saves on change with the plain `disabled`
+  attribute beside its `:disabled` binding. Alpine removes it when it binds the
+  box, so the box shows the saved state and cannot be changed before then.
+- **Why:** a browser toggles a native checkbox at once. A listener attached
+  afterwards gets no change event for that click, so the box can say sharing is
+  off while the server still shows the name.
+- **Evidence:** `finished-by`, 2026-12-25 (`0550241e`). An early click left an
+  empty, enabled box, no POST and a saved value of 1.
+- **Verify:** with the setting on, hold `**/alpinejs-csp-*.min.js` with
+  `page.route`, open the page with `wait_until="commit"` and expect the box
+  checked and disabled. Release it, untick, and expect one POST and an empty box
+  after a reload.
+- **Status:** enforced for the sharing switch by
+  `tests/e2e/test_account_page.py::test_the_box_waits_for_its_script`.
+
+## G308 — When a progress stream can skip a write after a successful lookup
+
+- **Rule:** give an answer that cannot be applied to the current row its own
+  status, apart from an answer that holds nothing. Assert the status shown
+  together with the final database state.
+- **Why:** a correct fill-only guard refuses the stale write while the loop still
+  sends its default "no series". A test that reads only the database passes.
+- **Evidence:** `660b2a34`, 2026-12-25, the lookup of missing series. A book that
+  got a series by hand during its lookup stood as "no series" in the details.
+- **Verify:** in `backfill_series_stream` (`app/routers/hardcover.py`), remove the
+  line that sets `status = "skipped"`, then run
+  `python -m pytest tests/test_series_backfill.py -q -k "entered_before or changed_during"`:
+  four tests fail.
+- **Status:** pinned for the series lookup by those tests.
+
+## G309 — When a matcher starts to read a number it did not read before
+
+- **Rule:** check what the new number now hides. Where a key is "the numbers of
+  this field, or else of that one", a number found in the first field stops the
+  second from being read. Pair the fields in the tests, and give the callers that
+  ask "is there a second volume?" the same evidence as the matcher.
+- **Why:** reading "Part One" as 1 made "Saga: Part One" with the subtitles
+  "Volume 1" and "Volume 2" one volume, though every test of one field was green.
+  Import library then never added volume 2, and a removed format link came back.
+- **Evidence:** 2026-12-25, at `65464025`, in `title_match.subtitle_numbers`.
+- **Verify:** `python -m pytest tests/test_hardcover_import_selection.py tests/test_abs_links.py -q -k "stored_volume or of_a_part or part_alone"`
+- **Status:** pinned for Import library and the format links.
+
+## G310 — When search is the only way past a limit
+
+- **Rule:** let the search read every field that tells two rows apart on screen,
+  the volume number included. Test it with one row more than the limit, all with
+  the same title, author and series, and look for the last one.
+- **Why:** a list that says "Showing 50 of 312. Search to find the others." keeps
+  its promise only if a narrower search exists. The volumes of a long series often
+  share title, author and series, so no words could reach the later ones.
+- **Evidence:** the trip list at `4c0d08ff`, 2026-12-25: with 51 volumes named
+  alike, volume 51 could not be put on the list. Fixed in `3c14c94c`.
+- **Verify:** in `_FOUND` (`app/services/trip.py`), remove the line with
+  `series_position`, then run
+  `python -m pytest tests/test_trip.py -q -k by_its_number`: it fails.
+- **Status:** pinned for the trip list by that test. Books that are alike in the
+  number too, or have none, still share the limit.
+
+## G311 — When independent rows each send a shared total out of band
+
+- **Rule:** do not take the last answer to arrive for the newest. Decide whether
+  the total may lag, write that down, and let nothing that matters depend on it.
+  To see it, hold three answers and release them in reverse.
+- **Why:** each total was right when it was read. Released in reverse, the oldest
+  is drawn last and stays until the next press or a reload. With two answers it is
+  one behind, which looks like a rounding fault; with more it is further off.
+- **Evidence:** 2026-12-25, the trip list: three ticks, all shown and saved, beside
+  "1 of 3 packed". Accepted there: the boxes are what a person packs by, and each
+  one shows its own stored state.
+- **Verify:** `grep -n "hx-swap-oob" app/templates/fragments/trip_progress.html`
+  still finds the count, and no script reads `#trip-progress`:
+  `grep -rn "trip-progress" static/js` finds nothing.
+- **Status:** documented. Accepted for the trip list; revisit when somebody
+  reports a wrong count.
+
+## G312 — When a browser test measures a page that has more than one view
+
+- **Rule:** prove that the view is on the screen before you measure it. Browse keeps
+  "list" in local storage, not in the address. Click `view-list` inside an
+  `expect_response` for `/api/search`, then wait for `#item-grid tr[data-item-id]`.
+  Use a new browser context for each run. For a measurement, name texts that must be
+  among those measured.
+- **Why:** a sweep that waits for "a card" is just as green on the grid, so the list is
+  never measured. In the same way a part that is still fading in is skipped, and a
+  sweep that measured nothing finds no fault.
+- **Evidence:** 2026-12-25, `tests/e2e/test_theme_contrast.py`: the plan's first
+  version of the list step passed on the grid. Later the sweep skipped each select with
+  a blank value, and once a log that was still opening.
+- **Verify:** in `tests/e2e/contrast.js`, put `e.value` in place of the select's option
+  text, then run `python -m pytest tests/e2e/test_theme_contrast.py -q -m e2e`: it fails.
+- **Status:** pinned by the `shows` lists and the planted texts in that file.
+
+## G313 — When you write a colour
+
+- **Rule:** name a colour of the one list in `static/css/input.css`: a `shelf-*` class,
+  or `var(--shelf-…)` in a style or an SVG. A new colour gets a light and a dark value
+  there. To show that something is done or less important, use `text-shelf-muted`,
+  never `opacity-*` on its text.
+- **Why:** you see only the theme of your own device, so a fixed colour looks right to
+  whoever writes it. `make check-colours` refuses fixed colours and faded text classes,
+  but it cannot see an `opacity-60` on the element around the text.
+- **Evidence:** 2026-12-25: 138 places on the tree before the light theme. The trip list
+  then arrived with packed rows at `opacity-60`: the lint was green, and the author's
+  name stood at 2.88:1 in light, where 4.5:1 is the least.
+- **Verify:** `python scripts/check_colours.py` is clean, and
+  `python -m pytest tests/e2e/test_theme_contrast.py -q -m e2e` passes.
+- **Status:** fixed colours are pinned by the lint; fading only on the pages of the sweep.
+
+## G314 — When a test checks a message about one of something
+
+- **Rule:** compare the whole message (`to_have_text`, or `==`). Where a container
+  holds several toasts, find the one with the exact text.
+- **Why:** the singular begins the plural. An assertion that "Updated 1 item" is
+  contained also passes on "Updated 1 items", the very fault it is there for.
+- **Evidence:** 2026-12-25, at `2c1e2534`: with the plural forced, the Disc Formats
+  and Photo Intake browser tests stayed green. Fixed in `ac66bff1`.
+- **Verify:** `grep -rnE 'to_contain_text\("[A-Z][a-z]+ 1 item"' tests/e2e` finds nothing.
+- **Status:** documented; no lint looks for it.
+
+## G315 — When a translated text gets a second form for one case
+
+- **Rule:** a new msgid starts empty in every language. Before the commit, carry the
+  words of the old text over to the new one in each language that had it, and render
+  the special case in those languages.
+- **Why:** gettext falls back to English for the whole sentence. The new form was
+  made because one word in it was English, and only German was filled, so Italian,
+  French and Chinese readers lost a line that had been theirs.
+- **Evidence:** 2026-12-25, at `2c1e2534`: `%(type)s via manual` beside
+  `%(type)s via %(source)s`. Fixed in `aba595ed`. A comparison of filled entries by
+  msgid does not see it, because no filled entry was lost.
+- **Verify:** `python -m pytest tests/test_messages_items.py -q -k whole_in_every_language`
+- **Status:** pinned for that line only.

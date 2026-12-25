@@ -1,86 +1,62 @@
 @import "tailwindcss" source(none);
 @source "../../app/templates";
 @source "../js";
-@theme {
-  --color-shelf-bg: #0f1117;
-  --color-shelf-card: #1a1d27;
-  --color-shelf-hover: #242836;
-  --color-shelf-accent: #6366f1;
-  --color-shelf-accent2: #818cf8;
-  --color-shelf-text: #e2e8f0;
-  --color-shelf-muted: #94a3b8;
-  --color-shelf-border: #2d3148;
-  --color-shelf-success: #22c55e;
-  --color-shelf-warning: #eab308;
-  --color-shelf-error: #ef4444;
-  --color-shelf-strong: #ffffff;
+/* The colours of both themes, in one list. The Tailwind names point at it. */
+@theme inline {
+  --color-shelf-bg: var(--shelf-bg);
+  --color-shelf-card: var(--shelf-card);
+  --color-shelf-hover: var(--shelf-hover);
+  --color-shelf-accent: var(--shelf-accent);
+  --color-shelf-accent2: var(--shelf-accent2);
+  --color-shelf-text: var(--shelf-text);
+  --color-shelf-muted: var(--shelf-muted);
+  --color-shelf-border: var(--shelf-border);
+  --color-shelf-success: var(--shelf-success);
+  --color-shelf-warning: var(--shelf-warning);
+  --color-shelf-error: var(--shelf-error);
+  --color-shelf-strong: var(--shelf-strong);
+  --color-blue-400: var(--shelf-blue);
+  --color-purple-400: var(--shelf-purple);
+  --color-orange-400: var(--shelf-orange);
 }
 
-/* Light theme. <html> carries the user's choice: `light`, `dark`, or `auto`,
-   which follows the device. The values below are written twice because a media
-   query cannot be joined to a selector; tests/test_theme.py keeps the two equal
-   and every text colour at WCAG AA on every surface. `text-shelf-strong` is the
-   emphasis colour for neutral surfaces; `text-white` is for coloured ones. */
-:root.light {
-  --color-shelf-bg: #f8fafc;
-  --color-shelf-card: #ffffff;
-  --color-shelf-hover: #eef2f7;
-  --color-shelf-accent: #4f46e5;
-  --color-shelf-accent2: #4338ca;
-  --color-shelf-text: #1e293b;
-  --color-shelf-muted: #475569;
-  --color-shelf-border: #cbd5e1;
-  --color-shelf-success: #166534;
-  --color-shelf-warning: #854d0e;
-  --color-shelf-error: #b91c1c;
-  --color-shelf-strong: #0f172a;
-  --color-blue-400: #1d4ed8;
-  --color-purple-400: #7e22ce;
-  --color-orange-400: #9a3412;
-  --shelf-placeholder: #64748b;
+/* Each line has the light value, then the dark one, and one of the two is always
+   dropped: `--light` and `--dark` are switches, set below. `initial` makes var()
+   use its fallback, the colour beside it; an empty value yields nothing.
+   <html> has the class `light`, `dark` or `auto`, which follows the device. No
+   class is dark. `dark` on any element inside a page gives that part the dark
+   colours back (the camera result, the yellow Wishlist badge): the list has to be
+   declared there again, since a value is computed where it is declared.
+   Which to write: `text-shelf-strong` is the emphasis on a neutral surface,
+   `text-white` is for a coloured fill. tests/test_theme.py measures the contrast. */
+:root, .dark {
+  --shelf-bg: var(--light, #f8fafc) var(--dark, #0f1117);
+  --shelf-card: var(--light, #ffffff) var(--dark, #1a1d27);
+  --shelf-hover: var(--light, #eef2f7) var(--dark, #242836);
+  --shelf-accent: var(--light, #4f46e5) var(--dark, #6366f1);
+  --shelf-accent2: var(--light, #4338ca) var(--dark, #818cf8);
+  --shelf-text: var(--light, #1e293b) var(--dark, #e2e8f0);
+  --shelf-muted: var(--light, #475569) var(--dark, #94a3b8);
+  --shelf-border: var(--light, #cbd5e1) var(--dark, #2d3148);
+  --shelf-success: var(--light, #155a2e) var(--dark, #22c55e);
+  --shelf-warning: var(--light, #7a450d) var(--dark, #eab308);
+  --shelf-error: var(--light, #991b1b) var(--dark, #ef4444);
+  --shelf-strong: var(--light, #0f172a) var(--dark, #ffffff);
+  --shelf-blue: var(--light, #1d4ed8) var(--dark, oklch(70.7% .165 254.624));
+  --shelf-purple: var(--light, #7e22ce) var(--dark, oklch(71.4% .203 305.504));
+  --shelf-orange: var(--light, #9a3412) var(--dark, oklch(75% .183 55.934));
+  --shelf-placeholder: var(--light, #5b6a80) var(--dark, #9ca3af);
+  --shelf-control: var(--light, #7c8aa0) var(--dark, #2d3148);
 }
-@media (prefers-color-scheme: light) {
-  :root.auto {
-    --color-shelf-bg: #f8fafc;
-    --color-shelf-card: #ffffff;
-    --color-shelf-hover: #eef2f7;
-    --color-shelf-accent: #4f46e5;
-    --color-shelf-accent2: #4338ca;
-    --color-shelf-text: #1e293b;
-    --color-shelf-muted: #475569;
-    --color-shelf-border: #cbd5e1;
-    --color-shelf-success: #166534;
-    --color-shelf-warning: #854d0e;
-    --color-shelf-error: #b91c1c;
-    --color-shelf-strong: #0f172a;
-    --color-blue-400: #1d4ed8;
-    --color-purple-400: #7e22ce;
-    --color-orange-400: #9a3412;
-    --shelf-placeholder: #64748b;
-  }
-}
-/* `dark` on any element inside a page gives that part the dark palette back:
-   text over a black camera overlay, and the yellow Wishlist marker. */
-.dark {
-  --color-shelf-bg: #0f1117;
-  --color-shelf-card: #1a1d27;
-  --color-shelf-hover: #242836;
-  --color-shelf-accent: #6366f1;
-  --color-shelf-accent2: #818cf8;
-  --color-shelf-text: #e2e8f0;
-  --color-shelf-muted: #94a3b8;
-  --color-shelf-border: #2d3148;
-  --color-shelf-success: #22c55e;
-  --color-shelf-warning: #eab308;
-  --color-shelf-error: #ef4444;
-  --color-shelf-strong: #ffffff;
-  --color-blue-400: #60a5fa;
-}
+/* The switches. */
+:root, .dark { --light: ; --dark: initial; }
+@media (prefers-color-scheme: light) { :root.auto { --light: initial; --dark: ; } }
+:root.light { --light: initial; --dark: ; }
 
 /* Keep Tailwind 3's preflight defaults that v4 dropped. */
 @layer base {
   button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
-  ::placeholder { color: var(--shelf-placeholder, #9ca3af); }
+  ::placeholder { color: var(--shelf-placeholder); }
 }
 
 /* Tailwind 4's space-y-* puts each gap after a child (margin-block-end) where
@@ -96,7 +72,12 @@
 }
 
 /* App-wide styles previously inlined in base.html */
-body { background-color: var(--color-shelf-bg); color: var(--color-shelf-text); }
+body { background-color: var(--shelf-bg); color: var(--shelf-text); }
+/* A field's edge is all that shows where the field is, so it is stronger than a
+   card's. In dark it is the border colour. Outside every layer, so it beats the
+   utility. Not `.border-shelf-error`: the password-confirm fields carry both
+   classes while the two passwords differ, and the red has to win. */
+:is(input, select, textarea).border-shelf-border:not(:focus, .border-shelf-error) { border-color: var(--shelf-control); }
 .cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.25rem; }
 /* Browse-only density: 100% is the native grid, and a wide choice still fits
    a phone. Keep artwork ratios, captions, controls and print styles native. */
@@ -107,8 +88,8 @@ body { background-color: var(--color-shelf-bg); color: var(--color-shelf-text); 
 }
 .cover-size-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: 100%; }
 .cover-size-control__slider { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
-.cover-size-control input { width: 8rem; min-width: 80px; max-width: 100%; min-height: 44px; accent-color: var(--color-shelf-accent2); }
-.cover-size-control input:focus-visible { outline: 2px solid var(--color-shelf-accent2); outline-offset: 2px; }
+.cover-size-control input { width: 8rem; min-width: 80px; max-width: 100%; min-height: 44px; accent-color: var(--shelf-accent2); }
+.cover-size-control input:focus-visible { outline: 2px solid var(--shelf-accent2); outline-offset: 2px; }
 .cover-size-control__output { font-variant-numeric: tabular-nums; min-width: 4ch; }
 @media print { [data-cover-size-control] { display: none !important; } }
 .cover-card { aspect-ratio: 2/3; }
@@ -120,8 +101,8 @@ body { background-color: var(--color-shelf-bg); color: var(--color-shelf-text); 
 @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 /* Scrollbar */
 ::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-track { background: var(--color-shelf-bg); }
-::-webkit-scrollbar-thumb { background: var(--color-shelf-border); border-radius: 4px; }
+::-webkit-scrollbar-track { background: var(--shelf-bg); }
+::-webkit-scrollbar-thumb { background: var(--shelf-border); border-radius: 4px; }
 /* Hide Alpine-controlled elements until Alpine initializes */
 [x-cloak] { display: none !important; }
 /* Busy state: static/js/app.js sets aria-busy on the htmx control that issued a
@@ -133,8 +114,8 @@ button[aria-busy="true"]::after {
     height: 0.9em;
     margin-left: 0.4em;
     vertical-align: -0.125em;
-    border: 2px solid var(--color-shelf-border);
-    border-top-color: var(--color-shelf-accent);
+    border: 2px solid var(--shelf-border);
+    border-top-color: var(--shelf-accent);
     border-radius: 9999px;
     animation: busy-spin 0.7s linear infinite;
 }

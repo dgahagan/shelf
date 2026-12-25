@@ -562,6 +562,25 @@ def pending_count(db) -> int:
     ).fetchone()[0]
 
 
+def actionable_summary(db) -> tuple[int, int]:
+    """`(how many, the highest id)` of the requests `pending_count` counts;
+    `(0, 0)` when there are none."""
+    row = db.execute(
+        "SELECT COUNT(*), COALESCE(MAX(r.id), 0) FROM borrow_requests_live r "
+        f"WHERE {ACTIONABLE_CONDITION}"
+    ).fetchone()
+    return row[0], row[1]
+
+
+def any_actionable_after(db, request_id: int) -> bool:
+    """Is there an actionable request with a higher id than `request_id`?"""
+    return bool(db.execute(
+        "SELECT EXISTS (SELECT 1 FROM borrow_requests_live r "
+        f"WHERE r.id > ? AND {ACTIONABLE_CONDITION})",
+        (request_id,),
+    ).fetchone()[0])
+
+
 def pending_count_for_item(db, item_id: int) -> int:
     """The same count for one item."""
     return db.execute(

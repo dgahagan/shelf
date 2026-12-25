@@ -106,8 +106,11 @@ def test_an_editor_files_with_the_music_feature_off(editor_client, db, mb):
     assert _row(db) is not None
 
 
-def test_a_release_another_household_holds_is_filed_unbound(shared_keys, mb):
+@pytest.mark.parametrize("holder_type", ["cd", "book"])
+def test_a_release_another_household_holds_is_filed_unbound(shared_keys, mb, holder_type):
     k = shared_keys
+    with household.household_scope(None), get_db() as db:
+        db.execute("UPDATE items SET media_type = ? WHERE id = ?", (holder_type, k["holder"]))
 
     resp = _pick(k["client"], mbid=k["mbid"])
 

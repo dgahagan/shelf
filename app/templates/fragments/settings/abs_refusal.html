@@ -1,0 +1,17 @@
+{#- Why a save of the Audiobookshelf card was refused: the answer to an htmx save,
+    and the message beside the field after a plain one. `abs_refusal` is
+    `token_needed`, `invalid` or `public_invalid`. Never pass a value of the form
+    in: one of them may be the token. -#}
+{% if abs_refusal == 'token_needed' %}
+<p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="abs-url-error">
+    {{ _('Changing the address needs the token again. Enter it, or tick "Remove saved token". Nothing was saved.') }}
+</p>
+{% elif abs_refusal == 'invalid' %}
+<p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="abs-url-error">
+    {{ _('Audiobookshelf URL must be a valid http:// or https:// URL. Nothing was saved.') }}
+</p>
+{% elif abs_refusal == 'public_invalid' %}
+<p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="abs-public-url-error">
+    {{ _('Browser URL must be a valid http:// or https:// URL.') }}
+</p>
+{% endif %}

@@ -15,12 +15,12 @@
                 {% if book.publisher %} &middot; {{ book.publisher }}{% endif %}
             </p>
             {% if book.isbn %}
-            <p class="text-xs text-shelf-muted/70 font-mono">{{ book.isbn }}</p>
+            <p class="text-xs text-shelf-muted font-mono">{{ book.isbn }}</p>
             {% endif %}
         </div>
         {% if book.isbn %}
         <form hx-post="{{ base_path }}/api/books/add" hx-target="#scan-results" hx-swap="afterbegin"
-              data-after-request="clear-title-search">
+              hx-include="#scan-mode" data-after-request="clear-title-search">
             <input type="hidden" name="isbn" value="{{ book.isbn }}">
             <input type="hidden" name="media_type" value="{{ media_type }}">
             <input type="hidden" name="location_id" class="book-loc-sync" value="">
@@ -32,7 +32,7 @@
             </button>
         </form>
         {% else %}
-        <span class="text-xs text-shelf-muted/50">{{ _('No ISBN') }}</span>
+        <span class="text-xs text-shelf-muted">{{ _('No ISBN') }}</span>
         {% endif %}
     </div>
     {% endfor %}

@@ -12,7 +12,8 @@ from urllib.parse import quote, unquote
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import insert_item
+from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard, insert_item
+from tests.e2e.test_release_radar import _set_token
 
 pytestmark = pytest.mark.e2e
 
@@ -266,3 +267,272 @@ def test_the_page_badge_counts_the_list_it_shows(live_server, authed_page):
         expect(badge).to_have_text(re.compile(r"^1 missing"))
     finally:
         _drop_meta(data_dir, name)
+
+
+# --- the next volume (#316) ---------------------------------------------------
+# A server of their own: a status, a queue and a Hardcover token would otherwise
+# reach the other tests on the shared one.
+
+
+def _own_page(server_factory, browser):
+    server = server_factory()
+    login = _run_setup_wizard(browser, server["url"])
+    ctx = browser.new_context()
+    page = attach_page_guard(ctx.new_page())
+    page.goto(server["url"] + "/login")
+    page.fill("input[name=username]", login["username"])
+    page.fill("input[name=password]", login["password"])
+    page.click("button[type=submit]")
+    page.wait_for_url(server["url"] + "/")
+    return server["url"], server["data_dir"], ctx, page
+
+
+LONG_TITLE = "The Extraordinarily Long Title of the Third Volume in Which Almost Everything Happens at Once"
+LONG_WORD = "W" * 1000  # the longest title a CSV import accepts (G195)
+SYNOPSIS = "A synopsis."
+# (series, status of #1, status of #2, the shown volume's number and title)
+LAYOUT_SERIES = [
+    ("Reading Saga", "read", "reading", 2, "Two"),
+    ("Long Saga", "read", None, 4, LONG_TITLE),
+    ("Word Saga", "read", None, 2, LONG_WORD),
+]
+
+# Tops and bottoms on one card, in px. The header row is the card's first child.
+MEASURE = """card => {
+  const box = s => { const e = card.querySelector(s); return e && e.getBoundingClientRect(); };
+  const line = box('[data-testid=series-next-volume]'), button = box('#up-next-toggle');
+  return {
+    row: card.firstElementChild.getBoundingClientRect().top,
+    menu: box('[data-testid=series-actions]').top,
+    line: line.bottom,
+    button: button && button.bottom,
+    synopsis: box('[data-testid=series-synopsis]').top,
+  };
+}"""
+OVERFLOW = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+
+
+def test_the_next_volume_keeps_its_distance_at_every_width(server_factory, browser):
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    for n, (name, first, second, number, title) in enumerate(LAYOUT_SERIES):
+        insert_item(data_dir, title="One", isbn=f"97890200200{n}1", series_name=name,
+                    series_position=1, owned=1, reading_status=first)
+        insert_item(data_dir, title=title, isbn=f"97890200200{n}2", series_name=name,
+                    series_position=number, owned=1, reading_status=second)
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    conn.executemany("INSERT INTO series_meta (name, description) VALUES (?, ?)",
+                     [(name, SYNOPSIS) for name, *_ in LAYOUT_SERIES])
+    conn.commit()
+    conn.close()
+
+    for width in (320, 390, 640, 768, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        for name, _first, second, number, title in LAYOUT_SERIES:
+            where = (width, name)
+            page.goto(f"{base}/series/{quote(name)}")
+            card = page.get_by_test_id("series-card")
+            # Painted, and in full, before anything is measured (G42, G284).
+            expect(card.get_by_test_id("series-synopsis")).to_have_text(SYNOPSIS)
+            expect(card.get_by_test_id("series-synopsis")).to_be_visible()
+            expect(card.get_by_test_id("series-next-volume")).to_contain_text(f"#{number} {title}")
+            expect(card.get_by_test_id("series-next-volume")).to_be_visible()
+            if second == "reading":
+                expect(card.locator("#up-next-toggle")).to_have_count(0)
+            else:
+                expect(card.locator("#up-next-toggle")).to_be_visible()
+            at = card.evaluate(MEASURE)
+            assert at["synopsis"] - at["line"] >= 8, (where, at)
+            if second != "reading":
+                assert at["button"] > at["line"], (where, at)
+                assert at["synopsis"] - at["button"] >= 8, (where, at)
+            assert abs(at["menu"] - at["row"]) <= 4, (where, at)
+            assert page.evaluate(OVERFLOW) <= 0, where
+
+        page.goto(f"{base}/series")
+        for name, _first, _second, number, title in LAYOUT_SERIES:
+            card = page.locator(f'[data-testid="series-card"][data-series-name="{name}"]')
+            expect(card.get_by_test_id("series-synopsis")).to_be_visible()
+            expect(card.get_by_test_id("series-next-volume")).to_contain_text(f"#{number} {title}")
+            expect(card.get_by_test_id("series-next-volume")).to_be_visible()
+            at = card.evaluate(MEASURE)
+            assert at["synopsis"] - at["line"] >= 8, (width, "list", name, at)
+            assert abs(at["menu"] - at["row"]) <= 4, (width, "list", name, at)
+        assert page.evaluate(OVERFLOW) <= 0, (width, "list")
+    assert_page_clean(page)
+    ctx.close()
+
+
+def _queue(data_dir):
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    try:
+        return [r[0] for r in conn.execute("SELECT item_id FROM user_up_next ORDER BY position")]
+    finally:
+        conn.close()
+
+
+def test_the_next_volume_joins_and_leaves_up_next_by_keyboard(server_factory, browser):
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    insert_item(data_dir, title="One", isbn="9789020021011", series_name="Key Saga",
+                series_position=1, owned=1, reading_status="read")
+    two = insert_item(data_dir, title="Two", isbn="9789020021028", series_name="Key Saga",
+                      series_position=2, owned=1)
+    page.goto(f"{base}/series/Key%20Saga")
+    page.wait_for_load_state("networkidle")
+    link = page.get_by_test_id("series-next-volume").get_by_role("link")
+    button = page.locator("#up-next-toggle")
+    expect(button).to_have_text("Add to Up Next")
+
+    # From a control outside the block, Tab reaches the link and then the button (G288).
+    page.get_by_test_id("series-actions").focus()
+    page.keyboard.press("Tab")
+    expect(link).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(button).to_be_focused()
+
+    def press():
+        with page.expect_response(lambda r: r.url.endswith(f"/api/items/{two}/up-next")
+                                  and r.request.method == "POST") as answer:
+            page.keyboard.press("Enter")
+        assert answer.value.ok
+
+    press()
+    expect(button).to_have_text("Remove from Up Next")
+    expect(page.locator(".htmx-added")).to_have_count(0)  # bound again (G189)
+    expect(button).to_be_focused()
+    assert _queue(data_dir) == [two]
+
+    press()
+    expect(button).to_have_text("Add to Up Next")
+    expect(page.locator(".htmx-added")).to_have_count(0)
+    expect(button).to_be_focused()
+    assert _queue(data_dir) == []
+    assert_page_clean(page)
+    ctx.close()
+
+
+@pytest.mark.parametrize("host", ["page", "list"])
+def test_adding_the_missing_volume_hides_the_line_that_skipped_it(server_factory, browser, host):
+    """The line and its button name #3 because #2 was missing. Once #2 is on the
+    wishlist they are out of date, so they go until the next load."""
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    name = "Hole Saga"
+    insert_item(data_dir, title="Hole Vol 1", isbn="9789020022018", series_name=name, series_position=1,
+                owned=1, hardcover_book_id=949101, reading_status="read")
+    insert_item(data_dir, title="Hole Vol 3", isbn="9789020022032", series_name=name, series_position=3,
+                owned=1, hardcover_book_id=949103)
+
+    def book(n, **extra):
+        return {"hardcover_book_id": 949100 + n, "title": f"Hole Vol {n}", "authors": "A. Writer",
+                "cover_url": None, "year": 2000 + n, "series_position": n, **extra}
+
+    if host == "page":
+        _store_books(data_dir, name, [book(1), book(2, _missing=True), book(3), book(5, _missing=True)])
+        page.goto(f"{base}/series/{quote(name)}")
+    else:
+        _set_token(page, base, "e2e-fake-hardcover-token")
+        missing = [book(n, status="missing", series_name=name, buy_links=[]) for n in (2, 5)]
+        page.route("**/api/series/check?*", lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"ok": True, "series": name, "total": 4, "missing": 2, "books": missing,
+                             "buy_links_disclosure": None})))
+        page.goto(f"{base}/series")
+        page.get_by_test_id("check-series").click()
+
+    card = page.get_by_test_id("series-card")
+    line = card.get_by_test_id("series-next-volume")
+    toggle = card.locator("#up-next-toggle")
+    expect(line).to_contain_text("#3 Hole Vol 3")
+    expect(line.get_by_test_id("series-next-missing")).to_have_text("#2 is missing")
+
+    def add(n):
+        row = card.get_by_test_id("series-missing-row").filter(has_text=f"Hole Vol {n}")
+        with page.expect_response(lambda r: r.url.endswith("/api/hardcover/add-to-shelf")) as added:
+            row.get_by_role("button", name="+ Wishlist").click()
+        assert added.value.ok
+        expect(page.get_by_text("Added to wishlist").first).to_be_visible()
+
+    # A later volume changes nothing: #3 is still next.
+    add(5)
+    if host == "page":
+        expect(card.get_by_test_id("series-book-row").filter(has_text="Hole Vol 5")).to_be_visible()
+    else:
+        expect(card.get_by_text("Wishlisted", exact=True).filter(visible=True)).to_have_count(1)
+    expect(line).to_be_visible()
+
+    add(2)
+    expect(line).to_be_hidden()
+    expect(toggle).to_have_count(1 if host == "page" else 0)
+    expect(toggle.filter(visible=True)).to_have_count(0)
+
+    page.reload()
+    expect(line).to_contain_text("#2 Hole Vol 2")
+    expect(line.get_by_test_id("series-next-missing")).to_have_count(0)
+    assert_page_clean(page)
+    ctx.close()
+
+
+HC = 959100  # The Hardcover id of #1 below; the added book is always HC + 2.
+
+
+def _trashed(**fields):
+    return {"deleted_at": "2026-12-20 00:00:00", **fields}
+
+
+# (seeded items, the number Hardcover gives the added book, the line before the
+# add, the line after a reload). An item's own values override the defaults.
+OUTDATED = {
+    # "3.10" is stored as the number 3.1, and comes after 3.9.
+    "natural": ([dict(title="Three", series_position=3, reading_status="read"),
+                 dict(title="Ten", series_position=3.1, series_label="3.10")],
+                3.9, "Next for you: #3.10 Ten", "Next for you: #3.9 Added (Wishlist)"),
+    # The restored row keeps its own number, not the one that was asked for.
+    "restore": ([dict(title="One", series_position=1, reading_status="read"),
+                 _trashed(title="Stored", series_position=2, hardcover_book_id=HC + 2),
+                 dict(title="Three", series_position=3)],
+                5, "Next for you: #3 Three #2 is missing", "Next for you: #2 Stored"),
+    # The restored row brings its finish back, which passes the paused volume.
+    "current": ([dict(title="First", series_position=1, reading_status="paused"),
+                 _trashed(title="Second", series_position=2, reading_status="read", hardcover_book_id=HC + 2),
+                 dict(title="Third", series_position=3)],
+                2, "You are on: #1 First", "Next for you: #3 Third"),
+    # The volume named is itself the one that joins the wishlist.
+    "promote": ([dict(title="One", series_position=1, reading_status="read"),
+                 dict(title="Added", series_position=2, owned=0, hardcover_book_id=HC + 2)],
+                2, "Next for you: #2 Added (Not owned)", "Next for you: #2 Added (Wishlist)"),
+    # Books are asked first, so a new novel takes the line from a film.
+    "mixed": ([dict(title="Novel", series_position=1, reading_status="read"),
+               dict(title="Film 1", series_position=1, reading_status="read", media_type="dvd"),
+               dict(title="Film 2", series_position=2, media_type="dvd")],
+              3, "Next for you: #2 Film 2", "Next for you: #3 Added (Wishlist) #2 is missing"),
+}
+
+
+@pytest.mark.parametrize("case", list(OUTDATED))
+def test_an_add_that_may_change_the_line_hides_it(server_factory, browser, case):
+    """The line and its button go until the next load, which names the right one."""
+    items, number, before, after = OUTDATED[case]
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    name = "Outdated Saga"
+    for fields in items:
+        insert_item(data_dir, **{"series_name": name, "owned": 1, **fields})
+    _store_books(data_dir, name, [
+        {"hardcover_book_id": HC + 2, "title": "Added", "authors": "A. Writer", "cover_url": None,
+         "year": 2011, "series_position": number, "_missing": True}])
+    page.goto(f"{base}/series/{quote(name)}")
+    line = page.get_by_test_id("series-next-volume")
+    toggle = page.locator("#up-next-toggle")
+    expect(line).to_have_text(before)
+    expect(line).to_be_visible()
+    expect(toggle).to_be_visible()
+
+    with page.expect_response(lambda r: r.url.endswith("/api/hardcover/add-to-shelf")) as added:
+        page.get_by_test_id("series-missing-row").get_by_role("button", name="+ Wishlist").click()
+    assert added.value.ok and added.value.json()["ok"]
+    expect(line).to_be_hidden()
+    expect(toggle).to_be_hidden()
+
+    page.reload()
+    expect(line).to_have_text(after)
+    expect(line).to_be_visible()
+    assert_page_clean(page)
+    ctx.close()

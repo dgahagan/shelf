@@ -26,6 +26,10 @@ logger = logging.getLogger(__name__)
 # integrations, backups, logs) are `require_server_admin()`, not "admin".
 ROLE_LEVELS = {"viewer": 1, "editor": 2, "admin": 3}
 
+#: The shortest password accepted: by every form that sets one and by the
+#: reset command (`app/cli.py`).
+PASSWORD_MIN = 8
+
 _cached_secret_key: str | None = None
 
 
@@ -426,7 +430,8 @@ def get_current_user(request: Request) -> dict | None:
     user_id = int(payload["sub"])
     with get_db() as db:
         row = db.execute(
-            "SELECT username, display_name, token_version, language, theme, is_server_admin, managed "
+            "SELECT username, display_name, token_version, language, is_server_admin, managed "
+            ", (SELECT value FROM user_settings WHERE user_id = users.id AND key = 'theme') AS theme "
             "FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
@@ -456,7 +461,7 @@ def _session_user(db, request: Request, user_id: int, row) -> dict:
         "display_name": row["display_name"] or row["username"],
         "token_version": row["token_version"],
         "language": row["language"],
-        "theme": row["theme"],
+        "theme": row["theme"] if row["theme"] in ("light", "dark") else None,
         "is_server_admin": bool(row["is_server_admin"]),
         **library,
     }
@@ -536,7 +541,8 @@ def identify(request: Request) -> Identity:
 
     with get_db() as db:
         row = db.execute(
-            "SELECT id, username, display_name, token_version, language, theme, is_server_admin, managed "
+            "SELECT id, username, display_name, token_version, language, is_server_admin, managed "
+            ", (SELECT value FROM user_settings WHERE user_id = users.id AND key = 'theme') AS theme "
             "FROM users WHERE username = ? COLLATE NOCASE",
             (read.value,),
         ).fetchone()

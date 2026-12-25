@@ -18,8 +18,8 @@ Invariants the page and its tests rest on:
 - A title group never holds a row that has an identifier: two rows with
   different ISBNs and one title are two editions, the case a
   ``(title, media_type)`` unique index was rejected over.
-- An empty fold never groups. ``fold_title`` maps every CJK title to ``""``;
-  grouping on it would make one "duplicate" of every such title.
+- An empty fold never groups. ``fold_title`` maps every title with no letter or
+  digit ("???") to ``""``; grouping on it would make one "duplicate" of them all.
 - Nothing is cached and no key is stored (G13, G57). The page is opened
   rarely, and a stored key is a second answer that drifts from the title.
 
@@ -38,8 +38,11 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from app import i18n
+from app.i18n import N_
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
-from app.services import authors, digitization, disc_format, item_merge
+from app.row_ids import fits_sqlite_int
+from app.services import (authors, covers, digitization, disc_format, item_merge, national,
+                          series_number)
 from app.services.isbn import to_isbn13
 from app.services.title_match import fold_title
 
@@ -48,14 +51,50 @@ from app.services.title_match import fold_title
 # write once, about 8 ms per render after). It is also the pair bound, so no
 # second constant is wanted.
 MAX_IDS = 200
+# Past this size a group shows no marks for what a merge copies. The plan is
+# worked out for each choice of kept record, so its cost and its size on the
+# page grow with the square of the group: 201 records with long notes took 5 s.
+MAX_PLANNED = 50
 _EXCLUDED_MEDIA_TYPES = PERIODICAL_MEDIA_TYPES | MUSIC_MEDIA_TYPES
 _IDENTIFIER_COLUMNS = ("isbn", "isbn10", "upc")
+# What the card prints, then every column `item_merge.merge_fill` reads. The
+# card does not show `visibility`.
 _COLUMNS = (
-    "id", "title", "subtitle", "authors", "isbn", "isbn10", "upc", "media_type",
-    "cover_path", "created_at", "publisher", "publish_year", "page_count",
-    "description", "series_name", "narrator", "asin", "disc_format",
-    "digitization", "digitization_note",
+    "id", "title", "isbn10", "media_type", "created_at", "notes", "visibility",
+    *sorted(item_merge.MERGE_FILLABLE),
+    *(column for columns in item_merge.MERGE_GROUPS.values() for column in columns),
 )
+# Columns filled together are one value on the card, under the group's name.
+_SHOWN_AS = {column: name for name, columns in item_merge.MERGE_GROUPS.items()
+             for column in columns}
+
+
+#: The name of each field a card lists by name, as ``Member.values`` keys it.
+FIELD_LABELS = {
+    "asin": N_("Asin"),
+    "authors": N_("Authors"),
+    "bgg_id": N_("Bgg id"),
+    "description": N_("Description"),
+    "disc_format": N_("Disc format"),
+    "duration_mins": N_("Duration mins"),
+    "language": N_("Language"),
+    "manual_value": N_("Manual value"),
+    "max_players": N_("Max players"),
+    "min_age": N_("Min age"),
+    "min_players": N_("Min players"),
+    "narrator": N_("Narrator"),
+    "original_title": N_("Original title"),
+    "page_count": N_("Page count"),
+    "platform": N_("Platform"),
+    "publish_year": N_("Publish year"),
+    "publisher": N_("Publisher"),
+    "subtitle": N_("Subtitle"),
+    "notes": N_("Notes"),
+    "series": N_("Series"),
+    "digitization": N_("Digitization"),
+    "audiobookshelf": N_("Audiobookshelf"),
+    "hardcover": N_("Hardcover"),
+}
 
 
 @dataclass(frozen=True)
@@ -74,10 +113,15 @@ class Member:
     rooms: tuple[str, ...]
     tag_count: int
     on_loan: bool
-    #: ``(field, value)`` for every ``MERGE_FILLABLE`` field this record has
-    #: non-empty, in sorted field order — what a merge could copy from it. The
-    #: digitization pair comes last, as the one value `digitization`.
+    #: ``(field, value)`` for each field the card shows that this record has
+    #: non-empty: what a merge could copy from it. Single fields in sorted
+    #: order, then one value for each group of columns.
     values: tuple[tuple[str, object], ...]
+    #: What a merge that keeps this record takes from the others:
+    #: ``{other id: {"copy": [field, …], "add": ["notes"]}}``. Ids and field
+    #: names only, since the page carries it in an attribute. Empty in a group
+    #: larger than ``MAX_PLANNED``.
+    merge_plan: dict[int, dict[str, list[str]]]
 
     @property
     def filled(self) -> tuple[str, ...]:
@@ -192,6 +236,72 @@ def _visible(buckets: dict, dismissed: set) -> list[tuple]:
     return out
 
 
+def _shown_values(row) -> tuple[tuple[str, object], ...]:
+    """The non-empty values on a record's card, as ``Member.values`` lists them."""
+    values: list[tuple[str, object]] = []
+    for field in sorted(item_merge.MERGE_FILLABLE | {"notes"}):
+        value = row[field]
+        if item_merge.is_empty(value):
+            continue
+        if field == "disc_format":
+            # Means something on a film only; elsewhere it is a dormant value.
+            if row["media_type"] != "dvd":
+                continue
+            value = disc_format.label(value)
+        elif field == "language":
+            value = national.book_lang_name(value)
+        values.append((field, value))
+
+    if not item_merge.is_empty(row["series_name"]):
+        number = series_number.display(row["series_position"], row["series_label"])
+        name = row["series_name"]
+        values.append(("series", f"{name} #{number}" if number is not None else name))
+    # Shown whatever the ownership or the feature flag: the merge moves the
+    # pair either way, and nothing may be lost unseen.
+    if ((row["digitization"] or row["digitization_note"])
+            and row["media_type"] in digitization.MEDIA_TYPES):
+        word = i18n.gettext(digitization.label(row["digitization"]))
+        note = row["digitization_note"]
+        values.append(("digitization", f"{word} — {note}" if note else word))
+    # The Audiobookshelf library id is left out: it says nothing to a reader.
+    if not item_merge.is_empty(row["abs_id"]):
+        values.append(("audiobookshelf", row["abs_id"]))
+    hardcover = [str(row[c]) for c in item_merge.MERGE_GROUPS["hardcover"]
+                 if not item_merge.is_empty(row[c])]
+    if hardcover:
+        values.append(("hardcover", " / ".join(hardcover)))
+    # Only a cover whose file is there can be copied. A file that turns out
+    # not to be an image is refused at the merge: finding that here would mean
+    # reading every cover on the page.
+    if row["cover_path"] and covers.cover_file(row["cover_path"]):
+        values.append(("cover", row["cover_path"]))
+    return tuple(values)
+
+
+def _merge_plan(keep, others, shown: dict[int, set[str]]) -> dict[int, dict[str, list[str]]]:
+    """``Member.merge_plan`` for one choice of kept record.
+
+    ``others`` come in the order the page posts them, ascending id. ``shown``
+    is the fields on each card: a field that is not there gets no mark.
+    """
+    plan: dict[int, dict[str, list[str]]] = {}
+
+    def mark(other_id, mode, field):
+        if field in shown[other_id]:
+            plan.setdefault(other_id, {}).setdefault(mode, []).append(field)
+
+    for other_id, fill, notes_added in item_merge.preview(keep, others):
+        for field in sorted({_SHOWN_AS.get(column, column) for column in fill}):
+            mark(other_id, "add" if field == "notes" and notes_added else "copy", field)
+    # The merge copies one cover, after everything else, and only for a kept
+    # record that names none.
+    if item_merge.is_empty(keep["cover_path"]):
+        source = next((o["id"] for o in others if "cover" in shown[o["id"]]), None)
+        if source is not None:
+            mark(source, "copy", "cover")
+    return plan
+
+
 def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
     """Identifier groups, title groups, and how many of each fell past ``cap``.
 
@@ -217,37 +327,28 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
 
     ids = {r["id"] for _, rs in ident + title for r in rs}
     copies, rooms, tags, loans = _card_facts(db, ids)
-    fillable = sorted(item_merge.MERGE_FILLABLE)
 
-    def digitization_value(row):
-        """One value for the pair, so the page shows it as one thing to copy.
-
-        Shown whatever the ownership or the feature flag: the merge moves the
-        pair either way, and nothing may be lost unseen.
-        """
-        if (not (row["digitization"] or row["digitization_note"])
-                or row["media_type"] not in digitization.MEDIA_TYPES):
-            return None
-        word = i18n.gettext(digitization.label(row["digitization"]))
-        note = row["digitization_note"]
-        return f"{word} — {note}" if note else word
-
-    def member(row) -> Member:
-        shown = digitization_value(row)
-        return Member(
-            id=row["id"], title=row["title"], subtitle=row["subtitle"],
-            authors=row["authors"], isbn=row["isbn"], isbn10=row["isbn10"],
-            upc=row["upc"], media_type=row["media_type"],
-            cover_path=row["cover_path"], created_at=row["created_at"],
-            copy_count=copies.get(row["id"], 0),
-            rooms=tuple(rooms.get(row["id"], ())),
-            tag_count=tags.get(row["id"], 0),
-            on_loan=row["id"] in loans,
-            values=tuple(
-                (f, disc_format.label(row[f]) if f == "disc_format" else row[f])
-                for f in fillable
-                if row[f] and (f != "disc_format" or row["media_type"] == "dvd")
-            ) + ((("digitization", shown),) if shown else ()),
+    def members(rs) -> tuple[Member, ...]:
+        # Plain dicts: the plan reads every column once per choice of keeper.
+        rs = [dict(r) for r in rs]
+        values = {r["id"]: _shown_values(r) for r in rs}
+        shown = {i: {name for name, _ in vs} for i, vs in values.items()}
+        planned = len(rs) <= MAX_PLANNED
+        return tuple(
+            Member(
+                id=row["id"], title=row["title"], subtitle=row["subtitle"],
+                authors=row["authors"], isbn=row["isbn"], isbn10=row["isbn10"],
+                upc=row["upc"], media_type=row["media_type"],
+                cover_path=row["cover_path"], created_at=row["created_at"],
+                copy_count=copies.get(row["id"], 0),
+                rooms=tuple(rooms.get(row["id"], ())),
+                tag_count=tags.get(row["id"], 0),
+                on_loan=row["id"] in loans,
+                values=values[row["id"]],
+                merge_plan=(_merge_plan(row, [r for r in rs if r is not row], shown)
+                            if planned else {}),
+            )
+            for row in rs
         )
 
     def build(kind, found) -> list[Group]:
@@ -255,7 +356,7 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
             Group(kind=kind,
                   key=key[0] if kind == "identifier" else " / ".join(key[:2]),
                   media_type=rs[0]["media_type"],
-                  members=tuple(member(r) for r in rs))
+                  members=members(rs))
             for key, rs in found
         ]
 
@@ -279,21 +380,23 @@ def dismissed_pairs(db, limit: int = 200) -> list[dict]:
 
 
 def parse_ids(raw, *, exact: int | None = None) -> list[int] | str:
-    """Validate a request's ``item_ids``: a list of distinct positive ints.
+    """Validate a request's ``item_ids``: a list of distinct positive ints that
+    SQLite can store.
 
     Returns the ids ascending, or the refusal message the route shows.
     """
     if not isinstance(raw, list) or not all(
-        isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in raw
+        isinstance(v, int) and not isinstance(v, bool) and v > 0 and fits_sqlite_int(v)
+        for v in raw
     ):
-        return "Invalid request"
+        return i18n.gettext("Invalid request")
     ids = sorted(set(raw))
     if len(ids) < 2:
-        return "Pick at least two records"
+        return i18n.gettext("Pick at least two records")
     if exact is not None and len(ids) != exact:
-        return "Invalid request"
+        return i18n.gettext("Invalid request")
     if len(ids) > MAX_IDS:
-        return "Too many records in one group"
+        return i18n.gettext("Too many records in one group")
     return ids
 
 
@@ -309,7 +412,7 @@ def dismiss(db, item_ids: list[int]) -> str | None:
         (_ids_param(item_ids),),
     ).fetchone()["n"]
     if live != len(set(item_ids)):
-        return "One of these records no longer exists — reload the page"
+        return i18n.gettext("One of these records no longer exists — reload the page")
     db.executemany(
         "INSERT OR IGNORE INTO duplicate_dismissals (item_a_id, item_b_id) VALUES (?, ?)",
         list(combinations(sorted(set(item_ids)), 2)),

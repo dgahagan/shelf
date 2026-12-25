@@ -440,7 +440,24 @@ class TestClaim:
         assert _raw("SELECT id FROM item_copies") == []
         sid = _start(shelf_id=shelf)
         with fs.claiming(_fill(sid), barcode="123", location_id=shelf), _conn() as c:
-            assert promote_wishlisted(c, item)
+            assert promote_wishlisted(c, item, location_id=None)
+        ((copy, where),) = _raw("SELECT id, location_id FROM item_copies WHERE item_id = ?", (item,))
+        assert where == shelf
+        assert [(e[1], e[2], e[3]) for e in _entries()] == [("added", item, copy)]
+
+    @pytest.mark.parametrize("trashed", [False, True])
+    def test_the_sessions_shelf_beats_the_one_chosen_with_the_add(self, db, shelf, trashed):
+        chosen = _insert_location(db, "Chosen Shelf")
+        item = _insert_item(db, isbn=ISBN, owned=0, wishlisted=True)
+        if trashed:
+            trash_item(db, item)
+        db.commit()
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf), _conn() as c:
+            if trashed:
+                assert was_restored(insert_item(c, title="Again", isbn=ISBN, location_id=chosen))
+            else:
+                assert promote_wishlisted(c, item, location_id=chosen)
         ((copy, where),) = _raw("SELECT id, location_id FROM item_copies WHERE item_id = ?", (item,))
         assert where == shelf
         assert [(e[1], e[2], e[3]) for e in _entries()] == [("added", item, copy)]
@@ -450,7 +467,7 @@ class TestClaim:
         db.commit()
         sid = _start(shelf_id=shelf)
         with fs.claiming(_fill(sid), barcode="123", location_id=shelf) as claim, _conn() as c:
-            assert not promote_wishlisted(c, item)
+            assert not promote_wishlisted(c, item, location_id=None)
         assert _entries() == [] and claim.entry is None
 
     def test_a_put_aside_entry_is_resolved_and_keeps_its_scanner_and_key(self, ed, shelf):
@@ -490,7 +507,7 @@ class TestClaim:
             with pytest.raises(fs.AlreadyResolved):
                 _file(shelf)
             with pytest.raises(fs.AlreadyResolved), _conn() as c:
-                promote_wishlisted(c, wished)
+                promote_wishlisted(c, wished, location_id=None)
         assert _raw("SELECT id FROM items ORDER BY id") == [(other,), (wished,)]
         assert _raw("SELECT owned FROM items WHERE id = ?", (wished,)) == [(0,)]
         with _conn() as c:
@@ -662,7 +679,7 @@ class TestStagedLegacyMapping:
         aside = _defer(sid, shelf)
         with fs.claiming(_fill(sid), barcode="123", location_id=shelf, entry_id=aside):
             with _conn() as c:
-                assert promote_wishlisted(c, item)
+                assert promote_wishlisted(c, item, location_id=None)
             self._card(item)
         assert len(_raw("SELECT id FROM scan_log")) == 1
 

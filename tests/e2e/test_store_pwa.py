@@ -4,6 +4,7 @@ Runs against http://127.0.0.1 which is a secure context, so the service
 worker registers in headless Chromium exactly as it would on a trusted
 HTTPS origin.
 """
+import re
 import sqlite3
 import time
 
@@ -38,6 +39,7 @@ def _wait_for_sw_control(pg, timeout_ms: int = 10_000) -> None:
 OWNED_ISBN = "9789010000187"
 WISHLIST_ISBN = "9789010000255"
 UNKNOWN_ISBN = "9789010000323"
+SYNC_NOW_ISBN = "9789010000460"
 
 
 def _login(live_server, ctx, setup_admin):
@@ -50,6 +52,7 @@ def _login(live_server, ctx, setup_admin):
     return pg
 
 
+@pytest.mark.refuses("data.bibliotheken.nl", "openlibrary.org", "www.googleapis.com")
 def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
     insert_item(live_server["data_dir"], title="Store Owned Book", isbn=OWNED_ISBN)
     insert_item(live_server["data_dir"], title="Store Wishlist Book", isbn=WISHLIST_ISBN, owned=0,
@@ -61,7 +64,7 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
 
         # Load store mode online: SW installs, library data lands in localStorage
         pg.goto(f"{live_server['url']}/store")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         pg.wait_for_function(
             "navigator.serviceWorker.ready.then(r => !!navigator.serviceWorker.controller)"
         )
@@ -70,7 +73,7 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
         ctx.set_offline(True)
         pg.reload()
         expect(pg.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"))
 
         def check(isbn):
             pg.get_by_test_id("isbn-input").fill(isbn)
@@ -88,13 +91,13 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
         expect(pg.get_by_test_id("verdict")).to_contain_text("NOT IN LIBRARY")
         expect(pg.get_by_test_id("queue-count")).to_have_text("1")
 
-        # Back online: flush the queue (fake ISBN -> lookup fails -> bare
+        # Back online, the page flushes the queue by itself, so a click on Sync
+        # now would race it (every provider refused -> lookup fails -> bare
         # wishlist add; the scan must never be lost)
-        ctx.set_offline(False)
         with pg.expect_response("**/api/store/queue") as resp_info:
-            pg.get_by_test_id("sync-now").click()
+            ctx.set_offline(False)
         result = resp_info.value.json()["results"][0]
-        assert result["status"] in ("wishlisted", "added_bare"), result
+        assert result["status"] == "added_bare", result
 
         conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
         try:
@@ -108,6 +111,33 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
 
         # Queue drained in the UI
         expect(pg.get_by_test_id("queue-count")).to_have_text("0", timeout=10_000)
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_sync_now_sends_a_scan_whose_own_sync_failed(live_server, browser, setup_admin):
+    """The button is for this case: online, but the automatic sync did not work."""
+    ctx = browser.new_context()
+    try:
+        pg = _login(live_server, ctx, setup_admin)
+        pg.goto(f"{live_server['url']}/store")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
+
+        answers = [
+            {"status": 500, "body": ""},
+            {"json": {"results": [{"code": SYNC_NOW_ISBN, "isbn": SYNC_NOW_ISBN, "owned": False,
+                                   "status": "added_bare", "title": "Sync Now Book"}]}},
+        ]
+        pg.route("**/api/store/queue", lambda route: route.fulfill(**answers.pop(0)))
+        with pg.expect_response("**/api/store/queue"):
+            pg.get_by_test_id("isbn-input").fill(SYNC_NOW_ISBN)
+            pg.get_by_test_id("check-button").click()
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
+
+        pg.get_by_test_id("sync-now").click()
+        expect(pg.get_by_test_id("queue-count")).to_have_text("0")
+        assert answers == []
         assert_page_clean(pg)
     finally:
         ctx.close()
@@ -132,7 +162,7 @@ def test_a_neither_item_reads_not_in_library_offline(live_server, browser, setup
         pg = _login(live_server, ctx, setup_admin)
 
         pg.goto(f"{live_server['url']}/store")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         _wait_for_sw_control(pg)
 
         ctx.set_offline(True)
@@ -211,7 +241,7 @@ IOS_UA = (
 def _start_store_camera(live_server, ctx, setup_admin):
     pg = _login(live_server, ctx, setup_admin)
     pg.goto(f"{live_server['url']}/store")
-    expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+    expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
     pg.get_by_test_id("camera-toggle").click()
     return pg
 
@@ -274,7 +304,7 @@ def _store_loaded(live_server, ctx, setup_admin):
         insert_item(live_server["data_dir"], title="Flush Baseline Book", isbn=BASELINE_ISBN)
     pg = _login(live_server, ctx, setup_admin)
     pg.goto(f"{live_server['url']}/store")
-    expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+    expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
     return pg
 
 
@@ -496,6 +526,7 @@ def test_mixed_queue_files_each_library_under_its_own_id(live_server, browser, s
         ctx.close()
 
 
+@pytest.mark.refuses("data.bibliotheken.nl", "openlibrary.org", "www.googleapis.com")
 def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_server, browser, setup_admin):
     db_path = str(live_server["data_dir"] / "shelf.db")
     conn = sqlite3.connect(db_path)
@@ -530,7 +561,7 @@ def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_serve
         assert info.value.status == 409, info.value.status
         expect(pg.locator("#sync-hint")).to_have_text(HINT)
         expect(pg.get_by_test_id("queue-count")).to_have_text("1")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         keys = pg.evaluate(
             "() => Object.keys(localStorage).filter(k => k.indexOf('shelf-store-data') === 0)")
         assert len(keys) == 1 and keys[0].startswith("shelf-store-data:2:"), keys
@@ -558,7 +589,7 @@ def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_serve
         finally:
             conn.close()
         assert row is not None and row[0] == 1
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         keys = pg.evaluate(
             "() => Object.keys(localStorage).filter(k => k.indexOf('shelf-store-data') === 0)")
         assert len(keys) == 1 and keys[0].startswith("shelf-store-data:1:"), keys
@@ -747,7 +778,7 @@ def test_offline_miss_names_the_other_library_that_owns_it(live_server, browser,
         ctx.set_offline(True)
         pg.reload()
         expect(pg.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"))
 
         also_in = pg.get_by_test_id("verdict-also-in")
         _scan(pg, ELSEWHERE_ISBN)
@@ -790,7 +821,7 @@ def test_a_full_storage_drops_only_the_other_libraries_codes(live_server, browse
         keys_js = ("(p) => Object.keys(localStorage).filter(k => k.indexOf(p) === 0)")
         assert len(pg.evaluate(keys_js, "shelf-store-elsewhere")) == 1
         before_count = int(
-            pg.get_by_test_id("status-line").inner_text().split(" titles cached")[0].split()[-1])
+            re.search(r"(\d+) titles? cached", pg.get_by_test_id("status-line").inner_text()).group(1))
 
         insert_item(live_server["data_dir"], title="Fresh Own Book", isbn=FRESH_OWN_ISBN)
         pg.evaluate(
@@ -845,7 +876,7 @@ def test_a_stored_note_never_blocks_the_own_dataset_under_a_shared_quota(
         keys_js = ("(p) => Object.keys(localStorage).filter(k => k.indexOf(p) === 0)")
         assert len(pg.evaluate(keys_js, "shelf-store-elsewhere")) == 1
         before_count = int(
-            pg.get_by_test_id("status-line").inner_text().split(" titles cached")[0].split()[-1])
+            re.search(r"(\d+) titles? cached", pg.get_by_test_id("status-line").inner_text()).group(1))
 
         # A budget of exactly what is stored now: the grown own dataset fits
         # only once the note's bytes are freed (the note outweighs one title).
@@ -880,3 +911,229 @@ def test_a_stored_note_never_blocks_the_own_dataset_under_a_shared_quota(
     finally:
         ctx.close()
         _drop_library_two(db_path)
+
+
+# --- Storage that refuses a write --------------------------------------------
+#
+# Every test here that posts an unknown code routes the queue: the real route
+# would look the ISBN up at Open Library.
+
+REVIEW_ISBN = "9789010009999"
+FULL_ONLINE_ISBN = "9789060000015"
+FULL_OFFLINE_ISBN = "9789060000022"
+FREED_ISBN = "9789060000039"
+BLOCKED_OWN_ISBN = "9789060000046"
+BLOCKED_UNKNOWN_ISBN = "9789060000053"
+LEGACY_ISBN = "9789060000060"
+LEGACY_OWN_ISBN = "9789060000077"
+AGAIN_ISBNS = ("9789060000084", "9789060000091")
+FREED_ELSEWHERE_ISBNS = tuple("97890600001%02d" % n for n in range(8))
+
+
+def _answer_queue(pg):
+    """Stub the queue route: every code comes back as wishlisted. Returns the
+    posted bodies."""
+    bodies = []
+
+    def handler(route):
+        body = route.request.post_data_json
+        bodies.append(body)
+        route.fulfill(json={"results": [
+            {"code": x, "isbn": x, "status": "wishlisted", "title": "Server Title", "owned": False}
+            for x in body["isbns"]
+        ]})
+
+    pg.route("**/api/store/queue", handler)
+    return bodies
+
+
+def _fill_storage(pg):
+    """G207: one budget over all keys, set to exactly what is stored now.
+    `window.__budget = Infinity` makes room again."""
+    pg.evaluate(
+        "() => { const size = (k, v) => k.length + v.length;"
+        " window.__budget = 0;"
+        " for (let i = 0; i < localStorage.length; i++) {"
+        "   const k = localStorage.key(i); window.__budget += size(k, localStorage.getItem(k)); }"
+        " const orig = Storage.prototype.setItem;"
+        " Storage.prototype.setItem = function (k, v) {"
+        "   let total = size(k, String(v));"
+        "   for (let i = 0; i < this.length; i++) {"
+        "     const o = this.key(i); if (o !== k) total += size(o, this.getItem(o)); }"
+        "   if (total > window.__budget) throw new DOMException('quota', 'QuotaExceededError');"
+        "   return orig.call(this, k, v); }; }")
+
+
+def _stored_queue(pg):
+    return pg.evaluate(
+        "() => (JSON.parse(localStorage.getItem('shelf-store-queue')) || []).map(e => e.isbn)")
+
+
+HIDDEN = re.compile(r"(^|\s)hidden(\s|$)")
+
+
+def test_store_scan_is_not_lost_when_storage_is_full(live_server, browser, setup_admin):
+    ctx = browser.new_context()
+    try:
+        page = _login(live_server, ctx, setup_admin)
+        _answer_queue(page)
+        posts = []
+        page.on("request", lambda r: posts.append(r.url) if r.url.endswith("/api/store/queue") else None)
+        page.goto(live_server["url"] + "/store")
+        page.wait_for_load_state("networkidle")
+        page.evaluate("()=>{let c='x'.repeat(1<<20),i=0;while(c.length){try{localStorage.setItem('pad'+(i++),c)}catch(e){c=c.slice(0,c.length>>1)}}}")
+        page.get_by_test_id("isbn-input").fill(REVIEW_ISBN)
+        page.get_by_test_id("check-button").click()
+        page.wait_for_timeout(800)
+        said = page.locator("#verdict-note").inner_text().strip()
+        assert posts or said, "the scan was neither sent nor reported as unsaved"
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+
+
+def test_a_scan_with_storage_full_is_posted_and_answered(live_server, browser, setup_admin):
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)
+        bodies = _answer_queue(pg)
+        _fill_storage(pg)
+        _check_via_queue(pg, FULL_ONLINE_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("ON WISHLIST")
+        expect(pg.get_by_test_id("verdict")).to_contain_text("Server Title")
+        expect(pg.get_by_test_id("queue-count")).to_have_text("0")
+        assert [b["isbns"] for b in bodies] == [[FULL_ONLINE_ISBN]], bodies
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_an_offline_scan_with_storage_full_says_so_and_syncs(live_server, browser, setup_admin):
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)
+        bodies = _answer_queue(pg)
+        _fill_storage(pg)
+        ctx.set_offline(True)
+        _scan(pg, FULL_OFFLINE_ISBN)
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
+        expect(pg.get_by_test_id("queue-unsaved")).to_be_visible()
+        assert _stored_queue(pg) == []
+
+        ctx.set_offline(False)
+        expect(pg.get_by_test_id("queue-count")).to_have_text("0")
+        expect(pg.get_by_test_id("queue-unsaved")).to_have_class(HIDDEN)
+        assert [b["isbns"] for b in bodies] == [[FULL_OFFLINE_ISBN]], bodies
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_a_full_storage_frees_the_other_libraries_codes_for_a_scan(live_server, browser, setup_admin):
+    db_path = str(live_server["data_dir"] / "shelf.db")
+    _join_library_two(db_path, setup_admin["username"], "Second")
+    for n, code in enumerate(FREED_ELSEWHERE_ISBNS):
+        insert_item(live_server["data_dir"], title=f"Freed Elsewhere {n}", isbn=code,
+                    household_id=2)
+
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)  # library 1
+        note_js = ("() => Object.keys(localStorage)"
+                   ".filter(k => k.indexOf('shelf-store-elsewhere') === 0)"
+                   ".map(k => localStorage.getItem(k).length)")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"))
+        # The note must outweigh the queue entry it makes room for.
+        assert pg.evaluate(note_js)[0] > 150
+        _fill_storage(pg)
+        ctx.set_offline(True)
+        _scan(pg, FREED_ISBN)
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
+        assert _stored_queue(pg) == [FREED_ISBN]
+        assert pg.evaluate(note_js) == []
+        expect(pg.get_by_test_id("queue-unsaved")).to_be_hidden()
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+        _drop_library_two(db_path)
+
+
+# Storage blocked outright, two ways a browser does it.
+BLOCKED_STORAGE = {
+    "writes-throw":
+        "Storage.prototype.setItem = Storage.prototype.removeItem ="
+        " function () { throw new DOMException('blocked', 'SecurityError'); };",
+    "no-localStorage":
+        "Object.defineProperty(window, 'localStorage', { get: () => null });",
+}
+
+
+@pytest.mark.parametrize("how", sorted(BLOCKED_STORAGE))
+def test_blocked_storage_still_reads_the_library_and_posts(live_server, browser, setup_admin, how):
+    ctx = browser.new_context()
+    try:
+        if not _baseline_seeded(live_server):
+            insert_item(live_server["data_dir"], title="Flush Baseline Book", isbn=BASELINE_ISBN)
+        pg = _login(live_server, ctx, setup_admin)
+        bodies = _answer_queue(pg)
+        # G52: this context has its own login, so an init script is safe.
+        pg.add_init_script(BLOCKED_STORAGE[how])
+        pg.goto(f"{live_server['url']}/store")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
+
+        _scan(pg, BASELINE_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("OWNED")
+        _check_via_queue(pg, BLOCKED_UNKNOWN_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("Server Title")
+        expect(pg.get_by_test_id("queue-count")).to_have_text("0")
+        assert [b["isbns"] for b in bodies] == [[BLOCKED_UNKNOWN_ISBN]], bodies
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_a_legacy_queue_entry_with_writes_refused_does_not_stop_the_page(
+        live_server, browser, setup_admin):
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)
+        # The queue stays: the flush fails.
+        pg.route("**/api/store/queue", lambda route: route.fulfill(status=500, body=""))
+        pg.evaluate(
+            "(q) => localStorage.setItem('shelf-store-queue', JSON.stringify(q))",
+            [{"isbn": LEGACY_ISBN, "at": "2026-01-01T00:00:00.000Z"}])
+        # Not in the dataset cached by the first load: OWNED proves a fresh one.
+        insert_item(live_server["data_dir"], title="Legacy Own Book", isbn=LEGACY_OWN_ISBN)
+        pg.add_init_script(
+            "Storage.prototype.setItem ="
+            " function () { throw new DOMException('quota', 'QuotaExceededError'); };")
+        with pg.expect_response("**/api/store/data"):
+            pg.reload()
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
+        _scan(pg, LEGACY_OWN_ISBN)
+        expect(pg.get_by_test_id("verdict")).to_contain_text("OWNED")
+        # The entry is still in storage, without its library: not unsaved.
+        expect(pg.get_by_test_id("queue-unsaved")).to_be_hidden()
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_unsaved_scans_are_stored_once_there_is_room(live_server, browser, setup_admin):
+    first, second = AGAIN_ISBNS
+    ctx = browser.new_context()
+    try:
+        pg = _store_loaded(live_server, ctx, setup_admin)
+        _answer_queue(pg)
+        _fill_storage(pg)
+        ctx.set_offline(True)
+        _scan(pg, first)
+        expect(pg.get_by_test_id("queue-unsaved")).to_be_visible()
+        pg.evaluate("() => { window.__budget = Infinity; }")
+        _scan(pg, second)
+        expect(pg.get_by_test_id("queue-count")).to_have_text("2")
+        expect(pg.get_by_test_id("queue-unsaved")).to_be_hidden()
+        assert _stored_queue(pg) == [first, second]
+        assert_page_clean(pg)
+    finally:
+        ctx.close()

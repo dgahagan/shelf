@@ -20,6 +20,7 @@ from tests.e2e.conftest import (
     assert_page_quiet,
     attach_page_guard,
     insert_item,
+    open_bulk_actions,
 )
 
 pytestmark = pytest.mark.e2e
@@ -77,9 +78,11 @@ class _Browse:
         page.wait_for_load_state("networkidle")
         expect(page.locator("a[data-item-id]")).to_have_count(3)
         self.press(page.get_by_role("button", name="Select", exact=True))
-        for item_id in self.ids:
+        expect(page.get_by_role("button", name="Select All", exact=True)).to_be_visible()
+        for count, item_id in enumerate(self.ids, start=1):
             self.press(page.locator(f"a[data-item-id='{item_id}']"))
-        self.expect_selected(self.ids)
+            self.expect_selected(self.ids[:count])
+        open_bulk_actions(page)
         self.document = self._document()
 
     def _accept(self, dialog):
@@ -100,6 +103,7 @@ class _Browse:
         locator.tap() if self.touch else locator.click()
 
     def delete_selected(self):
+        open_bulk_actions(self.page)  # closed again if the selection was empty in between
         self.press(self.page.get_by_role("button", name="Delete Selected", exact=True))
 
     def route(self, answers):
@@ -246,6 +250,27 @@ def test_a_stopped_run_keeps_the_unmoved_selected(browse, case, answer, message,
         b.ctx.add_cookies(saved)
     b.retry(b.ids[1:])
     b.assert_only_the_faked_errors(1 if answer else 0)
+
+
+def test_access_lost_partway_is_said_beside_the_true_count(browse):
+    """The auth stage's 403 carries its own event. Its sentence must hold for a
+    run whose first move stands, so it speaks of this request only."""
+    b = browse("Bdaccess")
+    gone = ("You no longer have access here. Shelf refused this request. "
+            "Reload the page to see why.")
+    count = f"{_ONE_OF_THREE} Shelf did not allow it."
+    b.route({1: lambda route: route.fulfill(
+        status=403, body="No library membership",
+        headers={"HX-Trigger": '{"shelfRefused": {"target": "body", "kind": "access"}}'})})
+    b.delete_selected()
+    b.wait(lambda: any(t[1] == count for t in b.toasts), repr(count))
+    b.page.wait_for_timeout(300)
+    said = [t[1] for t in b.toasts if "keyboard shortcuts" not in t[1]]
+    assert sorted(said) == sorted([gone, count])
+    assert b.deletes == b.ids[:2], "the third request must not be sent"
+    assert b.trashed() == b.ids[:1]
+    b.expect_selected(b.ids[1:])
+    b.assert_only_the_faked_errors(1)
 
 
 def test_a_failed_item_does_not_stop_the_run(browse):

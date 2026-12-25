@@ -52,7 +52,7 @@
     <div id="htmx-indicator" class="fixed top-0 left-0 h-0.5 bg-shelf-accent z-100 transition-all duration-300" style="width:0;opacity:0"></div>
 
     <!-- Nav -->
-    <nav class="bg-shelf-card border-b border-shelf-border sticky top-0 z-50">
+    <nav data-top-bar class="bg-shelf-card border-b border-shelf-border sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-14">
                 <div class="flex items-center gap-1">
@@ -126,7 +126,13 @@
                 {% if user %}
                 <div class="flex items-center gap-1">
                 <button id="page-launcher-trigger" type="button" hidden aria-controls="page-launcher" aria-haspopup="dialog"
-                        title="{{ _('Go to page (Ctrl/Cmd+K)') }}" class="px-2 py-2 text-xs text-shelf-muted hover:text-shelf-strong">{{ _('Go to page') }}</button>
+                        title="{{ _('Go to page (Ctrl/Cmd+K)') }}" class="px-2 py-2 text-xs text-shelf-muted hover:text-shelf-strong">
+                    {# An icon below xl: with the bell, the words wrap there in German. #}
+                    <svg class="w-5 h-5 xl:hidden" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                    <span class="sr-only xl:not-sr-only">{{ _('Go to page') }}</span>
+                </button>
+                {# Guarded for a hand-built environment without the key (G92). #}
+                {% if bell is defined and bell and bell.shown %}{% include "fragments/bell.html" %}{% endif %}
                 {% include "fragments/account_menu.html" %}
                 </div>
                 {% endif %}
@@ -157,9 +163,10 @@
        toast holds only text and must not block the control under it. #}
     <div id="toast-container" popover="manual" class="fixed top-auto left-auto {% block toast_offset %}bottom-4{% endblock %} right-4 z-50 space-y-2 overflow-visible bg-transparent pointer-events-none wrap-anywhere"></div>
 
-    <!-- Keyboard shortcut help button -->
+    {# Keyboard shortcut help button. Not on a touch screen: there it covered Save,
+       and the account menu opens the same list. #}
     <button id="shortcut-help-trigger"
-            class="no-print fixed bottom-4 left-4 z-40 w-8 h-8 bg-shelf-card border border-shelf-border rounded-full text-shelf-muted hover:text-shelf-accent2 hover:border-shelf-accent/50 transition-colors flex items-center justify-center text-sm font-bold shadow-lg"
+            class="no-print pointer-coarse:hidden fixed bottom-4 left-4 z-40 w-8 h-8 bg-shelf-card border border-shelf-border rounded-full text-shelf-muted hover:text-shelf-accent2 hover:border-shelf-accent/50 transition-colors flex items-center justify-center text-sm font-bold shadow-lg"
             title="{{ _('Keyboard shortcuts (?)') }}">?</button>
 
     <!-- Keyboard shortcuts help modal -->

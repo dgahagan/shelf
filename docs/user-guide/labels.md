@@ -31,7 +31,10 @@ renumber existing labels; the next code under a new prefix starts at
 `-000001`.
 
 A barcode you typed by hand in a copy's edit panel stays exactly as you typed
-it. Shelf never changes it, and it does not count towards the next number.
+it. Shelf never changes it, and it does not count towards the next number,
+unless it is the prefix, a hyphen and a number of up to 12 digits.
+If a copy holds the highest 12-digit number, Shelf has no next code to give:
+change that barcode, or choose another prefix.
 A typed code longer than about 24 characters is too wide to scan at label
 size, so its label prints the code as text with the note "Code too long to
 print as a barcode" instead of bars.

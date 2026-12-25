@@ -10,9 +10,11 @@ from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import i18n
+from app import i18n, row_ids
 from app.auth import require_role
+from app.config import BULK_VISIBILITY_MAX
 from app.database import get_db
+from app.json_body import json_object
 from app.services import tags as tags_svc
 from app.services.tags import (  # noqa: F401 — re-exported
     MAX_TAG_LENGTH,
@@ -64,16 +66,9 @@ def _refuse(message: str) -> JSONResponse:
 @router.post("/items/bulk-tags")
 async def bulk_tags(request: Request, _=Depends(require_role("editor"))):
     """Add and/or remove tags on a Browse selection, all or nothing."""
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    if not isinstance(data, dict):
-        return _refuse(i18n.gettext("Invalid item IDs"))
-    raw_ids = data.get("item_ids")
-    if not isinstance(raw_ids, list) or not all(
-        isinstance(i, int) and not isinstance(i, bool) for i in raw_ids
-    ):
+    data = await json_object(request) or {}
+    raw_ids = row_ids.id_list(data.get("item_ids"), BULK_VISIBILITY_MAX)
+    if raw_ids is None:
         return _refuse(i18n.gettext("Invalid item IDs"))
     if not raw_ids:
         return _refuse(i18n.gettext("No items selected"))

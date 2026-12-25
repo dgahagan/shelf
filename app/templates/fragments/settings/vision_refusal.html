@@ -1,0 +1,17 @@
+{#- Why a vision save was refused: the answer to an htmx save, and the message at
+    the top of the card after a plain one. `vision_refusal` is `key_needed`,
+    `ollama` or `openai`; the limits are `min_image_size` and `max_image_size`.
+    Never pass a value of the form in: one of them may be a key. -#}
+{% if vision_refusal == 'key_needed' %}
+<p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="openai-url-error">
+    {{ _('Changing the OpenAI base URL needs the API key again. Enter it, or tick "Remove saved key". Nothing was saved.') }}
+</p>
+{% elif vision_refusal == 'ollama' %}
+<p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="vision-size-error">
+    {{ _('The Ollama image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved.', min=min_image_size, max=max_image_size) }}
+</p>
+{% elif vision_refusal == 'openai' %}
+<p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="vision-size-error">
+    {{ _('The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved.', min=min_image_size, max=max_image_size) }}
+</p>
+{% endif %}

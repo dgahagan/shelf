@@ -17,7 +17,8 @@
   an invalid submit in silence (G270). A refusal is a 200 with this form again.
 
   Focus: the control that opened this form is gone, so the first reason takes
-  the focus; after a refusal the submit button does, beside the message.
+  the focus; after a refusal the submit button does, beside the message. Save
+  and Cancel answer with the id that takes it next (items_common.with_focus).
 
   G54: Save and Cancel each carry their own hx-target and hx-swap. Cancel
   inherits the form's hx-sync, so it cannot replace a form whose Save is queued.
@@ -66,7 +67,7 @@
             <button type="submit" data-testid="departure-save"{% if error %} autofocus{% endif %}
                     class="px-3 py-1 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">{{ _('Save') if correcting else _('Record') }}</button>
             <button type="button" data-testid="departure-cancel"
-                    hx-get="{{ base_path }}/api/items/{{ item_id }}/copies"
+                    hx-get="{{ base_path }}/api/items/{{ item_id }}/copies{% if copy %}?copy={{ copy.id }}{% endif %}"
                     hx-target="#item-copies" hx-swap="outerHTML"
                     class="px-3 py-1 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs hover:bg-shelf-hover transition-colors">{{ _('Cancel') }}</button>
             {%- if error %}

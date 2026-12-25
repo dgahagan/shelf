@@ -7,6 +7,7 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, Form, Request
 
+from app.row_ids import FormInt, QueryInt
 from app import i18n
 from app.auth import require_role
 from app.features import require_feature
@@ -125,7 +126,8 @@ def _place_item(
     if not item["owned"]:
         fields["owned"] = 1
     # The normal write funnel mirrors a non-null item location into the
-    # primary item_copies row, creating that primary copy when necessary.
+    # primary item_copies row, creating that primary copy when necessary. It
+    # creates one for an owned item only, which `fields` makes this item.
     # It must run before the position write: its sync re-enters the copy
     # funnel (G96), and a move clears the position it finds.
     update_item_fields(db, item_id, fields)
@@ -548,7 +550,7 @@ async def shelf_fill_page(request: Request, location: str = "", session: str = "
 @router.get("/api/shelf-fill/summary")
 async def shelf_fill_summary(
     request: Request,
-    location_id: int = 0,
+    location_id: QueryInt = 0,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("shelf_fill")),
 ):
@@ -582,8 +584,8 @@ async def shelf_fill_summary(
 @router.post("/api/shelf-fill/place")
 async def shelf_fill_place(
     request: Request,
-    item_id: int = Form(...),
-    location_id: int = Form(...),
+    item_id: FormInt,
+    location_id: FormInt,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("shelf_fill")),
 ):
@@ -608,8 +610,8 @@ async def shelf_fill_place(
 @router.post("/api/shelf-fill/scan")
 async def shelf_fill_scan(
     request: Request,
+    location_id: FormInt,
     isbn: str = Form(...),
-    location_id: int = Form(...),
     media_type: str = Form("auto"),
     platform: str = Form(""),
     legacy_confirm_isbn13: str = Form(""),
@@ -906,8 +908,8 @@ def _pick_defaults(tags: str, picker_type: str, picker_platform: str) -> dict:
 @router.post("/api/shelf-fill/music-pick")
 async def shelf_fill_music_pick(
     request: Request,
+    location_id: FormInt,
     release_id: str = Form(...),
-    location_id: int = Form(...),
     upc: str = Form(""),
     media_type: str = Form(""),
     mode: str = Form("add"),
@@ -944,8 +946,8 @@ async def shelf_fill_music_pick(
 @router.post("/api/shelf-fill/film-pick")
 async def shelf_fill_film_pick(
     request: Request,
-    location_id: int = Form(...),
-    tmdb_id: int = Form(0),
+    location_id: FormInt,
+    tmdb_id: FormInt = 0,
     title: str = Form(""),
     description: str = Form(""),
     publish_year: str = Form(""),

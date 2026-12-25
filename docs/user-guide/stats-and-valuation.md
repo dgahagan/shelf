@@ -33,7 +33,8 @@ reader's: Stats and the wrap-up count their reading, not yours. The page shows:
 
 ### What counts as finished
 
-**Every finished read counts, on the day it ended.** The reads are the ones in
+**A finished read counts on the day it ended.** The one exception is
+[a book read together](#books-read-together). The reads are the ones in
 the history on the [item page](items.md#whats-on-the-page). Imports from
 Goodreads / StoryGraph / Hardcover / Audiobookshelf bring their dates with them, so the charts
 fill in retroactively.
@@ -56,6 +57,29 @@ marked a book Read by mistake, changing its status afterwards does not remove
 the finished read. Open the history on the item page and press **Delete** on
 that read.
 
+### Books read together
+
+A read marked **Together** was recorded for several people with
+[**Record a finish**](items.md#whats-on-the-page), such as a bedtime story.
+Whether it counts depends on whose Stats these are:
+
+- **For you, it does not count** at first, so reading to a child does not fill
+  your own goal.
+- **For a [reader](users-and-roles.md#readers), it counts** at first. It still
+  does after the reader gets an account of their own.
+
+To change this, tick or untick **Count books read together** on the **Reading
+goal** card. The box appears once you have a read marked **Together** in the
+library you are looking at. The page reloads with the new numbers, past reads
+included.
+
+The choice applies everywhere finishes are counted: the goal, every number and
+chart of finishes on Stats, Home and the wrap-ups. The read itself stays in the
+item's history either way.
+
+It is one choice per person, for all your libraries. To set it for a reader,
+[read as](users-and-roles.md#reading-as) them first.
+
 ### Reading goal
 
 Set how many books you want to finish this year. Type a whole number from 1 to
@@ -68,7 +92,8 @@ your progress, such as *14 of 30 books in 2026*, with a bar.
   count keeps rising past the goal.
 
 The goal counts the same books as **Books read per year**, so the two always
-show the same number for this year. Re-reads count. Films, games, albums and
+show the same number for this year. Re-reads count. [Books read
+together](#books-read-together) count in both or in neither. Films, games, albums and
 magazines do not.
 
 **The goal is yours alone.** Each member sets their own, viewers included, and
@@ -95,6 +120,11 @@ to the library. The page has an image you can share, and
 Open it from the **Wrap-up** link at the top of the Stats page. It starts on
 the most recent month in which you finished something or something was added.
 The **Period** menu picks another month, or a whole year.
+
+An item counts in the month it was added, by the clock of the server's time
+zone. That is UTC unless you set
+[`TZ`](../configuration.md#environment-variables). **Collection growth** on
+Stats uses the same clock.
 
 The menu lists only the months and years that hold something: an item added,
 or a read you finished or stopped. With the [Reading journal](journal.md)
@@ -123,7 +153,9 @@ The image shows:
   music), the tiles are square too.
 
 **Download image** saves it as a PNG. Where your device can share files (most
-phones), a **Share** button sends it straight to another app.
+phones), a **Share** button sends it straight to another app. The image is
+always dark, whatever your [theme](users-and-roles.md#the-account-page), so it
+looks the same to everybody you send it to.
 
 In January, Stats also links to last year's wrap-up — in January 2026, **2025 in
 Books**.

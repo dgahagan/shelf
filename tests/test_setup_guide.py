@@ -44,6 +44,7 @@ MEDIA_BOUND = {
     "digitization": {"dvd", "vinyl", "cassette", "cd"},
     "komga": {"comic", "manga"},
     "romm": {"video_game"},
+    "trip": {"book", "comic", "manga"},
 }
 
 
@@ -137,6 +138,14 @@ def test_films_cds_and_audiobookshelf():
     assert _by_key(rows)["abs_sync"].reason == "task"
     assert _by_key(rows)["abs_sync"].task == "Connect Audiobookshelf"
     assert [k.name for k in optional_keys(own, _on(rows))] == ["TMDb", "Discogs"]
+
+
+def test_the_trip_list_comes_with_its_task_or_with_everything_for_books():
+    assert _by_key(recommend(["dvd"], ["trip"], "simple"))["trip"].reason == "task"
+    for owned in ("book", "comic", "manga"):
+        assert _by_key(recommend([owned], [], "all"))["trip"].reason == "fits"
+        assert not _by_key(recommend([owned], [], "everyday"))["trip"].on
+    assert not _by_key(recommend(["dvd", "video_game"], [], "all"))["trip"].on
 
 
 def test_discogs_is_offered_only_with_music_on():

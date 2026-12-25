@@ -40,7 +40,6 @@ _BOTH = pytest.mark.parametrize("context_kwargs", [
     pytest.param(_PHONE, id="phone"),
 ])
 
-# The dark theme's colours; `sign_in` asks for it, as Chromium reports light.
 _ERROR = [239, 68, 68]
 _SUCCESS = [34, 197, 94]
 _DIMMED = [96, 27, 27]  # an error toast behind a dialog's backdrop
@@ -96,7 +95,7 @@ def sign_in(browser):
     contexts = []
 
     def _sign_in(server, credentials, context_kwargs, init_script=None):
-        ctx = browser.new_context(color_scheme="dark", **context_kwargs)
+        ctx = browser.new_context(**context_kwargs)
         contexts.append(ctx)
         if init_script:
             ctx.add_init_script(init_script)
@@ -458,9 +457,18 @@ def test_a_browser_without_popovers_still_shows_toasts(live_server, setup_admin,
 
 def test_a_click_goes_through_a_toast_to_the_control_under_it(
         live_server, setup_admin, sign_in):
-    """On a phone a long toast covers the help button in the other corner."""
+    """On a phone a long toast covers what stands in the other corner. The button
+    is the test's own: Shelf shows none there on a touch screen."""
     page = sign_in(live_server, setup_admin, _PHONE)
-    button = page.locator("#shortcut-help-trigger").bounding_box()
+    page.evaluate("""() => {
+        const b = document.createElement('button');
+        b.id = 'under-the-toast';
+        b.style.cssText = 'position:fixed;left:16px;bottom:16px;width:32px;height:32px;z-index:40';
+        b.addEventListener('click', () => { b.dataset.pressed = 'yes'; });
+        document.body.appendChild(b);
+    }""")
+    under = page.locator("#under-the-toast")
+    button = under.bounding_box()
     x, y = button["x"] + button["width"] / 2, button["y"] + button["height"] / 2
     toast = _raise(page, "A long notice that fills the width of a phone. " * 3)
     box = toast.bounding_box()
@@ -468,7 +476,7 @@ def test_a_click_goes_through_a_toast_to_the_control_under_it(
     assert box["y"] <= y <= box["y"] + box["height"], (box, button)
     # The raw mouse: a locator's click would wait until the toast had gone.
     page.mouse.click(x, y)
-    expect(page.locator("#shortcut-modal")).to_be_visible(timeout=1_000)
+    expect(under).to_have_attribute("data-pressed", "yes", timeout=1_000)
     assert toast.is_visible(), "the toast went before the click, so nothing was under it"
     assert page.locator("#toast-container").evaluate("e => getComputedStyle(e).pointerEvents") == "none"
     assert_page_clean(page)

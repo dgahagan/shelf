@@ -15,7 +15,7 @@ from typing import Iterable
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
 from app.features import FEATURES
 from app.i18n import N_
-from app.services import digitization
+from app.services import digitization, trip
 
 #: Question 1: every media type once, grouped as a person says them.
 MEDIA_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -46,6 +46,7 @@ TASKS: dict[str, tuple[str, tuple[str, ...]]] = {
     "volumes": (N_("Hear about new volumes in my series"), ("series", "hardcover", "release_radar")),
     # Shelf records the copying; it does not do it.
     "digitize": (N_("Keep track of which discs and tapes I have copied to a server"), ("digitization",)),
+    "trip": (N_("Choose books for a trip and pack them"), ("trip",)),
     "collector": (N_("Print labels, check shelves, find duplicates"), ("collector",)),
     "hardcover": (N_("Connect Hardcover"), ("hardcover",)),
     "abs": (N_("Connect Audiobookshelf"), ("abs_sync",)),
@@ -67,6 +68,7 @@ BOUND: dict[str, frozenset[str]] = {
     "digitization": digitization.MEDIA_TYPES,
     "komga": frozenset({"comic", "manga"}),
     "romm": frozenset({"video_game"}),
+    "trip": frozenset(trip.MEDIA_TYPES),
 }
 
 #: Question 3's values, fewest features first.

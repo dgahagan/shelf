@@ -3,7 +3,8 @@
    `series_host`: 'list' (default) or 'page'. Expects `s`, `user`,
    `has_hardcover`, `radar_on` from the host; derives `can_edit` and `radar`
    itself because the page host does not set them. The page host also passes
-   `stored`: the labelled Hardcover list, or None when none is stored.
+   `stored`: the labelled Hardcover list, or None when none is stored, and
+   `up_next`: `up_next.control` for `s.next_volume`, or None without one.
    `s.book_family` gates the Hardcover check and the watch toggle (#263), and
    Fetch synopsis (#270). A watched non-book series keeps its toggle so the
    watch can be stopped. #}
@@ -22,6 +23,12 @@
          data-hc-checked-at="{{ s.hc_checked_at or '' }}"
          data-watched="{{ '1' if s.watched else '' }}"
          data-watch-state="{{ s.watch_state }}"
+         {%- if s.next_volume and not s.next_volume.current %}
+         data-next-position="{{ s.next_volume['item'].series_position }}"
+         {%- endif %}
+         {%- if s.next_volume and not s.next_volume.books %}
+         data-next-other="1"
+         {%- endif %}
          {#- Single-quoted on purpose: tojson escapes ' < > &, so the JSON
              cannot leave the attribute. seriesCard.init() seeds result from it. #}
          {%- if has_stored %}
@@ -63,9 +70,9 @@
                 {% if radar and can_edit and (s.book_family or s.watched) %}
                 <button type="button" @click="toggleWatch" :disabled="watching" :aria-pressed="watchPressed"
                         class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-muted rounded-lg text-xs hover:text-shelf-text hover:border-shelf-accent/50 transition-colors disabled:opacity-50"
-                        data-testid="watch-series" x-text="watchLabel">{{ 'Watching' if s.watched else 'Watch for new volumes' }}</button>
+                        data-testid="watch-series" x-text="watchLabel">{{ pgettext('series watch', 'Watching') if s.watched else _('Watch for new volumes') }}</button>
                 {% elif radar and s.watched %}
-                <span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-shelf-accent/20 text-shelf-accent2" data-testid="watching-pill">{{ _('Watching') }}</span>
+                <span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-shelf-accent/20 text-shelf-accent2" data-testid="watching-pill">{{ pgettext('series watch', 'Watching') }}</span>
                 {% endif %}
                 {% if has_hardcover and can_edit and s.book_family %}
                 <button @click="fetchDescription"
@@ -111,12 +118,33 @@
             </div>
         </div>
 
+        {# The viewer's own next volume (`series_list.card_volume`), in a block under
+           the header row: inside that wrapping row a long title pushed the menu
+           down. The page host adds the Up Next button; its id is one per page, so
+           the list shows the link alone. The control ends in `mb-6`, and `-mb-3`
+           leaves half of it as the gap, so the wrapper renders only around a
+           button. seriesCard hides the block once an add may have changed it. #}
+        {% if s.next_volume %}
+        {% set item = s.next_volume['item'] %}
+        <div x-show="!nextStale">
+            <p class="text-sm mt-1.5 wrap-anywhere" data-testid="series-next-volume">
+                <span class="text-shelf-muted">{{ _('You are on:') if s.next_volume.current else _('Next for you:') }}</span>
+                <a href="{{ base_path }}/item/{{ item.id }}?from=series" class="text-shelf-accent2 hover:underline">#{{ item|series_number }} {{ item.title }}</a>
+                {%- if not item.owned %} <span class="text-xs text-shelf-muted">({{ _('Wishlist') if item.wishlisted else _('Not owned') }})</span>{% endif %}
+                {%- if s.next_volume.missing %} <span class="text-xs text-shelf-warning" data-testid="series-next-missing">{{ _('#%(n)s is missing', n=s.next_volume.missing) }}</span>{% endif %}
+            </p>
+            {% if on_page and up_next.offered %}
+            <div class="mt-2 -mb-3">{% include "fragments/up_next_root.html" %}</div>
+            {% endif %}
+        </div>
+        {% endif %}
+
         {% if can_edit %}
         <!-- Rename / merge -->
         <div x-show="renaming" style="display:none" class="mt-3 border-t border-shelf-border pt-3">
             <p class="text-xs text-shelf-muted mb-1">{{ _('Rename this series. Typing the name of another series merges the two.') }}</p>
             <input type="text" x-model="renameDraft" list="series-names" placeholder="{{ _('Series name') }}"
-                   class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50"
+                   class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden"
                    data-testid="rename-input">
             <p x-show="mergeTarget" style="display:none" class="text-xs text-shelf-warning mt-1">
                 {{ _("Both series' books will be combined under") }} <span x-text="mergeTarget"></span>{{ _(', keeping their positions as-is.') }}
@@ -169,7 +197,7 @@
             {% if can_edit %}
             <div x-show="editing" style="display:none">
                 <textarea x-model="draft" rows="4" placeholder="{{ _('What is this series about?') }}"
-                          class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50"
+                          class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden"
                           data-testid="synopsis-input"></textarea>
                 <div class="flex items-center gap-2 mt-2">
                     <button @click="saveDescription" :disabled="saving"
@@ -219,7 +247,8 @@
                     {{ _('Hardcover lists') }} <span class="text-shelf-text" x-text="result.total"></span> {{ _('volumes —') }}
                     <span x-show="result.missing === 0 && !result.wishlisted" class="text-shelf-success">{{ _('you have them all!') }}</span>
                     <span x-show="result.missing === 0 && result.wishlisted > 0" class="text-shelf-success">{{ _('none missing;') }} <span x-text="result.wishlisted"></span> {{ _('on your wishlist.') }}</span>
-                    <span x-show="result.missing > 0" class="text-shelf-warning"><span x-text="result.missing"></span> {{ _('missing:') }}</span>
+                    <span x-show="result.missing === 1" class="text-shelf-warning">{{ _('1 missing:') }}</span>
+                    <span x-show="result.missing > 1" class="text-shelf-warning"><span x-text="result.missing"></span> {{ _('missing:') }}</span>
                 </p>
                 <div class="space-y-1.5">
                     <template x-for="b in shownBooks" :key="b.hardcover_book_id">

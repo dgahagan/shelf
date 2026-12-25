@@ -35,6 +35,7 @@ class StubResponse:
         self.status_code = status_code
         self.headers = headers or {}
         self.url = url
+        self.next_request = None  # read only when the caller asks to follow
 
 
 class RecordingClient:
@@ -421,7 +422,8 @@ def test_fetch_passes_kwargs_through_and_consumes_its_own(recorded_sleeps):
     assert kwargs == {
         "params": {"q": "dune"},
         "headers": {"User-Agent": "Shelf/1.0"},
-        "follow_redirects": True,
+        # `outbound.follow` walks the chain, so the client is never asked to.
+        "follow_redirects": False,
         "timeout": 10,
         "content": b"body",
     }

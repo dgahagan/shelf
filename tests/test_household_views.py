@@ -1,4 +1,4 @@
-"""The fourteen direct tenant views `get_db()` creates (Households 1a, T6).
+"""The fifteen direct tenant views `get_db()` creates (Households 1a, T6).
 
 Each reads nothing with no scope and only its household's rows under one.
 New views filter on household only, never on `deleted_at` (decision 10).
@@ -13,7 +13,7 @@ DIRECT = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
     "periodical_publications", "borrow_requests", "fill_sessions",
-    "fill_entries", "reader_guardians",
+    "fill_entries", "reader_guardians", "trip_items",
 )
 
 
@@ -47,6 +47,12 @@ def _seed_row(conn, table, hid, n):
             "INSERT INTO fill_sessions (household_id, name, location_name)"
             " VALUES (?, ?, 'Shelf') RETURNING id",
             (hid, f"fill-{hid}-{n}"),
+        ).fetchone()[0]
+    if table == "trip_items":
+        # The key is the item, which the loop skips as a key column.
+        values["item_id"] = conn.execute(
+            "INSERT INTO items (title, household_id) VALUES (?, ?) RETURNING id",
+            (f"Packed {hid}-{n}", hid),
         ).fetchone()[0]
     if table == "reader_guardians":
         # Both key columns are users ids, which the loop above skips as key

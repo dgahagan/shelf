@@ -42,7 +42,7 @@
         <form id="manual-form" class="flex gap-2">
             <input id="isbn-input" data-testid="isbn-input" type="text" inputmode="numeric" autocomplete="off"
                    placeholder="{{ _('Type or paste ISBN...') }}"
-                   class="flex-1 min-w-0 bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden placeholder-shelf-muted/50">
+                   class="flex-1 min-w-0 bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             <button type="submit" data-testid="check-button"
                     class="px-4 py-3 bg-shelf-hover text-shelf-text rounded-xl text-sm hover:bg-shelf-border transition-colors">
                 {{ _('Check') }}
@@ -68,6 +68,7 @@
                 </button>
             </div>
             <ul id="queue-list" class="text-xs text-shelf-muted space-y-1"></ul>
+            <p id="queue-unsaved" data-testid="queue-unsaved" class="text-xs text-shelf-warning hidden">{{ _('This browser could not save these scans. Keep this page open until they sync.') }}</p>
             <p id="sync-hint" class="text-xs text-shelf-warning hidden"></p>
         </div>
 
@@ -83,7 +84,7 @@
             {{ _('Install Shelf on this device') }}
         </button>
 
-        <p class="text-[11px] text-shelf-muted/70 text-center pt-2">
+        <p class="text-[11px] text-shelf-muted text-center pt-2">
             {{ _("Scans of books not in your library are added to your wishlist automatically when you're back online.") }}
         </p>
     </main>

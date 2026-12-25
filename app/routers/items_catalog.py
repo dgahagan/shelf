@@ -6,6 +6,7 @@ that feed them. Shared helpers live in `items_common`; import the module and
 call through it so tests can patch.
 """
 
+import html
 import logging
 import sqlite3
 
@@ -14,14 +15,13 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
-from app.row_ids import RowId
-from app import config as app_config
-from app import i18n
+from app.row_ids import FormInt, RowId, StoredInt
+from app import i18n, numbers
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_game_platforms, get_setting
 from app.routers import items_board_games, items_common, items_film_scan
-from app.services import audnexus, covers, igdb, item_write, openlibrary, restore_report, scan_outcome, title_lookup, tmdb
+from app.services import audnexus, covers, igdb, isbn_holder, item_add, item_write, openlibrary, restore_report, scan_outcome, title_lookup, tmdb
 from app.services import tags as tags_svc
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
@@ -31,6 +31,33 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api")
 
+
+def _closest_by_year(rows, year):
+    """The held row a title-only add most likely means, or None when there is none.
+
+    The same year first, then a row with no year, then any other. Among equals
+    an owned one, so a second wish is not bought while one is already owned.
+    """
+    def rank(row):
+        if not row["publish_year"]:
+            fit = 1
+        else:
+            fit = 0 if year and item_add.years_agree(row["publish_year"], year) else 2
+        return fit, not row["owned"], row["id"]
+
+    return min(rows, key=rank, default=None)
+
+
+def _answer_title_match(db, existing, year, location_id, *, owned: bool) -> bool:
+    """Apply an add to a game or DVD matched by title; True when it bought a wish.
+
+    `owned` is False in Wishlist mode, which changes nothing.
+
+    A year that contradicts means it may be another title, so nothing is written.
+    """
+    if not item_add.years_agree(existing["publish_year"], year):
+        return False
+    return item_add.answer_holder(db, existing["id"], owned=owned, location_id=location_id).bought
 
 
 @router.get("/games/search")
@@ -50,10 +77,8 @@ async def search_games(
         igdb_secret = get_setting(db, "igdb_client_secret")
 
     if not igdb_id or not igdb_secret:
-        return HTMLResponse(
-            '<p class="text-sm text-shelf-error">IGDB credentials not configured. '
-            'Add them in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
-        )
+        return items_common._needs_settings(
+            i18n.gettext("IGDB credentials not configured. Add them in %(settings)s."))
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await igdb.search_games(
@@ -75,15 +100,21 @@ async def search_games(
 @router.post("/games/add")
 async def add_game_from_search(
     request: Request,
-    igdb_id: int = Form(...),
+    igdb_id: FormInt,
     platform: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
+    mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
     _=Depends(require_role("editor")),
 ):
-    """Add a video game to the collection from an IGDB search result."""
+    """Add a video game to the collection from an IGDB search result.
+
+    In Wishlist mode a new game goes on the wishlist, and one already held is
+    left as it is.
+    """
     templates = request.app.state.templates
+    mode = "wishlist" if mode == "wishlist" else "add"
 
     platform = (platform or "").strip()
     with get_db() as db:
@@ -101,7 +132,8 @@ async def add_game_from_search(
         client_secret = get_setting(db, "igdb_client_secret")
 
     if not client_id or not client_secret:
-        return HTMLResponse('<p class="text-sm text-shelf-error">IGDB not configured.</p>')
+        return HTMLResponse('<p class="text-sm text-shelf-error">'
+                            + html.escape(i18n.gettext("IGDB not configured.")) + "</p>")
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         metadata = await igdb.lookup_game(igdb_id, client_id, client_secret, client)
@@ -124,15 +156,20 @@ async def add_game_from_search(
     # BEGIN IMMEDIATE must be this block's first statement, above the guard
     # query, so the check and the insert see one consistent state.
     existing = None
+    bought = False
     item_id = None
     value_error = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE title = ? AND media_type = 'video_game' AND platform IS ?",
+        existing = _closest_by_year(db.execute(
+            "SELECT id, title, publish_year, owned FROM items_live "
+            "WHERE title = ? AND media_type = 'video_game' AND platform IS ?",
             (metadata["title"], platform_val),
-        ).fetchone()
-        if existing is None:
+        ).fetchall(), metadata.get("publish_year"))
+        if existing is not None:
+            bought = _answer_title_match(db, existing, metadata.get("publish_year"), loc_id,
+                                         owned=mode != "wishlist")
+        else:
             # location_id is the funnel's to check (#54): insert_item raises
             # ItemValueError and the card carries its message. Rendered after
             # the block so nothing runs under the write.
@@ -150,6 +187,8 @@ async def add_game_from_search(
                         platform=platform_val,
                         location_id=loc_id,
                         source="igdb",
+                        owned=0 if mode == "wishlist" else 1,
+                        wishlisted=(mode == "wishlist"),
                     )
             except ItemValueError as e:
                 value_error = str(e)
@@ -162,7 +201,7 @@ async def add_game_from_search(
             {"status": "error", "isbn": "", "message": value_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, "", "video_game", existing, False, "add")
+        return items_common._duplicate_card(request, templates, "", "video_game", existing, bought, mode)
 
     # Download cover
     cover_path = None
@@ -173,18 +212,19 @@ async def add_game_from_search(
             with get_db() as db:
                 covers.set_item_cover(db, item_id, cover_path, touch=False)
 
-    items_common._log_scan("", "video_game", "added", item_id)
+    status = "wishlisted" if mode == "wishlist" else "added"
+    items_common._log_scan("", "video_game", status, item_id, mode)
 
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {
-            "status": "added", "isbn": "", "title": metadata["title"],
+            "status": status, "isbn": "", "title": metadata["title"],
             "authors": metadata.get("developer"),
             "cover_path": cover_path, "item_id": item_id,
             "source": "igdb", "media_type_label": i18n.gettext("Video Game"), "media_type": "video_game",
         },
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {metadata['title'][:50]}")
+    resp.headers["HX-Trigger"] = items_common._added_toast(metadata["title"], status, mode)
     return resp
 
 @router.get("/title-search")
@@ -252,13 +292,19 @@ async def add_book_from_search(
     request: Request,
     isbn: str = Form(...),
     media_type: str = Form("book"),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
+    mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
     _=Depends(require_role("editor")),
 ):
-    """Add a book to the collection from a title search result (by ISBN)."""
+    """Add a book to the collection from a title search result (by ISBN).
+
+    In Wishlist mode a new book goes on the wishlist, and one already held is
+    left as it is. One in Trash comes back on the wishlist unless it was owned.
+    """
     templates = request.app.state.templates
+    mode = "wishlist" if mode == "wishlist" else "add"
     media_type = canonical_media_type(media_type)
     # The `auto` guard, kept in front of the lookup below so a bad value never
     # costs a provider call; the funnel checks the value again on the save.
@@ -281,22 +327,26 @@ async def add_book_from_search(
 
     # Check duplicate, and refuse a stale location before the lookup too.
     location_error = None
+    bought = False
     with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")  # G18: a held wish is bought below
         try:
             location_id = validated_location_id(db, location_id)
         except ItemValueError as e:
             location_error = str(e)
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-            (isbn13, media_type),
-        ).fetchone()
+        existing = isbn_holder.live_item(db, isbn13, media_type)
+        if existing and mode == "wishlist":
+            location_error = location_id = None  # a held wish uses no shelf
+        if existing and not location_error:
+            bought = item_add.answer_holder(
+                db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought
     if location_error:
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
             {"status": "error", "isbn": isbn13, "message": location_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, isbn13, media_type, existing, False, "add")
+        return items_common._duplicate_card(request, templates, isbn13, media_type, existing, bought, mode)
 
     with get_db() as db:
         hc_token = get_setting(db, "hardcover_token") or None
@@ -312,7 +362,7 @@ async def add_book_from_search(
 
         if not metadata:
             state = scan_outcome.not_found_status(cascade)
-            items_common._log_scan(isbn13, media_type, "error" if state == "unavailable" else "not_found")
+            items_common._log_scan(isbn13, media_type, "error" if state == "unavailable" else "not_found", mode=mode)
             return templates.TemplateResponse(
                 request, "fragments/scan_result.html",
                 {"status": "error", "isbn": isbn13, "message": i18n.gettext("Could not fetch metadata for this ISBN")},
@@ -321,7 +371,8 @@ async def add_book_from_search(
         try:
             with tags_svc.default_tags(tags), \
                  item_write.default_reading_status(reading_status):
-                item_id = items_common._save_item(metadata, isbn13, media_type, location_id, source, hc_ids)
+                item_id = items_common._save_item(metadata, isbn13, media_type, location_id, source, hc_ids,
+                                                  owned=mode != "wishlist")
         except sqlite3.IntegrityError:
             # A rival add (this same route, or a scan of the same ISBN) can
             # win the insert during this request's own metadata lookup — the
@@ -329,13 +380,14 @@ async def add_book_from_search(
             # lookup starts. Re-run it rather than let the UNIQUE violation
             # reach the caller as a 500 (F-BUG-1).
             with get_db() as db:
-                existing = db.execute(
-                    "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-                    (isbn13, media_type),
-                ).fetchone()
+                db.execute("BEGIN IMMEDIATE")
+                existing = isbn_holder.live_item(db, isbn13, media_type)
+                if existing:
+                    bought = item_add.answer_holder(
+                        db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought
             if existing is None:
                 raise
-            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, False, "add")
+            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, bought, mode)
         except ItemValueError as e:
             # A reading_status outside READING_STATUSES raises on block entry,
             # before any insert, so nothing was filed.
@@ -360,21 +412,24 @@ async def add_book_from_search(
                 with get_db() as db:
                     covers.set_item_cover(db, item_id, cover_path, touch=False)
 
-    status = restore_report.restored_status(item_id, "added")
-    items_common._log_scan(isbn13, media_type, status, item_id)
+    status = restore_report.restored_status(item_id, "wishlisted" if mode == "wishlist" else "added")
+    items_common._log_scan(isbn13, media_type, status, item_id, mode)
+    card = {"title": metadata["title"], "authors": metadata.get("authors"),
+            "cover_path": cover_path}
+    if status == "restored":  # empty when it went back to Trash meanwhile
+        card = restore_report.restored_card(item_id) or card
 
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {
             "status": status, "isbn": isbn13,
-            **({"title": metadata["title"], "authors": metadata.get("authors"),
-                "cover_path": cover_path}
-               if status != "restored" else restore_report.restored_card(item_id)),
+            **card,
             "item_id": item_id, "source": source,
             "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)), "media_type": media_type,
         },
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {metadata['title'][:50]}")
+    # A restored book keeps its stored title, so the toast names the card's (G291).
+    resp.headers["HX-Trigger"] = items_common._added_toast(card["title"], status, mode)
     return resp
 
 @router.get("/dvds/search")
@@ -413,10 +468,8 @@ async def search_dvds(
     )
 
 def _tmdb_not_configured() -> HTMLResponse:
-    return HTMLResponse(
-        '<p class="text-sm text-shelf-error">TMDb API key not configured. '
-        'Add it in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
-    )
+    return items_common._needs_settings(
+        i18n.gettext("TMDb API key not configured. Add it in %(settings)s."))
 
 @router.get("/dvds/tv/{tv_id}/seasons")
 async def tv_seasons(
@@ -453,11 +506,11 @@ async def tv_seasons(
 async def add_dvd_from_search(
     request: Request,
     title: str = Form(...),
-    tmdb_id: int = Form(0),
+    tmdb_id: FormInt = 0,
     description: str = Form(""),
     publish_year: str = Form(""),
     cover_url: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     upc: str = Form(""),
     mode: str = Form("add"),
     tags: str = Form(""),
@@ -472,6 +525,9 @@ async def add_dvd_from_search(
     With a barcode (a scan's choice card) the pick files through
     `items_film_scan.pick_film`: deduped on the barcode, no toast (G62).
     `disc_format` comes from the barcode's title, so a title search ignores it.
+
+    In Wishlist mode a new title goes on the wishlist, and one already held is
+    left as it is.
     """
     templates = request.app.state.templates
 
@@ -482,6 +538,7 @@ async def add_dvd_from_search(
             mode=mode, tags=tags, reading_status=reading_status,
             kind=kind, season_number=season_number, disc_format=disc_format)
 
+    mode = "wishlist" if mode == "wishlist" else "add"
     kind = items_film_scan.normalise_kind(kind)
     season = None
     if kind == "season":
@@ -512,7 +569,7 @@ async def add_dvd_from_search(
             year_raw = (publish_year or "").strip()
             base = {
                 "title": (title or "").strip(), "description": description or None,
-                "publish_year": int(year_raw) if year_raw.isdigit() else None,
+                "publish_year": numbers.whole(year_raw, 0),
                 "cover_url": cover_url or None, "authors": None, "duration_mins": None,
             }
             async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -534,12 +591,12 @@ async def add_dvd_from_search(
 
     publish_year = (publish_year or "").strip()
     if publish_year:
-        if not publish_year.isdigit():
+        year = numbers.whole(publish_year, 0)
+        if year is None:
             return templates.TemplateResponse(
                 request, "fragments/scan_result.html",
                 {"status": "error", "isbn": "", "message": i18n.gettext("Invalid publish year")},
             )
-        year = int(publish_year)
     else:
         year = None
 
@@ -555,15 +612,19 @@ async def add_dvd_from_search(
     # this block's first statement, above the guard query, so the check and
     # the insert see one consistent state.
     existing = None
+    bought = False
     item_id = None
     value_error = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE title = ? AND media_type = 'dvd'",
+        existing = _closest_by_year(db.execute(
+            "SELECT id, title, publish_year, owned FROM items_live "
+            "WHERE title = ? AND media_type = 'dvd'",
             (title,),
-        ).fetchone()
-        if existing is None:
+        ).fetchall(), year)
+        if existing is not None:
+            bought = _answer_title_match(db, existing, year, loc_id, owned=mode != "wishlist")
+        else:
             # location_id is the funnel's to check (#54): insert_item raises
             # ItemValueError and the card carries its message. Rendered after
             # the block so nothing runs under the write.
@@ -580,6 +641,8 @@ async def add_dvd_from_search(
                         duration_mins=duration_mins,
                         location_id=loc_id,
                         source="tmdb",
+                        owned=0 if mode == "wishlist" else 1,
+                        wishlisted=(mode == "wishlist"),
                     )
             except ItemValueError as e:
                 value_error = str(e)
@@ -592,7 +655,7 @@ async def add_dvd_from_search(
             {"status": "error", "isbn": "", "message": value_error},
         )
     if existing:
-        return items_common._duplicate_card(request, templates, "", "dvd", existing, False, "add")
+        return items_common._duplicate_card(request, templates, "", "dvd", existing, bought, mode)
 
     # Download cover
     cover_path = None
@@ -603,17 +666,18 @@ async def add_dvd_from_search(
             with get_db() as db:
                 covers.set_item_cover(db, item_id, cover_path, touch=False)
 
-    items_common._log_scan("", "dvd", "added", item_id)
+    status = "wishlisted" if mode == "wishlist" else "added"
+    items_common._log_scan("", "dvd", status, item_id, mode)
 
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {
-            "status": "added", "isbn": "", "title": title,
+            "status": status, "isbn": "", "title": title,
             "cover_path": cover_path, "item_id": item_id,
             "source": "tmdb", "media_type_label": i18n.gettext("DVD / Blu-ray"), "media_type": "dvd",
         },
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {title[:50]}")
+    resp.headers["HX-Trigger"] = items_common._added_toast(title, status, mode)
     return resp
 
 

@@ -74,11 +74,11 @@ def test_another_field_alongside_is_refused_whole(admin_client, db, other):
     assert [_row(db, i) for i in films] == before
 
 
-@pytest.mark.parametrize("value", ["laserdisc", 4, ["dvd"]])
-def test_unknown_values_are_refused(admin_client, db, value):
+@pytest.mark.parametrize("value,status", [("laserdisc", 200), (4, 200), (["dvd"], 400)])
+def test_unknown_values_are_refused(admin_client, db, value, status):
     films, _, _ = _mixed(db)
     resp = _post(admin_client, films, {"disc_format": value})
-    assert resp.status_code == 200
+    assert resp.status_code == status
     assert resp.json()["ok"] is False
     assert [_fmt(db, i) for i in films] == [None, None]
 

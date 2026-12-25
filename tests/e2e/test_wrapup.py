@@ -12,6 +12,7 @@ Server per test via `server_factory` (test_stats.py's shape) rather than the
 session-scoped `live_server` — no G126 cleanup is needed because nothing here
 is shared with the other ~130 E2E tests.
 """
+import json
 import os
 import re
 import sqlite3
@@ -422,5 +423,68 @@ def test_wrapup_closer_look_shows_beside_the_empty_box(server_factory, browser):
         expect(page.locator("#wrapup-canvas")).to_have_count(0)
         assert page.evaluate("window.__cspViolations") == []
         assert_page_quiet(page)
+    finally:
+        ctx.close()
+
+
+_RECORD_TEXT = """
+window.__drawn = [];
+const fillText = CanvasRenderingContext2D.prototype.fillText;
+CanvasRenderingContext2D.prototype.fillText = function (text) {
+    window.__drawn.push(text);
+    return fillText.apply(this, arguments);
+};
+navigator.canShare = () => true;
+navigator.share = (what) => { window.__shared = what.title; return Promise.resolve(); };
+"""
+
+
+def test_the_picture_draws_the_words_of_the_catalog(server_factory, browser):
+    server = server_factory()
+    credentials = _run_setup_wizard(browser, server["url"])
+    author = "A $& B"  # a pattern that `replace` would fill in from a plain string
+    for n in (1, 2):
+        insert_item(server["data_dir"], title=f"Added {n}", isbn=None, authors=author,
+                    created_at=f"2025-06-0{n} 10:00:00")
+    url = f"{server['url']}/stats/wrapup?period=2025-06"
+
+    ctx, page = _login(browser, server, credentials)
+    try:
+        page.add_init_script(_RECORD_TEXT)
+
+        def drawn():
+            page.goto(url)
+            _wait_for_canvas_ready(page)
+            page.get_by_test_id("wrapup-share").click()
+            return page.evaluate("window.__drawn"), page.evaluate("window.__shared")
+
+        lines, shared = drawn()
+        assert lines[0] == "WRAP-UP"
+        assert lines[2:5] == ["Nothing finished", "2 added to the library", f"Top author: {author} (2)"]
+        assert shared == "June 2025 wrap-up"
+
+        # The page reads its catalog once, so the words change in the document itself.
+        words = {
+            "WRAP-UP": "T-HEAD",
+            "Nothing finished": "T-none",
+            "{count} added to the library": "T-added {count}",
+            "Top author: {name} ({count})": "T-author ({count}) {name}",
+            "{period} wrap-up": "T-share {period}",
+        }
+
+        def translate(route):
+            response = route.fetch()
+            body, found = re.subn(
+                r'(<script[^>]*id="i18n-catalog"[^>]*>).*?(</script>)',
+                lambda m: m[1] + json.dumps(words) + m[2], response.text(), flags=re.S)
+            assert found == 1
+            route.fulfill(response=response, body=body)
+
+        page.route("**/stats/wrapup?*", translate)
+        lines, shared = drawn()
+        assert lines[0] == "T-HEAD"
+        assert lines[2:5] == ["T-none", "T-added 2", f"T-author (2) {author}"]
+        assert shared == "T-share June 2025"
+        assert_page_clean(page)
     finally:
         ctx.close()

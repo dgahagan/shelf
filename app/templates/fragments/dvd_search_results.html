@@ -5,10 +5,12 @@
    carries the barcode, location, mode and disc format in hidden fields so the
    pick still stores them, posts to `pick_action` (Shelf Fill sends its own), and ends
    with a button that files the cleaned title without details. A title-search
-   result syncs location, tags and status from the Scan page. Every `from_scan`
-   addition is whitespace-controlled so the title-search markup moves only by
-   the kind label and hidden field (the byte pin in tests/test_scan_film.py). Every value is escaped; no |safe
-   (G58). -#}
+   result syncs location, tags and status from the Scan page, and sends the
+   mode the page is in when Add is pressed: it has the hx-include and no `mode`
+   field, a scan's choice the reverse. Every `from_scan` addition is
+   whitespace-controlled so the title-search markup moves only by the kind label,
+   its hidden field and the hx-include (the byte pin in tests/test_scan_film.py).
+   Every value is escaped; no |safe (G58). -#}
 {% macro row(movie, seasons_button=false) -%}
     <div class="bg-shelf-bg rounded-lg border border-shelf-border p-3 flex items-center gap-4">
         {% if movie.cover_url %}
@@ -34,7 +36,7 @@
         {%- else %}
         <form hx-post="{{ base_path }}{{ pick_action|default('/api/dvds/add', true) }}" hx-target="{{ 'closest [data-dvd-results]' if from_scan else '#scan-results' }}" hx-swap="{{ 'outerHTML' if from_scan else 'afterbegin' }}"{# base-path: ok — pick_action stays prefix-free (shelf_fill.py passes its own); base_path is prepended outside it #}
               {%- if not from_scan %}
-              data-after-request="clear-title-search"{% endif %}>
+              hx-include="#scan-mode" data-after-request="clear-title-search"{% endif %}>
             <input type="hidden" name="tmdb_id" value="{{ movie.tmdb_id }}">
             <input type="hidden" name="title" value="{{ movie.title }}">
             <input type="hidden" name="description" value="{{ movie.description or '' }}">

@@ -28,6 +28,7 @@ from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
     _run_setup_wizard,
+    _wait_held,
     assert_page_clean,
     attach_page_guard,
     insert_item,
@@ -135,7 +136,7 @@ def test_a_refusal_toast_survives_the_removal_of_its_control(server_factory, bro
         held = []
         page.route("**/api/covers/review/*/dismiss", lambda route: held.append(route))
         page.get_by_test_id("cover-review-dismiss").click()
-        page.wait_for_timeout(200)
+        _wait_held(page, held)
         assert len(held) == 1, "the Dismiss request was not held"
 
         assert page.evaluate(_FILL_BUCKET) > 0, "the general bucket never filled"
@@ -190,7 +191,7 @@ def test_a_late_refusal_after_a_skip_swap_raises_the_notice(server_factory, brow
         held = []
         page.route("**/api/covers/review/*/dismiss", lambda route: held.append(route))
         page.get_by_test_id("cover-review-dismiss").click()
-        page.wait_for_timeout(200)
+        _wait_held(page, held)
         assert len(held) == 1, "the Dismiss request was not held"
 
         assert page.evaluate(_FILL_BUCKET) > 0, "the general bucket never filled"

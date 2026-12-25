@@ -1,6 +1,6 @@
 {# Settings — Integrations → Hardcover card: the Release radar block.
    A fragment rather than more lines in integrations.html, which is near its
-   size cap (G67). A plain form, no Alpine component: the one @click below
+   size cap (G67). No Alpine component: the one @click below
    calls goToField() from the enclosing settingsTabs scope. No link to
    /upcoming from here — /settings is a swept stay-on page. #}
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
@@ -8,7 +8,8 @@
     <h3 class="text-sm font-semibold">{{ _('Release radar') }}</h3>
     {{ feature_notes.feature_off_note('release_radar') }}
     <p class="text-xs text-shelf-muted" data-testid="release-radar-honesty">{{ _('Announcements come from Hardcover. If none is found, that does not mean nothing is coming.') }}</p>
-    <form method="POST" action="{{ base_path }}/api/settings/release-radar" class="space-y-3">
+    <form method="POST" action="{{ base_path }}/api/settings/release-radar" class="space-y-3" data-keep-edits
+          hx-post="{{ base_path }}/api/settings/release-radar" hx-target="#release-radar-message" hx-swap="innerHTML" hx-sync="this:replace">
         <div>
             <label for="release_radar_cap" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Series checked per day') }}</label>
             <input type="number" id="release_radar_cap" name="release_radar_cap" min="1" max="{{ release_radar_max_cap }}" step="1" required
@@ -23,7 +24,8 @@
             {% if not secrets_present['notify_url'] %}{{ _("No server-wide URL is set yet.") }}
             <button type="button" @click="goToField('library', 'notify-url-input')" class="text-shelf-accent2 hover:underline" data-testid="release-radar-notify-link">{{ _('Set one under Library → Lending') }}</button>{% endif %}
         </p>
-        <button type="submit" data-testid="release-radar-save"
+        <div id="release-radar-message" data-form-message class="empty:hidden"></div>
+        <button type="submit" id="release-radar-save" data-busy-keep-enabled data-testid="release-radar-save"
                 class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
             {{ _('Save') }}
         </button>

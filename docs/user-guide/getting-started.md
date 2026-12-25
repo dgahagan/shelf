@@ -25,11 +25,16 @@ form lists what each choice turns on:
   journal, Store Mode, Gift ideas, Music, Periodicals and Shelf Fill.
 - **Everything** — all of Standard, plus Sharing, Valuation, Price alerts,
   Buy links, Photo Intake, Release radar,
-  [Digitization](items.md#digitization), Collector tools, API tokens, and the
+  [Trip list](trip-list.md), [Digitization](items.md#digitization), Collector tools, API tokens, and the
   Hardcover, Audiobookshelf, Komga and RomM integrations.
 
 Not sure? Keep **Standard**. This is only a starting point, and Shelf can help
 you choose once you are signed in.
+
+The last box, **Check for a newer Shelf once a day**, is not ticked. Tick it if
+Shelf may ask GitHub once a day whether a newer version exists. GitHub sees this
+server's address and the time, and nothing about your library. You can change it
+later: see [Settings → Updates](settings.md#updates).
 
 ### Help me choose
 
@@ -54,6 +59,10 @@ now, is free to set up, needs your own server, or may cost money. **Now on**
 and **Now off** mark the boxes that would change something. You can tick or
 clear any box.
 
+Under the features, **Updates** has the box for the
+[update check](settings.md#updates). It shows whether the check is on now. Your
+answers never tick it.
+
 Nothing is saved until you press **Save these features**. Your choice then
 applies to every library on the server. Turning a feature off deletes nothing.
 
@@ -73,7 +82,7 @@ appear until you turn it on under Settings → Features.
 
 The desktop bar keeps **Browse**, **Scan**, **Store** and **Discover** as tabs
 and gathers the rest into two menus: **Explore** (Series, Music, Periodicals,
-Stats) and **Tools** (Photo Intake, Shelf Fill). Click a menu's name to open
+Stats) and **Tools** (Photo Intake, Shelf Fill, Trip list). Click a menu's name to open
 it; Escape, a click elsewhere, or tabbing out of it closes it. A menu with only one page available
 — Tools without a vision provider, for instance — shows that page as a plain
 tab instead, and a menu with none does not appear. On a phone the bar folds
@@ -89,6 +98,7 @@ Shelf opens on **Home** — a read-only overview of your collection. Click
 | **Scan** | The workhorse: camera or hardware scanner, eight modes, title search, and Add by hand for anything no lookup can find. [Scanning](scanning.md) |
 | **Browse** | Your catalog — grid or list, filters, search, bulk edit. [Browse & search](browse-and-search.md) |
 | **Shelf Fill** (under Tools) | Keep one shelf selected and scan items onto it (members and owners). [Shelf Fill](shelf-fill.md) |
+| **Trip list** (under Tools) | Suggests books for a trip and keeps the packing list (members and owners). [Trip list](trip-list.md) |
 | **Series** (under Explore) | Library grouped by series with gap detection. [Series](series.md) |
 | **Music** (under Explore) | Your releases, and MusicBrainz search to add more. [Music](music.md) |
 | **Periodicals** (under Explore) | Magazine publications and their issues. [Periodicals](periodicals.md) |
@@ -103,6 +113,7 @@ A server admin can hide tabs nobody wants under **Settings → Library → Navig
 
 Open **Account menu → Keyboard Shortcuts**, press **?** on any page, or use the
 **?** button at the bottom left for the same shortcut list; **Escape** closes it.
+The **?** button is not shown on a touch screen; use the account menu there.
 When opened from the account menu, closing the list returns focus to the menu button.
 
 Shelf follows your browser's language: French, German, Italian or

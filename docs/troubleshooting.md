@@ -173,7 +173,8 @@ were a bug, not a missing key.** TMDb rejected the credential type the setup
 docs told you to paste, and retail barcode titles were sent to the provider
 verbatim. Both are fixed; the affected items are not rewritten in place, so
 delete them, have an owner **Delete permanently** from Trash, and re-scan. A
-re-scan of an item still in Trash restores it as it was. Check Settings → Integrations → TMDb → **Test key**
+re-scan of an item still in Trash restores its old details. Check Settings →
+Integrations → TMDb → **Test key**
 first: it now fails for a key that cannot work, where it used to pass.
 
 Setting a preferred language
@@ -340,13 +341,22 @@ up. It also lets you mark one **Not available** so it stops coming back.
 
 ## Photo Intake finds nothing / garbage
 
-- Is a provider configured and does its **Test** pass?
+- Is a provider selected and saved under Settings → Integrations → **Photo
+  Intake (Vision)**?
 - Local model too small for the job: try a cloud model once to compare.
 - Accept the **tiling** offer for high-resolution photos.
 - An error starting "Anthropic rejected the request" or "OpenAI API
   rejected the request" quotes the provider's own reason (trimmed to a
   sentence or so) — the usual fixes are the high-res offer or a smaller
-  photo; an error ending in "try again" is a transient one worth retrying.
+  photo. Most other errors ending in "try again" are transient and worth
+  retrying; the two below are the ones to watch if they come back.
+- **"The model returned an unreadable response"** means the model did not
+  answer with a list of books. Try again once, then try another model (with
+  Ollama the message says "try a different model").
+- **"… returned an unexpected response"** means that what answered may not be
+  the service you meant. For OpenAI-compatible and Ollama, check the address
+  on the Photo Intake card. Anthropic has no address setting there, so try
+  again, and check for a proxy between Shelf and the API if it continues.
 - **Logs** shows an `Intake analyze:` line for every send, naming each
   uploaded part's filename, type and size — a quick way to confirm a photo
   really was resized before it went out (a resized as-is send appears as
@@ -409,18 +419,62 @@ container log. Successful checks leave no line.
 
 ## Locked out
 
-Another server admin: Settings → Users → reset password. The only server
-admin? Stop the container and run, from the host:
+Another server admin can set a new password for you: Settings → Users → reset
+password. If you are the only server admin, leave Shelf **running** and run, from
+the host:
 
 ```bash
-sqlite3 data/shelf.db ".schema users"
-sqlite3 data/shelf.db "SELECT id, username, is_server_admin FROM users;"
+docker exec -it shelf python -m app.cli reset-password <username>
 ```
 
-Passwords are bcrypt hashes. Generate one —
-`python3 -c "import bcrypt; print(bcrypt.hashpw(b'newpass', bcrypt.gensalt()).decode())"`
-— and `UPDATE` your user's hash column with it. Restart. (Take a copy of
-`shelf.db` first.)
+It asks for the new password twice. The password needs at least 8 characters.
+Every session that user had is ended, so sign in again on each device. If your
+container is not named `shelf`, use its own name.
+
+If you forgot the username, list them:
+
+```bash
+sqlite3 data/shelf.db "SELECT username, is_server_admin FROM users WHERE managed = 0;"
+```
+
+If you were locked out by restoring a backup, put the previous library back
+instead: see
+[If you cannot sign in after a restore](upgrading-and-backups.md#if-you-cannot-sign-in-after-a-restore).
+
+## A backup is refused when you restore it
+
+Your library is unchanged after every message here.
+
+- **"This backup is damaged, so it was not restored. Your library is
+  unchanged. Try another backup."** — part of the file is corrupt. Copy it
+  again from where you keep it, in case that copy went wrong, or use an older
+  backup.
+- **"Invalid database file — must be a valid Shelf SQLite database"** — the
+  file is not a database, or it is too damaged to open. Check that you picked
+  the right file. A portable archive (`.zip`) goes in the **Portable archive**
+  card instead.
+- **"This backup could not be updated to this version of Shelf, so it was not
+  restored. Your library is unchanged. The log has the details."** — open
+  **Logs** and find "Restore refused, the backup could not be migrated". Try
+  another backup, and please report it with those lines: see
+  [Still stuck](#still-stuck).
+- **"Shelf could not store the uploaded backup, so nothing was restored. Your
+  library is unchanged. Check that the disk has free space."** — the disk is
+  too full to take the file. See the next message for how much space to free.
+- **"Shelf could not save a copy of your current library, so nothing was
+  restored. Check that the disk has free space."** — Shelf saves your current
+  library before it replaces it. Free some space where the data folder is, at
+  least three times the size of `shelf.db`, and try again. If there is enough
+  space, **Logs** has the cause.
+- **"The restore did not finish. Your library is unchanged. The details are in
+  the container's log (docker logs). The Logs page may not have them."** —
+  something else was using the database, or the disk filled up. Wait for any
+  import or sync to end, then try again. `docker logs` for the Shelf container
+  has the cause: the **Logs** page is kept in the same database, so it cannot
+  record anything while that is busy.
+- **"This backup was made by a newer version of Shelf …"** — update Shelf,
+  then restore it. See
+  [Database backup from Settings](upgrading-and-backups.md#2-database-backup-from-settings).
 
 ## "You are not in any library yet"
 
@@ -693,4 +747,5 @@ for how to find it.
 ## Still stuck
 
 [Open an issue](https://github.com/dgahagan/shelf/issues/new/choose) with
-your version, browser/device, and the relevant log lines.
+your version, browser/device, and the relevant log lines. A server admin finds
+the version at the top of Settings.

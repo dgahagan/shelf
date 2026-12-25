@@ -34,8 +34,9 @@ the status section, which holds the read-edit forms.
 
 **Order of checks** (G18, codex-R13): `BEGIN IMMEDIATE`, then the live-user
 check, so a reader deleted since auth answers `UserGone` (the expired-session
-answer) before any "not found" or "start it first"; then the item or entry
-gate; then `reading.entry_read`, resolved at submit time (plan R3).
+answer) before any "not found" or "start it first"; then the signed-in
+person's membership (`membership.actor_is_member`), whose loss answers as an
+unseen item; then the item or entry gate; then `reading.entry_read`, resolved at submit time (plan R3).
 
 **`GET /journal`** (plan R8) lists the signed-in reader's entries across every
 item, 30 to a page, in the reader's own scope (G187): `journal.recent` reads
@@ -56,8 +57,8 @@ from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
 from app.routers import items_common
-from app.row_ids import RowId, fits_sqlite_int
-from app.services import journal, reading
+from app.row_ids import FormInt, RowId
+from app.services import journal, membership, reading
 
 router = APIRouter()
 
@@ -148,7 +149,7 @@ async def timeline(request: Request, item_id: RowId, part: str = "list",
 
 
 @router.post("/api/journal/entries")
-async def create_entry(request: Request, item_id: int = Form(...), entered_on: str = Form(""),
+async def create_entry(request: Request, item_id: FormInt, entered_on: str = Form(""),
                        progress: str = Form(""), progress_unit: str = Form(""),
                        kind: str = Form(""), body: str = Form(""), quote_ref: str = Form(""),
                        view: str = Form("item"),
@@ -162,10 +163,8 @@ async def create_entry(request: Request, item_id: int = Form(...), entered_on: s
              "kind": kind, "body": body, "quote_ref": quote_ref}
     with get_db() as db:
         user_id = _live_user(db)
-        # A form field is not bounded like a path id (codex-R12): an id
-        # SQLite cannot hold names no row.
         item = (db.execute(_ITEM_SQL, (item_id,)).fetchone()
-                if fits_sqlite_int(item_id) else None)
+                if membership.actor_is_member(db) else None)
         if item is None:
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
@@ -203,7 +202,7 @@ async def edit_entry(request: Request, entry_id: RowId, entered_on: str = Form("
     the item no longer offers it (plan R5)."""
     with get_db() as db:
         user_id = _live_user(db)
-        entry = journal.own_entry(db, entry_id)
+        entry = journal.own_entry(db, entry_id) if membership.actor_is_member(db) else None
         item = db.execute(_ITEM_SQL, (entry["item_id"],)).fetchone() if entry else None
         if item is None:
             db.rollback()
@@ -227,7 +226,7 @@ async def delete_entry(request: Request, entry_id: RowId,
     """Delete one entry."""
     with get_db() as db:
         user_id = _live_user(db)
-        entry = journal.own_entry(db, entry_id)
+        entry = journal.own_entry(db, entry_id) if membership.actor_is_member(db) else None
         item = db.execute(_ITEM_SQL, (entry["item_id"],)).fetchone() if entry else None
         if item is None:
             db.rollback()

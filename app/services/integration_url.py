@@ -12,6 +12,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app import i18n
+
 
 def validate_http_url(url: str) -> str | None:
     """Return an error message, or None when `url` is an http(s) URL with a host.
@@ -23,15 +25,15 @@ def validate_http_url(url: str) -> str | None:
     whitespace and control characters are refused, and `httpx.URL` parses it.
     """
     if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
-        return "Invalid URL"
+        return i18n.gettext("Invalid URL")
     try:
         parsed = urlparse(url)
         if parsed.scheme not in ("http", "https"):
-            return "URL must use http:// or https://"
+            return i18n.gettext("URL must use http:// or https://")
         if not parsed.hostname:
-            return "Invalid URL"
+            return i18n.gettext("Invalid URL")
         parsed.port  # raises ValueError on a non-numeric or out-of-range port
         httpx.URL(url)
     except Exception:
-        return "Invalid URL"
+        return i18n.gettext("Invalid URL")
     return None

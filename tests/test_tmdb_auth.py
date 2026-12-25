@@ -446,7 +446,7 @@ class TestTestKeyEndpoint:
         """G15: get_all_settings() omits keys with no settings row, so the old
         fallback reported 'No key configured' on an env-configured install."""
         monkeypatch.setenv("TMDB_API_KEY", V3_KEY)
-        stub = AsyncMock(return_value={"ok": True, "message": "Key is valid (1 results)"})
+        stub = AsyncMock(return_value={"ok": True, "message": "Key is valid (1 result)"})
         monkeypatch.setattr(tmdb, "test_key", stub)
 
         resp = admin_client.post("/api/tmdb/test-key", json={})

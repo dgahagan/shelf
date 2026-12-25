@@ -10,6 +10,8 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
+from app import household
+from app.database import get_db
 from tests.e2e.conftest import (
     _run_setup_wizard,
     assert_page_quiet,
@@ -64,14 +66,10 @@ class Seeder:
     def copy(self, item_id: int, place: int) -> int:
         from app.services.item_copies import insert_copy
 
-        conn = _connect(self.data_dir)
-        try:
+        with household.household_scope(1), get_db(self.data_dir / "shelf.db") as conn:
             copy_id = insert_copy(conn, {
                 "item_id": item_id, "copy_number": 1, "location_id": place, "is_primary": 1,
             })
-            conn.commit()
-        finally:
-            conn.close()
         return copy_id
 
     def link(self, a: int, b: int, link_type: str = "format") -> None:

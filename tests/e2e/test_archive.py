@@ -22,6 +22,7 @@ from tests.e2e.conftest import (
     _boot_server,
     _run_setup_wizard,
     assert_page_clean,
+    assert_page_quiet,
     insert_item,
     scoped_connect,
 )
@@ -434,10 +435,9 @@ def test_archive_reimport_restores_trashed_twin(live_server, authed_page):
     delete_btn = authed_page.locator(
         "button:has-text('Delete'), a:has-text('Delete'), [hx-delete], [data-testid='delete-btn']"
     ).first
-    # Same shape as test_item_crud.py::test_item_delete: the DELETE answers
-    # 200 with a body, and app.js drives a *second*, JS-triggered navigation
-    # to /browse (data-after-request="goto-browse") — wait for that, not the
-    # response (G83).
+    # The DELETE answers 200 with a body, and app.js drives a *second*,
+    # JS-triggered navigation to /browse (data-after-request="goto-browse") —
+    # wait for that, not the response (G83).
     with authed_page.expect_navigation():
         delete_btn.click()
     assert messages == ["Move 'Restore From Trash Book' to Trash?"], messages
@@ -611,7 +611,7 @@ def _preview_archive(page, live_server, zip_path) -> None:
     expect(page.locator(_PANEL).get_by_text("This archive holds")).to_be_visible()
 
 
-def _hand_built_archive(path, library=None):
+def _hand_built_archive(path, library=None, items=None):
     manifest = {
         "format": "shelf-archive", "version": 3,
         "exported_at": "2026-12-03T00:00:00Z", "app_version": None, "counts": {},
@@ -620,7 +620,7 @@ def _hand_built_archive(path, library=None):
         manifest["library"] = library
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("manifest.json", json.dumps(manifest))
-        zf.writestr("library.json", json.dumps({"items": [
+        zf.writestr("library.json", json.dumps({"items": items or [
             {"id": 1, "title": "Source Label Book", "media_type": "book"}]}))
     return path
 
@@ -687,3 +687,104 @@ def test_archive_preview_long_source_library_does_not_overflow(
     )
     assert widths[0] <= widths[1], widths
     assert_page_clean(authed_page)
+
+
+@pytest.fixture
+def empty_library(live_server):
+    """No item before the page opens, so it asks for no cover that is gone, and
+    none afterwards."""
+    _wipe_library(live_server)
+    yield
+    _wipe_library(live_server)
+
+
+def _twins(live_server, title):
+    for year in (2001, 2019):
+        insert_item(live_server["data_dir"], title=title, authors="A", media_type="book",
+                    isbn=None, publish_year=year)
+
+
+_PLAN_LIST = "[data-testid=archive-plan-set-aside]"
+_REPORT_LIST = "[data-testid=archive-import-set-aside]"
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_archive_names_the_items_left_out(
+        live_server, empty_library, authed_page, tmp_path, width):
+    """The preview and the report name the same item, in full, and neither
+    counts it as one the library already has."""
+    title = "W" * 900
+    _twins(live_server, title)
+    zip_path = _hand_built_archive(tmp_path / "twins.zip", items=[
+        {"id": 1, "title": title, "authors": "A", "media_type": "book", "publish_year": 1990},
+        {"id": 2, "title": title, "authors": "A", "media_type": "book", "publish_year": 2001}])
+    authed_page.set_viewport_size({"width": width, "height": 844})
+    _preview_archive(authed_page, live_server, zip_path)
+    panel = authed_page.locator(_PANEL)
+    reason = "it could be one of several items with this title"
+
+    def check(testid):
+        listed = panel.locator(testid)
+        expect(listed.locator("p")).to_have_text("Items not imported: 1")
+        expect(listed.locator("li span:visible")).to_have_text([title, reason])
+        widths = authed_page.evaluate(
+            "[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        assert widths[0] <= widths[1], widths
+
+    check(_PLAN_LIST)
+    expect(panel).to_contain_text(
+        "0 new, 1 already in your library (skipped), 1 not imported.")
+    expect(panel.get_by_text("items already in your library are skipped either way")
+           ).to_contain_text("1 items")
+
+    with authed_page.expect_response("**/api/import/archive/apply") as resp_info:
+        panel.get_by_role("button", name="Import").last.click()
+    assert resp_info.value.json()["set_aside_count"] == 1
+    check(_REPORT_LIST)
+    assert _item_count(live_server) == 2
+    assert_page_quiet(authed_page)
+
+
+def test_archive_with_only_items_left_out_calls_none_of_them_yours(
+        live_server, empty_library, authed_page, tmp_path):
+    _twins(live_server, "Twin")
+    zip_path = _hand_built_archive(tmp_path / "one.zip", items=[
+        {"id": 1, "title": "Twin", "authors": "A", "media_type": "book",
+         "publish_year": 1990}])
+    _preview_archive(authed_page, live_server, zip_path)
+    panel = authed_page.locator(_PANEL)
+    expect(panel.locator(_PLAN_LIST)).to_be_visible()
+    expect(panel).to_contain_text("0 new, 1 not imported.")
+    expect(panel.get_by_text("already in your library")).to_be_hidden()
+    assert_page_quiet(authed_page)
+
+
+def test_archive_card_reads_answers_without_the_newer_keys(
+        live_server, empty_library, authed_page, tmp_path):
+    """A preview and a report from an older server have no such list."""
+    # In the page, because a routed request loses the bytes of an upload.
+    authed_page.add_init_script("""
+        const json = Response.prototype.json;
+        Response.prototype.json = async function () {
+            const body = await json.call(this);
+            for (const part of [body, body.plan && body.plan.summary]) {
+                if (!part) continue;
+                if ('set_aside' in part) window.olderAnswers = (window.olderAnswers || 0) + 1;
+                delete part.set_aside;
+                delete part.set_aside_count;
+            }
+            return body;
+        };""")
+    _twins(live_server, "Twin")
+    zip_path = _hand_built_archive(tmp_path / "old.zip", items=[
+        {"id": 1, "title": "Twin", "authors": "A", "media_type": "book",
+         "publish_year": 2001}])
+    _preview_archive(authed_page, live_server, zip_path)
+    panel = authed_page.locator(_PANEL)
+    expect(panel).to_contain_text("0 new, 1 already in your library (skipped).")
+    with authed_page.expect_response("**/api/import/archive/apply"):
+        panel.get_by_role("button", name="Import").last.click()
+    expect(panel).to_contain_text("Skipped: 1")
+    expect(panel.locator(_REPORT_LIST)).to_have_count(0)
+    assert authed_page.evaluate("window.olderAnswers") == 2
+    assert_page_quiet(authed_page)

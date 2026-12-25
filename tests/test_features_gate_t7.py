@@ -87,6 +87,12 @@ def test_hardcover_import_stream_gets_error_frame(editor_client):
     assert_sse_error(resp, "Hardcover")
 
 
+def test_hardcover_series_backfill_stream_gets_error_frame(admin_client):
+    off("hardcover")
+    resp = admin_client.get("/api/hardcover/series-backfill/stream", headers=SSE)
+    assert_sse_error(resp, "Hardcover")
+
+
 def test_hardcover_writes_nothing_while_off(editor_client, db):
     before = db.execute("SELECT COUNT(*) FROM items").fetchone()[0]
     off("hardcover")

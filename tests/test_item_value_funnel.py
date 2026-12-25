@@ -75,11 +75,11 @@ class TestBadIsbnRefusedAtEveryBoundary:
             data={"mode": "skip"},
         )
         data = resp.json()
-        assert data["imported"] == 1
-        assert data["errors"] == [f"Row 2: Invalid ISBN: {BAD_ISBN}"]
-        assert db.execute(
-            "SELECT COUNT(*) c FROM items WHERE title = 'Bad CSV Row'"
-        ).fetchone()["c"] == 0
+        assert (data["imported"], data["errors"]) == (2, [])
+        assert data["isbn_dropped"] == [
+            {"row": 2, "title": "Bad CSV Row", "isbn": BAD_ISBN}]
+        assert [r["isbn"] for r in db.execute(
+            "SELECT isbn FROM items WHERE title = 'Bad CSV Row'")] == [None]
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE title = 'Good CSV Row'"
         ).fetchone()["c"] == 1

@@ -24,12 +24,12 @@
             <input type="file" accept="image/*" capture="environment" class="hidden" x-ref="captureInput"
                    @change="onFileChosen($event)" data-testid="intake-capture-input">
             <button type="button" @click="takePhoto()" x-show="cameraAvailable" x-cloak
-                    :disabled="viewfinder || analyzing" data-testid="intake-take-photo"
+                    :disabled="viewfinder || analyzing || confirming" data-testid="intake-take-photo"
                     class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50 whitespace-nowrap">{{ _('Take photo') }}</button>
             <button type="button" @click="$refs.photoInput.click()"
-                    :disabled="viewfinder || analyzing" data-testid="intake-choose-photo"
+                    :disabled="viewfinder || analyzing || confirming" data-testid="intake-choose-photo"
                     class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50 whitespace-nowrap">{{ _('Choose photo') }}</button>
-            <button @click="analyze(false)" :disabled="!file || analyzing || planning || viewfinder" x-show="!needsChoice"
+            <button @click="analyze(false)" :disabled="!file || analyzing || planning || viewfinder || confirming" x-show="!needsChoice"
                     class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50 whitespace-nowrap">
                 <span x-show="!analyzing">{{ _('Read Photo') }}</span>
                 <span x-show="analyzing">{{ _('Reading…') }}</span>
@@ -43,8 +43,8 @@
                 <video id="intake-video" class="w-full" autoplay muted playsinline></video>
             </div>
             <div class="flex gap-3 mt-3">
-                <button type="button" @click="grabFrame()" data-testid="intake-capture-btn"
-                        class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors whitespace-nowrap">{{ _('Capture') }}</button>
+                <button type="button" @click="grabFrame()" :disabled="confirming" data-testid="intake-capture-btn"
+                        class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50 whitespace-nowrap">{{ _('Capture') }}</button>
                 <button type="button" @click="cancelViewfinder()" data-testid="intake-capture-cancel"
                         class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors whitespace-nowrap">{{ _('Cancel') }}</button>
             </div>
@@ -80,12 +80,12 @@
                 <canvas x-ref="modelPreview" data-testid="intake-model-preview" class="block"></canvas>
             </div>
             <div class="flex flex-col sm:flex-row gap-3">
-                <button @click="analyze(false)" :disabled="analyzing" data-testid="intake-send-as-is"
+                <button @click="analyze(false)" :disabled="analyzing || confirming" data-testid="intake-send-as-is"
                         class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50">
                     <span x-show="!analyzing">{{ _('Send as-is (') }}<span x-text="fmtCost(plan.cost_as_is_usd)"></span>)</span>
                     <span x-show="analyzing">{{ _('Reading…') }}</span>
                 </button>
-                <button @click="analyze(true)" :disabled="analyzing" data-testid="intake-send-tiled"
+                <button @click="analyze(true)" :disabled="analyzing || confirming" data-testid="intake-send-tiled"
                         class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
                     <span x-show="!analyzing">{{ _('Send high-res &mdash;') }} <span x-text="tileCount()"></span> {{ _('tiles (') }}<span x-text="fmtCost(plan.cost_tiled_usd)"></span>)</span>
                     <span x-show="analyzing">{{ _('Reading…') }}</span>
@@ -107,10 +107,10 @@
             </p>
             <div class="flex flex-col sm:flex-row gap-3">
                 <button type="button" @click="takePhoto()" x-show="cameraAvailable" x-cloak data-testid="intake-retake"
-                        :disabled="viewfinder || analyzing"
+                        :disabled="viewfinder || analyzing || confirming"
                         class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50 whitespace-nowrap">{{ _('Take another photo') }}</button>
                 <button type="button" @click="$refs.photoInput.click()" data-testid="intake-choose-another"
-                        :disabled="viewfinder || analyzing"
+                        :disabled="viewfinder || analyzing || confirming"
                         class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50 whitespace-nowrap">{{ _('Choose another photo') }}</button>
             </div>
         </div>
@@ -212,7 +212,7 @@
             <input type="text" id="default-tags" name="tags" list="tag-suggestions" aria-label="{{ _('Default tags') }}"
                    data-tag-suggest data-storage-key="shelf.intake.tags"
                    autocomplete="off" placeholder="{{ _('Default tags — e.g. Cookbook; Signed') }}"
-                   class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden placeholder-shelf-muted/50">
+                   class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             <datalist id="tag-suggestions"></datalist>
             <label class="flex items-center gap-2 text-sm text-shelf-muted cursor-pointer">
                 <input type="checkbox" x-model="owned" class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">

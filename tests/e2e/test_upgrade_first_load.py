@@ -35,7 +35,7 @@ def upgradable(upc_stub, browser, tmp_path_factory):
         target="tests.e2e.upgrade_app:app",
     ) as server:
         _run_setup_wizard(browser, server["url"])
-        # Store says "titles cached" only with a row to cache, and it caches
+        # Store says "1 title cached" only with a row to cache, and it caches
         # only rows that have an ISBN.
         insert_item(server["data_dir"], title="Upgrade Book", isbn="9780306406157")
         yield {**server, "flag": flag}
@@ -66,7 +66,7 @@ def _upgraded_under_the_old_worker(ctx, server):
     server["flag"].touch()
     pg = _login(ctx, server)
     pg.goto(f"{server['url']}/store")
-    expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+    expect(pg.get_by_test_id("status-line")).to_contain_text("1 title cached", timeout=10_000)
     _wait_for_sw_control(pg)
     server["flag"].unlink()
 
@@ -149,7 +149,7 @@ def test_store_works_offline_after_an_upgrade(upgradable, browser, kwargs, video
             pg.reload()
             status = pg.get_by_test_id("status-line")
             expect(status).to_contain_text("offline", timeout=10_000)
-            expect(status).to_contain_text("titles cached")
+            expect(status).to_contain_text("1 title cached")
             assert pg.evaluate("() => typeof window.createBarcodeScanner") == "function"
             # Both vendored libraries must have loaded from the cache; the
             # camera check below proves the one this device uses starts.

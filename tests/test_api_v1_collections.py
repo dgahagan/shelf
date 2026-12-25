@@ -103,6 +103,19 @@ def test_series_complete_is_a_bool(client, token, db):
     assert client.get(SERIES, headers=token).json()["series"][0]["complete"] is True
 
 
+def test_a_started_series_answers_the_same_nine_keys(client, token, viewer_user, db):
+    """The next volume is the reader's own state, so the answer never carries it."""
+    _insert_item(db, "Dune 1", isbn="9780000000321", series_name="Dune", series_position=1,
+                 reading_status="read", state_user=viewer_user["id"])
+    _insert_item(db, "Dune 2", isbn="9780000000322", series_name="Dune", series_position=2)
+    db.commit()
+    resp = client.get(SERIES, headers=token)
+    assert [set(entry) for entry in resp.json()["series"]] == [{
+        "name", "media_types", "item_count", "owned_count", "wishlist_count", "owned_positions",
+        "gaps", "complete", "items"}]
+    assert "next_volume" not in resp.text and "reading_status" not in resp.text
+
+
 def test_series_empty(client, token):
     assert client.get(SERIES, headers=token).json() == {"series": [], "total": 0}
 

@@ -3,6 +3,20 @@
    coverage. Included by settings.html inside its `settingsTabs` x-data,
    so `tab` and `setTab()` resolve from the parent scope. #}
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
+{# The rows or items an import left out, each with its title and the reason.
+   `source` holds the answer; one from an older server has no such list. #}
+{% macro set_aside_list(source, heading, testid, rows=false) %}
+<template x-if="{{ source }}.set_aside ? {{ source }}.set_aside.length > 0 : false">
+    <div class="mt-1 text-xs text-shelf-muted" data-testid="{{ testid }}">
+        <p>{{ heading }} <span x-text="{{ source }}.set_aside_count"></span></p>
+        <ul class="mt-0.5 space-y-0.5 wrap-anywhere">
+            <template x-for="(d, i) in {{ source }}.set_aside" :key="i">
+                <li>{% if rows %}{{ _('Row') }} <span x-text="d.row"></span>: {% endif %}<span x-text="d.title"></span> — <span x-show="d.reason === 'repeat'">{{ _('the same item as another row') }}</span><span x-show="d.reason === 'unsure'">{{ _('it could be one of several items with this title') }}</span><span x-show="d.reason === 'deleted'">{{ _('marked deleted, and you have an item with this title') }}</span></li>
+            </template>
+        </ul>
+    </div>
+</template>
+{% endmacro %}
     <!-- Data Tab -->
     <div x-show="tab === 'data'" class="space-y-8">
 
@@ -62,7 +76,7 @@
                         <template x-for="entry in retryLog" :key="entry.i">
                             <div class="flex gap-2">
                                 <span :class="entry.s === 'found' ? 'text-shelf-success' : 'text-shelf-muted'"
-                                      x-text="entry.s" class="w-16 shrink-0"></span>
+                                      x-text="entry.w" class="min-w-16 max-w-32 shrink-0 break-words"></span>
                                 <span class="truncate text-shelf-text" x-text="entry.t"></span>
                             </div>
                         </template>
@@ -131,13 +145,44 @@
                         <template x-for="entry in synLog" :key="entry.i">
                             <div class="flex gap-2">
                                 <span :class="entry.s === 'found' ? 'text-shelf-success' : 'text-shelf-muted'"
-                                      x-text="entry.s" class="w-16 shrink-0"></span>
+                                      x-text="entry.w" class="min-w-16 max-w-32 shrink-0 break-words"></span>
                                 <span class="truncate text-shelf-text" x-text="entry.t"></span>
                             </div>
                         </template>
                     </div>
                 </div>
             </div>
+
+            {% if feature_on('hardcover') %}
+            {# The library id goes back with every start: another tab may have switched libraries (G226). #}
+            <div x-data="seriesBackfillPanel" data-testid="series-backfill" data-household-id="{{ user.household_id }}">
+                <button type="button" x-ref="start" @click="start()" :disabled="running"
+                        class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50">
+                    <span x-show="!running">{{ _('Fetch Missing Series') }}</span>
+                    <span x-show="running">{{ _('Fetching...') }}</span>
+                </button>
+                <p class="text-xs text-shelf-muted mt-1">{{ _('Looks up series name and number on Hardcover for books with an ISBN and no series. A series you entered is never changed.') }} {{ _('A book you took out of a series can get it back.') }}</p>
+                <p class="text-xs text-shelf-muted mt-1">{{ _('This is slow: 1,000 books take about half an hour. Keep this page open until it ends. What was found is saved as it goes.') }}</p>
+                <button type="button" x-ref="stop" x-show="running" x-cloak @click="stop()"
+                        class="mt-2 px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50">{{ _('Stop') }}</button>
+                <div x-show="running && total > 0" class="mt-3 text-xs text-shelf-muted">
+                    <progress class="block w-full" :value="current" :max="total" aria-label="{{ _('Fetch Missing Series') }}"></progress>
+                    <p class="mt-1 truncate"><span x-text="progress"></span> · <span x-text="lastTitle"></span></p>
+                </div>
+                <p x-show="message" role="status" class="mt-2 text-sm" :class="failed ? 'text-shelf-error' : 'text-shelf-muted'" x-text="message"></p>
+                <div x-show="log.length > 0" class="mt-2">
+                    <button type="button" @click="showLog = !showLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors" x-text="logToggle"></button>
+                    <div x-show="showLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+                        <template x-for="entry in log" :key="entry.i">
+                            <div class="flex gap-2">
+                                <span :class="entry.found ? 'text-shelf-success' : 'text-shelf-muted'" x-text="entry.s" class="w-24 shrink-0"></span>
+                                <span class="truncate text-shelf-text" x-text="entry.t"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 
@@ -215,19 +260,20 @@
                                 <template x-if="importResult.covers_queued > 0">
                                     <span> {{ _('· Fetching') }} <span x-text="importResult.covers_queued"></span> {{ _('covers in background') }}</span>
                                 </template>
-                                <template x-if="importResult.errors && importResult.errors.length > 0">
+                                <template x-if="importResult.errors ? importResult.errors.length > 0 : false">
                                     <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="importResult.error_count || importResult.errors.length"></span></span>
                                 </template>
                             </p>
                             {# The route already sends up to 20 "Row N: <reason>" strings.
                                Showing only the count leaves the user nothing to act on —
                                and the value funnel (#54) refuses rows that used to import
-                               silently, so this list is the only place a bad ISBN or media
-                               type in a long export names itself. Nested inside the
+                               silently, so this list is the only place a bad media type in
+                               a long export names itself. A bad ISBN does not refuse its
+                               row; the list after this one names it. Nested inside the
                                success guard rather than repeating it: a second top-level
                                x-if would have to chain importResult two levels, which the
                                CSP build evaluates eagerly (G5). #}
-                            <template x-if="importResult.locations_created && importResult.locations_created.length">
+                            <template x-if="importResult.locations_created ? importResult.locations_created.length > 0 : false">
                                 <p class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-locations-created">
                                     {{ _('Created locations:') }}
                                     <template x-for="(name, i) in importResult.locations_created" :key="i">
@@ -237,14 +283,25 @@
                                     </template>
                                 </p>
                             </template>
-                            <template x-if="importResult.errors && importResult.errors.length > 0">
+                            <template x-if="importResult.errors ? importResult.errors.length > 0 : false">
                                 <ul class="mt-1 space-y-0.5 text-xs text-shelf-error">
                                     <template x-for="(err, i) in importResult.errors" :key="i">
                                         <li x-text="err"></li>
                                     </template>
                                 </ul>
                             </template>
-                            <template x-if="importResult.dropped && importResult.dropped.length">
+                            <template x-if="importResult.isbn_dropped ? importResult.isbn_dropped.length > 0 : false">
+                                <div class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-isbn-dropped">
+                                    <p>{{ _('Imported without an ISBN, because the one in the file is not valid:') }} <span x-text="importResult.isbn_dropped_count"></span></p>
+                                    <ul class="mt-0.5 space-y-0.5 wrap-anywhere">
+                                        <template x-for="(d, i) in importResult.isbn_dropped" :key="i">
+                                            <li>{{ _('Row') }} <span x-text="d.row"></span>: <span x-text="d.title"></span> (<span x-text="d.isbn"></span>)</li>
+                                        </template>
+                                    </ul>
+                                </div>
+                            </template>
+                            {{ set_aside_list("importResult", _("Rows not imported:"), "csv-import-set-aside", rows=true) }}
+                            <template x-if="importResult.dropped ? importResult.dropped.length > 0 : false">
                                 <p class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-dropped">
                                     {{ _('Not imported:') }}
                                     <template x-for="(d, i) in importResult.dropped" :key="i">
@@ -271,7 +328,7 @@
         <div class="space-y-2 mb-4">
             {% for sl in share_links %}
             <div class="flex items-center gap-2 bg-shelf-bg rounded-lg px-4 py-2 flex-wrap" data-testid="share-link-row">
-                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}dark bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/80 text-white{% endif %} uppercase">{{ sl.scope }}</span>
+                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}dark bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/90 text-white{% endif %} uppercase">{{ _('Wishlist') if sl.scope == 'wishlist' else _('Collection') }}</span>
                 <span class="text-sm">{{ sl.label or _('Untitled link') }}</span>
                 {% if sl.creator_name %}
                 <span class="text-xs text-shelf-muted wrap-anywhere" data-testid="share-link-creator">{{ _('by %(name)s', name=sl.creator_name) }}</span>
@@ -315,7 +372,7 @@
                 <option value="90">{{ _('90 days') }}</option>
                 <option value="365">{{ _('1 year') }}</option>
             </select>
-            <input type="text" name="label" placeholder="Label (e.g. Dan's gift ideas)..." maxlength="100"
+            <input type="text" name="label" placeholder="{{ _("Label (e.g. Dan's gift ideas)...") }}" maxlength="100"
                    class="flex-1 min-w-[200px] bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Create Link') }}
@@ -350,7 +407,7 @@
                         <input type="password" name="passphrase" autocomplete="off"
                                placeholder="{{ _('Passphrase (if encrypted)') }}"
                                class="basis-full sm:basis-auto bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-                        <button type="submit" :disabled="restoring"
+                        <button type="submit" :disabled="restoring || restored"
                                 class="px-4 py-2 bg-shelf-warning/20 text-shelf-warning rounded-lg text-sm hover:bg-shelf-warning/30 transition-colors disabled:opacity-50 whitespace-nowrap">
                             <span x-show="!restoring">{{ _('Restore') }}</span>
                             <span x-show="restoring">{{ _('Restoring...') }}</span>
@@ -430,6 +487,8 @@
                         </p>
                     </div>
 
+                    {{ set_aside_list("plan.summary", _("Items not imported:"), "archive-plan-set-aside") }}
+
                     <div class="space-y-2 border-t border-shelf-border pt-3">
                         <p class="text-xs uppercase tracking-wide text-shelf-muted">{{ _('Include') }}</p>
                         <label class="flex items-center gap-2 text-shelf-text" x-show="showCreatesCheckbox()">
@@ -460,8 +519,8 @@
                             <input type="checkbox" x-model="selValuation" class="rounded-sm border-shelf-border bg-shelf-bg">
                             <span x-text="valuationNote()"></span>
                         </label>
-                        <p class="text-xs text-shelf-muted" x-show="plan.summary.skip > 0">
-                            <span x-text="plan.summary.skip"></span> {{ _('items already in your library are skipped either way.') }}
+                        <p class="text-xs text-shelf-muted" x-show="heldCount() > 0">
+                            <span x-text="heldCount()"></span> {{ _('items already in your library are skipped either way.') }}
                         </p>
                         <p class="text-xs text-shelf-muted" x-show="plan.summary.restore > 0">
                             <span x-text="plan.summary.restore"></span> {{ _('items in your Trash will be restored — they keep their own details, copies and history.') }}
@@ -502,11 +561,12 @@
                             <template x-if="importResult.covers_replaced > 0">
                                 <span> {{ _('· Covers replaced:') }} <span x-text="importResult.covers_replaced"></span></span>
                             </template>
-                            <template x-if="importResult.errors && importResult.errors.length > 0">
+                            <template x-if="importResult.errors ? importResult.errors.length > 0 : false">
                                 <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="importResult.error_count || importResult.errors.length"></span></span>
                             </template>
                         </p>
                     </template>
+                    {{ set_aside_list("importResult", _("Items not imported:"), "archive-import-set-aside") }}
                     <p class="text-xs text-shelf-muted" x-show="driftedNote()" x-text="driftedNote()"></p>
                     <ul class="text-xs text-shelf-muted space-y-0.5" x-show="deselectedLines.length > 0">
                         <template x-for="(line, i) in deselectedLines" :key="i">

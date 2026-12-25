@@ -15,6 +15,7 @@ then features — the order the registry lint checks.
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
+from app import i18n
 from app.row_ids import RowId
 from app.auth import require_role
 from app.database import get_db
@@ -56,5 +57,6 @@ async def dismiss_release(
         found = cur.rowcount == 1
     if not found:
         return Response(status_code=404, headers={
-            "HX-Trigger": items_common._toast_header("That announcement is gone", "error")})
+            "HX-Trigger": items_common._toast_header(
+                i18n.gettext("That announcement is gone"), "error")})
     return Response(status_code=200)

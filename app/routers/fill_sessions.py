@@ -23,7 +23,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.features import require_feature
 from app.routers import items_common, shelf_fill
-from app.row_ids import RowId
+from app.row_ids import QueryInt, RowId
 from app.services import fill_sessions
 
 router = APIRouter()
@@ -144,7 +144,7 @@ async def list_sessions(
 async def session_panel(
     request: Request,
     session_id: RowId,
-    offset: int = 0,
+    offset: QueryInt = 0,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("shelf_fill")),
 ):

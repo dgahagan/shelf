@@ -9,7 +9,7 @@ G14: `app.main` is never imported at module scope.
 from unittest.mock import AsyncMock
 
 from app.services import covers
-from tests.conftest import _insert_item
+from tests.conftest import _insert_item, cover_download
 
 
 def _seed_edition(db, **kwargs):
@@ -59,7 +59,7 @@ def test_retry_cover_on_a_non_book_clears_the_edition_columns(editor_client, db,
     )
     db.commit()  # G48: the db fixture yields inside get_db(); uncommitted seeds are invisible
     monkeypatch.setattr(
-        covers, "download_cover", AsyncMock(return_value=f"covers/{item_id}.jpg"))
+        covers, "download_cover", cover_download(f"covers/{item_id}.jpg"))
     resp = editor_client.post(f"/api/items/{item_id}/retry-cover")
     assert resp.json()["ok"] is True
     row = _row(db, item_id)

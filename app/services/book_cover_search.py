@@ -13,6 +13,7 @@ import re
 
 import httpx
 
+from app import i18n
 from app.services import googlebooks, isbn as isbn_svc, outbound, provider_result
 from app.services.openlibrary import WORK_KEY
 
@@ -49,7 +50,8 @@ def _google_candidates(data: dict, *, wanted: str | None) -> list[dict]:
         candidates.append({
             "url": url.replace("http://", "https://"),
             "thumbnail": thumbnail.replace("http://", "https://"),
-            "source": "Google Books · ISBN match" if exact else "Google Books · Check edition",
+            "source": (i18n.gettext("Google Books · ISBN match") if exact
+                       else i18n.gettext("Google Books · Check edition")),
             "match": "isbn" if exact else "title",
         })
     return candidates
@@ -126,7 +128,7 @@ async def _sibling_editions(
             candidate = {
                 "url": f"https://covers.openlibrary.org/b/id/{cid}-L.jpg",
                 "thumbnail": f"https://covers.openlibrary.org/b/id/{cid}-M.jpg",
-                "source": "Open Library · Check edition", "match": "edition",
+                "source": i18n.gettext("Open Library · Check edition"), "match": "edition",
             }
             label = _edition_label(entry)
             if label:
@@ -171,7 +173,7 @@ async def openlibrary_candidates(
             exact = [{
                 "url": f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg",
                 "thumbnail": f"https://covers.openlibrary.org/b/id/{cover_id}-M.jpg",
-                "source": "Open Library · ISBN match", "match": "isbn",
+                "source": i18n.gettext("Open Library · ISBN match"), "match": "isbn",
             }] if cover_id else []
             siblings = []
             if isinstance(work_key, str) and WORK_KEY.fullmatch(work_key):
@@ -197,7 +199,7 @@ async def openlibrary_candidates(
                 candidates.append({
                     "url": f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg",
                     "thumbnail": f"https://covers.openlibrary.org/b/id/{cover_id}-M.jpg",
-                    "source": "Open Library · Check edition", "match": "title",
+                    "source": i18n.gettext("Open Library · Check edition"), "match": "title",
                 })
         return (provider_result.found("openlibrary", candidates) if candidates
                 else provider_result.no_match("openlibrary", status=200))

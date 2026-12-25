@@ -3,7 +3,9 @@
 Format contract (version 3; versions 1 and 2 still read):
 
     manifest.json          {"format": "shelf-archive", "version": 3,
-                            "exported_at": <ISO-8601 UTC>, "app_version": null,
+                            "exported_at": <ISO-8601 UTC>,
+                            "app_version": <"X.Y.Z", "X.Y.Z+source" for a
+                            source build, or null when unknown>,
                             ["library": <source library name>,]
                             "counts": {...}}
                            `library` is optional and display-only: absent
@@ -34,6 +36,8 @@ Format contract (version 3; versions 1 and 2 still read):
                             created_at, entries}, with no version bump. An older
                             archive's `reading_log` is read as finished reads
                             only when `reads` is empty (R7).
+                            A shared finish also carries `shared`: 1; absent
+                            means not shared. `session_key` is never exported.
                             `entries` (reading journal) is the read's journal
                             entries, oldest first, each {entered_on, progress,
                             progress_unit, kind, body, quote_ref, created_at}
