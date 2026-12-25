@@ -198,13 +198,21 @@ def hideable_tab_states(settings: dict[str, str] | None = None) -> list[dict]:
 def hidden_keys(settings: dict[str, str] | None = None) -> set[str]:
     """The manually hidden tab keys, tolerating absent or malformed values."""
     raw = (settings if settings is not None else _nav_settings()).get("nav_hidden_tabs")
+    keys = parse_hidden(raw)
+    if keys is None:
+        logger.warning("nav_hidden_tabs is not valid JSON; ignoring it")
+    return keys or set()
+
+
+def parse_hidden(raw: str | None) -> set[str] | None:
+    """The tab keys in a stored `nav_hidden_tabs`; None when it is not JSON.
+    It does not log, so it is safe under a write lock (G3)."""
     if not raw:
         return set()
     try:
         parsed = json.loads(raw)
     except (ValueError, TypeError):
-        logger.warning("nav_hidden_tabs is not valid JSON; ignoring it")
-        return set()
+        return None
     if not isinstance(parsed, list):
         return set()
     return {k for k in parsed if isinstance(k, str) and k in HIDEABLE_KEYS}

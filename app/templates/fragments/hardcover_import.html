@@ -85,7 +85,7 @@
         <button @click="showImportLog = !showImportLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">
             <span x-text="importLogToggle"></span>
         </button>
-        <div x-show="showImportLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+        <div x-show="showImportLog" class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
             <template x-for="entry in importLog" :key="entry.i">
                 <div class="flex gap-2">
                     <span :class="entry.s === 'added' ? 'text-shelf-success' : entry.s === 'updated' ? 'text-shelf-accent2' : entry.s === 'skipped' ? 'text-shelf-muted' : entry.s === 'in_trash' ? 'text-shelf-muted' : 'text-shelf-error'"

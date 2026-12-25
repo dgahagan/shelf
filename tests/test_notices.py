@@ -313,9 +313,28 @@ class TestPrices:
             _drop(f"Wanted {n}")
         entries = _open(people["member"])
         assert [e.get("title") for e in entries] == [f"Wanted {n}" for n in (6, 5, 4, 3, 2)] + [None]
-        assert entries[-1] == {"kind": "more_prices", "new": True, "path": "/browse?owned=0", "count": 2}
+        rest = entries[-1]
+        assert (rest["kind"], rest["new"], rest["path"], rest["count"]) == ("more_prices", True, None, 2)
+        assert [d["title"] for d in rest["drops"]] == ["Wanted 1", "Wanted 0"]
+        with _seed() as db:
+            ids = dict(db.execute("SELECT title, id FROM items").fetchall())
+        assert rest["drops"][0] == {"new": True, "path": f"/item/{ids['Wanted 1']}", "title": "Wanted 1",
+                                    "previous": 20.0, "price": 10.0}
+        assert rest["drops"][1]["path"] == f"/item/{ids['Wanted 0']}"
         assert _new(people["member"]) is False
         assert not _new_kinds(_open(people["member"]))
+
+    def test_only_the_unseen_drops_are_marked_new(self, people):
+        for n in range(3):
+            _drop(f"Seen {n}")
+        _open(people["member"])
+        for n in range(6):
+            _drop(f"Fresh {n}")
+        *named, rest = _open(people["member"])
+        assert [(e["title"], e["new"]) for e in named] == [(f"Fresh {n}", True) for n in (5, 4, 3, 2, 1)]
+        assert rest["new"] is True
+        assert [(d["title"], d["new"]) for d in rest["drops"]] == [
+            ("Fresh 0", True), ("Seen 2", False), ("Seen 1", False), ("Seen 0", False)]
 
     def test_an_equal_price_the_next_night_is_not_new(self, people):
         _drop()
@@ -524,6 +543,23 @@ class TestOpenRoute:
         again = _listed(_post(boss).text)
         assert {k: v[0] for k, v in again.items()} == {k: v[0] for k, v in _listed(resp.text).items()}
         assert not any(new for _, new in again.values())
+
+    @pytest.mark.parametrize("drops, phrase", [
+        (5, None), (6, "and 1 more price drop"), (7, "and 2 more price drops")])
+    def test_the_rest_of_the_drops_stand_in_a_line_that_opens(self, as_, drops, phrase):
+        for n in range(drops):
+            _drop(f"Wanted {n}")
+        html = _post(as_("owner")).text
+        assert re.findall(r">Wanted (\d): \$20.00 → \$10.00<", html) == [str(n) for n in reversed(range(drops))]
+        assert len(re.findall(r'data-notice="price"', html)) == drops
+        assert "/browse?owned=0" not in html
+        summary = re.search(r"<summary.*?</summary>", html, re.S)
+        if phrase is None:
+            assert summary is None and "<details" not in html
+            return
+        assert html.index("Wanted 2:") < summary.start() < html.index("Wanted 0:")
+        said = re.sub(r"<span aria-hidden.*?</span>|<[^>]+>", " ", summary[0], flags=re.S)
+        assert " ".join(said.split()) == f"{phrase} New"
 
     def test_nothing_to_list(self, as_):
         resp = _post(as_("owner"))

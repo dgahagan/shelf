@@ -6661,6 +6661,10 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   same event with kind `access` and **keeps its text**, which other clients
   read. A plain `fetch` never reads `HX-Trigger`: `app.js` wraps `window.fetch`
   and raises `shelfRefused` from a 403 that carries it, and from no other status.
+  A 4xx or 5xx **without** any `HX-*` header that answers a click, a submit or a
+  changed control is worded by `app.js`: with the body, if that is a short sentence
+  and not a 403, else with a general one. Still send the header where the sentence
+  matters, and for a request that no press started: those stay silent.
 - **Why:** htmx's default `responseHandling` maps `[45]..` to `swap: false`.
   The fragment is correct, the test reading it is green, and the user sees a
   click that did nothing. `HX-Trigger` is read before that rule is consulted,
@@ -6684,7 +6688,8 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
 grep -rn "responseHandling\|htmx:beforeSwap\|htmx:before-swap" static/js/ app/templates/ | grep -v vendor
 ```
 
-- **Status:** documented. Lint candidate, weakly: an `HTMLResponse(...,
+- **Status:** the silent press is pinned by `tests/e2e/test_refused_presses.py`; the rest
+  is documented. Lint candidate, weakly: an `HTMLResponse(...,
   status_code=4xx)` in a router with no `HX-Trigger` beside it.
 
 ## G146 — When a NULL foreign key would carry domain meaning
@@ -7618,7 +7623,7 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   (`4e123613`, 2026-12-12), pinned by
   `tests/e2e/test_up_next.py::test_second_press_after_a_lost_move_reply_moves_once`.
 - **Verify:** `grep -rln "data-busy-keep-enabled" static/js/app.js app/templates`
-  (expect the listener in `app.js`; twelve fragments: `rating_control`,
+  (expect the listener in `app.js`; fourteen fragments: `rating_control`, `trip_row`, `audit_report`,
   `gift_row`, `reading_goal`, `reading_status`, `up_next_control`,
   `up_next_list`, `digitization_control`, and under `settings/` `integrations`,
   `library`, `buy_links`, `price_alerts`, `release_radar`; and the
@@ -9706,10 +9711,10 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   job enters its loop over libraries. From an empty library the count is zero,
   and the only warning disappeared.
 - **Evidence:** `d8295e64` (2026-12-20), the feature guide, found by the plan
-  review (codex-R2). `_probe_open_loans` in `app/features.py` still feeds the
-  Features card this way.
-- **Verify:** `python -m pytest tests/test_setup_guide_page.py -q -k lending`
-- **Status:** pinned for the guide. The Features card is an open follow-up.
+  review (codex-R2). The Features card and the profiles followed on 2026-12-25:
+  `Feature.always_warn` opens the warning whatever the probes count.
+- **Verify:** `python -m pytest tests/test_setup_guide_page.py tests/test_settings_features.py -q -k lending`
+- **Status:** pinned for the guide, the Features card and the profiles.
 
 ## G272 — When a page reads its own address to choose what to show
 
@@ -9821,8 +9826,8 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   words lets one differing volume mark be outvoted in a long title.
 - **Evidence:** 2026-12-24: `synopsis._title_close_enough` accepted 上 for 下
   while every key test was green.
-- **Verify:** `python -m pytest tests/test_synopsis.py -q -k TitlesInEveryScript`
-- **Status:** pinned for the synopsis guard.
+- **Verify:** `python -m pytest tests/test_synopsis.py tests/test_title_scripts.py -q -k "TitlesInEveryScript or gives_no_synopsis"`
+- **Status:** pinned for `synopsis.usable_answers` and for its word rule.
 
 ## G303 — When a test changes an item to another type
 
@@ -10046,3 +10051,15 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   an item with another name about 4,100 times, and none after the fix.
 - **Verify:** `python -m pytest tests/test_title_match.py tests/test_hardcover_import_selection.py tests/test_abs_links.py -q -k "that_name_a_book or written_against"`
 - **Status:** pinned for the rule, Import library and the format links.
+
+## G326 — When an answer names the next row of a list
+
+- **Rule:** let the page say which row comes next, from the loop that draws it, and send
+  that with the press. The server looks it up in the new list and falls back to the first
+  row, then to the heading. Do not work it out from the ids ("the first one greater").
+- **Why:** a list built by grouping keeps the place of the first entry of a group and may
+  carry the id of the last one. After scans A, B, C, B an audit shows entries 1, 4, 3.
+- **Evidence:** plan review of `defect-sweep-2026-12p` (codex-R1): "greater than 4" would
+  have sent the focus back to A.
+- **Verify:** `python -m pytest tests/test_audits_actions.py -q -k next_line`
+- **Status:** pinned for the audit report.

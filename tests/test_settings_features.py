@@ -107,15 +107,42 @@ def test_lending_warning_counts_live_open_loans(admin_client, db):
     _loan(db, i3, b)  # on a trashed item: does not count
     _loan(db, i4, a, checked_in="2026-01-02 00:00:00")  # returned: does not count
     db.commit()
-    msg = _confirm(admin_client.get("/settings").text, "lending")
-    assert "2 open loans to 2 borrowers stay recorded" in msg
-    assert "overdue reminders pause" in msg
+    page = admin_client.get("/settings").text
+    said = f"{LENDING_EVERYWHERE} 2 open loans to 2 borrowers stay recorded."
+    assert _confirm(page, "lending") == f"{said} Turn it off anyway?"
+    assert _profile_confirm(page, "minimal") == f"{said} Apply Minimal anyway?"
 
 
 def test_zero_probes_mean_no_confirm(admin_client):
     page = admin_client.get("/settings").text
-    for key in ("stats", "share", "lending"):
+    for key in ("stats", "share"):
         assert _confirm(page, key) is None
+
+
+LENDING_EVERYWHERE = "Turning off Lending pauses overdue reminders in every library."
+
+
+def test_lending_always_warns_and_counts_only_this_library(admin_client, db):
+    from app import household
+    from app.database import get_db
+    alone = f"{LENDING_EVERYWHERE} Turn it off anyway?"
+    page = admin_client.get("/settings").text
+    assert _confirm(page, "lending") == alone
+    assert _profile_confirm(page, "minimal") == f"{LENDING_EVERYWHERE} Apply Minimal anyway?"
+    # A loan in another library changes nothing here: its number is not ours to show.
+    db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+    db.commit()
+    with household.household_scope(2), get_db() as other:
+        item = _insert_item(other, title="Lent elsewhere", household_id=2)
+        borrower = other.execute("INSERT INTO borrowers (name, household_id) VALUES ('Pat', 2)").lastrowid
+        _loan(other, item, borrower)
+    with household.household_scope(2):
+        assert FEATURES["lending"].probes[0]()[0] == 1
+    assert _confirm(admin_client.get("/settings").text, "lending") == alone
+
+    off("lending")
+    page = admin_client.get("/settings").text
+    assert _confirm(page, "lending") is None and _profile_confirm(page, "minimal") is None
 
 
 def test_data_survives_disable_and_enable(admin_client, db):
@@ -228,7 +255,7 @@ def test_applied_profile_is_marked(admin_client):
 
 def test_zero_probes_mean_no_profile_confirm(admin_client):
     page = admin_client.get("/settings").text
-    for name in ("minimal", "standard", "everything"):
+    for name in ("standard", "everything"):  # Minimal turns Lending off, which always warns
         assert _profile_confirm(page, name) is None
 
 

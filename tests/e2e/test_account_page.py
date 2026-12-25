@@ -742,6 +742,35 @@ def test_a_clear_refusal_puts_the_box_back(live_server, authed_page, sharing, st
     assert_page_clean(page)
 
 
+@pytest.mark.parametrize("start", [0, 1], ids=["turning-on", "turning-off"])
+@pytest.mark.parametrize("worded", [True, False], ids=["worded", "bare"])
+def test_a_403_puts_the_box_back_and_is_said_once(live_server, authed_page, sharing, start, worded):
+    """It is sent before the route, so nothing was written. The auth stage's own is
+    worded by the page already; a CSRF one is not."""
+    page = authed_page
+    sharing.set(start)
+    page.add_init_script("""
+        window.__toasts = [];
+        new MutationObserver(records => records.forEach(r => {
+            if (r.target.id === 'toast-container') r.addedNodes.forEach(n => window.__toasts.push(n.textContent));
+        })).observe(document, {childList: true, subtree: true});
+        localStorage.setItem('shelf-shortcuts-seen', '1');""")
+    box = _open_account(live_server, page)
+    headers = {"HX-Trigger": '{"shelfRefused": {"target": "body", "kind": "access"}}'} if worded else {}
+    page.route(SHARE, lambda route: route.fulfill(
+        status=403, content_type="text/plain", headers=headers, body="Refused"))
+    _tab_to(page, box)
+    _press(page)
+    expect(box).to_be_enabled()
+    expect(box).to_be_checked(checked=bool(start))
+    expect(box).to_be_focused()
+    assert page.evaluate("window.__toasts") == [
+        "You no longer have access here. Shelf refused this request. Reload the page to see why."
+        if worded else "Could not save. Try again."]
+    page.unroute(SHARE)
+    assert_page_clean(page)
+
+
 def test_turning_one_library_off_names_it_and_leaves_the_other(live_server, authed_page, sharing):
     page = authed_page
     library = sharing.add_library("Beach House")

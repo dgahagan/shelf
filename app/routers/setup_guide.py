@@ -64,12 +64,6 @@ NOTES: dict[str, tuple[str, ...]] = {
     "release_radar": (N_("Also needs Hardcover on, and Series to add watches."), _ALERTS_GO_TO),
 }
 
-#: The loan probe counts the active library only, but the reminders stop in
-#: all of them, so this shows even when the probe finds nothing.
-LOSSES: dict[str, str] = {
-    "lending": N_("Turning off Lending pauses overdue reminders in every library."),
-}
-
 
 def _ready_keys(rows: list[dict]) -> set[str]:
     """The features in `features.feature_rows()` that need nothing more.
@@ -97,7 +91,6 @@ def _preview_rows(recommended: list[setup_guide.Recommendation], rows: list[dict
             "ready": ready,
             "need_word": NEED_WORDS["" if ready else row["needs"]],
             "notes": NOTES.get(row["key"], ()),
-            "loss": LOSSES.get(row["key"], "") if row["enabled"] else "",
         })
     return out
 

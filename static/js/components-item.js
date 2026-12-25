@@ -25,6 +25,8 @@ document.addEventListener('alpine:init', function () {
         var rootEl = null;
         return {
             checking: false, result: false, error: false, added: {},
+            // Books the server found in the library already: id -> the item's address.
+            held: {},
             seriesName: '',
             // Series synopsis (issue #6): read/edit state for the inline editor.
             description: '', editing: false, draft: '', saving: false,
@@ -331,6 +333,10 @@ document.addEventListener('alpine:init', function () {
                         self.checking = false;
                         if (!d.ok) { self.error = d.message; return; }
                         self.result = d;
+                        // The new list knows better: a book marked here since the
+                        // last check can be in Trash by now.
+                        self.held = {};
+                        self.added = {};
                         // The server just cached this result, so reflect it on
                         // the badge now rather than making the user reload. The
                         // dataset is updated too — the filter chips read the
@@ -353,7 +359,12 @@ document.addEventListener('alpine:init', function () {
                 })
                     .then(r => r.json())
                     .then(d => {
-                        if (d.ok || d.item_id) {
+                        if (!d.ok && d.item_id) {
+                            // Held already, perhaps under another series name.
+                            // Nothing was added, so the row and the counts stay.
+                            self.held[b.hardcover_book_id] = shelfUrl('/item/' + d.item_id);
+                            showToast(d.message, 'info');
+                        } else if (d.ok) {
                             self.added[b.hardcover_book_id] = true;
                             // The page shows every row's status and the summary
                             // counts, so move this row from missing to wishlist
@@ -410,11 +421,16 @@ document.addEventListener('alpine:init', function () {
                 })
                     .then(r => r.json())
                     .then(res => {
+                        // Before the reload too: it can be stopped (G287).
+                        self.busy = false;
                         if (res.ok || res.item_id) {
-                            showToast(res.restored ? t('Restored from Trash') : t('Added to wishlist'));
-                            window.location.reload();
+                            // A held book has an item_id and no `ok`. The toast is
+                            // shown by the next load (G267).
+                            var detail = res.ok
+                                ? { message: res.restored ? t('Restored from Trash') : t('Added to wishlist'), type: 'success' }
+                                : { message: res.message, type: 'info' };
+                            document.body.dispatchEvent(new CustomEvent('shelfReloadWithToast', { detail: detail }));
                         } else {
-                            self.busy = false;
                             showToast(res.message || t('Failed'), 'error');
                         }
                     })
@@ -461,16 +477,16 @@ document.addEventListener('alpine:init', function () {
     // item_detail.html — "Fetch synopsis" button
     Alpine.data('synopsisFetcher', function () {
         return {
-            fetching: false, failed: false,
+            fetching: false, failed: false, closest: '',
             itemId: '',
             init() {
                 this.itemId = this.$el.dataset.itemId || '';
             },
             fetchSynopsis() {
-                this.fetching = true; this.failed = false;
+                this.fetching = true; this.failed = false; this.closest = '';
                 fetch(shelfUrl('/api/items/' + this.itemId + '/fetch-synopsis'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() } })
                     .then(r => r.json())
-                    .then(d => { if (d.ok) { location.reload(); } else { this.failed = true; this.fetching = false; } })
+                    .then(d => { this.fetching = false; if (d.ok) { location.reload(); } else { this.failed = true; this.closest = d.closest || ''; } })
                     .catch(() => { this.failed = true; this.fetching = false; });
             }
         };

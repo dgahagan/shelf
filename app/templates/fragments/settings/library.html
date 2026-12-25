@@ -71,17 +71,16 @@
                        configuring the integration or re-enabling the feature later. The Configure
                        / Features button is a sibling of the label, never inside it — a button
                        nested in a label is interactive content that can toggle the checkbox. #}
-                    {% if tab.key == 'trip' and tab.feature_off %}
-                    {# Off means Trip list shows in Features only (#317). The save reads every
-                       absent key as hidden by hand, so a tab that was not hidden still posts. #}
-                    {% if not tab.hidden %}<input type="hidden" name="{{ tab.key }}" value="on">{% endif %}
-                    {% else %}
+                    {# Off means Trip list shows in Features only (#317). `shown` names each
+                       row, so the save leaves a tab without one as it is. #}
+                    {% if not (tab.key == 'trip' and tab.feature_off) %}
                     <div data-nav-setting-row="{{ tab.key }}" class="flex items-center gap-2 text-sm">
                         <label class="flex items-center gap-2">
                             <input type="checkbox" name="{{ tab.key }}" class="rounded-sm border-shelf-border"
                                    {% if not tab.hidden %}checked{% endif %}>
                             {{ _(tab.label) }}
                         </label>
+                        <input type="hidden" name="shown" value="{{ tab.key }}">
                         {% if tab.feature_off %}
                         <span class="text-xs text-shelf-muted">
                             {{ _('Turned off in Features —') }}

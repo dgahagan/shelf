@@ -19,7 +19,7 @@ the page and its ticks stay. The switches are read before the connection is
 opened, and the answer is rendered after it is closed (G112, G3).
 """
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from app import i18n, row_ids
@@ -54,11 +54,13 @@ def _to_the_list() -> Response:
 
 
 @router.get("/trip")
-async def trip_page(request: Request, plan: str = "", q: str = ""):
+async def trip_page(request: Request, plan: str = "", q: str = "", show_all: str = Query("", alias="all")):
     """The packing list, or with `plan` the suggestions to choose from. The search
     is the form of the boxes, so it sends the ticked books (`item_ids`), and the
-    page shows them first, still ticked. Nothing about them is stored."""
-    q = q.strip()[:_QUERY_MAX]
+    page shows them first, still ticked. Nothing about them is stored. A ticked book
+    that cannot be added any more is named. `all` (Show all suggestions) sends the
+    same form and drops the search words."""
+    q = "" if show_all else q.strip()[:_QUERY_MAX]
     lending, series = feature_enabled("lending"), feature_enabled("series")
     ticked = [i for i in map(_id, request.query_params.getlist("item_ids")) if i]
     context: dict = {"q": q, "sections": None}
@@ -66,10 +68,12 @@ async def trip_page(request: Request, plan: str = "", q: str = ""):
         db.execute("BEGIN")  # one snapshot for the whole page (G228)
         if plan:
             context["chosen"] = trip.chosen(db, ticked, lending=lending) if ticked else []
-            context["sections"] = trip.suggestions(
-                db, q, lending=lending, series=series, skip=[r["id"] for r in context["chosen"]])
+            kept = [r["id"] for r in context["chosen"]]
+            context["dropped"], context["gone"] = trip.dropped(db, [i for i in ticked if i not in kept])
+            context["sections"] = trip.suggestions(db, q, lending=lending, series=series, skip=kept)
         else:
-            context.update(rows=trip.listing(db, lending=lending), counts=trip.counts(db))
+            rows = trip.listing(db, lending=lending)
+            context.update(rows=rows, counts=trip.counts(db), in_trash=0 if rows else trip.in_trash(db))
     return _render(request, "trip.html", **context)
 
 

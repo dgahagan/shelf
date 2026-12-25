@@ -284,9 +284,10 @@ function liftToasts(container) {
 //                 is given. False when the toast has gone.
 function showToast(message, type) {
     var container = document.getElementById('toast-container');
-    var colors = {success: 'bg-shelf-success', error: 'bg-shelf-error', warning: 'bg-shelf-warning', info: 'bg-shelf-accent'};
+    // The page's own ground as the text colour: these fills are light in the dark theme.
+    var colors = {success: 'bg-shelf-success', error: 'bg-shelf-error', warning: 'bg-shelf-warning', info: 'bg-shelf-accent2'};
     var el = document.createElement('div');
-    el.className = (colors[type] || 'bg-shelf-accent') + ' text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium transition-opacity duration-300';
+    el.className = (colors[type] || 'bg-shelf-accent2') + ' text-shelf-bg px-4 py-2 rounded-lg shadow-lg text-sm font-medium transition-opacity duration-300';
     // Structural, not belt-and-braces: makes a pill with nothing in it impossible from any caller.
     message = (message || '').toString().trim() || t('Done');
     el.textContent = message;
@@ -537,6 +538,51 @@ document.body.addEventListener('showToast', function(e) {
             return response;
         });
     };
+})();
+
+// A press that Shelf refused or could not finish changes nothing on the page: htmx
+// swaps no 4xx or 5xx (G145). So the press gets one toast here, unless somebody has
+// answered already:
+// - An answer with HX-Trigger, HX-Redirect or HX-Refresh words itself or leads
+//   away. A route whose sentence matters still sends its own header.
+// - The barcode forms (clear-scan-input, below) say "Scan failed" themselves.
+// Only what a person pressed counts, so the event that started the request decides:
+// a click, a submit, or a changed control that saves something. A poll, a part that
+// loads with the page, a search while typing and the bell stay quiet.
+// The words are the server's own if it sent a short sentence with a 4xx. The rest is
+// for programs (every 403, a list, a page, the framework's bare "Not Found") and
+// gets the general sentence. showToast sets it as text, never as HTML.
+// It listens on the request's XHR, for the reason given at lostReply below.
+(function() {
+    var LONGEST = 200;
+    function sentence(xhr) {
+        if (xhr.status >= 500 || xhr.status === 403) return '';
+        var text = xhr.responseText;
+        if ((xhr.getResponseHeader('Content-Type') || '').indexOf('json') !== -1) {
+            // JSON.parse may give null, a list or a number (G296).
+            try { text = JSON.parse(text); } catch (err) { return ''; }
+            text = (text && (text.message || text.detail)) || '';
+        }
+        if (typeof text !== 'string') return '';
+        text = text.trim();
+        return text.length > LONGEST || text.indexOf('<') !== -1 || text === 'Not Found' ? '' : text;
+    }
+    function pressed(cfg) {
+        var by = cfg.triggeringEvent && cfg.triggeringEvent.type;
+        return by === 'click' || by === 'submit' ||
+            (by === 'change' && String(cfg.verb).toLowerCase() !== 'get');
+    }
+    document.body.addEventListener('htmx:beforeSend', function(evt) {
+        var d = evt.detail;
+        if (!d || !d.xhr || !d.requestConfig || !pressed(d.requestConfig)) return;
+        var elt = d.elt, xhr = d.xhr;
+        if (elt && elt.getAttribute && elt.getAttribute('data-after-request') === 'clear-scan-input') return;
+        xhr.addEventListener('load', function() {
+            if (xhr.status < 400) return;
+            if (['HX-Trigger', 'HX-Redirect', 'HX-Refresh'].some(function(h) { return xhr.getResponseHeader(h); })) return;
+            showToast(sentence(xhr) || t('That did not work. Reload the page to see what is saved, then try again.'), 'error');
+        }, {once: true});
+    });
 })();
 
 // A request that got no reply at all (the XHR's `error`: the network dropped
@@ -1043,3 +1089,9 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
     const box = document.querySelector('[data-page-address]');
     if (box) history.replaceState(history.state, '', box.dataset.pageAddress);
 })();
+
+// Enter on a tick box submits its form, as in any form. Where that opens another page
+// before the choice is made, the form says so. Space ticks, as everywhere.
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-enter-not-on-boxes] input[type="checkbox"]')) e.preventDefault();
+});

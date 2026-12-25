@@ -625,7 +625,9 @@ class TestFetchSynopsisControl:
         item_id = _insert_item(db, title="No Synopsis Yet", isbn=None, media_type="book")
         db.commit()
 
-        assert self.TESTID in editor_client.get(f"/item/{item_id}").text
+        page = editor_client.get(f"/item/{item_id}").text
+        assert self.TESTID in page
+        assert 'data-testid="synopsis-closest"' in page
 
     @pytest.mark.parametrize("media_type", ["comic", "manga"])
     def test_a_comic_or_manga_does_not_offer_it(self, editor_client, db, media_type):

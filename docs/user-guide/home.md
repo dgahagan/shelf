@@ -42,7 +42,7 @@ The bell at the top of every page gathers what may need your attention in the li
 
 - Opening the bell marks everything in it as seen, for you and in this library only. Other people keep their own dot, and so do your other libraries. The version notice is the exception: once seen, it is seen in all your libraries.
 - What is new carries the word **New** the first time you open the bell. A notice stays in the list, without the word, until its cause is gone: the request is answered, the loan is back, the price has risen again or the book has left the wishlist, or the 14 days are over.
-- Up to five price drops are named; the rest are counted in one line that leads to the wishlist.
+- Up to five price drops are named. The line below them, such as "and 2 more price drops", opens the rest in the same list. Each one leads to its book.
 - The dot changes when a page loads. A page you leave open does not update by itself.
 - A feature that is switched off in Settings has no notice. A page that is only hidden from the navigation bar still has one.
 - Trash and missing covers never light the dot. Trash has its own banner, and covers are a long job.

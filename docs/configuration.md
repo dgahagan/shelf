@@ -269,8 +269,8 @@ shows which one the install matches. After you turn one feature on or off by
 hand, it may match none and reads **Custom**. A profile is not stored: it is
 only a way to set the switches below it. Each profile lists what applying it
 would turn on and turn off from where the install is now. Applying one asks
-first when it would turn off Sharing or Lending while they have something to
-lose, as the individual switches do. It does not ask before turning off an
+first when it would turn off Lending, or Sharing while there are share links,
+as the individual switches do. It does not ask before turning off an
 integration you have set up, such as Hardcover or Audiobookshelf sync — check
 its **Turns off** line first.
 
@@ -344,8 +344,9 @@ reading the report waits until the feature is on. See [Audits](user-guide/audits
 
 Two features ask before a switch or a profile turns them off, because the
 change reaches other people: **Sharing** says how many share links will stop working, and
-**Lending** says how many loans are open and that overdue reminders will
-pause.
+**Lending** says that overdue reminders pause in every library. Sharing asks only
+when there is a link to lose. Lending always asks, because another library can have
+loans; the number of open loans it names is this library's.
 
 ## Account settings
 

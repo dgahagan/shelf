@@ -189,8 +189,17 @@ def test_nothing_scrolls_sideways_and_the_buttons_can_be_hit(shelf, locale, off)
         page.goto(shelf.url + "/trip?plan=1")
         expect(page.get_by_test_id(f"trip-pick-{waiting}")).to_be_visible()
         assert page.evaluate(OVERFLOW) <= 0, width
-        page.goto(f"{shelf.url}/trip?plan=1&q=nosuch&item_ids={waiting}")
+        page.goto(f"{shelf.url}/trip?plan=1&q=nosuch&item_ids={waiting}&item_ids={gone}&item_ids=99999")
         expect(page.get_by_test_id(f"trip-pick-{waiting}")).to_be_checked()
+        expect(page.get_by_test_id("trip-dropped")).to_contain_text(WORD)
+        expect(page.get_by_test_id("trip-gone")).to_be_visible()
+        expect(page.get_by_test_id("trip-show-all")).to_be_visible()
+        assert page.evaluate(OVERFLOW) <= 0, width
+    shelf.run("UPDATE items SET deleted_at = datetime('now')")
+    for width in (320, 390, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        page.goto(shelf.url + "/trip")
+        expect(page.get_by_test_id("trip-in-trash")).to_be_visible()
         assert page.evaluate(OVERFLOW) <= 0, width
     assert_page_quiet(page)
 
@@ -375,6 +384,41 @@ def test_a_search_keeps_the_ticks_and_add_takes_them_all(shelf):
     page.get_by_test_id("trip-add").click()
     page.wait_for_url(shelf.url + "/trip")
     assert shelf.packed() == {first: 0, second: 0, third: 0}
+    assert_page_quiet(page)
+
+
+def test_enter_on_a_box_does_not_leave_the_page(shelf):
+    """Enter on a box submits its form, which here is the search. Space ticks, and
+    Enter in the search field still searches."""
+    book, = shelf.books("Alpha", listed=False)
+    page = shelf.page("/trip?plan=1")
+    pick = page.get_by_test_id(f"trip-pick-{book}")
+    page.evaluate("window.samePage = true")
+    _tab_to(page, pick)
+    page.keyboard.press("Space")
+    expect(pick).to_be_checked()
+    # What the key did, read at once: a navigation would only start after it.
+    page.evaluate("document.addEventListener('keydown', e => { window.stopped = e.defaultPrevented; })")
+    page.keyboard.press("Enter")
+    assert page.evaluate("[window.stopped, window.samePage]") == [True, True]
+    expect(pick).to_be_checked()
+    expect(pick).to_be_focused()
+    with page.expect_navigation():
+        page.get_by_test_id("trip-search").press("Enter")
+    expect(pick).to_be_checked()
+    assert_page_clean(page)
+
+
+def test_show_all_suggestions_goes_back_with_the_ticks(shelf):
+    first, second = shelf.books("Alpha", "Beta", listed=False)
+    page = shelf.page("/trip?plan=1&q=alpha", **PHONE)
+    page.get_by_test_id(f"trip-pick-{first}").check()
+    with page.expect_navigation():
+        page.get_by_test_id("trip-show-all").click()
+    expect(page.get_by_test_id("trip-search")).to_have_value("")
+    expect(page.get_by_test_id(f"trip-pick-{first}")).to_be_checked()
+    expect(page.get_by_test_id(f"trip-pick-{second}")).not_to_be_checked()
+    expect(page.get_by_test_id("trip-show-all")).to_have_count(0)
     assert_page_quiet(page)
 
 

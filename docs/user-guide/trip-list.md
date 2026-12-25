@@ -37,10 +37,14 @@ Add the volume number to find one volume of a long series, for example **Saga 51
 Tick the ones to take and press **Add to packing list**. **A search keeps your
 ticks:** the books you ticked before stand first, under **Ticked before you
 searched**, and **Add to packing list** adds them too. So you can search several
-times and add once, up to 150 books. To see all suggestions again, empty the search
-field and press **Search**. The browser's **Back**
-button does not keep ticks made since the page before. A ticked book that cannot go in the bag any more, for
-example because somebody lent it out, is left out.
+times and add once, up to 150 books. **Show all suggestions**, below the search field,
+brings all suggestions back and keeps your ticks too. The browser's **Back**
+button does not keep ticks made since the page before.
+
+A ticked book that cannot go in the bag any more, for example because somebody lent it
+out or put it on the list first, is left out. **Search** and **Show all suggestions**
+name such books, and count ticked books that are no longer in the library. **Add to
+packing list** adds the others without saying so.
 
 ## Pack
 
@@ -63,7 +67,9 @@ harm.
 to** with the name, **Missing** when every copy is marked missing, or **No longer
 here** when it was given away, is not owned any more, or its type was changed to
 eBook or audiobook. A book in Trash is hidden,
-and is back on the list, with its box, when you restore it.
+and is back on the list, with its box, when you restore it. When every book on the
+list is in Trash, the page says how many there are. **Clear list** takes them off for
+good.
 
 The suggestions use only your own reading status, or the child's while you
 [read as](users-and-roles.md#reading-as) a child. The list does not show who added a book or

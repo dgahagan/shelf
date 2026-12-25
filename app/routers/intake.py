@@ -30,7 +30,8 @@ from app.services import national
 from app.services import item_add, item_write
 from app.services import tags as tags_svc
 from app.services.title_match import (
-    has_subtitle, key_numbers, title_key, titles_agree, titles_match_exactly)
+    has_subtitle, key_numbers, record_names_another_volume, title_key, titles_agree,
+    titles_match_exactly)
 from app.services.item_write import ItemValueError, insert_item
 from app.services.write_targets import UnknownLocationError, validated_location_id
 
@@ -379,7 +380,15 @@ async def _confirm_one(
             metadata, hc_ids = None, {}
 
         if metadata:
-            if titles_agree(title, metadata.get("title")):
+            # A volume in the catalogue's separate subtitle counts, its words do
+            # not: "Outliers" with "Why Some People Succeed" is still the book in
+            # the photo, and the printed digits are good evidence for it. The
+            # Hardcover record that filled the gaps (`hc_ids`) is checked too, and
+            # only for the volume: its title may be a translation.
+            another_volume = next(
+                (record for record in (metadata, hc_ids) if record.get("title")
+                 and record_names_another_volume(title, record["title"], record.get("subtitle"))), None)
+            if titles_agree(title, metadata.get("title")) and another_volume is None:
                 try:
                     with get_db() as db:
                         # G18, as at step 4-pre below: ask again under the lock
@@ -421,15 +430,16 @@ async def _confirm_one(
                     "lookup": "matched", "restored": restored}, item_id
 
             # 6b. The cascade resolved the identifier and it names a different
-            # book, so the identifier is known untrusted. Clear it rather than
+            # book or volume, so the identifier is known untrusted. Clear it rather than
             # merely declining to use it: resolve_missing_cover tries a stored
             # isbn first and reads its presence as trust, so a persisted one
             # would fetch the other book's cover in the background. Step 3 drops
             # any search answer that carries it, and that function never gives a
             # `photo_intake` item an ISBN, so it cannot come back later either.
+            named = another_volume or metadata
             logger.warning(
-                "Intake: printed ISBN %s names %r, row says %r — discarding",
-                printed_isbn13, metadata.get("title"), title)
+                "Intake: printed ISBN %s names %r (%r), row says %r — discarding",
+                printed_isbn13, named.get("title"), named.get("subtitle"), title)
             refused_isbn13, printed_isbn13 = printed_isbn13, None
         # 6a. Cascade miss or transport failure: nothing has contradicted the
         # printed digits, so they stay and seed the fallback INSERT below.
@@ -445,9 +455,10 @@ async def _confirm_one(
     meta = {}
     # Three states, distinct from `matched`: "matched" (a provider answered and
     # we filed it), "declined" (a provider answered and the title guard refused
-    # it), "not_attempted" (everything else, a book search that only found
-    # other authors included). The template holds the copy (G58).
-    lookup = "not_attempted"
+    # it, the lookup of the printed ISBN included), "not_attempted" (everything
+    # else, a book search that only found other authors included). The template
+    # holds the copy (G58).
+    lookup = "declined" if refused_isbn13 else "not_attempted"
     # Set only on an accepted UPC_METADATA_PROVIDERS hit, below. Books keep
     # going through the cover queue (G29) — this is the disc/game path only.
     cover_url = None

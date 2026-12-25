@@ -122,6 +122,17 @@ nothing.
    `access` renews the one notice. htmx reads `HX-Trigger` itself; for a plain
    `fetch`, `app.js` wraps `window.fetch` and raises the event from a `403`
    that carries it, then hands the caller the same unread response.
+   **Any other refusal of an htmx press is worded by `app.js`.** htmx swaps no
+   4xx or 5xx, so without this the press would seem to do nothing. The listener
+   speaks only for what a person started: a click, a submit, or a changed control
+   that saves. Polls, parts that load with the page and searches while typing stay
+   quiet. It leaves alone an answer with `HX-Trigger`, `HX-Redirect` or
+   `HX-Refresh`, and the barcode forms, which say "Scan failed" themselves. The
+   words are the server's own when it sent a short sentence with a 4xx other than
+   `403`; everything else gets one general sentence. It sits on the request's own
+   XHR, as the lost reply does, because htmx reports an error on the pressed
+   control only, and another swap may have removed that. A route whose sentence
+   matters still sends its own `HX-Trigger`.
    **A sign-in over its limit is not refused by the limiter.** It sets
    `request.state.rate_limited` to the wait and calls the route.
    `/login`, `/setup` and `/join/…` check the flag before any bcrypt work,
@@ -3533,14 +3544,55 @@ and has the same `isbn`, `title`, `subtitle`, `authors` and `media_type`. An ite
 that got a synopsis meanwhile counts as found and keeps it. The bulk fill reads each
 item just before its lookup, so one filled earlier in the run is not searched for.
 
-The text found by ISBN comes first and is not checked. An answer of a title search
-is refused when it is another book of the same series
-(`title_match.another_of_the_series`), whatever its author, and the search goes on.
-Both sides must have a subtitle for that. The item's stored subtitle counts, and so
-does the separate one of an Open Library work, but not that of its edition, nor the
-one Google Books sends apart from the title. For an item with no author, an answer
-called exactly *title: stored subtitle* is accepted. A stored subtitle that stands
-at the end of the title already is not joined to it again (`title_match.names`).
+**What a search answer must prove** depends on what is taken from it. The author
+must match first (`authors.matches`), wherever the item has one.
+
+| Taken from the answer | Belongs to | What it must prove | Where |
+|---|---|---|---|
+| ISBN | an edition | the record the ISBN came from has the item's title, equal | `openlibrary.answer_for` |
+| Publisher, year, pages, language, author, cover | the work | one name of the work or the edition is the item's title, equal | `openlibrary.answer_for` |
+| All details, found by a printed ISBN | the edition in the photo | the title agrees, and no other volume is named in title or subtitle, by Hardcover's added record either | `title_match.titles_agree`, `record_names_another_volume` |
+| Synopsis | the work | an ISBN in common, or a name of the book | `synopsis.usable_answers` |
+
+A synopsis is the same for every edition, and a person can read and replace it, so
+it accepts more than an ISBN does. The text found by the item's own ISBN comes first
+and is not checked. After that `usable_answers` judges each answer of one provider,
+in this order. On both sides the title includes the subtitle from the separate field,
+unless it already ends with it or the two are the same (`title_match.names`). A
+bracket at the end that holds only an edition or a format is left out, and one with
+the item's own series and its number counts as that volume (`title_match.plain_title`).
+A bracket with a volume alone or with other words stays part of the title.
+
+1. One of its ISBNs is the item's: yes.
+2. It is another book of the same series (`title_match.another_of_the_series`), or
+   it has the same words and another number (`another_number`): no. This comes before
+   the other names, because an edition of volume 2 may bear the name of volume 1.
+3. A Hardcover alternative title, or the fullest name of Open Library's edition,
+   equals the item's title: yes. But no, when the work's own title names another
+   volume ("One Piece, Vol. 2: Buggy the Clown").
+4. The title was made from a file name, and without the author's words, and with the
+   stored subtitle, it is the answer's title: yes. Without that subtitle: cannot tell.
+5. `title_match.names_one_book` compares the two titles: yes, no or cannot tell. The
+   same words in another order are "cannot tell". Where it says no, the bare title of
+   an edition, or for an item without an author most of the words, still make it
+   "cannot tell".
+
+**A yes comes before "cannot tell".** When any answer is a yes, only those are used.
+If none of them has a text, the next provider is asked, because an unsure answer
+beside a record of the right book is probably another book. Without a yes the unsure
+ones are used, but not where the answers, refused ones included, hold a second book
+of that main title that could be meant (`no_other_fits`). No request is made for the
+text of an answer that is not used.
+
+A stored subtitle may only give the place in a series ("Book 1 of The Wheel of
+Time"). `title_match.place_keys` knows such a phrase by the item's `series_name`, or
+by its form, and reads it as the volume and nothing else. So the answer with "A
+Novel" is still the book, and the one with "Book 2 of …" is not.
+
+When no text was found, the button's reply carries `closest`, a sentence that names
+the first refused answer of Hardcover or Google Books that is by the item's author
+and had a text. Open Library is left out, because learning whether its answer has a
+text costs a request. The bulk fill names none.
 
 Misses are retried by a background **cover queue**
 (`services/cover_queue.py`). For an **audiobook with an ASIN**,
@@ -3952,7 +4004,8 @@ by the novel under a double title, which is refused, and then by lectures about
 it, which differ only in the subtitle. Only an author could tell those apart.
 
 **A refused printed ISBN stays refused.** When the ISBN lookup names another
-book, confirm drops every search answer that carries that ISBN. Later,
+book or volume, the row counts as declined whatever the title search finds next,
+unless that finds the book. Confirm drops every search answer that carries that ISBN. Later,
 `resolve_missing_cover` never writes an ISBN to an item whose `source` is
 `photo_intake`, and never downloads a cover by one that it found. The item
 records no refusal, but the source is enough: confirm has already run the same
@@ -4423,7 +4476,8 @@ alongside `hx-disabled-elt` rather than deferring to it. A control carrying
 `data-busy-keep-enabled` is marked busy but never disabled. Repeatable
 controls such as the rating control's star buttons use it, because a disabled
 button drops focus and htmx then has nothing to restore it to after the
-`outerHTML` swap. The submit buttons of the Scan and Shelf Fill barcode forms use
+`outerHTML` swap. **Mark missing** and **Mark all missing** in an audit's report use
+it too: a second press is harmless, because a mark keeps its first date. The submit buttons of the Scan and Shelf Fill barcode forms use
 it for another reason: a disabled one would swallow the Enter of the next scan
 (the scan queue, below). So a new htmx
 button needs no attribute to be guarded, and an Alpine control can opt into
@@ -5328,8 +5382,12 @@ last question ignores an item under another ISBN, a title with other numbers and
 a title that lacks the photo's `": subtitle"`,
 because `titles_agree` also accepts a bare series title for one of its books. It
 refuses two different subtitles inside the titles, and a volume number behind the
-colon that the other title contradicts. It reads the catalogue's title only: a volume
-that the catalogue keeps in its separate subtitle field is not seen.
+colon that the other title contradicts. It reads the catalogue's title only, so
+`title_match.record_names_another_volume` also reads the volume in the catalogue's
+separate subtitle field. The words there are not compared: *Outliers* with another
+subtitle is still the book in the photo. When Hardcover filled in what the first
+catalogue lacked, `_lookup_metadata` returns its title and subtitle in `hc_ids`, and
+its volume is checked the same way. Its words are not: they may be a translation.
 `_save_item(db=…)` then inserts in the same transaction. An `IntegrityError` is
 classified only after that transaction has rolled back; inside it, the row's own
 partial write would look like a rival's. Each pre-check runs in its own short

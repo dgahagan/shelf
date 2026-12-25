@@ -183,7 +183,8 @@ DOC = {
     "editions": {"docs": [{"isbn": ["9780441172719"]}]},
 }
 DOC_FIELDS = {
-    "titles": ["Dune"], "isbn_titles": ["Dune"],
+    "titles": ["Dune"], "isbn_titles": ["Dune"], "other_titles": [],
+    "isbns": ["9780441172719", "9780306406157"],
     "title": "Dune", "work_key": "/works/OL1W", "languages": ["eng"], "authors": "Frank Herbert",
     "publish_year": 1965, "publisher": "Ace", "page_count": 604, "isbn": "9780441172719",
     "cover_url": "https://covers.openlibrary.org/b/id/11-M.jpg",
@@ -209,13 +210,18 @@ DOC_FIELDS = {
 ])
 async def test_open_library_search_drops_only_the_odd_field(field, stored, odd, kept):
     """And the result beside it stays, whatever the odd one holds."""
+    want = {**DOC_FIELDS, stored: kept}
+    if stored == "isbn" and kept == "9780306406157":
+        want["isbns"] = ["9780306406157"]  # the edition's are gone from both
+    elif stored == "isbn":
+        want["isbns"] = ["0441172717", "9780441172719", "9780306406157"]
     neighbour = {"title": "Dune Messiah", "isbn": ["9780441172696"]}
     for value in odd:
         async with _client({"docs": [None, 5, {**DOC, field: value}, neighbour]}) as c:
             result = await openlibrary.search_books("dune", c)
         assert result.outcome == "found", value
         first, second = result.payload
-        assert first == {**DOC_FIELDS, stored: kept}, value
+        assert first == want, value
         assert (second["title"], second["isbn"]) == ("Dune Messiah", "9780441172696")
 
 
@@ -223,7 +229,33 @@ async def test_open_library_search_drops_only_the_odd_field(field, stored, odd, 
 async def test_open_library_search_without_any_usable_isbn(isbn):
     async with _client({"docs": [{**DOC, "editions": None, "isbn": isbn}]}) as c:
         result = await openlibrary.search_books("dune", c)
-    assert result.payload == [{**DOC_FIELDS, "isbn": None}]
+    assert result.payload == [{**DOC_FIELDS, "isbn": None, "isbns": []}]
+
+
+@pytest.mark.parametrize("edition, other_titles", [
+    ({"title": "Der Wüstenplanet"}, ["Der Wüstenplanet"]),
+    ({"title": "Dune", "subtitle": "House Atreides"}, ["Dune: House Atreides"]),
+    ({"title": "Dune", "subtitle": 5}, ["Dune"]),
+    ({"subtitle": "House Atreides"}, []),
+    ({"title": ["Dune"]}, []),
+    ({}, []), (None, []), (5, []),
+])
+async def test_open_library_search_gives_an_editions_fullest_name(edition, other_titles):
+    async with _client({"docs": [{**DOC, "editions": {"docs": [edition]}}]}) as c:
+        (found,) = (await openlibrary.search_books("dune", c)).payload
+    assert found["other_titles"] == other_titles
+
+
+@pytest.mark.parametrize("edition, work, isbns", [
+    (["1", "2"], ["2", "3"], ["1", "2", "3"]),
+    ([None, "1", 5], [{}, "3"], ["1", "3"]),
+    (None, ["3"], ["3"]), ("1", ["3"], ["3"]), (["1"], None, ["1"]), (["1"], "3", ["1"]),
+    (5, {}, []),
+])
+async def test_open_library_search_gives_every_isbn_once(edition, work, isbns):
+    async with _client({"docs": [{**DOC, "isbn": work, "editions": {"docs": [{"isbn": edition}]}}]}) as c:
+        (found,) = (await openlibrary.search_books("dune", c)).payload
+    assert found["isbns"] == isbns
 
 
 VOLUME = {
@@ -298,9 +330,31 @@ async def test_one_odd_google_books_result_does_not_remove_the_others():
              {"volumeInfo": VOLUME}]
     async with _client({"items": items}) as c:
         assert await googlebooks.search_by_title_author("x", None, c) == [
-            {"title": "Odd", "authors": None, "description": None},
-            {"title": "Dune", "authors": "Frank Herbert", "description": "Sand."},
+            {"title": "Odd", "authors": None, "description": None, "isbns": []},
+            {"title": "Dune", "authors": "Frank Herbert", "description": "Sand.",
+             "work_title_with_subtitle": "Dune: A Novel", "isbns": ["0306406152", "9780306406157"]},
         ]
+
+
+@pytest.mark.parametrize("subtitle", [None, 5, " ", [], ["A Novel"], {}])
+async def test_a_google_books_search_result_with_an_odd_subtitle_has_none(subtitle):
+    async with _client(_volume(subtitle=subtitle)) as c:
+        (found,) = await googlebooks.search_by_title_author("x", None, c)
+    assert "work_title_with_subtitle" not in found
+    assert (found["title"], found["description"]) == ("Dune", "Sand.")
+
+
+@pytest.mark.parametrize("identifiers, isbns", [
+    (None, []), (5, []), ("x", []), ({}, []), ([], []), ([None, 5, {}], []),
+    # Only what Google calls an ISBN, though each number here is a valid one.
+    ([{"identifier": "0306406152"}, {"type": "OTHER", "identifier": "9780306406157"},
+      {"type": [], "identifier": "0306406152"}, {"type": "ISBN_13", "identifier": 5},
+      {"type": "ISBN_10"}, {"type": "ISBN_10", "identifier": "0-8044-2957-X"}], ["0-8044-2957-X"]),
+])
+async def test_a_google_books_search_result_gives_only_isbns(identifiers, isbns):
+    async with _client(_volume(industryIdentifiers=identifiers)) as c:
+        (found,) = await googlebooks.search_by_title_author("x", None, c)
+    assert found["isbns"] == isbns
 
 
 # Taken over from the 2026-12-21 code review.

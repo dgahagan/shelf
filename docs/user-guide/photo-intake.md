@@ -78,8 +78,11 @@ again.
 4. **Confirm.** A row with a valid ISBN goes through the full ISBN lookup —
    the same cascade as scanning a barcode, so publisher, language, series
    and description come with it. If that ISBN turns out to name another book,
-   it was misread: Shelf does not use it, and never adds an ISBN to that book
-   later, so type the right one on the item page. A row without an ISBN goes to
+   or another volume in the title or the subtitle, it was misread: Shelf does not
+   use it and searches by title instead. It never adds an ISBN to that book later,
+   so type the right one on the item page. This check needs the lookup. An ISBN
+   that is already in your library or on your wishlist is matched before it (see
+   *A book on your wishlist becomes owned*, below). A row without an ISBN goes to
    the title + author search (see *Which answer counts*, below). A row typed
    **DVD** or **Video Game** goes to TMDb or IGDB instead, and is matched on
    title alone — exactly, never approximately (see [Limitations](#limitations)).

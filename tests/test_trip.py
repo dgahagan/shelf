@@ -5,6 +5,7 @@ import io
 import json
 import re
 import zipfile
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from app import household
 from app.database import get_db
 from app.features import feature_enabled, set_feature_enabled
 from app.services import api_tokens, item_copies, item_write, lists, trip
-from tests.conftest import _create_user, _insert_borrower, _insert_item, _insert_location, signed_in
+from tests.conftest import _create_reader, _create_user, _insert_borrower, _insert_item, _insert_location, signed_in
 from tests.test_base_path_render import _escapes
 from tests.test_features_gate import assert_disabled_page, assert_toast, off
 
@@ -540,8 +541,57 @@ def test_a_tick_that_cannot_be_added_any_more_is_not_kept(client, db, two_librar
     db.commit()
     page = _search(client, "nosuch", sold, two_libraries[1], two_libraries[2],
                    fits, fits, "x", "-1", "9" * 5000, "9" * 19)
-    assert _picks(page) == [(fits, True)] and "Book of" not in page
+    assert _picks(page) == [(fits, True)]
+    # Those of this library are named, in the order of the ticks. The other
+    # library's book is not: it counts as gone, with the number that is no item.
+    assert _dropped(page) == ("Sold, Book of 1", "2 ticked books are no longer in the library.")
+    assert "Book of 2" not in page
     assert _picks(_search(client, "nosuch", sold)) == []
+
+
+def _dropped(html):
+    """The two sentences about ticks that went: the names, and the count's text."""
+    names = re.search(r'data-testid="trip-dropped">([^<]*)<', html)
+    gone = re.search(r'data-testid="trip-gone">([^<]*)<', html)
+    start = "No longer ticked, because they are on the list already or cannot be packed now: "
+    assert names is None or names[1].startswith(start)
+    return names and unescape(names[1][len(start):]), gone and gone[1]
+
+
+def test_ticked_books_that_fell_out_are_named_or_counted(editor_client, db):
+    lent, listed, binned, kept = (_item(db, t) for t in ("<b>Lent</b>", "Listed", "Binned", "Kept"))
+    saga = _item(db, "Saga", series_name="Saga", series_position=2, owned=0)
+    db.commit()
+    _lend(db, lent)
+    db.commit()
+    _add(listed)
+    _trash(binned)
+    page = _search(editor_client, "nosuch", listed, lent, binned, kept, saga, lent)
+    assert _dropped(page) == ("Listed, <b>Lent</b>, Saga #2", "1 ticked book is no longer in the library.")
+    assert "<b>Lent" not in page and _picks(page) == [(kept, True)]
+    # Also when no ticked book is left, and never when nothing fell out.
+    assert _dropped(_search(editor_client, "nosuch", listed)) == ("Listed", None)
+    assert _dropped(_search(editor_client, "nosuch", binned)) == (None, "1 ticked book is no longer in the library.")
+    assert _dropped(_search(editor_client, "nosuch", kept)) == (None, None)
+
+
+def test_more_dropped_ticks_than_one_add_takes(editor_client, db):
+    page = _search(editor_client, "nosuch", *range(500_000, 500_000 + trip.ADD_MAX + 5))
+    assert _dropped(page) == (None, f"{trip.ADD_MAX} ticked books are no longer in the library.")
+
+
+def test_show_all_suggestions_drops_the_words_and_keeps_the_ticks(editor_client, db):
+    a, b, c = _item(db, "Alpha"), _item(db, "Beta"), _item(db, "Gamma")
+    db.commit()
+    page = _search(editor_client, "gamma", a)
+    form = re.search(r'<form method="get".*?</form>', page, re.S)[0]
+    # Search stays the first submit button, so Enter in the field still searches (G116).
+    submits = re.findall(r'<button type="submit"[^>]*>([^<]*)<', form)
+    assert submits == ["Search", "Show all suggestions"] and 'name="all" value="1"' in form
+    page = editor_client.get("/trip", params={"plan": "1", "q": "gamma", "item_ids": [a], "all": "1"}).text
+    assert _picks(page) == [(a, True), (c, False), (b, False)]
+    assert 'name="q" value=""' in page and "trip-show-all" not in page
+    assert "trip-show-all" not in _search(editor_client, "")
 
 
 def test_volumes_with_one_title_are_told_apart(editor_client, db):
@@ -698,6 +748,54 @@ def test_an_old_trip_does_not_come_back_from_the_trash(editor_client, db):
     assert _clear(editor_client).status_code == 200
     _trash(binned, restore=True)
     assert 'data-testid="trip-empty"' in editor_client.get("/trip").text
+
+
+@pytest.mark.parametrize("binned, text", [
+    (1, "1 book on this list is in Trash. It comes back here when it is restored. Clear list takes it off for good."),
+    (2, "2 books on this list are in Trash. They come back here when they are restored. "
+        "Clear list takes them off for good.")])
+def test_a_list_with_only_trashed_books_says_so_and_can_be_cleared(editor_client, db, binned, text):
+    ids = [_item(db, f"Binned {n}") for n in range(binned)]
+    db.commit()
+    _add(*ids)
+    for item in ids:
+        _trash(item)
+    page = editor_client.get("/trip").text
+    assert re.search(r'data-testid="trip-in-trash">([^<]*)<', page)[1] == text
+    assert 'data-testid="trip-refresh"' in page and "Add more books" not in page
+    assert page.count('data-testid="trip-plan"') == 1 and "Nothing to pack yet" in page
+    assert _clear(editor_client).status_code == 200
+    page = editor_client.get("/trip").text
+    assert _rows(db) == [] and "trip-in-trash" not in page and "trip-clear" not in page
+
+
+def test_a_list_with_a_book_to_pack_does_not_mention_trash(editor_client, db):
+    kept, binned = _item(db, "Kept"), _item(db, "Binned")
+    db.commit()
+    _add(kept, binned)
+    _trash(binned)
+    page = editor_client.get("/trip").text
+    assert "trip-in-trash" not in page and "Add more books" in page
+
+
+@pytest.mark.parametrize("role", ["admin", "editor"])
+def test_a_listed_private_book_is_never_counted_as_trashed(client, db, role):
+    """The count is what the view hides, so it holds only while everybody who gets
+    here sees private items. A managed reader does not get here by a switch: the
+    guardian's own role opens the page."""
+    person = _create_user("packer", "password123", "Packer", role)
+    child = _create_reader("Child", person["id"])
+    book = _item(db, "Secret", visibility="private")
+    db.commit()
+    _add(book)
+    assert _rows(db) == [(book, 1, 0)]
+    signed_in(client, person)
+    for scope in (household.user_scope(person["id"]), household.acting_scope(child, person["id"])):
+        with scope, get_db() as conn:
+            assert trip.in_trash(conn) == 0
+            assert [r["title"] for r in trip.listing(conn, lending=False)] == ["Secret"]
+    page = client.get("/trip").text
+    assert "Secret" in page and "trip-in-trash" not in page
 
 
 def test_no_export_names_the_list(admin_client, db):

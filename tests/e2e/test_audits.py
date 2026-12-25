@@ -13,7 +13,9 @@ from playwright.sync_api import expect
 
 from app import household
 from app.database import get_db
-from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
+from app.services import audits
+from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard, insert_item
+from tests.e2e.test_up_next import _login
 
 pytestmark = pytest.mark.e2e
 
@@ -412,3 +414,103 @@ def test_it_was_this_one_moves_its_own_copy_on_a_phone(
                          list(zip(away, copies)))
         conn.execute("UPDATE items SET location_id = NULL WHERE id = ?", (full_report["elsewhere"],))
         conn.commit()
+
+
+# --- the focus stays in the report ---------------------------------------------
+
+
+@pytest.fixture
+def desk_report(server_factory, browser):
+    """An audit of Desk on a server of its own: three books seen here and filed in
+    the Attic, the first of them scanned again last, and three missing ones."""
+    server = server_factory()
+    credentials = _run_setup_wizard(browser, server["url"])
+    db_path = server["data_dir"] / "shelf.db"
+    desk, attic = (_insert_location(server["data_dir"], name) for name in ("Desk", "Attic"))
+    seen = [_seed_item_with_copy(server["data_dir"], f"Seen {n}", None, attic, f"SEEN-{n}") for n in range(3)]
+    missing = [_seed_item_with_copy(server["data_dir"], f"Missing {n}", None, desk, f"MISS-{n}") for n in range(3)]
+    with household.household_scope(1), get_db(db_path) as conn:
+        audit = audits.create_session(conn, scope="location", location_id=desk)
+        entries = [audits.add_entry(conn, audit, item_id=item, copy_id=None, location_id=desk,
+                                    raw_code=f"seen-{item}", result="elsewhere")
+                   for item, _copy in (*seen, seen[0])]
+    context, page = _login(browser, server, credentials, {"viewport": {"width": 1280, "height": 500}})
+    page.goto(f"{server['url']}/audits/{audit}")
+    yield {"page": page, "desk": desk, "seen": seen, "missing": missing, "entries": entries}
+    context.close()
+
+
+def _tab_to(page, locator):
+    """Tab to a control as a person would (G288)."""
+    for _ in range(120):
+        if locator.evaluate("el => el === document.activeElement"):
+            break
+        page.keyboard.press("Tab")
+    expect(locator).to_be_focused()
+
+
+def _press_by_keyboard(page, locator, answer):
+    _tab_to(page, locator)
+    with page.expect_response(lambda r: r.url.endswith(answer)):
+        page.keyboard.press("Enter")
+
+
+def _focus_in_sight(page, element_id):
+    """It has the focus, inside the window and not under the top bar."""
+    expect(page.locator(f"#{element_id}")).to_be_focused()
+    top, bottom, bar, height = page.evaluate("""() => {
+        const box = document.activeElement.getBoundingClientRect(), bar = document.querySelector('[data-top-bar]');
+        return [box.top, box.bottom, bar ? bar.getBoundingClientRect().bottom : 0, innerHeight]; }""")
+    assert bar - 1 <= top and bottom <= height + 1, (top, bottom, bar, height)
+
+
+def test_marking_books_missing_keeps_the_focus_on_the_button(desk_report):
+    page, desk = desk_report["page"], desk_report["desk"]
+    item = desk_report["missing"][1][0]
+    button = page.locator(f"#audit-missing-{item}-{desk}")
+    _press_by_keyboard(page, button, "/missing")
+    expect(_section(page, "missing")).to_contain_text("missing since")
+    _focus_in_sight(page, f"audit-missing-{item}-{desk}")
+    page.evaluate("document.activeElement.blur()")
+    _press_by_keyboard(page, page.locator("#audit-mark-all"), "/missing")
+    expect(_section(page, "missing").get_by_text("missing since")).to_have_count(3)
+    _focus_in_sight(page, "audit-mark-all")
+    assert_page_clean(page)
+
+
+def test_it_was_this_one_hands_the_focus_on_and_then_to_the_heading(desk_report):
+    page = desk_report["page"]
+    (_first, second, third, first), seen = desk_report["entries"], desk_report["seen"]
+    ids = [f"audit-resolve-{entry}-{copy}" for entry, (_item, copy) in zip((first, second, third), seen)]
+    # From the middle to the line below, from the last to the first one left.
+    for pressed, following, left in ((1, ids[2], 2), (2, ids[0], 1), (0, "audit-head-elsewhere", 0)):
+        _press_by_keyboard(page, page.locator(f"#{ids[pressed]}"), "/resolve")
+        expect(_section(page, "elsewhere")).to_have_attribute("data-audit-count", str(left))
+        _focus_in_sight(page, following)
+    assert_page_clean(page)
+
+
+@pytest.mark.parametrize("place", ["outside", "in the report"])
+@pytest.mark.parametrize("answer", ["resolve", "missing"])
+def test_a_focus_moved_while_the_answer_is_out_stays(desk_report, answer, place):
+    page = desk_report["page"]
+    held = []
+    page.route(f"**/{answer}", lambda route: held.append(route))
+    first = f"audit-resolve-{desk_report['entries'][3]}-{desk_report['seen'][0][1]}"
+    button = page.locator(f"#{first}" if answer == "resolve" else "#audit-mark-all")
+    button.focus()
+    with page.expect_request(f"**/{answer}"):
+        page.keyboard.press("Enter")
+    if place == "outside":  # a link of the top bar
+        elsewhere = page.locator("[data-top-bar] a").first
+        elsewhere.focus()
+    else:  # a book that is still there after the swap, reached by Tab
+        elsewhere = page.get_by_role("link", name=re.compile("^Missing 1"))
+        _tab_to(page, elsewhere)
+    page.evaluate("""document.body.addEventListener('htmx:afterSettle',
+        () => setTimeout(() => { document.body.dataset.settled = '1'; }), {once: true})""")
+    with page.expect_response(f"**/{answer}"):
+        held[0].continue_()
+    expect(page.locator("body[data-settled]")).to_be_attached()
+    expect(elsewhere).to_be_focused()
+    assert_page_clean(page)

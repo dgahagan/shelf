@@ -410,6 +410,7 @@ async def test_bne_hit_keeps_source_and_runs_hardcover_enrichment(monkeypatch):
 
     bne_meta = {"title": "Garras y colmillos", "authors": "Jo Walton"}
     hc_meta = {"description": "Enriched", "series_name": "Cycle", "series_position": 2,
+               "title": "Tooth and Claw", "subtitle": "A Novel",
                "hardcover_book_id": 7, "hardcover_edition_id": 8,
                "cover_url": "https://hc.invalid/cover"}
     provider = type("P", (), {"lookup": AsyncMock(return_value=pr.found("bne", bne_meta))})()
@@ -426,7 +427,8 @@ async def test_bne_hit_keeps_source_and_runs_hardcover_enrichment(monkeypatch):
     assert metadata["description"] == "Enriched"
     assert metadata["series_name"] == "Cycle" and metadata["series_position"] == 2
     assert ids == {"hardcover_book_id": 7, "hardcover_edition_id": 8,
-                   "cover_url": "https://hc.invalid/cover"}
+                   "cover_url": "https://hc.invalid/cover",
+                   "title": "Tooth and Claw", "subtitle": "A Novel"}
 
 
 @pytest.mark.asyncio

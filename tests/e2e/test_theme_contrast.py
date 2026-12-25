@@ -1,4 +1,5 @@
-"""E2E: every text on the main pages can be read in the light theme.
+"""E2E: every text on the main pages can be read in the light theme, and a toast,
+Remove books and the field with the focus in both.
 
 tests/test_theme.py measures the colours; this measures what the pages make of
 them: a colour on a surface nobody thought of, a tint over a tint, a fading.
@@ -27,6 +28,8 @@ pytestmark = pytest.mark.e2e
 
 CONTRAST = (Path(__file__).parent / "contrast.js").read_text(encoding="utf-8")
 WIDTHS = [pytest.param(1280, id="desktop"), pytest.param(390, id="phone")]
+_GROUND = {"light": "rgb(248, 250, 252)", "dark": "rgb(15, 17, 23)"}  # --shelf-bg
+_BOTH_THEMES = pytest.mark.parametrize("theme", sorted(_GROUND))
 
 
 @pytest.fixture(scope="module")
@@ -68,13 +71,13 @@ def shelf(browser, upc_stub):
 
 
 @pytest.fixture
-def light(browser, shelf):
-    """light(width) -> a signed-in page on a light device, in a context of its own:
-    Browse keeps the list view in local storage."""
+def themed(browser, shelf):
+    """themed(theme, width) -> a signed-in page on a light or dark device, in a context
+    of its own: Browse keeps the list view in local storage."""
     contexts = []
 
-    def open_(width, signed_in=True):
-        ctx = browser.new_context(color_scheme="light", viewport={"width": width, "height": 844})
+    def open_(theme, width, signed_in=True):
+        ctx = browser.new_context(color_scheme=theme, viewport={"width": width, "height": 844})
         contexts.append(ctx)
         page = attach_page_guard(ctx.new_page())
         if signed_in:
@@ -88,10 +91,15 @@ def light(browser, shelf):
         ctx.close()
 
 
-def assert_readable(page, where, at_least, shows=()):
+@pytest.fixture
+def light(themed):
+    return lambda width, signed_in=True: themed("light", width, signed_in)
+
+
+def assert_readable(page, where, at_least, shows=(), theme="light"):
     """No text under WCAG AA, and those in `shows` were measured. Reads again for
     a moment: a colour or a part of the page can be on its way."""
-    expect(page.locator("body")).to_have_css("background-color", "rgb(248, 250, 252)")
+    expect(page.locator("body")).to_have_css("background-color", _GROUND[theme])
     for _ in range(20):
         seen = page.evaluate(CONTRAST)
         missing = set(shows) - set(seen["texts"])
@@ -171,8 +179,8 @@ def test_the_series_fetch_can_be_read_in_light(light, shelf, width):
         body[0] = "".join(f"data: {json.dumps(e)}\n\n" for e in [*events, last])
         start.click()
         expect(panel.get_by_role("status")).to_have_text(last.get("message", "Series added to 1 of 2 books."))
-        if last["type"] == "done":
-            panel.get_by_role("button", name="Show details").click()
+        # Each start closes the details.
+        panel.get_by_role("button", name="Show details").click()
         expect(panel.get_by_text("Standalone", exact=True).last).to_be_visible()
         assert_readable(page, last["type"], 15, shows=["Standalone"])
 
@@ -187,6 +195,79 @@ def test_every_settings_tab_can_be_read_in_light(light, shelf, width):
         tabs.nth(i).click()
         expect(tabs.nth(i)).to_have_class(re.compile(r"\bborder-shelf-accent/40\b"))
         assert_readable(page, tabs.nth(i).get_attribute("data-testid"), 15)
+
+
+@_BOTH_THEMES
+def test_each_toast_can_be_read(themed, shelf, theme):
+    page = themed(theme, 390)
+    page.goto(f"{shelf['url']}/account")
+    kinds = ["success", "warning", "error", "info", "no such kind"]
+    # Held still: a toast fades after 2.7 s, and a faded text is a faint one.
+    page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 60)
+    page.evaluate("kinds => kinds.forEach(kind => showToast('A toast: ' + kind, kind))", kinds)
+    expect(page.locator("#toast-container > div")).to_have_count(5)
+    seen = page.evaluate(CONTRAST)
+    assert {f"A toast: {kind}" for kind in kinds} <= set(seen["texts"])
+    assert not [row for row in seen["failures"] if "| A toast: " in row]
+
+
+@_BOTH_THEMES
+def test_remove_books_can_be_read(themed, shelf, theme):
+    page = themed(theme, 1280)
+    page.goto(f"{shelf['url']}/series")
+    card = page.locator("[data-testid=series-card]").filter(has_text="Contrast Cycle")
+    card.get_by_test_id("series-actions").click()
+    card.get_by_role("button", name="Remove all books").click()
+    expect(card.get_by_test_id("remove-all-confirm")).to_be_visible()
+    assert_readable(page, "Remove books", 10, shows=["Remove books"], theme=theme)
+
+
+_EDGE = """e => { const s = getComputedStyle(e); return [s.borderTopColor, s.boxShadow]; }"""
+
+
+def _tab_to(page, field):
+    """Reach the field with the Tab key alone."""
+    for _ in range(80):
+        page.keyboard.press("Tab")
+        if field.evaluate("e => e === document.activeElement"):
+            return
+    raise AssertionError("Tab never reached the field")
+
+
+@_BOTH_THEMES
+def test_a_field_shows_that_it_has_the_focus(themed, shelf, theme):
+    page = themed(theme, 1280)
+    accent = {"light": "rgb(79, 70, 229)", "dark": "rgb(99, 102, 241)"}[theme]
+    ring = f"{accent} 0px 0px 0px 1px"
+    page.goto(f"{shelf['url']}/music")
+    for name in ("music-title", "music-artist", "music-barcode", "music-catno"):
+        field = page.locator(f"#{name}")
+        before = field.evaluate(_EDGE)
+        assert accent not in " ".join(before), name
+        _tab_to(page, field)
+        assert field.evaluate(_EDGE) == [accent, ring], name
+
+    page.goto(f"{shelf['url']}/settings?tab=integrations")
+    field = page.locator("#discogs_token")
+    expect(field).to_be_visible()
+    before = field.evaluate(_EDGE)
+    assert accent not in " ".join(before)
+    field.evaluate("e => e.closest('form').previousElementSibling.setAttribute('tabindex', '-1')")
+    field.evaluate("e => e.closest('form').previousElementSibling.focus()")
+    _tab_to(page, field)
+    assert field.evaluate(_EDGE) == [accent, ring]
+
+
+def test_a_field_with_a_focus_sign_of_its_own_keeps_it(light, shelf):
+    page = light(1280)
+    page.goto(f"{shelf['url']}/music")
+    field = page.locator("#music-title")
+    edge = field.evaluate(_EDGE)[0]
+    field.evaluate("e => e.classList.add('focus:ring-2', 'focus:ring-shelf-accent')")
+    _tab_to(page, field)
+    now, shadow = field.evaluate(_EDGE)
+    assert "rgb(79, 70, 229) 0px 0px 0px 2px" in shadow
+    assert now != "rgb(79, 70, 229)", edge
 
 
 def test_the_sign_in_page_can_be_read_in_light(light, shelf):

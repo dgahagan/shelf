@@ -113,7 +113,7 @@ def _toggle_lending(browser, base_url, setup_admin, expect_state, dialogs=None):
 def lending_off(browser, live_server, setup_admin):
     """Turn Lending off through Settings -> Features; restore it afterwards.
 
-    Seeds one open loan so the probe's confirm always fires, then builds the
+    Seeds one open loan so the confirm carries the count too, then builds the
     expected text from a fresh count: another test may have left loans in
     the session DB too. The seeded rows are removed on the way out, even
     when setup fails (G126's second route).
@@ -130,8 +130,9 @@ def lending_off(browser, live_server, setup_admin):
         turned_off = True
         verb = "stays" if loans == 1 else "stay"
         expected = (
+            "Turning off Lending pauses overdue reminders in every library. "
             f"{_plural(loans, 'open loan')} to {_plural(borrowers, 'borrower')} "
-            f"{verb} recorded, but overdue reminders pause. Turn it off anyway?"
+            f"{verb} recorded. Turn it off anyway?"
         )
         assert dialogs == [expected]
 

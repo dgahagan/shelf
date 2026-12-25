@@ -77,12 +77,12 @@ def test_the_share_link_warning(german, db, count, german_text, english):
 
 
 @pytest.mark.parametrize("loans, people, german_text, english", [
-    (1, 1, "1 offene Ausleihe an 1 Person bleibt erfasst, aber die Erinnerungen an überfällige Rückgaben pausieren.",
-     "1 open loan to 1 borrower stays recorded, but overdue reminders pause."),
-    (2, 1, "2 offene Ausleihen an 1 Person bleiben erfasst, aber die Erinnerungen an überfällige Rückgaben pausieren.",
-     "2 open loans to 1 borrower stay recorded, but overdue reminders pause."),
-    (2, 2, "2 offene Ausleihen an 2 Personen bleiben erfasst, aber die Erinnerungen an überfällige Rückgaben pausieren.",
-     "2 open loans to 2 borrowers stay recorded, but overdue reminders pause."),
+    (1, 1, "1 offene Ausleihe an 1 Person bleibt erfasst.",
+     "1 open loan to 1 borrower stays recorded."),
+    (2, 1, "2 offene Ausleihen an 1 Person bleiben erfasst.",
+     "2 open loans to 1 borrower stay recorded."),
+    (2, 2, "2 offene Ausleihen an 2 Personen bleiben erfasst.",
+     "2 open loans to 2 borrowers stay recorded."),
 ])
 def test_the_lending_warning(german, db, loans, people, german_text, english):
     borrowers = [_insert_borrower(db, name) for name in ("Ann", "Bob")[:people]]

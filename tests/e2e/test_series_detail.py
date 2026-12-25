@@ -274,10 +274,10 @@ def test_the_page_badge_counts_the_list_it_shows(live_server, authed_page):
 # reach the other tests on the shared one.
 
 
-def _own_page(server_factory, browser):
+def _own_page(server_factory, browser, **context):
     server = server_factory()
     login = _run_setup_wizard(browser, server["url"])
-    ctx = browser.new_context()
+    ctx = browser.new_context(**context)
     page = attach_page_guard(ctx.new_page())
     page.goto(server["url"] + "/login")
     page.fill("input[name=username]", login["username"])
@@ -467,6 +467,138 @@ def test_adding_the_missing_volume_hides_the_line_that_skipped_it(server_factory
     page.reload()
     expect(line).to_contain_text("#2 Hole Vol 2")
     expect(line.get_by_test_id("series-next-missing")).to_have_count(0)
+    assert_page_clean(page)
+    ctx.close()
+
+
+_LANGUAGES = pytest.mark.parametrize("locale", ["en-US", "de-DE"])
+_WORDS = {"en-US": {"add": "+ Wishlist", "held": "Already in your library", "missing": "2 missing:"},
+          "de-DE": {"add": "+ Wunschliste", "held": "Schon in deiner Bibliothek", "missing": "2 fehlen:"}}
+_WATCH_TOASTS = """() => {
+    window.__toasts = [];
+    new MutationObserver(records => records.forEach(r => {
+        if (r.target.id !== 'toast-container') return;
+        r.addedNodes.forEach(n => window.__toasts.push([n.textContent, n.className.split(' ')[0]]));
+    })).observe(document, {childList: true, subtree: true});
+}"""
+_OUTSIDE = """e => { const b = e.getBoundingClientRect();
+    return [Math.max(0, -b.left), Math.max(0, b.right - document.documentElement.clientWidth)]; }"""
+
+
+@_LANGUAGES
+@pytest.mark.parametrize("host", ["page", "list"])
+def test_a_book_held_under_another_name_is_said_to_be_held(server_factory, browser, host, locale):
+    """Nothing is added, so nothing on the card may say so, and the row leads to the
+    item. The three stores beside that link are the widest the row can be."""
+    base, data_dir, ctx, page = _own_page(server_factory, browser, locale=locale)
+    words = _WORDS[locale]
+    name = "Held Saga"
+    insert_item(data_dir, title="Held Vol 1", isbn="9789020024012", series_name=name, series_position=1,
+                owned=1, hardcover_book_id=969101)
+    _set_token(page, base, "e2e-fake-hardcover-token")
+    stores = [{"store": s, "label": label, "url": f"https://{s}.example/", "deep": True} for s, label in
+              (("openlibrary", "Open Library"), ("bookshop", "Bookshop.org"), ("amazon", "Amazon"))]
+    missing = [{"hardcover_book_id": 969100 + n, "title": f"Held Vol {n}", "authors": "A. Writer", "cover_url": None,
+                "year": 2000, "series_position": n, "status": "missing", "series_name": name, "buy_links": stores}
+               for n in (2, 3)]
+    page.route("**/api/series/check?*", lambda route: route.fulfill(
+        status=200, content_type="application/json",
+        body=json.dumps({"ok": True, "series": name, "total": 3, "missing": 2, "books": missing,
+                         "buy_links_disclosure": None})))
+    page.add_init_script(f"({_WATCH_TOASTS})()")
+    page.goto(f"{base}/series/{quote(name)}" if host == "page" else f"{base}/series")
+    card = page.get_by_test_id("series-card")
+    card.get_by_test_id("check-series").click()
+    row = card.get_by_test_id("series-missing-row").filter(has_text="Held Vol 2")
+    expect(row).to_be_visible()
+
+    # Held since the list was drawn, as part of another series.
+    held = insert_item(data_dir, title="Held Under Another Name", isbn="9789020024029", series_name="Other Cycle",
+                       series_position=7, owned=1, hardcover_book_id=969102)
+    page.evaluate("window.__toasts.length = 0")
+    with page.expect_response(lambda r: r.url.endswith("/api/hardcover/add-to-shelf")):
+        row.get_by_role("button", name=words["add"]).click()
+    link = row.get_by_test_id("series-book-held")
+    expect(link).to_be_visible()
+    expect(link).to_have_text(words["held"])
+    expect(link).to_have_attribute("href", f"/item/{held}")
+    assert page.evaluate("window.__toasts") == [[words["held"], "bg-shelf-accent2"]]
+
+    # Still two missing, and the pressed row is one of them.
+    expect(card.get_by_test_id("series-missing-row")).to_have_count(2)
+    expect(card.locator("span.text-shelf-warning").filter(has_text=words["missing"].split()[1])
+           .filter(visible=True)).to_have_text(words["missing"])
+    expect(row.get_by_role("button", name=words["add"])).to_have_count(0)
+    expect(card.locator("span.text-shelf-success").filter(visible=True)).to_have_count(0)
+    expect(card.get_by_role("button", name=words["add"])).to_have_count(1)
+
+    for width in (320, 390, 640, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        assert page.evaluate(OVERFLOW) <= 0, width
+        for part in [link, *row.get_by_test_id("series-buy-link").all()]:
+            assert part.evaluate(_OUTSIDE) == [0, 0], (width, part.inner_text())
+
+    link.click()
+    page.wait_for_url(f"{base}/item/{held}")
+    assert_page_clean(page)
+    ctx.close()
+
+
+@pytest.mark.parametrize("host", ["page", "list"])
+@pytest.mark.parametrize("held", [True, False], ids=["held", "added"])
+def test_a_new_check_forgets_a_book_that_went_to_trash(server_factory, browser, host, held):
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    name = "Trash Saga"
+    insert_item(data_dir, title="Trash Vol 1", isbn="9789020024111", series_name=name, series_position=1,
+                owned=1, hardcover_book_id=969201)
+    _set_token(page, base, "e2e-fake-hardcover-token")
+    volume = {"hardcover_book_id": 969202, "title": "Trash Vol 2", "authors": "A. Writer", "cover_url": None,
+              "year": 2000, "series_position": 2, "status": "missing", "series_name": name, "buy_links": []}
+    page.route("**/api/series/check?*", lambda route: route.fulfill(
+        status=200, content_type="application/json",
+        body=json.dumps({"ok": True, "series": name, "total": 2, "missing": 1, "books": [volume],
+                         "buy_links_disclosure": None})))
+    page.goto(f"{base}/series/{quote(name)}" if host == "page" else f"{base}/series")
+    card = page.get_by_test_id("series-card")
+    card.get_by_test_id("check-series").click()
+    add = card.get_by_role("button", name="+ Wishlist")
+    expect(add).to_be_visible()
+    if held:
+        insert_item(data_dir, title="Under Another Name", isbn="9789020024128", owned=1, hardcover_book_id=969202)
+    with page.expect_response(lambda r: r.url.endswith("/api/hardcover/add-to-shelf")):
+        add.click()
+    expect(add).to_have_count(0)
+    if held:
+        expect(card.get_by_test_id("series-book-held")).to_be_visible()
+
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    conn.execute("UPDATE items SET deleted_at = datetime('now') WHERE hardcover_book_id = 969202")
+    conn.commit()
+    conn.close()
+    card.get_by_test_id("check-series").click()
+    expect(add).to_be_visible()
+    expect(card.get_by_test_id("series-book-held")).to_be_hidden()
+    assert_page_clean(page)
+    ctx.close()
+
+
+@_LANGUAGES
+def test_the_open_menu_is_inside_the_window_at_every_width(server_factory, browser, locale):
+    base, data_dir, ctx, page = _own_page(server_factory, browser, locale=locale)
+    name = "Menu Saga"
+    insert_item(data_dir, title="Menu Vol 1", isbn="9789020025019", series_name=name, series_position=1, owned=1)
+    _set_token(page, base, "e2e-fake-hardcover-token")  # for the widest row of buttons
+    for path in (f"/series/{quote(name)}", "/series"):
+        for width in (320, 390, 640, 768, 1024, 1280):
+            page.set_viewport_size({"width": width, "height": 800})
+            page.goto(base + path)
+            card = page.get_by_test_id("series-card")
+            expect(card.get_by_test_id("check-series")).to_be_visible()
+            card.get_by_test_id("series-actions").click()
+            entry = card.get_by_test_id("rename-series")
+            expect(entry).to_be_visible()
+            assert entry.locator("..").evaluate(_OUTSIDE) == [0, 0], (path, width)
+            assert page.evaluate(OVERFLOW) <= 0, (path, width)
     assert_page_clean(page)
     ctx.close()
 

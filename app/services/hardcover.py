@@ -17,8 +17,8 @@ from app.config import BOOK_MEDIA_TYPES
 from app.i18n import N_
 from app.row_ids import SQLITE_INT_MAX, SQLITE_INT_MIN
 from app.services import authors as authors_svc
-from app.services import item_write, outbound, provider_result, reading, user_settings
-from app.services.provider_fields import first_text, number, objects, record, text, whole
+from app.services import item_write, outbound, provider_result, reading, title_match, user_settings
+from app.services.provider_fields import first_text, number, objects, record, text, texts, whole
 from app.services.isbn import canonical_isbn_pair, isbn13_to_isbn10, validate_isbn10
 from app.services import rating as rating_svc
 from app.services.item_write import fill_personal_if_unset, update_item_fields
@@ -516,8 +516,15 @@ def _whole_or_text(value, low: int = SQLITE_INT_MIN, high: int = SQLITE_INT_MAX)
     return value if value is not None and low <= value <= high else None
 
 
-async def search_books(query_str: str, client: httpx.AsyncClient, token: str | None = None) -> list[dict]:
-    """Search Hardcover for books by title/author. Returns list of book summaries."""
+async def search_books(query_str: str, client: httpx.AsyncClient, token: str | None = None,
+                       *, for_match: bool = False) -> list[dict]:
+    """Search Hardcover for books by title/author. Returns list of book summaries.
+
+    With `for_match` each one also carries what tells whether it is a given book:
+    `other_titles`, `isbns` and, when it has a subtitle, `work_title_with_subtitle`.
+    Only `synopsis.fetch_description` asks for them. The results page writes each
+    result into a button, where lists of ISBNs do not belong.
+    """
     query = """
     query ($q: String!) {
       search(query: $q, query_type: "Book", per_page: 12, page: 1) {
@@ -573,6 +580,13 @@ async def search_books(query_str: str, client: httpx.AsyncClient, token: str | N
             "rating": number(doc.get("rating")),
             "pages": whole(doc.get("pages")),
         })
+        if for_match:
+            full = title_match.names(title, text(doc.get("subtitle")))
+            books[-1].update({
+                "other_titles": texts(doc.get("alternative_titles")),
+                "isbns": texts(doc.get("isbns")),
+                **({"work_title_with_subtitle": full[1]} if len(full) == 2 else {}),
+            })
     return books
 
 

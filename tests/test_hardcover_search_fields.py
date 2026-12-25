@@ -68,6 +68,45 @@ async def test_an_odd_field_costs_only_itself(field, odd, instead):
         assert await _one(**{field: value}) == {**READ, **instead}, value
 
 
+MATCH = {"other_titles": ["Der Wüstenplanet", "Дюна"], "isbns": [ISBN, "0306406152"],
+         "work_title_with_subtitle": "Dune: A Novel"}
+
+
+@pytest.mark.parametrize("field, stored, odd, instead", [
+    ("alternative_titles", "other_titles", [None, 5, "Дюна", [], [None, 5, " "], {}], []),
+    ("alternative_titles", "other_titles", [[None, "Дюна", {}]], ["Дюна"]),
+    ("isbns", "isbns", [None, 5, ISBN, [], [None, 5], {}], []),
+    ("isbns", "isbns", [[None, "0306406152"]], ["0306406152"]),
+    ("subtitle", "work_title_with_subtitle", [None, 5, " ", [], ["A Novel"], {}], None),
+], ids=["names", "one-name", "isbns", "one-isbn", "subtitle"])
+async def test_what_a_match_reads_and_an_odd_field_costs_only_itself(field, stored, odd, instead):
+    doc = {**DOC, "subtitle": "A Novel", "alternative_titles": ["Der Wüstenplanet", "Дюна"]}
+    missing = {k: v for k, v in doc.items() if k != field}
+    expected = [({**READ, **MATCH}, doc)]
+    for value, answer in [(value, {**doc, field: value}) for value in odd] + (
+            [] if instead and stored != "work_title_with_subtitle" else [("missing", missing)]):
+        want = {**READ, **MATCH, stored: instead}
+        want["isbn"] = next(iter(want["isbns"]), None)
+        if want["work_title_with_subtitle"] is None:
+            del want["work_title_with_subtitle"]
+        expected.append((want, answer))
+    for want, answer in expected:
+        async with _wire({"search": {"results": {"hits": [{"document": answer}, {"document": OTHER}]}}}) as c:
+            first, second = await hc.search_books("dune", c, token="t", for_match=True)
+        assert first == want, answer
+        assert (second["title"], second["other_titles"], second["isbns"]) == ("Emma", [], [])
+
+
+@respx.mock
+def test_the_results_page_gets_nothing_of_a_match(admin_client, db, token):
+    """A pin: the page writes each result into a button."""
+    _answers({"hits": [{"document": {**DOC, "subtitle": "A Novel", "alternative_titles": ["Дюна"]}}]})
+    page = admin_client.get("/api/hardcover/search?q=dune").text
+    assert "data-book" in page
+    for word in ("isbns", "other_titles", "alternative_titles", "work_title_with_subtitle", "0306406152"):
+        assert word not in page
+
+
 @pytest.mark.parametrize("over, read", [
     ({"id": 7}, {"hardcover_book_id": 7}),
     ({"id": LARGEST_EXACT}, {"hardcover_book_id": LARGEST_EXACT}),

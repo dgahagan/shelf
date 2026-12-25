@@ -23,7 +23,7 @@ msgstr ""
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr ""
 
-#: static/js/app.js:142 static/js/app.js:291 static/js/app.js:326
+#: static/js/app.js:142 static/js/app.js:292 static/js/app.js:327
 #: static/js/browse.js:38
 msgid "Done"
 msgstr "Fatto"
@@ -40,30 +40,34 @@ msgstr "Tastierino numerico"
 msgid "Full keyboard"
 msgstr "Tastiera completa"
 
-#: static/js/app.js:494 static/js/browse.js:831
+#: static/js/app.js:495 static/js/browse.js:831
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Troppe richieste: riprova tra {n} s"
 
-#: static/js/app.js:497
+#: static/js/app.js:498
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Supera il limite di {size} MB"
 
-#: static/js/app.js:500
+#: static/js/app.js:501
 msgid "You no longer have access here. Shelf refused this request. Reload the page to see why."
 msgstr ""
 
-#: static/js/app.js:561
+#: static/js/app.js:583
+msgid "That did not work. Reload the page to see what is saved, then try again."
+msgstr ""
+
+#: static/js/app.js:607
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina per verificare se sono state salvate."
 
-#: static/js/app.js:625 static/js/browse.js:825 static/js/scan.js:517
+#: static/js/app.js:671 static/js/browse.js:825 static/js/scan.js:517
 #: static/js/shelf-fill.js:373
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/app.js:633 static/js/app.js:981 static/js/scan-queue.js:175
+#: static/js/app.js:679 static/js/app.js:1027 static/js/scan-queue.js:175
 #: static/js/scan.js:581 static/js/shelf-fill.js:438
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
@@ -146,113 +150,113 @@ msgstr ""
 msgid "This page did not load fully — reload it."
 msgstr ""
 
-#: static/js/components-item.js:99
+#: static/js/components-item.js:101
 msgid "1 missing"
 msgstr "1 mancante"
 
-#: static/js/components-item.js:99
+#: static/js/components-item.js:101
 #, python-brace-format
 msgid "{count} missing"
 msgstr "{count} mancanti"
 
-#: static/js/components-item.js:102
+#: static/js/components-item.js:104
 #, python-brace-format
 msgid "checked {date}"
 msgstr "verificata il {date}"
 
-#: static/js/components-item.js:105 static/js/components-item.js:109
-#: static/js/components-item.js:181 static/js/components-settings.js:1339
+#: static/js/components-item.js:107 static/js/components-item.js:111
+#: static/js/components-item.js:183 static/js/components-settings.js:1345
 #: static/js/komga-settings.js:44 static/js/location-order.js:196
 #: static/js/romm-settings.js:40
 msgid "Saving…"
 msgstr "Salvataggio…"
 
-#: static/js/components-item.js:106
+#: static/js/components-item.js:108
 msgid "Unmark complete"
 msgstr "Segna come incompleta"
 
-#: static/js/components-item.js:106
+#: static/js/components-item.js:108
 msgid "Mark complete"
 msgstr "Segna come completa"
 
-#: static/js/components-item.js:110
+#: static/js/components-item.js:112
 msgid "Watching"
 msgstr "Seguita"
 
-#: static/js/components-item.js:110
+#: static/js/components-item.js:112
 msgid "Watch for new volumes"
 msgstr "Segui i nuovi volumi"
 
-#: static/js/components-item.js:128 static/js/components-item.js:134
-#: static/js/components-item.js:151 static/js/components-item.js:157
-#: static/js/components-item.js:382 static/js/components-item.js:385
-#: static/js/components-item.js:418 static/js/components-item.js:421
-#: static/js/components-item.js:516
+#: static/js/components-item.js:130 static/js/components-item.js:136
+#: static/js/components-item.js:153 static/js/components-item.js:159
+#: static/js/components-item.js:393 static/js/components-item.js:396
+#: static/js/components-item.js:434 static/js/components-item.js:437
+#: static/js/components-item.js:532
 msgid "Failed"
 msgstr "Non riuscito"
 
-#: static/js/components-item.js:130
+#: static/js/components-item.js:132
 msgid "Watching for new volumes"
 msgstr "Segui i nuovi volumi"
 
-#: static/js/components-item.js:130
+#: static/js/components-item.js:132
 msgid "Stopped watching"
 msgstr "Non la segui più"
 
-#: static/js/components-item.js:152
+#: static/js/components-item.js:154
 msgid "Marked complete"
 msgstr "Segnata come completata"
 
-#: static/js/components-item.js:152
+#: static/js/components-item.js:154
 msgid "Completeness cleared"
 msgstr "Completamento rimosso"
 
-#: static/js/components-item.js:182
+#: static/js/components-item.js:184
 #, python-brace-format
 msgid "Merge into {name}"
 msgstr "Unisci a {name}"
 
-#: static/js/components-item.js:182
+#: static/js/components-item.js:184
 msgid "Rename"
 msgstr "Rinomina"
 
-#: static/js/components-item.js:199 static/js/components-item.js:215
+#: static/js/components-item.js:201 static/js/components-item.js:217
 msgid "Rename failed"
 msgstr "La rinomina non è riuscita"
 
-#: static/js/components-item.js:203
+#: static/js/components-item.js:205
 #, python-brace-format
 msgid "Merged {books} into {name}"
 msgstr "{books} uniti a {name}"
 
-#: static/js/components-item.js:204
+#: static/js/components-item.js:206
 #, python-brace-format
 msgid "Series renamed to {name}"
 msgstr "Serie rinominata in {name}"
 
-#: static/js/components-item.js:242 static/js/components-item.js:253
+#: static/js/components-item.js:244 static/js/components-item.js:255
 msgid "Remove failed"
 msgstr "Rimozione non riuscita"
 
-#: static/js/components-item.js:245
+#: static/js/components-item.js:247
 #, python-brace-format
 msgid "Removed {books} from the series"
 msgstr "{books} rimossi dalla serie"
 
-#: static/js/components-item.js:256
+#: static/js/components-item.js:258
 msgid "1 book"
 msgstr "1 libro"
 
-#: static/js/components-item.js:256
+#: static/js/components-item.js:258
 #, python-brace-format
 msgid "{count} books"
 msgstr "{count} libri"
 
-#: static/js/components-item.js:285
+#: static/js/components-item.js:287
 msgid "Synopsis saved"
 msgstr "Sinossi salvata"
 
-#: static/js/components-item.js:287 static/js/components-item.js:290
+#: static/js/components-item.js:289 static/js/components-item.js:292
 #: static/js/components-settings.js:317 static/js/components-settings.js:318
 #: static/js/components-settings.js:328 static/js/komga-settings.js:55
 #: static/js/komga-settings.js:131 static/js/romm-settings.js:45
@@ -260,55 +264,55 @@ msgstr "Sinossi salvata"
 msgid "Save failed"
 msgstr "Salvataggio non riuscito"
 
-#: static/js/components-item.js:304
+#: static/js/components-item.js:306
 msgid "Synopsis fetched from Hardcover"
 msgstr "Sinossi recuperata da Hardcover"
 
-#: static/js/components-item.js:312
+#: static/js/components-item.js:314
 msgid "No synopsis found"
 msgstr "Nessuna sinossi trovata"
 
-#: static/js/components-item.js:315
+#: static/js/components-item.js:317
 msgid "Fetch failed"
 msgstr "Recupero non riuscito"
 
-#: static/js/components-item.js:345
+#: static/js/components-item.js:351
 msgid "Check failed"
 msgstr "Verifica non riuscita"
 
-#: static/js/components-item.js:380 static/js/components-item.js:414
-#: static/js/components-item.js:515
+#: static/js/components-item.js:391 static/js/components-item.js:430
+#: static/js/components-item.js:531
 msgid "Restored from Trash"
 msgstr "Recuperato dal cestino"
 
-#: static/js/components-item.js:380 static/js/components-item.js:414
-#: static/js/components-item.js:515
+#: static/js/components-item.js:391 static/js/components-item.js:430
+#: static/js/components-item.js:531
 msgid "Added to wishlist"
 msgstr "Aggiunto alla lista desideri"
 
-#: static/js/components-item.js:491
+#: static/js/components-item.js:507
 msgid "Synced to Hardcover"
 msgstr "Sincronizzato con Hardcover"
 
-#: static/js/components-item.js:492 static/js/components-settings.js:198
+#: static/js/components-item.js:508 static/js/components-settings.js:198
 #: static/js/components-settings.js:393 static/js/components-settings.js:478
 #: static/js/components-settings.js:520 static/js/components-settings.js:542
-#: static/js/components-settings.js:564 static/js/components.js:354
-#: static/js/components.js:447 static/js/komga-settings.js:70
+#: static/js/components-settings.js:564 static/js/components.js:362
+#: static/js/components.js:455 static/js/komga-settings.js:70
 #: static/js/romm-settings.js:55
 msgid "Connection failed"
 msgstr "Connessione non riuscita"
 
-#: static/js/components-item.js:616 static/js/intake.js:417
+#: static/js/components-item.js:632 static/js/intake.js:417
 msgid "Author(s)"
 msgstr "Autore/i"
 
-#: static/js/components-item.js:623
+#: static/js/components-item.js:639
 #, python-brace-format
 msgid "Copied fields from {title} — edit anything below before adding."
 msgstr ""
 
-#: static/js/components-item.js:672 static/js/components-item.js:676
+#: static/js/components-item.js:688 static/js/components-item.js:692
 msgid "Could not copy from that item."
 msgstr "Impossibile copiare da questo elemento."
 
@@ -398,9 +402,9 @@ msgstr "Mostra dettagli ({count} elemento)"
 msgid "Show details ({count} items)"
 msgstr "Mostra dettagli ({count} elementi)"
 
-#: static/js/components-settings.js:144 static/js/components.js:321
-#: static/js/components.js:395 static/js/components.js:487
-#: static/js/components.js:519 static/js/komga-settings.js:11
+#: static/js/components-settings.js:144 static/js/components.js:329
+#: static/js/components.js:403 static/js/components.js:495
+#: static/js/components.js:527 static/js/komga-settings.js:11
 #: static/js/romm-settings.js:10
 msgid "Request failed"
 msgstr "Richiesta non riuscita"
@@ -758,95 +762,95 @@ msgstr "{count} elementi sono cambiati tra l'anteprima e l'importazione e sono s
 msgid "Restore failed"
 msgstr "Ripristino non riuscito"
 
-#: static/js/components-settings.js:1056
+#: static/js/components-settings.js:1062
 msgid "Enter new password (min 8 characters):"
 msgstr ""
 
-#: static/js/components-settings.js:1064
+#: static/js/components-settings.js:1070
 #, python-brace-format
 msgid "Delete user {name}?"
 msgstr "Eliminare l'utente {name}?"
 
-#: static/js/components-settings.js:1089
+#: static/js/components-settings.js:1095
 #, python-brace-format
 msgid "Owner invite link for {name}. Copy it now: it is not shown again."
 msgstr ""
 
-#: static/js/components-settings.js:1092
+#: static/js/components-settings.js:1098
 #, python-brace-format
 msgid "{count} member"
 msgstr ""
 
-#: static/js/components-settings.js:1092
+#: static/js/components-settings.js:1098
 #, python-brace-format
 msgid "{count} members"
 msgstr ""
 
-#: static/js/components-settings.js:1093
+#: static/js/components-settings.js:1099
 #, python-brace-format
 msgid "{count} owner"
 msgstr ""
 
-#: static/js/components-settings.js:1093
+#: static/js/components-settings.js:1099
 #, python-brace-format
 msgid "{count} owners"
 msgstr ""
 
-#: static/js/components-settings.js:1127 static/js/components-settings.js:1143
+#: static/js/components-settings.js:1133 static/js/components-settings.js:1149
 msgid "Library not found"
 msgstr ""
 
-#: static/js/components-settings.js:1138
+#: static/js/components-settings.js:1144
 #, python-brace-format
 msgid "Delete the library {name}? This cannot be undone."
 msgstr ""
 
-#: static/js/components-settings.js:1171
+#: static/js/components-settings.js:1177
 msgid "Never"
 msgstr "Mai"
 
-#: static/js/components-settings.js:1183
+#: static/js/components-settings.js:1189
 msgid "Copied"
 msgstr "Copiato"
 
-#: static/js/components-settings.js:1183
+#: static/js/components-settings.js:1189
 msgid "Copy"
 msgstr "Copia"
 
-#: static/js/components-settings.js:1206 static/js/components-settings.js:1245
+#: static/js/components-settings.js:1212 static/js/components-settings.js:1251
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr "Revocare il token {name}?"
 
-#: static/js/components-settings.js:1360
+#: static/js/components-settings.js:1366
 msgid "Could not refresh feature settings"
 msgstr "Impossibile aggiornare le impostazioni delle funzionalità"
 
-#: static/js/components-settings.js:1376
+#: static/js/components-settings.js:1382
 msgid "Could not save feature settings"
 msgstr "Impossibile salvare le impostazioni delle funzionalità"
 
-#: static/js/components.js:152
+#: static/js/components.js:157 static/js/components.js:160
 msgid "Could not save. Try again."
 msgstr ""
 
-#: static/js/components.js:155
+#: static/js/components.js:163
 msgid "Shelf could not confirm this change. The box is ticked to be safe. Reload the page to see what is saved."
 msgstr ""
 
-#: static/js/components.js:201
+#: static/js/components.js:209
 msgid "Could not change the language"
 msgstr "Impossibile cambiare la lingua"
 
-#: static/js/components.js:222
+#: static/js/components.js:230
 msgid "Could not change the theme"
 msgstr ""
 
-#: static/js/components.js:228
+#: static/js/components.js:236
 msgid "Shelf could not confirm the change of theme. Load the page again to see it."
 msgstr ""
 
-#: static/js/components.js:266
+#: static/js/components.js:274
 msgid "Could not save the start page"
 msgstr ""
 

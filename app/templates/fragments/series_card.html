@@ -66,7 +66,9 @@
                 <p class="text-xs text-shelf-warning mt-0.5" data-testid="watch-not-found">{{ _('Not found on Hardcover') }}</p>
                 {% endif %}
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            {# ml-auto twice, here and on the menu's box: the menu hangs from the right
+               edge of its button, so the button has to stand at the right. #}
+            <div class="ml-auto flex flex-wrap items-center gap-2">
                 {% if radar and can_edit and (s.book_family or s.watched) %}
                 <button type="button" @click="toggleWatch" :disabled="watching" :aria-pressed="watchPressed"
                         class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-muted rounded-lg text-xs hover:text-shelf-text hover:border-shelf-accent/50 transition-colors disabled:opacity-50"
@@ -94,7 +96,7 @@
                 {% endif %}
                 {% if can_edit %}
                 <!-- Rename/disband are local mutations and do not depend on Hardcover. -->
-                <div class="relative">
+                <div class="relative ml-auto">
                     <button @click="toggleMenu" aria-label="{{ _('Series actions') }}"
                             class="px-2 py-1.5 bg-shelf-card border border-shelf-border text-shelf-muted rounded-lg text-xs leading-none hover:text-shelf-text hover:border-shelf-accent/50 transition-colors"
                             data-testid="series-actions">&vellip;</button>
@@ -170,7 +172,7 @@
                 <button @click="cancelRemoveAll"
                         class="px-3 py-1 bg-shelf-bg border border-shelf-border text-shelf-muted rounded-lg text-xs">{{ _('Cancel') }}</button>
                 <button @click="submitRemoveAll" :disabled="removing"
-                        class="px-3 py-1 bg-shelf-error text-white rounded-lg text-xs disabled:opacity-50"
+                        class="px-3 py-1 bg-shelf-error text-shelf-bg rounded-lg text-xs disabled:opacity-50"
                         data-testid="remove-all-confirm">
                     <span x-show="!removing">{{ _('Remove books') }}</span>
                     <span x-show="removing" style="display:none">{{ _('Removing…') }}</span>
@@ -269,14 +271,17 @@
                             <span x-show="b.status === 'wishlist'" class="text-xs text-shelf-warning shrink-0" data-testid="series-book-wishlist">{{ _('On wishlist') }}</span>
                             <span x-show="b.status === 'missing'" class="text-xs text-shelf-error shrink-0" data-testid="series-book-missing">{{ _('Missing') }}</span>
                             {% endif %}
-                            <div x-show="b.status === 'missing'" class="ml-auto flex shrink-0 items-center gap-2">
+                            <div x-show="b.status === 'missing'" class="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
                             <template x-for="l in b.buy_links" :key="l.store">
                                 <a :href="l.url" x-text="l.label" target="_blank" rel="noopener sponsored"
                                    data-testid="series-buy-link"
                                    class="text-xs text-shelf-accent2 hover:underline shrink-0"></a>
                             </template>
                             {% if can_edit %}
-                            <button x-show="!added[b.hardcover_book_id]"
+                            <a x-show="held[b.hardcover_book_id]" style="display:none" :href="held[b.hardcover_book_id]"
+                               data-testid="series-book-held"
+                               class="ml-auto min-w-0 wrap-anywhere text-xs text-shelf-accent2 hover:underline">{{ _('Already in your library') }}</a>
+                            <button x-show="!added[b.hardcover_book_id] && !held[b.hardcover_book_id]"
                                     @click="addToWishlist(b)"
                                     class="ml-auto px-2 py-0.5 bg-shelf-accent/20 text-shelf-accent2 rounded-sm text-xs hover:bg-shelf-accent/30 transition-colors shrink-0">
                                 {{ _('+ Wishlist') }}

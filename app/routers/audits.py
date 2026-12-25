@@ -119,11 +119,26 @@ async def finish_audit(
 NOTES_MAX = 2000
 
 
-def _report_response(request: Request, db, session: dict, error: str | None = None):
-    """The report fragment, recomputed from the database as it now stands."""
+def _report_response(request: Request, db, session: dict, error: str | None = None, *, report=None):
+    """The report fragment, recomputed from the database as it now stands. A caller
+    that has built the report since its last write passes it as `report`."""
     return request.app.state.templates.TemplateResponse(
         request, "fragments/audit_report.html",
-        {"session": session, "report": audits.build_report(db, session), "error": error})
+        {"session": session, "report": report or audits.build_report(db, session), "error": error})
+
+
+def _resolve_response(request: Request, db, session: dict, next_entry_id: int | None,
+                      error: str | None = None):
+    """The report after "It was this one", whose button went with its line. The
+    focus goes to the next line of the page, which the page named because the lines
+    are not in the order of their entry ids; else to the first button left, else to
+    the section's heading."""
+    report = audits.build_report(db, session)
+    lines = [line for line in report.elsewhere if line["item_copies"]]
+    to = next((line for line in lines if line["entry_id"] == next_entry_id), lines[0] if lines else None)
+    return items_common.with_focus(
+        _report_response(request, db, session, error, report=report),
+        f"audit-resolve-{to['entry_id']}-{to['item_copies'][0]['copy_id']}" if to else "audit-head-elsewhere")
 
 
 @router.post("/{audit_id}/resolve")
@@ -132,6 +147,7 @@ async def resolve_elsewhere(
     audit_id: RowId,
     entry_id: str = Form(""),
     copy_id: str = Form(""),
+    next_entry_id: str = Form(""),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("collector")),
 ):
@@ -142,7 +158,7 @@ async def resolve_elsewhere(
         if session is None:
             db.rollback()
             return _not_found(i18n.gettext("That audit was deleted"))
-        eid, cid = _parse_id(entry_id), _parse_id(copy_id)
+        eid, cid, following = _parse_id(entry_id), _parse_id(copy_id), _parse_id(next_entry_id)
         entry = db.execute(
             "SELECT * FROM audit_entries WHERE id = ? AND session_id = ? AND result = 'elsewhere'",
             (eid, audit_id)).fetchone() if eid else None
@@ -159,7 +175,8 @@ async def resolve_elsewhere(
             (audit_id, entry["id"], entry["item_id"], entry["location_id"])).fetchone()
         if resolved is not None:
             db.rollback()
-            return _report_response(request, db, session, i18n.gettext("That scan was already resolved"))
+            return _resolve_response(request, db, session, following,
+                                     i18n.gettext("That scan was already resolved"))
         copy = db.execute(
             "SELECT id, item_id, is_primary FROM copies_live WHERE id = ?",
             (cid,)).fetchone() if cid else None
@@ -184,9 +201,9 @@ async def resolve_elsewhere(
                 error = i18n.gettext("That location was deleted")
         if error is not None:
             db.rollback()
-            return _report_response(request, db, session, error)
+            return _resolve_response(request, db, session, following, error)
         db.commit()
-        return _report_response(request, db, session)
+        return _resolve_response(request, db, session, following)
 
 
 @router.post("/{audit_id}/missing")

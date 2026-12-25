@@ -13,7 +13,7 @@ from app import features
 from app.i18n import N_
 from app.database import get_db, get_setting, set_setting
 from app.file_response import SelfRemovingFileResponse
-from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
+from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache, parse_hidden
 from app.routers import checkouts
 from app.services import audiobookshelf, audnexus, backup_tmp, db_restore, stored_credential, tiling, vision
 from app.services.national import SEARCH_LANGS
@@ -507,12 +507,22 @@ async def update_nav_settings(request: Request):
     Only keys in HIDEABLE_KEYS are ever considered — a forged 'browse' or
     'settings' checkbox, or any unknown key, is silently dropped, so those
     tabs can never end up in the stored hidden list.
+
+    `shown` names every row the form had, as in the setup guide. A tab it does
+    not name keeps what is stored: the page can be older than an upgrade that
+    added a tab, and Trip list has no row while it is off. A form without any
+    `shown` (sent by a script, or drawn before this rule) names them all.
     """
     form = await request.form()
     checked = {k for k in form.keys() if k in HIDEABLE_KEYS}
-    hidden = sorted(HIDEABLE_KEYS - checked)
+    shown = HIDEABLE_KEYS & set(form.getlist("shown")) if "shown" in form else HIDEABLE_KEYS
     with get_db() as db:
-        _upsert_setting(db, "nav_hidden_tabs", json.dumps(hidden))
+        # Read and written under one lock: two forms can name different tabs (G18).
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT value FROM settings WHERE key = 'nav_hidden_tabs'").fetchone()
+        stored = parse_hidden(row["value"] if row else None) or set()
+        hidden = (stored - shown) | (shown - checked)
+        _upsert_setting(db, "nav_hidden_tabs", json.dumps(sorted(hidden)))
     invalidate_nav_cache()
     return RedirectResponse(url="/settings", status_code=303)
 

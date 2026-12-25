@@ -55,20 +55,23 @@
         <!-- Add user -->
         <div class="border-t border-shelf-border pt-4">
             <h3 class="text-sm font-semibold text-shelf-muted mb-3">{{ _('Add User') }}</h3>
+            {# method=post and no action: before Alpine is there, a press must not put the
+               password in the address. It then posts to this page, which refuses it. #}
+            <form method="post" @submit.prevent="addUser()">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="new-user-form">
                 <div class="min-w-0">
                     <label for="new-user-name" class="block text-xs text-shelf-muted mb-1">{{ _('Username') }}</label>
-                    <input id="new-user-name" x-model="newUsername" type="text" required
+                    <input id="new-user-name" x-model="newUsername" type="text" name="username" autocomplete="username" required
                         class="w-full min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
                 </div>
                 <div class="min-w-0">
                     <label for="new-user-display-name" class="block text-xs text-shelf-muted mb-1">{{ _('Display Name (optional)') }}</label>
-                    <input id="new-user-display-name" x-model="newDisplayName" type="text"
+                    <input id="new-user-display-name" x-model="newDisplayName" type="text" name="display_name" autocomplete="off"
                         class="w-full min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
                 </div>
                 <div class="min-w-0">
                     <label for="new-user-password" class="block text-xs text-shelf-muted mb-1">{{ _('Password (min 8 chars)') }}</label>
-                    <input id="new-user-password" x-model="newPassword" type="password" required
+                    <input id="new-user-password" x-model="newPassword" type="password" name="password" autocomplete="new-password" required
                         class="w-full min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
                 </div>
                 <div class="min-w-0">
@@ -91,13 +94,14 @@
                 </div>
             </div>
             <div class="mt-3 flex items-center gap-3">
-                <button @click="addUser()" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+                <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                     {{ _('Add User') }}
                 </button>
                 <template x-if="addResult">
                     <span :class="addResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="addResult.message"></span>
                 </template>
             </div>
+            </form>
         </div>
     </div>
 

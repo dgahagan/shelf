@@ -74,8 +74,6 @@ EXCEPTIONS = [
      "a caption on black, over a cover"),
     ("app/templates/fragments/series_card.html", "text-white", "series-number-badge",
      "the number on black, over a cover"),
-    ("static/js/app.js", "text-white", "colors[type] || 'bg-shelf-accent'",
-     "a toast: its fill is in the expression beside it"),
 ]
 
 _VARIANTS = re.compile(r"(?:[\w\[\]&>*=.-]+:)+!?$")  # `hover:`, `sm:hover:`, just before a class

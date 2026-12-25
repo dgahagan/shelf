@@ -1004,6 +1004,7 @@ document.addEventListener('alpine:init', function () {
             newHousehold: '',
             libraries: [],
             addResult: false,
+            adding: false,
             roleLabel(role) {
                 return this.$root.dataset['label' + role.charAt(0).toUpperCase() + role.slice(1)] || role;
             },
@@ -1024,6 +1025,11 @@ document.addEventListener('alpine:init', function () {
                 else console.error('Failed to load users:', d.message);
             },
             async addUser() {
+                if (this.adding) return;
+                this.adding = true;
+                try { await this.sendUser(); } finally { this.adding = false; }
+            },
+            async sendUser() {
                 this.addResult = false;
                 const form = new FormData();
                 form.append('username', this.newUsername);

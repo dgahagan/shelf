@@ -113,8 +113,9 @@ def open_bell(db, user: dict, allowed: frozenset[str], build: Build) -> list[dic
     Call it inside `BEGIN IMMEDIATE`, with the account and the membership
     checked again there. Each entry has `kind`, `new` and `path` (without the
     base path), then what its sentence needs: `count`, or `title`, `previous`
-    and `price` as numbers, or `version` and `running`. A stored id never goes
-    down, or a notice whose item comes back would be announced twice.
+    and `price` as numbers, or `version` and `running`. `more_prices` leads
+    nowhere (`path` is None): it holds the remaining `drops`, each with its own
+    `path`, `new` and the words of a `price`. A stored id never goes down, or a notice whose item comes back would be announced twice.
     """
     moment = _moment(db)
     seen = _seen(db, user, moment)
@@ -123,6 +124,10 @@ def open_bell(db, user: dict, allowed: frozenset[str], build: Build) -> list[dic
 
     def add(kind, new, path, **words):
         entries.append({"kind": kind, "new": bool(new), "path": path, **words})
+
+    def priced(drop):
+        return {"new": drop["id"] > seen.price, "path": f"/item/{drop['item_id']}",
+                "title": drop["title"], "previous": drop["previous"], "price": drop["price"]}
 
     if "requests" in allowed:
         count, highest = borrow_requests.actionable_summary(db)
@@ -137,10 +142,9 @@ def open_bell(db, user: dict, allowed: frozenset[str], build: Build) -> list[dic
     if "prices" in allowed:
         drops = price_alerts.recent_drops(db)
         for drop in drops[:DROPS_NAMED]:
-            add("price", drop["id"] > seen.price, f"/item/{drop['item_id']}",
-                title=drop["title"], previous=drop["previous"], price=drop["price"])
+            entries.append({"kind": "price", **priced(drop)})
         if rest := drops[DROPS_NAMED:]:
-            add("more_prices", rest[0]["id"] > seen.price, "/browse?owned=0", count=len(rest))
+            add("more_prices", rest[0]["id"] > seen.price, None, count=len(rest), drops=[priced(d) for d in rest])
         if drops:
             top["price"] = max(seen.price, drops[0]["id"])
     if "releases" in allowed:

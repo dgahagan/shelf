@@ -161,7 +161,7 @@
        z-50 is what a browser without popovers uses. A page can raise the
        offset through `toast_offset`. It takes no clicks, since a
        toast holds only text and must not block the control under it. #}
-    <div id="toast-container" popover="manual" class="fixed top-auto left-auto {% block toast_offset %}bottom-4{% endblock %} right-4 z-50 space-y-2 overflow-visible bg-transparent pointer-events-none wrap-anywhere"></div>
+    <div id="toast-container" popover="manual" class="fixed top-auto left-auto {% block toast_offset %}bottom-4{% endblock %} right-4 z-50 max-w-[calc(100vw-2rem)] space-y-2 overflow-visible bg-transparent pointer-events-none wrap-anywhere"></div>
 
     {# Keyboard shortcut help button. Not on a touch screen: there it covered Save,
        and the account menu opens the same list. #}

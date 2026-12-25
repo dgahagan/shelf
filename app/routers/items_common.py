@@ -144,6 +144,9 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
                     "hardcover_book_id": hc_data.get("hardcover_book_id"),
                     "hardcover_edition_id": hc_data.get("hardcover_edition_id"),
                     "cover_url": hc_data.get("cover_url"),
+                    # What the record is called, for Photo Intake's volume check.
+                    "title": hc_data.get("title"),
+                    "subtitle": hc_data.get("subtitle"),
                 }
 
     if not metadata:  # one line naming every leg; WARNING only if one failed (#190)

@@ -57,6 +57,14 @@ does not either. When one side has all the words of the other, it cannot tell, a
 `another_of_the_series` puts the same question to two whole titles, for Fetch
 synopsis, and `subtitles_differ` to two titles that may be misread or cut off, for
 the photo tiles and for `titles_agree`. A title without a subtitle passes both.
+The first one reads a subtitle that only gives a place in a series ("Book 1 of The
+Wheel of Time") as its volume (`place_keys`).
+
+`names_one_book` is the whole question for Fetch synopsis: whether a search answer
+is the item's book, for a text that belongs to a **work** and not to an edition. So
+it accepts more than `search_title_agrees`, whose answers also give an ISBN, and it
+has three answers: yes, no and "cannot tell". The caller (`synopsis.usable_answers`)
+prefers a yes.
 """
 
 import difflib
@@ -493,6 +501,14 @@ _DECORATION = frozenset(
     "powiesc wydanie "                                                           # Polish
     "роман издание".split())                                                     # Russian
 _DECORATION_ENDINGS = ("ausgabe", "auflage")  # "Jubiläumsausgabe"
+# A bracket at the end of a title, and what it may hold beside `_DECORATION` to name
+# only an edition or a format (`plain_title`).
+_END_BRACKET = re.compile(r"\s*(?:\(([^()]*)\)|\[([^][]*)\]|（([^（）]*)）)\s*$")
+_BRACKET_BEFORE_COLON = re.compile(r"([^(]*\([^()]*\)):\s+(.+)$")
+_FORMATS = frozenset("audiobook ebook epub pdf kindle hardback softcover horbuch".split())
+_EDITION_NOUNS = frozenset("edition ausgabe auflage edizione editie uitgave wydanie издание".split())
+_ORDINAL = re.compile("[0-9]+(?:st|nd|rd|th|e|er|ste|de)?|first|second|third|fourth|fifth|sixth"
+                      "|seventh|eighth|ninth|tenth")
 # An edition in Chinese or Japanese. The name of the book may stand before it with no
 # space ("黒暗森林（新装版）"), so only the edition itself is taken off a word. A
 # language is not here: "ウィキペディア日本語版" is a name.
@@ -508,8 +524,8 @@ _HAN_VOLUME = re.compile(
     f"|^[巻卷](?:{_HAN_NUMBER}|[0-9]+)$|^[上中下][巻卷冊册集]?$|^[上下前後后][編编篇]$")
 
 
-def _text_words(key: str) -> frozenset[str]:
-    """The words of one `title_key` that name a book.
+def _ordered_text_words(key: str) -> list[str]:
+    """The words of one `title_key` that name a book, in their order.
 
     Left out are the numbers and a volume word beside one, which `same_volume`
     judges, the small words, and an edition or a kind of book at the end. Text that
@@ -530,7 +546,12 @@ def _text_words(key: str) -> frozenset[str]:
         if name := _HAN_EDITION.sub("", word):
             kept.append(name)
             break
-    return frozenset(kept) - _SMALL_WORDS
+    return [word for word in kept if word not in _SMALL_WORDS]
+
+
+def _text_words(key: str) -> frozenset[str]:
+    """`_ordered_text_words` for a comparison in which neither order nor number counts."""
+    return frozenset(_ordered_text_words(key))
 
 
 @functools.lru_cache(maxsize=4096)
@@ -603,7 +624,7 @@ def spaced_colon(title: str) -> str:
     return _CJK_COLON.sub(": ", title)
 
 
-def _split_subtitle(title: str) -> tuple[str, str]:
+def split_subtitle(title: str) -> tuple[str, str]:
     """The main title and the subtitle, split at the first ": " (`spaced_colon`)."""
     title = spaced_colon(title)
     match = _SUBTITLE.match(title)
@@ -614,31 +635,144 @@ def names(title: str, subtitle: str | None) -> list[str]:
     """What a record is called: its title, alone and with its separate subtitle.
 
     Only the title, when it ends with that subtitle already ("Saga: Volume 1" with
-    "Volume 1"), or when its own subtitle has the same numbers and words ("Volume
-    One"): joined again, the numbers would stand there twice.
+    "Volume 1") or is that subtitle but for an English article, or when its own
+    subtitle has the same numbers and words ("Volume One"): joined again, the numbers
+    would stand there twice.
     """
     if not subtitle:
         return [title]
-    own, stored = title_key(_split_subtitle(title)[1]), title_key(subtitle)
-    if f" {title_key(title)}".endswith(f" {stored}") or (
+    own, stored = title_key(split_subtitle(title)[1]), title_key(subtitle)
+    if f" {title_key(title)}".endswith(f" {stored}") or fold_title(title) == fold_title(subtitle) or (
             own and key_numbers(own) == key_numbers(stored)
             and _text_words(own) == _text_words(stored)):
         return [title]
     return [title, f"{title}: {subtitle}"]
 
 
-def another_of_the_series(a: str, b: str) -> bool:
+# The words that lead from a volume to its series ("Book 1 of ..."), as `title_key`
+# writes them. No article: "Volume 1 The Beginning" names a book, not a series.
+_SERIES_LINKS = frozenset("of in from von aus de du des di del della van z w из".split())
+# Two words and a third with only spaces, a point or "#" between them.
+_FIRST_THREE_WORDS = re.compile(r"\s*#?\w+[.\s]+#?\w+\s+(\w+)\s")
+
+
+def _volume_places(words: list[str]) -> list[tuple[int, int]]:
+    """The first and the last word of each volume: a number, and a volume word beside it."""
+    places = []
+    for at in range(len(words)):
+        if _is_volume_number(words, at) or _word_number(words, at):
+            noun = next((i for i in (at - 1, at + 1)
+                         if 0 <= i < len(words) and words[i] in _VOLUME_NOUNS), at)
+            places.append((min(at, noun), max(at, noun)))
+    return places
+
+
+def _place_in_series(text: str, series: str | None) -> str:
+    """The volume in `text`, when the rest of it is the name of the series, with or
+    without a linking word in front; else ""."""
+    words, name = title_key(text).split(), fold_title(series or "")
+    for first, last in _volume_places(words) if name else ():
+        rest = words[:first] + words[last + 1:]
+        linked = rest[1:] if rest and rest[0] in _SERIES_LINKS else rest
+        if name in (fold_title(" ".join(rest)), fold_title(" ".join(linked))):
+            return " ".join(words[first:last + 1])
+    return ""
+
+
+def _end_bracket(text: str) -> tuple[str, str]:
+    """What stands before the bracket at the end of `text`, and in it."""
+    match = _END_BRACKET.search(text)
+    return (text[:match.start()], next(filter(None, match.groups()), "")) if match else (text, "")
+
+
+def _names_an_edition(text: str) -> bool:
+    """Whether `text` holds only the name of an edition or a format. A number counts
+    as one only beside a word like "edition": "2nd Edition", but not "Novel 2"."""
+    words = title_key(text).split()
+    numbered = any(word in _EDITION_NOUNS or word.endswith(_DECORATION_ENDINGS) for word in words)
+    rest = [word for word in words if not (numbered and _ORDINAL.fullmatch(word))
+            and word not in _DECORATION | _FORMATS and not word.endswith(_DECORATION_ENDINGS)
+            and _HAN_EDITION.sub("", word)]
+    return len(rest) < len(words) and all(word in _SMALL_WORDS for word in rest)
+
+
+def plain_title(title: str, series: str | None = None) -> str:
+    """`title` without what brackets at the end say about the edition, so that its
+    main title can be compared: "Sapiens (Unabridged)" is "Sapiens".
+
+    The end of the main title and that of the subtitle are read. A bracket with the
+    place in `series`, the item's own, goes behind the subtitle, where `place_keys`
+    reads its volume: "Eragon (Inheritance, #1)" is "Eragon: (Inheritance, #1)". Any
+    other bracket stays, and one that names a volume is among them ("Saga (Volume 2)").
+    """
+    place = ""
+
+    def strip(part: str) -> str:
+        nonlocal place
+        before, content = _end_bracket(part)
+        while title_key(before) and content:
+            if not _names_an_edition(content):
+                if place or not _place_in_series(content, series):
+                    break
+                place = f"({content})"
+            part = before.rstrip(" :：")
+            before, content = _end_bracket(part)
+        return part
+
+    # The whole first, because a bracket may hold a colon, also one before a subtitle.
+    whole = strip(title)
+    inside = _BRACKET_BEFORE_COLON.match(whole)
+    main, subtitle = map(strip, (inside[1], inside[2]) if inside else split_subtitle(whole))
+    subtitle = " ".join(filter(None, (subtitle.strip(), place)))
+    return f"{main}: {subtitle}" if subtitle else main
+
+
+def place_keys(subtitle: str, series: str | None = None) -> tuple[str, str]:
+    """The `subtitle_keys` of a subtitle, where one that only gives the place in a
+    series keeps its volume and loses its words.
+
+    Such a phrase says which volume a book is and nothing else about it, so the
+    volume is read as a *stored* one: "cannot tell" beside a book without a number.
+    It is a volume number, with or without a volume word beside it, and more words:
+
+    - those of `series`, with or without a linking word in front ("The Wheel of
+      Time, Book 1"), or
+    - any, when the subtitle starts "volume word, number, linking word" or "number,
+      volume word, linking word" ("Book 1 of The Wheel of Time"), and no second
+      volume follows ("Volume 1 of Capital, Part 2").
+
+    Behind other words a bracket like the first kind gives the volume too ("A Novel
+    (The Wheel of Time, #1)").
+    """
+    before, content = _end_bracket(subtitle)
+    if title_key(before) and (place := _place_in_series(content, series)):
+        dropped, stored = place_keys(before, series)
+        return dropped, stored or place
+    if place := _place_in_series(subtitle, series):
+        return "", place
+    words = title_key(subtitle).split()
+    places = _volume_places(words)
+    if [place for place in places if place[0] < place[1]] == [(0, 1)]:
+        start = _FIRST_THREE_WORDS.match(subtitle)
+        if start and title_key(start[1]) in _SERIES_LINKS:
+            return "", " ".join(words[:2])
+    return subtitle_keys(subtitle, None)
+
+
+def another_of_the_series(a: str, b: str, series: str | None = None) -> bool:
     """Whether two titles have one main title and go on as two books.
 
     Both must have a subtitle. The volumes differ (`same_volume`), or the words do
     (`same_book`) and the subtitles are not nearly equal, so a mistyped title is
     still its own book. One that starts with the other is not nearly equal
-    ("Fire", "Firestorm"): no title here was cut off by a photo.
+    ("Fire", "Firestorm"): no title here was cut off by a photo. `series`, the name
+    of the item's series if it is known, helps to see a subtitle that only gives the
+    place in it (`place_keys`).
     """
-    (main_a, sub_a), (main_b, sub_b) = _split_subtitle(a), _split_subtitle(b)
+    (main_a, sub_a), (main_b, sub_b) = split_subtitle(a), split_subtitle(b)
     if not (sub_a and sub_b) or not fold_title(main_a) or fold_title(main_a) != fold_title(main_b):
         return False
-    ours, theirs = subtitle_keys(sub_a, None), subtitle_keys(sub_b, None)
+    ours, theirs = place_keys(sub_a, series), place_keys(sub_b, series)
     return same_volume(ours, theirs) is False or (
         same_book(ours, theirs) is False
         and not keys_match(title_key(sub_a), title_key(sub_b), SIMILARITY))
@@ -651,7 +785,7 @@ def subtitles_differ(a: str, b: str, threshold: float) -> bool:
     the other, as a cut-off reading is, and two that `keys_match` accepts. Numbers
     are not compared: each caller has its own rule for them.
     """
-    a, b = title_key(_split_subtitle(a)[1]), title_key(_split_subtitle(b)[1])
+    a, b = title_key(split_subtitle(a)[1]), title_key(split_subtitle(b)[1])
     if not a or not b or _text_words(a) == _text_words(b):
         return False
     return not (a.startswith(b) or b.startswith(a) or keys_match(a, b, threshold))
@@ -681,11 +815,54 @@ def keys_match(a: str, b: str, threshold: float) -> bool:
         for x, y in zip(a.split(), b.split()))
 
 
+def contained_in_order(part, whole) -> bool:
+    """Whether the numbers of `part` all stand in `whole`, in the same order."""
+    rest = iter(whole)
+    return all(number in rest for number in part)
+
+
+def another_number(a: str, b: str) -> bool:
+    """Whether two whole titles have the same words and other numbers, as two
+    volumes of one series do ("ワンピース 1", "ワンピース 2").
+
+    One title may have more numbers than the other: "Catch-22: 50th Anniversary
+    Edition" is still "Catch-22".
+    """
+    a, b = title_key(a), title_key(b)
+    ours, theirs = key_numbers(a), key_numbers(b)
+    return bool(ours and theirs and _text_words(a) and _text_words(a) == _text_words(b)
+                and not contained_in_order(ours, theirs) and not contained_in_order(theirs, ours))
+
+
 def _volumes_of_title(title: str) -> tuple[str, ...]:
     """The `_volume_numbers` of a whole title, or else of its decoration: behind a
     long title, a number that stands alone ("Saga: #2") starts only that part."""
     return (_volume_numbers(title_key(title))
             or _volume_numbers(title_key(title[len(_strip_decoration(title)):])))
+
+
+def volumes_differ(a: str, b: str) -> bool:
+    """Whether two whole titles name two volumes: their volume numbers are not the
+    same in the same order (`_volumes_of_title`).
+
+    One title may go on with more numbers, or name none. No words are read, and a
+    year or an edition is no volume.
+    """
+    return any(x != y for x, y in zip(_volumes_of_title(a), _volumes_of_title(b)))
+
+
+def record_names_another_volume(title: str, record_title: str, record_subtitle: str | None) -> bool:
+    """Whether a catalogue record, which may keep its subtitle apart, is another
+    volume than `title` says.
+
+    The whole titles are compared, and then the subtitles alone, because a number in
+    the main title hides one that stands by itself: "The 39 Clues: 1" beside "2".
+    """
+    if volumes_differ(title, names(record_title, record_subtitle)[-1]):
+        return True
+    ours = _volume_numbers(title_key(split_subtitle(title)[1]))
+    return any(x != y for tail in (split_subtitle(record_title)[1], record_subtitle or "")
+               for x, y in zip(ours, _volume_numbers(title_key(tail))))
 
 
 def titles_agree(row_title: str, catalog_title: str | None) -> bool:
@@ -697,7 +874,7 @@ def titles_agree(row_title: str, catalog_title: str | None) -> bool:
 
     Two checks read the whole titles, decoration included, because a long shared
     prefix outvotes the end. The volume numbers must be the same in the same order
-    (`_volumes_of_title`): "Saga Volume 1" is neither "Saga: Volume 2" nor "Saga:
+    (`volumes_differ`): "Saga Volume 1" is neither "Saga: Volume 2" nor "Saga:
     Volume 2, Part 1". One side may go on with more ("Fahrenheit 451 (Book 2 of the
     Classics)") or name none, and other numbers do not count ("1984 (50th
     Anniversary Edition)"). Two subtitles must not differ
@@ -718,8 +895,7 @@ def titles_agree(row_title: str, catalog_title: str | None) -> bool:
         a_nums, b_nums = key_numbers(a), key_numbers(b)
         if a != b and a_nums and b_nums and a_nums != b_nums:
             return False
-        ours, theirs = _volumes_of_title(row_title), _volumes_of_title(catalog_title)
-        if any(x != y for x, y in zip(ours, theirs)):
+        if volumes_differ(row_title, catalog_title):
             return False
         if subtitles_differ(row_title, catalog_title, SIMILARITY):
             return False
@@ -877,6 +1053,39 @@ def search_title_agrees(row_title: str, names) -> bool:
         return any(wanted & _search_forms(name) for name in names if isinstance(name, str))
     except Exception:  # fail closed: `names` may be anything a caller was handed
         return False
+
+
+def names_one_book(ours: str, found: str, series: str | None = None) -> bool | None:
+    """Whether a search answer called `found` is the book called `ours`, for a text
+    that belongs to a work. Give each its fullest title; `series` as `place_keys`.
+
+    - True: the same title (`search_title_agrees`); or one is the other's subtitle,
+      with the series in front ("The Two Towers"); or they differ only in small
+      words, an edition or a kind of book.
+    - None, cannot tell: the same main title, and only one side goes on or names a
+      volume ("Sapiens"); or the same words in another order ("Blood and Fire"); or
+      nearly the same spelling (`titles_agree`).
+    - False: anything else, and a title without a letter or digit. A subtitle that
+      only gives the place in a series (`place_keys`) is no title either.
+    """
+    if search_title_agrees(ours, [found]):
+        return True
+    (main, sub), (found_main, found_sub) = split_subtitle(ours), split_subtitle(found)
+    if any(subtitle_text(place_keys(part, series)) and search_title_agrees(part, [whole])
+           for part, whole in ((sub, found), (found_sub, ours))):
+        return True
+    a, b = title_key(ours), title_key(found)
+    if _text_words(a) and _text_words(a) == _text_words(b):
+        volume = same_volume((a, ""), (b, ""))
+        # A no may come from a number in the main title beside one of an edition
+        # ("Fahrenheit 451: 60th Anniversary Edition"): the subtitles decide.
+        if volume is not False:
+            return volume if _ordered_text_words(a) == _ordered_text_words(b) else None
+    if fold_title(main) and fold_title(main) == fold_title(found_main):
+        answer = same_book(place_keys(sub, series), place_keys(found_sub, series))
+        if answer is not False:
+            return answer
+    return None if titles_agree(ours, found) else False
 
 
 def _game_key(title: str) -> str:

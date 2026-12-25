@@ -1,14 +1,18 @@
 """Review a pressing on an existing item against Shelf's local MusicBrainz stub."""
 
 from contextlib import closing
+import gettext
+from pathlib import Path
 import sqlite3
 
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard, insert_item
+from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard, insert_item, template_env
 
 pytestmark = pytest.mark.e2e
+
+APP_DIR = Path(__file__).resolve().parents[2] / "app"
 
 
 def test_review_cancel_then_attach_selected_fields(server_factory, browser):
@@ -222,3 +226,52 @@ def test_a_refused_discogs_choice_says_why_on_the_items_page(live_server, authed
     expect(refusal).to_have_text("Discogs is not configured")
     expect(page.locator("h1")).to_have_text("Refused pressing")
     assert_reload_is_a_get(page, address, refusal)
+
+
+def _discogs_results(item, lang):
+    """The answer of a Discogs search, from the real fragment."""
+    env = template_env()
+    if lang != "en":
+        words = gettext.translation("messages", APP_DIR / "locales", languages=[lang])
+        env.globals["_"] = lambda text, **values: words.gettext(text) % values if values else words.gettext(text)
+    env.globals.setdefault("base_path", "")
+    found = [{"title": title, "release_date": "1979", "country": "Germany", "label": "EUROPA",
+              "catalog_number": "115 713.2", "format_summary": "CD, Album, Reissue", "barcodes": ["743212"],
+              "discogs_url": "https://www.discogs.com/release/1", "discogs_release_id": n}
+             for n, title in enumerate(("Die drei Fragezeichen - Folge 1: … und der Super-Papagei", "W" * 80, "Kid A"), 1)]
+    return env.get_template("fragments/music_discogs.html").render(
+        item={"id": item}, can_edit=True, configured=True, selected_id=None, selected_release=None,
+        error=None, fields={}, results=found)
+
+
+@pytest.mark.parametrize("lang, locale", [("en", "en-US"), ("de", "de-DE")])
+def test_a_discogs_title_has_room_beside_its_button(live_server, setup_admin, browser, lang, locale):
+    item = insert_item(live_server["data_dir"], title="Disc", media_type="cd")
+    bind_release(live_server["data_dir"], item, f"a-release-of-its-own-{lang}")
+    context = browser.new_context(locale=locale)
+    try:
+        page = attach_page_guard(context.new_page())
+        page.goto(f"{live_server['url']}/login")
+        page.fill("input[name=username]", setup_admin["username"])
+        page.fill("input[name=password]", setup_admin["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{live_server['url']}/")
+        body = _discogs_results(item, lang)
+        page.route(f"**/api/music/items/{item}/discogs", lambda route: route.fulfill(content_type="text/html", body=body))
+        page.goto(f"{live_server['url']}/music/item/{item}")
+        pick = page.locator('form[action$="/discogs/select"]')
+        expect(pick).to_have_count(3)
+        expect(pick.first).to_contain_text("Use this pressing" if lang == "en" else "Diese Pressung")
+        for width in (320, 390, 640, 768, 1024, 1280):
+            page.set_viewport_size({"width": width, "height": 800})
+            rows = pick.evaluate_all("""forms => forms.map(form => {
+                const text = form.previousElementSibling, row = form.parentElement.getBoundingClientRect();
+                const at = form.getBoundingClientRect();
+                return {cut: text.scrollWidth - text.clientWidth, wide: text.clientWidth,
+                        inside: at.left >= row.left && at.right <= row.right && at.bottom <= row.bottom};
+            })""")
+            assert all(r["cut"] <= 0 and r["wide"] >= 180 and r["inside"] for r in rows), (width, rows)
+            assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, width
+        assert_page_clean(page)
+    finally:
+        context.close()

@@ -324,7 +324,7 @@ class TestGooglebooksSearchByTitleAuthorAuthors:
         )
         async with httpx.AsyncClient() as client:
             results = await googlebooks.search_by_title_author("Some Book", None, client)
-        assert results == [{"title": "Some Book", "authors": None, "description": None}]
+        assert results == [{"title": "Some Book", "authors": None, "description": None, "isbns": []}]
 
     @respx.mock
     async def test_a_mapping_authors_value_keeps_the_result_without_authors(self):
@@ -336,7 +336,7 @@ class TestGooglebooksSearchByTitleAuthorAuthors:
         )
         async with httpx.AsyncClient() as client:
             results = await googlebooks.search_by_title_author("Some Book", None, client)
-        assert results == [{"title": "Some Book", "authors": None, "description": None}]
+        assert results == [{"title": "Some Book", "authors": None, "description": None, "isbns": []}]
 
     @respx.mock
     async def test_a_well_formed_volume_joins_its_authors(self):

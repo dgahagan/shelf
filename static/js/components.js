@@ -126,6 +126,9 @@ document.addEventListener('alpine:init', function () {
     // After anything else the server may have saved either state, so the box is
     // ticked: a wrong tick costs a reload, a wrong empty box hides that the
     // person's name is showing.
+    // A 403 is clear without JSON: it is sent before the route runs, so nothing
+    // was written and the box goes back. One with an HX-Trigger has been worded by
+    // then (the `fetch` wrapper in app.js), so only a bare one gets a message.
     Alpine.data('shareFinished', function () {
         return {
             saving: false,
@@ -137,12 +140,14 @@ document.addEventListener('alpine:init', function () {
                 this.saving = true;
                 const form = new FormData();
                 form.append('on', wanted ? '1' : '');
-                let result = null;
+                let result = null, refused = false, worded = false;
                 try {
                     const r = await fetch(shelfUrl('/api/account/share-finished/' + box.value), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                    refused = r.status === 403;
+                    worded = r.headers.has('HX-Trigger');
                     result = await r.json();
                 } catch (e) {
-                    // No reply, or not JSON: unclear, handled below.
+                    // No reply, or not JSON: handled below.
                 }
                 if (result && result.ok === true) {
                     box.checked = wanted;
@@ -150,6 +155,9 @@ document.addEventListener('alpine:init', function () {
                 } else if (result && result.ok === false) {
                     box.checked = !wanted;
                     showToast(result.message || t('Could not save. Try again.'), 'error');
+                } else if (refused) {
+                    box.checked = !wanted;
+                    if (!worded) showToast(t('Could not save. Try again.'), 'error');
                 } else {
                     box.checked = true;
                     showToast(t('Shelf could not confirm this change. The box is ticked to be safe. Reload the page to see what is saved.'), 'error');

@@ -1,5 +1,7 @@
 """Tests for synopsis lookup and backfill (services/synopsis.py + endpoints)."""
+import itertools
 import json
+from dataclasses import dataclass
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -7,8 +9,9 @@ import pytest
 import respx
 
 from app.database import get_db
-from app.services import provider_result, synopsis
+from app.services import provider_result, synopsis, title_match
 from tests.conftest import _insert_item
+from tests.test_title_match import book_pairs
 
 GB_URL = "https://www.googleapis.com/books/v1/volumes"
 OL_SEARCH_URL = "https://openlibrary.org/search.json"
@@ -291,10 +294,11 @@ class TestTitlesInEveryScript:
     @pytest.mark.parametrize("title,authors,found,stored", [
         ("Идиот 1", None, "Война 1", None),
         ("Война и мир", None, "Война и мир", "About it."),
-        # With an author, only the author is checked.
-        ("Идиот 1", "Лев Толстой", "Война и мир", "About it."),
+        # The right author is not enough.
+        ("Идиот 1", "Лев Толстой", "Война и мир", None),
+        ("Война и мир", "Лев Толстой", "ВОЙНА И МИР", "About it."),
         ("Мёртвые души. Том первый", None, "Мёртвые души. Том второй", None),
-    ], ids=["another-title", "own-title", "author-only", "another-word-volume"])
+    ], ids=["another-title", "own-title", "author-only", "author-and-title", "another-word-volume"])
     @respx.mock
     @pytest.mark.asyncio
     async def test_the_description_that_is_stored(self, title, authors, found, stored):
@@ -309,31 +313,71 @@ FELLOWSHIP, TOWERS = "The Fellowship of the Ring", "The Two Towers"
 with_and_without_author = pytest.mark.parametrize("authors", [TOLKIEN, None], ids=["author", "no-author"])
 
 
+PROVIDERS = ["hardcover", "openlibrary", "google"]
+each_provider = pytest.mark.parametrize("provider", PROVIDERS)
+
+
+@dataclass
+class Book:
+    """One answer of a provider's search. `edition` is the title and the subtitle of
+    the edition Open Library ranks first, `names` are Hardcover's alternative titles."""
+
+    title: str
+    subtitle: str | None = None
+    text: str | None = "The text."
+    author: str = TOLKIEN
+    isbns: tuple = ()
+    edition: tuple | None = None
+    names: tuple = ()
+
+
+def _serve(provider, books, router=respx):
+    """`provider` answers a title search with `books`, in its own shape, and the other
+    two with nothing. Nobody knows the item's ISBN. Returns the routes of the Open
+    Library works, one for each book."""
+    volumes = [{"volumeInfo": {
+        "title": b.title, "subtitle": b.subtitle, "authors": [b.author], "description": b.text,
+        "industryIdentifiers": [
+            {"type": "ISBN_13" if len(isbn.replace("-", "")) == 13 else "ISBN_10", "identifier": isbn}
+            for isbn in b.isbns]}} for b in books] if provider == "google" else []
+    docs = [{"key": f"/works/OL{n}W", "title": b.title, "subtitle": b.subtitle,
+             "author_name": [b.author], "isbn": list(b.isbns),
+             **({"editions": {"docs": [dict(zip(("title", "subtitle"), b.edition))]}} if b.edition else {})}
+            for n, b in enumerate(books)] if provider == "openlibrary" else []
+    hits = [{"document": {"id": str(n), "title": b.title, "subtitle": b.subtitle,
+                          "author_names": [b.author], "description": b.text, "isbns": list(b.isbns),
+                          "alternative_titles": list(b.names)}}
+            for n, b in enumerate(books)] if provider == "hardcover" else []
+
+    def google(request):
+        # The lookup by ISBN asks the same address first.
+        by_isbn = request.url.params["q"].startswith("isbn:")
+        return httpx.Response(200, json={"items": [] if by_isbn else volumes})
+
+    router.get(GB_URL).mock(side_effect=google)
+    router.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": docs}))
+    router.post("https://api.hardcover.app/v1/graphql").mock(return_value=httpx.Response(
+        200, json={"data": {"search": {"results": {"hits": hits}}}}))
+    return [router.get(f"https://openlibrary.org/works/OL{n}W.json").mock(
+        return_value=httpx.Response(200, json={"description": b.text} if b.text else {}))
+        for n, b in enumerate(books)]
+
+
+async def _look_up(title, authors, **fields):
+    async with httpx.AsyncClient() as client:
+        return await synopsis.fetch_description(
+            fields.pop("isbn", None), title, authors, client, hc_token="hc-test-token", **fields)
+
+
 class TestAnotherBookOfTheSeries:
     """`books` are what one provider answers, in order: (title, subtitle, description)."""
 
     @staticmethod
     def _answer(provider, books):
-        gb = ol = {}
-        if provider == "google":
-            gb = {"items": [{"volumeInfo": {
-                "title": f"{title}: {sub}" if sub else title, "authors": [TOLKIEN],
-                **({"description": text} if text else {})}} for title, sub, text in books]}
-        elif provider == "openlibrary":
-            ol = {"docs": [{"key": f"/works/OL{n}W", "title": title, "author_name": [TOLKIEN],
-                            **({"subtitle": sub} if sub else {})}
-                           for n, (title, sub, _text) in enumerate(books)]}
-        respx.get(GB_URL).mock(return_value=httpx.Response(200, json=gb))
-        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json=ol))
-        works = [respx.get(f"https://openlibrary.org/works/OL{n}W.json").mock(
-            return_value=httpx.Response(200, json={"description": text} if text else {}))
-            for n, (*_names, text) in enumerate(books)]
-        hits = [{"document": {"id": str(n), "title": f"{title}: {sub}" if sub else title,
-                              "author_names": [TOLKIEN], "description": text}}
-                for n, (title, sub, text) in enumerate(books)] if provider == "hardcover" else []
-        respx.post("https://api.hardcover.app/v1/graphql").mock(return_value=httpx.Response(
-            200, json={"data": {"search": {"results": {"hits": hits}}}}))
-        return works
+        if provider == "openlibrary":
+            return _serve(provider, [Book(title, sub, text) for title, sub, text in books])
+        return _serve(provider, [Book(f"{title}: {sub}" if sub else title, None, text)
+                                 for title, sub, text in books])
 
     async def _fetch(self, provider, books, title, authors, subtitle=None):
         self.works = self._answer(provider, books)
@@ -364,10 +408,13 @@ class TestAnotherBookOfTheSeries:
     @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
     @with_and_without_author
     @respx.mock
-    async def test_the_search_goes_on_to_a_bare_answer(self, provider, authors):
-        books = [(RINGS, TOWERS, "About Towers."), (RINGS, None, "About Fellowship.")]
+    async def test_a_bare_answer_counts_only_without_a_second_book(self, provider, authors):
+        """Beside *The Two Towers*, a bare *The Lord of the Rings* may be either book."""
+        bare = (RINGS, None, "About one of them.")
         assert await self._fetch(
-            provider, books, RINGS, authors, FELLOWSHIP) == "About Fellowship."
+            provider, [bare], RINGS, authors, FELLOWSHIP) == "About one of them."
+        assert await self._fetch(
+            provider, [(RINGS, TOWERS, "About Towers."), bare], RINGS, authors, FELLOWSHIP) is None
 
     @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
     @pytest.mark.parametrize("title,own,other", [
@@ -408,9 +455,16 @@ class TestAnotherBookOfTheSeries:
     @pytest.mark.parametrize("provider", ["hardcover", "google"])
     @respx.mock
     async def test_a_book_called_like_the_stored_subtitle_is_not_the_item(self, provider):
-        """A pin: without an author the whole name must be equal, not most words of it."""
-        books = [("A Novel", None, "Wrong."), ("Dune: A Novel Companion", None, "Wrong.")]
-        assert await self._fetch(provider, books, "Dune", None, "A Novel") is None
+        assert await self._fetch(
+            provider, [("A Novel", None, "Wrong.")], "Dune", None, "A Novel") is None
+
+    @pytest.mark.parametrize("provider", ["hardcover", "google"])
+    @respx.mock
+    async def test_a_longer_title_is_used_only_when_the_item_is_not_found(self, provider):
+        """A pin: without an author, nothing tells a book about *Dune* from *Dune*."""
+        companion, dune = ("Dune: A Novel Companion", None, "About it."), ("Dune", "A Novel", "Its own.")
+        assert await self._fetch(provider, [companion, dune], "Dune", None, "A Novel") == "Its own."
+        assert await self._fetch(provider, [companion], "Dune", None, "A Novel") == "About it."
 
     @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
     @pytest.mark.parametrize("title,subtitle,found,found_subtitle", [
@@ -457,6 +511,484 @@ class TestAnotherBookOfTheSeries:
         self._answer("openlibrary", [("Saga", "Firestorm", "Wrong."), ("Saga", "Fire", "Its own.")])
         assert admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json() == {"ok": True}
         assert _row(db, item_id)[0] == "Its own."
+
+
+# ── Which answer is the item's book ─────────────────────────────────────────
+
+ISBN = "9780306406157"
+AUTHOR = "A. Kumar"
+EYE, PLACE = "The Eye of the World", "Book 1 of The Wheel of Time"
+WHEEL = "The Wheel of Time"
+HUMANKIND = "A Brief History of Humankind"
+# (one title, the other title, the series, one book?). Each holds both ways round.
+BRACKETS = [
+    *(("Sapiens" + bracket, f"Sapiens: {HUMANKIND}", None, True) for bracket in (
+        " (Unabridged)", " (Deluxe Edition)", " (2nd Edition)", " [Audiobook]", " (Illustrated) (Unabridged)",
+        "（新装版）", " (3. Auflage)")),
+    ("Sapiens (Unabridged)", "Sapiens (Illustrated)", None, True),
+    (f"{EYE} ({WHEEL}, #1)", f"{EYE}: A Tale of Two Rivers", WHEEL, True),
+    (f"{EYE} ({WHEEL}: Book 1)", f"{EYE}: A Tale of Two Rivers", WHEEL, True),
+    (f"{EYE} ({WHEEL}, #1) (Unabridged)", f"{EYE}: A Tale of Two Rivers", WHEEL, True),
+    (f"{EYE}: A Tale of Two Rivers ({WHEEL}, #1)", f"{EYE}: Book One", WHEEL, True),
+    # The volume in the bracket counts.
+    ("Saga (Volume 2)", "Saga: Volume One", None, False),
+    ("Saga (Volume 2) (Unabridged)", "Saga: Volume One", None, False),
+    ("Saga (Saga, #2)", "Saga: Volume One", "Saga", False),
+    (f"{EYE} ({WHEEL}, #1)", f"{EYE}: Book 2 of {WHEEL}", WHEEL, False),
+    (f"{EYE}: A Tale of Two Rivers ({WHEEL}, #1)", f"{EYE}: Book 2 of {WHEEL}", WHEEL, False),
+    (f"{EYE} ({WHEEL}, #1)", f"{EYE} ({WHEEL}, #2)", WHEEL, False),
+    # Other words stay part of the title.
+    ("Sapiens (A Graphic History)", f"Sapiens: {HUMANKIND}", None, False),
+    ("Sapiens (The Unabridged Guide)", f"Sapiens: {HUMANKIND}", None, False),
+    (f"{EYE} (The Long Road, #1)", f"{EYE}: A Tale of Two Rivers", WHEEL, False),
+    (f"{EYE} ({WHEEL}, #1)", f"{EYE}: A Tale of Two Rivers", None, False),
+    # The bracket hides no other book.
+    ("Dune (Unabridged)", "Dune Messiah (Unabridged)", None, False),
+    (f"{RINGS}: {TOWERS} (Unabridged)", f"{RINGS}: {FELLOWSHIP}", None, False),
+    ("(Unabridged)", "Dune", None, False),
+]
+
+
+def _about(title, subtitle=None, **more):
+    return Book(title, subtitle, **{"text": f"About {title}: {subtitle}.", "author": AUTHOR, **more})
+
+
+LISTS = {
+    # (the item's title, author and ISBN; the answers; which one is used)
+    "right one second": (("Dune", AUTHOR), [_about("Dune Messiah"), _about("Dune")], 1),
+    "right one has no text": (("Dune", AUTHOR), [_about("Dune", text=None), _about("Dune Messiah")], None),
+    "right one has no text, bare series": (
+        ("Dune: House Atreides", AUTHOR), [_about("Dune: House Atreides", text=None), _about("Dune")], None),
+    "bare name, two books": (
+        (RINGS, AUTHOR), [_about(RINGS, TOWERS), _about(RINGS, "The Return of the King")], None),
+    "bare name in front of the right book": (
+        (f"{RINGS}: {TOWERS}", AUTHOR), [_about(RINGS), _about(TOWERS)], 1),
+    "briefer first": (("A Brief History of Time", AUTHOR),
+                      [_about("A Briefer History of Time"), _about("A Brief History of Time")], 1),
+    "aliens first": (("Alien", AUTHOR), [_about("Aliens"), _about("Alien")], 1),
+    "bare, siblings known": (
+        ("Dune: House Atreides", AUTHOR), [_about("Dune"), _about("Dune", "House Harkonnen")], None),
+    "no author, exact second": (("Dune Messiah", None), [_about("Dune"), _about("Dune Messiah")], 1),
+    "no author, file name": (
+        ("mark-hatmaker-no-holds-barred-fighting", None),
+        [_about("Completely Different Book"), _about("No Holds Barred Fighting")], 1),
+    "no author, file name and year": (
+        ("1984_george_orwell_2004", None), [_about("Animal Farm"), _about("1984")], 1),
+    "ISBN proves the second": (
+        ("L'Étranger", AUTHOR, ISBN), [_about("La Peste"), _about("The Stranger", isbns=(ISBN,))], 1),
+    # Known costs and limits. Do not "correct" these.
+    # Lost: a second record of the right book, without a text, and a graphic history.
+    "duplicate record without text": (
+        ("Sapiens", AUTHOR),
+        [_about("Sapiens", text=None), _about("Sapiens", "A Brief History of Humankind")], None),
+    "full title, bare name and a sibling": (
+        ("Sapiens: A Brief History of Humankind", AUTHOR),
+        [_about("Sapiens"), _about("Sapiens", "A Graphic History")], None),
+    # Wrong: only an author tells these books from the item's.
+    "no author, long title": (
+        ("Война и мир", None),
+        [_about("Война и мир / Voĭna i mir"), _about("Война и мир", "лекции о романе")], 1),
+    "no author, part of ours only": (("Dune Messiah", None), [_about("Dune")], 0),
+}
+
+
+class TestTheItemsOwnBook:
+    @each_provider
+    @pytest.mark.parametrize("item,answers,used", LISTS.values(), ids=LISTS.keys())
+    async def test_a_list_of_answers(self, provider, item, answers, used):
+        title, author, isbn = (*item, None)[:3]
+        with respx.mock(assert_all_called=False) as router:
+            works = _serve(provider, answers, router)
+            found = await _look_up(title, author, isbn=isbn)
+        assert found == (None if used is None else answers[used].text)
+        if provider == "openlibrary" and used is not None:
+            # No request for the text of an answer that is not used.
+            assert [work.called for work in works] == [n == used for n in range(len(works))]
+
+    @respx.mock
+    async def test_a_yes_without_a_text_sends_the_search_on(self):
+        """Not to the unsure answer behind it, but to the next provider."""
+        _serve("openlibrary", [_about("Sapiens", text="From Open Library.")])
+        hits = [{"document": {"title": "Sapiens", "author_names": [AUTHOR]}},
+                {"document": {"title": "Sapiens: A Graphic History", "author_names": [AUTHOR],
+                              "description": "Unsure."}}]
+        respx.post("https://api.hardcover.app/v1/graphql").mock(return_value=httpx.Response(
+            200, json={"data": {"search": {"results": {"hits": hits}}}}))
+        assert await _look_up("Sapiens", AUTHOR) == "From Open Library."
+
+    @each_provider
+    @pytest.mark.parametrize("ours,theirs", itertools.product(
+        ["9780306406157", "0306406152", "0-306-40615-2", "978-0-306-40615-7"], repeat=2))
+    @respx.mock
+    async def test_the_isbn_is_proof_in_every_form(self, provider, ours, theirs):
+        _serve(provider, [_about("La Peste"), _about("The Stranger", isbns=("0804429588", theirs))])
+        assert await _look_up("L'Étranger", AUTHOR, isbn=ours) == "About The Stranger: None."
+
+    @each_provider
+    @pytest.mark.parametrize("ours,theirs", [
+        ("080442957X", "9780804429573"), ("9780804429573", "0-8044-2957-x"), ("080442957X", "080442957X")])
+    @respx.mock
+    async def test_an_isbn_that_ends_in_x_is_proof(self, provider, ours, theirs):
+        _serve(provider, [_about("The Stranger", isbns=(theirs,))])
+        assert await _look_up("L'Étranger", AUTHOR, isbn=ours) == "About The Stranger: None."
+
+    @each_provider
+    @pytest.mark.parametrize("isbn", ["9780306406158", "0306406153", "9780306406"])
+    @respx.mock
+    async def test_an_invalid_isbn_on_both_sides_proves_nothing(self, provider, isbn):
+        _serve(provider, [_about("The Stranger", isbns=(isbn,))])
+        assert await _look_up("L'Étranger", AUTHOR, isbn=isbn) is None
+
+    @each_provider
+    @pytest.mark.parametrize("title", ["Dune", "The Dosadi Experiment"])
+    @respx.mock
+    async def test_another_author_is_refused_with_the_right_isbn(self, provider, title):
+        """With the right title it is a pin."""
+        _serve(provider, [_about(title, author="SparkNotes Editors", isbns=(ISBN,))])
+        assert await _look_up("Dune", "Frank Herbert", isbn=ISBN) is None
+
+    @pytest.mark.parametrize("title,subtitle,book,used", [
+        ("Der Prozeß", None, {"names": ("Der Prozess", "Le Procès")}, True),
+        ("Der Prozeß", "Roman", {"names": ("Le Procès", "Der Prozeß: Roman")}, True),
+        ("Der Prozeß", None, {"names": ("Le Procès",)}, False),
+        ("Der Prozeß", None, {}, False),
+    ])
+    @pytest.mark.parametrize("author", [AUTHOR, None], ids=["author", "no-author"])
+    @respx.mock
+    async def test_an_alternative_title_of_hardcover(self, title, subtitle, book, used, author):
+        _serve("hardcover", [_about("The Castle"), _about("The Trial", **book)])
+        found = await _look_up(title, author, subtitle=subtitle)
+        assert found == ("About The Trial: None." if used else None)
+
+    @pytest.mark.parametrize("title,work,edition,used", [
+        ("Der Prozeß", "The Trial", ("Der Prozeß",), True),
+        ("Der Prozeß", "The Trial", ("Der Prozeß", "Roman"), True),
+        ("Der Prozeß: Roman", "The Trial", ("Der Prozeß", "Roman"), True),
+        ("L'Étranger", "The Stranger", ("L'etranger",), True),
+        ("ワンピース 1", "ワンピース", ("ワンピース 1",), True),
+        ("Catch-22: 50th Anniversary Edition", "Catch-22", ("Catch-22", "50th Anniversary Edition"), True),
+        ("Der Prozeß", "Das Schloss", ("Das Schloß",), False),
+        # The text is the work's, and the work is another volume.
+        ("ワンピース 1", "ワンピース 2", ("ワンピース 1",), False),
+        ("One Piece, Vol. 1", "One Piece, Vol. 2", ("One Piece, Vol. 1",), False),
+        ("Saga Volume 1", "Saga Volume 2 Part 1", ("Saga Volume 1",), False),
+        ("One Piece, Vol. 1", "One Piece, Vol. 2: Buggy the Clown", ("One Piece, Vol. 1",), False),
+        ("My Hero Academia 1", "My Hero Academia 2: Rampage", ("My Hero Academia 1",), False),
+        # A known limit: a bare number behind a long title is not read as a volume.
+        ("My Hero Academia 1", "My Hero Academia 2 Part 1", ("My Hero Academia 1",), True),
+    ])
+    async def test_an_edition_of_open_library(self, title, work, edition, used):
+        with respx.mock(assert_all_called=False) as router:
+            route, = _serve("openlibrary", [_about(work, edition=edition)], router)
+            found = await _look_up(title, AUTHOR)
+        assert found == (f"About {work}: None." if used else None)
+        assert route.called is used
+
+    @pytest.mark.parametrize("title,wrong,right", [
+        ("ワンピース 1", _about("ワンピース 2", edition=("ワンピース 1",)), _about("ワンピース 1")),
+        ("One Piece, Vol. 1", _about("One Piece, Vol. 2", edition=("One Piece, Vol. 1",)),
+         _about("One Piece, Volume 1")),
+        ("Saga Volume 1", _about("Saga Volume 2 Part 1", edition=("Saga Volume 1",)), _about("Saga Volume 1")),
+        ("One Piece, Vol. 1", _about("One Piece, Vol. 2: Buggy the Clown", edition=("One Piece, Vol. 1",)),
+         _about("One Piece, Vol. 1")),
+        ("My Hero Academia 1", _about("My Hero Academia 2: Rampage", edition=("My Hero Academia 1",)),
+         _about("My Hero Academia 1")),
+        # The bare title of an edition is no proof.
+        ("Dune", _about("Dune", "House Atreides", edition=("Dune", "House Atreides")), _about("Dune")),
+    ])
+    async def test_an_edition_does_not_beat_the_right_work(self, title, wrong, right):
+        with respx.mock(assert_all_called=False) as router:
+            works = _serve("openlibrary", [wrong, right], router)
+            assert await _look_up(title, AUTHOR) == right.text
+        assert [work.called for work in works] == [False, True]
+
+    @pytest.mark.parametrize("text", ["The text.", None], ids=["text", "no-text"])
+    @pytest.mark.parametrize("author", [AUTHOR, None], ids=["author", "no-author"])
+    async def test_an_edition_is_a_yes(self, author, text):
+        """It wins over the unsure answer in front of it, also when it has no text."""
+        with respx.mock(assert_all_called=False) as router:
+            works = _serve("openlibrary", [
+                _about("Der Prozeß", "A Guide"), _about("The Trial", edition=("Der Prozeß",), text=text)], router)
+            assert await _look_up("Der Prozeß", author) == text
+        assert [work.called for work in works] == [False, True]
+
+    @each_provider
+    @pytest.mark.parametrize("title,subtitle,wrong,right", [
+        ("Fire and Blood", None, "Blood and Fire", "Fire and Blood"),
+        (EYE, PLACE, PLACE, f"{EYE}: {PLACE}"),
+        ("frank-herbert-dune", "Messiah", "Dune", "Dune: Messiah"),
+    ], ids=["word-order", "place-in-a-series", "file-name"])
+    @pytest.mark.parametrize("wrong_first", [True, False])
+    async def test_the_whole_name_wins_in_both_orders(
+            self, provider, title, subtitle, wrong, right, wrong_first):
+        books = [_about(wrong, author="Frank Herbert"), _about(right, author="Frank Herbert")]
+        with respx.mock(assert_all_called=False) as router:
+            _serve(provider, books if wrong_first else books[::-1], router)
+            found = await _look_up(title, "Frank Herbert", subtitle=subtitle)
+        assert found == books[1].text
+
+    @each_provider
+    @pytest.mark.parametrize("one,other,series,used", BRACKETS)
+    @pytest.mark.parametrize("apart", [False, True], ids=["in-the-title", "apart"])
+    async def test_a_bracket_at_the_end(self, provider, one, other, series, used, apart):
+        """`apart`: the subtitle is in the field of its own, on the item and in the answer."""
+        def fields(name):
+            main, tail = title_match.split_subtitle(name)
+            return (main, tail) if apart and tail and "(" not in main else (name, None)
+
+        for ours, theirs in ((one, other), (other, one)):
+            with respx.mock(assert_all_called=False) as router:
+                _serve(provider, [_about(*fields(theirs), text="The text.")], router)
+                title, subtitle = fields(ours)
+                found = await _look_up(title, AUTHOR, subtitle=subtitle, series_name=series)
+            assert found == ("The text." if used else None), (ours, theirs)
+
+    @respx.mock
+    async def test_a_bracket_in_front_of_the_stored_subtitle(self):
+        _serve("google", [_about("Sapiens", HUMANKIND, text="Its own.")])
+        assert await _look_up("Sapiens (Unabridged)", AUTHOR, subtitle=HUMANKIND) == "Its own."
+
+    @pytest.mark.parametrize("edition", [{"names": ("Der Prozeß (Ungekürzt)",)}, {"names": ("Der Prozeß",)}])
+    @pytest.mark.parametrize("title", ["Der Prozeß", "Der Prozeß (Ungekürzte Ausgabe)"])
+    @respx.mock
+    async def test_a_bracket_in_an_alternative_title(self, title, edition):
+        _serve("hardcover", [_about("The Trial", text="Its own.", **edition)])
+        assert await _look_up(title, AUTHOR) == "Its own."
+
+    @each_provider
+    async def test_a_bracket_does_not_hide_a_second_book(self, provider):
+        answers = [_about("Sapiens", HUMANKIND), _about("Sapiens", "A Graphic History")]
+        with respx.mock(assert_all_called=False) as router:
+            _serve(provider, answers, router)
+            assert await _look_up("Sapiens (Unabridged)", AUTHOR) is None
+
+    @each_provider
+    @pytest.mark.parametrize("subtitle", ["Animal Farm", "ANIMAL FARM!", "The Animal Farm"])
+    @pytest.mark.parametrize("title", ["Animal Farm", "animal-farm"])
+    @pytest.mark.parametrize("author", [AUTHOR, None], ids=["author", "no-author"])
+    @pytest.mark.parametrize("found", [("Animal Farm", None), ("Animal Farm", "A Fairy Story"),
+                                       ("Animal Farm: A Fairy Story", None), ("Animal Farm", "Animal Farm")])
+    @respx.mock
+    async def test_a_stored_subtitle_that_repeats_the_title_says_nothing(
+            self, provider, title, subtitle, author, found):
+        _serve(provider, [_about("Animal Tales"), _about(*found, text="Its own.")])
+        assert await _look_up(title, author, subtitle=subtitle) == "Its own."
+
+    @each_provider
+    @pytest.mark.parametrize("author", [AUTHOR, None], ids=["author", "no-author"])
+    @pytest.mark.parametrize("title,subtitle", [
+        ("Game Engine Black Book: Wolfenstein 3D", "Wolfenstein 3D"), ("Saga: Volume 1", "Volume 1")])
+    @respx.mock
+    async def test_a_subtitle_in_both_fields_of_the_answer(self, provider, title, subtitle, author):
+        """On either side or on both, it is there once."""
+        for stored, sent in ((subtitle, None), (None, subtitle), (subtitle, subtitle)):
+            _serve(provider, [_about("Saga: Volume 2"), _about(title, sent, text="Its own.")])
+            assert await _look_up(title, author, subtitle=stored) == "Its own.", (stored, sent)
+
+    @each_provider
+    @pytest.mark.parametrize("title,subtitle,found,used", [
+        ("Fire and Blood", None, "Blood and Fire", True),
+        ("frank-herbert-dune", "Messiah", "Dune", True),
+        ("frank-herbert-dune", "Messiah", "Dune Messiah", True),
+        ("frank-herbert-dune", "Messiah", "Dune: House Atreides", False),
+        (EYE, PLACE, PLACE, False),
+    ])
+    @respx.mock
+    async def test_the_same_answers_alone(self, provider, title, subtitle, found, used):
+        _serve(provider, [_about(found, author="Frank Herbert", text="The text.")])
+        assert await _look_up(title, "Frank Herbert", subtitle=subtitle) == ("The text." if used else None)
+
+    @each_provider
+    @pytest.mark.parametrize("title,author,found,used", [
+        ("frank-herbert-dune", "Frank Herbert", "Dune", True),
+        ("frank-herbert-dune", "Frank Herbert", "Dune Messiah", False),
+        ("dune-messiah", "Frank Herbert", "Dune", False),
+        ("mark-hatmaker-no-holds-barred-fighting", "Mark Hatmaker", "No-Holds-Barred Fighting", True),
+        ("mark-hatmaker-no-holds-barred-fighting", None, "No-Holds-Barred Fighting", True),
+        ("frank-herbert", "Frank Herbert", "???", False),
+        # Not a file name: the author's words count.
+        ("Frank Herbert Dune", "Frank Herbert", "Dune", False),
+    ])
+    @respx.mock
+    async def test_a_title_made_from_a_file_name(self, provider, title, author, found, used):
+        _serve(provider, [Book(found, author=author or "Somebody Else")])
+        assert await _look_up(title, author) == ("The text." if used else None)
+
+    @respx.mock
+    async def test_a_file_name_is_a_yes(self):
+        """It wins over an unsure answer in front of it."""
+        _serve("hardcover", [_about("Frank Herbert Dune: A Graphic Novel", author="Frank Herbert"),
+                             _about("Dune", author="Frank Herbert")])
+        assert await _look_up("frank-herbert-dune", "Frank Herbert") == "About Dune: None."
+
+    @pytest.mark.parametrize("answers", [3, 4])
+    def test_a_yes_wins_wherever_it_stands(self, answers):
+        """G320: with three and four answers, not only two."""
+        others = ["Dune: House Atreides", "Dune Messiah", "Dune (Dune Chronicles, #1)", "Dune: Part One"]
+        for chosen in itertools.combinations(others, answers - 1):
+            for order in itertools.permutations([*chosen, "Dune"]):
+                got = synopsis.usable_answers([{"title": t} for t in order], "Dune", None)
+                assert [answer["title"] for answer in got] == ["Dune"], order
+
+    def test_the_providers_order_stays_among_equals(self):
+        titles = ["Sapiens: A Brief History", "Dune", "Sapiens: A Brief History of Humankind"]
+        got = synopsis.usable_answers([{"title": t} for t in titles], "Sapiens", None)
+        assert [answer["title"] for answer in got] == [titles[0], titles[2]]
+
+    # Typed out from the design's measurement: the only pairs where the answer differs
+    # from `BOOK_PAIRS`, which is the table of the import and the links.
+    OTHER_ANSWER = [
+        ({"Moby-Dick", "Moby-Dick - The Whale"}, False),
+        ({"Saga: Volume 1", "Saga: Volume 1: Book 1 of the Saga"}, False),
+        ({"Bad Science: The Colour of Truth", "Bad Science: The Color of Truth"}, True),
+    ]
+
+    def test_every_pair_of_the_import(self):
+        differ = []
+        for ours, found, one_book, _linked in book_pairs():
+            answer = {"title": found[0], "authors": AUTHOR}
+            if found[1]:
+                answer["work_title_with_subtitle"] = ": ".join(found)
+            used = bool(synopsis.usable_answers([answer], ours[0], AUTHOR, subtitle=ours[1]))
+            if used is not one_book:
+                differ.append(({": ".join(filter(None, book)) for book in (ours, found)}, used))
+        assert len(differ) == 6
+        assert all(pair in self.OTHER_ANSWER for pair in differ)
+
+    def test_an_answer_without_the_new_fields_is_judged_by_its_title(self):
+        """G87."""
+        for title, used in (("Dune", True), ("Dune Messiah", False), (None, False)):
+            answer = {"title": title, "authors": AUTHOR}
+            assert bool(synopsis.usable_answers([answer], "Dune", AUTHOR, isbn=ISBN)) is used
+
+
+class TestASubtitleThatOnlyNamesTheSeries:
+    """Hardcover stores one for many items. It proves the volume, never another book."""
+
+    @each_provider
+    @pytest.mark.parametrize("series_name", [None, "The Wheel of Time"], ids=["no-series", "series"])
+    @pytest.mark.parametrize("ours,theirs", [
+        (PLACE, "A Novel"), ("A Novel", PLACE), (PLACE, None), (PLACE, PLACE),
+        ("The Wheel of Time, Book 1", "A Novel"), ("A Novel", "The Wheel of Time, Book 1")])
+    @respx.mock
+    async def test_the_book_keeps_its_text(self, provider, series_name, ours, theirs):
+        _serve(provider, [_about("The Great Hunt"), _about(EYE, theirs, text="About the Eye.")])
+        found = await _look_up(EYE, AUTHOR, subtitle=ours, series_name=series_name)
+        assert found == "About the Eye."
+
+    @each_provider
+    @pytest.mark.parametrize("answers", [
+        [_about(EYE, "Book 2 of The Wheel of Time")],
+        [_about(EYE, "A Novel"), _about(EYE, "Book 2 of The Wheel of Time")],
+        [_about("The Great Hunt", "Book 2 of The Wheel of Time")],
+    ], ids=["another-volume", "a-second-book", "another-title"])
+    async def test_another_volume_is_refused(self, provider, answers):
+        with respx.mock(assert_all_called=False) as router:
+            _serve(provider, answers, router)
+            assert await _look_up(EYE, AUTHOR, subtitle=PLACE) is None
+
+    @pytest.mark.parametrize("how", ["button", "backfill"])
+    @pytest.mark.parametrize("place,series_name", [
+        (PLACE, None), (PLACE, "The Wheel of Time"), ("Book 1, The Wheel of Time", "The Wheel of Time")])
+    @respx.mock
+    def test_the_stored_fields_reach_the_check(self, how, place, series_name, admin_client, db):
+        item_id = _insert_item(db, title=EYE, subtitle=place, series_name=series_name, isbn=None,
+                               authors=AUTHOR)
+        db.commit()
+        _serve("openlibrary", [_about(EYE, "A Novel", text="About the Eye.")])
+        if how == "button":
+            assert admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json() == {"ok": True}
+        else:
+            assert _backfill(admin_client)[-1]["success"] == 1
+        assert _row(db, item_id)[0] == "About the Eye."
+
+
+def _closest(title):
+    return f"The closest answer was “{title}”. Its title is different, so its synopsis was not used."
+
+
+class TestTheClosestAnswer:
+    """What the button says when nothing was stored. The bulk fill says nothing."""
+
+    def _press(self, client, db, title="L'Étranger", authors=AUTHOR, **fields):
+        db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('hardcover_token', 't')")
+        item_id = _insert_item(db, title=title, isbn=None, authors=authors, **fields)
+        db.commit()
+        return client.post(f"/api/items/{item_id}/fetch-synopsis").json()
+
+    @pytest.mark.parametrize("provider", ["hardcover", "google"])
+    @respx.mock
+    def test_the_first_refused_one_is_named_once(self, provider, admin_client, db):
+        _serve(provider, [_about("The Fall", text=None), _about("The Stranger", author="Another Writer"),
+                          _about("The Stranger", "A Novel"), _about("La Peste")])
+        assert self._press(admin_client, db) == {
+            "ok": False, "message": "No synopsis found", "closest": _closest("The Stranger: A Novel")}
+
+    @respx.mock
+    def test_hardcover_comes_before_google_books(self, admin_client, db):
+        _serve("google", [_about("La Peste")])
+        respx.post("https://api.hardcover.app/v1/graphql").mock(return_value=httpx.Response(200, json={
+            "data": {"search": {"results": {"hits": [{"document": {
+                "title": "The Stranger", "author_names": [AUTHOR], "description": "x"}}]}}}}))
+        assert self._press(admin_client, db)["closest"] == _closest("The Stranger")
+
+    @respx.mock
+    def test_a_later_provider_that_knows_the_book_ends_it(self, admin_client, db):
+        _serve("google", [_about("L'Étranger")])
+        respx.post("https://api.hardcover.app/v1/graphql").mock(return_value=httpx.Response(200, json={
+            "data": {"search": {"results": {"hits": [{"document": {
+                "title": "The Stranger", "author_names": [AUTHOR], "description": "x"}}]}}}}))
+        assert self._press(admin_client, db) == {"ok": True}
+
+    @pytest.mark.parametrize("provider,answers,item", [
+        ("hardcover", [_about("The Stranger", author="Another Writer")], {}),
+        ("google", [_about("The Stranger", text=None)], {}),
+        ("openlibrary", [_about("The Stranger")], {}),
+        ("hardcover", [], {}),
+        # Without an author any answer of the search would be named.
+        ("hardcover", [_about("The Stranger")], {"authors": None}),
+        # "Its title is different" would not be true.
+        ("hardcover", [_about(RINGS), _about(RINGS, "The Return of the King", text=None)],
+         {"title": RINGS, "subtitle": TOWERS}),
+        ("hardcover", [_about(f"{RINGS} (Unabridged)"), _about(RINGS, "The Return of the King", text=None)],
+         {"title": RINGS, "subtitle": TOWERS}),
+    ], ids=["another-author", "no-text", "open-library", "no-answer", "no-author", "own-title",
+            "own-title-and-edition"])
+    @respx.mock
+    def test_when_nothing_is_named(self, provider, answers, item, admin_client, db):
+        _serve(provider, answers)
+        answer = self._press(admin_client, db, **item)
+        assert answer == {"ok": False, "message": "No synopsis found"}
+
+    @pytest.mark.parametrize("title", [
+        '<b>Bold</b> & "quoted"', "100 %s", "%(title)s %d 50%", "Ein „Titel“ “x”", "{x} $& \\1"])
+    @respx.mock
+    def test_an_odd_title_is_kept_as_it_is(self, title, admin_client, db):
+        _serve("hardcover", [_about(title)])
+        assert self._press(admin_client, db)["closest"] == _closest(title)
+
+    def test_an_item_changed_meanwhile_names_nothing(self, admin_client, db, monkeypatch):
+        """A text was found, so no answer was refused for its title."""
+        item_id = _waiting(db)
+
+        async def fetch(isbn, title, authors, client, refused, **keys):
+            refused.append("Dune Messiah")
+            _write("UPDATE items SET title = 'Emma' WHERE id = ?", item_id)
+            return "Fetched"
+
+        monkeypatch.setattr(synopsis, "fetch_description", fetch)
+        answer = admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
+        assert answer == {"ok": False, "message": "No synopsis found"}
+
+    @respx.mock
+    def test_the_bulk_fill_names_nothing(self, admin_client, db):
+        _serve("google", [_about("The Stranger")])
+        _insert_item(db, title="L'Étranger", isbn=None, authors=AUTHOR)
+        db.commit()
+        progress, done = _backfill(admin_client)
+        assert progress == {"type": "progress", "current": 1, "total": 1, "title": "L'Étranger",
+                            "status": "not found"}
+        assert done == {"type": "done", "success": 0, "failed": 1, "total": 1}
 
 
 class TestStripHtml:
@@ -633,6 +1165,16 @@ def test_an_unchanged_item_gets_the_synopsis(how, empty, admin_client, db, monke
 
     description, updated_at = _row(db, item_id)
     assert description == "Fetched" and updated_at > OLD
+
+
+def test_a_series_name_given_during_the_lookup_does_not_count(admin_client, db, monkeypatch):
+    """It names no other book, and a lookup of missing series may run beside this one."""
+    item_id = _waiting(db)
+    _stub_fetch(monkeypatch, lambda title: _write(
+        "UPDATE items SET series_name = 'Dune Saga' WHERE id = ?", item_id))
+
+    assert admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json() == {"ok": True}
+    assert _row(db, item_id)[0] == "Fetched"
 
 
 @pytest.mark.parametrize("sql,status", [

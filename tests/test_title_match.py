@@ -12,11 +12,17 @@ from app.services import openlibrary
 from app.services.title_match import (
     _CARDINAL_ROWS,
     _ORDINAL_ROWS,
+    another_number,
+    another_of_the_series,
     film_title_agrees,
     game_title_agrees,
     has_subtitle,
     key_numbers,
+    names_one_book,
     no_other_fits,
+    place_keys,
+    plain_title,
+    record_names_another_volume,
     same_book,
     same_volume,
     says_more,
@@ -27,6 +33,7 @@ from app.services.title_match import (
     title_key,
     titles_agree,
     titles_match_exactly,
+    volumes_differ,
 )
 from tests.test_title_scripts import DIFFERENT, LONG
 
@@ -1038,6 +1045,261 @@ class TestNoOtherFits:
         """A pin of `not_among_volumes`."""
         two, three = (subtitle_keys(f"The Graphic Edition, Volume {n}", None) for n in (2, 3))
         assert self._both(self.BARE, two, [three]) is False
+
+
+# --- is a search answer the item's book? ----------------------------------------------
+
+# (the item's fullest title, the answer's, one book?). True and None are used for a
+# synopsis, None only when no answer is a yes.
+ONE_BOOK_OR_NOT = [
+    # One book.
+    ("Dune", "Dune", True),
+    ("The Hobbit", "Hobbit", True),
+    ("The Hobbit", "The Hobbit, or There and Back Again", None),
+    ("The Hobbit", "The Hobbit: There and Back Again", None),
+    ("Moby-Dick; or, The Whale", "Moby Dick", None),
+    ("Sapiens", "Sapiens: A Brief History of Humankind", None),
+    ("1984", "Nineteen Eighty-Four", True),
+    ("Around the World in 80 Days", "Around the World in Eighty Days", True),
+    ("Dune (Dune Chronicles, #1)", "Dune", None),
+    ("Dune: A Novel", "Dune", True),
+    ("Dune: A Novel", "Dune: Deluxe Edition", True),
+    ("Dune Deluxe Edition", "Dune", True),
+    ("Dune (Unabridged)", "Dune", True),
+    ("Project Hail Mary: A Novel", "Project Hail Mary", True),
+    ("The Lord of the Rings: The Two Towers", "The Two Towers", True),
+    ("Mistborn: The Final Empire", "The Final Empire", True),
+    ("Mistborn: The Final Empire", "Mistborn", None),
+    ("The Two Towers (The Lord of the Rings, #2)", "The Two Towers", None),
+    ("The Two Towers: The Lord of the Rings, Book 2", "The Two Towers", None),
+    ("Harry Potter and the Chamber of Secrets, Book 2",
+     "Harry Potter and the Chamber of Secrets", None),
+    ("Guards! Guards!", "Guards! Guards!: A Discworld Novel", None),
+    ("Guards! Guards!: Discworld, Book 8", "Guards! Guards!", None),
+    ("The Fellowship of teh Ring", "The Fellowship of the Ring", None),
+    ("Foundation (Foundation, #1)", "Foundation", None),
+    ("Eragon, Book 1", "Eragon", None),
+    ("One Piece, Vol. 1", "One Piece, Volume 1", True),
+    ("Quiet", "Quiet: The Power of Introverts in a World That Can't Stop Talking", None),
+    ("Der Prozess", "Der Prozeß", True),
+    ("Die Verwandlung: Erzählung", "Die Verwandlung", None),
+    ("Война и мир", "ВОЙНА И МИР", True),
+    ("Мастер и Маргарита: Роман", "Мастер и Маргарита", True),
+    ("Чёрный обелиск", "Черный обелиск", True),
+    ("三体", "三体", True),
+    ("ノルウェイの森 上巻", "ノルウェイの森 上", True),
+    ("الأيام", "الأيّام", True),
+    ("Οδύσσεια", "ΟΔΥΣΣΕΙΑ", True),
+    ("गोदान", "गोदान!", True),
+    # A number in the main title, and another one in an edition.
+    ("Fahrenheit 451", "Fahrenheit 451: 60th Anniversary Edition", None),
+    ("Catch-22", "Catch-22: 50th Anniversary Edition", None),
+    # One book that is refused, a known cost. Only its ISBN or another name in the
+    # answer proves it (`synopsis.usable_answers`). Do not "correct" these.
+    ("L'Étranger", "The Stranger", False),
+    ("Война и мир", "Voina i mir", False),
+    ("三体", "The Three-Body Problem", False),
+    ("Harry Potter and the Sorcerer's Stone", "Harry Potter and the Philosopher's Stone", False),
+    ("Der Prozeß", "The Trial", False),
+    ("Il nome della rosa", "The Name of the Rose", False),
+    ("Outliers: The Story of Success", "Outliers: Why Some People Succeed and Some Don't", False),
+    ("The Complete Sherlock Holmes", "Sherlock Holmes: The Complete Novels and Stories", False),
+    ("One Piece, Vol. 1", "One Piece: Vol. 1: Romance Dawn", False),
+    # The same words in another order, or one of them twice.
+    ("Fire and Blood", "Blood and Fire", None),
+    ("Guards! Guards!", "Guards", None),
+    # Two books that may be taken for one, a known limit. Do not "correct" these.
+    ("Alien", "Aliens", None),
+    ("A Brief History of Time", "A Briefer History of Time", None),
+    ("The Lord of the Rings: The Two Towers", "The Lord of the Rings", None),
+    ("Dune: House Atreides", "Dune", None),
+    ("Thrawn: Alliances", "Thrawn", None),
+    # Two books.
+    ("Dune", "Dune Messiah", False),
+    ("Dune", "Children of Dune", False),
+    ("Dune", "The Dosadi Experiment", False),
+    ("Dune: House Atreides", "Dune: House Harkonnen", False),
+    ("Foundation", "Foundation and Empire", False),
+    ("The Hobbit", "The Silmarillion", False),
+    ("Emma", "Persuasion", False),
+    ("It", "Carrie", False),
+    ("It", "The Stand", False),
+    ("The Shining", "The Stand", False),
+    ("Harry Potter and the Chamber of Secrets", "Harry Potter and the Goblet of Fire", False),
+    ("The Two Towers", "The Lord of the Rings: The Return of the King", False),
+    ("The Two Towers", "The Lord of the Rings", False),
+    ("The Lord of the Rings: The Two Towers", "The Fellowship of the Ring", False),
+    ("Sapiens: A Brief History of Humankind", "Homo Deus: A Brief History of Tomorrow", False),
+    ("Sapiens: A Brief History of Humankind", "Sapiens: A Graphic History", False),
+    ("1984", "Animal Farm", False),
+    ("1984", "Homage to Catalonia", False),
+    ("300", "Sin City", False),
+    ("Eragon, Book 1", "Eragon, Book 2", False),
+    ("One Piece, Vol. 1", "One Piece, Vol. 2", False),
+    ("One Piece 1", "One Piece 2", False),
+    ("The Walking Dead Volume 1", "The Walking Dead Volume 2", False),
+    ("Saga: Volume One", "Saga: Volume Two", False),
+    ("Saga: Volume 1", "Saga: Volume 1 Part 2", False),
+    ("Ready Player One", "Ready Player Two", False),
+    ("Collected Stories", "Collected Poems", False),
+    ("The Complete Sherlock Holmes", "The Return of Sherlock Holmes", False),
+    ("Die Verwandlung", "In der Strafkolonie", False),
+    ("Der Herr der Ringe: Die zwei Türme", "Der Herr der Ringe: Die Gefährten", False),
+    ("L'Étranger", "La Peste", False),
+    ("Les Misérables: Tome 1", "Les Misérables: Tome 2", False),
+    ("Идиот", "Бесы", False),
+    ("Война и мир", "Анна Каренина", False),
+    ("Идиот 1", "Война 1", False),
+    ("Мёртвые души. Том 1", "Мёртвые души. Том 2", False),
+    ("Метро 2033", "Метро 2034", False),
+    ("ワンピース 1", "ワンピース 2", False),
+    ("ワンピース 1", "ワンピース パーティー 1", False),
+    ("ノルウェイの森 上", "ノルウェイの森 下", False),
+    ("ノルウェイの森", "海辺のカフカ", False),
+    ("三体", "流浪地球", False),
+    ("三体", "三体 II 黑暗森林", False),
+    ("三体: 黒暗森林", "三体: 死神永生", False),
+    ("채식주의자", "소년이 온다", False),
+    ("الأيام", "دعاء الكروان", False),
+    ("Ιλιάδα", "Οδύσσεια", False),
+    ("गोदान", "गबन", False),
+]
+
+EYE, WHEEL = "The Eye of the World", "The Wheel of Time"
+# A subtitle that only gives the place in the series: (volume 1, volume 2, seen as
+# such without the series name?).
+PLACES = [
+    ("Book 1 of The Wheel of Time", "Book 2 of The Wheel of Time", True),
+    ("Book One of The Wheel of Time", "Book Two of The Wheel of Time", True),
+    ("First Book of The Wheel of Time", "Second Book of The Wheel of Time", True),
+    ("Vol. 1 of The Wheel of Time", "Vol. 2 of The Wheel of Time", True),
+    ("Band 1 aus The Wheel of Time", "Band 2 aus The Wheel of Time", True),
+    ("The Wheel of Time, Book 1", "The Wheel of Time, Book 2", False),
+    ("The Wheel of Time #1", "The Wheel of Time #2", False),
+    ("Wheel of Time 1", "Wheel of Time 2", False),
+    ("Book 1, The Wheel of Time", "Book 2, The Wheel of Time", False),
+    ("#1 in the Wheel of Time", "#2 in the Wheel of Time", False),
+]
+
+
+def _one_book(ours, found, series=None):
+    """`names_one_book`, which answers the same both ways round."""
+    answer = names_one_book(ours, found, series)
+    assert names_one_book(found, ours, series) is answer
+    return answer
+
+
+def test_a_volume_in_both_fields_of_a_record_is_one_volume():
+    for subtitle in (None, "Volume 1", "Volume One"):
+        assert record_names_another_volume("Saga: Volume 1, Part 2", "Saga: Volume 1", subtitle) is False
+    assert record_names_another_volume("Saga: Volume 2, Part 1", "Saga: Volume 1", "Volume 1") is True
+
+
+@pytest.mark.parametrize("title,series,plain", [
+    ("Dune", None, "Dune"), ("Dune (Unabridged)", None, "Dune"), ("Dune [Kindle Edition]", None, "Dune"),
+    ("Dune (Second Edition)", None, "Dune"), ("Dune (50th Anniversary Edition) (Unabridged)", None, "Dune"),
+    ("Dune (Unabridged): A Novel", None, "Dune: A Novel"), ("三体：黒暗森林（新装版）", None, "三体: 黒暗森林"),
+    ("Dune (Dune Chronicles, #1)", "Dune Chronicles", "Dune: (Dune Chronicles, #1)"),
+    ("Dune (Dune Chronicles: Book 1): A Novel", "Dune Chronicles", "Dune: A Novel (Dune Chronicles: Book 1)"),
+    # These stay: a volume, a number alone, other words, another series, nothing before it.
+    *((title, "Dune Chronicles", title) for title in (
+        "Dune (Volume 2)", "Dune (2)", "Dune (Novel 2)", "Dune (1965)", "Dune (The Graphic Novel)",
+        "Dune (Edited)", "Dune (The)", "Dune ()", "Dune (Dune Chronicles)", "Dune (Foundation, #1)",
+        "Dune (Edition 2, Volume 3)", "(Unabridged)", "(Unabridged) Dune", "???")),
+])
+def test_what_a_bracket_at_the_end_adds(title, series, plain):
+    assert plain_title(title, series) == plain
+    assert plain_title(plain, series) == plain
+
+
+class TestNamesOneBook:
+    @pytest.mark.parametrize("ours,found,answer", ONE_BOOK_OR_NOT)
+    def test_every_row(self, ours, found, answer):
+        assert _one_book(ours, found) is answer
+
+    @pytest.mark.parametrize("title", ["", " ", "???", "★"])
+    def test_a_title_without_a_letter_or_digit_is_no_book(self, title):
+        for other in ("Dune", "", "???", "Dune: ???", title):
+            assert _one_book(title, other) is False
+
+    def test_a_subtitle_of_small_words_is_not_the_title(self):
+        """ "Dune: A Novel" is not the book called "A Novel"."""
+        assert _one_book("Dune: A Novel", "A Novel") is False
+
+    @pytest.mark.parametrize("series", [None, WHEEL], ids=["no-series", "series"])
+    @pytest.mark.parametrize("one,two,seen", PLACES)
+    def test_a_subtitle_that_only_gives_the_place_in_a_series(self, one, two, seen, series):
+        ours = f"{EYE}: {one}"
+        assert _one_book(ours, EYE, series) is None
+        assert _one_book(ours, ours, series) is True
+        assert _one_book(ours, f"{EYE}: {two}", series) is False
+        assert _one_book(ours, "The Great Hunt", series) is False
+        assert _one_book(ours, f"The Great Hunt: {two}", series) is False
+        assert place_keys(one, series)[0] == "" or not (seen or series)
+        if seen or series:
+            assert _one_book(ours, f"{EYE}: A Novel", series) is None
+
+    @pytest.mark.parametrize("series", [None, WHEEL], ids=["no-series", "series"])
+    def test_a_place_in_a_series_is_not_a_title(self, series):
+        place = "Book 1 of The Wheel of Time"
+        assert _one_book(f"{EYE}: {place}", place, series) is False
+        assert _one_book(f"{WHEEL}: {EYE}", EYE, series) is True
+
+    def test_the_series_may_hold_a_number(self):
+        assert place_keys("The 39 Clues, Book 1", "The 39 Clues") == ("", "book 1")
+
+    @pytest.mark.parametrize("subtitle", [
+        "Volume 1: Fire and Blood", "Volume 1 The Beginning", "Volume One", "A Novel", "",
+        "Fire and Blood", "Volume 1 of Capital, Part 2", "Book 1, The Wheel of Time",
+    ])
+    def test_what_is_no_such_phrase(self, subtitle):
+        assert place_keys(subtitle) == subtitle_keys(subtitle, None)
+        assert place_keys(subtitle, "Saga") == subtitle_keys(subtitle, None)
+
+    def test_a_second_volume_behind_the_phrase_is_read(self):
+        assert _one_book("Marx: Volume 1 of Capital, Part 1",
+                         "Marx: Volume 1 of Capital, Part 2") is False
+
+    def test_a_volume_that_is_no_such_phrase_still_refuses(self):
+        assert another_of_the_series("Saga: Volume 1", "Saga: A Novel")
+        assert another_of_the_series("Saga: A Novel", "Saga: Volume 1")
+        assert _one_book("Saga: Volume 1", "Saga: A Novel") is not True
+
+
+@pytest.mark.parametrize("a,b,another", [
+    ("ワンピース 1", "ワンピース 2", True),
+    ("One Piece, Vol. 1", "One Piece, Volume 2", True),
+    ("Метро 2033", "Метро 2034", True),
+    ("Capital: Volume One Part Two", "Capital: Volume Two Part One", True),
+    ("Catch-22", "Catch-22: 50th Anniversary Edition", False),
+    ("One Piece 1", "One Piece 1", False),
+    ("One Piece", "One Piece 2", False),
+    ("One Piece 1", "Naruto 2", False),
+    ("1984", "2001", False),  # no words to compare
+    ("", "", False),
+])
+def test_the_same_words_with_another_number(a, b, another):
+    assert another_number(a, b) is another
+    assert another_number(b, a) is another
+
+
+@pytest.mark.parametrize("a,b,differ", [
+    ("Saga: Volume One", "Saga: Volume Two", True),
+    ("三体: 上巻", "三体: 下巻", True),
+    ("Die Zwerge: Band 1", "Die Zwerge: Band 2", True),
+    ("Мёртвые души: Том 1", "Мёртвые души: Том 2", True),
+    ("Saga: Part Two", "Saga: Volume 1", True),
+    ("Saga: Volume One", "Saga: Volume One", False),
+    ("The Eye of the World", "The Eye of the World: Book One of The Wheel of Time", False),
+    ("Fahrenheit 451", "Fahrenheit 451: Book 2 of the Classics", False),
+    ("1984", "1984: 50th Anniversary Edition", False),
+    ("Outliers: The Story of Success", "Outliers: Why Some People Succeed", False),
+    ("Dune: House Atreides", "Dune: House Harkonnen", False),
+    ("Saga: Volume 1", "Saga: Volume 1 Part 2", False),
+])
+def test_whether_two_titles_name_different_volumes(a, b, differ):
+    assert volumes_differ(a, b) is differ
+    assert volumes_differ(b, a) is differ
 
 
 # A subtitle colon with no space, in each form: (title, with the space).

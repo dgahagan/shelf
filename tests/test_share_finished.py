@@ -9,6 +9,7 @@ import asyncio
 import re
 import sqlite3
 from contextlib import nullcontext
+from html import unescape
 from unittest.mock import AsyncMock
 
 import pytest
@@ -233,6 +234,54 @@ def test_a_reader_given_a_sign_in_starts_with_sharing_off(admin_client, admin_us
     assert _flags() == {(1, child)}
 
 
+def _places(html, *testids):
+    """Where each stands in the page. Every one must be there exactly once."""
+    marks = [f'data-testid="{t}"' if "=" not in t else t for t in testids]
+    assert [html.count(m) for m in marks] == [1] * len(marks)
+    return [html.index(m) for m in marks]
+
+
+def test_the_line_stands_between_the_status_and_up_next(admin_client, admin_user, db):
+    book = _insert_item(db, title="Shared Book", isbn="9780000000105")
+    # Somebody else finished the CD, so it has no status section for this reader.
+    cd = _insert_item(db, title="Shared CD", media_type="cd")
+    db.commit()
+    member = _create_user("member", "password123", "Mina Member", "editor")["id"]
+    _mark(admin_user["id"], book, "read")
+    _mark(member, cd, "read")
+    _share(member)
+    assert admin_client.post(f"{URL}1", data={"on": "1"}).json()["ok"]
+    html = admin_client.get(f"/item/{book}").text
+    status, line, up_next = _places(html, 'id="reading-status-section"', "finished-by", '<div id="up-next-control"')
+    assert status < line < up_next
+    html = admin_client.get(f"/item/{cd}").text
+    assert 'id="reading-status-section"' not in html
+    up_next, line = _places(html, '<div id="up-next-control"', "finished-by")
+    assert up_next < line
+
+
+def test_the_switch_text_stands_around_the_boxes(admin_client, db):
+    """Three pieces, with the boxes after the second. The link names the
+    active library, because Browse shows no other."""
+    db.execute("UPDATE households SET name = '<b>A</b>' WHERE id = 1")
+    db.commit()
+    for language, pieces, link in (
+            ("en", ("Tick a library to show your name", "If you used Shelf before version 0.103.0",
+                    "Your name also appears on items"), "Show my finished items in <b>A</b>"),
+            ("de", ("Hake eine Bibliothek an", "Wenn du Shelf schon vor Version 0.103.0",
+                    "Dein Name erscheint auch"), "Meine beendeten Einträge in „<b>A</b>“ zeigen")):
+        assert admin_client.post("/api/account/language", data={"language": language}).json()["ok"]
+        html = admin_client.get("/account").text
+        section = html[html.index('data-testid="account-section-share-finished"'):]
+        section = section[:section.index("</section>")]
+        first, second, third = (section.index(p) for p in pieces)
+        check, box = _places(section, "share-finished-check", "share-finished-1")
+        assert first < second < check < box < third
+        found = re.search(r'<a href="([^"]*)"[^>]*share-finished-check[^>]*>([^<]*)</a>', section)
+        assert unescape(found[1]) == "/browse?reading_status=read" and unescape(found[2]) == link
+        assert "<b>" not in section
+
+
 # -- The name follows the status ----------------------------------------------
 
 
@@ -297,6 +346,17 @@ def test_two_people_with_one_name_are_both_named(world):
     _share(world["owner"])
     _share(world["member"])
     assert _names(world, "book", "owner") == ["Sam", "Sam"]
+
+
+def test_the_link_to_check_your_items_is_away_while_reading_as_somebody(client, db):
+    """The switch shares the adult's items, and Browse would show the reader's."""
+    adult = _create_user("adult", "password123", "Adult", "admin")["id"]
+    child = _create_reader("Child", 1, [adult])
+    page = _as(client, adult).get("/account").text
+    assert 'data-testid="share-finished-check"' in page
+    page = _as(client, adult, reading_as=child).get("/account").text
+    assert "share-finished-check" not in page and 'data-testid="share-finished-1"' in page
+    assert 'data-testid="share-finished-check"' in _as(client, adult).get("/account").text
 
 
 # -- Who sees a name, on the item page itself ----------------------------------

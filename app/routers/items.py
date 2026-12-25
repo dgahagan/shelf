@@ -1456,14 +1456,17 @@ async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"
     if not item:
         return {"ok": False, "message": i18n.gettext("Item not found")}
 
+    refused: list[str] = []
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         desc = await synopsis_svc.fetch_description(
             item["isbn"], item["title"], item["authors"], client,
-            hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"])
+            hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"],
+            series_name=item["series_name"], refused=refused)
 
     if desc and synopsis_svc.store_if_empty(item_id, item, desc):
         return {"ok": True}
-    return {"ok": False, "message": i18n.gettext("No synopsis found")}
+    closest = None if desc else synopsis_svc.closest_answer(refused)
+    return {"ok": False, "message": i18n.gettext("No synopsis found"), **({"closest": closest} if closest else {})}
 
 
 @router.get("/synopses/backfill/stream")
@@ -1504,7 +1507,8 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
                             elif item and item["media_type"] in synopsis_svc.SYNOPSIS_MEDIA_TYPES:
                                 desc = await synopsis_svc.fetch_description(
                                     item["isbn"], item["title"], item["authors"], client,
-                                    hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"])
+                                    hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"],
+                                    series_name=item["series_name"])
                                 found = bool(desc) and synopsis_svc.store_if_empty(listed["id"], item, desc)
                         except Exception:
                             logger.exception("Synopsis fetch failed for item %d", listed["id"])

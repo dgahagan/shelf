@@ -403,6 +403,11 @@ async def _search(
                 # An edition's name does not say that of the work.
                 **({"work_title_with_subtitle": work_names[1]} if len(work_names) == 2 else {}),
                 "isbn_titles": (edition_isbns and edition_names) or work_names,
+                # For `synopsis.usable_answers`. The edition's fullest name only: an
+                # edition of "Dune: House Atreides" is also called "Dune", and that
+                # does not prove the book "Dune".
+                "other_titles": edition_names[-1:],
+                "isbns": list(dict.fromkeys(edition_isbns + texts(doc.get("isbn")))),
                 "work_key": text(doc.get("key")),
                 "languages": texts(doc.get("language")),
                 # author_name is a list in the search API. A bare string is

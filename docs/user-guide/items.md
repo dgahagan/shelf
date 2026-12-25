@@ -49,9 +49,19 @@ its home.
   series and position, platform (games), [disc format](#disc-formats) (films),
   synopsis. **Fetch synopsis** pulls
   a description from Open Library, Google Books or Hardcover if one wasn't
-  captured on add. When it searches by title, it does not use the text of a book
-  of the same series with another subtitle, if the answer has it in the title. It
-  never replaces one you typed, even if you save yours while the search is running.
+  captured on add. It never replaces one you typed, even if you save yours while
+  the search is running.
+
+  When it searches by title, the author must match and the title must name your
+  book, in any script. The subtitle counts as part of the title, on your item and in
+  the answer, also where it has a field of its own. A translation counts when the
+  provider lists your title or your ISBN. When only a book with another title was
+  found, nothing is stored. The same goes for a title without a subtitle when two
+  books of that name were found, because either could be yours. If your item has an
+  author and the answer came from Hardcover or Google Books, the page names it as the
+  closest answer. If that is your book after all, adding the book's ISBN on the edit
+  page often helps, or type the synopsis there. An item without an author is matched
+  by its title alone, so fill in the author first.
 
   **Series #** keeps what you type: `44a`, `3.10` and `3.6-8` stay exactly
   as written. It must start with a number, which Shelf uses to find gaps
@@ -235,7 +245,8 @@ its home.
   reader's, and your own are untouched.
 
   **Finished by** names the people in the library whose status for this item is
-  Read, Watched or Played and who chose to show that. Owners and members see the
+  Read, Watched or Played and who chose to show that. It stands directly under the
+  status. Owners and members see the
   line; viewers do not. A missing name says nothing. See
   [Share what you have finished](libraries-and-sharing.md#share-what-you-have-finished).
   Music and magazines don't carry one; the section appears on them only while

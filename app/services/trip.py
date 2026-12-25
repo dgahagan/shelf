@@ -122,6 +122,15 @@ def counts(db) -> dict[str, int]:
     return {"total": total, "packed": packed}
 
 
+def in_trash(db) -> int:
+    """How many listed books are in Trash. The list hides them, so the page needs
+    the number to say why it is empty. Only owners and members get here, and they
+    see private items, so nothing but Trash can hide a listed one."""
+    return db.execute(
+        "SELECT COUNT(*) FROM trip_items_live t "
+        "WHERE NOT EXISTS (SELECT 1 FROM items_live i WHERE i.id = t.item_id)").fetchone()[0]
+
+
 def _next_volumes(db) -> dict[int, int | None]:
     """What follows the volume the reader is on, in each series they started:
     item id -> the missing number before it, or None. The rule is the Series
@@ -179,6 +188,17 @@ def chosen(db, ids: list[int], *, lending: bool) -> list[dict]:
         f"SELECT {_COLUMNS} {_OFFERED} AND i.id IN (SELECT value FROM json_each(:ids))",
         {"ids": json.dumps(ids), "lending": int(lending)})}
     return [rows[i] for i in dict.fromkeys(ids) if i in rows]
+
+
+def dropped(db, ids: list[int]) -> tuple[list[str], int]:
+    """What became of ticked books that `chosen` left out: the names of those still
+    in the library, in tick order, and how many are not. Reads at most ADD_MAX."""
+    ids = list(dict.fromkeys(ids))[:ADD_MAX]
+    # As JSON, because an id can be longer than SQLite's integers (as in `chosen`).
+    names = {r["id"]: name(r) for r in db.execute(
+        "SELECT id, title, series_name, series_position, series_label FROM items_live "
+        "WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(ids),))}
+    return [names[i] for i in ids if i in names], len(ids) - len(names)
 
 
 def suggestions(db, q: str = "", *, lending: bool, series: bool, skip: list[int] = ()) -> dict[str, dict]:

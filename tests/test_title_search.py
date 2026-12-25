@@ -223,6 +223,8 @@ class TestOpenLibrarySearchNames:
         assert found["isbn"] == self.EDITION_ISBN
         assert found["title"] == "Dune"
         assert found["work_title_with_subtitle"] == "Dune: A Novel"
+        assert found["other_titles"] == ["Der Wüstenplanet: Roman"]
+        assert found["isbns"] == [self.EDITION_ISBN, self.WORK_ISBN]
 
     async def test_an_editions_subtitle_is_not_the_works(self):
         (found,), _ = await self._search(self._doc(

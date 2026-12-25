@@ -10,9 +10,11 @@ import unicodedata
 
 import httpx
 
+from app import i18n
 from app.database import get_db
 from app.services import authors as authors_svc
 from app.services import googlebooks, hardcover, item_write, openlibrary, title_match
+from app.services import isbn as isbn_svc
 
 logger = logging.getLogger(__name__)
 
@@ -79,11 +81,8 @@ def _numbers_agree(query_title: str, found_title: str) -> bool:
     if not any(ours) or not found[0]:
         return True
 
-    def in_order(part: list[str], whole: list[str]) -> bool:
-        rest = iter(whole)
-        return bool(part) and all(number in rest for number in part)
-
-    return any(in_order(part, whole) for part in found for whole in ours)
+    return any(part and title_match.contained_in_order(part, whole)
+               for part in found for whole in ours)
 
 
 def _volume_marks_agree(query_title: str, found_title: str) -> bool:
@@ -95,9 +94,9 @@ def _volume_marks_agree(query_title: str, found_title: str) -> bool:
 
 
 def _title_close_enough(query_title: str, found_title: str | None) -> bool:
-    """Fallback guard for items with no author metadata: most of the found
-    title's significant words must appear in our (de-slugged) title, and its
-    numbers and volume marks must be ours."""
+    """The last chance of an answer for an item with no author, and never a yes
+    (`usable_answers`): most of the found title's significant words must appear in
+    our (de-slugged) title, and its numbers and volume marks must be ours."""
     query_words = set(_title_words(query_title).split())
     found_words = [w for w in _title_words(found_title or "").split() if w not in _STOPWORDS]
     if not found_words:
@@ -108,39 +107,111 @@ def _title_close_enough(query_title: str, found_title: str | None) -> bool:
     return hits / len(found_words) >= 0.7
 
 
-def _result_ok(authors: str | None, query_title: str, res: dict,
-               subtitle: str | None = None) -> bool:
-    """Accept a search result: author match when we have an author,
-    strict title overlap when we don't.
+def _isbn13s(isbns) -> set[str]:
+    """The valid ones of some ISBNs, each as an ISBN-13."""
+    return {pair[0] for isbn in isbns if (pair := isbn_svc.canonical_isbn_pair(isbn))}
 
-    Another book of the same series (`title_match.another_of_the_series`) is refused
-    first, whatever its author. `subtitle` is the item's stored one. Each side is
-    read with and without its separate subtitle (`title_match.names`), and any two
-    names may refuse.
 
-    Without an author, an answer called exactly "title: subtitle" is the item too.
+def _without_authors(title: str, authors: str | None) -> list[str]:
+    """The words of a title made from a file name that are no part of an author's name."""
+    names = {word for name in (authors or "").split(",") for word in authors_svc.normalize(name)}
+    return [word for word in _title_words(title).split() if word not in names]
+
+
+def _fullest_title(answer: dict) -> str:
+    return answer.get("work_title_with_subtitle") or answer.get("title") or ""
+
+
+def usable_answers(answers: list[dict], title: str, authors: str | None, *,
+                   isbn: str | None = None, subtitle: str | None = None,
+                   series_name: str | None = None) -> list[dict]:
+    """The answers of one provider's search whose synopsis may be the item's, in
+    the provider's order. The arguments after `answers` are the item's own fields.
+
+    An answer by another author is dropped, whatever its title or ISBN. Each of the
+    others is judged once (`judge`): yes, no, or None for "cannot tell". All titles
+    are read without an edition in brackets at the end (`title_match.plain_title`).
+
+    - If any is a yes, only those are returned, also when none of them has a text. A
+      record of the right book exists, so an unsure answer is probably another one.
+    - Otherwise the unsure ones are, except those that share the item's main title
+      while the answers, refused ones included, hold a second book of that title
+      which could be meant as well (`title_match.no_other_fits`).
     """
-    ours = title_match.names(query_title, subtitle)
-    found = [name for name in (res.get("title"), res.get("work_title_with_subtitle")) if name]
-    if any(title_match.another_of_the_series(a, b) for a in ours for b in found):
-        return False
-    if authors:
-        return authors_svc.matches(authors, res.get("authors"))
-    whole = title_match.fold_title(ours[-1]) if len(ours) == 2 else ""
-    if whole and any(title_match.fold_title(name) == whole for name in found):
-        return True
-    return _title_close_enough(query_title, res.get("title"))
+    search_title = _searchable_title(title)
+    from_file_name = search_title != title.strip()
+
+    def plain(name: str) -> str:
+        return title_match.plain_title(name, series_name)
+
+    our_names = [plain(name) for name in title_match.names(title_match.plain_title(search_title), subtitle)]
+    ours = our_names[-1]
+    isbns = _isbn13s([isbn])
+
+    def judge(answer: dict) -> bool | None:
+        if isbns & _isbn13s(answer.get("isbns") or []):
+            return True
+        bare, whole = plain(answer.get("title") or ""), plain(_fullest_title(answer))
+        # Each side with and without its subtitle, and any two may refuse. This
+        # comes before the other names, because the text belongs to the work: an
+        # edition of volume 2 may bear the name of volume 1.
+        if any(title_match.another_of_the_series(a, b, series_name) or title_match.another_number(a, b)
+               for a in our_names for b in {bare, whole}):
+            return False
+        if title_match.search_title_agrees(ours, map(plain, answer.get("other_titles") or [])):
+            # Unless the work names another volume itself, with more words or numbers.
+            mains = [title_match.split_subtitle(name)[0] for name in (ours, whole)]
+            return not (title_match.volumes_differ(ours, whole) or title_match.another_number(*mains))
+        if from_file_name and (words := _without_authors(search_title, authors)):
+            stored = _title_words(subtitle).split() if len(our_names) == 2 else []
+            found = _title_words(whole).split()
+            if found == words + stored:
+                return True
+            if found == words:
+                return None  # the stored subtitle is missing
+        same = title_match.names_one_book(ours, whole, series_name)
+        if same is not False:
+            return same
+        if title_match.search_title_agrees(ours, map(plain, answer.get("titles") or [])):
+            return None  # an edition's bare title, which its subtitle may take back
+        # Without an author nothing else speaks for the book.
+        return None if not authors and _title_close_enough(search_title, bare) else False
+
+    def place(name: str) -> tuple[str, tuple[str, str]]:
+        main, tail = title_match.split_subtitle(name)
+        return title_match.fold_title(main), title_match.place_keys(tail, series_name)
+
+    judged = [(answer, judge(answer)) for answer in answers
+              if authors_svc.matches(authors, answer.get("authors"))]
+    if sure := [answer for answer, same in judged if same]:
+        return sure
+    main, keys = place(ours)
+    placed = [(answer, same, *place(plain(_fullest_title(answer)))) for answer, same in judged]
+    known = [their_keys for *_, their_main, their_keys in placed if their_main == main]
+    return [answer for answer, same, their_main, their_keys in placed
+            if same is None and (their_main != main
+                                 or title_match.no_other_fits(keys, their_keys, known))]
 
 
 async def fetch_description(isbn: str | None, title: str | None, authors: str | None,
                             client: httpx.AsyncClient, hc_token: str | None = None,
                             google_api_key: str | None = None,
-                            subtitle: str | None = None) -> str | None:
+                            subtitle: str | None = None,
+                            series_name: str | None = None,
+                            refused: list[str] | None = None) -> str | None:
     """Find a description via Google Books (ISBN), then Hardcover (when a
     token is configured), then Open Library work search, then Google Books
     title/author search. Returns None if nothing credible is found.
-    `subtitle`, the item's stored one, only refuses answers (`_result_ok`): no
-    search asks for it, and the ISBN answer is not checked.
+
+    `usable_answers` picks from what each search returns, and the first of them
+    with a text wins. When none has one, the next provider is asked. The item's
+    stored `subtitle` and `series_name` are read there; no search asks for them.
+    The answer to the ISBN is not checked.
+
+    `refused`, a list the caller hands in, gets the title of each answer that had a
+    text and was not used, in the order met (`closest_answer`). Only answers by the
+    item's author count, so nothing is named for an item without one. Open Library
+    is left out: it would cost a request to learn whether its answer has a text.
 
     Hardcover sits early in the chain because Google Books' anonymous quota
     is per-IP and exhausts under bulk backfills, and Open Library work
@@ -155,20 +226,38 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
     search_title = _searchable_title(title)
     first_author = (authors or "").split(",")[0].strip() or None
 
+    def usable(answers: list[dict]) -> list[dict]:
+        return usable_answers(answers, title, authors, isbn=isbn, subtitle=subtitle,
+                              series_name=series_name)
+
+    def key(name: str) -> str:
+        return title_match.title_key(title_match.plain_title(name, series_name))
+
+    own = {key(name) for name in title_match.names(search_title, subtitle)}
+
+    def first_text(answers: list[dict]) -> str | None:
+        for res in usable(answers):
+            if res.get("description"):
+                return res["description"]
+        if refused is not None and authors:
+            refused.extend(
+                name for res in answers if res.get("description")
+                and authors_svc.matches(authors, res.get("authors"))
+                and key(name := _fullest_title(res)) not in own)
+        return None
+
     if hc_token:
         try:
             query = f"{search_title} {first_author}" if first_author else search_title
-            for res in await hardcover.search_books(query, client, token=hc_token):
-                if _result_ok(authors, search_title, res, subtitle) and res.get("description"):
-                    return res["description"]
+            results = await hardcover.search_books(query, client, token=hc_token, for_match=True)
+            if desc := first_text(results):
+                return desc
         except httpx.HTTPError:
             logger.debug("Hardcover synopsis search failed for %r", title)
 
     try:
         results = await openlibrary.search_by_title_author(search_title, first_author, client)
-        for res in results:
-            if not _result_ok(authors, search_title, res, subtitle):
-                continue
+        for res in usable(results):
             work_key = res.get("work_key")
             if not work_key:
                 continue
@@ -182,16 +271,23 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
         results = await googlebooks.search_by_title_author(
             search_title, first_author, client, api_key=google_api_key
         )
-        for res in results:
-            if _result_ok(authors, search_title, res, subtitle) and res.get("description"):
-                return res["description"]
+        if desc := first_text(results):
+            return desc
     except httpx.HTTPError:
         logger.debug("Google Books synopsis search failed for %r", title)
 
     return None
 
 
-_READ = ("SELECT isbn, title, subtitle, authors, media_type, description "
+def closest_answer(refused: list[str]) -> str | None:
+    """The sentence that names the first of the titles `fetch_description` refused."""
+    if not refused:
+        return None
+    return i18n.gettext("The closest answer was “%(title)s”. Its title is different, "
+                        "so its synopsis was not used.") % {"title": refused[0]}
+
+
+_READ = ("SELECT isbn, title, subtitle, series_name, authors, media_type, description "
          "FROM items_live WHERE id = ?")
 
 
@@ -208,8 +304,9 @@ def store_if_empty(item_id: int, seen, text: str) -> bool:
     afterwards, a person's own included.
 
     The lookup takes seconds, so the item is read again under the write lock
-    that covers the write (G18). It opens its own connection: call it outside
-    any other `get_db()` block with a statement on it (G112).
+    that covers the write (G18). A changed series name does not count: it names no
+    other book. It opens its own connection: call it outside any other `get_db()`
+    block with a statement on it (G112).
     """
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")

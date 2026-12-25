@@ -169,6 +169,7 @@
                         <span x-show="fetching">{{ _('Searching…') }}</span>
                     </button>
                     <p x-show="failed" x-cloak class="text-xs text-shelf-muted mt-1.5">{{ _('No synopsis found on Open Library or Google Books.') }}</p>
+                    <p x-show="closest" x-cloak x-text="closest" data-testid="synopsis-closest" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
                 </div>
                 {% endif %}
 
@@ -247,12 +248,19 @@
                    a read of it (a retyped item keeps its history). The gate lives
                    here, not in the fragment: the toggle route renders that without
                    status_media_types. #}
+                {#- Directly under the status, or after Up Next on an item without one.
+                    Only people who chose to share it, and only for owners and
+                    members: finished_by_live holds the rule. -#}
+                {% macro finished_by_line(space) %}{% if finished_by %}
+                <p class="text-sm text-shelf-muted {{ space }} wrap-anywhere" data-testid="finished-by">{{ _('Finished by %(names)s', names=finished_by | join(', ')) }}</p>
+                {% endif %}{% endmacro %}
                 {% if item.media_type in status_media_types or item.reading_status or item.rating or (reading_history and reading_history.reads) %}
                 <!-- Status -->
                 <div class="mb-6">
                     <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Status') }}</p>
                     {% include "fragments/reading_status.html" %}
                 </div>
+                {{ finished_by_line('-mt-3 mb-6') }}
                 {#- Beside the status section, as the journal is, and in the
                     `else` too: every item has it once, so a queued item whose
                     type carries no status can still be removed. -#}
@@ -266,12 +274,7 @@
                 {% endif %}
                 {% else %}
                 {% include "fragments/up_next_root.html" %}
-                {% endif %}
-
-                {# Only people who chose to share it, and only for owners and
-                   members: finished_by_live holds the rule. #}
-                {% if finished_by %}
-                <p class="text-sm text-shelf-muted mb-6 wrap-anywhere" data-testid="finished-by">{{ _('Finished by %(names)s', names=finished_by | join(', ')) }}</p>
+                {{ finished_by_line('mb-6') }}
                 {% endif %}
 
                 {# Outside the status block above: a CD carries no status. #}

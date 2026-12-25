@@ -545,6 +545,45 @@ def test_unknown_keys_in_the_form_are_not_stored(admin_client, db):
     assert set(stored) == HIDEABLE_KEYS
 
 
+def _stored(db):
+    return json.loads(db.execute("SELECT value FROM settings WHERE key = 'nav_hidden_tabs'").fetchone()["value"])
+
+
+@pytest.mark.parametrize("hidden", [["stats"], []])
+def test_a_tab_the_form_did_not_show_keeps_its_state(admin_client, db, hidden):
+    """The page can be older than the upgrade that brought the tab."""
+    _set(db, "nav_hidden_tabs", json.dumps(hidden))
+    rest = sorted(HIDEABLE_KEYS - {"stats"})
+    data = {"shown": rest, **{k: "on" for k in rest if k != "series"}}
+    assert admin_client.post("/api/settings/nav", data=data, follow_redirects=False).status_code == 303
+    assert _stored(db) == sorted(["series", *hidden])
+
+
+def test_a_shown_tab_follows_its_box(admin_client, db):
+    _set(db, "nav_hidden_tabs", json.dumps(["series", "stats"]))
+    admin_client.post("/api/settings/nav", data={"shown": ["series", "stats"], "series": "on"})
+    assert _stored(db) == ["stats"]
+    admin_client.post("/api/settings/nav", data={"shown": ["series", "stats"], "stats": "on"})
+    assert _stored(db) == ["series"]
+
+
+@pytest.mark.parametrize("data", [
+    {"shown": "browse"}, {"shown": "nonsense"}, {"shown": ["settings", ""], "browse": "on"},
+    {"shown": "nonsense", "series": "on"}])
+def test_a_forged_or_unshown_key_changes_nothing(admin_client, db, data):
+    _set(db, "nav_hidden_tabs", json.dumps(["series"]))
+    assert admin_client.post("/api/settings/nav", data=data, follow_redirects=False).status_code == 303
+    assert _stored(db) == ["series"]
+
+
+@pytest.mark.parametrize("stored", ["{not json", '{"a": 1}', "null", ""])
+def test_a_broken_stored_list_does_not_stop_a_save(admin_client, db, stored):
+    _set(db, "nav_hidden_tabs", stored)
+    r = admin_client.post("/api/settings/nav", data={"shown": ["series", "stats"], "stats": "on"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert _stored(db) == ["series"]
+
+
 def test_editor_cannot_post_nav_settings(editor_client, db):
     r = _post_nav(editor_client, HIDEABLE_KEYS)
     assert r.status_code == 403
@@ -678,10 +717,13 @@ def test_the_trip_list_has_no_navigation_row_while_it_is_off(admin_client, db, h
     form = form[:form.index("</form>")]
     assert 'data-nav-setting-row="trip"' not in form and "Trip list" not in form
     assert 'data-nav-setting-row="shelf-fill"' in form
-    sent = [re.search(r'name="([^"]*)"', tag).group(1) for tag in re.findall(r"<input[^>]*>", form)
-            if 'type="hidden"' in tag or "checked" in tag]
-    assert ("trip" in sent) is not hidden
-    assert _post_nav(admin_client, sent).status_code == 303
+    sent = {}
+    for tag in re.findall(r"<input[^>]*>", form):
+        if 'type="hidden"' in tag or "checked" in tag:
+            name, value = re.search(r'name="([^"]*)"', tag)[1], re.search(r'value="([^"]*)"', tag)
+            sent.setdefault(name, []).append(value[1] if value else "on")
+    assert "trip" not in sent and "trip" not in sent["shown"] and "shelf-fill" in sent["shown"]
+    assert admin_client.post("/api/settings/nav", data=sent, follow_redirects=False).status_code == 303
     _set_feature("trip", True)
     assert ("trip" in _keys(ADMIN)) is not hidden
 

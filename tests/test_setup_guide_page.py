@@ -209,7 +209,7 @@ def test_the_lending_warning_does_not_depend_on_this_librarys_loans(admin_client
     db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (item, _insert_borrower(db)))
     db.commit()
     classes, text = _piece(_row(_get(admin_client, go="1"), "lending"), "guide-loss-lending")
-    assert text.startswith(everywhere) and "1 open loan to 1 borrower" in text
+    assert text == f"{everywhere} 1 open loan to 1 borrower stays recorded."
     assert "group-has-checked/row:hidden" in classes
 
     off("lending")

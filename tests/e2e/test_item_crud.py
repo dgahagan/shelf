@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 
 from app import household
 from app.database import get_db
-from tests.e2e.conftest import insert_item, insert_read
+from tests.e2e.conftest import _wait_held, insert_item, insert_read
 
 pytestmark = pytest.mark.e2e
 
@@ -508,3 +508,49 @@ def test_cover_picker_remove_cover(live_server, authed_page):
     finally:
         conn.close()
     assert row[0] is None
+
+
+def test_the_closest_answer_is_named_and_goes_before_the_next_try(live_server, authed_page):
+    """The refused title is shown as text and in full. The old line goes when the
+    next try starts, not when it ends (G300)."""
+    page = authed_page
+    item_id = insert_item(live_server["data_dir"], title="Closest Answer Book", authors="A. Kumar")
+    title = "<b>x</b>" + "W" * 200
+    sentence = f"The closest answer was “{title}”. Its title is different, so its synopsis was not used."
+    held = []
+
+    def answer(route):
+        if held:
+            held.append(route)  # answered below
+        else:
+            held.append(None)
+            route.fulfill(json={"ok": False, "message": "No synopsis found", "closest": sentence})
+
+    page.route("**/fetch-synopsis", answer)
+    button, closest = page.get_by_test_id("fetch-synopsis"), page.get_by_test_id("synopsis-closest")
+    missed = page.get_by_text("No synopsis found on Open Library or Google Books.")
+    page.goto(f"{live_server['url']}/item/{item_id}")
+    expect(closest).to_be_hidden()
+    button.click()
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 900})
+        expect(closest).to_be_visible()
+        expect(closest).to_have_text(sentence)
+        assert closest.locator("b").count() == 0
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= document.documentElement.clientWidth"), width
+
+    # The two labels are both in the page, so ask for the visible one (G51).
+    label = button.locator("span:visible")
+    button.click()
+    expect(button).to_be_disabled()
+    expect(label).to_have_text("Searching…")
+    expect(closest).to_be_hidden()
+    expect(missed).to_be_hidden()
+    _wait_held(page, held, 2)
+    held[1].fulfill(json={"ok": False, "message": "No synopsis found"})
+    expect(missed).to_be_visible()
+    expect(button).to_be_enabled()
+    expect(label).to_have_text("Fetch synopsis")
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(closest).to_be_hidden()

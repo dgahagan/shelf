@@ -166,7 +166,7 @@
                 <button @click="showSyncLog = !showSyncLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">
                     <span x-text="syncLogToggle"></span>
                 </button>
-                <div x-show="showSyncLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+                <div x-show="showSyncLog" class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
                     <template x-for="entry in syncLog" :key="entry.i">
                         <div class="flex gap-2">
                             <span :class="entry.s === 'added' ? 'text-shelf-success' : entry.s === 'updated' ? 'text-shelf-accent2' : 'text-shelf-muted'"
@@ -475,7 +475,7 @@
                 <button @click="showValLog = !showValLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">
                     <span x-text="valLogToggle"></span>
                 </button>
-                <div x-show="showValLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+                <div x-show="showValLog" class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
                     <template x-for="entry in valLog" :key="entry.i">
                         <div class="flex gap-2">
                             <span :class="entry.p ? 'text-shelf-success' : 'text-shelf-muted'"

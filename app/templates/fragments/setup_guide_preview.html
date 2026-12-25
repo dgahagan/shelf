@@ -41,8 +41,8 @@
                         <span class="min-w-0">
                             <span class="font-medium">{{ _(row.label) }}</span>
                             <span data-testid="guide-change-{{ row.key }}" class="text-xs px-2 py-0.5 rounded-sm bg-shelf-hover text-shelf-text whitespace-nowrap {{ 'group-has-checked/row:hidden' if row.enabled else 'hidden group-has-checked/row:inline' }}">{{ _('Now on') if row.enabled else _('Now off') }}</span>
-                            {% if row.loss or row.phrases %}
-                            <span data-testid="guide-loss-{{ row.key }}" class="block text-sm mt-1 group-has-checked/row:hidden">{% if row.loss %}{{ _(row.loss) }} {% endif %}{{ row.phrases | join(' ') }}</span>
+                            {% if row.phrases %}
+                            <span data-testid="guide-loss-{{ row.key }}" class="block text-sm mt-1 group-has-checked/row:hidden">{{ row.phrases | join(' ') }}</span>
                             {% endif %}
                         </span>
                     </label>

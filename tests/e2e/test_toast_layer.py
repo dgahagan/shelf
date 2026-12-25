@@ -505,6 +505,22 @@ def test_a_toast_on_browse_clears_the_add_button_and_add_still_opens(
     assert_page_clean(page)
 
 
+@pytest.mark.parametrize("width", [320, 390])
+def test_a_long_message_keeps_off_the_edges_of_a_phone(live_server, setup_admin, sign_in, width):
+    page = sign_in(live_server, setup_admin,
+                   {"viewport": {"width": width, "height": 844}, "is_mobile": True, "has_touch": True})
+    _pause_clock(page)
+    text = ("Nothing was saved because this shelf was changed on another device. " * 5)[:300].strip()
+    toast = _raise(page, text)
+    expect(toast).to_have_text(text)
+    box = toast.evaluate("""e => { const b = e.getBoundingClientRect();
+        return {left: b.left, right: innerWidth - b.right, top: b.top, cut: [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]}; }""")
+    assert box["cut"] == [0, 0]
+    assert box["left"] >= 16 and box["right"] >= 16 and box["top"] >= 0, box
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    assert_page_clean(page)
+
+
 def _hint_count(page):
     return page.evaluate("() => window.__hintAppends")
 

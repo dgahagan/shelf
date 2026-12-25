@@ -10,6 +10,7 @@ import respx
 
 from app.services import vision
 from tests.conftest import _assert_ownership_partition, _insert_item
+from tests.test_title_scripts import LONG, VOLUMES_IN_WORDS
 
 OL_SEARCH_URL = "https://openlibrary.org/search.json"
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
@@ -1958,6 +1959,181 @@ class TestARefusedIsbnStaysRefused:
         db.commit()
         _, downloads = await self._run_cover_job(monkeypatch, db, item_id)
         assert downloads == [(ISBN13, None)]
+
+
+# The row's title, the catalogue's title and subtitle, is the ISBN taken?
+PRINTED_VOLUMES = [
+    ("Saga: Volume One", "Saga", "Volume Two", False),
+    ("三体: 上巻", "三体", "下巻", False),
+    ("Die Zwerge: Band 1", "Die Zwerge", "Band 2", False),
+    ("Мёртвые души: Том 1", "Мёртвые души", "Том 2", False),
+    ("Capital: Volume One Part Two", "Capital", "Volume Two Part One", False),
+    ("The Walking Dead: 1", "The Walking Dead", "2", False),
+    ("The Walking Dead: 1", "The Walking Dead", "1", True),
+    # The main title has a number of its own.
+    ("The 39 Clues: 1", "The 39 Clues", "2", False),
+    ("The 39 Clues: 2", "The 39 Clues", "1", False),
+    ("The 39 Clues: 1", "The 39 Clues", "1", True),
+    ("Area 51: Volume 1", "Area 51", "2", False),
+    ("Area 51: 2", "Area 51", "Volume 1", False),
+    ("Area 51: Volume 1", "Area 51", "1", True),
+    # The catalogue has the volume in both fields. It is one volume, not two.
+    ("Saga: Volume 1, Part 2", "Saga: Volume 1, Part 2", "Volume 1, Part 2", True),
+    ("Saga: Volume 1", "Saga: Volume 1", "Volume One", True),
+    ("Saga: Volume 1", "Saga: Volume 2", "Volume 2", False),
+    ("Capital: Volume One Part Two", "Capital", "Volume One Part Two", True),
+    ("Saga: Volume One", "Saga", "Volume One", True),
+    ("The Eye of the World", "The Eye of the World", "Book One of The Wheel of Time", True),
+    ("Fahrenheit 451", "Fahrenheit 451", "Book 2 of the Classics", True),
+    ("1984", "1984", "50th Anniversary Edition", True),
+    ("Dune: 50th Anniversary Edition", "Dune", "The 1965 Classic", True),
+    ("Outliers: The Story of Success", "Outliers", "Why Some People Succeed", True),
+    # A known cost, when a part and a volume are both right.
+    ("Saga: Part Two", "Saga", "Volume 1", False),
+    # A known limit: words do not count.
+    ("Dune: House Atreides", "Dune", "House Harkonnen", True),
+]
+
+
+class TestAPrintedIsbnOfAnotherVolume:
+    """The catalogue keeps the volume in its subtitle, and the titles alone agree."""
+
+    @staticmethod
+    def _catalogue(monkeypatch, title, subtitle):
+        _patch_lookup(monkeypatch, result=(
+            {**FULL_META, "title": title, "subtitle": subtitle}, "openlibrary", HC_IDS, False))
+
+    @pytest.mark.parametrize("title,catalogue,subtitle,taken", PRINTED_VOLUMES)
+    def test_whether_the_isbn_is_taken(
+            self, title, catalogue, subtitle, taken, admin_client, db, monkeypatch):
+        self._catalogue(monkeypatch, catalogue, subtitle)
+        # The search for the title answers only with the refused number.
+        _search_finds(monkeypatch, {"title": title, "isbn": ISBN13, **DETAILS})
+        entry, row = _confirm_row(admin_client, db, title=title, isbn=ISBN13)
+        if taken:
+            assert (entry["lookup"], row["isbn"], row["subtitle"]) == ("matched", ISBN13, subtitle)
+        else:
+            assert (entry["lookup"], entry["matched"], row["title"]) == ("declined", False, title)
+            for field in ("isbn", "isbn10", "hardcover_book_id", "subtitle", *(set(FULL_META) - {"title"})):
+                assert row[field] is None, field
+
+    @pytest.mark.parametrize("a,b", [pair for pair in VOLUMES_IN_WORDS if ": " in pair[0]]
+                             + [("ワンピース: 1", "ワンピース: 2")])
+    def test_every_way_to_write_a_volume(self, a, b, admin_client, db, monkeypatch):
+        """G302, both ways round, plain and behind a long title."""
+        for start in ("", LONG):
+            for row_title, other in ((start + a, start + b), (start + b, start + a)):
+                for named, taken in ((other, False), (row_title, True)):
+                    self._catalogue(monkeypatch, *named.split(": ", 1))
+                    _search_finds(monkeypatch)
+                    entry, row = _confirm_row(admin_client, db, title=row_title, isbn=ISBN13)
+                    assert row["isbn"] == (ISBN13 if taken else None), (row_title, named)
+                    db.execute("DELETE FROM items")
+                    db.commit()
+
+    @pytest.mark.parametrize("subtitle", [None, "", "missing"])
+    def test_a_record_without_a_subtitle_is_judged_by_its_title(
+            self, subtitle, admin_client, db, monkeypatch):
+        """A pin (G87)."""
+        found = {**FULL_META, "title": "Saga", "subtitle": subtitle}
+        if subtitle == "missing":
+            del found["subtitle"]
+        _patch_lookup(monkeypatch, result=(found, "openlibrary", HC_IDS, False))
+        entry, row = _confirm_row(admin_client, db, title="Saga: Volume One", isbn=ISBN13)
+        assert (entry["lookup"], row["isbn"]) == ("matched", ISBN13)
+
+    async def test_the_cover_job_adds_no_isbn_afterwards(self, admin_client, db, monkeypatch):
+        self._catalogue(monkeypatch, "Saga", "Volume Two")
+        _search_finds(monkeypatch)
+        entry, _ = _confirm_row(admin_client, db, title="Saga: Volume One", isbn=ISBN13)
+        answer = {"title": "Saga: Volume One", "isbn": ISBN13, **DETAILS}
+        assert await TestARefusedIsbnStaysRefused()._run_cover_job(
+            monkeypatch, db, entry["id"], answer) == ((None, None), [])
+
+
+class TestTheSecondCatalogueNamesTheVolume:
+    """Open Library answers for the printed ISBN without a subtitle, and Hardcover adds
+    the synopsis, the series and its IDs. The real cascade, with only the clients stubbed."""
+
+    def _confirm(self, client, db, monkeypatch, row, found, first="Saga"):
+        from app.services import hardcover, openlibrary, provider_result
+        db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('hardcover_token', 't')")
+        db.commit()
+
+        async def open_library(*args, **kwargs):
+            return provider_result.found("openlibrary", {"title": first, "authors": "A. Kumar"})
+
+        async def second(*args, **kwargs):
+            return provider_result.found("hardcover", {
+                "title": found[0], "subtitle": found[1], "authors": "A. Kumar", "description": "Its text.",
+                "series_name": "Saga", "series_position": 2, "hardcover_book_id": 42,
+                "hardcover_edition_id": 43})
+
+        monkeypatch.setattr(openlibrary, "lookup", open_library)
+        monkeypatch.setattr(hardcover, "lookup_by_isbn", second)
+        _search_finds(monkeypatch)
+        return _confirm_row(client, db, title=row, isbn=ISBN13)
+
+    @pytest.mark.parametrize("row,found,first", [
+        ("Saga: Volume One", ("Saga", "Volume Two"), "Saga"),
+        ("Saga: Volume One", ("Saga: Volume Two", None), "Saga"),
+        ("The 39 Clues: 1", ("The 39 Clues", "2"), "The 39 Clues"),
+        ("The 39 Clues: 1", ("The 39 Clues: 2", None), "The 39 Clues"),
+    ])
+    def test_another_volume_leaves_nothing(
+            self, row, found, first, admin_client, db, monkeypatch, caplog):
+        entry, item = self._confirm(admin_client, db, monkeypatch, row, found, first)
+        assert (entry["lookup"], entry["matched"], item["title"]) == ("declined", False, row)
+        for field in ("isbn", "isbn10", "description", "series_name", "series_position",
+                      "hardcover_book_id", "hardcover_edition_id"):
+            assert item[field] is None, field
+        assert repr(found[0]) in caplog.text and "discarding" in caplog.text
+
+    @pytest.mark.parametrize("found", [
+        ("Saga", "Volume One"), ("Saga", None),
+        # Only volumes count: a translated title is no reason to drop a good ISBN.
+        ("Die Sage", "Band 1"), ("Eine andere Geschichte", None)])
+    def test_the_same_volume_is_kept(self, found, admin_client, db, monkeypatch):
+        entry, item = self._confirm(admin_client, db, monkeypatch, "Saga: Volume One", found)
+        assert entry["lookup"] == "matched"
+        assert (item["isbn"], item["description"], item["hardcover_book_id"]) == (ISBN13, "Its text.", 42)
+
+
+class TestDoneSaysThatTheIsbnWasRefused:
+    """The catalogue answered for the printed ISBN, so "no metadata found" is wrong,
+    whatever the title search does afterwards."""
+
+    ROW = {"title": "Saga: Volume One", "authors": "Brian K. Vaughan", "isbn": ISBN13}
+
+    @pytest.mark.parametrize("found", [("Saga", "Volume Two"), ("The Martian", None)],
+                             ids=["another-volume", "another-book"])
+    @pytest.mark.parametrize("search", ["empty", "other-author", "failed"])
+    def test_an_empty_search_does_not_hide_it(self, search, found, admin_client, db, monkeypatch):
+        _patch_lookup(monkeypatch, result=(
+            {**FULL_META, "title": found[0], "subtitle": found[1]}, "openlibrary", HC_IDS, False))
+        _search_finds(monkeypatch, *([{"title": "Saga: Volume One", "authors": "Somebody Else"}]
+                                     if search == "other-author" else []))
+        if search == "failed":
+            async def fail(*args, **kwargs):
+                raise httpx.ConnectError("down")
+            monkeypatch.setattr("app.services.openlibrary.search_by_title_author", fail)
+        entry, _ = _confirm_row(admin_client, db, **self.ROW)
+        assert (entry["matched"], entry["lookup"]) == (False, "declined")
+
+    def test_a_usable_answer_still_counts(self, admin_client, db, monkeypatch):
+        _patch_lookup(monkeypatch, result=(
+            {**FULL_META, "title": "Saga", "subtitle": "Volume Two"}, "openlibrary", HC_IDS, False))
+        _search_finds(monkeypatch, {"title": "Saga: Volume One", "authors": "Brian K. Vaughan",
+                                    "isbn": "9780441013593", **DETAILS})
+        entry, row = _confirm_row(admin_client, db, **self.ROW)
+        assert (entry["lookup"], row["isbn"]) == ("matched", "9780441013593")
+
+    def test_without_a_refusal_nothing_was_found(self, admin_client, db, monkeypatch):
+        """A pin."""
+        _patch_lookup(monkeypatch, result=(None, "manual", {}, False))
+        _search_finds(monkeypatch)
+        entry, _ = _confirm_row(admin_client, db, **self.ROW)
+        assert entry["lookup"] == "not_attempted"
 
 
 class TestIntakePage:

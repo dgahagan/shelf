@@ -222,14 +222,34 @@ def _in_a_series(title):
 class TestAnotherOfTheSeries:
     @pytest.mark.parametrize("start", ["", LONG], ids=["plain", "long"])
     @pytest.mark.parametrize("a, b", VOLUMES_IN_WORDS)
-    def test_every_volume_is_refused_with_and_without_an_author(self, start, a, b):
-        """G302, through the guard itself: with an author no other rule reads the title."""
+    def test_every_volume_is_refused(self, start, a, b):
+        """G302, through the guard itself."""
         a, b = start + _in_a_series(a), start + _in_a_series(b)
         for ours, found in ((a, b), (b, a)):
             assert title_match.another_of_the_series(ours, found)
-            for author in ("A. Kumar", None):
-                assert not synopsis._result_ok(author, ours, {"title": found, "authors": author})
-                assert synopsis._result_ok(author, ours, {"title": ours, "authors": author})
+
+    @pytest.mark.parametrize("start", ["", LONG], ids=["plain", "long"])
+    @pytest.mark.parametrize("a, b", VOLUMES_IN_WORDS)
+    def test_every_volume_gives_no_synopsis_with_and_without_an_author(self, start, a, b):
+        """G302, through the guard of **Fetch synopsis**."""
+        for a, b in ((start + a, start + b), (start + _in_a_series(a), start + _in_a_series(b))):
+            for ours, found in ((a, b), (b, a)):
+                for author in ("A. Kumar", None):
+                    right, wrong = ({"title": title, "authors": author} for title in (ours, found))
+                    assert synopsis.usable_answers([wrong], ours, author) == []
+                    assert synopsis.usable_answers([wrong, right], ours, author) == [right]
+
+    @pytest.mark.parametrize("tail", ["", " of The Long Saga"], ids=["bare", "of-a-series"])
+    @pytest.mark.parametrize("start", ["", LONG], ids=["plain", "long"])
+    @pytest.mark.parametrize("a, b", VOLUMES_IN_WORDS)
+    def test_every_volume_is_another_book(self, start, tail, a, b):
+        """G302, through `names_one_book`. "Volume One of The Long Saga" is read as a
+        place in a series, which must keep its volume."""
+        for a, b in ((start + a + tail, start + b + tail),
+                     (start + _in_a_series(a) + tail, start + _in_a_series(b) + tail)):
+            for ours, found in ((a, b), (b, a)):
+                assert title_match.names_one_book(ours, found) is False
+                assert title_match.names_one_book(ours, ours) is True
 
     @pytest.mark.parametrize("a, b", LOST_SUBTITLES)
     def test_two_books(self, a, b):

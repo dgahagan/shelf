@@ -99,6 +99,79 @@ def test_every_field_for_a_new_account_has_a_visible_label(live_server, authed_p
     expect(form.locator("label")).to_have_count(5)
 
 
+def _new_account(page, name):
+    form = page.get_by_test_id("new-user-form")
+    fields = {label: form.get_by_label(label, exact=True) for label in (
+        "Username", "Display Name (optional)", "Password (min 8 chars)")}
+    fields["Username"].fill(name)
+    fields["Password (min 8 chars)"].fill("password123")
+    return fields
+
+
+def test_a_new_account_is_a_form_that_sends_once(own_settings):
+    """Enter in each field and the button add one person each; a second press while
+    the first is out sends nothing. The browser asks for what is missing."""
+    server, page = own_settings
+    sent = []
+    page.on("request", lambda r: sent.append(r.post_data) if r.method == "POST" and r.url.endswith("/api/users") else None)
+    page.goto(f"{server['url']}/settings")
+    page.get_by_test_id("tab-users").click()
+    add = page.get_by_role("button", name="Add User")
+
+    fields = _new_account(page, "")
+    # Read at once: a request would have been counted by the press after these.
+    add.click()
+    fields["Username"].fill("no-password")
+    fields["Password (min 8 chars)"].fill("")
+    fields["Username"].press("Enter")
+    assert page.evaluate("document.querySelector('#new-user-password').matches(':user-invalid')")
+
+    for number, label in enumerate([*fields, "button"], 1):
+        name = f"person{number}"
+        fields = _new_account(page, name)
+        held = []
+        page.route("**/api/users", lambda route: held.append(route) if route.request.method == "POST" else route.continue_())
+        with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/api/users")):
+            add.click() if label == "button" else fields[label].press("Enter")
+        add.click() if label == "button" else fields[label].press("Enter")
+        page.evaluate("new Promise(done => setTimeout(done))")
+        assert len(held) == 1, label
+        page.unroute("**/api/users")
+        held[0].continue_()
+        expect(page.get_by_text(f"@{name}", exact=True)).to_be_visible()
+        expect(fields["Username"]).to_have_value("")
+        assert len(sent) == number and name in sent[-1], label
+
+
+def test_the_new_account_fields_tell_a_password_manager_what_they_are(own_settings):
+    server, page = own_settings
+    page.goto(f"{server['url']}/settings")
+    page.get_by_test_id("tab-users").click()
+    fields = _new_account(page, "x")
+    assert [(f.get_attribute("name"), f.get_attribute("autocomplete")) for f in fields.values()] == [
+        ("username", "username"), ("display_name", "off"), ("password", "new-password")]
+
+
+def test_a_new_account_never_reaches_the_address(own_settings):
+    """Before Alpine is there, the browser itself sends the form."""
+    server, signed_in = own_settings
+    page = attach_page_guard(signed_in.context.new_page())  # not asserted clean: /settings refuses a POST
+    try:
+        urls = []
+        page.on("request", lambda r: urls.append(r.url))
+        page.route("**/alpinejs-csp-*", lambda route: route.abort())
+        page.goto(f"{server['url']}/settings")
+        with page.expect_navigation():
+            page.evaluate("""() => {
+                document.querySelector('#new-user-name').value = 'early-bird';
+                document.querySelector('#new-user-password').value = 'password123';
+                [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Add User').click();
+            }""")
+        assert urls and not [u for u in urls + [page.url] if "early-bird" in u or "password123" in u]
+    finally:
+        page.close()
+
+
 def test_add_user_surfaces_server_rejection(live_server, authed_page):
     """A non-JSON error response (CSRF/auth rejection) must show a visible
     error instead of silently doing nothing.

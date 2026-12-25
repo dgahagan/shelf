@@ -91,6 +91,11 @@ then appear under the card, each with a **+ Wishlist** button. On a
 [series' own page](#a-series-own-page) they show without a click, from the
 list the last check stored. This is the feature that turns a wishlist into a
 completion list.
+
+You may hold such a volume already, for example under another series name or on your
+wishlist under another title. Then **+ Wishlist** adds nothing. It says **Already in your
+library** and shows a link to your item in its place.
+
 A volume counts as yours when it matches Hardcover's book ID or its title,
 or, failing both, the **series position** you gave it, so a translated
 edition or a volume added by ISBN scan is still found. Each of your volumes

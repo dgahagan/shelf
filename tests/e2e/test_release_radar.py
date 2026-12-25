@@ -6,12 +6,14 @@ env block (`SHELF_DISABLE_RELEASE_RADAR`), the announced rows are seeded by
 direct SQLite with `cover_url` NULL (so + Wishlist's add-to-shelf makes no
 outbound cover download), and no control here calls Hardcover.
 """
+import re
 import sqlite3
 
 import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.test_access_lost import _WATCH
 
 pytestmark = pytest.mark.e2e
 
@@ -222,4 +224,55 @@ def test_release_radar_series_card_and_upcoming_page(live_server, authed_page, s
             _cleanup(data_dir, series, base_id, preexisting)
     # At the end of the body, not in the finally (G44) — authed_page's fixture
     # also asserts on teardown.
+    assert_page_clean(pg)
+
+
+@pytest.mark.parametrize("held", [False, True], ids=["new", "held"])
+def test_a_wishlist_press_on_upcoming_is_told_after_the_reload(live_server, authed_page, held):
+    """The toast must live through the reload (G267), and the button must work again
+    when the reload is stopped (G287)."""
+    pg, base, data_dir = authed_page, live_server["url"], live_server["data_dir"]
+    series, base_id = f"RR Told {held}", 9_200_000 + 10 * held
+    preexisting = [r["id"] for r in _query(data_dir, "SELECT id FROM release_watches")]
+    try:
+        _cleanup(data_dir, series, base_id, None)
+        _set_token(pg, base, "e2e-fake-hardcover-token")
+        _write(data_dir, "INSERT INTO release_watches (series_name, household_id) VALUES (?, 1)", (series,))
+        rel = _seed_releases(data_dir, series, base_id)
+        pg.add_init_script(_WATCH)  # every toast, from before the page loads (G82)
+        pg.goto(f"{base}/upcoming")
+        row = pg.get_by_test_id("upcoming-row").filter(has_text=rel["wish"])
+        button = row.get_by_test_id("upcoming-row-wishlist")
+        expect(button).to_be_visible()
+        if held:
+            # Since the page was drawn: a held book is not listed here.
+            insert_item(data_dir, title="Held Elsewhere", series_name=f"{series} Elsewhere",
+                        hardcover_book_id=rel["wish_hc_id"])
+
+        # A 204 stops the page load, as the browser's Stop button does.
+        pg.route("**/upcoming", lambda route: route.fulfill(status=204), times=1)
+        with pg.expect_response(lambda r: r.url.endswith("/upcoming") and r.status == 204):
+            button.click()
+        expect(button).to_be_enabled()
+        # The next load says it, so a toast here would be a second one.
+        assert pg.evaluate("window.__toasts") == []
+
+        # The same press again, and now the page arrives. The book is held by now.
+        pg.evaluate("sessionStorage.clear()")
+        if not held:
+            _write(data_dir, "DELETE FROM list_items WHERE item_id IN (SELECT id FROM items WHERE hardcover_book_id = ?)",
+                   (rel["wish_hc_id"],))
+            _write(data_dir, "DELETE FROM items WHERE hardcover_book_id = ?", (rel["wish_hc_id"],))
+        with pg.expect_navigation():
+            button.click()
+        toast = pg.locator("#toast-container > div")
+        expect(toast).to_have_text("Already in your library" if held else "Added to wishlist")
+        expect(toast).to_have_class(re.compile("^bg-shelf-accent2 " if held else "^bg-shelf-success "))
+        assert pg.evaluate("window.__toasts") == ["Already in your library" if held else "Added to wishlist"]
+        expect(pg.get_by_test_id("upcoming-row").filter(has_text=rel["wish"])).to_have_count(0)
+    finally:
+        try:
+            _clear_token(pg, base)
+        finally:
+            _cleanup(data_dir, series, base_id, preexisting)
     assert_page_clean(pg)

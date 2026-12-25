@@ -19,7 +19,7 @@ from tests.e2e.conftest import (
     attach_page_guard,
     insert_item,
 )
-from tests.e2e.test_base_path import _login, prefixed as prefixed, server as server
+from tests.e2e.test_base_path import PREFIX, _login, _report, prefixed as prefixed, server as server
 from tests.e2e.test_shortcuts import _VIOLATION_PROBE
 
 pytestmark = pytest.mark.e2e
@@ -123,6 +123,14 @@ def _open(pg):
 def _box(locator):
     return locator.evaluate("e => { const b = e.getBoundingClientRect(); "
                             "return {left: b.left, right: b.right, top: b.top, bottom: b.bottom, height: b.height}; }")
+
+
+def _tab_onto(pg, target, presses=60):
+    for _ in range(presses):
+        pg.keyboard.press("Tab")
+        if target.evaluate("e => e === document.activeElement"):
+            return
+    raise AssertionError("Tab never reached it")
 
 
 def _inside(inner, outer):
@@ -313,5 +321,90 @@ def test_under_a_sub_path(server, browser):
         pg.wait_for_url(re.compile(re.escape(server["url"]) + r"/item/\d+$"))
         expect(pg.locator("h1")).to_contain_text("Wanted Book")
         assert_page_quiet(pg)
+    finally:
+        ctx.close()
+
+
+@pytest.fixture(scope="module", params=["", PREFIX], ids=["root", "sub-path"])
+def seven(request, upc_stub, browser):
+    """A server with seven price drops and nothing else to list. Its own: the other
+    tests count two notices."""
+    mount = {"target": "tests.e2e.prefix_app:app", "mount": PREFIX} if request.param else {}
+    with _boot_server({"SHELF_BASE_PATH": request.param} if request.param else {}, clear_env=("SHELF_I18N",),
+                      upc_stub_url=upc_stub["url"], **mount) as srv:
+        _run_setup_wizard(browser, srv["url"])
+        srv["items"] = []
+        for n in range(7):
+            item = insert_item(srv["data_dir"], title=f"Drop {n}", cover_review_dismissed=1, owned=0, wishlisted=True)
+            _sql(srv, ("INSERT INTO price_history (item_id, price) VALUES (?, 20), (?, 10)", (item, item)))
+            srv["items"].append(item)
+        yield srv
+        if request.param:
+            assert _report(srv) == {"escaped": [], "not_found": []}
+
+
+# The focus frame's outer edges, and those of the panel inside its border.
+_FRAME = """e => {
+    const s = getComputedStyle(e), b = e.getBoundingClientRect();
+    const out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+    const p = document.getElementById('notice-bell-panel'), q = p.getBoundingClientRect();
+    return {style: s.outlineStyle, width: parseFloat(s.outlineWidth),
+            frame: {left: b.left - out, right: b.right + out, top: b.top - out, bottom: b.bottom + out},
+            panel: {left: q.left + p.clientLeft, right: q.left + p.clientLeft + p.clientWidth,
+                    top: q.top + p.clientTop, bottom: q.top + p.clientTop + p.clientHeight}};
+}"""
+
+
+def _assert_framed(target, where):
+    seen = target.evaluate(_FRAME)
+    assert seen["style"] != "none" and seen["width"] >= 1, (where, seen)
+    assert _inside(seen["frame"], seen["panel"]), (where, seen)
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_rest_of_the_price_drops_open_in_the_panel(seven, browser, width):
+    _sql(seven, ("DELETE FROM user_settings WHERE key LIKE 'bell_seen%'", ()))
+    ctx = browser.new_context(locale="en-US", viewport={"width": width, "height": 800})
+    try:
+        pg = _login(ctx, seven)
+        _tab_onto(pg, _bell(pg))
+        pg.keyboard.press("Enter")
+        more = pg.get_by_test_id("notice-more")
+        expect(more).to_be_visible()
+        expect(pg.locator(".htmx-added")).to_have_count(0)
+        expect(more).to_contain_text(re.compile(r"^\s*and 2 more price drops"))
+        links = _notices(pg)
+        expect(links.filter(visible=True)).to_have_count(5)
+
+        pg.keyboard.press("Tab")
+        expect(links.first).to_be_focused()
+        _assert_framed(links.first, "first")
+        for _ in range(5):
+            pg.keyboard.press("Tab")
+        expect(more).to_be_focused()
+        _assert_framed(more, "the line that opens")
+
+        pg.keyboard.press("Enter")
+        expect(links.filter(visible=True)).to_have_count(7)
+        expect(_new(pg)).to_have_count(8)  # the seven, and the line itself
+        for n in (5, 6):
+            pg.keyboard.press("Tab")
+            expect(links.nth(n)).to_be_focused()
+        expect(_panel(pg)).to_be_visible()
+        _assert_framed(links.last, "last")
+
+        # The pointer closes and opens it too, and the panel stays.
+        more.click()
+        expect(links.filter(visible=True)).to_have_count(5)
+        more.click()
+        expect(links.filter(visible=True)).to_have_count(7)
+        expect(_panel(pg)).to_be_visible()
+        assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        links.last.focus()
+        pg.keyboard.press("Enter")
+        pg.wait_for_url(f"{seven['url']}/item/{seven['items'][0]}")
+        expect(pg.locator("h1")).to_contain_text("Drop 0")
+        assert_page_clean(pg)
     finally:
         ctx.close()

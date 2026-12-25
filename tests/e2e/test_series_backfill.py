@@ -53,6 +53,26 @@ def test_the_button_reports_the_run_and_a_refusal(live_server, authed_page):
     expect(button).to_be_enabled()
 
 
+def test_the_details_of_a_second_run_can_be_opened(live_server, authed_page):
+    """The second start closes the details, and its answer can be there while they close."""
+    page = authed_page
+    page.goto(f"{live_server['url']}/settings?tab=data")
+    panel = page.get_by_test_id("series-backfill")
+    box = panel.locator("[x-show=showLog]")
+    for title in ("Fourth Case", "Standalone"):
+        _stream(page, {"type": "progress", "current": 1, "total": 1, "title": title, "status": "found"},
+                {"type": "error", "message": f"Stopped at {title}."})
+        panel.get_by_role("button", name="Fetch Missing Series").click()
+        expect(panel.get_by_role("status")).to_have_text(f"Stopped at {title}.")
+        # Closed for good, and the button above it with the lines of this run is not.
+        expect(box).to_be_hidden()
+        panel.get_by_role("button", name="Show details (1 item)").click(timeout=5_000)
+        expect(box).to_contain_text(title)
+        expect(box).to_be_visible()
+        page.unroute("**/api/hardcover/series-backfill/stream?*")
+    assert_page_clean(page)
+
+
 # --- against a running server and a stand-in for Hardcover -----------------------
 
 LONG = "Donaudampfschifffahrtsgesellschaftskapitänswitwenrentenbescheid"

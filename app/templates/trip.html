@@ -35,11 +35,11 @@
     {#- The packing list. Each press replaces its own row and the count (trip_row.html). -#}
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         {% include "fragments/trip_progress.html" %}
-        {% if rows %}
+        {% if rows or in_trash %}
         <div class="flex flex-wrap gap-2">
             {#- An installed app has no reload button, and somebody else may be packing too. -#}
             <a href="{{ base_path }}/trip" data-testid="trip-refresh" class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Refresh') }}</a>
-            <a href="{{ base_path }}/trip?plan=1" data-testid="trip-plan" class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Add more books') }}</a>
+            {% if rows %}<a href="{{ base_path }}/trip?plan=1" data-testid="trip-plan" class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Add more books') }}</a>{% endif %}
             <button type="button" hx-post="{{ base_path }}/api/trip/clear" hx-vals='{"household_id": "{{ user.household_id }}"}' hx-swap="none"
                     hx-confirm="{{ _('Clear the packing list for everyone in this library?') }}" data-testid="trip-clear"
                     class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Clear list') }}</button>
@@ -52,6 +52,7 @@
     </ul>
     {% else %}
     <div data-testid="trip-empty">
+        {% if in_trash %}<p class="text-sm mb-4" data-testid="trip-in-trash">{{ ngettext('%(num)s book on this list is in Trash. It comes back here when it is restored. Clear list takes it off for good.', '%(num)s books on this list are in Trash. They come back here when they are restored. Clear list takes them off for good.', in_trash) }}</p>{% endif %}
         <p class="text-sm text-shelf-muted mb-4">{{ _('Nothing to pack yet. Shelf can suggest books you own and have not read.') }}</p>
         <a href="{{ base_path }}/trip?plan=1" data-testid="trip-plan" class="inline-flex items-center min-h-11 px-4 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Plan a trip') }}</a>
     </div>
@@ -62,14 +63,26 @@
         {#- One form, so that a search sends the ticks and the page can keep them, with no
             script. Search is its first submit button, so Enter searches. Add posts the same
             fields and swaps nothing: it opens the list, and a refusal keeps the ticks.
-            autocomplete: a reload must not bring back other ticks than the server drew. -#}
-        <form method="get" action="{{ base_path }}/trip" autocomplete="off">
+            autocomplete: a reload must not bring back other ticks than the server drew.
+            Enter on a box would search too, and leave the page: app.js stops it. -#}
+        <form method="get" action="{{ base_path }}/trip" autocomplete="off" data-enter-not-on-boxes>
             <input type="hidden" name="plan" value="1">
-            <div class="flex gap-2 mb-6">
+            <div class="mb-6">
+            <div class="flex gap-2">
                 <input type="search" name="q" value="{{ q }}" aria-label="{{ _('Search title, creator or series…') }}" placeholder="{{ _('Search title, creator or series…') }}" data-testid="trip-search"
                        class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
                 <button type="submit" class="px-4 py-2 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Search') }}</button>
             </div>
+            {% if q %}
+            <button type="submit" name="all" value="1" data-testid="trip-show-all" class="mt-2 py-2 text-sm text-shelf-accent2 hover:underline">{{ _('Show all suggestions') }}</button>
+            {% endif %}
+            </div>
+            {% if dropped or gone %}
+            <div class="mb-6 space-y-1 text-sm text-shelf-warning wrap-anywhere">
+                {% if dropped %}<p data-testid="trip-dropped">{{ _('No longer ticked, because they are on the list already or cannot be packed now: %(names)s', names=dropped | join(', ')) }}</p>{% endif %}
+                {% if gone %}<p data-testid="trip-gone">{{ ngettext('%(num)s ticked book is no longer in the library.', '%(num)s ticked books are no longer in the library.', gone) }}</p>{% endif %}
+            </div>
+            {% endif %}
             {% if chosen %}
             {#- Closed when it is long, so that the results are in sight. A closed box is still sent. -#}
             <details class="mb-6" data-testid="trip-chosen"{% if chosen | length <= 5 %} open{% endif %}>

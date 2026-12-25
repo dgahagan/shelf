@@ -113,7 +113,11 @@
 
     <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-share-finished" x-data="shareFinished">
         <h2 class="text-lg font-bold">{{ _('Share what you have finished') }}</h2>
-        <p class="text-sm text-shelf-muted mt-1">{{ _("Tick a library to show your name to its owners and members on every item there whose status is Read, Watched or Played for you. If you used Shelf before version 0.103.0, check your statuses first: that upgrade gave every member a copy of the library's statuses. Your name also appears on items you finished before today and on finishes that a scheduled Hardcover sync brings in. People who join the library later see them too. Viewers do not see names. Your ratings, dates, journal and unfinished items stay private.") }}</p>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('Tick a library to show your name to its owners and members on every item there whose status is Read, Watched or Played for you.') }}</p>
+        <p class="text-sm text-shelf-muted mt-3">{{ _("If you used Shelf before version 0.103.0, check your statuses first: that upgrade gave every member a copy of the library's statuses.") }}
+            {#- Browse shows the active library only, so the link names it. It also
+                follows the reader, while the switch is the adult's own. #}
+            {% if household and not reading_as %}<a href="{{ base_path }}/browse?reading_status=read" data-testid="share-finished-check" class="wrap-anywhere text-shelf-accent2 hover:underline">{{ _('Show my finished items in %(library)s', library=household.name) }}</a>{% endif %}</p>
         <div class="mt-4 space-y-2">
             {% for h in user.households %}
             <label class="flex items-center gap-2 text-sm">
@@ -123,6 +127,7 @@
             </label>
             {% endfor %}
         </div>
+        <p class="text-sm text-shelf-muted mt-4">{{ _('Your name also appears on items you finished before today and on finishes that a scheduled Hardcover sync brings in. People who join the library later see them too. Viewers do not see names. Your ratings, dates, journal and unfinished items stay private.') }}</p>
     </section>
 
     {% if feature_on('api') %}

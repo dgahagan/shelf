@@ -5,6 +5,7 @@ Refusals the user can correct answer 200 with `data-testid="audit-error"`
 toast. Every route is a Collector tool.
 """
 import json
+import re
 
 import pytest
 
@@ -51,6 +52,24 @@ def _entries(db, audit, result):
 
 def _toast(resp):
     return json.loads(resp.headers["HX-Trigger"])["showToast"]
+
+
+def _resolve(client, audit, entry, copy, following):
+    return client.post(f"/api/audits/{audit}/resolve",
+                       data={"entry_id": entry, "copy_id": copy, "next_entry_id": following})
+
+
+def _focus(resp):
+    assert resp.status_code == 200
+    detail = json.loads(resp.headers["HX-Trigger-After-Settle"])["shelfFocus"]
+    assert f'id="{detail["id"]}"' in resp.text
+    return detail["id"]
+
+
+def _nexts(html):
+    """(entry, next entry) as each button of the report posts them."""
+    sent = [json.loads(v) for v in re.findall(r"hx-vals='([^']*next_entry_id[^']*)'", html)]
+    return [(v["entry_id"], v["next_entry_id"]) for v in sent]
 
 
 class TestResolve:
@@ -114,6 +133,140 @@ class TestResolve:
         for cid in (s["primary"], s["second"]):
             assert f'data-testid="audit-resolve-{cid}"' in html
         assert "It was this one" in html
+
+    def test_the_answer_gives_the_focus_to_the_next_line_of_the_page(self, editor_client, db):
+        """Scans A, B, C, B: the page shows them as A, B, C, although B's entry is
+        now the newest. A line without copies has no button and is passed over."""
+        s = _elsewhere(db)
+        a = (s["entry"], s["primary"])
+
+        def seen(title):
+            item = _insert_item(db, title=title, isbn=None, location_id=s["there"])
+            copy = _copy(db, item, 1, s["there"]) if title != "None" else None
+            return item, copy, scan(item)
+
+        def scan(item):
+            return audits.add_entry(db, s["audit"], item_id=item, copy_id=None, location_id=s["here"],
+                                    raw_code=f"code-{item}", result="elsewhere")
+        b_item, b_copy, _first = seen("Bee")
+        seen("None")
+        _c_item, c_copy, c = seen("Cee")
+        b = scan(b_item)
+        db.commit()
+        page = editor_client.get(f"/audits/{s['audit']}").text
+        assert _nexts(page) == [(a[0], b), (a[0], b), (b, c), (c, "")]
+
+        resp = _resolve(editor_client, s["audit"], b, b_copy, c)
+        assert _focus(resp) == f"audit-resolve-{c}-{c_copy}"
+        # The last line: back to the first button that is left.
+        assert _focus(_resolve(editor_client, s["audit"], c, c_copy, "")) == f"audit-resolve-{a[0]}-{a[1]}"
+        # Only the line without a button is left: the heading.
+        resp = _resolve(editor_client, s["audit"], *a, "")
+        assert 'data-audit-section="elsewhere" data-audit-count="1"' in resp.text
+        assert _focus(resp) == "audit-head-elsewhere"
+        assert re.search(r'<h2 id="audit-head-elsewhere" tabindex="-1"', resp.text)
+
+    @pytest.mark.parametrize("sent", ["", "x", "-1", "987654", "9" * 30])
+    def test_a_next_line_that_is_not_there_falls_back(self, editor_client, db, sent):
+        s = _elsewhere(db)
+        other = _insert_item(db, title="Other", isbn=None, location_id=s["there"])
+        copy = _copy(db, other, 1, s["there"])
+        entry = audits.add_entry(db, s["audit"], item_id=other, copy_id=None, location_id=s["here"],
+                                 raw_code="other", result="elsewhere")
+        db.commit()
+        assert _focus(_resolve(editor_client, s["audit"], s["entry"], s["second"], sent)) == \
+            f"audit-resolve-{entry}-{copy}"
+        # Nothing left.
+        assert _focus(_resolve(editor_client, s["audit"], entry, copy, sent)) == "audit-head-elsewhere"
+
+    def test_a_refusal_on_the_page_names_a_control_and_a_404_does_not(self, editor_client, db):
+        s = _elsewhere(db)
+        first = f"audit-resolve-{s['entry']}-{s['primary']}"
+        other = _insert_item(db, title="Other", isbn=None, location_id=s["there"])
+        foreign = _copy(db, other, 1, s["there"])
+        db.commit()
+        refused = _resolve(editor_client, s["audit"], s["entry"], foreign, "")
+        assert "belongs to a different item" in refused.text and _focus(refused) == first
+        for audit, entry, copy in ((987654, s["entry"], foreign), (s["audit"], 987654, foreign),
+                                   (s["audit"], s["entry"], 987654)):
+            gone = _resolve(editor_client, audit, entry, copy, s["entry"])
+            assert gone.status_code == 404 and "HX-Trigger-After-Settle" not in gone.headers
+        _resolve(editor_client, s["audit"], s["entry"], s["primary"], "")
+        replay = _resolve(editor_client, s["audit"], s["entry"], s["second"], "")
+        assert "already resolved" in replay.text and _focus(replay) == "audit-head-elsewhere"
+
+    def test_a_deleted_location_still_names_a_control(self, editor_client, db):
+        s = _elsewhere(db)
+        db.execute("DELETE FROM locations WHERE id = ?", (s["here"],))
+        db.commit()
+        refused = _resolve(editor_client, s["audit"], s["entry"], s["second"], "")
+        assert "That location was deleted" in refused.text
+        assert _focus(refused) == f"audit-resolve-{s['entry']}-{s['primary']}"
+
+    def test_no_id_stands_twice_when_an_item_was_seen_at_two_places(self, editor_client, db):
+        s = _elsewhere(db)
+        attic = _insert_location(db, "Attic")
+        audit = audits.create_session(db, scope="library", location_id=None)
+        for place in (s["here"], attic):
+            audits.add_entry(db, audit, item_id=s["item"], copy_id=None, location_id=place,
+                             raw_code="9780000400001", result="elsewhere")
+        for n in range(2):  # and one missing at two places
+            item = _insert_item(db, title=f"Gone {n}", isbn=None, location_id=attic)
+            for number, place in enumerate((s["there"], attic), 1):
+                _copy(db, item, number, place)
+        db.commit()
+        ids = re.findall(r'\bid="([^"]+)"', editor_client.get(f"/audits/{audit}").text)
+        assert sum(i.startswith("audit-resolve-") for i in ids) == 4
+        assert sum(i.startswith("audit-missing-") for i in ids) >= 4 and "audit-mark-all" in ids
+        assert len(ids) == len(set(ids))
+
+    def test_every_link_of_a_report_has_an_id_that_a_swap_keeps(self, editor_client, db):
+        """htmx gives the focus back by id. One line of each kind, and what could
+        repeat an id: labelled copies of one item beside a scan of the item itself."""
+        s = _elsewhere(db)
+
+        def item(title, copies=1):
+            made = _insert_item(db, title=title, isbn=None, location_id=s["here"])
+            return made, [_copy(db, made, n + 1, s["here"]) for n in range(copies)]
+
+        def scan(result, item_id=None, copy_id=None, code="x"):
+            audits.add_entry(db, s["audit"], item_id=item_id, copy_id=copy_id, location_id=s["here"],
+                             raw_code=code, result=result)
+        found, copies = item("Found", 4)
+        scan("confirmed", found, copies[0])
+        scan("confirmed", found, copies[1])
+        scan("confirmed", found)
+        moved, copies = item("Moved", 2)
+        scan("relocated", moved, copies[0])
+        scan("relocated", moved, copies[1])
+        lent, _copies = item("Lent")
+        db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (lent, _insert_borrower(db)))
+        _item, missing = item("Missing")
+        for n in range(2):
+            scan("not_owned", code=f"unknown-{n}")
+            binned, _copies = item(f"Binned {n}")
+            scan("in_trash", binned)
+            db.execute("UPDATE items SET deleted_at = '2026-01-01 00:00:00' WHERE id = ?", (binned,))
+        db.commit()
+
+        def links(html):
+            report = html[html.index("data-audit-section"):]
+            tags = [t for t in re.findall(r"<a [^>]*>", report) if "/item/" in t or 'data-testid="audit-' in t]
+            return [re.search(r'\bid="([^"]+)"', t) for t in tags], re.findall(r'\bid="([^"]+)"', report)
+        found_ids, every = links(editor_client.get(f"/audits/{s['audit']}").text)
+        assert all(found_ids) and len(every) == len(set(every))
+        ids = [m[1] for m in found_ids]
+        assert [sum(i.startswith(f"audit-{key}-") for i in ids) for key in (
+            "link-found", "link-moved", "link-elsewhere", "link-loan", "link-missing", "add", "trash")] == [
+            3, 2, 1, 1, 1, 2, 2]
+
+        # The first unknown code is gone, and the lines below it keep their ids.
+        db.execute("DELETE FROM audit_entries WHERE raw_code = 'unknown-0'")
+        db.commit()
+        answer = editor_client.post(f"/api/audits/{s['audit']}/missing", data={"copy_id": missing})
+        assert "missing since" in answer.text
+        after = {m[1] for m in links(answer.text)[0]}
+        assert set(ids) - after == {next(i for i in ids if i.startswith("audit-add-"))}
 
     def test_a_copy_of_another_item_is_refused_inline(self, editor_client, db):
         s = _elsewhere(db)

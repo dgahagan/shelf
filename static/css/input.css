@@ -78,6 +78,10 @@ body { background-color: var(--shelf-bg); color: var(--shelf-text); }
    utility. Not `.border-shelf-error`: the password-confirm fields carry both
    classes while the two passwords differ, and the red has to win. */
 :is(input, select, textarea).border-shelf-border:not(:focus, .border-shelf-error) { border-color: var(--shelf-control); }
+/* `outline-hidden` takes the browser's own focus ring away, so a field that has it
+   and no `focus:` class would show nothing. One rule, not a class on each field: the
+   next field written without one is covered too. */
+:is(input, select, textarea).outline-hidden:not([class*="focus:"]):focus { border-color: var(--shelf-accent); box-shadow: 0 0 0 1px var(--shelf-accent); }
 .cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.25rem; }
 /* Browse-only density: 100% is the native grid, and a wide choice still fits
    a phone. Keep artwork ratios, captions, controls and print styles native. */

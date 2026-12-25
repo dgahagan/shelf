@@ -9,6 +9,7 @@ scripts/check_alpine_csp.py so a regression fails `make test`, not just
 """
 
 import importlib.util
+import re
 from pathlib import Path
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_alpine_csp.py"
@@ -365,3 +366,13 @@ def test_guard_map_catches_missing_misfiled_and_stale_entries(tmp_path):
     assert any("'unmapped') is missing" in v for v in out)
     assert any("'misfiled') is mapped to a.js" in v for v in out)
     assert any("names 'stale'" in v for v in out)
+
+
+def test_no_run_log_closes_with_a_transition():
+    """A log box stands inside a part shown while there are lines. A new run empties the
+    log and closes the box at once, and Alpine then hides the outer part only when the
+    box's transition is over: after the first new line, so it stayed hidden for good."""
+    boxes = [(path.name, tag) for path in (_SCRIPT.parents[1] / "app" / "templates").rglob("*.html")
+             for tag in re.findall(r'<div x-show="show\w*Log"[^>]*>', path.read_text(encoding="utf-8"))]
+    assert len(boxes) == 7
+    assert not [box for box in boxes if "x-transition" in box[1]]

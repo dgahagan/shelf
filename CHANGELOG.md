@@ -4,6 +4,62 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.160.2] - 2026-12-25
+
+A synopsis or a printed ISBN from another book is refused, and many small faults on the
+pages are gone.
+
+### Changed
+
+- **Fetch synopsis names the closest answer it did not use,** so you can see why nothing
+  was stored.
+
+### Fixed
+
+- **A press that fails says so.** Some buttons did nothing visible when Shelf refused
+  the request or had an error. Now a message tells you.
+- **Messages are easier to read, and you can see where you are.** The short messages at
+  the edge of the screen have better contrast in both themes, and long ones fit a phone.
+  Fields that showed nothing when you moved to them now have a clear frame.
+- **A series says when you have the book already.** If you hold a missing volume under
+  another series name, **+ Wishlist** says "Already in your library" and links to it.
+  The menu on a series card no longer runs off a phone.
+- **The bell lists every price drop.** The line below the first five opens the rest.
+- **"Finished by" stands directly under the status** on an item's page. The text beside
+  its switch in Account is split into short paragraphs, and links to your finished items
+  so that you can check them first.
+- **Saving Navigation no longer hides new tabs.** A Settings page left open during an
+  upgrade could hide a tab it did not show.
+- **The trip list explains what it leaves out.** A search names ticked books that cannot
+  be packed any more, and has a **Show all suggestions** button. When every book on the
+  list is in Trash, the page says so. Enter on a tick box no longer leaves the page.
+- **The details of a second run can be opened.** If you started a sync, an import or a
+  lookup again with its details open, **Show details** could disappear until you
+  reloaded the page.
+- **Turning off Lending always warns you.** Overdue reminders stop in every library, but
+  Settings asked only when the active library had open loans.
+- **Discogs results fit a phone.** Long titles were cut off beside the button.
+- **You can add a user with Enter.** The new account form also works with password
+  managers.
+- **The keyboard focus stays in an audit report** after **Mark missing**, **Mark all
+  missing** and **It was this one**.
+- **Fetch synopsis stores only the text of your book.** With an author, any book by that
+  author could answer, so *Dune* could get the text of *Dune Messiah*. Now the title must
+  name your book too, or one of the answer's ISBNs must be yours. The exact title wins
+  over a similar one. A subtitle that a catalog sends apart from the title is now read
+  too, so another book of the same series is refused there as well.
+
+  Some right books are refused as well: translations that no provider lists under your
+  title, and a title without a subtitle when the answers hold two books of that name, as
+  *Sapiens: A Brief History of Humankind* and *Sapiens: A Graphic History*. Adding the
+  book's ISBN helps. **Fetch Missing Synopses** may count more items as not found. A
+  synopsis that is already stored is never checked again, so clear a wrong one on the
+  edit page and fetch it again.
+- **Photo Intake sees a wrong volume in the subtitle.** A misread ISBN of *Saga*, "Volume
+  Two" is no longer used for a row called *Saga: Volume One*, also when only Hardcover
+  names the volume. The Done panel now also says that a lookup was declined when the
+  search after it finds nothing.
+
 ## [0.160.1] - 2026-12-25
 
 Scans no longer go astray, and books that share a series name stay separate books.
@@ -10493,6 +10549,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.160.2]: https://github.com/dgahagan/shelf/releases/tag/v0.160.2
 [0.160.1]: https://github.com/dgahagan/shelf/releases/tag/v0.160.1
 [0.160.0]: https://github.com/dgahagan/shelf/releases/tag/v0.160.0
 [0.159.0]: https://github.com/dgahagan/shelf/releases/tag/v0.159.0

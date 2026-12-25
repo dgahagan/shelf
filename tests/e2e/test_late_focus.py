@@ -436,7 +436,7 @@ def test_a_card_that_answers_a_pick_takes_the_focus_only_from_an_empty_field(sca
 # --- A whole code in the five-digit field is the next scan ---
 
 EAN, LABEL = "9780000118019", "SHF-000012"
-TAKEN = ["Taken as a new scan. The older book is still waiting for its five digits.", "bg-shelf-accent"]
+TAKEN = ["Taken as a new scan. The older book is still waiting for its five digits.", "bg-shelf-accent2"]
 
 
 @pytest.mark.parametrize("code", [EAN, LABEL], ids=["ean", "label"])

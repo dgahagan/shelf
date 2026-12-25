@@ -49,6 +49,8 @@ class Feature:
     # Impact probes run before turning the feature off: each returns
     # (count, phrase) and a nonzero count asks the admin to confirm.
     probes: tuple[Callable, ...] = ()
+    # One marked sentence that opens the warning whatever the probes count.
+    always_warn: str = ""
     # Where the disabled page's Enable button lands. From the registry, never
     # from the request (an open redirect on an admin POST otherwise).
     entry_path: str = "/settings"
@@ -112,8 +114,8 @@ def _probe_open_loans() -> tuple[int, str]:
             "JOIN items_live i ON c.item_id = i.id WHERE c.checked_in IS NULL"
         ).fetchone()
     return loans, i18n.ngettext(
-        "%(loans)s to %(borrowers)s stays recorded, but overdue reminders pause.",
-        "%(loans)s to %(borrowers)s stay recorded, but overdue reminders pause.", loans) % {
+        "%(loans)s to %(borrowers)s stays recorded.",
+        "%(loans)s to %(borrowers)s stay recorded.", loans) % {
         "loans": i18n.ngettext("%(count)s open loan", "%(count)s open loans", loans) % {"count": loans},
         "borrowers": i18n.ngettext("%(count)s borrower", "%(count)s borrowers", borrowers) % {"count": borrowers}}
 
@@ -177,6 +179,9 @@ FEATURES: dict[str, Feature] = {
         scan_modes=("lend", "return"),
         job="loan_reminders",
         probes=(_probe_open_loans,),
+        # The probe counts this library's loans, but the reminders stop in every
+        # library. The other libraries' numbers are not for this page.
+        always_warn=N_("Turning off Lending pauses overdue reminders in every library."),
         modules=("app.routers.checkouts", "app.routers.borrow_requests"),
         routes=(("GET", "/api/v1/loans"),),
         nav_tabs=("borrow_requests",),
@@ -608,14 +613,16 @@ def profile_choices() -> list[dict]:
 
 def confirm_message(key: str) -> str:
     """The warning shown before turning `key` off, or "" when nothing is lost
-    for anyone but the admin (every probe reads zero)."""
+    for anyone but the admin (no `always_warn`, and every probe reads zero)."""
     return _confirm_text(_probe_phrases(key), i18n.gettext("Turn it off anyway?"))
 
 
 def _probe_phrases(key: str) -> list[str]:
-    """The phrases of `key`'s probes that count something, in probe order.
-    Each probe opens its own connection (G112)."""
-    return [phrase for count, phrase in (probe() for probe in FEATURES[key].probes) if count]
+    """`key`'s `always_warn` sentence, then the phrases of its probes that count
+    something, in probe order. Each probe opens its own connection (G112)."""
+    f = FEATURES[key]
+    always = [i18n.gettext(f.always_warn)] if f.always_warn else []
+    return always + [phrase for count, phrase in (probe() for probe in f.probes) if count]
 
 
 def _confirm_text(phrases: list[str], question: str) -> str:

@@ -6,7 +6,7 @@ import httpx
 from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.services import authors as authors_svc
-from app.services import outbound, provider_result
+from app.services import outbound, provider_result, title_match
 from app.services.provider_fields import number, objects, record, text, texts, whole
 
 logger = logging.getLogger(__name__)
@@ -163,8 +163,13 @@ async def search_by_title_author(
             title = text(info.get("title"))
             if not title:
                 continue
+            names = title_match.names(title, text(info.get("subtitle")))
             results.append({
                 "title": title,
+                **({"work_title_with_subtitle": names[1]} if len(names) == 2 else {}),
+                # Other identifiers (a library's number) may look like an ISBN.
+                "isbns": texts([i.get("identifier") for i in objects(info.get("industryIdentifiers"))
+                                if i.get("type") in ("ISBN_10", "ISBN_13")]),
                 "authors": authors_svc.join_names(texts(info.get("authors"))),
                 "description": text(info.get("description")),
             })

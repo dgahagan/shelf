@@ -72,7 +72,7 @@
                     <button @click="showRetryLog = !showRetryLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">
                         <span x-text="retryLogToggle"></span>
                     </button>
-                    <div x-show="showRetryLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+                    <div x-show="showRetryLog" class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
                         <template x-for="entry in retryLog" :key="entry.i">
                             <div class="flex gap-2">
                                 <span :class="entry.s === 'found' ? 'text-shelf-success' : 'text-shelf-muted'"
@@ -141,7 +141,7 @@
                     <button @click="showSynLog = !showSynLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">
                         <span x-text="synLogToggle"></span>
                     </button>
-                    <div x-show="showSynLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+                    <div x-show="showSynLog" class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
                         <template x-for="entry in synLog" :key="entry.i">
                             <div class="flex gap-2">
                                 <span :class="entry.s === 'found' ? 'text-shelf-success' : 'text-shelf-muted'"
@@ -172,7 +172,7 @@
                 <p x-show="message" role="status" class="mt-2 text-sm" :class="failed ? 'text-shelf-error' : 'text-shelf-muted'" x-text="message"></p>
                 <div x-show="log.length > 0" class="mt-2">
                     <button type="button" @click="showLog = !showLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors" x-text="logToggle"></button>
-                    <div x-show="showLog" x-transition class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
+                    <div x-show="showLog" class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
                         <template x-for="entry in log" :key="entry.i">
                             <div class="flex gap-2">
                                 <span :class="entry.found ? 'text-shelf-success' : 'text-shelf-muted'" x-text="entry.s" class="w-24 shrink-0"></span>
