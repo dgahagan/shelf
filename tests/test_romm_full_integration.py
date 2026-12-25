@@ -142,6 +142,32 @@ async def test_romm_cover_on_another_port_or_scheme_gets_no_request(db, raw):
     assert seen == []
 
 
+async def test_romm_sync_keeps_a_chosen_cover_without_a_request(db):
+    import httpx
+    from tests.conftest import _insert_item
+
+    with get_db() as conn:
+        item_id = _insert_item(conn, title="Chrono Trigger", media_type="video_game")
+        # Not covers/<id>.jpg, the path a download would write.
+        chosen = f"covers/{item_id}-mine.jpg"
+        conn.execute("UPDATE items SET cover_path = ? WHERE id = ?", (chosen, item_id))
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(200, content=b"\xff\xd8\xff\xe0" + b"\x00" * 2000)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        done = await romm_sync._ingest_cover(
+            client, "https://romm.example", "tok", item_id, "https://romm.example/cover.jpg"
+        )
+    assert done is False
+    assert seen == []
+    with get_db() as conn:
+        row = conn.execute("SELECT cover_path FROM items WHERE id = ?", (item_id,)).fetchone()
+    assert row["cover_path"] == chosen
+
+
 def test_romm_router_is_registered_explicitly_on_app():
     from app.main import app
 

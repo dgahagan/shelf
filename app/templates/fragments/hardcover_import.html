@@ -89,7 +89,7 @@
             <template x-for="entry in importLog" :key="entry.i">
                 <div class="flex gap-2">
                     <span :class="entry.s === 'added' ? 'text-shelf-success' : entry.s === 'updated' ? 'text-shelf-accent2' : entry.s === 'skipped' ? 'text-shelf-muted' : entry.s === 'in_trash' ? 'text-shelf-muted' : 'text-shelf-error'"
-                          x-text="entry.s" class="w-16 shrink-0"></span>
+                          x-text="entry.w" class="min-w-16 max-w-32 shrink-0 break-words"></span>
                     <span class="truncate text-shelf-text" x-text="entry.t"></span>
                 </div>
             </template>

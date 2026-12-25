@@ -4,17 +4,876 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.160.0] - 2026-12-25
+
+Shelf now has a light theme, written by [@GpsM2](https://github.com/GpsM2), and the last
+English messages can be translated.
+
+### Added
+
+- **A light theme.** Shelf follows your device's light or dark setting. **If your device
+  is set to light, Shelf looks different after this update.** To choose for yourself,
+  pick **Light** or **Dark** under Account → **Theme**. Some small text, placeholders and
+  badges are easier to read in the dark theme too. Asked for in
+  [#319](https://github.com/dgahagan/shelf/issues/319). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in [#321](https://github.com/dgahagan/shelf/pull/321).
+
+### Fixed
+
+- **More of Shelf speaks your language.** Messages after an action, the results of the
+  provider key tests, import refusals and the archive report can now be translated, and
+  are in German. Technical details about a damaged archive stay in English. Counts of
+  one read correctly: "Moved 1 item to Trash", not "1 items".
+- **The Hardcover import list shows every line.** The lines for covers replaced the lines
+  for books.
+- **"Update from BGG" says when it cannot find the game.** Nothing happened before if
+  somebody had moved the game to Trash or changed it in the meantime.
+
+## [0.159.0] - 2026-12-25
+
+Both new features here were written by [@GpsM2](https://github.com/GpsM2): a trip
+list, and a way to fetch the series of the books you already have.
+
+### Added
+
+- **Choose books for a trip and pack them.** A new optional page, **Trip list**,
+  suggests books you own, have at home and have not read: first the next volume of
+  each series you have started, then what you marked Want to Read, then the rest. Tick
+  the ones to take, and they become one packing list for the library, with each book's
+  location and a box for "packed". It is off after an upgrade: turn it on in Settings
+  → Features or with **Help me choose**. See
+  [Trip list](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/trip-list.md).
+  Asked for in [#317](https://github.com/dgahagan/shelf/issues/317). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#324](https://github.com/dgahagan/shelf/pull/324).
+- **Fetch the series of books you already have.** Shelf asked Hardcover for a series
+  only at the moment of a scan, so books added before you saved a token never got one.
+  **Fetch Missing Series** (Settings → Data → Maintenance, for the library's owner) looks
+  up name and number by ISBN. It never changes a series you entered. It is slow, about
+  half an hour for 1,000 books. You can stop it, and it goes on from there next time. See
+  [Books you added before connecting Hardcover](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#books-you-added-before-connecting-hardcover).
+  Asked for in [#325](https://github.com/dgahagan/shelf/issues/325). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#326](https://github.com/dgahagan/shelf/pull/326).
+
+### Fixed
+
+- **Volumes whose numbers are words stay apart.** "Mistborn: Book One" and "Mistborn:
+  Book Two" could be taken for one book by **Import library**, by the format links of an
+  Audiobookshelf sync or Audible import, by **Fetch synopsis** for an item with no author,
+  and by Photo Intake, which could also mix up "Ready Player One" and "Ready Player Two".
+  Shelf now reads number words up to twelve beside a word such as Volume, Book or Part, in
+  English, German, French, Italian, Dutch, Polish and Russian, and 第一巻, 上 and 下 in
+  Japanese and Chinese. "Volume One" also matches "Volume 1". Links and items that are
+  already there stay. A photo of "The Final Empire (Mistborn, Book One)" with a printed
+  ISBN may add a second item if you hold "The Final Empire" without an ISBN, as it
+  already does for "Book 1".
+- **Two volumes of one part stay apart when only the subtitle field names the volume.**
+  "Saga: Part 1" with the subtitle "Volume 2" was taken for the one with "Volume 1" by
+  **Import library** and by the format links, and was never added. A few books whose
+  subtitle fields name different numbers may be added once more.
+
+## [0.158.0] - 2026-12-25
+
+### Added
+
+- **A bell in the header gathers what needs your attention.** It lists borrow requests,
+  overdue loans, price drops on your wishlist, new volumes in the series you watch, a
+  newer version of Shelf, items kept too long in Trash and items with no cover. Each
+  line leads to its page. A dot says that something is new since you last opened the
+  bell. Everybody has their own dot, for each library, and sees only the notices of
+  their role. Before, you learned of a price drop only from the daily digest. See
+  [Home](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/home.md#the-notice-bell).
+  Asked for in [#327](https://github.com/dgahagan/shelf/issues/327), with thanks to
+  [@GpsM2](https://github.com/GpsM2) for the idea.
+- **Share what you have finished, if you want to.** A new switch on your Account page
+  lets the owners and members of a library see "Finished by Alex, Sam" on an item. It is
+  off until you turn it on, and separate for each library. It covers items you finished
+  in the past, and people who join the library later see them too. Your ratings, dates,
+  journal and unfinished items stay private, and viewers, share links and API tokens
+  never see a name. Restoring a backup turns it off for everyone. See
+  [Share what you have finished](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/libraries-and-sharing.md#share-what-you-have-finished).
+  Asked for in [#318](https://github.com/dgahagan/shelf/issues/318). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#322](https://github.com/dgahagan/shelf/pull/322).
+
+### Changed
+
+- **Go to page is an icon on screens narrower than 1280 pixels.** This makes room for
+  the bell. In German, the words no longer wrap onto a second line in the header.
+
+### Fixed
+
+- **The report of a shelf audit can be read on a phone.** Long shelf names pushed the
+  titles out of the rows and made the page wider than the screen. Titles and details
+  now wrap in full, and the "It was this one" buttons stand below the text.
+- **Time, level and module stand beside the first line of a long log message.** On a
+  wide screen they stood halfway down it.
+- **Labels, Borrow requests, Cover review and the page of a music release fit a narrow
+  phone.** At 320 px they were wider than the screen and scrolled sideways.
+- **The fields for a new account have labels.** In Settings → Users the hints inside
+  the fields were cut off on a phone, and were gone as soon as you typed.
+- **A late answer no longer takes the keyboard focus from you.** When Shelf answered
+  after you had gone on to another field, the focus jumped to the new control. On Scan
+  and Shelf Fill the digits of the next code then went into the wrong field.
+- **A refused save on five more Settings cards says why on the card.** Lending, Trash,
+  Buy links, Price alerts and Release radar answered with a page of raw text, and what
+  you had typed was gone. The reason now stands above **Save**, and your entries stay.
+- **Sync Now is right after a save even if Settings does not load again.** When the page
+  load after saving the Audiobookshelf card was stopped, the button stayed off with a
+  new token, or on with a removed one, until you reloaded.
+- **A refused music form keeps you on the page and says why.** A refused MusicBrainz
+  match or Discogs choice shows its reason above the release, and a refused add shows it
+  on the Music page. Before, one bare sentence replaced the page. A reload no longer
+  sends the form again, after a refused **Refresh metadata** either. After a refused
+  add, **Back** returns to your search and runs it again. The Discogs messages can now
+  be translated; until they are, they show in English.
+- **A Discogs choice is not saved to an item that changed meanwhile.** If the item was
+  moved to Trash, or its release changed, while Shelf asked Discogs, the pressing was
+  still replaced. If the release was gone, an error page appeared.
+- **Import library keeps the volumes of a series apart when the number is in the
+  subtitle.** "Saga: Volume 2" used to update "Saga: Volume 1", or a plain "Saga",
+  and was never added. If an earlier import put two volumes into one item, the next
+  import that brings both adds the missing one, or the one after it does. The old
+  item keeps what it was given, so check its details, rating and reading dates. Each
+  member who uses Hardcover runs the import for their own reads. A few books with a
+  number after the title, such as "Rework: 10 Years Later", no longer match the title
+  alone and may be added once more.
+- **An Audiobookshelf sync or an Audible import no longer links an audiobook to
+  another volume of the same series when the number is in the subtitle.** Links
+  that are already there stay. If you remove a wrong one, it now stays removed, unless
+  the two items share an ISBN.
+- **A book stored under its ISBN-10, or with hyphens or spaces, is found by its
+  ISBN-13.** A scan, an add, Photo Intake, Store Mode and the imports from Hardcover,
+  Audiobookshelf and a Shelf archive used to add it a second time, and **Lookup** said
+  you did not have it. An ISBN-10 with a wrong check digit no longer finds another book.
+- **A deleted record in a Shelf archive no longer gives a book its old details.** This
+  happened when the archive also held a live record of the same ISBN after the deleted
+  one. Now the live record is used, whichever comes first.
+- **When something you own and a wish share a barcode, a scan with Auto answers with the
+  one you own.** Before, it could mark the wish as bought. To buy the wish, pick its
+  type before you scan. **Lend**, **Return** and **Move** also take the one you own.
+- **A synopsis you type while Shelf fetches one is kept.** A fetched synopsis is no longer
+  stored on an item whose title, author, ISBN or type changed during the search, or that
+  was moved to Trash.
+- **Import library tells two books with one title apart by the author's first name.** A
+  "Dune" by B. Martin used to update the one by A. Martin. The import also no longer
+  writes to an item that you renamed or moved to Trash while it runs, and it finds a
+  book that you add meanwhile. If Hardcover spells the first name of a linked book's
+  author in another way, the book may be added once more.
+- **A CSV or Audible import counts a repeated audiobook once when one of its rows
+  fails.** With three rows for one new ASIN and a fault in the second, a later row with
+  only the title was left out as unclear.
+- **An odd answer from Hardcover no longer breaks its search or Fetch synopsis.** One bad
+  field used to fail the whole page. Now only that field is left out, and **Fetch
+  synopsis** goes on to the next source.
+- **Unsent scans are no longer lost when your sign-in expires and you search or change
+  the shelf.** This happened on Scan and Shelf Fill in a browser that cannot store them.
+  The page now stays, says that you are signed out, and links to the sign-in page in a
+  new tab.
+
+## [0.157.0] - 2026-12-25
 
 ### Added
 
 - **Your next volume in each series.** Once you have started a series, its card
-  and its page say which volume is next for you, or which one you are on. When
-  the next number is not in your library, Shelf says so. The series page also
+  and its own page say which volume is next for you, or which one you are on. When
+  the next number is not in your library, Shelf says so. The series' own page also
   has the **Add to Up Next** button. It follows your own reading status, so each
-  member sees their own next volume. See
+  member sees their own. See
   [Your next volume](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#your-next-volume).
-  ([#316](https://github.com/dgahagan/shelf/issues/316))
+  Asked for in [#316](https://github.com/dgahagan/shelf/issues/316). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#320](https://github.com/dgahagan/shelf/pull/320).
+
+### Fixed
+
+- **What you save while Shelf looks for a cover is kept.** An automatic search, a sync or
+  a Hardcover import could replace a cover, or an ISBN, that you saved while it was still
+  running. It could also add the ISBN and cover of the old title after you corrected the
+  title, or a cover to an item you had just moved to Trash or marked as having none. Now
+  it only fills in what is still missing. A Hardcover import set to overwrite still
+  replaces covers.
+- **Update from BGG keeps what you type while it loads.** A publisher, title or cover saved
+  during the update was replaced by BoardGameGeek's. A game with no BGG id that you rename
+  during the update is left alone; before, it got the details of the old title.
+
+## [0.156.0] - 2026-12-24
+
+### Changed
+
+- **The pages of the German interface are translated.** Before, about half of the text
+  was still English: Settings, Shelf Fill, borrow requests, the reading journal and the
+  archive, among others. The audit report is in German too. Some text is still English
+  in every language: a few messages after an action, such as "Added: …", the results of
+  the provider key tests, and a few single words. Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#323](https://github.com/dgahagan/shelf/pull/323).
+
+### Fixed
+
+- **Settings and Account fit a narrow phone in German.** In Settings, Integrations and
+  Users were wider than the screen, and three key fields had room for only a few
+  characters. On Account, a key field shrank while you tested the key. A long library
+  name in the Users list now wraps instead of making the page wider, in every language.
+- **The help dialogs in Settings → Integrations scroll on a short screen.** A long one,
+  such as the TMDb help in German, ran past the top and bottom of a small phone, with
+  its title and its close button out of reach.
+
+## [0.155.3] - 2026-12-24
+
+### Fixed
+
+- **Adding a book brings back an old copy in Trash that was stored under its
+  ISBN-10.** Before, Shelf did not see that it was the same book and made a second
+  one. An archive import now does the same, and its preview says so.
+- **Adding a music release files a new item when its old one is now another type.**
+  After a CD was changed to a book, adding the same release or scanning its barcode
+  as a CD marked the book as bought and filed no CD.
+- **A refused Refresh metadata stays on the release's page.** The reason now shows
+  above the release. Before, the page was replaced by one bare sentence with no way
+  back.
+- **A title search in Wishlist mode tells you that you have the book, even when the
+  chosen location is gone.** It answered "location not found", although a book you
+  already hold needs no location.
+- **The message for a book that came back from Trash names the title Shelf kept.** It
+  named the title you typed or the search result's, while the card showed the stored
+  one.
+- **A failed row in a CSV import no longer lets a later row change the wrong item.**
+  When two rows shared a barcode and the first one failed, a third row with only the
+  title could overwrite an item it did not match. It is now set aside.
+- **Shelf waits its turn on a redirected request too.** Open Library answers an ISBN
+  lookup with a redirect, and the second request went out at once. Every request to a
+  service with a rate limit now keeps to it.
+- **One odd field no longer loses the whole book.** When Open Library, Google
+  Books or Hardcover sent an empty or malformed publisher, date, author or cover, Shelf
+  could answer that the book was not found. Now it adds the book without that field. In
+  a title search or a Hardcover library, one odd entry no longer hides the others.
+- **One series with an odd answer no longer stops the daily release check.** The other
+  series are still checked, and the odd one is asked again at the next check. The
+  **Last run** line in Settings counts it as "failed (no usable answer from Hardcover)".
+  A book with an odd mark for a box set or a translation is no longer left out.
+- **An odd duration no longer stops the Audiobookshelf sync.** A duration that is not a
+  number above zero is now ignored; before, a negative one was saved, and a list or
+  text ended the sync. An ISBN or ASIN of only spaces is no longer logged as invalid at
+  every sync.
+- **An Audiobookshelf sync is safe beside other changes.** Shelf now checks for a
+  duplicate and saves each item in one step, so an item that somebody adds at the same
+  moment is found. Progress and warnings no longer hold up other saves.
+- **A page left open says so when you lose access to the library.** If you are
+  removed from your only library, or your proxy sign-in is refused, while a page is
+  open, a rating, a scan or a saved shelf order did nothing you could see. The page
+  now says "You no longer have access here. Shelf refused this request. Reload the
+  page to see why."
+- **By keyboard, you can go on after you change a copy.** On the item page, opening,
+  saving, adding, removing or putting back a copy put the focus back at the top of
+  the page. It now goes to the control you need next, most often that copy's
+  **Edit**. If you move somewhere else while Shelf saves, the focus stays there.
+- **A refused save of the Audiobookshelf card keeps what you typed.** A bad address,
+  or a new address without its token, loaded Settings again and dropped every other
+  edit, a typed token included. Now the message shows above **Save** and the card
+  stays as it is.
+- **"Copied fields from" no longer names the wrong item.** When you picked a second
+  item under **Copy from an existing item**, the line went on naming the first one
+  until the answer came, and for good if it failed. It now goes at the new pick. A
+  very long title no longer makes the page wider.
+- **The round ? button is no longer shown on a touch screen.** It lay over part of
+  **Save** on a phone, and it lists keyboard shortcuts. **Keyboard Shortcuts** in the
+  account menu opens the same list.
+- **Arrange has a second Save order below the list.** On a long shelf you had to go
+  back to the top to save. Both buttons do the same, and the message shows beside
+  both. The messages now say what to do: when Shelf does not reply, when you are
+  signed out, and when a copy came or went since you opened the page. In the first two
+  cases your order stays on the page, and pressing **Save order** again saves it.
+- **Log messages are readable in a narrow window.** On a phone or a tablet the message
+  had a thin column and one error could fill several screens. Now the time, level and
+  module stand on one line and the message below them at full width. A long module name
+  no longer makes the page wider than the window.
+- **More text can be translated.** The audit report, the name of a whole-library audit,
+  the title of a share link without a label, the **Watch for new volumes** button and
+  the title a scanned magazine still needs were in English in every language. New
+  phrases show in English until somebody translates them.
+
+## [0.155.2] - 2026-12-24
+
+### Fixed
+
+- **On a phone, quick taps on neighbouring cards now select both.** In Browse, the
+  first tap after **Select** opened the bulk bar over the lower half of the screen, and
+  a quick second tap landed on the bar instead of the card. Now a short row with the
+  number selected is there from the start, and nothing opens or moves when you pick a
+  card. Press **Actions** in that row to open the bulk actions, and again to close them.
+  It works the same in any narrow window; a wide window keeps the bar it had.
+- **The tip for Select no longer makes the page wider on a phone.** It shows once, the
+  first time you use **Select** in Browse. It ran past the edge of the screen, so the
+  whole page moved when it went away.
+- **Escape in the keyboard help closes only the help.** On Browse the same press also
+  left Select mode and dropped the selection, or closed **Saved searches**.
+- **The Hardcover import no longer takes one book for another with the same
+  surname.** Titles such as "???" and "!!!", or two Hindi titles that differ only in
+  a vowel sign, counted as one title, so one book could be merged into the other. A
+  title with or without its accents is now the same title, and an item with exactly
+  the book's title comes first, then one with the same accents.
+- **A Hardcover import no longer fails on an author with no name.** An author such as
+  ", Foo" made the book count as an error. The book is now added.
+- **An Audiobookshelf sync and an Audible import link formats by title in every
+  script.** Two different titles in Hindi and similar scripts are no longer linked,
+  and an accent no longer hides a link, so new links can appear on the next sync. If
+  you remove a wrong link by hand, it now stays removed when the titles differ and
+  the items share no ISBN.
+- **Fetch synopsis works for an item with no author in every script.** Before, a title
+  in Russian, Chinese or Arabic found nothing, or took the description of another book
+  with the same number. Another volume's description is now refused as well,
+  when both titles carry a volume number or one of the marks 上, 中 and 下.
+- **Photo Intake no longer takes the details of another book by the same author.**
+  A title search could answer another volume or a longer title, and its ISBN,
+  publisher and year were saved on your book. The title must now match too. If it
+  does not, the row is added under its own title and marked as declined. With no
+  author on the row, nothing after the first answer with another title is used,
+  because it could be a book about your book. The search for missing covers, which
+  also adds missing ISBNs to imported books, has the same check.
+- **A printed ISBN that names another book stays off the book.** When Photo Intake
+  found that an ISBN in the photo was misread, the search for a cover could still put
+  it back. That no longer happens, not even after an archive import that updates the
+  book. Type the right ISBN on the item page.
+- **Photo Intake recognises a book you have by any of its authors.** A photo that
+  showed one of two authors, an initial or no author added a second copy, and left the
+  book on your wishlist. The row is now skipped, and a book on your wishlist is marked
+  as owned. With no author, that needs a title that only one book in your library has.
+  To add another book with the same title, fill in its author.
+- **Photo Intake says what happened to every row.** The notice after an add now also
+  counts skipped rows. When the server sends an error page instead of an answer, the
+  message says so in plain words, and that some books may have been added already.
+
+## [0.155.1] - 2026-12-24
+
+### Fixed
+
+- **A copy whose location belongs to another library no longer causes an error.**
+  Older versions could save such a copy. Removing a copy, recording it as gone,
+  putting it back, restoring it from Trash or looking the item up in Scan could then
+  fail. Shelf now treats that location as **No location**.
+- **A person removed from a library can no longer change their reading there.** A
+  status, read, finish, rating or journal entry sent at the moment they were removed
+  could still be saved. It is now refused with "Not found".
+- **A Hardcover edition with only an ISBN-10 keeps its number.** **Import library**
+  now stores such a book with its ISBN-13, and matches it to an item that already has
+  that ISBN. Before, unless you had chosen that edition on Hardcover, the book arrived
+  without an ISBN.
+- **After a restore, the Restore button stays off until you load the page again.** A
+  second press answered "Restore failed" and took away the name of the copy Shelf had
+  saved of your library. The message for a restore that did not finish now says where
+  the details are: in the container's log.
+- **A refused save of the Photo Intake (Vision) card keeps what you typed.** An image
+  size out of range, or a new address without its key, loaded Settings again and
+  dropped every other edit, a typed key included. Now the message shows above
+  **Save** and the card stays as it is.
+- **"Copy from an existing item" keeps what you change while it loads.** A slow answer
+  overwrote a field you had typed in or emptied since you picked the item. Now such a
+  field stays, and a line says so. Type and platform are copied together or not at
+  all, so a game with no platform no longer keeps the platform of the pick before it.
+- **The keyboard focus is where you left it after the page reloads.** Ticking **Count
+  books read together** on Stats, or a copy leaving or coming back that changes
+  whether you own the item, put the focus back at the top of the page. Now it is on
+  the box, or on that copy's **Edit**.
+
+## [0.155.0] - 2026-12-24
+
+### Added
+
+- **Shelf can tell you when a newer version exists.** The check is optional and off
+  until a server admin turns it on: on the version page, in the setup wizard or in
+  **Help me choose**. Once a day Shelf then asks GitHub for the newest version, and
+  **Check now** asks at once. A newer version shows on the version page with its
+  notes, and as a card on Home for server admins, who can dismiss it. GitHub sees
+  this server's address and the time, and nothing about your library or the version
+  you run. While it is off, it sends nothing. See
+  [Updates](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#updates).
+  Asked for in [#327](https://github.com/dgahagan/shelf/issues/327), with thanks to
+  [@GpsM2](https://github.com/GpsM2) for the idea.
+
+## [0.154.2] - 2026-12-24
+
+### Fixed
+
+- **Auto-refresh on the Logs page keeps going.** It reloaded the page once and
+  then switched itself off, and a half-typed search became the filter. Now the list
+  updates every 10 seconds, and your place on the page and your typing stay. See
+  [The log viewer](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/users-and-roles.md#the-log-viewer).
+- **A slow title search no longer shows its results after you move on.** Books could
+  appear under "Video Game" when you changed the media type or the mode, or added an
+  earlier result, before the search had answered. The same title entered again after
+  such a change is now searched.
+- **"Copy from an existing item" shows the results for what you typed last.** An older
+  answer could replace a newer one, or open the list again after you had picked an
+  item.
+- **Every Copy button now works over plain HTTP.** The buttons for invite links and
+  share links did nothing there, or when the browser refused the clipboard. If the
+  browser allows no copy at all, the link is shown for you to copy.
+- **More of Shelf follows your language.** Media types, the questions before a
+  delete, the BoardGameGeek settings, chart messages, the wrap-up and several
+  messages were always in English. New texts stay in English until someone translates
+  them on [Weblate](https://hosted.weblate.org/engage/shelf-library/).
+- **The valuation report no longer adds items with no location to a location that
+  you named "No location".**
+
+## [0.154.1] - 2026-12-24
+
+### Fixed
+
+- **A copy can no longer be filed at another library's location.** Adding or
+  editing a copy with such a location was accepted, and the copy then showed no
+  location. It is now refused, with the same message as for a location that does
+  not exist.
+- **A number that is far too long is now refused instead of causing a server
+  error.** One of them could be saved: a very long **Overdue after** number in
+  Settings broke Browse for everybody until it was changed. The highest value is
+  now 36,500 days. An item's value must be a number, zero or more; before, a
+  negative or infinite value was saved and counted in the insurance report.
+  Requests and backups that hold broken data are refused with a message too. See
+  [Seeing what's out](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/lending.md#seeing-whats-out).
+- **"Today" is now the day in your server's time zone everywhere.** If you set
+  `TZ`, a loan could turn overdue some hours early or late, and an item added
+  near the end of a month could count in the wrong month on Stats and in a
+  wrap-up. See
+  [Environment variables](https://github.com/dgahagan/shelf/blob/main/docs/configuration.md#environment-variables).
+- **The only server admin can get back in with one command.** The guide told you
+  to stop Shelf and edit the database by hand. It now gives the reset command,
+  which also asks for at least 8 characters, as every form does. See
+  [Locked out](https://github.com/dgahagan/shelf/blob/main/docs/troubleshooting.md#locked-out).
+
+## [0.154.0] - 2026-12-24
+
+### Added
+
+- **Shelf shows its version, and what changed in it.** A server admin sees the
+  version at the top of Settings. **What changed** beside it opens the release
+  notes, and after an update every version since the last one is marked **New**.
+  The notes come with Shelf, so the page makes no network call. See
+  [Version](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#version).
+  Asked for in [#327](https://github.com/dgahagan/shelf/issues/327).
+- **A portable archive names the version of Shelf that wrote it.** Older versions
+  of Shelf still import it.
+
+## [0.153.0] - 2026-12-24
+
+### Fixed
+
+- **An import no longer writes one item over another with the same title.** Two
+  items can share a title, author and type, such as two editions of an audiobook
+  or a DVD and a Blu-ray. An Update from Shelf's own archive or CSV, or from an
+  Audible file, could give one of them the other's year, publisher, ASIN or
+  ownership. Each row now goes to the item whose details agree with it.
+- **Shelf's own CSV brings back every item.** Before, a second item with the same
+  title was dropped without a word when you imported into an empty library.
+- **An import names every row it leaves out, and says why.** A row can repeat
+  another one, or could be one of several items with its title. The archive
+  preview lists them before anything is written. See
+  [Rows not imported](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/import-and-export.md#rows-not-imported).
+- **A title or ISBN stored with a tab or another odd space at its end is
+  recognised**, so an import no longer adds that item a second time.
+
+One thing to know: if you merged two items with the same title, or deleted one
+for good, importing a file made before that now adds the missing one back.
+
+## [0.152.2] - 2026-12-24
+
+### Changed
+
+- **Volumes with different numbers stay separate rows in Photo Intake.** When a
+  photo was split into tiles, *Volume 1* and *Volume 2* of a series could become
+  one row. A volume can now be listed twice when one tile hides its number, so
+  delete the extra row. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md#using-it).
+
+### Fixed
+
+- **Books with titles in Russian, Greek, Chinese and other non-Latin scripts are
+  no longer lost from a photo split into tiles.** Different books without an
+  author could become one row.
+- **Photo Intake keeps the printed ISBN of a book with a non-Latin title** when
+  the catalogue has the title in the same script. A correct ISBN was thrown away,
+  and the full lookup with it. A different book whose title has the same number is
+  no longer taken for yours.
+- **The Duplicates page finds books with non-Latin titles** under **Same title
+  and author**. See
+  [Duplicates and merging](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#duplicates-and-merging).
+
+## [0.152.1] - 2026-12-24
+
+### Fixed
+
+- **The camera now goes off when you close it before it is ready.** If you
+  pressed **Cancel** or **Stop** while the browser was still asking for
+  permission or starting the camera, the camera came on afterwards with no
+  picture and no way to turn it off. This affected Photo Intake, Scan, Shelf
+  Fill, the edit page and Store Mode.
+- **A camera you have closed no longer scans.** On the Scan page, a camera
+  closed before it was ready could still read a barcode and add the item.
+- **The edit page's camera shows its picture on Android.** **Scan ISBN** and
+  **Scan UPC / EAN** often opened with an empty viewfinder that read nothing.
+- **Scan Next says so when the camera cannot open again.** On iPhones and on
+  desktops, Scan and Shelf Fill showed an empty viewfinder instead.
+
+## [0.152.0] - 2026-12-24
+
+### Changed
+
+- **A scan made after your sign-in expired now says that you are signed out.** It
+  said only "Scan failed". A **Sign in** link stays beside the unsent scans and on
+  the camera's result. Before Send again sends anything, Shelf checks that the
+  same person is signed in. See
+  [Scans that were not sent](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#scans-that-were-not-sent).
+- **Send again and Discard stay in place above a long list of unsent scans.** The
+  list scrolls instead of pushing them down the page.
+
+## [0.151.1] - 2026-12-24
+
+### Fixed
+
+- **A title search in Wishlist mode now adds to the wishlist.** Before, it filed
+  the item as owned, and took an item already on your wishlist off it. An item
+  you already have is now left as it is. See
+  [Title search](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#title-search-no-barcode).
+
+## [0.151.0] - 2026-12-24
+
+Every way of adding an item now checks what you already hold: your library,
+your wishlist and your Trash.
+
+### Changed
+
+- **More ways of adding an item now count as buying it.** Scanning something on
+  your wishlist already marked it owned. Adding it from a title search, on the
+  Music page, as a magazine issue or from a shelf photo now does the same,
+  instead of leaving it on the wishlist. A film or game with a different year is
+  left alone. So is a photo match on the title only, or on a book whose printed
+  ISBN is that of another edition. See
+  [Wishlist](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/wishlist-and-store-mode.md#wishlist).
+- **Photo Intake no longer brings a book back from Trash on its title alone.**
+  It needs a printed ISBN, or an author and a lookup that finds the same title.
+  Otherwise the row is skipped, and the reason says the book is in Trash. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md#using-it).
+- **The Music item page shows whether you own the item.**
+
+### Fixed
+
+- **The location you choose is used when a wishlist item becomes owned.** Shelf
+  ignored it and kept the one saved with the wish, or none. This also applies
+  to an item you did not own that an add brings back from Trash. See
+  [Scan modes](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#scan-modes).
+- **Changing the location or platform after a title search now works.** The
+  results kept the choice from when they appeared. They now use the one chosen
+  when you press **Add**. See
+  [Title search](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#title-search-no-barcode).
+- **A release that MusicBrainz has merged no longer causes a server error.** If
+  you already have the release that replaced it, adding the old one opens your
+  item. Refreshing an item onto a release that another item holds is refused,
+  and nothing changes. See
+  [Music](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/music.md#refresh-metadata).
+- **Confirming a magazine issue no longer opens a different one** that has the
+  same number or date but another barcode. The new issue is now added. See
+  [Barcode identity](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/periodicals.md#barcode-identity).
+- **Adding a book from Hardcover finds the one you have when the ISBN is written
+  another way**, as an ISBN-10 or with hyphens. Before, that could cause a
+  server error. The Hardcover import compares ISBNs the same way.
+
+## [0.150.1] - 2026-12-23
+
+Fixes for [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md),
+which reads the books on a shelf from a photo.
+
+### Fixed
+
+- **Photo Intake keeps the second photo when the first one's books are added.**
+  Choosing or reading another photo while an add was still running could lose
+  the new photo's rows when the add finished. Those buttons are now disabled
+  until it ends, and a photo that arrives anyway keeps its own rows. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md#using-it).
+- **An odd answer from a vision model no longer causes a server error.** Photo
+  Intake now shows the books it can use, or a message that says what was wrong.
+  One bad entry no longer costs you the others, and a title that is a number,
+  such as *1984*, is kept. See
+  [Troubleshooting](https://github.com/dgahagan/shelf/blob/main/docs/troubleshooting.md#photo-intake-finds-nothing--garbage).
+- **An image size that cannot work is refused.** Settings saved sizes such as
+  0 or 2. With 0, Photo Intake could not size a photo or offer high-res tiling,
+  and with 2 it planned millions of tiles. The size must now be from 256 to
+  100000, or blank for the default. A size already stored below that range is
+  read as the default, and one above it as 100000. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md#setup).
+
+## [0.150.0] - 2026-12-23
+
+You can now put a shelf in order without dragging. The **Arrange** page also no
+longer says an order is saved when it is not the one you see.
+
+### Added
+
+- **Move up and Move down on the Arrange page.** Every copy has both buttons.
+  They work by keyboard and by touch, and each press moves the copy one place.
+  The page says the new place, so a screen reader can read it out. As with
+  dragging, nothing is kept until you press **Save order**. See
+  [Arrange a physical shelf](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/locations.md#arrange-a-physical-shelf).
+
+### Fixed
+
+- **"Saved" now means the order you see.** If you moved a copy while a save was
+  running, Shelf said the order was saved, although your last move was not. It
+  now says that an earlier order was saved and asks you to save again.
+- **An automatic sort no longer discards a copy you move while it runs.** The
+  sorted list appears without reloading the page.
+- **The # number beside each copy is right as soon as the order is saved.**
+  Before, it kept the old number until you reloaded the page.
+- **A long title or barcode no longer makes the Arrange page wider than the
+  screen.** It wraps onto the next line.
+
+## [0.149.3] - 2026-12-23
+
+Audiobookshelf can send a full publication date, such as `2016-12-13`, and Shelf
+stored it whole in a field meant for a year. Those items showed an empty year in
+**Edit**, lost it when you saved the form, and sorted in the wrong place.
+
+### Changed
+
+- **Shelf now keeps only the year of a publication date.** On the first start
+  after the upgrade, every stored date becomes its year, in every library and in
+  Trash, so an item page that showed `2016-12-13` now shows `2016`. **The month
+  and day are dropped for good.** Audiobookshelf still has them for the items
+  that are still there. Restoring an older backup or importing an older archive
+  does the same. See
+  [Upgrading](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#after-upgrading-to-01493).
+
+### Fixed
+
+- **Editing an item synced from Audiobookshelf no longer clears its year.** The
+  form shows the year, and saving keeps it.
+- **Sorting by year puts those items in the right place**, in Browse and when a
+  shelf is arranged by release.
+- **A CSV update no longer gives one item another item's year** when both have
+  the same title, author and type. An item with no year is still filled in.
+  Importing an Audible file can still mix the two years up.
+- **The details of an Audiobookshelf sync are readable on a phone.** Long lines,
+  such as the reason an item was skipped, now wrap and are no longer cut off.
+
+There is nothing to do when you upgrade. Take a backup first, as always, because
+this conversion cannot be undone.
+
+## [0.149.2] - 2026-12-23
+
+A book on your wishlist can have a location, such as the shelf you plan to put
+it on. Shelf treated that as proof that you had the book, and recorded a copy of
+it when you saved the item or imported it from a CSV. Importing Shelf's own
+exports also went wrong for items saved long ago with an invalid ISBN: the CSV
+import refused them, and the archive import added them a second time.
+
+### Changed
+
+- **A location on an item you do not own no longer creates a copy.** Shelf keeps
+  the location, and adds the copy there when you mark the item as owned. This
+  applies to saving, scanning, bulk changes and imports. Copies that an earlier
+  version added are not removed, because Shelf cannot tell them from the ones
+  you recorded. You can remove them on the item's page. See
+  [Items](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#an-item-with-no-copy-recorded).
+- **A CSV row with an invalid ISBN is now imported without it**, not refused. The
+  summary lists the row, the title and the ISBN from the file, so you can add the
+  right one. See
+  [Import and export](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/import-and-export.md#an-isbn-that-is-not-valid).
+
+### Fixed
+
+- **Importing your own archive no longer adds a second copy of an item whose
+  ISBN is invalid.** Shelf now recognises the item by its title, author and type.
+- **Two different books with the same title and author stay two items** in a CSV
+  import when their invalid ISBNs differ, or when only one of them has one.
+- **An item in Trash no longer overwrites the one you kept** when you update from
+  an archive and the two match by title, author and type.
+- **A deleted CSV row that names a location you no longer have is skipped** when
+  it matches an item, not reported as an error.
+- **One barcode conflict no longer stops a whole Audiobookshelf sync.** If a
+  book changes format there and another item already holds its barcode in that
+  format, the sync skips that book, says which item is in the way, and carries
+  on.
+
+There is nothing to do when you upgrade. If you correct an invalid ISBN by hand,
+take a new export afterwards: an older one no longer matches that item and
+would add it again.
+
+## [0.149.1] - 2026-12-23
+
+Restoring a backup used to replace your library first and find the problems
+afterwards. A damaged file was accepted, and there was no way back. Now Shelf
+checks the backup before it touches anything, and keeps the library it replaced.
+
+### Added
+
+- **You can undo a restore.** Shelf saves the library it replaces in the data
+  folder, as `shelf_before_restore_<date>_<time>.db`, and keeps the newest
+  three. To go back, upload that file on the same **Backup & Restore** card.
+  The docs also say how to put it back by hand if you
+  [cannot sign in after a restore](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#if-you-cannot-sign-in-after-a-restore).
+
+### Fixed
+
+- **A damaged backup no longer replaces your library.** Neither does one that
+  cannot be updated to the version you run. Shelf refuses it, says why, and
+  leaves your library as it is.
+  [Troubleshooting](https://github.com/dgahagan/shelf/blob/main/docs/troubleshooting.md#a-backup-is-refused-when-you-restore-it)
+  says what to do about each message.
+- **A restore can no longer hang Shelf** when something else keeps the database
+  locked. It gives up after 10 seconds and changes nothing.
+- **A disk that is too full for a restore gets a clear message**, not just
+  "Restore failed".
+- **The restored currency shows at once**, not only after a restart.
+
+Each saved library is as large as `shelf.db` and holds the same private data.
+A restore needs free space of about three times the size of `shelf.db`. There
+is nothing to do when you upgrade.
+
+## [0.149.0] - 2026-12-23
+
+A bedtime story is one book finished by two people. Until now, recording it for
+a child meant switching to **Reading as**, adding the read, switching back and
+adding it again for yourself, and your own part then filled your yearly goal.
+Now you record it once for everyone who heard it.
+
+### Added
+
+- **Record a finish for several people at once.** If you look after a
+  [reader](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/users-and-roles.md#readers),
+  a book's page has **Record a finish**. Tick yourself and your readers, choose
+  **Read together** or **Each on their own**, check the date and press
+  **Record**. Each person gets the read in their own history, and a read they
+  had open is finished with its start date and journal kept. Record the same
+  book again tomorrow and it is a second read. See
+  [Items](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#whats-on-the-page).
+- **Books read together are marked Together** in the history, and do not count
+  toward your own goal, Stats or wrap-ups unless you want them to. For a reader
+  they do count. A **Count books read together** box on the reading goal card
+  changes either, and a reader who gets an account of their own keeps their
+  numbers. See
+  [Books read together](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/stats-and-valuation.md#books-read-together).
+- **The archive keeps the Together mark.** An older archive imports as before.
+
+### Changed
+
+- **A book read together sends no finish date to Hardcover.** Its status and
+  rating still go. If Hardcover has another status for the book, the next sync
+  may put that one back; the finished read stays in Shelf.
+
+Upgrading runs three small database migrations (142 to 144). Every read you
+already have is an ordinary one, so no count changes.
+
+## [0.148.2] - 2026-12-22
+
+If you use Audiobookshelf, a sync could undo your own work. A description,
+year, publisher or ISBN you typed for an audiobook was wiped by the next sync
+whenever Audiobookshelf had nothing for that field, and the cover you had
+chosen was replaced with its own. Scheduled syncs did this with nobody
+watching. Now a sync only writes what Audiobookshelf actually has.
+
+### Fixed
+
+- **An Audiobookshelf sync keeps the details it has no value for.** A field
+  that is empty in Audiobookshelf is left as it is in Shelf. A value it does
+  have still wins, so a correction made there arrives as before. Values that
+  earlier syncs wiped are not brought back. See
+  [Audiobookshelf](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/integrations.md#audiobookshelf).
+- **An Audiobookshelf sync no longer replaces a cover you chose.** It downloads
+  a cover only for an item that has none.
+
+### Changed
+
+- **Clearing a field in Audiobookshelf no longer clears it in Shelf**, because
+  a sync cannot tell "cleared" from "never filled in". Clear it in both.
+- **A cover you change in Audiobookshelf no longer arrives by itself.** To take
+  it, open the item, press **Find cover** and then **Remove cover**, and sync.
+- **An item that changes format in Audiobookshelf** onto the ISBN of another
+  item you have in that format is skipped, with the reason in the sync's
+  details.
+
+Upgrading changes no data.
+
+## [0.148.1] - 2026-12-22
+
+Merging two records of one book could lose what you had written down about it,
+and a CSV export that included Trash could come back with the wrong copy of an
+item. A merge cannot be undone, so this release makes sure it keeps everything
+the records know.
+
+### Fixed
+
+- **A merge keeps the shelf.** When the record you kept had no location and the
+  other one did, the location was lost: the item showed none, and the next save
+  cleared the copy's shelf too. The kept record now takes the location of its
+  primary copy.
+- **A merge with a copy you own makes the kept record owned**, and takes it off
+  your wishlist. Before, a wishlist entry merged with the book you then bought
+  stayed a wish.
+- **A merge no longer drops details without a word.** Notes, the value you
+  typed, barcode, language, original title, platform, running time, player
+  counts, the series number and the Audiobookshelf and Hardcover links are now
+  copied when the kept record has none, and so is the cover. When both records
+  have different notes, both are kept, one after the other. See
+  [Duplicates and merging](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#duplicates-and-merging).
+- **The Duplicates page marks exactly what a merge will take**, for whichever
+  record you choose to keep. In a group of more than 50 records it says that it
+  does not.
+- **Editing an item with no location leaves its copy's shelf alone.** If an
+  earlier merge left an item without its location, open **Edit**, pick the
+  location and save. That puts both right.
+- **Importing a CSV no longer lets an item in Trash replace its live twin.**
+  When two items shared a title and author and had no ISBN, the one listed
+  first won, even if it was the deleted one. Rows marked deleted are now read
+  last, and never change an item you have, in either mode. See
+  [What an import does with Trash](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/import-and-export.md#what-an-import-does-with-trash).
+- **An item's notes show their line breaks**, and a very long word no longer
+  makes the page scroll sideways.
+
+Upgrading changes no data.
+
+## [0.148.0] - 2026-12-22
+
+A scan could vanish without a word. With a USB or Bluetooth scanner, a code
+sent while Shelf was still looking up the last one was ignored, or cut short. A
+scan that failed because the connection dropped was simply gone. And Store Mode
+lost a scan when the browser had no room to save it. Now you can scan at your
+own pace, and a scan that gets no answer stays on the screen until you deal
+with it.
+
+### Added
+
+- **Scans that were not sent are listed, with Send again and Discard.** When the
+  connection drops, Shelf reports an error or your sign-in has expired, the code
+  goes into a list under the barcode field on Scan and Shelf Fill. **Send again**
+  sends each one with the settings it was scanned with. The list survives a
+  reload, and signing in again, in the same browser tab. Shelf never sends it on
+  its own after a reload. See
+  [Scans that were not sent](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#scans-that-were-not-sent).
+- **Store Mode says when it could not save a scan.** If the browser is out of
+  storage or allows none, the scan is kept while the page stays open, and a line
+  asks you to leave it open until the scans have synced.
+
+### Changed
+
+- **You no longer have to wait for one scan before the next.** On Scan and Shelf
+  Fill, typed and hardware-scanner codes wait in line and go out one at a time,
+  in order, and a line says how many are waiting. Each keeps the mode, location,
+  borrower and tags that were set when you scanned it. The camera still reads
+  one barcode at a time.
+- **The barcode field empties as soon as you send a code**, not when the result
+  arrives, and the result no longer moves the cursor. If you have clicked into
+  another field, you stay there.
+- **Store Mode gives up the "Also in" note to save a scan.** When storage is
+  full, the other libraries' codes are dropped to make room for a queued scan.
+
+### Fixed
+
+- **A second scan made during the first is no longer lost or cut short.**
+- **Store Mode works in a browser that blocks storage.** It loads your library
+  while you are online and looks scans up. Before, the first unknown code
+  stopped the scan halfway.
+
+Upgrading changes no data.
 
 ## [0.147.0] - 2026-12-22
 
@@ -9579,6 +10438,33 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.160.0]: https://github.com/dgahagan/shelf/releases/tag/v0.160.0
+[0.159.0]: https://github.com/dgahagan/shelf/releases/tag/v0.159.0
+[0.158.0]: https://github.com/dgahagan/shelf/releases/tag/v0.158.0
+[0.157.0]: https://github.com/dgahagan/shelf/releases/tag/v0.157.0
+[0.156.0]: https://github.com/dgahagan/shelf/releases/tag/v0.156.0
+[0.155.3]: https://github.com/dgahagan/shelf/releases/tag/v0.155.3
+[0.155.2]: https://github.com/dgahagan/shelf/releases/tag/v0.155.2
+[0.155.1]: https://github.com/dgahagan/shelf/releases/tag/v0.155.1
+[0.155.0]: https://github.com/dgahagan/shelf/releases/tag/v0.155.0
+[0.154.2]: https://github.com/dgahagan/shelf/releases/tag/v0.154.2
+[0.154.1]: https://github.com/dgahagan/shelf/releases/tag/v0.154.1
+[0.154.0]: https://github.com/dgahagan/shelf/releases/tag/v0.154.0
+[0.153.0]: https://github.com/dgahagan/shelf/releases/tag/v0.153.0
+[0.152.2]: https://github.com/dgahagan/shelf/releases/tag/v0.152.2
+[0.152.1]: https://github.com/dgahagan/shelf/releases/tag/v0.152.1
+[0.152.0]: https://github.com/dgahagan/shelf/releases/tag/v0.152.0
+[0.151.1]: https://github.com/dgahagan/shelf/releases/tag/v0.151.1
+[0.151.0]: https://github.com/dgahagan/shelf/releases/tag/v0.151.0
+[0.150.1]: https://github.com/dgahagan/shelf/releases/tag/v0.150.1
+[0.150.0]: https://github.com/dgahagan/shelf/releases/tag/v0.150.0
+[0.149.3]: https://github.com/dgahagan/shelf/releases/tag/v0.149.3
+[0.149.2]: https://github.com/dgahagan/shelf/releases/tag/v0.149.2
+[0.149.1]: https://github.com/dgahagan/shelf/releases/tag/v0.149.1
+[0.149.0]: https://github.com/dgahagan/shelf/releases/tag/v0.149.0
+[0.148.2]: https://github.com/dgahagan/shelf/releases/tag/v0.148.2
+[0.148.1]: https://github.com/dgahagan/shelf/releases/tag/v0.148.1
+[0.148.0]: https://github.com/dgahagan/shelf/releases/tag/v0.148.0
 [0.147.0]: https://github.com/dgahagan/shelf/releases/tag/v0.147.0
 [0.146.1]: https://github.com/dgahagan/shelf/releases/tag/v0.146.1
 [0.146.0]: https://github.com/dgahagan/shelf/releases/tag/v0.146.0

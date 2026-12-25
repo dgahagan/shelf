@@ -18,7 +18,7 @@ from app.services.reading_imports import (
     normalize_storygraph,
     split_series_title,
 )
-from tests.conftest import _assert_ownership_partition, personal_state
+from tests.conftest import COVER_BYTES, _assert_ownership_partition, cover_download, personal_state
 
 # Realistic export headers
 GOODREADS_HEADER = (
@@ -385,6 +385,20 @@ class TestGoodreadsImport:
         assert data["skipped"] == 1
         assert data["errors"] == []
 
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    @pytest.mark.parametrize("content", [
+        "Title,Author,Bookshelves,Exclusive Shelf,Publisher\n"
+        "Emma,Jane Austen,,read,First\nEmma,Jane Austen,,read,Second\n",
+        "Title,Authors,ISBN/UID,Read Status,Star Rating\n"
+        "Emma,Jane Austen,a1b2c3,read,4\nEmma,Jane Austen,d4e5f6,read,2\n",
+    ], ids=["goodreads", "storygraph"])
+    def test_a_repeated_title_with_no_isbn_is_one_item(self, admin_client, db, content, mode):
+        for expected in ((1, 1), (0, 2) if mode == "skip" else (1, 1)):
+            data = _post_csv(admin_client, content, mode=mode).json()
+            assert data["format"] in ("goodreads", "storygraph")
+            assert (data["imported"], data["skipped"], data["errors"]) == (*expected, [])
+            assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
     def test_update_mode_refreshes_status(self, admin_client, db):
         first = GOODREADS_HEADER + "\n" + _gr_row(shelf="currently-reading", date_read="")
         assert _post_csv(admin_client, first).json()["imported"] == 1
@@ -583,18 +597,19 @@ class TestCsvValueFunnel:
     a bad value reports on the row it came from and the next row still
     imports, rather than 500ing the whole upload."""
 
-    def test_invalid_isbn_row_reports_and_next_row_still_imports(self, admin_client, db):
+    def test_invalid_isbn_row_imports_without_it_and_is_listed(self, admin_client, db):
         csv_content = (
             "title,authors,isbn,media_type\n"
             "Bad ISBN Book,Author One,9780441172710,book\n"
             "Good Book,Author Two,9780441013593,book\n"
         )
         data = _post_csv(admin_client, csv_content).json()
-        assert data["imported"] == 1
-        assert data["errors"] == ["Row 2: Invalid ISBN: 9780441172710"]
-        assert db.execute(
-            "SELECT COUNT(*) c FROM items WHERE title = 'Bad ISBN Book'"
-        ).fetchone()["c"] == 0
+        assert (data["imported"], data["errors"]) == (2, [])
+        assert data["isbn_dropped"] == [
+            {"row": 2, "title": "Bad ISBN Book", "isbn": "9780441172710"}]
+        assert data["isbn_dropped_count"] == 1
+        assert [r["isbn"] for r in db.execute(
+            "SELECT isbn FROM items WHERE title = 'Bad ISBN Book'")] == [None]
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE title = 'Good Book'"
         ).fetchone()["c"] == 1
@@ -603,18 +618,7 @@ class TestCsvValueFunnel:
         """`errors` is capped at 20 for the wire; the UI lists those but shows
         `error_count`, so a 30-bad-row import cannot report "20"
         (test-drive Observation 2)."""
-        # Distinct codes: rows sharing an ISBN are deduped within the file, so
-        # thirty copies of one bad ISBN would report a single error. Filtered
-        # through the validator rather than hand-picked — a candidate that
-        # happens to carry a good check digit would import and skew the count.
-        from app.services.isbn import canonical_isbn_pair
-        bad, n = [], 0
-        while len(bad) < 30:
-            cand = f"978144017{n:04d}"
-            if canonical_isbn_pair(cand) is None:
-                bad.append(cand)
-            n += 1
-        rows = "".join(f"Bad Row {i},Author,{isbn},book\n" for i, isbn in enumerate(bad))
+        rows = "".join(f"Bad Row {i},{'A' * 1001},,book\n" for i in range(30))
         data = _post_csv(admin_client, "title,authors,isbn,media_type\n" + rows).json()
         assert data["imported"] == 0
         assert len(data["errors"]) == 20
@@ -700,7 +704,7 @@ class TestCoverEnrichment:
         db.execute("COMMIT")  # make visible to the task's own connections
 
         with patch("app.routers.items.covers.download_cover",
-                   new=AsyncMock(return_value=f"covers/{item_id}.jpg")) as dl:
+                   new=cover_download(f"covers/{item_id}.jpg")) as dl:
             await items_common.resolve_missing_cover(item_id, None)
             dl.assert_awaited_once()
 
@@ -739,7 +743,7 @@ class TestCoverEnrichment:
         with patch("app.services.openlibrary.search_by_title_author",
                    new=AsyncMock(return_value=search_result)), \
              patch("app.routers.items.covers.download_cover",
-                   new=AsyncMock(return_value=f"covers/{item_id}.jpg")) as dl:
+                   new=cover_download(f"covers/{item_id}.jpg")) as dl:
             await items_common.resolve_missing_cover(item_id, None)
             dl.assert_awaited_once()
             assert dl.await_args.args[2] == "https://covers.example/1.jpg"
@@ -769,7 +773,7 @@ class TestCoverEnrichment:
         with patch("app.services.openlibrary.search_by_title_author",
                    new=AsyncMock(return_value=search_result)), \
              patch("app.routers.items.covers.download_cover",
-                   new=AsyncMock(return_value=f"covers/{item_id}.jpg")) as dl:
+                   new=cover_download(f"covers/{item_id}.jpg")) as dl:
             await items_common.resolve_missing_cover(item_id, None)
             dl.assert_awaited_once()
             assert dl.await_args.args[2] == "https://covers.example/1.jpg"
@@ -822,8 +826,11 @@ class TestCoverEnrichment:
                           "isbn": "9780141439518", "cover_url": "https://covers.example/pp.jpg",
                           "publish_year": None, "publisher": None, "page_count": None}]
 
-        async def dl_side_effect(item_id_, isbn, cover_url, cover_id, client, **kw):
-            return f"covers/{item_id_}.jpg" if cover_url else None  # ISBN chain fails
+        async def dl_side_effect(item_id_, isbn, cover_url, cover_id, client, *, into, **kw):
+            if not cover_url:
+                return None  # ISBN chain fails
+            into.content = COVER_BYTES
+            return f"covers/{item_id_}.jpg"
 
         with patch("app.services.openlibrary.search_by_title_author",
                    new=AsyncMock(return_value=search_result)), \
@@ -857,7 +864,7 @@ class TestCoverEnrichment:
         with patch("app.services.openlibrary.search_by_title_author",
                    new=AsyncMock(return_value=search_result)), \
              patch("app.routers.items.covers.download_cover",
-                   new=AsyncMock(return_value=f"covers/{item_id}.jpg")):
+                   new=cover_download(f"covers/{item_id}.jpg")):
             await items_common.resolve_missing_cover(item_id, None)
 
         from app.database import get_db
@@ -866,6 +873,71 @@ class TestCoverEnrichment:
                                (item_id,)).fetchone()
         assert row["isbn"] is None
         assert row["cover_path"] == f"covers/{item_id}.jpg"
+
+
+GRAY_MAN = {"title": "The Gray Man", "authors": "Mark Greaney", "isbn": "9780515147018",
+            "cover_url": "https://covers.example/1.jpg"}
+ANOTHER_BOOK = {"title": "The Gray Man Returns", "authors": "Mark Greaney",
+                "isbn": "9780441013593", "cover_url": "https://covers.example/2.jpg"}
+
+
+class TestTheTitleSearchMustNameTheBook:
+    """The author alone does not say which of their books an answer is."""
+
+    async def _resolve(self, db, monkeypatch, *answers, **item):
+        """Run the resolver; the item afterwards, and every download's (isbn, url)."""
+        from tests.conftest import _insert_item
+        from app.routers import items_common
+
+        item_id = _insert_item(db, **{"title": "The Gray Man", "authors": "Mark Greaney",
+                                      "isbn": None, "source": "csv", **item})
+        db.commit()
+        downloads = []
+
+        async def _download(item_id, isbn, cover_url, cover_id, client, *, into, **kwargs):
+            downloads.append((isbn, cover_url))
+            if not cover_url:
+                return None
+            into.content = COVER_BYTES
+            return f"covers/{item_id}.jpg"
+
+        monkeypatch.setattr(items_common.covers, "download_cover", _download)
+        monkeypatch.setattr(items_common.openlibrary, "search_by_title_author",
+                            AsyncMock(return_value=list(answers)))
+        await items_common.resolve_missing_cover(item_id, None)
+        row = db.execute("SELECT isbn, cover_path FROM items WHERE id = ?", (item_id,)).fetchone()
+        return tuple(row), downloads
+
+    async def test_another_title_gives_neither_isbn_nor_cover(self, db, monkeypatch):
+        assert await self._resolve(db, monkeypatch, ANOTHER_BOOK) == ((None, None), [])
+
+    async def test_the_second_answer_is_used_when_the_first_is_refused(self, db, monkeypatch):
+        (isbn, cover), downloads = await self._resolve(db, monkeypatch, ANOTHER_BOOK, GRAY_MAN)
+        assert (isbn, bool(cover)) == (GRAY_MAN["isbn"], True)
+        assert downloads == [(None, GRAY_MAN["cover_url"])]
+
+    @pytest.mark.parametrize("authors", [None, "", " "])
+    async def test_without_an_author_a_refused_answer_ends_the_search(
+            self, authors, db, monkeypatch):
+        """A later answer could be a book about the book, and nothing would show it."""
+        assert await self._resolve(
+            db, monkeypatch, ANOTHER_BOOK, GRAY_MAN, authors=authors) == ((None, None), [])
+
+    async def test_without_an_author_the_first_answer_is_used(self, db, monkeypatch):
+        (isbn, cover), _ = await self._resolve(
+            db, monkeypatch, GRAY_MAN, ANOTHER_BOOK, authors=None)
+        assert (isbn, bool(cover)) == (GRAY_MAN["isbn"], True)
+
+    async def test_an_item_with_an_isbn_takes_no_cover_from_another_title(self, db, monkeypatch):
+        own = "9781102008545"
+        row, downloads = await self._resolve(db, monkeypatch, ANOTHER_BOOK, isbn=own)
+        assert (row, downloads) == ((own, None), [(own, None)])
+
+    async def test_another_edition_gives_its_cover_and_no_isbn(self, db, monkeypatch):
+        (isbn, cover), _ = await self._resolve(
+            db, monkeypatch, {**GRAY_MAN, "titles": ["The Gray Man", "The Gray Man 2"],
+                              "isbn_titles": ["The Gray Man 2"]})
+        assert (isbn, bool(cover)) == (None, True)
 
 
 class TestEnrichImportCoversQueues:

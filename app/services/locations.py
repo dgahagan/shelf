@@ -172,7 +172,7 @@ def resolve_or_create(db, name: str) -> tuple[int, bool]:
     if found is not None:
         return found, False
     if " / " in name:
-        raise LocationError(f'location "{name}" not found')
+        raise LocationError(i18n.gettext('location "%(name)s" not found') % {"name": name})
     return create_location(db, name), True
 
 

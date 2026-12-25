@@ -84,12 +84,14 @@ data/
   encryption.key  — key for API credentials stored in the DB
                     (unless SHELF_ENCRYPTION_KEY is set)
   signing.key     — signs login sessions (unless SECRET_KEY is set)
+  shelf_before_restore_*.db
+                  — libraries a restore replaced, newest three
 ```
 
 Keep both key files out of anything you share. The database itself holds no
 key material.
 
-**Backups:** Copy the `data/` directory, or use the built-in backup/restore feature in Settings — with an optional passphrase, backup downloads are AES-encrypted and safe to store off-site.
+**Backups:** Copy the `data/` directory, or use the built-in backup/restore feature in Settings — with an optional passphrase, backup downloads are AES-encrypted and safe to store off-site. Shelf checks a backup before it replaces anything, and keeps the library it replaces so you can [undo the restore](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#undo-a-restore).
 
 ## Screenshots
 
@@ -138,7 +140,7 @@ key material.
 - Books, audiobooks, eBooks, magazines, DVDs, Blu-rays, vinyl, cassettes, CDs, digital music, comics, manga, video games, and board games
 - **Music by release, not by title** — search MusicBrainz by title, artist, barcode or catalogue number and catalogue the exact pressing: country, date, label, catalogue number, packaging, and real track lists across multiple discs. Two pressings of one album stay distinct and link to each other. Artwork is shown square and uncropped
 - **Periodicals as publication plus issue** — a magazine run is one publication with many issues; a 977 barcode resolves it from its ISSN
-- Link physical and digital formats together, and connect a novel to its audiobook or its film adaptation as a related-media group — the whole group shows on every item in it, and you build it by hand rather than having Shelf guess
+- Link physical and digital formats together, and connect a novel to its audiobook or its film adaptation as a related-media group — the whole group shows on every item in it, and you build it by hand; only an Audiobookshelf sync, an Audible import and the pressings of one album add links by themselves
 - Video game support with IGDB metadata and 30+ platforms (Atari 2600 to PS5)
 - Board game support — scan a barcode (matched through GameUPC) or search BoardGameGeek by title; players, play time, minimum age, designers and box art per printing
 
@@ -147,16 +149,17 @@ key material.
 - Homelab integration — read-only API tokens and a `/api/v1/stats` document for Homepage, Homarr and Home Assistant dashboards, and a documented read-only JSON API for items, loans, series and upcoming releases
 - Home overview — totals, what is lent out, missing covers, a media-type breakdown, recent additions and your own strips: In progress, Up next (a short list you put in order yourself) and Want to read, watch or play, with Browse kept for searching and bulk editing
 - Filter and search by media type, location (with or without the places inside it), status (read, watched, played), your own star rating, ownership, lending status, source (which sync, provider or import an item arrived from), custom tags, and author — every author on an item page is a link to everything by that person, co-authors and translators each counted on their own
-- Shelf Fill — keep one shelf selected and scan item after item onto it, in a session you can put scans aside in, finish and pick up again on any device; Arrange drags the copies on a shelf into the order they really sit in, or sorts them by title, creator, series, release or issue
+- Shelf Fill — keep one shelf selected and scan item after item onto it, in a session you can put scans aside in, finish and pick up again on any device; Arrange puts the copies on a shelf in the order they really sit in, by dragging or with Move up and Move down buttons, or sorts them by title, creator, series, release or issue
 - Physical copies — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode. When one is donated, sold, given away, replaced or lost, record it: Shelf stops counting that copy and keeps its history. When the copy marked primary goes, the next one is promoted and the item's location follows it. With Collector tools, assign each copy a generated barcode, print the codes on Avery label sheets, scan a label in any Scan mode to act on that exact copy, and find records filed twice and merge them, keeping every copy
 - Trash — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact; members restore one item or a selection, owners empty it, prompted once rows pass a retention window (180 days by default)
 - Reading tracking — want-to-read, reading, paused, did-not-finish and read with start/finish dates, a default status for a scanning session, and your own half-star rating; re-reads are reads of their own, and the item page lists every read with its dates; a reading journal keeps dated progress, notes and quotes on each read, with a Journal page and an Update button on Home; each person in a library keeps their own, a rating never shows on a share link, and a journal never shows to anyone else; a reader (a child with no login) has their own too, seen only by their guardians
-- Series tracking — grouped by series with position numbers, gap detection, and one-click "add missing volumes to wishlist" via Hardcover for book series; a page per series that labels each volume owned, wishlisted or missing; a searchable series list; series synopses, plus rename/merge/disband from the series card
+- Series tracking — grouped by series with position numbers, gap detection, and one-click "add missing volumes to wishlist" via Hardcover for book series; a lookup that fills in missing series from Hardcover; a page per series that labels each volume owned, wishlisted or missing; your next volume in each series you have started; a searchable series list; series synopses, plus rename/merge/disband from the series card
 - Release radar — watch a book series and Shelf checks Hardcover daily for newly announced volumes, lists them on an Upcoming releases page, and sends a daily ntfy/webhook digest to each owner and member of the library
 - Stats dashboard — a yearly reading goal with its progress on Home, books read per year and per month (last 12 months, re-reads included), a histogram of your own ratings, collection growth, top authors, and value-over-time charts
 - Wrap-ups — a shareable image of a month or a year: what you finished, what was added, the top author and a grid of covers, drawn in your browser and never stored or published. Under the image, a closer look at your own reading: your goal, re-reads, what you did not finish, your top rated, longest and shortest books, books per month, and your journal. Only you see it (a reader's, only their guardians), and it is never in the image.
 - Locations — organize by room, shelf, or any system you like, and nest them: a shelf inside a bookcase inside a room. Each location has its own page, and you can print a QR label for a box or shelf that opens it
 - Digitization — mark each DVD, CD, record and cassette as copied to your server, checked or skipped, with a note, one at a time or many at once; Browse then lists what is left, by location. You keep the record by hand: Shelf does not connect to the server
+- Trip list — suggests unread books to take on a trip and keeps the library's packing list. Off until you turn it on
 - Checkout system — lend to borrowers and track who has what, with overdue badges and an optional daily reminder digest (ntfy/webhook), sent to whoever lent the item when they have their own notification URL, else to the server-wide URL for a library a server admin belongs to
 - Borrow requests — a viewer asks to borrow an item, with a note; an owner or member approves (recording the loan) or declines with a reply, and a Borrowing page shows each person their requests and loans across their libraries
 - Wishlist — a list of what you want, alongside your catalog; an item can also be neither owned nor wished for, keeping its reading history
@@ -173,9 +176,10 @@ key material.
 - CSV import/export, plus a portable archive — export the whole collection as one zip **including physical copies and cover art** and merge it into a Shelf instance that reads the archive's format version without refetching a cover
 
 ### Multi-User
+- **Light and dark theme** — your device's, or each user's choice
 - **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
 - **Several libraries** — one server can hold several separate libraries, each private to its members; switch between yours from the account menu
-- **Readers** — a child can have a reading history with no login: an owner or member adds them as a reader, and the reader's guardians record their reading by *reading as* them from the account menu, with a banner naming the reader and one click back
+- **Readers** — a child can have a reading history with no login: an owner or member adds them as a reader, and the reader's guardians record their reading by *reading as* them from the account menu, with a banner naming the reader and one click back. A story read together is recorded once for everyone who heard it
 - **Search across your libraries** — in more than one library? Browse can search them all at once, and a scan says when another of your libraries already owns that barcode. Only the title, author and type cross over, and an item marked private never does
 - **Invite links** — single-use, expiring links let someone create an account or join a library with the role you chose; no email server needed
 - **Private items** — owners and members can mark an item *Owners and members only*, one at a time or in bulk from Browse; the library's viewers, share links and API tokens then never see it
@@ -221,6 +225,8 @@ docker run -d --name shelf -p 18888:18888 -v ./shelf-data:/data:z dangahagan/she
 
 Your data in the `/data` volume is preserved across updates.
 
+- **Update check** — optional and off by default: once a day Shelf asks GitHub whether a newer version exists and tells server admins on Home
+
 The image declares a Docker health check against `/health`, so `docker ps` shows the container as `healthy` or `unhealthy`, and Compose `depends_on: condition: service_healthy` can wait for it.
 
 ## Tags
@@ -228,7 +234,6 @@ The image declares a Docker health check against `/health`, so `docker ps` shows
 | Tag | Description |
 |-----|-------------|
 | `latest` | Latest stable release |
-| `beta` | Latest beta — may have rough edges |
 | `x.y` | Latest patch of a minor line (e.g., `0.10`) |
 | `x.y.z` | Specific version (e.g., `0.10.1`) |
 

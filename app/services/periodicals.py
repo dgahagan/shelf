@@ -14,6 +14,7 @@ so Shelf preserves it verbatim rather than guessing an issue number or date.
 import re
 from dataclasses import dataclass
 
+from app import i18n
 from app.services.upc import normalize_barcode
 
 
@@ -67,11 +68,11 @@ def normalise_issn(value: str | None) -> str | None:
     if not compact:
         return None
     if len(compact) != 8 or not compact[:7].isdigit() or compact[7] not in "0123456789X":
-        raise ValueError("ISSN must contain seven digits and a valid check character")
+        raise ValueError(i18n.gettext("ISSN must contain seven digits and a valid check character"))
 
     expected = issn_from_seven_digits(compact[:7])
     if expected is None or compact[7] != expected[-1]:
-        raise ValueError("ISSN check digit is invalid")
+        raise ValueError(i18n.gettext("ISSN check digit is invalid"))
     return expected
 
 

@@ -14,10 +14,13 @@ is never inserted, never digested, and hidden from `/upcoming`.
 
 import json
 import logging
+import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
+from app import i18n
 from app.config import BOOK_MEDIA_TYPES
 from app.database import get_db, get_setting
+from app.i18n import N_
 from app.services import hardcover, lists, notify, series_names
 
 logger = logging.getLogger(__name__)
@@ -146,17 +149,21 @@ def mark_watch(db, watch_id: int, state: str) -> None:
     )
 
 
-def _unheld(db, rows) -> list[dict]:
+def _iter_unheld(db, rows):
+    """The rows the library does not hold, one at a time. A series is looked up
+    when its first row is reached, so a caller that stops early pays no more."""
     keys_by_series: dict = {}
-    out = []
     for r in rows:
         series = r["series_name"]
         key = series_names.key(series)
         if key not in keys_by_series:
             keys_by_series[key] = held_keys(db, series)
         if not _is_held(keys_by_series[key], r["hc_book_id"], r["title"]):
-            out.append(dict(r))
-    return out
+            yield dict(r)
+
+
+def _unheld(db, rows) -> list[dict]:
+    return list(_iter_unheld(db, rows))
 
 
 _ROW_SELECT = (
@@ -251,6 +258,20 @@ def visible_rows(db, limit: int | None = VISIBLE_LIMIT) -> list[dict]:
     return _unheld(db, rows)[:limit]
 
 
+def iter_recent(db, *, days: int = 14, after_id: int = 0):
+    """The `/upcoming` rows recorded in the last `days` days with an id above
+    `after_id`, newest first and lazily.
+
+    For a page load, where `visible_rows` is too slow: `next(..., None)` checks
+    only the series it has to.
+    """
+    return _iter_unheld(db, db.execute(
+        _ROW_SELECT + "AND u.id > ? AND u.created_at > datetime('now', ?) "
+        "ORDER BY u.id DESC",
+        (after_id, f"-{int(days)} days"),
+    ))
+
+
 def next_release_date(rows: list[dict], today: date) -> str | None:
     """The first release date on or after `today` among `visible_rows` output,
     which is already ordered dated-first ascending; None if there is none."""
@@ -262,9 +283,9 @@ def next_release_date(rows: list[dict], today: date) -> str | None:
 
 
 _OUTCOME_TEXT = {
-    "rejected": "Hardcover refused the token",
-    "rate_limited": "Hardcover rate limit",
-    "no_credential": "no Hardcover token",
+    "rejected": N_("Hardcover refused the token"),
+    "rate_limited": N_("Hardcover rate limit"),
+    "no_credential": N_("no Hardcover token"),
 }
 
 
@@ -277,20 +298,48 @@ def describe_last_run(stamp_value: str | None, summary: str | None) -> str:
     try:
         when = datetime.fromtimestamp(float(stamp_value), timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     except (TypeError, ValueError, OverflowError, OSError):
-        return "Never"
+        return i18n.pgettext("last run", "Never")
     try:
         info = json.loads(summary)
-        text = f"{when} — {int(info['checked'])} checked"
+        text = i18n.gettext("%(when)s — %(count)s checked") % {"when": when, "count": int(info["checked"])}
         if int(info.get("not_found") or 0):
-            text += f", {int(info['not_found'])} not found on Hardcover"
+            text += i18n.gettext(", %(count)s not found on Hardcover") % {"count": int(info["not_found"])}
         if int(info.get("failed") or 0):
-            text += f", {int(info['failed'])} failed (no response from Hardcover)"
+            text += i18n.gettext(", %(count)s failed (no usable answer from Hardcover)") % {
+                "count": int(info["failed"])}
         why = _OUTCOME_TEXT.get(info.get("outcome"))
         if why:
-            text += f", stopped: {why}"
+            text += i18n.gettext(", stopped: %(why)s") % {"why": i18n.gettext(why)}
         return text
     except (TypeError, ValueError, KeyError):
         return when
+
+
+def _save_answer(watch: dict, result, today: date) -> None:
+    """Store one watch's answer and stamp it, in one transaction: a failure
+    leaves neither a row nor a stamp."""
+    with get_db() as db:
+        if result.outcome == "no_match":
+            mark_watch(db, watch["id"], "not_found")
+            return
+        keys = held_keys(db, watch["series_name"])
+        # Admit and refresh are separate: a new book must qualify and be
+        # unheld, but a stored one is refreshed whatever its new date, or a
+        # slip past the 30-day window would leave a false future date.
+        known = {
+            r[0] for r in db.execute(
+                "SELECT hc_book_id FROM upcoming_releases WHERE watch_id = ?",
+                (watch["id"],),
+            ).fetchall()
+        }
+        rows = [
+            r for r in (result.payload or [])
+            if r["hardcover_book_id"] in known
+            or (qualifies(r, today)
+                and not _is_held(keys, r["hardcover_book_id"], r["title"]))
+        ]
+        upsert_rows(db, watch["id"], rows)
+        mark_watch(db, watch["id"], "ok")
 
 
 async def run_pass(token: str, *, cap: int, targets: list[tuple[str, str]],
@@ -299,8 +348,11 @@ async def run_pass(token: str, *, cap: int, targets: list[tuple[str, str]],
     `{checked, not_found, failed, outcome, new, reminded, sent}`.
 
     `checked` counts watches Hardcover answered (found or not found);
-    `failed` counts transport failures, which record nothing so the watch
-    keeps its place. `outcome` is `complete`, or the outcome that ended the
+    `failed` counts transport failures and answers that could not be read or
+    saved. Those record nothing, so the watch keeps its place and is asked
+    again; the next watch still runs. `sqlite3.OperationalError` is the
+    exception: a locked or full database is not one series' fault, so it ends
+    the pass and reaches the caller. `outcome` is `complete`, or the outcome that ended the
     pass early (`rejected`, `rate_limited`, `no_credential`).
 
     `targets` is the library's `[(url, fmt), …]` from `notify.notify_targets`,
@@ -316,38 +368,27 @@ async def run_pass(token: str, *, cap: int, targets: list[tuple[str, str]],
     checked = not_found = failed = 0
     outcome = "complete"
     for w in watches:
-        result = await hardcover.get_series_upcoming(w["series_name"], token, today=today)
-        if result.outcome in _ENDING_OUTCOMES:
-            outcome = result.outcome
-            break
-        if result.outcome == "transport_failed":
+        try:
+            result = await hardcover.get_series_upcoming(w["series_name"], token, today=today)
+            if result.outcome in _ENDING_OUTCOMES:
+                outcome = result.outcome
+                break
+            if result.outcome == "transport_failed":
+                failed += 1
+                continue
+            _save_answer(w, result, today)
+        except sqlite3.OperationalError:
+            raise
+        except Exception as exc:
             failed += 1
+            # After the transaction has closed (G3), and the type only: the
+            # text can hold what the provider sent (G76).
+            logger.warning("Release check failed for watch %d: %s",
+                           w["id"], type(exc).__name__)
             continue
         checked += 1
         if result.outcome == "no_match":
             not_found += 1
-            with get_db() as db:
-                mark_watch(db, w["id"], "not_found")
-            continue
-        with get_db() as db:
-            keys = held_keys(db, w["series_name"])
-            # Admit and refresh are separate: a new book must qualify and be
-            # unheld, but a stored one is refreshed whatever its new date, or a
-            # slip past the 30-day window would leave a false future date.
-            known = {
-                r[0] for r in db.execute(
-                    "SELECT hc_book_id FROM upcoming_releases WHERE watch_id = ?",
-                    (w["id"],),
-                ).fetchall()
-            }
-            rows = [
-                r for r in (result.payload or [])
-                if r["hardcover_book_id"] in known
-                or (qualifies(r, today)
-                    and not _is_held(keys, r["hardcover_book_id"], r["title"]))
-            ]
-            upsert_rows(db, w["id"], rows)
-            mark_watch(db, w["id"], "ok")
 
     with get_db() as db:
         new, week = digest_rows(db, today)

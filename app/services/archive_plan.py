@@ -2,11 +2,15 @@
 classifies what an import would do, with no writes. `plan_archive` is its
 public entry; the rest is the lookups and preflights `apply_plan` shares.
 """
+from functools import partial
+
 from app import config
 from app import household, i18n
 from app.database import get_game_platforms
 from app.services import archive_format
 from app.services import archive_match
+from app.services import archive_messages
+from app.services import archive_pairs
 from app.services import archive_reader
 from app.services import isbn as isbn_svc
 from app.services import item_write
@@ -33,7 +37,7 @@ def _platform_decision(item: dict, known: set[str], archived: dict[str, dict],
     if value is None:
         return "none", None, None
     if not isinstance(value, str):
-        return "refused", None, f"its game platform {value!r} is not a platform slug"
+        return "refused", None, archive_messages.platform_not_a_slug(value)
     slug = value.strip()
     if not slug:
         return "none", None, None
@@ -42,10 +46,8 @@ def _platform_decision(item: dict, known: set[str], archived: dict[str, dict],
     if slug in archived:
         if may_create:
             return "create", slug, None
-        return ("refused", slug,
-                f"unknown game platform {slug!r} — a server admin must add "
-                f"this platform")
-    return "refused", slug, f"unknown game platform {slug!r}"
+        return "refused", slug, archive_messages.platform_needs_admin(slug)
+    return "refused", slug, archive_messages.platform_unknown(slug)
 
 
 def _bad_location(item: dict) -> str | None:
@@ -60,7 +62,7 @@ def _bad_location(item: dict) -> str | None:
     value = item.get("location")
     if value is None or isinstance(value, str):
         return None
-    return f"its location {archive_reader._echo(repr(value))} is not a location name"
+    return archive_messages.location_not_a_name(archive_reader._echo(repr(value)))
 
 
 def _archive_visibility(item: dict) -> str | None:
@@ -167,6 +169,9 @@ def _normalized_item(item: dict, title: str, isbn_pair, asin_val, media: str) ->
     item_norm = dict(item)
     item_norm["title"] = title
     item_norm["isbn"] = isbn_val
+    # Not a column, so no write takes it: `withhold_doubtful` and the import
+    # report read it.
+    item_norm["refused_isbn"] = archive_match.refused_isbn(item, isbn_val)
     # Always the cleaned pair's second element (None on a dropped or 979
     # ISBN) — never the archive's raw isbn10 verbatim, which could otherwise
     # disagree with the cleaned isbn and trip the funnel's own check digit
@@ -257,10 +262,46 @@ def _update_fields(item_norm: dict) -> dict:
     return updates
 
 
-def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *, max_id: int) -> dict:
+def _paired(db, library: dict, refused_refs: dict, platform, *, mode: str,
+            max_id: int) -> archive_pairs.Paired:
+    """Pair the archive's records with the items that were here before the
+    import (`id <= max_id`). A record that is refused before it is classified
+    takes no part, so it takes no other record's item. `platform` is
+    `_platform_decision` for this archive and this importer."""
+    def read(item: dict) -> tuple[dict, dict]:
+        raw_isbn = (item.get("isbn") or "").strip() or None
+        norm = _normalized_item(
+            item, item["title"].strip(),
+            isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None,
+            # The cleaned ASIN, as it is written: two ASINs are never one item.
+            _archive_asin(item)[1], _item_media_and_tags(item)[0])
+        return norm, _update_fields(norm)
+
+    records = []
+    for pos, item in enumerate(library.get("items") or []):
+        if not isinstance(item, dict) or not isinstance(item.get("title"), str):
+            continue  # the record loop reports it
+        if (item["title"].strip() and _ref_key(item.get("id")) not in refused_refs
+                and not _bad_location(item)):
+            records.append((pos, partial(read, item)))
+    return archive_pairs.pair_records(db, records, mode=mode, max_id=max_id,
+                                      platform=platform, preflight=_record_preflight)
+
+
+def _set_aside_report(records: list[tuple[str, str]]) -> dict:
+    """The records left out because of another record or item, `(title, reason)`
+    in archive order: a sample of 20 and the total. The reasons are the CSV
+    import's codes."""
+    return {"set_aside": [{"title": t, "reason": r} for t, r in records[:20]],
+            "set_aside_count": len(records)}
+
+
+def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *,
+                      same_title: int | None = None) -> dict:
     """Every refusal a selected `create` or `update` can meet, raised before the
     record's first write — its platform registration and location get-or-create
-    come after (G85). Writes nothing. `max_id` is the lookups' pre-import bound.
+    come after (G85). Writes nothing. An update needs `same_title`, how many
+    items the record's title and authors match (`archive_pairs.Paired`).
 
     `apply_plan` acts on the answer; `plan_archive` only asks whether it raises,
     to decide if the preview names the record's new platform and locations.
@@ -281,6 +322,7 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *, max_id
         return {"fields": fields, "copies": copies, "visibility": visibility}
 
     updates = _update_fields(item_norm)
+    archive_match.keep_stored_isbn(db, item_id, updates)
     # The collision-with-Trash check, while `updates` still holds every identifier
     # the record carries, so one a trashed row holds is refused, never dropped.
     item_write.refuse_trash_collision(db, "id = ?", [item_id], updates)
@@ -293,7 +335,7 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *, max_id
     if _archive_visibility(item_norm) == "private":
         updates["visibility"] = "private"
     item_write.preflight_write(db, updates, item_id=item_id, defer=("platform",))
-    archive_match.withhold_doubtful(db, item_id, item_norm, updates, max_id)
+    archive_match.withhold_doubtful(db, item_id, item_norm, updates, same_title)
     return {"updates": updates}
 
 
@@ -499,7 +541,7 @@ def _aliased_collisions(library: dict) -> dict[int, str]:
         if not aliased:
             continue  # a plain duplicate, not our doing — leave it alone
         keepers = [m for m in members if m not in aliased]
-        kept_title = (keepers[0].get("title") if keepers else "") or "(untitled)"
+        kept_title = (keepers[0].get("title") if keepers else "") or archive_messages.untitled()
         for m in aliased:
             ref = m.get("id")
             if ref is None:
@@ -511,12 +553,8 @@ def _aliased_collisions(library: dict) -> dict[int, str]:
             # takes down the whole plan rather than erroring one record. It
             # also folds `1.0` and `1` into one slot, so a refusal meant for
             # the aliased member would land on the keeper too.
-            refused[_ref_key(ref)] = (
-                f"{(m.get('title') or '(untitled)')!r} becomes the same book as "
-                f"{kept_title!r} once its retired media type is canonicalised, "
-                f"and both cannot occupy one identity — importing "
-                f"{kept_title!r} only"
-            )
+            refused[_ref_key(ref)] = archive_messages.same_book(
+                m.get("title") or archive_messages.untitled(), kept_title)
     return refused
 
 
@@ -527,14 +565,16 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
     Returns the plan contract:
 
         {"mode": …,
-         "items": [{"ref", "title", "verdict", "basis", "cover"}, …],
+         "items": [{"ref", "title", "verdict", "basis", "cover", "twin", "aside"}, …],
          "summary": {…}}
 
     `verdict` is create/skip/update/restore — the rule table in `_classify`:
     `restore` is a live record whose twin is in local Trash, and a record
     that is in its source's Trash carries `"deleted": true` (a `create` for
     it lands in Trash; a `skip` leaves a trashed twin where it is).
-    `basis` is the lookup path that produced a match (None for creates);
+    `basis` is the lookup path that produced a match (None for creates), and
+    `twin` the id of the item it matched. A record that could not be paired, or
+    repeats another, is a `skip` with neither and its reason in `aside`.
     `cover` is what apply would do to the target item's cover file —
     "install" when it will have none, "replace" when a matched item already
     has one (which apply only does under the replace_covers opt-in), "none"
@@ -663,9 +703,11 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
     # Refused before anything is classified, so plan and apply agree and
     # neither writes on behalf of a record that cannot land.
     refused_refs = _aliased_collisions(library)
+    platform = partial(_platform_decision, known=set(get_game_platforms(db)), archived={
+        p["slug"]: p for p in library.get("game_platforms") or []}, may_create=may_create_platforms)
+    paired = _paired(db, library, refused_refs, platform, mode=mode, max_id=max_id)
+    set_aside: list[tuple[str, str]] = []
 
-    known_platforms = set(get_game_platforms(db))
-    archived_platforms = {p["slug"]: p for p in library.get("game_platforms") or []}
     platforms_refused: set[str] = set()
     platforms_create: dict[str, set[str]] = {"create": set(), "update": set()}
 
@@ -684,32 +726,30 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
         try:
             title = (item.get("title") or "").strip()
             if not title:
-                errors.append(f"Archive item {ref}: missing title")
+                errors.append(archive_messages.record(ref, archive_messages.missing_title()))
                 continue
             # The same pre-clean apply_plan uses, so plan and apply dedupe on
             # the same value: a bad-ISBN row matches by title in both stages
             # rather than planning `create` and applying `update` (drift).
             if _ref_key(ref) in refused_refs:
-                errors.append(f"Archive item {ref}: {refused_refs[_ref_key(ref)]}")
+                errors.append(archive_messages.record(ref, refused_refs[_ref_key(ref)]))
                 continue
             bad_location = _bad_location(item)
             if bad_location:
-                errors.append(f"Archive item {ref} ({title!r}): {bad_location}")
+                errors.append(archive_messages.record(ref, bad_location, title))
                 continue
             raw_isbn = (item.get("isbn") or "").strip() or None
             isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
             isbn_val = isbn_pair[0] if isbn_pair else None
-            # No ASIN pre-clean here: _classify does not key on the ASIN, so
-            # it cannot change a verdict. apply_plan cleans it (G72); a rule
-            # that dedupes on the ASIN must clean it here too.
             media, item_tag_names = _item_media_and_tags(item)
             cover_arcname = item.get("cover")
             has_cover_entry = bool(cover_arcname) and cover_arcname in cover_names
 
-            verdict, basis, row, deleted, twin_in_trash = archive_match._classify(
-                db, item, title=title, isbn_val=isbn_val, media=media,
-                mode=mode, max_id=max_id,
-            )
+            verdict, basis, row, deleted, twin_in_trash, aside = archive_match._classify(
+                db, item, isbn_val=isbn_val, media=media, mode=mode, max_id=max_id,
+                paired=paired, pos=pos)
+            if aside:
+                set_aside.append((title, aside))
 
             # Only the verdicts that write the incoming platform consult it:
             # a skip writes nothing, and a restore keeps the row's own fields.
@@ -717,23 +757,24 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
             # record before it resolves one.
             passes = False
             if verdict in ("create", "update"):
-                action, slug, reason = _platform_decision(
-                    item, known_platforms, archived_platforms, may_create_platforms)
+                action, slug, reason = platform(item)
                 if action == "refused":
                     if slug is not None:
                         platforms_refused.add(slug)
-                    errors.append(f"Archive item {ref} ({title!r}): {reason}")
+                    errors.append(archive_messages.record(ref, reason, title))
                     continue
                 # Apply refuses a record that fails its preflight before it
                 # registers a platform or resolves a location (G85), so the
                 # preview names neither for it. The record keeps its verdict
                 # here: apply reports it as an error.
                 try:
-                    _record_preflight(
-                        db, verdict,
-                        _normalized_item(item, title, isbn_pair,
-                                         _archive_asin(item)[1], media),
-                        row["id"] if verdict == "update" else None, max_id=max_id)
+                    norm = _normalized_item(item, title, isbn_pair,
+                                            _archive_asin(item)[1], media)
+                    if verdict == "update":
+                        _record_preflight(db, verdict, norm, row["id"],
+                                          same_title=paired.same_title(norm))
+                    else:
+                        _record_preflight(db, verdict, norm)
                     passes = True
                 except Exception:
                     passes = False
@@ -784,10 +825,11 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
             records.append({
                 "ref": ref, "title": title, "verdict": verdict,
                 "basis": basis, "cover": cover, "deleted": deleted,
-                "pos": pos,
+                "pos": pos, "twin": row["id"] if row is not None else None,
+                "aside": aside,
             })
         except Exception as e:
-            errors.append(f"Archive item {ref}: {e}")
+            errors.append(archive_messages.record(ref, e))
 
     created_refs = set()
     for rec in records:
@@ -834,6 +876,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
             "valuation_history": {"rows": len(vh_rows), "mergeable": vh_local == 0},
             "errors": errors[:20],
             "error_count": len(errors),
+            **_set_aside_report(set_aside),
             "platforms_refused": sorted(platforms_refused),
             "platforms_create": {
                 verdict: sorted(slugs) for verdict, slugs in platforms_create.items()

@@ -36,18 +36,18 @@
         <form method="get" action="{{ base_path }}/labels/sheet" class="space-y-4" data-labels-scope-form data-labels-print-form>
             {% with prefix='print' %}{% include "fragments/labels_scope.html" %}{% endwith %}
             <div class="flex flex-wrap gap-4">
-                <div>
+                <div class="min-w-0 max-w-full">
                     <label for="labels-preset" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Label sheet') }}</label>
                     <select id="labels-preset" name="preset" data-labels-preset
-                            class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text">
+                            class="max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text">
                         {% for p in presets %}
-                        <option value="{{ p.key }}" data-per-sheet="{{ p.per_sheet }}" {% if p.key == default_preset %}selected{% endif %}>{{ p.label }}</option>
+                        <option value="{{ p.key }}" data-per-sheet="{{ p.per_sheet }}" {% if p.key == default_preset %}selected{% endif %}>{{ _(p.label) }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div>
                     <label for="labels-start" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Start at label') }}</label>
-                    <input type="number" id="labels-start" name="start" min="1" max="30" value="1" data-labels-start
+                    <input type="number" id="labels-start" name="start" min="1" max="30" value="1" data-labels-start data-narrow-ok
                            class="w-24 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text">
                 </div>
             </div>

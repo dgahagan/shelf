@@ -2,6 +2,7 @@
 
 import json
 import logging
+import sqlite3
 from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
 
@@ -232,7 +233,7 @@ class TestDescribeLastRun:
                               "new": 0, "reminded": 0, "sent": False})
         assert release_radar.describe_last_run(stamp, summary) == (
             "2026-10-22 00:00 UTC — 4 checked, 1 not found on Hardcover, "
-            "2 failed (no response from Hardcover), stopped: Hardcover refused the token"
+            "2 failed (no usable answer from Hardcover), stopped: Hardcover refused the token"
         )
 
     def test_unreadable_summary_shows_time_alone(self):
@@ -456,6 +457,54 @@ A = ("http://a.test/x", "ntfy")
 B = ("http://b.test/y", "webhook")
 
 
+class TestIterRecent:
+    def _announce(self, db, wid, n, days=1, **cols):
+        cols = {"watch_id": wid, "hc_book_id": n, "title": f"New {n}", **cols}
+        rid = db.execute(
+            f"INSERT INTO upcoming_releases ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+            list(cols.values())).lastrowid
+        db.execute("UPDATE upcoming_releases SET created_at = datetime('now', ?) WHERE id = ?",
+                   (f"-{days} days", rid))
+        return rid
+
+    def test_only_what_upcoming_shows_and_only_recent(self, db):
+        wid = _seed_watched(db)
+        _series_item(db, "Dune", 2, title="New 2")
+        _insert_item(db, title="Elsewhere", isbn=None, wishlisted=True, owned=0, hardcover_book_id=3)
+        first = self._announce(db, wid, 1)
+        self._announce(db, wid, 2)
+        self._announce(db, wid, 3)
+        self._announce(db, wid, 4, dismissed=1)
+        self._announce(db, wid, 5, days=15)
+        last = self._announce(db, wid, 6, days=13)
+        assert [r["id"] for r in release_radar.iter_recent(db)] == [last, first]
+        assert [r["id"] for r in release_radar.iter_recent(db, after_id=first)] == [last]
+        assert [r["title"] for r in release_radar.iter_recent(db, days=30)] == ["New 6", "New 5", "New 1"]
+
+    def test_it_looks_up_no_series_after_the_reader_stops(self, db, monkeypatch):
+        for n, series in enumerate(("Dune", "Emma", "Foundation"), start=1):
+            self._announce(db, _seed_watched(db, series), n)
+        asked = []
+        real = release_radar.held_keys
+        monkeypatch.setattr(release_radar, "held_keys",
+                            lambda db, series: asked.append(series) or real(db, series))
+        assert next(release_radar.iter_recent(db))["title"] == "New 3"
+        assert asked == ["Foundation"]
+
+    def test_another_library_never_shows(self, db):
+        from app import household
+        from app.database import get_db
+
+        db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        wid = db.execute(
+            "INSERT INTO release_watches (series_name, household_id) VALUES ('Dune', 2)").lastrowid
+        self._announce(db, wid, 1)
+        db.commit()
+        assert list(release_radar.iter_recent(db)) == []
+        with household.household_scope(2), get_db() as other:
+            assert len(list(release_radar.iter_recent(other))) == 1
+
+
 class TestRunPassTargets:
     """Households 3 (notify routing): one digest to each of the library's
     targets; stamped when any accepted or when there are none. Pins record the
@@ -528,3 +577,110 @@ class TestRunPassTargets:
         assert release_radar.build_digest(new, [], None) == plain
         assert named[0] == "Shelf · Riverside: 1 release update"
         assert named[1] == plain[1]
+
+
+class TestOneBadSeries:
+    """One series Shelf cannot read or save does not stop the others."""
+
+    NAMES = ("A", "B", "C")
+
+    def _seed(self, db):
+        ids = {}
+        for name in self.NAMES:
+            _series_item(db, name, 1)
+            ids[name] = _watch(db, name)
+        db.commit()
+        return ids
+
+    @staticmethod
+    def _checked(db):
+        return {r["series_name"]: r["check_state"] for r in db.execute(
+            "SELECT series_name, check_state FROM release_watches WHERE checked_at IS NOT NULL")}
+
+    async def _run(self, upcoming):
+        with patch("app.services.hardcover.get_series_upcoming", upcoming):
+            return await release_radar.run_pass("tok", cap=50, targets=[], today=TODAY)
+
+    async def test_an_answer_that_raises_costs_only_its_own_series(self, client, db):
+        # `client` imports app.main, which attaches the database log handler.
+        ids = self._seed(db)
+
+        async def upcoming(name, token, *, today):
+            if name == "B":
+                raise TypeError("secret from the provider")
+            return _found([_hc(ord(name), f"Next {name}", "2026-12-06")])
+
+        result = await self._run(upcoming)
+
+        assert (result["checked"], result["failed"], result["not_found"]) == (2, 1, 0)
+        assert (result["outcome"], result["new"]) == ("complete", 2)
+        assert self._checked(db) == {"A": "ok", "C": "ok"}
+        logged = [r["message"] for r in db.execute(
+            "SELECT message FROM log_entries WHERE message LIKE 'Release check failed%'")]
+        assert logged == [f"Release check failed for watch {ids['B']}: TypeError"]
+
+    async def test_a_save_that_raises_leaves_nothing_of_its_series(self, client, db, monkeypatch):
+        """The rows and the stamp share one transaction. The log row is the
+        proof that the warning waited for it to close (G3)."""
+        ids = self._seed(db)
+        real = release_radar.mark_watch
+
+        def mark(conn, watch_id, state):
+            if watch_id == ids["B"]:
+                raise ValueError("secret")
+            real(conn, watch_id, state)
+
+        monkeypatch.setattr(release_radar, "mark_watch", mark)
+
+        async def upcoming(name, token, *, today):
+            return _found([_hc(ord(name), f"Next {name}", "2026-12-06")])
+
+        result = await self._run(upcoming)
+
+        assert (result["checked"], result["failed"]) == (2, 1)
+        assert self._checked(db) == {"A": "ok", "C": "ok"}
+        assert {r["watch_id"] for r in _rows(db)} == {ids["A"], ids["C"]}
+        assert db.execute("SELECT COUNT(*) FROM log_entries WHERE message LIKE "
+                          "'Release check failed%ValueError'").fetchone()[0] == 1
+
+    async def test_a_not_found_that_cannot_be_saved_is_failed_only(self, db, monkeypatch):
+        self._seed(db)
+
+        def mark(conn, watch_id, state):
+            raise ValueError("x")
+
+        monkeypatch.setattr(release_radar, "mark_watch", mark)
+        result = await self._run(AsyncMock(return_value=provider_result.no_match("hardcover")))
+        assert (result["checked"], result["not_found"], result["failed"]) == (0, 0, 3)
+
+    async def test_a_locked_database_ends_the_pass(self, db, monkeypatch):
+        """Not one series' fault: the caller hears of it and tries again."""
+        self._seed(db)
+
+        def mark(conn, watch_id, state):
+            raise sqlite3.OperationalError("database is locked")
+
+        monkeypatch.setattr(release_radar, "mark_watch", mark)
+        upcoming = AsyncMock(return_value=_found([]))
+        with pytest.raises(sqlite3.OperationalError):
+            await self._run(upcoming)
+        assert upcoming.await_count == 1
+
+    async def test_a_null_author_does_not_stop_the_release_radar(self, client, db):
+        """Taken over from the 2026-12-21 code review."""
+        for name in ("Bad", "Good"):
+            _series_item(db, name, 1)
+            _watch(db, name)
+        db.commit()
+
+        async def graphql(query, variables=None, token=None, client=None):
+            author = None if variables["name"] == "Bad" else {"name": "A"}
+            return _found({"book_series": [{"position": 2, "book": {
+                "id": 1, "title": "N", "release_date": "2030-01-01",
+                "contributions": [{"author": author}]}}]})
+
+        with patch("app.services.hardcover._graphql_outcome", graphql):
+            result = await release_radar.run_pass("t", cap=50, targets=[], today=TODAY)
+        assert (result["checked"], result["failed"]) == (2, 0)
+        assert self._checked(db) == {"Bad": "ok", "Good": "ok"}
+        assert {r["authors"] for r in _rows(db)} == {None, "A"}

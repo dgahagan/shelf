@@ -29,8 +29,10 @@
         setupForm: 'components.js',
         navMenu: 'components.js',
         navGroup: 'components.js',
+        noticeBell: 'components.js',
         accountMenu: 'components.js',
         accountModal: 'components.js',
+        shareFinished: 'components.js',
         hardcoverAccount: 'components.js',
         absAccount: 'components.js',
         notifyAccount: 'components.js',
@@ -58,6 +60,7 @@
         tmdbPanel: 'components-settings.js',
         igdbPanel: 'components-settings.js',
         maintenancePanel: 'components-settings.js',
+        seriesBackfillPanel: 'components-settings.js',
         csvImportPanel: 'components-settings.js',
         archivePanel: 'components-settings.js',
         sharePanel: 'components-settings.js',
@@ -161,7 +164,7 @@
         if (typeof showToast !== 'function') return;
         if (!document.getElementById('toast-container')) return;
         toastShown = true;
-        showToast('This page did not load fully — reload it.', 'error');
+        showToast(t('This page did not load fully — reload it.'), 'error');
     }
 
     function reconcile(root) {

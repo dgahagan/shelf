@@ -391,7 +391,11 @@ def test_summary_read_link(users):
     with _as(a) as db:
         assert reading.summary_read_link(db, a, item) == {
             "id": read, "started_at": "2024-05-01", "ended_at": "2024-05-17",
-            "hardcover_read_id": 7}
+            "hardcover_read_id": 7, "shared": False}
+    with get_db() as db:
+        db.execute("UPDATE user_reads SET shared = 1 WHERE id = ?", (read,))
+    with _as(a) as db:
+        assert reading.summary_read_link(db, a, item)["shared"] is True
 
 
 class TestLinkHardcoverRead:

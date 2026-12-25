@@ -35,13 +35,23 @@ trashed, then a record that can sit on a shelf before an ebook or a record
 linked to Audiobookshelf, then the lowest id. It is an order, not a filter: an
 ebook alone still resolves.
 
+An old row can hold the ISBN-10, or a text with hyphens or spaces, so the read
+looks for every form the library stores (`isbn_holder.stored_forms`). Of two
+rows that are alike in the rest, the one stored under the ISBN-13 comes before
+the lower id. A code with a wrong check digit is compared only as scanned: a
+computed digit would name a book nobody scanned.
+
+A barcode can be on two items too, of different types: live before trashed, an
+owned one before one that is not, then the lowest id.
+
 **`shelf_hint`.** Shelf Fill passes its media-type choice, because the scan puts
 an object on a shelf. The ISBN read then picks by type, live records before
 trashed. Within each group: the type Add would file; else, for a printed type,
 another printed record; else, unless the user chose a book type, an audiobook
-that can be an object (not linked to Audiobookshelf, or with a live copy). If
-nothing fits the answer is `None`, and Add files the physical edition. Any
-string is a hint, the empty one included. Copy barcodes and UPCs ignore it.
+that can be an object (not linked to Audiobookshelf, or with a live copy). Two
+rows of one type go in the order above. If nothing fits the answer is `None`,
+and Add files the physical edition. Any string is a hint, the empty one
+included. Copy barcodes and UPCs ignore it.
 
 Split from `app/routers/items_scan_modes.py` (`_find_item_by_barcode`, which is
 now a shim over `resolve`) by the copy-labels plan, 2026-10-19.
@@ -51,6 +61,7 @@ from app.config import BOOK_MEDIA_TYPES, canonical_media_type
 from app.database import get_db
 from app.services import detect
 from app.services import isbn as isbn_svc
+from app.services import isbn_holder
 from app.services import upc as upc_svc
 
 #: A `Match` is a dict; the contract is the module docstring above.
@@ -93,8 +104,9 @@ def current_item(db, match: Match, copy_row) -> Match:
     return {**match, **dict(item), "copy_number": copy_row["copy_number"]}
 
 
-def _shelf_row(db, rows, hint: str):
-    """The row of `rows` (all on one ISBN) to shelve, or `None`."""
+def _shelf_row(db, rows, hint: str, isbn: str):
+    """The row of `rows` (all on one ISBN) to shelve, or `None`. One stored as
+    `isbn` itself comes before one stored under another form."""
     wanted = detect.detect_media_type("isbn", hint, None, None).media_type
     # A stale "DVD" hint counts as Auto, as it does for `detect_media_type`.
     chose_book_type = canonical_media_type(hint) in BOOK_MEDIA_TYPES
@@ -107,7 +119,7 @@ def _shelf_row(db, rows, hint: str):
     live = [r for r in rows if r["deleted_at"] is None]
     trashed = [r for r in rows if r["deleted_at"] is not None]
     for group in (live, trashed):
-        group.sort(key=lambda r: r["id"])
+        group.sort(key=lambda r: (r["isbn"] != isbn, r["id"]))
         for row in group:
             if row["media_type"] == wanted:
                 return row
@@ -157,30 +169,39 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
         barcode_type = upc_svc.detect_barcode_type(raw)
         # to_isbn13() zero-pads a UPC-A into an ISBN-shaped string, so a UPC must
         # not be looked up against items.isbn — that is what mis-filed them (#20).
-        isbn13 = isbn_svc.to_isbn13(raw) if barcode_type != "upc" else None
+        is_isbn = barcode_type != "upc" and isbn_svc.to_isbn13(raw) is not None
         upc_norm = upc_svc.normalize_upc(raw) if barcode_type == "upc" else None
 
-        if isbn13:
+        if is_isbn:
+            # The code as scanned, not `to_isbn13`'s answer: that computes a
+            # fresh check digit for an ISBN-10, so a wrong one would pass (G240).
+            pair = isbn_svc.canonical_isbn_pair(raw)
+            isbn = pair[0] if pair else isbn_svc.normalize_isbn(raw)
+            forms = isbn_holder.stored_forms(db, isbn)
+            marks = ", ".join("?" for _ in forms)
             rows = db.execute(
                 "SELECT i.*, l.name as location_name FROM items i "
-                "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn = ? "
+                f"LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn IN ({marks}) "
                 "AND i.household_id = (SELECT household_id FROM temp._scope) "
                 # Live wins over Trash; then a shelf object over an ebook or an
                 # Audiobookshelf-linked row (an order, never a filter).
-                "ORDER BY i.deleted_at IS NOT NULL, (i.media_type = 'ebook' OR i.abs_id IS NOT NULL), i.id",
-                (isbn13,),
+                "ORDER BY i.deleted_at IS NOT NULL, (i.media_type = 'ebook' OR i.abs_id IS NOT NULL), "
+                "i.isbn IS NOT ?, i.id",
+                (*forms, isbn),
             ).fetchall()
             if shelf_hint is None:
                 item = rows[0] if rows else None
             else:
-                item = _shelf_row(db, rows, shelf_hint)
+                item = _shelf_row(db, rows, shelf_hint, isbn)
             if item:
                 return {**dict(item), **_NO_COPY}
         if upc_norm:
             item = db.execute(
                 "SELECT i.*, l.name as location_name FROM items i "
                 "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.upc = ? "
-                "AND i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.deleted_at IS NOT NULL, i.id",  # live wins over Trash
+                "AND i.household_id = (SELECT household_id FROM temp._scope) "
+                # Live wins over Trash, then an owned item over a wish.
+                "ORDER BY i.deleted_at IS NOT NULL, i.owned = 0, i.id",
                 (upc_norm,),
             ).fetchone()
             if item:

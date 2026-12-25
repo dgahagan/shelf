@@ -23,29 +23,28 @@
         return card.querySelector('dd[data-field="' + name + '"]');
     }
 
-    // Decision 12: for each field the kept card lacks, the first other card
-    // (ascending id) that has it is the one the merge copies from.
+    // The server works out what a merge would copy, by the merge's own rules,
+    // for each choice of kept card: {other id: {copy: [fields], add: [fields]}}.
+    // Here the marks are only switched on and off.
+    var MARKERS = {copy: '[data-fill-marker]', add: '[data-add-marker]'};
+
     function highlight(group) {
         all(group, '[data-fill-active]').forEach(function (el) { el.removeAttribute('data-fill-active'); });
-        all(group, '[data-fill-marker]').forEach(function (el) { el.classList.add('hidden'); });
+        all(group, '[data-fill-marker], [data-add-marker]').forEach(function (el) { el.classList.add('hidden'); });
         var kept = keptCard(group);
         if (!kept) return;
-        var cards = cardsOf(group);
-        var names = {};
-        cards.forEach(function (card) {
-            all(card, 'dd[data-field]').forEach(function (dd) { names[dd.getAttribute('data-field')] = true; });
-        });
-        Object.keys(names).forEach(function (name) {
-            if (fieldOf(kept, name)) return;
-            for (var i = 0; i < cards.length; i++) {
-                if (cards[i] === kept) continue;
-                var dd = fieldOf(cards[i], name);
-                if (!dd) continue;
-                dd.setAttribute('data-fill-active', '');
-                var marker = dd.querySelector('[data-fill-marker]');
-                if (marker) marker.classList.remove('hidden');
-                break;
-            }
+        var plan = JSON.parse(kept.getAttribute('data-merge-plan') || '{}');
+        cardsOf(group).forEach(function (card) {
+            var marks = plan[memberId(card)] || {};
+            Object.keys(MARKERS).forEach(function (mode) {
+                (marks[mode] || []).forEach(function (name) {
+                    var dd = fieldOf(card, name);
+                    if (!dd) return;
+                    dd.setAttribute('data-fill-active', '');
+                    var marker = dd.querySelector(MARKERS[mode]);
+                    if (marker) marker.classList.remove('hidden');
+                });
+            });
         });
     }
 

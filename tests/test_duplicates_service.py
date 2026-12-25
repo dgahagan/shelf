@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services import duplicates, item_copies, item_write, trash
+from app.services import covers, duplicates, item_copies, item_merge, item_write, trash
 from app.services.title_match import fold_title
 from tests.conftest import _insert_borrower, _insert_item, _insert_location
 
@@ -31,7 +31,8 @@ class TestFoldTitle:
         ("The", "the"),
         ("Café", "cafe"),
         ("Philosopher's Stone", "philosophers stone"),
-        ("三体", ""),
+        ("三体", "三体"),
+        ("???", ""),
     ])
     def test_fold(self, raw, folded):
         assert fold_title(raw) == folded
@@ -106,10 +107,14 @@ class TestTitleGroups:
         _book(db, "Emma")
         assert duplicates.groups(db) == ([], [], {"identifier": 0, "title_author": 0})
 
-    def test_cjk_titles_do_not_group(self, db):
-        _book(db, "三体")
-        _book(db, "三体")
+    def test_equal_chinese_titles_group_and_another_stays_out(self, db):
+        a, b = _book(db, "三体"), _book(db, "三体")
         _book(db, "流浪地球")
+        assert _ids(duplicates.groups(db)[1]) == [(a, b)]
+
+    def test_titles_without_a_letter_or_digit_never_group(self, db):
+        _book(db, "???")
+        _book(db, "???")
         assert duplicates.groups(db)[1] == []
 
     def test_single_article_token_and_diacritics(self, db):
@@ -255,6 +260,143 @@ class TestAsinMembers:
         assert by_id[a].filled == ("asin",)
         assert dict(by_id[a].values)["asin"] == "B0D1234567"
         assert by_id[b].filled == ()
+
+
+class TestShownValues:
+    def test_zero_is_shown_and_empty_text_is_not(self, db):
+        a = _book(db, "Twin", manual_value=0, publisher="", notes="")
+        _book(db, "Twin")
+
+        (group,) = duplicates.groups(db)[1]
+
+        assert {m.id: m for m in group.members}[a].values == (("manual_value", 0),)
+
+    def test_groups_are_one_value_each(self, db):
+        a = _book(db, "Twin", language="de", series_name="Saga", series_position=0,
+                  abs_id="li_1", abs_library_id="lib", hardcover_book_id=7,
+                  hardcover_edition_id=9)
+        _book(db, "Twin", series_position=3)
+
+        (group,) = duplicates.groups(db)[1]
+        first, second = group.members
+
+        assert first.id == a
+        assert first.values == (("language", "German"), ("series", "Saga #0"),
+                                ("audiobookshelf", "li_1"), ("hardcover", "7 / 9"))
+        assert second.values == ()
+
+
+ISBN13, ISBN10 = "9780441013593", "0441013597"
+MISSING, STORED = "missing", "stored"  # a cover path with no file, and with one
+
+# Three records each. The merge of each choice of kept record is compared with
+# what the page said it would copy.
+PLANNED_GROUPS = {
+    "mixed gaps": ("dvd", [
+        dict(upc="12345", manual_value=0, digitization_note="later", cover=MISSING),
+        dict(manual_value=5, digitization="done", publisher="Ace", disc_format="bluray",
+             notes="Signed.", series_name="Saga", hardcover_edition_id=9, cover=STORED),
+        dict(publisher="Baen", notes="Boxed.", series_name="saga", series_position=0,
+             abs_id="li_1", abs_library_id="lib", duration_mins=90, language="de",
+             visibility="private", cover=STORED),
+    ]),
+    "a cover with no file": ("book", [
+        dict(notes="Same."),
+        dict(notes="Same.", series_name="Saga", series_position=1, cover=MISSING),
+        dict(notes="Same.\n\nOther.", series_name="Else", series_position=2, cover=STORED),
+    ]),
+    "an ISBN a later record holds": ("book", [
+        dict(upc=ISBN13), dict(isbn=ISBN10, publisher="Ace"), dict(isbn=ISBN13)]),
+    "an ISBN a later record holds in its short form": ("book", [
+        dict(upc=ISBN13), dict(isbn=ISBN13), dict(isbn=ISBN10)]),
+    "a dormant value": ("book", [
+        dict(), dict(disc_format="dvd", digitization="done"), dict(subtitle="A Tale")]),
+}
+
+
+class TestMergePlan:
+    def _seed(self, db, name):
+        media_type, records = PLANNED_GROUPS[name]
+        ids = []
+        for record in records:
+            fields = {"isbn": None, **record}
+            cover = fields.pop("cover", None)
+            item_id = _insert_item(db, title="Twin", media_type=media_type, **fields)
+            if cover:
+                db.execute("UPDATE items SET cover_path = ? WHERE id = ?",
+                           (f"covers/{item_id}.jpg", item_id))
+            if cover == STORED:
+                (covers.COVERS_DIR / f"{item_id}.jpg").write_bytes(
+                    b"\xff\xd8\xff\xe0" + bytes([item_id]) * 3000)
+            ids.append(item_id)
+        db.commit()
+        return ids
+
+    def _plans(self, db):
+        ident, title, _ = duplicates.groups(db)
+        (group,) = ident + title
+        return {m.id: m.merge_plan for m in group.members}
+
+    @pytest.mark.parametrize("keeper", [0, 1, 2])
+    @pytest.mark.parametrize("name", PLANNED_GROUPS)
+    def test_the_plan_is_what_the_merge_does(self, db, name, keeper):
+        ids = self._seed(db, name)
+        keep = ids[keeper]
+        plan = self._plans(db)[keep]
+
+        def shown():
+            row = db.execute("SELECT * FROM items_live WHERE id = ?", (keep,)).fetchone()
+            return dict(duplicates._shown_values(row))
+
+        done = {}
+        merged_covers = []
+        others = [i for i in ids if i != keep]
+        for other in others:
+            before = shown()
+            merged_covers.append(item_merge.merge_into(db, keep, other))
+            for field, value in shown().items():
+                if before.get(field) != value:
+                    mode = "add" if field == "notes" and "notes" in before else "copy"
+                    done.setdefault(other, {}).setdefault(mode, set()).add(field)
+        item_merge.copy_cover(db, keep, merged_covers)
+        if "cover" in shown() and "cover" not in before:
+            stored = (covers.COVERS_DIR / f"{keep}.jpg").read_bytes()
+            done.setdefault(stored[-1], {}).setdefault("copy", set()).add("cover")
+
+        assert {i: {mode: set(fields) for mode, fields in modes.items()}
+                for i, modes in plan.items()} == done
+
+    def test_the_plan_of_the_mixed_group(self, db):
+        """The same plans written out, so the comparison above cannot pass on nothing."""
+        a, b, c = self._seed(db, "mixed gaps")
+        assert self._plans(db) == {
+            a: {b: {"copy": ["disc_format", "hardcover", "notes", "publisher", "series"]},
+                c: {"copy": ["audiobookshelf", "duration_mins", "language", "series"],
+                    "add": ["notes"]}},
+            b: {a: {"copy": ["upc"]},
+                c: {"copy": ["audiobookshelf", "duration_mins", "language", "series"],
+                    "add": ["notes"]}},
+            c: {a: {"copy": ["digitization", "manual_value", "upc"]},
+                b: {"copy": ["disc_format", "hardcover"], "add": ["notes"]}},
+        }
+
+    def test_the_first_cover_with_a_file_is_marked(self, db):
+        a, b, c = self._seed(db, "a cover with no file")
+        plans = self._plans(db)
+        assert "cover" in plans[a][c]["copy"]
+        assert "cover" not in plans[a][b]["copy"]
+        assert all("cover" not in modes.get("copy", []) for modes in plans[b].values())
+
+    def test_the_isbn_is_marked_on_the_record_it_comes_from(self, db):
+        a, b, c = self._seed(db, "an ISBN a later record holds")
+        assert self._plans(db)[a] == {b: {"copy": ["publisher"]}, c: {"copy": ["isbn"]}}
+
+    @pytest.mark.parametrize("over", [0, 1])
+    def test_a_very_large_group_has_no_plan(self, db, over):
+        for n in range(duplicates.MAX_PLANNED + over):
+            _book(db, "Twin", publisher="Ace" if n else None)
+        (group,) = duplicates.groups(db)[1]
+        assert bool(group.members[0].merge_plan) is (not over)
 
 
 class TestOrderingAndCap:

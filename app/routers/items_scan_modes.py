@@ -42,21 +42,23 @@ def _format_copy_places(copies) -> str:
     `copies` is `item_copies.copies_for_item` output. Duplicate location
     names collapse — two copies on one shelf is one place — and a copy with
     no location contributes the literal "no location", because "where is it?"
-    has an answer there and it is not silence. Returns "" for no copies.
+    has an answer there and it is not silence. A location of another library
+    has no name here, and counts as none. Returns "" for no copies.
     """
     places: list[str] = []
     for copy in copies:
-        name = copy["location_name"] if copy["location_id"] else i18n.gettext("no location")
+        name = copy["location_name"] or i18n.gettext("no location")
         if name not in places:
             places.append(name)
     if not places:
         return ""
     if len(places) > _PLACE_CAP:
         named, rest = places[:_PLACE_CAP], len(places) - _PLACE_CAP
-        return f"{', '.join(named)} and {rest} more"
+        return i18n.ngettext("%(places)s and %(count)s more", "%(places)s and %(count)s more", rest) % {
+            "places": ", ".join(named), "count": rest}
     if len(places) == 1:
         return places[0]
-    return f"{', '.join(places[:-1])} and {places[-1]}"
+    return i18n.gettext("%(places)s and %(place)s") % {"places": ", ".join(places[:-1]), "place": places[-1]}
 
 
 def _stayed_behind_note(db, item_id: int) -> str:

@@ -35,6 +35,18 @@ The start page (`POST /api/account/start-page`): the page the installed app
 opens on. The stored value is a name from `start_page`, refused unless it is
 open to the caller now, and the live user is re-read before the write.
 
+The theme (`POST /api/account/theme`): `light` or `dark`; blank clears the row,
+and Shelf follows the device again. `auth.py` reads it with the session, so every
+page a signed-in person opens has it as the class on `<html>`.
+
+Sharing what you have finished (`POST /api/account/share-finished/{library_id}`): the
+caller's own switch, one per library, off until they turn it on. It writes the
+signed-in person's membership only, also while they read as a reader, so nobody
+can turn it on for someone else. The person and their membership are re-read
+under the write lock (G18, G210). The reply names the library, because sharing
+in another one is not changed by it. What the switch shows is decided by
+`finished_by_live` in `database.get_db`.
+
 A session is required (`AuthMiddleware`), and so is a library: a session with
 none gets the no-library page, as on every other path. The page renders no
 library data.
@@ -47,8 +59,11 @@ from app import i18n, live_user, start_page
 from app.auth import may_set_notify_url, require_role
 from app.database import get_db, get_setting
 from app.features import require_feature
+from app.json_body import json_object
+from app.row_ids import RowId
 from app.services import audiobookshelf
 from app.services import hardcover as hc_svc
+from app.services import membership
 from app.services import notify
 from app.services import user_settings
 
@@ -131,6 +146,7 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         hc = _hardcover_state(db, user["id"])
         notify_state = _notify_state(db, user["id"])
         hc_may_stand_in = user["id"] == user_settings._stand_in_admin(db)
+        share_finished = membership.share_finished_in(db, user["id"])
         stored_start = user_settings.get(db, user["id"], start_page.SETTING_KEY)
     abs_state, _url, _key = abs_key(user["id"])
     return request.app.state.templates.TemplateResponse(request, "account.html", {
@@ -148,6 +164,7 @@ async def account_page(request: Request, user=Depends(require_role("viewer"))):
         "has_personal_hardcover": hc["effective"],
         "hc_on_account": True,
         "abs_state": abs_state,
+        "share_finished": share_finished,
         "may_set_notify_url": may_set_notify_url(user),
         "notify_saved": notify_state["saved"],
         "notify_format": notify_state["format"],
@@ -198,15 +215,40 @@ async def save_start_page(start_page_name: str = Form("", alias="start_page"),
     return {"ok": True, "message": i18n.gettext("Start page saved")}
 
 
+@page_router.post("/api/account/theme")
+async def save_theme(theme: str = Form(""), user=Depends(require_role("viewer"))):
+    if theme not in ("", "light", "dark"):
+        return {"ok": False, "message": i18n.gettext("Unknown theme")}
+    with get_db() as db:
+        live_user.require_live_user(db, user["id"])
+        user_settings.put(db, user["id"], "theme", theme)
+    return {"ok": True}
+
+
+@page_router.post("/api/account/share-finished/{library_id}")
+async def save_share_finished(library_id: RowId, on: str = Form(""),
+                              user=Depends(require_role("viewer"))):
+    """Turn the caller's own finished-items sharing on (`on=1`) or off, for
+    one of their libraries."""
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        live_user.require_live_user(db, user["id"])
+        try:
+            membership.set_share_finished(db, library_id, user["id"], on == "1")
+        except membership.NotAMember:
+            return {"ok": False, "message": i18n.gettext("You are not in that library")}
+        name = membership._household_name(db, library_id)
+    message = (i18n.gettext("Owners and members of %(library)s can now see what you have finished.")
+               if on == "1" else i18n.gettext("Your name no longer shows in %(library)s."))
+    return {"ok": True, "message": message % {"library": name}}
+
+
 @page_router.post("/api/account/hardcover-test")
 async def test_hardcover_token(request: Request, user=Depends(require_role("viewer")),
                                _=Depends(require_feature("hardcover"))):
     """Test a typed token, or the caller's effective one when the field is blank."""
-    try:
-        data = await request.json()
-    except ValueError:
-        data = {}
-    token = str((data if isinstance(data, dict) else {}).get("token") or "").strip()
+    data = await json_object(request) or {}
+    token = str(data.get("token") or "").strip()
     if not token:
         with get_db() as db:
             token = user_settings.effective_hardcover_token(db, user["id"])
@@ -257,12 +299,9 @@ async def test_abs_key(request: Request, user=Depends(require_role("viewer")),
     Answers only `{ok, username}` or `{ok, message}`: the reply also carries
     the account's own token, which must not reach the page.
     """
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    typed = data.get("token") if isinstance(data, dict) else None
-    if not isinstance(data, dict) or not (typed is None or isinstance(typed, str)):
+    data = await json_object(request)
+    typed = (data or {}).get("token")
+    if data is None or not (typed is None or isinstance(typed, str)):
         return {"ok": False, "message": i18n.gettext("Invalid request")}
     key = (typed or "").strip()
     state, url, saved_key = abs_key(user["id"])
@@ -326,11 +365,8 @@ async def test_notify_url(request: Request, user=Depends(require_role("viewer"))
     """
     if not may_set_notify_url(user):
         return _notify_forbidden()
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    if not isinstance(data, dict):
+    data = await json_object(request)
+    if data is None:
         return {"ok": False, "message": i18n.gettext("Invalid request")}
     raw_url, raw_fmt = data.get("url"), data.get("format")
     if (raw_url is not None and not isinstance(raw_url, str)) or (

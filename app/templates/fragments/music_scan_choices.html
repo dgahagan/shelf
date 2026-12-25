@@ -15,7 +15,7 @@
         <div class="flex-1 min-w-0">
             <p class="font-medium truncate">{{ release.title }}</p>
             {% if release.artist_credit %}<p class="text-sm text-shelf-muted truncate">{{ release.artist_credit }}</p>{% endif %}
-            <p class="text-xs text-shelf-muted/70 break-words">{{ (release.country, release.release_date, release.format_summary, release.label, release.catalog_number) | select | join(' · ') }}</p>
+            <p class="text-xs text-shelf-muted break-words">{{ (release.country, release.release_date, release.format_summary, release.label, release.catalog_number) | select | join(' · ') }}</p>
         </div>
         <form hx-post="{{ base_path }}{{ pick_action }}" hx-target="closest [data-music-results]" hx-swap="outerHTML">
             <input type="hidden" name="release_id" value="{{ release.musicbrainz_release_id }}">
@@ -46,5 +46,5 @@
     {%- if fill_session_id %}
     {% include "fragments/fill_decide_later.html" %}
     {%- endif %}
-    <p class="text-xs text-shelf-muted/70">{{ _('Powered by') }} <a href="https://musicbrainz.org" target="_blank" rel="noopener noreferrer" class="underline">MusicBrainz</a></p>
+    <p class="text-xs text-shelf-muted">{{ _('Powered by') }} <a href="https://musicbrainz.org" target="_blank" rel="noopener noreferrer" class="underline">MusicBrainz</a></p>
 </div>

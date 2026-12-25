@@ -4,7 +4,7 @@
 <div class="max-w-4xl mx-auto">
     <div class="mb-6">
         <p class="text-sm"><a href="{{ base_path }}/audits" class="text-shelf-accent2 hover:underline">&larr; {{ _('Audits') }}</a></p>
-        <h1 class="text-2xl font-bold mt-1" data-testid="audit-heading">{{ _('Audit: %(name)s', name=session.label) }}</h1>
+        <h1 class="text-2xl font-bold mt-1 wrap-anywhere" data-testid="audit-heading">{{ _('Audit: %(name)s', name=session.label) }}</h1>
         <p class="text-sm text-shelf-muted mt-1">
             {{ _('Started %(date)s', date=session.started_at) }}{% if session.finished_at %}, {{ _('finished %(date)s', date=session.finished_at) }}{% endif %}
             &middot; {{ ngettext('%(num)s scan recorded.', '%(num)s scans recorded.', report.scans) }}
@@ -20,7 +20,7 @@
         {% if user and user.role == 'admin' %}
         <button type="button" data-testid="audit-delete"
                 hx-delete="{{ base_path }}/api/audits/{{ session.id }}" hx-swap="none"
-                hx-confirm="Delete this audit? Its scans are removed; the copies it marked missing stay marked."
+                hx-confirm="{{ _('Delete this audit? Its scans are removed; the copies it marked missing stay marked.') }}"
                 class="mt-3 ml-2 px-3 py-1.5 border border-shelf-error text-shelf-error rounded-lg text-sm hover:bg-shelf-hover transition-colors">
             {{ _('Delete audit') }}
         </button>

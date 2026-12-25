@@ -21,9 +21,11 @@ from app.i18n import NC_
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
+from app.json_body import json_object
 from app.services import covers
 from app.services import cross_library
 from app.services import isbn as isbn_svc
+from app.services import isbn_holder
 from app.services import lists
 from app.services import restore_report
 from app.services import upc as upc_svc
@@ -126,10 +128,13 @@ def _existing_row_result(raw, isbn13):
     # be acted on blind.
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
+        forms = isbn_holder.stored_forms(db, isbn13)
         existing = db.execute(
             f"SELECT i.id, i.title, i.owned, {lists.WISHLISTED_SQL} AS wishlisted "
-            "FROM items_live i WHERE i.isbn = ? AND i.media_type = 'book'",
-            (isbn13,),
+            "FROM items_live i WHERE i.media_type = 'book' "
+            f"AND i.isbn IN ({', '.join('?' for _ in forms)}) "
+            "ORDER BY i.isbn IS NOT ?, i.id LIMIT 1",
+            (*forms, isbn13),
         ).fetchone()
         if existing and not existing["owned"] and not existing["wishlisted"]:
             # No `logger.*`/`_log_scan` in here — G3.
@@ -161,9 +166,8 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
     """
     from app.routers import items_common
 
-    try:
-        body = await request.json()
-    except Exception:
+    body = await json_object(request)
+    if body is None:
         return JSONResponse({"error": i18n.gettext("Invalid JSON body")}, status_code=400)
     # A queued scan belongs to the library it was made in (D16). The check
     # comes before the settings read and every provider call, so a refused
@@ -172,13 +176,13 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
     # keeps its queue on a 409 (G73) and the status set is pinned. Only a
     # JSON integer names a library: `true == 1` and `1.0 == 1` in Python, so
     # an exact type check keeps a boolean or float from passing as library 1.
-    if isinstance(body, dict) and "household_id" in body \
+    if "household_id" in body \
             and (type(body["household_id"]) is not int
                  or body["household_id"] != request.state.user["household_id"]):
         return JSONResponse({"error": "library_mismatch"}, status_code=409)
     isbns = body.get("isbns")
     if not isinstance(isbns, list) or not all(isinstance(x, str) for x in isbns):
-        return JSONResponse({"error": "isbns must be a list of strings"}, status_code=400)
+        return JSONResponse({"error": "isbns must be a list of strings"}, status_code=400)  # i18n: ok — store.js sends the list
     # De-dupe within the batch, preserve order, cap the batch size
     isbns = list(dict.fromkeys(isbns))[:QUEUE_BATCH_LIMIT]
 

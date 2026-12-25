@@ -7,7 +7,10 @@
    a `group/row` and must keep to one checkbox, because `group-has-checked/row`
    asks whether anything in the row is ticked. Both texts sit inside the label,
    so a screen reader hears the one that shows; aria-describedby would read a
-   hidden one too. #}
+   hidden one too.
+
+   The update check's box is not a feature: it shows what is saved, no answer
+   ticks it, and "switches would change" does not count it. #}
 <section data-testid="guide-preview" class="bg-shelf-card rounded-xl border border-shelf-border p-4 sm:p-6">
     {# scroll-mt clears the sticky nav bar when the form's address lands here. #}
     <h2 id="guide-preview" tabindex="-1" class="text-lg font-semibold scroll-mt-20 outline-hidden">{{ _('What we suggest') }}</h2>
@@ -60,6 +63,11 @@
         </div>
         {% endif %}
         {% endfor %}
+        <div role="group" aria-labelledby="guide-group-updates" data-testid="guide-updates" class="mt-6">
+            <h3 id="guide-group-updates" class="font-semibold pb-2 mb-3 border-b border-shelf-border">{{ _('Updates') }}</h3>
+            <input type="hidden" name="updates_was" value="{{ '1' if updates_on else '0' }}">
+            {% include "fragments/update_check_box.html" %}
+        </div>
         <div class="mt-4 pt-4 border-t border-shelf-border">
             <p class="text-sm text-shelf-muted mb-3">{{ _('You can change any box before you save.') }}</p>
             <button type="submit" data-testid="guide-save"

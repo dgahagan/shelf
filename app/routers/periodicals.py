@@ -6,14 +6,14 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.row_ids import RowId
+from app.row_ids import RowId, StoredInt
 from app import i18n
 from app.auth import read_cookie, require_role
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import cover_queue, item_write, periodical_google, periodical_records, periodical_scan, periodicals
+from app.services import cover_queue, item_add, periodical_google, periodical_records, periodical_scan, periodicals
 from app.services.item_write import ItemValueError, insert_item
 
 router = APIRouter()
@@ -44,7 +44,7 @@ def _issue_year(issue_date: str | None) -> int | None:
 def _scan_context(raw_barcode: str):
     serial = periodicals.parse_barcode(raw_barcode)
     if serial is None:
-        raise ValueError("A valid periodical barcode is required")
+        raise ValueError(i18n.gettext("A valid periodical barcode is required"))
     return serial
 
 
@@ -78,20 +78,26 @@ def find_periodical_item(raw: str) -> dict | None:
     next issue a false duplicate. The add-on is required at this identity
     boundary.
     """
+    with get_db() as db:
+        return _find_periodical_item(db, raw)
+
+
+def _find_periodical_item(db, raw: str) -> dict | None:
+    """`find_periodical_item` on the caller's connection, so a scan can answer
+    the issue under the lock it was found with (G18)."""
     serial = periodicals.parse_barcode(raw)
     if serial is None or not serial.supplement:
         return None
 
-    with get_db() as db:
-        rows = db.execute(
-            """SELECT i.*, l.name AS location_name
-               FROM periodical_issues pi
-               JOIN items_live i ON i.id = pi.item_id
-               LEFT JOIN locations_live l ON l.id = i.location_id
-               WHERE pi.barcode_ean = ? AND pi.barcode_supplement = ?
-               ORDER BY i.id LIMIT 2""",
-            (serial.ean13, serial.supplement),
-        ).fetchall()
+    rows = db.execute(
+        """SELECT i.*, l.name AS location_name
+           FROM periodical_issues pi
+           JOIN items_live i ON i.id = pi.item_id
+           LEFT JOIN locations_live l ON l.id = i.location_id
+           WHERE pi.barcode_ean = ? AND pi.barcode_supplement = ?
+           ORDER BY i.id LIMIT 2""",
+        (serial.ean13, serial.supplement),
+    ).fetchall()
     return dict(rows[0]) if len(rows) == 1 else None
 
 
@@ -107,11 +113,18 @@ async def render_scan_candidate(
     if serial is None:
         return HTMLResponse(i18n.gettext("Not a valid periodical barcode"), status_code=400)
 
-    existing = find_periodical_item(raw)
+    bought = False
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")  # G18: a held wish is bought below
+        existing = _find_periodical_item(db, raw)
+        if existing:
+            bought = item_add.answer_holder(
+                db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought
     if existing:
         return items_common._duplicate_card(
-            request, templates, serial.full_code, "magazine", existing, False, mode,
-            extra={"message": i18n.gettext("This periodical issue is already in the collection")},
+            request, templates, serial.full_code, "magazine", existing, bought, mode,
+            extra=None if bought else {
+                "message": i18n.gettext("This periodical issue is already in the collection")},
         )
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -121,11 +134,11 @@ async def render_scan_candidate(
     notice = None
     if not result.found:
         notice = {
-            "rate_limited": "The ISSN metadata source is rate-limiting requests. The barcode was decoded; confirm the publication below.",
-            "transport_failed": "The ISSN metadata source could not be reached. The barcode was decoded; confirm the publication below.",
-            "rejected": "The ISSN metadata source rejected the lookup. The barcode was decoded; confirm the publication below.",
-            "no_match": "No publication metadata was returned for this ISSN. Enter the publication title below.",
-        }.get(result.outcome, "Publication metadata was unavailable; confirm the publication below.")
+            "rate_limited": i18n.gettext("The ISSN metadata source is rate-limiting requests. The barcode was decoded; confirm the publication below."),
+            "transport_failed": i18n.gettext("The ISSN metadata source could not be reached. The barcode was decoded; confirm the publication below."),
+            "rejected": i18n.gettext("The ISSN metadata source rejected the lookup. The barcode was decoded; confirm the publication below."),
+            "no_match": i18n.gettext("No publication metadata was returned for this ISSN. Enter the publication title below."),
+        }.get(result.outcome, i18n.gettext("Publication metadata was unavailable; confirm the publication below."))
 
     return templates.TemplateResponse(
         request,
@@ -146,14 +159,14 @@ async def assisted_periodical_search(
     request: Request,
     q: str = Query("", max_length=120),
     raw_barcode: str = Query(..., max_length=32),
-    location_id: int | None = Query(None),
+    location_id: StoredInt | None = Query(None),
     mode: str = Query("add"),
     _=Depends(require_role("editor")),
 ):
     try:
         _scan_context(raw_barcode)
     except ValueError:
-        return _assist_message("A valid periodical barcode is required")
+        return _assist_message(i18n.gettext("A valid periodical barcode is required"))
 
     with get_db() as db:
         api_key = get_setting(db, "google_books_api_key") or None
@@ -179,14 +192,14 @@ async def assisted_periodical_select(
     request: Request,
     volume_id: str = Query(..., max_length=80),
     raw_barcode: str = Query(..., max_length=32),
-    location_id: int | None = Query(None),
+    location_id: StoredInt | None = Query(None),
     mode: str = Query("add"),
     _=Depends(require_role("editor")),
 ):
     try:
         serial = _scan_context(raw_barcode)
     except ValueError:
-        return _assist_message("A valid periodical barcode is required")
+        return _assist_message(i18n.gettext("A valid periodical barcode is required"))
 
     with get_db() as db:
         api_key = get_setting(db, "google_books_api_key") or None
@@ -194,7 +207,7 @@ async def assisted_periodical_select(
         result = await periodical_google.lookup_issue(volume_id, client, api_key=api_key)
     if not result.found or not isinstance(result.payload, dict):
         return _assist_message(
-            "That magazine result is no longer available. Try another result.",
+            i18n.gettext("That magazine result is no longer available. Try another result."),
             raw_barcode=serial.full_code,
         )
 
@@ -225,7 +238,7 @@ async def assisted_periodical_select(
             "raw_barcode": serial.full_code,
             "location_id": location_id,
             "mode": mode if mode in {"add", "wishlist"} else "add",
-            "notice": "Google Books result selected. Confirm the concrete issue details before adding it.",
+            "notice": i18n.gettext("Google Books result selected. Confirm the concrete issue details before adding it."),
             "csrf_token": read_cookie(request, "csrf_token", ""),
         },
     )
@@ -243,7 +256,7 @@ async def confirm_periodical_issue(
     issue_date: str = Form(""),
     cover_date_label: str = Form(""),
     cover_url: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     _=Depends(require_role("editor")),
 ):
@@ -262,6 +275,7 @@ async def confirm_periodical_issue(
         # 977-derived hint is misleading.
         confirmed_issn = periodicals.normalise_issn(publication_issn) or serial.issn
         with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")  # G18: the lookup and the write see one state
             # Look up before writing: a re-confirmed issue redirects without
             # touching any publication, so an overridden ISSN cannot leave an
             # empty publication behind.
@@ -278,10 +292,10 @@ async def confirm_periodical_issue(
                 barcode_supplement=serial.supplement,
             )
             if existing_id:
-                # 0.45.1 makes this earliest guard the periodical restore path:
-                # `find_duplicate_issue` can see the trashed issue while normal
-                # Browse cannot, so restore it before redirecting to its item page.
-                item_write.restore_item(db, existing_id)
+                # The only periodical restore path: `find_duplicate_issue` sees a
+                # trashed issue, whose item page would not open until it is restored.
+                item_add.answer_holder(
+                    db, existing_id, owned=mode != "wishlist", location_id=location_id)
                 return RedirectResponse(f"/item/{existing_id}", status_code=303)
 
             publication_id = periodical_records.upsert_publication(

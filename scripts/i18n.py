@@ -7,8 +7,9 @@
     python scripts/i18n.py compile   # .po -> .mo; writes only the .mo files
     python scripts/i18n.py --check   # fail if a .po misses an extracted string,
                                      # a .mo is stale against its .po (advisory
-                                     # on a pull-request build), or a template
-                                     # string has a bare %
+                                     # on a pull-request build), a template
+                                     # string has a bare %, or text a reader
+                                     # sees is not marked (scripts/i18n_text.py)
 
 Two domains: `messages` (app/ Python and templates, keywords `_`, `gettext`,
 `ngettext`, `pgettext`, `N_`) and `js` (static/js, keyword `t`). The .mo files
@@ -48,6 +49,7 @@ from babel.messages.pofile import read_po, write_po
 # sys.path[0]; put the script's own directory on the path (as stamp_sw_version does).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_context import staleness_is_enforceable  # noqa: E402
+from i18n_text import check_text  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "app" / "locales"
@@ -243,10 +245,12 @@ def check() -> int:
                 else:
                     advisories.append(f"advisory: {mo.relative_to(ROOT)} is stale "
                                       "(CI recompiles it on main)")
-    for p in advisories + problems:
+    unmarked = check_text(ROOT)
+    for p in advisories + problems + unmarked:
         print(p)
     if problems:
         print("Run `make i18n` (update + compile), translate, then `make i18n` again.")
+    if problems or unmarked:
         return 1
     print("i18n catalogs OK")
     return 0

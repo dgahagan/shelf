@@ -107,6 +107,32 @@ def test_item_action_uses_browser_url_and_stable_komga_identity(db):
     assert komga_sync.item_action(result["item_id"]) == "https://komga.example/book/book-123"
 
 
+async def test_komga_sync_keeps_a_chosen_cover_without_a_request(db):
+    import httpx
+    from tests.conftest import _insert_item
+
+    with get_db() as conn:
+        item_id = _insert_item(conn, title="Saga", media_type="comic")
+        # Not covers/<id>.jpg, the path a download would write.
+        chosen = f"covers/{item_id}-mine.jpg"
+        conn.execute("UPDATE items SET cover_path = ? WHERE id = ?", (chosen, item_id))
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(200, content=b"\xff\xd8\xff\xe0" + b"\x00" * 2000)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        done = await komga_sync._ingest_cover(
+            client, "https://komga.example", "tok", item_id, "book-1"
+        )
+    assert done is False
+    assert seen == []
+    with get_db() as conn:
+        row = conn.execute("SELECT cover_path FROM items WHERE id = ?", (item_id,)).fetchone()
+    assert row["cover_path"] == chosen
+
+
 def test_komga_router_is_registered_explicitly_on_app():
     from app.main import app
 

@@ -1,5 +1,7 @@
 """Tests for app.routers.checkouts — borrowers, checkout, checkin, overdue."""
 
+import os
+import time
 from contextlib import contextmanager
 
 import pytest
@@ -332,6 +334,22 @@ class TestOverdue:
         assert data[0]["borrower_name"] == "Hank"
 
 
+@pytest.fixture
+def clock_in_utc():
+    """The process clock moved to UTC, so the local day is the UTC day. Restored after."""
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = "UTC"
+    time.tzset()
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = old
+        time.tzset()
+
+
 class TestOpenLoans:
     @staticmethod
     def _loan(db, item_id, bid, out="-1 days", due=None, checked_in=None):
@@ -380,6 +398,34 @@ class TestOpenLoans:
         assert flags[ids["old_nodue"]] is True
         assert flags[ids["new_nodue"]] is False
 
+    def test_a_loan_is_overdue_from_the_day_after_its_due_date(self, db, clock_in_utc):
+        """Due yesterday is overdue; due today or tomorrow is not.
+
+        The process clock is held to UTC, where the local day and the UTC day
+        are the same. In another zone they differ for some hours of each day,
+        and this test would fail then if OVERDUE_CONDITION read the UTC one.
+        """
+        from app.routers.checkouts import count_overdue, get_open_loans, get_overdue_loans
+
+        bid = _insert_borrower(db, "Kay")
+        ids = {}
+        for n, (key, shift) in enumerate([
+            ("yesterday", "-1 days"), ("today", "+0 days"), ("tomorrow", "+1 days"),
+        ]):
+            due = db.execute("SELECT date('now', 'localtime', ?)", (shift,)).fetchone()[0]
+            it = _insert_item(db, title=f"Due {key}", isbn=f"978000000215{n}")
+            ids[key] = db.execute(
+                "INSERT INTO checkouts (item_id, borrower_id, checked_out, due_date) "
+                "VALUES (?, ?, datetime('now', '-10 days'), ?)", (it, bid, due),
+            ).lastrowid
+        db.commit()
+
+        flags = {r["id"]: r["overdue"] for r in get_open_loans(db)}
+        assert {key: flags[loan] for key, loan in ids.items()} == {
+            "yesterday": True, "today": False, "tomorrow": False}
+        assert [r["id"] for r in get_overdue_loans(db)] == [ids["yesterday"]]
+        assert count_overdue(db) == 1
+
     def test_setting_zero_disables_no_due_fallback(self, db):
         from app.routers.checkouts import get_open_loans
 
@@ -389,6 +435,33 @@ class TestOpenLoans:
         db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('lending_overdue_days', '0')")
         db.commit()
         assert {r["id"]: r["overdue"] for r in get_open_loans(db)}[lid] is False
+
+    def test_overdue_at_a_moment(self, db):
+        """Each branch: overdue at a later moment, not at an earlier one, and
+        at this moment the same loans as `count_overdue`."""
+        from app.routers.checkouts import (OVERDUE_AT_CONDITION, count_overdue,
+                                           get_overdue_days, get_overdue_loans)
+
+        bid = _insert_borrower(db, "Kit")
+        ids = {}
+        for n, (key, out, due) in enumerate([
+            ("due", "-10 days", "-3 days"), ("window", "-30 days", None), ("fine", "-1 days", None),
+        ]):
+            it = _insert_item(db, title=key, isbn=f"978000000225{n}")
+            ids[key] = self._loan(db, it, bid, out=out, due=due)
+        self._loan(db, it, bid, out="-90 days", checked_in=True)
+        db.commit()
+
+        def at(shift):
+            moment = db.execute("SELECT strftime('%Y-%m-%d %H:%M:%f', 'now', ?)", (shift,)).fetchone()[0]
+            return {r[0] for r in db.execute(
+                f"SELECT c.id FROM checkouts_live c WHERE {OVERDUE_AT_CONDITION}",
+                (moment, moment, get_overdue_days(db)))}
+
+        assert at("-5 days") == set()
+        assert at("+0 days") == {ids["due"], ids["window"]} == {r["id"] for r in get_overdue_loans(db)}
+        assert count_overdue(db) == 2
+        assert at("+40 days") == set(ids.values())
 
     def test_overdue_subset_matches_overdue_loans(self, db):
         from app.routers.checkouts import get_open_loans, get_overdue_loans

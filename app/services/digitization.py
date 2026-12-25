@@ -15,6 +15,7 @@ Pure functions only: no I/O and no DB. This module must not import
 `item_write`, which imports it.
 """
 
+from app import i18n
 from app.config import MUSIC_MEDIA_TYPES
 from app.i18n import N_
 
@@ -87,7 +88,7 @@ def parse_note(value) -> str | None:
         raise ValueError(f"not a digitization note: {value!r}")
     note = value.replace("\r\n", "\n").strip()
     if len(note) > NOTE_MAX:
-        raise ValueError(f"digitization note is longer than {NOTE_MAX} characters")
+        raise ValueError(i18n.gettext("digitization note is longer than %(max)s characters") % {"max": NOTE_MAX})
     return note or None
 
 

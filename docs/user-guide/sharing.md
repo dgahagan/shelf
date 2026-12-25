@@ -37,6 +37,8 @@ signed in.
   private item, or any other cover in your library — those stay behind sign-in. The cover
   requests do not count against the page's rate limit, so a long page loads
   every cover.
+- A shared page is light or dark as the visitor's own device is set. The theme
+  you chose for your account does not reach it.
 - **Revoke** any link from the same card; the URL dies immediately. Create a
   new one whenever you like.
 - When you create a link you can choose an expiry: **Never** (the default),

@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from tests.conftest import _insert_item
+from tests.conftest import _insert_item, cover_download
 
 
 @pytest.fixture
@@ -51,13 +51,13 @@ def test_a_dvd_exact_hit_is_stored(editor_client, db, monkeypatch, no_recovery):
 
     item_id = _insert_item(db, title="Dune", isbn="025192024825", media_type="dvd", cover_path=None)
     db.commit()
-    monkeypatch.setattr(covers, "download_cover", AsyncMock(return_value="covers/exact.jpg"))
+    monkeypatch.setattr(covers, "download_cover", cover_download("covers/exact.jpg"))
 
     r = editor_client.post(f"/api/items/{item_id}/retry-cover")
 
-    assert r.json() == {"ok": True, "cover_path": "covers/exact.jpg"}
+    assert r.json() == {"ok": True, "cover_path": f"covers/{item_id}.jpg"}
     row = db.execute("SELECT cover_path FROM items_live WHERE id = ?", (item_id,)).fetchone()
-    assert row["cover_path"] == "covers/exact.jpg"
+    assert row["cover_path"] == f"covers/{item_id}.jpg"
 
 
 @pytest.mark.parametrize("media_type", ["book", "ebook", "audiobook", "comic", "manga"])

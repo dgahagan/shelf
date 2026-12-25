@@ -168,7 +168,7 @@ def test_registry_has_the_designed_features():
     assert list(FEATURES) == [
         "lending", "series", "stats", "journal", "store", "share", "gifts", "valuation", "price_alerts", "buy_links", "music",
         "periodicals", "shelf_fill", "intake", "hardcover", "abs_sync", "komga", "romm",
-        "digitization", "collector", "release_radar", "api",
+        "trip", "digitization", "collector", "release_radar", "api",
     ]
 
 
@@ -251,6 +251,18 @@ def test_current_profile_is_none_after_a_manual_toggle(db):
 
 def test_current_profile_is_everything_on_a_fresh_db():
     assert current_profile() == "everything"
+
+
+def test_everything_without_the_trip_list_is_custom_and_one_press_away(db):
+    """What an install that showed Everything looks like after the upgrade."""
+    set_feature_enabled(db, "trip", False)
+    db.commit()
+    assert current_profile() is None
+    row = next(r for r in features.profile_rows(features.feature_rows()) if r["name"] == "everything")
+    assert row["turns_on"] == ["Trip list"] and row["turns_off"] == []
+    features.apply_profile(db, "everything")
+    db.commit()
+    assert current_profile() == "everything" and feature_enabled("trip")
 
 
 def test_apply_profile_refill_before_commit_is_dropped_at_commit():

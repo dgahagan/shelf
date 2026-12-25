@@ -49,7 +49,7 @@
                 {% if r.reply %}<p class="text-shelf-muted mt-1 whitespace-pre-line wrap-anywhere" data-testid="borrowing-reply">{{ r.reply }}</p>{% endif %}
                 {% if r.status == 'pending' %}
                 <form method="post" action="{{ base_path }}/api/borrow-requests/{{ r.id }}/cancel" class="mt-2">
-                    <button type="submit" data-testid="borrowing-cancel" class="px-3 py-1 border border-shelf-border text-shelf-muted hover:text-white rounded-lg text-xs">{{ _('Cancel request') }}</button>
+                    <button type="submit" data-testid="borrowing-cancel" class="px-3 py-1 border border-shelf-border text-shelf-muted hover:text-shelf-strong rounded-lg text-xs">{{ _('Cancel request') }}</button>
                 </form>
                 {% endif %}
             </li>

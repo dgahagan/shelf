@@ -1,6 +1,15 @@
 """User-facing coverage for Shelf's collection Home page."""
 
-from tests.conftest import _insert_item
+import json
+import re
+
+import pytest
+
+from app import version
+from app.database import get_db, set_setting
+from app.services import update_check
+from tests.conftest import _create_reader, _create_user, _insert_item, signed_in
+from tests.test_update_check import BROKEN_ANSWERS
 
 
 def test_root_renders_home_instead_of_redirecting_to_browse(admin_client):
@@ -195,3 +204,88 @@ def test_guide_card_goes_when_the_library_holds_an_item(admin_client, db):
     _insert_item(db, title="First Item", media_type="book", owned=1)
     db.commit()
     assert 'data-testid="home-guide-card"' not in admin_client.get("/").text
+
+
+# --- A newer version of Shelf ---
+
+CARD = 'data-testid="home-update-card"'
+
+
+def _found(number="999.0.0"):
+    """The check is on, and GitHub's last answer was this version."""
+    with get_db() as db:
+        set_setting(db, "update_check", "1")
+        set_setting(db, "update_check_answer", json.dumps({"version": number, "notes": "- New"}))
+
+
+@pytest.mark.parametrize("fixture", ["admin_client", "server_admin_viewer_client"])
+def test_the_update_card_shows_to_a_server_admin(request, fixture):
+    client = request.getfixturevalue(fixture)
+    assert CARD not in client.get("/").text
+    _found()
+    html = client.get("/").text
+    card = html.split(CARD)[1].split("</form>")[0]
+    assert f"Shelf 999.0.0 is available. You run {version.current().number}." in card
+    assert 'href="/settings/version#updates"' in card and "What is new" in card
+    assert 'href="https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md"' in card
+    # An empty library shows both cards, this one first.
+    assert html.index("<h1") < html.index(CARD) < html.index('data-testid="home-guide-card"')
+
+
+@pytest.fixture
+def notices(monkeypatch):
+    """Every call of `home_notice`, which still answers."""
+    calls = []
+    real = update_check.home_notice
+
+    def recorded(*args):
+        calls.append(args)
+        return real(*args)
+
+    monkeypatch.setattr(update_check, "home_notice", recorded)
+    return calls
+
+
+@pytest.mark.parametrize("fixture", ["owner_only_client", "editor_client", "viewer_client"])
+def test_nobody_else_sees_the_update_card(request, fixture, notices):
+    client = request.getfixturevalue(fixture)
+    _found()
+    assert CARD not in client.get("/").text
+    assert notices == []
+
+
+def test_the_update_card_is_away_while_reading_as_someone(admin_client, admin_user, notices):
+    reader = _create_reader("Mia", guardians=(admin_user["id"],))
+    _found()
+    admin_client.cookies.set("shelf_reading_as", str(reader))
+    assert CARD not in admin_client.get("/").text
+    assert notices == []
+    admin_client.cookies.delete("shelf_reading_as")
+    assert CARD in admin_client.get("/").text
+    assert len(notices) == 1
+
+
+def test_dismissing_the_update_card(admin_client, admin_user):
+    second = _create_user("second", "password123", "Second", "admin")
+    _found()
+    form = re.search(r'<form method="post" action="(/settings/version/dismiss)">\s*'
+                     r'<input type="hidden" name="(\w+)" value="([^"]*)">', admin_client.get("/").text)
+    resp = admin_client.post(form[1], data={form[2]: form[3]}, follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/"
+    assert CARD not in admin_client.get("/").text
+    assert 'data-testid="updates-notice"' in admin_client.get("/settings/version").text
+    signed_in(admin_client, second)
+    assert CARD in admin_client.get("/").text
+
+    signed_in(admin_client, admin_user)
+    _found("999.0.1")
+    assert CARD in admin_client.get("/").text
+
+
+@pytest.mark.parametrize("value", BROKEN_ANSWERS)
+def test_a_broken_stored_answer_leaves_home_whole(admin_client, value):
+    with get_db() as db:
+        set_setting(db, "update_check", "1")
+        set_setting(db, "update_check_answer", value)
+    resp = admin_client.get("/")
+    assert resp.status_code == 200 and CARD not in resp.text

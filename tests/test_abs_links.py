@@ -1,6 +1,10 @@
 """Tests for ABS cross-linking (_auto_link_items author guard, detail badge)."""
+import pytest
+
+from app.services import audiobookshelf
 from app.services.audiobookshelf import _authors_compatible, _auto_link_items, _normalize_title, auto_link
 from tests.conftest import _insert_item
+from tests.test_title_match import volume_pairs
 
 
 def _links(db):
@@ -169,3 +173,270 @@ class TestEditionRowOpensAbs:
         html = admin_client.get(f"/item/{book}").text
         assert html.count('data-testid="edition-row"') == 2
         assert 'data-testid="edition-open-audiobookshelf"' not in html
+
+
+# One vowel sign apart, and two different titles: Ram and Rom.
+RAM, ROM = "\u0930\u093e\u092e", "\u0930\u094b\u092e"
+
+
+def _pair(db, book, audio, *, book_author="A. Kumar", audio_author="A. Kumar"):
+    """A book and an audiobook with no ISBN, so only the titles can link them."""
+    book_id = _insert_item(db, title=book, isbn=None, media_type="book", authors=book_author)
+    audio_id = _insert_item(db, title=audio, isbn=None, media_type="audiobook",
+                            authors=audio_author)
+    db.commit()
+    return book_id, audio_id
+
+
+class TestTitlesInEveryScript:
+    @pytest.mark.parametrize("book,audio", [(RAM, ROM), (ROM, RAM)])
+    @pytest.mark.parametrize("authors", [
+        {}, {"book_author": None}, {"audio_author": None},
+    ], ids=["one-author", "book-without", "audiobook-without"])
+    def test_one_vowel_sign_apart_is_another_title(self, db, book, audio, authors):
+        _, audio_id = _pair(db, book, audio, **authors)
+        assert auto_link([audio_id]) == 0
+        assert _links(db) == []
+
+    @pytest.mark.parametrize("a,b", [
+        ("\u00c9t\u00e9", "Ete"),
+        # A free-standing voicing mark is the combining one typed on its own.
+        ("\u30d1\u30d1", "\u30cf\u309c\u30cf\u309c"),
+        ("\u30ac\u30ac", "\u30ab\u309b\u30ab\u309b"),
+    ])
+    @pytest.mark.parametrize("swap", [False, True])
+    def test_one_title_written_two_ways_links(self, db, a, b, swap):
+        book_id, audio_id = _pair(db, *((b, a) if swap else (a, b)))
+        assert auto_link([audio_id]) == 1
+        assert [tuple(r) for r in _links(db)] == [(book_id, audio_id)]
+
+    def test_a_voicing_mark_still_makes_another_title(self, db):
+        _, audio_id = _pair(db, "\u30cf\u30cf", "\u30cf\u309c\u30cf\u309c")
+        assert auto_link([audio_id]) == 0
+
+    def _seed_link(self, db):
+        book_id, audio_id = _pair(db, RAM, ROM)
+        db.execute("INSERT INTO item_links (item_a_id, item_b_id) VALUES (?, ?)",
+                   (book_id, audio_id))
+        db.commit()
+        return book_id, audio_id
+
+    def test_a_removed_wrong_link_does_not_come_back(self, db):
+        a, b = self._seed_link(db)
+        db.execute("DELETE FROM item_links WHERE ((item_a_id = ? AND item_b_id = ?) "
+                   "OR (item_a_id = ? AND item_b_id = ?))", (a, b, b, a))
+        db.commit()
+        assert auto_link([b]) == 0
+        assert _links(db) == []
+
+    def test_an_old_link_is_left_alone(self, db):
+        a, b = self._seed_link(db)
+        assert auto_link([b]) == 0
+        assert [tuple(r) for r in _links(db)] == [(a, b)]
+
+    def test_each_title_is_read_once_in_a_run(self, db, monkeypatch):
+        for title in ("Dune", "Dune", "Emma"):
+            _insert_item(db, title=title, isbn=None, media_type="book", authors=None)
+        origins = [_insert_item(db, title=title, isbn=None, media_type="audiobook", authors=None)
+                   for title in ("Dune", "Ulysses")]
+        db.commit()
+        seen = []
+
+        def counting(title):
+            seen.append(title)
+            return _normalize_title(title)
+
+        monkeypatch.setattr(audiobookshelf, "_normalize_title", counting)
+        assert auto_link(origins) == 2
+        assert sorted(seen) == ["Dune", "Emma", "Ulysses"]
+
+
+GRAPHIC = "Mistborn: The Graphic Edition, Volume {}"
+# A title that names a part, in words and in digits, over a stored volume.
+PARTS = ("Saga: Part One", "Saga: The Graphic Edition, Part 1")
+
+
+def _seed(db, media_type, *titles, authors="A. Kumar"):
+    """Items with no ISBN; a title is text or `(title, stored subtitle)`. Their ids."""
+    ids = []
+    for title in titles:
+        title, subtitle = (title, None) if isinstance(title, str) else title
+        ids.append(_insert_item(db, title=title, subtitle=subtitle, isbn=None,
+                                media_type=media_type, authors=authors))
+    db.commit()
+    return ids
+
+
+def _linked(db):
+    return sorted(tuple(r) for r in _links(db))
+
+
+class TestVolumesInTheSubtitle:
+    @pytest.mark.parametrize("ours,theirs", volume_pairs(one_book=False))
+    def test_another_volume_is_not_linked(self, db, ours, theirs):
+        _seed(db, "book", ours)
+        assert auto_link(_seed(db, "audiobook", theirs)) == 0
+        assert _links(db) == []
+
+    @pytest.mark.parametrize("ours,theirs", volume_pairs(one_book=True))
+    def test_a_subtitle_that_names_no_other_volume_still_links(self, db, ours, theirs):
+        """A pin: these were linked before the volumes were read."""
+        [book] = _seed(db, "book", ours)
+        [audio] = _seed(db, "audiobook", theirs)
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(book, audio)]
+
+    def test_each_volume_is_linked_to_its_own(self, db):
+        books = _seed(db, "book", "Saga: Volume 1", "Saga: Volume 2")
+        audios = _seed(db, "audiobook", "Saga: Vol. 1", "Saga: Vol. 2")
+        assert auto_link(audios) == 2
+        assert _linked(db) == list(zip(books, audios))
+
+    def test_each_volume_in_words_is_linked_to_its_own(self, db):
+        books = _seed(db, "book", "Saga: Volume One", "Saga: Volume Two")
+        audios = _seed(db, "audiobook", "Saga: Vol. One", "Saga: Vol. 2")
+        assert auto_link(audios) == 2
+        assert _linked(db) == list(zip(books, audios))
+
+    def test_a_bare_title_is_linked_to_the_only_volume_in_words(self, db):
+        """A pin: with a second volume it is linked to neither, see below."""
+        [book] = _seed(db, "book", "Saga")
+        [audio] = _seed(db, "audiobook", "Saga: Volume One")
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(book, audio)]
+
+    @pytest.mark.parametrize("bare,volumes", [
+        ("Saga", ["Saga: Volume 1", "Saga: Volume 2"]),
+        ("Saga", ["Saga: Volume One", "Saga: Volume Two"]),
+        ("Saga", [("Saga", "Volume 1"), ("Saga", "Volume 2")]),
+        ("Mistborn", [GRAPHIC.format(1), GRAPHIC.format(2)]),
+    ], ids=["volume-first", "in-words", "stored-subtitle", "late-number"])
+    @pytest.mark.parametrize("bare_type,type_of_volumes", [("book", "audiobook"), ("audiobook", "book")])
+    def test_a_bare_title_is_linked_to_neither_of_two_volumes(
+            self, db, bare, volumes, bare_type, type_of_volumes):
+        ids = {bare_type: _seed(db, bare_type, bare),
+               type_of_volumes: _seed(db, type_of_volumes, *volumes)}
+        assert auto_link(ids["audiobook"]) == 0
+        assert _links(db) == []
+
+    def test_a_volume_of_the_origins_own_type_counts_too(self, db):
+        """Only volume 1 could be linked, but volume 2 shows the title has volumes."""
+        _seed(db, "book", "Mistborn")
+        first, _second = _seed(db, "audiobook", GRAPHIC.format(1), GRAPHIC.format(2))
+        assert auto_link([first]) == 0
+        assert _links(db) == []
+
+    @pytest.mark.parametrize("without", ["book", "audiobook"])
+    @pytest.mark.parametrize("a,b", [("Saga: Volume 1", "Saga: Volume 2"), ("Saga", "Saga: Volume 2")])
+    def test_a_missing_author_does_not_join_two_volumes(self, db, a, b, without):
+        _seed(db, "book", a, authors=None if without == "book" else "A. Kumar")
+        audio = _seed(db, "audiobook", b, authors=None if without == "audiobook" else "A. Kumar")
+        assert auto_link(audio) == 0
+        assert _links(db) == []
+
+    @pytest.mark.parametrize("bare,volumes", [
+        ("Saga", [("Saga", "Volume 1"), ("Saga", "Volume 2")]),
+        ("Mistborn", [GRAPHIC.format(1), GRAPHIC.format(2)]),
+    ], ids=["stored-subtitle", "late-number"])
+    @pytest.mark.parametrize("bare_type,type_of_volumes", [("book", "audiobook"), ("audiobook", "book")])
+    def test_a_bare_title_without_an_author_joins_no_two_volumes(
+            self, db, bare, volumes, bare_type, type_of_volumes):
+        """The two spellings do not fit each other, so neither volume sees the
+        other. The bare title fits both."""
+        ids = {bare_type: _seed(db, bare_type, bare, authors=None), type_of_volumes: [
+            *_seed(db, type_of_volumes, volumes[0], authors="A. Kumar"),
+            *_seed(db, type_of_volumes, volumes[1], authors="Anil Kumar")]}
+        for _ in range(2):
+            assert auto_link(ids["audiobook"]) == 0
+            assert _links(db) == []
+
+    def test_a_bare_title_without_an_author_is_linked_to_its_only_volume(self, db):
+        """A pin: another author's volume 2 of another title does not count."""
+        [book] = _seed(db, "book", "Saga", authors=None)
+        _seed(db, "book", ("Emma", "Volume 2"), authors="Anil Kumar")
+        [audio] = _seed(db, "audiobook", ("Saga", "Volume 1"))
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(book, audio)]
+
+    @pytest.mark.parametrize("part", PARTS, ids=["words", "digits"])
+    @pytest.mark.parametrize("bare", ["Saga", "part"])
+    @pytest.mark.parametrize("authors", [("A. Kumar", "A. Kumar", "A. Kumar"),
+                                         (None, "A. Kumar", "Anil Kumar")],
+                             ids=["one-author", "no-author"])
+    @pytest.mark.parametrize("bare_type,type_of_volumes", [("book", "audiobook"), ("audiobook", "book")])
+    def test_a_title_without_the_stored_volume_is_linked_to_neither(
+            self, db, part, bare, authors, bare_type, type_of_volumes):
+        ids = {bare_type: _seed(db, bare_type, part if bare == "part" else bare, authors=authors[0]),
+               type_of_volumes: [
+                   *_seed(db, type_of_volumes, (part, "Volume 1"), authors=authors[1]),
+                   *_seed(db, type_of_volumes, (part, "Volume 2"), authors=authors[2])]}
+        for _ in range(2):
+            assert auto_link(ids["audiobook"]) == 0
+            assert _links(db) == []
+
+    @pytest.mark.parametrize("part", PARTS, ids=["words", "digits"])
+    def test_a_shared_part_hides_no_stored_volume(self, db, part):
+        """Each volume finds its own, and a wrong link stays removed."""
+        books = _seed(db, "book", (part, "Volume 1"), (part, "Volume 2"))
+        audios = _seed(db, "audiobook", (part, "Vol. One"), (part, "Vol. 2"))
+        assert auto_link(audios) == 2
+        assert _linked(db) == list(zip(books, audios))
+        wrong = (books[0], audios[1])
+        db.execute("INSERT INTO item_links (item_a_id, item_b_id) VALUES (?, ?)", wrong)
+        db.execute("DELETE FROM item_links WHERE item_a_id = ? AND item_b_id = ?", wrong)
+        db.commit()
+        assert auto_link(audios) == 0
+        assert _linked(db) == list(zip(books, audios))
+
+    @pytest.mark.parametrize("part", PARTS, ids=["words", "digits"])
+    @pytest.mark.parametrize("bare", ["Saga", "part"])
+    def test_a_title_without_the_stored_volume_is_linked_to_the_only_one(self, db, part, bare):
+        """A pin."""
+        [book] = _seed(db, "book", part if bare == "part" else bare, authors=None)
+        _seed(db, "book", ("Emma: Part One", "Volume 2"), authors="Anil Kumar")
+        [audio] = _seed(db, "audiobook", (part, "Volume 1"))
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(book, audio)]
+
+    def test_the_series_place_of_another_volume_does_not_count(self, db):
+        """A pin: the title says which volume it is, whatever volume 2 has stored."""
+        book, _second = _seed(db, "book", "Saga: Volume 1", ("Saga: Volume 2", "Book 2 of the Saga"))
+        [audio] = _seed(db, "audiobook", ("Saga: Volume 1", "Book 1 of the Saga"))
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(book, audio)]
+
+    def test_a_full_width_colon_starts_the_volume_too(self, db):
+        _seed(db, "book", "Saga\uff1a Volume 1")
+        assert auto_link(_seed(db, "audiobook", "Saga\uff1a Volume 2")) == 0
+        assert auto_link(_seed(db, "audiobook", "Saga: Vol. 1")) == 1
+
+    def test_one_audiobook_is_still_linked_to_two_formats(self, db):
+        """A pin."""
+        [book] = _seed(db, "book", "Dune: A Novel")
+        [ebook] = _seed(db, "ebook", "Dune")
+        [audio] = _seed(db, "audiobook", "Dune")
+        assert auto_link([audio]) == 2
+        assert _linked(db) == [(book, audio), (ebook, audio)]
+
+    def test_a_shared_isbn_links_whatever_the_volume(self, db):
+        """A pin."""
+        for media_type, title in (("book", "Saga: Volume 1"), ("audiobook", "Saga: Volume 2")):
+            audio = _insert_item(db, title=title, isbn="9780441172719", media_type=media_type,
+                                 authors="A. Kumar")
+        db.commit()
+        assert auto_link([audio]) == 1
+
+    @pytest.mark.parametrize("swap", [False, True], ids=["low-high", "high-low"])
+    def test_an_old_link_stays_until_someone_removes_it(self, db, swap):
+        [book] = _seed(db, "book", "Saga: Volume 1")
+        [audio] = _seed(db, "audiobook", "Saga: Volume 2")
+        pair = (audio, book) if swap else (book, audio)
+        db.execute("INSERT INTO item_links (item_a_id, item_b_id) VALUES (?, ?)", pair)
+        db.commit()
+        auto_link([audio])
+        assert pair in _linked(db)
+        db.execute("DELETE FROM item_links WHERE ((item_a_id = ? AND item_b_id = ?) "
+                   "OR (item_a_id = ? AND item_b_id = ?))", (book, audio, audio, book))
+        db.commit()
+        assert auto_link([audio]) == 0
+        assert _links(db) == []

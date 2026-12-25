@@ -18,8 +18,7 @@ from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.crypto import decrypt_value, encrypt_value, get_encryption_key
 from app.database import get_db
-from app.services import covers, romm_client, romm_records, stored_credential, url_origin
-from app.services.item_write import update_item_fields
+from app.services import cover_fill, covers, romm_client, romm_records, stored_credential, url_origin
 
 logger = logging.getLogger(__name__)
 
@@ -34,11 +33,11 @@ def clean_url(value: str | None) -> str:
         parsed = urlsplit(text)
         parsed.port  # raises on a bad port
     except ValueError:
-        raise romm_client.RomMError("RomM URL is invalid") from None
+        raise romm_client.RomMError(i18n.gettext("RomM URL is invalid")) from None
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise romm_client.RomMError("RomM URL must use http:// or https://")
+        raise romm_client.RomMError(i18n.gettext("RomM URL must use http:// or https://"))
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise romm_client.RomMError("RomM URL is invalid")
+        raise romm_client.RomMError(i18n.gettext("RomM URL is invalid"))
     return text
 
 
@@ -125,11 +124,11 @@ def save_platform_selection(rows: list[dict[str, Any]]) -> None:
     seen: set[str] = set()
     for row in rows:
         if not isinstance(row, dict):
-            raise romm_client.RomMError("Invalid RomM platform selection")
+            raise romm_client.RomMError(i18n.gettext("Invalid RomM platform selection"))
         platform_id = str(row.get("id") or "").strip()
         included = row.get("included")
         if not platform_id or platform_id in seen or not isinstance(included, bool):
-            raise romm_client.RomMError("Invalid RomM platform selection")
+            raise romm_client.RomMError(i18n.gettext("Invalid RomM platform selection"))
         seen.add(platform_id)
         if not included:
             excluded.append(platform_id)
@@ -146,7 +145,7 @@ async def discover_platforms(
     server = sent or clean_url(config["url"])
     auth = typed or str(config["token"] or "").strip()
     if not server or not auth:
-        raise romm_client.RomMError("RomM URL and API token are required")
+        raise romm_client.RomMError(i18n.gettext("RomM URL and API token are required"))
     if not typed:
         if not stored_credential.may_use_stored(sent, config["url"]):
             raise romm_client.RomMError(i18n.gettext(
@@ -188,9 +187,8 @@ async def _ingest_cover(
     item_id: int,
     cover_url: str | None,
 ) -> bool:
-    with get_db() as db:
-        row = db.execute("SELECT cover_path FROM items_live WHERE id = ?", (item_id,)).fetchone()
-    if row is None or row["cover_path"]:
+    seen = cover_fill.read(item_id)
+    if seen is None or seen["cover_path"]:
         return False
     target = _cover_target(server, cover_url)
     if not target:
@@ -201,12 +199,8 @@ async def _ingest_cover(
         return False
     if response.status_code != 200 or len(response.content) > covers.MAX_COVER_SIZE:
         return False
-    path = covers.save_uploaded_cover(item_id, response.content)
-    if not path:
-        return False
-    with get_db() as db:
-        update_item_fields(db, item_id, {"cover_path": path})
-    return True
+    return cover_fill.attach(seen, response.content, same=("media_type",), touch=True,
+                             min_size=covers.MIN_COVER_SIZE) is not None
 
 
 async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
@@ -214,7 +208,7 @@ async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
     server = clean_url(config["url"])
     token = str(config["token"] or "").strip()
     if not server or not token:
-        raise romm_client.RomMError("RomM URL and API token are required")
+        raise romm_client.RomMError(i18n.gettext("RomM URL and API token are required"))
 
     stats = {"created": 0, "updated": 0, "skipped": 0, "in_trash": 0, "errors": 0}
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -231,7 +225,7 @@ async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
                     client, server, token, platform
                 ):
                     current += 1
-                    title = str(candidate.get("title") or "RomM game")
+                    title = str(candidate.get("title") or i18n.gettext("RomM game"))
                     try:
                         with get_db() as db:
                             result = romm_records.persist_candidate(db, candidate)

@@ -19,7 +19,7 @@ from app.auth import require_server_admin
 from app.config import MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.i18n import N_, gettext
-from app.services import setup_guide
+from app.services import setup_guide, update_check
 
 router = APIRouter(dependencies=[Depends(require_server_admin())])
 
@@ -165,6 +165,8 @@ async def guide(
         preview = _preview_rows(setup_guide.recommend(own, want, detail), rows)
         context["preview_rows"] = preview
         context["change_count"] = sum(r["on"] != r["enabled"] for r in preview)
+        with get_db() as db:
+            context["updates_on"] = update_check.is_on(db)
         context["optional_keys"] = _unsaved_keys(own, {r["key"] for r in preview if r["on"]})
     return request.app.state.templates.TemplateResponse(request, "setup_guide.html", context)
 
@@ -174,10 +176,16 @@ async def save_guide(
     shown: list[str] = Form([]),
     on: list[str] = Form([]),
     own: list[str] = Form([]),
+    updates: str = Form(""),
+    updates_was: str = Form(""),
 ):
     """Save the preview's boxes. `shown` names every row the page had and `on`
     the ticked ones, so a page left open across an upgrade cannot turn off a
-    feature it never showed. Every box clear is a valid choice."""
+    feature it never showed. Every box clear is a valid choice.
+
+    `updates_was` is the update check as the page drew it. Only a box that
+    differs from it is saved, so an old page cannot undo another admin's change.
+    """
     shown_keys, on_keys = set(shown), set(on)
     if not shown_keys or not shown_keys <= features.FEATURES.keys() or not on_keys <= shown_keys:
         raise HTTPException(status_code=400)
@@ -185,6 +193,9 @@ async def save_guide(
         for key in features.FEATURES:
             if key in shown_keys:
                 features.set_feature_enabled(db, key, key in on_keys)
+        updates_on = updates == "1"
+        if updates_was in ("0", "1") and updates_on != (updates_was == "1"):
+            update_check.set_enabled(db, updates_on)
     query = urlencode([("own", media_type) for media_type in setup_guide.clean_own(own)])
     return RedirectResponse(url="/settings/guide/done" + (f"?{query}" if query else ""), status_code=303)
 

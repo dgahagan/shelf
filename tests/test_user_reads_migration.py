@@ -124,6 +124,8 @@ _DESIGNED_COLUMNS = [
     ("created_at", "TEXT", 1, "datetime('now')", 0),
     ("hardcover_read_id", "INTEGER", 0, None, 0),
     ("abs_finish_id", "TEXT", 0, None, 0),
+    ("session_key", "TEXT", 0, None, 0),
+    ("shared", "INTEGER", 1, "0", 0),
 ]
 _DESIGNED_FKS = sorted([
     ("items", "item_id", "id", "CASCADE"),
@@ -135,6 +137,7 @@ _DESIGNED_INDEXES = {
     "idx_user_reads_open": (1, "c", 1, ("user_id", "item_id")),
     "idx_user_reads_hardcover": (1, "c", 1, ("user_id", "hardcover_read_id")),
     "idx_user_reads_abs_finish": (1, "c", 1, ("user_id", "abs_finish_id")),
+    "idx_user_reads_session": (1, "c", 1, ("user_id", "session_key")),
 }
 
 
@@ -196,12 +199,12 @@ def test_the_bootstrap_copy_matches_the_numbered_entries():
     copy = database.MIGRATION_TABLES
     table = re.search(rf"CREATE TABLE IF NOT EXISTS {_TABLE} \(.*?\n\);", copy, re.S)
     assert table
-    # Entries 125 and 130 add the two provider ids, which the copy carries as
-    # its last columns.
+    # Entries 125, 130, 142 and 143 add columns, which the copy carries last.
     assert _ddl(table.group(0)) == _ddl(entries[115]).replace(
         "created_at TEXT NOT NULL DEFAULT (datetime('now')) )",
         "created_at TEXT NOT NULL DEFAULT (datetime('now')), "
-        "hardcover_read_id INTEGER, abs_finish_id TEXT )",
+        "hardcover_read_id INTEGER, abs_finish_id TEXT, "
+        "session_key TEXT, shared INTEGER NOT NULL DEFAULT 0 )",
     )
     for version, name in (
         (116, "idx_user_reads_user_item"),
@@ -209,6 +212,7 @@ def test_the_bootstrap_copy_matches_the_numbered_entries():
         (118, "idx_user_reads_open"),
         (126, "idx_user_reads_hardcover"),
         (131, "idx_user_reads_abs_finish"),
+        (144, "idx_user_reads_session"),
     ):
         index = re.search(rf"CREATE (?:UNIQUE )?INDEX IF NOT EXISTS {name} [^;]*;", copy)
         assert index, name
@@ -423,6 +427,8 @@ def test_an_upgrade_gains_both_and_keeps_existing_reads(tmp_path):
         after = dict(conn.execute("SELECT * FROM user_reads").fetchone())
         assert after.pop("hardcover_read_id") is None
         assert after.pop("abs_finish_id") is None
+        assert after.pop("session_key") is None
+        assert after.pop("shared") == 0
         assert after == before
     finally:
         conn.close()
@@ -521,6 +527,8 @@ def test_an_upgrade_from_129_gains_both_and_keeps_existing_reads(tmp_path, monke
         assert "WHERE abs_finish_id IS NOT NULL" in (_idx_sql(conn, _ABS_INDEX) or "")
         after = dict(conn.execute("SELECT * FROM user_reads").fetchone())
         assert after.pop("abs_finish_id") is None
+        assert after.pop("session_key") is None
+        assert after.pop("shared") == 0
         assert after == before
     finally:
         conn.close()
@@ -561,5 +569,116 @@ def test_the_abs_index_is_unique_per_reader_and_ignores_nulls(tmp_path, monkeypa
         add(u1, "p1:2000")  # a later finish on the same progress row
         for _ in range(3):
             add(u1, None)  # any number of NULLs
+    finally:
+        conn.close()
+
+
+# -- Migrations 142-144: the session key and the shared mark ------------------
+
+_SESSION_INDEX = "idx_user_reads_session"
+
+
+def _bootstrap_sql_before_142():
+    """`bootstrap_sql_before(141)`, with the three additions also stripped by
+    name, for the reason in `_bootstrap_sql_before_130` (G109)."""
+    sql = bootstrap_sql_before(141)
+    sql = re.sub(r",\n\s*session_key TEXT(?=[,\n])", "", sql)
+    sql = re.sub(r",\n\s*shared INTEGER NOT NULL DEFAULT 0(?=[,\n])", "", sql)
+    sql = re.sub(rf"CREATE UNIQUE INDEX IF NOT EXISTS {_SESSION_INDEX} [^\n]*\n", "", sql)
+    # The comment above the CREATE names the columns, so test the statements.
+    assert not re.search(r"\n\s*(?:session_key|shared)\s", sql)
+    assert _SESSION_INDEX not in sql
+    return sql
+
+
+def _legacy_141(tmp_path, monkeypatch):
+    """A database as a version 141 install left it. The runtime bootstrap is
+    held at the same text, so only the numbered entries can add anything (G98)."""
+    sql = _bootstrap_sql_before_142()
+    conn = _legacy_124(tmp_path, up_to=141, bootstrap=sql)
+    _patch_bootstrap(monkeypatch, sql)
+    return conn
+
+
+def test_entries_142_to_144_are_pinned_by_text():
+    got = [e for e in MIGRATIONS if 142 <= e[0] <= 144]
+    assert got == [
+        (142, "Add session key to reads",
+         "ALTER TABLE user_reads ADD COLUMN session_key TEXT"),
+        (143, "Add shared mark to reads",
+         "ALTER TABLE user_reads ADD COLUMN shared INTEGER NOT NULL DEFAULT 0"),
+        (144, "Allow one read per user and session key",
+         "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_session "
+         "ON user_reads(user_id, session_key) WHERE session_key IS NOT NULL"),
+    ]
+
+
+def test_bootstrap_sql_before_drops_the_session_columns_and_index():
+    at_141, at_142, at_143 = (bootstrap_sql_before(v) for v in (141, 142, 143))
+    assert at_141 == _bootstrap_sql_before_142()
+    assert "    session_key TEXT" in at_142
+    assert "    shared INTEGER" not in at_142
+    assert "    shared INTEGER" in at_143
+    assert _SESSION_INDEX not in at_143
+    assert _SESSION_INDEX in bootstrap_sql_before(144)
+
+
+def test_an_upgrade_from_141_reads_every_existing_read_as_not_shared(
+        tmp_path, db, monkeypatch):
+    conn = _legacy_141(tmp_path, monkeypatch)
+    try:
+        assert "abs_finish_id" in _cols(conn)
+        assert not {"session_key", "shared"} & _cols(conn)
+        assert _idx_sql(conn, _SESSION_INDEX) is None
+        uid, iid = _seed_reader(conn)
+        conn.executemany(
+            "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, "
+            "outcome, created_at, hardcover_read_id, abs_finish_id) "
+            "VALUES (?, ?, ?, ?, ?, '2024-03-04 05:06:07', ?, ?)",
+            [
+                (uid, iid, "2024-01-02", "2024-02-03", "finished", 55, "p1:1"),
+                (uid, iid, "2024-02-04", None, "dnf", None, None),
+                (uid, iid, "2024-03-04", None, None, None, None),
+            ],
+        )
+        conn.commit()
+        rows = "SELECT * FROM user_reads ORDER BY id"
+        before = [dict(r) for r in conn.execute(rows)]
+        assert len(before) == 3
+
+        _run_migrations(conn)
+
+        after = [dict(r) for r in conn.execute(rows)]
+        assert after == [{**r, "session_key": None, "shared": 0} for r in before]
+        assert _columns(conn, _TABLE) == _DESIGNED_COLUMNS == _columns(db, _TABLE)
+        assert _indexes(conn) == _indexes(db)
+        assert {142, 143, 144} <= _versions(conn)
+    finally:
+        conn.close()
+
+
+def test_the_session_index_is_unique_per_user_and_ignores_nulls(tmp_path, monkeypatch):
+    conn = _legacy_141(tmp_path, monkeypatch)
+    try:
+        u1, i1 = _seed_reader(conn, "one")
+        u2, i2 = _seed_reader(conn, "two")
+        conn.commit()
+        _run_migrations(conn)
+
+        def add(uid, iid, key):
+            conn.execute(
+                "INSERT INTO user_reads (user_id, item_id, outcome, session_key) "
+                "VALUES (?, ?, 'finished', ?)",
+                (uid, iid, key),
+            )
+
+        add(u1, i1, "k1")
+        for item in (i1, i2):  # one read per submission, whatever the item
+            with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+                add(u1, item, "k1")
+        add(u2, i1, "k1")  # everyone in one submission shares its key
+        add(u1, i1, "k2")  # a second submission for the same book
+        for _ in range(3):
+            add(u1, i1, None)  # any number of NULLs
     finally:
         conn.close()

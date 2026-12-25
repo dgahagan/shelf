@@ -32,6 +32,9 @@ function fillSessionId() {
 // request repeating the triple while one is pending repeats its key, so the
 // server answers a double-send from the first one's record. An answered
 // request clears it; a failed one keeps it, so the retry is the same request.
+// A typed scan is the exception: scan-queue.js holds its key with the scan, so
+// two quick scans of one barcode have two keys and Send again repeats its own.
+// It enters the map only when it fails, so that a rescan shares the key.
 // crypto.getRandomValues, because randomUUID is absent on plain http.
 var pendingKeys = {};
 function newFillKey() {
@@ -45,8 +48,9 @@ function newFillKey() {
     }
     return out;
 }
+function fillTriple(path, code, shelf) { return path + '|' + code + '|' + shelf; }
 function fillKeyFor(path, code, shelf) {
-    var triple = path + '|' + code + '|' + shelf;
+    var triple = fillTriple(path, code, shelf);
     if (!pendingKeys[triple]) pendingKeys[triple] = newFillKey();
     return pendingKeys[triple];
 }
@@ -156,7 +160,6 @@ function shelfFillPage() {
         lastScanTime: 0,
 
         init() {
-            var self = this;
             // A location page's Shelf Fill link seeds the shelf on the root.
             // It wins over the stored one and is stored like a pick. Absent
             // or empty is fine (G91).
@@ -227,12 +230,21 @@ function shelfFillPage() {
             }
             var form = document.getElementById('shelf-fill-form');
             if (form) {
-                form.addEventListener('htmx:beforeRequest', function (e) {
-                    if (!self.location) {
+                // scan-queue.js asks before it takes a scan. Read the values it
+                // will send, not component state, so the two cannot disagree (G2).
+                form.addEventListener('shelf:scan-submit', function (e) {
+                    if (!e.detail.values.location_id) {
                         e.preventDefault();
                         showToast(t('Choose a shelf location first'), 'error');
-                        return false;
                     }
+                });
+                // The scan's request key, chosen when it is made: a lost scan's
+                // key if this is a rescan of it, or else a new one.
+                form.addEventListener('shelf:scan-queued', function (e) {
+                    if (!fillSessionId()) return;
+                    var values = e.detail.values;
+                    var triple = fillTriple(shelfUrl('/api/shelf-fill/scan'), values.isbn, values.location_id);
+                    e.detail.headers['X-Shelf-Fill-Key'] = pendingKeys[triple] || newFillKey();
                 });
             }
         },
@@ -246,11 +258,17 @@ function shelfFillPage() {
             else await this.startCamera();
         },
 
+        // After a wait: is this still the page's camera, and still open?
+        ownsCamera(scanner) {
+            return this.scanner === scanner && this.cameraActive;
+        },
+
         async startCamera() {
             if (!this.location) {
                 showToast(t('Choose a shelf location first'), 'error');
                 return;
             }
+            var scanner = this.scanner;
             try {
                 this.cameraActive = true;
                 this.scanPaused = false;
@@ -261,33 +279,50 @@ function shelfFillPage() {
                     html5Config: {fps: 10, qrbox: {width: 280, height: 100}, aspectRatio: 1.5},
                     onDecode: (decodedText) => this.onScan(decodedText)
                 });
-                this.isZxingFallback = this.scanner.engine === 'zxing';
+                // Read back, because Alpine hands out a proxy that never equals the
+                // object it wraps.
+                scanner = this.scanner;
+                this.isZxingFallback = scanner.engine === 'zxing';
                 await this.$nextTick();
-                await this.scanner.start();
+                if (!this.ownsCamera(scanner)) return;
+                await scanner.start();
             } catch (err) {
-                this.scanner = false;
-                this.cameraActive = false;
-                showToast(t('Camera access failed. Check browser permissions and HTTPS.'), 'error');
+                this.cameraFailed(scanner);
             }
         },
 
+        // The camera did not open, or did not open again after a scan.
+        cameraFailed(scanner) {
+            if (!this.ownsCamera(scanner)) return;
+            this.scanner = false;
+            this.cameraActive = false;
+            this.scanPaused = false;
+            showToast(t('Camera access failed. Check browser permissions and HTTPS.'), 'error');
+        },
+
         async stopCamera() {
-            if (this.scanner) {
-                await this.scanner.stop();
-                this.scanner = false;
-            }
+            // The page's own state first, so nothing after the wait can undo a
+            // camera opened meanwhile.
+            var scanner = this.scanner;
+            this.scanner = false;
             this.cameraActive = false;
             this.scanPaused = false;
             this.scanLoading = false;
             this.scanResult = false;
+            if (scanner) await scanner.stop();
         },
 
         async resumeScanning() {
             this.scanResult = false;
             this.scanLoading = false;
             this.lastScanned = '';
-            try { if (this.scanner) await this.scanner.resume(); } catch (err) {}
-            this.scanPaused = false;
+            var scanner = this.scanner;
+            try {
+                if (scanner) await scanner.resume();
+            } catch (err) {
+                this.cameraFailed(scanner);
+            }
+            if (this.scanner === scanner) this.scanPaused = false;
         },
 
         async onScan(code) {
@@ -324,6 +359,13 @@ function shelfFillPage() {
                     headers: Object.assign({'X-CSRF-Token': window.csrfToken(), 'X-Shelf-Fill-Seq': nextFillSeq()}, scanHeaders),
                     body: formData
                 });
+                // fetch follows an expired session's 303 to the sign-in page's
+                // 200, so `redirected` is tested before `ok`.
+                if (resp.redirected || resp.status === 401) {
+                    announceSignedOut();
+                    this.scanResult = {title: t('You are signed out. Sign in and try again.'), label: t('error'), signedOut: true, code: code};
+                    return;
+                }
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
                 // Parse once. The reply's out-of-band summary is not a card:
@@ -332,8 +374,7 @@ function shelfFillPage() {
                 var tpl = document.createElement('template');
                 tpl.innerHTML = html;
                 // Checked before the list or the panel is touched: a reply with
-                // no card is not a scan result (an expired session brings back
-                // the sign-in page), so it goes to the catch below.
+                // no card is not a scan result, so it goes to the catch below.
                 var card = tpl.content.querySelector('.scan-result');
                 if (!card) throw new Error('no scan card in the reply');
                 var results = document.getElementById('shelf-fill-results');
@@ -436,7 +477,9 @@ document.addEventListener('alpine:init', function () {
             var code = params['isbn'] || params['upc'] || params['item_id'] || params['fill_entry'] || '';
             var shelf = params['location_id'] || '';
             evt.detail.headers['X-Shelf-Fill-Session'] = sessionId;
-            evt.detail.headers['X-Shelf-Fill-Key'] = fillKeyFor(path, String(code), String(shelf));
+            if (!evt.detail.headers['X-Shelf-Fill-Key']) {
+                evt.detail.headers['X-Shelf-Fill-Key'] = fillKeyFor(path, String(code), String(shelf));
+            }
             // The shared routes' replies carry the counts and panel too (codex B4).
             if (!evt.detail.headers['X-Shelf-Fill-Seq']) evt.detail.headers['X-Shelf-Fill-Seq'] = nextFillSeq();
         }
@@ -448,11 +491,21 @@ document.addEventListener('alpine:init', function () {
         var cfg = evt.detail.requestConfig || {};
         var key = (cfg.headers || {})['X-Shelf-Fill-Key'];
         var xhr = evt.detail.xhr;
-        if (!key || !xhr || xhr.status < 200 || xhr.status > 299) return;
+        if (!key || !xhr) return;
         // A card route is answered only by a card.
         var needsCard = (cfg.path || '').indexOf(shelfUrl('/api/shelf-fill/sessions/')) === -1;
-        if (needsCard && (xhr.responseText || '').indexOf('scan-result') === -1) return;
-        clearFillKey(key);
+        if (xhr.status >= 200 && xhr.status <= 299
+            && (!needsCard || (xhr.responseText || '').indexOf('scan-result') !== -1)) {
+            clearFillKey(key);
+            return;
+        }
+        // A lost typed scan's key is not in the map yet. From now on a rescan,
+        // typed or by camera, repeats it.
+        var params = cfg.parameters || {};
+        if (cfg.path === shelfUrl('/api/shelf-fill/scan')) {
+            var triple = fillTriple(cfg.path, params['isbn'] || '', params['location_id'] || '');
+            if (!pendingKeys[triple]) pendingKeys[triple] = key;
+        }
     });
 
     document.addEventListener('htmx:oobBeforeSwap', function (evt) {

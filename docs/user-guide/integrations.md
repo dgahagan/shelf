@@ -28,8 +28,9 @@ Hardcover, the **Discover** tab (recommendations), and the **release radar**
 each reader:
 
 - **The metadata token**, on the Hardcover card in Settings → Integrations
-  (server admin). It serves book lookups, series checks, synopses, Discover
-  and the release radar, for every library.
+  (server admin). It serves book lookups, series checks, the
+  [lookup of missing series](series.md#books-you-added-before-connecting-hardcover),
+  synopses, Discover and the release radar, for every library.
 - **Your own token**, on your
   [Account page](users-and-roles.md#the-account-page) → **Hardcover**. Your
   reading-status sync, **Push to Hardcover**, **Import library** and
@@ -66,7 +67,9 @@ finish date, the push also puts that date, and your start date, onto the
 matching read on Hardcover: the read Shelf already linked, or else
 Hardcover's latest read for the book, or else a new one. Only a full-day
 date is sent; a month- or year-precise date that came from Hardcover is not
-sent back. **Export to Hardcover** sends status and rating for every book,
+sent back. No finish date is sent for a
+[book read together](items.md#reading-status-vs-hardcover) either, only its
+status and rating. **Export to Hardcover** sends status and rating for every book,
 but no finish dates: up to two more requests per finished book would run a
 large library past Hardcover's daily limit.
 
@@ -85,7 +88,8 @@ that, and it counts in that month or year in Stats. See
 
 **Not synced:** a deleted book or read, on either side; your
 [journal](journal.md); a read you add, edit or delete in a book's history
-(the next push sends only the book's current finish date); changes made with
+(the next push sends only the book's current finish date); a finish recorded
+with **Record a finish**, at the time you record it; changes made with
 Browse's bulk edit; and finish dates on **Export to Hardcover**.
 
 The metadata token also acts as **one** person's own account: the lowest-id
@@ -115,6 +119,53 @@ and fails its check digit is dropped rather than stored, with a line in the
 server log naming it. The item is still added; it just arrives without an
 ISBN, and you can type the right one into **Edit**.
 
+If you chose no edition of a book on Hardcover, **Import library** takes the
+first edition with an ISBN-13. If there is none, it takes the first one with a
+valid ISBN-10 and stores the ISBN-13 for it. An ISBN-10 that fails its check
+digit is passed over there, without a line in the log.
+
+**Import library** looks for each book among your items by its Hardcover link,
+then by ISBN, in any form it was stored in, then by title and the first author's
+surname. The title is read
+without a leading *The*, *A* or *An* and without its subtitle, and accents in it
+do not matter: *Les Misérables* matches *Les Miserables*. If several of your
+items fit, the one with exactly the same title comes first, then one with the
+same accents. A title with no letter or digit, such as *???*, is never matched
+by title, and neither is a book with no author.
+
+If items with one title have authors with the same surname, the first name
+decides: a *Dune* by B. Martin goes to that item and not to the one by A. Martin.
+An initial fits a full name, so *A. Martin* and *Andrew Martin* are the same
+author. If no first name fits, only an item that is not linked to Hardcover is
+matched. A linked one belongs to the other author, and the book is added as a new
+item. An item that is not linked comes before one that is.
+
+Numbers after the title keep the volumes of a series apart, whether they are in
+the title or in the item's subtitle field: *Saga: Volume 2* never matches *Saga:
+Volume 1*, and *Saga: Vol. 1* does. A title that goes on with a volume number in
+digits or roman numerals does not match the title alone either, so *Saga: Volume
+2* is added beside *Saga*. Another number that only one of the two has, such as
+a year or an edition (*Dune: 50th Anniversary Edition*), does not stop a match
+with *Dune*, unless your items show that the title has several volumes or the
+item is linked to Hardcover already. When the titles have the same number and the
+subtitle fields name two volumes, the books stay apart: *Saga: Part 1* with
+*Volume 1* is not the one with *Volume 2*.
+
+A number written as a word counts too when it stands beside a word such as
+*Volume*, *Book* or *Part*, up to twelve: *Book One* and *Book Two* stay apart,
+and *Book One* matches *Book 1*. This works in English, German, French, Italian,
+Dutch, Polish and Russian, and for 第一巻, 上 and 下 in Japanese and Chinese. If
+only one of the two titles has a number and it is such a word, the match is kept
+as for a year: *The Eye of the World: Book One of The Wheel of Time* still
+matches *The Eye of the World*.
+
+An import before this rule may have put two volumes into one item. The next
+**Import library** that brings both adds the missing one as an item of its own,
+or the one after it does, so import again if a volume is still missing. The new
+item gets that volume's reads from Hardcover. If several people in the library
+use Hardcover, each of them runs the import for their own reads. The old item
+keeps everything it was given, so check its details, rating and reading dates.
+
 ## Audiobookshelf
 
 [audiobookshelf.org](https://www.audiobookshelf.org) — self-hosted
@@ -139,7 +190,11 @@ from ABS can be cleaned up from the same card.
 the saved address. Leave the token field blank while the Audiobookshelf URL
 stays the same. To test or save a different URL, enter the token too, or tick
 **Remove saved token** and save the URL without one. Otherwise Shelf contacts
-nothing and saves nothing. A token that comes only from the `ABS_TOKEN`
+nothing and saves nothing. When Shelf refuses to save the card, the message is
+directly above **Save**, and the card keeps what you typed, the token included.
+Correct it and press **Save** again. After a save, **Sync Now** follows the
+new state even if Settings did not load again: it is on when there is an address
+and a token, and off when either is missing. A token that comes only from the `ABS_TOKEN`
 environment variable does not block saving a new URL, and Shelf sends that
 token to the new URL at the next sync. While the `ABS_URL` environment variable
 is set, saving the card with that address and a blank token field keeps the URL
@@ -190,12 +245,30 @@ using the Audiobookshelf URL above it. Leave it blank and the links behave
 exactly as before.
 
 **Repeat syncs are cheap and safe to run.** An item whose metadata has not
-changed since the last sync is left alone — not rewritten, and its cover is
-not downloaded again — and the summary on the card counts it under
-**Unchanged**, beside Added, Updated and Skipped. An audiobook or eBook whose
-ISBN you had already catalogued by hand in the same format is adopted and
-linked rather than added a second time; a duplicate of the same ISBN inside
-ABS is skipped with a reason.
+changed since the last sync is left alone, and the summary on the card counts
+it under **Unchanged**, beside Added, Updated and Skipped. An audiobook or
+eBook whose ISBN you had already catalogued by hand in the same format is
+adopted and linked rather than added a second time, also when your item holds
+the ISBN-10 or an ISBN with hyphens; a duplicate of the same
+ISBN inside ABS is skipped with a reason. So is an item that changed format in
+ABS, from audiobook to eBook for example, when another item already has its
+ISBN or its barcode in the new format.
+
+**A sync keeps the details ABS does not have.** A value ABS sends always wins:
+correct a title or a narrator in ABS and the next sync brings it to Shelf, over
+whatever Shelf had. A field ABS leaves empty is left as it is in Shelf, so a
+description, publisher, year or ISBN you typed yourself stays. It also means
+that clearing a field in ABS does not clear it in Shelf; clear it in both.
+
+**Shelf keeps only the year of a publication date.** When ABS sends a full date,
+such as `2016-12-13`, Shelf stores 2016. Text with no year Shelf can read, such
+as `c. 2023`, counts as an empty field: the year in Shelf stays, and a new item
+gets none.
+
+**A sync downloads a cover only for an item that has none.** A cover you chose
+is never replaced, and a cover you change in ABS does not arrive on its own. To
+take the one from ABS, open the item in Shelf, press **Find cover** and then
+**Remove cover**, and sync.
 
 **If an Audiobookshelf library cannot be read, the others still sync.** The
 server log names the library that failed and gives the reason (**Logs**, in the
@@ -216,10 +289,10 @@ Browse. The ASIN is never stored as an ISBN — an ASIN isn't one, and storing
 it there broke the edit form and the duplicate checks — so an ABS item that
 has only an ASIN syncs **without** an ISBN. A row that got an ASIN in its
 ISBN field from an earlier sync is cleared on the next sync and counted
-under **Updated**. An ASIN that is not ten letters or digits is left out,
-and an item whose ISBN in ABS fails its check digit is left without it; each
-gets a line in the server log naming the item. An ASIN you set yourself, or
-one an Audible import stamped, stays when ABS sends none.
+under **Updated**. An ASIN that is not ten letters or digits, or an ISBN that
+fails its check digit, counts as no value, and gets a line in the server log
+naming the item. One that is blank counts as missing and gets no line. An ASIN you set yourself, or one an Audible import stamped,
+stays when ABS sends none.
 
 **Series are stored as a name and a position.** ABS reports an item's series
 as one string, "Discworld #3", and several series comma-joined. The sync keeps

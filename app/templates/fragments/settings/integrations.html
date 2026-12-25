@@ -18,7 +18,7 @@
     {% if user.is_server_admin %}
     <!-- Audiobookshelf Sync -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6"
-         x-data="absSync"
+         x-data="absSync" @shelf-abs-saved.window="stored($event.detail)"
          data-abs-url="{{ settings.get('abs_url', '') }}"
          data-abs-url-present="{{ '1' if abs_url_present else '' }}"
          data-abs-saved="{{ '1' if secrets_present['abs_token'] else '' }}">
@@ -30,7 +30,7 @@
 
         <!-- Help Modal -->
         <div x-show="showAbsHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showAbsHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Connecting to Audiobookshelf') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Open your Audiobookshelf instance in a browser') }}</li>
@@ -46,13 +46,16 @@
             </div>
         </div>
 
-        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4">
+        {# Sent as the vision card below is: a refusal swaps only the message above
+           Save and leaves every edit. `novalidate` lets the server judge the
+           addresses: the browser would stop a bad one without Shelf's words (G270). #}
+        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4" data-keep-edits novalidate
+              hx-post="{{ base_path }}/api/settings" hx-target="#abs-message" hx-swap="innerHTML" hx-sync="this:replace">
             <div>
                 <label for="abs_url" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Audiobookshelf URL') }}</label>
-                {% if request.query_params.get('abs_url_error') == 'token_needed' %}
-                <p class="mb-1.5 text-xs text-shelf-error" data-testid="abs-url-error">
-                    {{ _('Changing the address needs the token again. Enter it, or tick "Remove saved token". Nothing was saved.') }}
-                </p>
+                {% set abs_refusal = request.query_params.get('abs_url_error') %}
+                {% if abs_refusal in ('token_needed', 'invalid') %}
+                <div data-form-message>{% include "fragments/settings/abs_refusal.html" %}</div>
                 {% endif %}
                 <input type="url" id="abs_url" name="abs_url" x-model="absUrl" value="{{ settings.get('abs_url', '') }}" placeholder="http://localhost:13378"
                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -62,9 +65,8 @@
             <div>
                 <label for="abs_public_url" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Browser URL') }} <span class="text-shelf-muted font-normal">{{ _('(optional)') }}</span></label>
                 {% if request.query_params.get('abs_public_url_error') == 'invalid' %}
-                <p class="mb-1.5 text-xs text-shelf-error" data-testid="abs-public-url-error">
-                    {{ _('Browser URL must be a valid http:// or https:// URL.') }}
-                </p>
+                {% set abs_refusal = 'public_invalid' %}
+                <div data-form-message>{% include "fragments/settings/abs_refusal.html" %}</div>
                 {% endif %}
                 <input type="url" id="abs_public_url" name="abs_public_url" value="{{ settings.get('abs_public_url', '') }}" placeholder="https://audiobooks.example.com"
                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -74,10 +76,10 @@
             </div>
             <div>
                 <label for="abs_token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('API Token') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="abs_token" name="abs_token" x-model="absToken" autocomplete="new-password"
                            placeholder="{% if secrets_saved['abs_token'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Bearer token from ABS settings') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testAbs"
                             :disabled="absTesting || !absTestReady"
@@ -106,7 +108,8 @@
                 <input type="checkbox" name="clear_abs_token" class="rounded-sm border-shelf-border"> {{ _('Remove saved token') }}
             </label>
             {% endif %}
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <div id="abs-message" data-form-message class="empty:hidden"></div>
+            <button type="submit" id="abs-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>
         </form>
@@ -167,14 +170,14 @@
                     <template x-for="entry in syncLog" :key="entry.i">
                         <div class="flex gap-2">
                             <span :class="entry.s === 'added' ? 'text-shelf-success' : entry.s === 'updated' ? 'text-shelf-accent2' : 'text-shelf-muted'"
-                                  x-text="entry.s" class="w-14 shrink-0"></span>
-                            <span class="truncate text-shelf-text" x-text="entry.t"></span>
+                                  x-text="entry.w" class="min-w-20 max-w-32 shrink-0 break-words"></span>
+                            <span class="min-w-0 break-words text-shelf-text" x-text="entry.t"></span>
                         </div>
                     </template>
                 </div>
             </div>
 
-            <form action="{{ base_path }}/api/sync/audiobookshelf/schedule" method="post" class="mt-3 flex items-center gap-2">
+            <form action="{{ base_path }}/api/sync/audiobookshelf/schedule" method="post" class="mt-3 flex flex-wrap items-center gap-2">
                 <label class="text-sm text-shelf-muted">{{ _('Auto-sync:') }}</label>
                 <select name="interval" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                     <option value="off" {% if settings.get('abs_sync_interval', 'off') == 'off' %}selected{% endif %}>{{ _('Off') }}</option>
@@ -235,7 +238,10 @@
                         </div>
                         <p class="text-xs text-shelf-muted">{{ _('Saves the selection, then moves items already synced from unchecked libraries, or from a library now synced elsewhere, to Trash.') }}</p>
                         <template x-if="cleanResult && cleanResult.ok">
-                            <p class="text-xs text-shelf-success">{{ _('Moved') }} <span x-text="cleanResult.deleted"></span> {{ _('items to Trash.') }}</p>
+                            <p class="text-xs text-shelf-success">
+                                <span x-show="cleanResult.deleted === 1">{{ _('Moved 1 item to Trash.') }}</span>
+                                <span x-show="cleanResult.deleted !== 1">{{ _('Moved') }} <span x-text="cleanResult.deleted"></span> {{ _('items to Trash.') }}</span>
+                            </p>
                         </template>
                     </div>
                 </template>
@@ -258,7 +264,7 @@
 
         {% if user.is_server_admin %}
         <div x-show="showHcHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showHcHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Connecting to Hardcover') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Create a free account at') }} <span class="text-shelf-accent2">{{ _('hardcover.app') }}</span></li>
@@ -279,10 +285,10 @@
             <div>
                 <label for="hardcover_token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Metadata token') }}</label>
                 <p class="text-xs text-shelf-muted mb-2">{{ _("Serves book lookups, series, synopses, Discover and the release radar. Reading-status sync, push, import and export use each reader's own token, saved on their Account page.") }}</p>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="hardcover_token" name="hardcover_token" x-model="hcToken" autocomplete="new-password"
                            placeholder="{% if secrets_saved['hardcover_token'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Your Hardcover API token') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testHc"
                             :disabled="hcTesting || (!hcToken && !hcSaved)"
@@ -326,7 +332,7 @@
         <div class="border-t border-shelf-border pt-4 mt-4">
             <h3 class="text-sm font-semibold mb-2">{{ _('Reading Status Sync') }}</h3>
             <p class="text-xs text-shelf-muted mb-3">{{ _('Pull reading status changes from Hardcover automatically. Status changes made in Shelf are pushed to Hardcover instantly.') }}</p>
-            <form action="{{ base_path }}/api/hardcover/schedule" method="post" class="flex items-center gap-2">
+            <form action="{{ base_path }}/api/hardcover/schedule" method="post" class="flex flex-wrap items-center gap-2">
                 <label class="text-sm text-shelf-muted">{{ _('Auto-sync:') }}</label>
                 <select name="interval" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                     <option value="off" {% if settings.get('hc_sync_interval', 'off') == 'off' %}selected{% endif %}>{{ _('Off') }}</option>
@@ -362,7 +368,7 @@
         {% if user.is_server_admin %}
         <!-- Help Modal -->
         <div x-show="showHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Getting an ISBNdb API Key') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('isbndb.com') }}</span> {{ _('and create an account') }}</li>
@@ -382,11 +388,11 @@
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4">
             <div>
                 <label for="isbndb_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('ISBNdb API Key') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="isbndb_api_key" name="isbndb_api_key"
                            x-model="apiKey" autocomplete="new-password"
                            placeholder="{% if secrets_saved['isbndb_api_key'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Your ISBNdb API key') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testKey"
                             :disabled="testing || (!apiKey && !apiKeySaved)"
@@ -473,7 +479,7 @@
                     <template x-for="entry in valLog" :key="entry.i">
                         <div class="flex gap-2">
                             <span :class="entry.p ? 'text-shelf-success' : 'text-shelf-muted'"
-                                  x-text="entry.s" class="w-24 shrink-0 text-right"></span>
+                                  x-text="entry.w" class="w-24 shrink-0 text-right"></span>
                             <span class="truncate text-shelf-text" x-text="entry.t"></span>
                         </div>
                     </template>
@@ -500,14 +506,14 @@
 
         <!-- Help Modal -->
         <div x-show="showGoogleBooksHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showGoogleBooksHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Getting a Google Books API key') }}</h3>
                 <p class="text-sm text-shelf-muted mb-3">{{ _('The key comes from Google Cloud, not from a Google Books account.') }}</p>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Open the') }} <span class="text-shelf-accent2">{{ _('Google Cloud console') }}</span> {{ _('and select a project, or create one — a personal project is fine and the Books API needs no billing') }}</li>
                     <li>{{ _('Enable the') }} <span class="text-shelf-text">{{ _('Books API') }}</span> {{ _('for that project') }}</li>
-                    <li>{{ _('Go to') }} <span class="text-shelf-text">APIs &amp; Services &rarr; Credentials &rarr; Create credentials &rarr; API key</span> {{ _('and copy the key') }}</li>
-                    <li>{{ _('Recommended:') }} <span class="text-shelf-text">Edit API key &rarr; API restrictions &rarr; Restrict key &rarr; Books API</span>{{ _(', so a leaked key can do nothing else') }}</li>
+                    <li>{{ _('Go to') }} <span class="text-shelf-text">APIs &amp; Services &rarr; Credentials &rarr; Create credentials &rarr; API key</span> {{ _('and copy the key') }}</li>{# i18n: ok — the names in Google's own menu #}
+                    <li>{{ _('Recommended:') }} <span class="text-shelf-text">Edit API key &rarr; API restrictions &rarr; Restrict key &rarr; Books API</span>{{ _(', so a leaked key can do nothing else') }}</li>{# i18n: ok — the names in Google's own menu #}
                     <li>{{ _('Paste it below and press') }} <span class="text-shelf-text">{{ _('Test Key') }}</span> {{ _('before saving') }}</li>
                 </ol>
                 <div class="mt-4 p-3 bg-shelf-bg rounded-lg text-xs text-shelf-muted">
@@ -526,11 +532,11 @@
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
             <div>
                 <label for="google_books_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('API Key') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="google_books_api_key" name="google_books_api_key"
                            x-model="googleBooksKey" autocomplete="new-password"
                            placeholder="{% if secrets_saved['google_books_api_key'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Optional Google Books API key') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testGoogleBooks"
                             :disabled="googleBooksTesting || (!googleBooksKey && !googleBooksSaved)"
@@ -579,7 +585,7 @@
 
         <!-- Help Modal -->
         <div x-show="showTmdbHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showTmdbHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Getting a TMDb credential') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('themoviedb.org') }}</span> {{ _('and create a free account') }}</li>
@@ -599,10 +605,10 @@
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
             <div>
                 <label for="tmdb_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('TMDb credential (API Key or Read Access Token)') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="tmdb_api_key" name="tmdb_api_key" x-model="tmdbKey" autocomplete="new-password"
                            placeholder="{% if secrets_saved['tmdb_api_key'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Your TMDb API key or read access token') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testTmdb"
                             :disabled="tmdbTesting || (!tmdbKey && !tmdbSaved)"
@@ -643,13 +649,19 @@
         <h2 class="text-lg font-semibold mb-1">{{ _('Photo Intake (Vision)') }}</h2>
         {{ feature_notes.feature_off_note('intake') }}
         <p class="text-sm text-shelf-muted mb-4">{{ _('Bulk-add books by photographing a shelf, a stack, or covers face-up &mdash; a vision model reads spines and recognizes covers. Use the Anthropic API (best accuracy, pay per photo), any OpenAI-compatible endpoint (OpenAI, OpenRouter, or a local server like vLLM / LM Studio), or a local Ollama model (free and private, needs a vision-capable model like gemma3).') }}</p>
-        <form action="{{ base_path }}/api/settings/vision" method="post" class="space-y-3">
-            {# Outside the provider blocks: the refused address may belong to a
-               provider that is not the selected one. #}
-            {% if request.query_params.get('openai_url_error') == 'key_needed' %}
-            <p class="mb-1.5 text-xs text-shelf-error" role="alert" data-testid="openai-url-error">
-                {{ _('Changing the OpenAI base URL needs the API key again. Enter it, or tick "Remove saved key". Nothing was saved.') }}
-            </p>
+        {# htmx swaps only the message above Save, so a refused save leaves every
+           edit on the card. A new press replaces a save still out: queued, it would
+           read the card later than the press. `action` and `method` stay for a page
+           without htmx. #}
+        <form action="{{ base_path }}/api/settings/vision" method="post" class="space-y-3" data-vision-form data-keep-edits
+              hx-post="{{ base_path }}/api/settings/vision" hx-target="#vision-message" hx-swap="innerHTML" hx-sync="this:replace">
+            {# The plain form's refusal. Outside the provider blocks: the refused
+               address may belong to a provider that is not the selected one. #}
+            {% set size_error = request.query_params.get('vision_size_error') %}
+            {% set vision_refusal = 'key_needed' if request.query_params.get('openai_url_error') == 'key_needed'
+                else size_error if size_error in ('ollama', 'openai') else '' %}
+            {% if vision_refusal %}
+            <div id="vision-plain-message" data-form-message class="empty:hidden">{% include "fragments/settings/vision_refusal.html" %}</div>
             {% endif %}
             <div>
                 <label for="vision_provider" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Provider') }}</label>
@@ -738,7 +750,8 @@
                     <p class="text-xs text-shelf-muted mt-1">{{ _('Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling.') }}</p>
                 </div>
             </div>
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <div id="vision-message" data-form-message class="empty:hidden"></div>
+            <button type="submit" id="vision-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>
         </form>
@@ -755,7 +768,7 @@
 
         <!-- Help Modal -->
         <div x-show="showIgdbHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showIgdbHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Getting IGDB Credentials') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('dev.twitch.tv/console') }}</span> {{ _('and log in with a Twitch account') }}</li>
@@ -781,10 +794,10 @@
             </div>
             <div>
                 <label for="igdb_client_secret" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Twitch Client Secret') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="igdb_client_secret" name="igdb_client_secret" x-model="igdbSecret" autocomplete="new-password"
                            placeholder="{% if secrets_saved['igdb_client_secret'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Your Twitch Client Secret') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testIgdb"
                             :disabled="igdbTesting || ((!igdbId || !igdbSecret) && !igdbSaved)"
@@ -822,21 +835,21 @@
 
 <!-- BoardGameGeek + GameUPC (Board Games) -->
 <div class="bg-shelf-card border border-shelf-border rounded-xl p-5">
-    <h2 class="text-lg font-semibold">BoardGameGeek (Board Games)</h2>
-    <p class="text-sm text-shelf-muted mt-2">Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC.</p>
-    <p class="text-xs text-shelf-muted mt-2">Register a free application at <a href="https://boardgamegeek.com/applications" target="_blank" rel="noopener noreferrer" class="text-shelf-accent">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service.</p>
+    <h2 class="text-lg font-semibold">{{ _('BoardGameGeek (Board Games)') }}</h2>
+    <p class="text-sm text-shelf-muted mt-2">{{ _('Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC.') }}</p>
+    <p class="text-xs text-shelf-muted mt-2">{{ _("Register a free application at <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-shelf-accent\">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service.", url='https://boardgamegeek.com/applications') }}</p>
     <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3">
-        <label for="bgg_api_token" class="block text-sm font-medium">BGG API token</label>
+        <label for="bgg_api_token" class="block text-sm font-medium">{{ _('BGG API token') }}</label>
         <input type="password" id="bgg_api_token" name="bgg_api_token" autocomplete="new-password"
-               placeholder="{% if secrets_saved['bgg_api_token'] %}Saved &ndash; leave blank to keep{% elif secrets_present['bgg_api_token'] %}Set by BGG_API_TOKEN{% else %}Your BGG application token{% endif %}"
+               placeholder="{% if secrets_saved['bgg_api_token'] %}{{ _('Saved – leave blank to keep') }}{% elif secrets_present['bgg_api_token'] %}{{ _('Set by BGG_API_TOKEN') }}{% else %}{{ _('Your BGG application token') }}{% endif %}"
                class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2">
-        {% if secrets_saved['bgg_api_token'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_bgg_api_token"> Remove saved token</label>{% endif %}
-        <label for="gameupc_api_key" class="block text-sm font-medium">GameUPC API key (optional)</label>
+        {% if secrets_saved['bgg_api_token'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_bgg_api_token"> {{ _('Remove saved token') }}</label>{% endif %}
+        <label for="gameupc_api_key" class="block text-sm font-medium">{{ _('GameUPC API key (optional)') }}</label>
         <input type="password" id="gameupc_api_key" name="gameupc_api_key" autocomplete="new-password"
-               placeholder="{% if secrets_saved['gameupc_api_key'] %}Saved &ndash; leave blank to keep{% elif secrets_present['gameupc_api_key'] %}Set by GAMEUPC_API_KEY{% else %}Optional GameUPC key{% endif %}"
+               placeholder="{% if secrets_saved['gameupc_api_key'] %}{{ _('Saved – leave blank to keep') }}{% elif secrets_present['gameupc_api_key'] %}{{ _('Set by GAMEUPC_API_KEY') }}{% else %}{{ _('Optional GameUPC key') }}{% endif %}"
                class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2">
-        {% if secrets_saved['gameupc_api_key'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_gameupc_api_key"> Remove saved key</label>{% endif %}
-        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">Save</button>
+        {% if secrets_saved['gameupc_api_key'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_gameupc_api_key"> {{ _('Remove saved key') }}</label>{% endif %}
+        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Save') }}</button>
     </form>
 </div>
 
@@ -847,7 +860,7 @@
     <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3">
         <label for="librarything_token" class="block text-sm font-medium">{{ _('API token') }}</label>
         <input type="password" id="librarything_token" name="librarything_token" autocomplete="new-password"
-               placeholder="{% if secrets_saved['librarything_token'] %}Saved &ndash; leave blank to keep{% else %}Optional LibraryThing token{% endif %}"
+               placeholder="{% if secrets_saved['librarything_token'] %}{{ _('Saved – leave blank to keep') }}{% else %}{{ _('Optional LibraryThing token') }}{% endif %}"
                class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2">
         {% if secrets_saved['librarything_token'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_librarything_token"> {{ _('Remove saved token') }}</label>{% endif %}
         <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Save') }}</button>

@@ -7,17 +7,27 @@ for -- one fact written down in a second place, drifting silently the moment
 someone adds a test -- so these are generated, never hand-edited, exactly like
 static/sw.js's SW_VERSION.
 
-The counts come from `pytest --co`, not from a run: collection is offline,
-takes under two seconds for both suites, and cannot pass or fail. The badge
-therefore asserts "this suite contains N tests", which is a fact about the
-tree. Whether they *pass* is what the CI badge beside them already says, and
-duplicating that here would let the two disagree.
+The counts come from `pytest --co`, not from a run: collection is offline and
+takes seconds. The badge therefore asserts "this suite contains N tests", which
+is a fact about the tree. Whether they *pass* is what the CI badge beside them
+already says, and duplicating that here would let the two disagree. A collection
+that fails is refused: pytest still prints the count of what it did collect.
 
     python scripts/stamp_test_badges.py            # rewrite README.md if stale
     python scripts/stamp_test_badges.py --check    # exit 1 if stale, write nothing
+    python scripts/stamp_test_badges.py --shrink   # accept a large fall, once
 
 `make badges` stamps it; `make check-badges` (in `make checks-fast`) verifies
 it, so a badge that lies fails the gate rather than shipping.
+
+**The badge is also the floor.** When either suite collects more than 5% fewer
+tests than its badge says, the stamp and `--check` both refuse and write
+nothing. Without that, a lost directory of tests would be restamped into a
+smaller number and nobody would see it. Every restamp moves the floor, so there
+is no second number to keep. A fall on purpose is accepted with
+`make badges SHRINK=1`; the smaller badge is then the new floor. The floor holds
+on a pull request too: an old badge is expected there, a suite that lost a
+twentieth of its tests is not.
 
 **The staleness check is advisory on a pull-request CI build, and only there.**
 It is unsatisfiable in that context, which is different from being inconvenient:
@@ -55,11 +65,14 @@ SUITES = (
     ("e2e%20tests", ["tests/e2e/", "-m", "e2e"]),
 )
 
+# The share of a suite's badge that must still be collected, in percent.
+_FLOOR_PERCENT = 95
+
 _COLLECTED_RE = re.compile(r"^(\d+) tests? collected", re.M)
 
 
 class BadgeParseError(Exception):
-    """README.md no longer matches the regexes below — the tripwire is disarmed."""
+    """A count could not be read, from README.md or from pytest."""
 
 
 def _badge_re(slug):
@@ -74,6 +87,14 @@ def collect_count(pytest_args):
          "-p", "no:cacheprovider"],
         cwd=ROOT, capture_output=True, text=True,
     )
+    if proc.returncode != 0:
+        # pytest prints "N tests collected, 1 error" for a file it cannot
+        # import, so the number alone would be believed.
+        raise BadgeParseError(
+            f"pytest --co failed for {' '.join(pytest_args)} (exit "
+            f"{proc.returncode}), so its count is not complete. Repair the "
+            f"collection first:\n{proc.stdout[-2000:]}{proc.stderr[-2000:]}"
+        )
     match = _COLLECTED_RE.search(proc.stdout)
     if not match:
         raise BadgeParseError(
@@ -84,14 +105,11 @@ def collect_count(pytest_args):
     return int(match.group(1))
 
 
-def stamp(check_only=False):
+def stamp(check_only=False, shrink=False):
     src = README_PATH.read_text()
-    updated = src
-    stale = []
-
+    badges = []
     for slug, pytest_args in SUITES:
-        pattern = _badge_re(slug)
-        match = pattern.search(updated)
+        match = _badge_re(slug).search(src)
         if not match:
             raise BadgeParseError(
                 f"Could not find a `{slug}-<n>%20passing` badge in {README_PATH} "
@@ -99,13 +117,32 @@ def stamp(check_only=False):
                 "matches the README. Update the regex or the badge (or this "
                 "tripwire is silently disarmed)."
             )
+        badges.append((slug, pytest_args, int(match.group(2))))
 
-        actual = collect_count(pytest_args)
-        current = int(match.group(2))
-        label = slug.replace("%20", " ")
+    counts = [(slug, current, collect_count(pytest_args))
+              for slug, pytest_args, current in badges]
+
+    lost = [
+        f"{slug.replace('%20', ' ')}: badge says {current}, pytest collects {actual}"
+        for slug, current, actual in counts
+        if actual * 100 < current * _FLOOR_PERCENT
+    ]
+    if lost and not shrink:
+        print(f"A suite lost more than {100 - _FLOOR_PERCENT}% of its tests:",
+              file=sys.stderr)
+        for line in lost:
+            print(f"  {line}", file=sys.stderr)
+        print("\nFind out where they went. If they were removed on purpose, run "
+              "`make badges SHRINK=1` and commit README.md.", file=sys.stderr)
+        return 1
+
+    updated = src
+    stale = []
+    for slug, current, actual in counts:
         if current != actual:
-            stale.append(f"{label}: badge says {current}, pytest collects {actual}")
-        updated = pattern.sub(rf"\g<1>{actual}\g<3>", updated, count=1)
+            stale.append(f"{slug.replace('%20', ' ')}: badge says {current}, "
+                         f"pytest collects {actual}")
+        updated = _badge_re(slug).sub(rf"\g<1>{actual}\g<3>", updated, count=1)
 
     if check_only:
         if stale:
@@ -141,9 +178,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
                         help="exit 1 if the badges are stale; write nothing")
+    parser.add_argument("--shrink", action="store_true",
+                        help="accept a fall of more than 5%% this once")
     args = parser.parse_args()
+    if args.check and args.shrink:
+        parser.error("--shrink is for a stamp; a check always holds the floor")
     try:
-        return stamp(check_only=args.check)
+        return stamp(check_only=args.check, shrink=args.shrink)
     except BadgeParseError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

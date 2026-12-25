@@ -2,7 +2,8 @@
 
 After an expired session the typed path (htmx) gets a 401 that names the sign-in
 page, and must stay where it is. The camera path (fetch) follows the redirect and
-gets the sign-in page with a 200, which must not land in the results list. An HTTP
+gets the sign-in page with a 200, which must not land in the results list. Both
+say that you are signed out. An HTTP
 error on a typed scan must say something.
 
 Toasts are recorded by a `MutationObserver` installed before the first
@@ -23,6 +24,7 @@ pytestmark = pytest.mark.e2e
 
 CODE = "9780000194022"
 LOST = "No reply from Shelf. If you made a change, reload to check whether it was saved."
+SIGNED_OUT = "You are signed out. Sign in and try again."
 
 PAGES = {
     "scan": {"path": "/scan", "api": "/api/scan", "field": "#isbn-input",
@@ -147,10 +149,11 @@ def test_a_typed_scan_with_an_expired_session(scan_at, where):
     toasts = _toasts(pg)
     assert pg.url == address
     _assert_no_sign_in_page(pg, where)
-    assert toasts == [["Scan failed", "bg-shelf-error"]]
+    assert toasts == [[SIGNED_OUT, "bg-shelf-error"]]
 
 
 def test_a_camera_scan_with_an_expired_session(scan_at, where):
+    """The overlay says so and links to sign-in; the next scan's 500 has no link."""
     pg = scan_at(where)
     panel = "(document.getElementById('shelf-fill-summary') || {}).outerHTML || ''"
     before = pg.evaluate(panel)
@@ -158,10 +161,31 @@ def test_a_camera_scan_with_an_expired_session(scan_at, where):
     _on_scan(pg, where)
     _assert_no_sign_in_page(pg, where)
     overlay = pg.locator('[x-show="scanPaused"]')
-    expect(overlay.locator("p.text-white")).to_have_text("Scan failed")
+    expect(overlay.get_by_test_id("overlay-title")).to_have_text(SIGNED_OUT)
     expect(_pill(pg)).to_be_visible()
     expect(_pill(pg)).to_have_class(re.compile(r"\bbg-shelf-error/30\b"))
     assert pg.evaluate(panel) == before
+    link = overlay.get_by_test_id("overlay-sign-in")
+    expect(link).to_be_visible()
+    expect(link).to_have_attribute("href", "/login")
+
+    pg.route("**" + where["api"], lambda route: route.fulfill(status=500, body=""))
+    overlay.get_by_role("button", name="Scan Next").click()
+    expect(overlay).to_be_hidden()
+    _on_scan(pg, where)
+    expect(overlay.get_by_test_id("overlay-title")).to_have_text("Scan failed")
+    expect(_pill(pg)).to_be_visible()
+    expect(link).to_be_hidden()
+
+
+def test_a_camera_scan_answered_by_a_plain_401(scan_at, where):
+    """A user removed during the request gets a 401, not the redirect to sign-in."""
+    pg = scan_at(where)
+    pg.route("**" + where["api"], lambda route: route.fulfill(status=401, body=""))
+    _on_scan(pg, where)
+    overlay = pg.locator('[x-show="scanPaused"]')
+    expect(overlay.get_by_test_id("overlay-title")).to_have_text(SIGNED_OUT)
+    expect(overlay.get_by_test_id("overlay-sign-in")).to_be_visible()
 
 
 def test_a_typed_scan_answered_by_a_500(scan_at, where):
@@ -220,7 +244,7 @@ def test_a_pick_with_an_expired_session_keeps_its_card(scan_at, where):
     _assert_no_sign_in_page(pg, where)
     expect(shown).to_have_count(1)
     expect(pick).to_be_focused()
-    assert toasts == [["Scan failed", "bg-shelf-error"]]
+    assert toasts == [[SIGNED_OUT, "bg-shelf-error"]]
 
 
 def test_look_up_again_with_an_expired_session_keeps_the_page(scan_at, live_server, shelf_id):
@@ -252,7 +276,7 @@ def test_look_up_again_with_an_expired_session_keeps_the_page(scan_at, live_serv
     assert pg.url == address
     _assert_no_sign_in_page(pg, where)
     expect(button).to_be_focused()
-    assert toasts == [["Scan failed", "bg-shelf-error"]]
+    assert toasts == [[SIGNED_OUT, "bg-shelf-error"]]
 
 
 def test_an_unplaced_item_is_a_warning_in_the_overlay(scan_at):

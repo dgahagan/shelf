@@ -19,6 +19,8 @@ from app.config import (
     EXPECTED_BOOKS_MIN,
     EXPECTED_BOOKS_PER_MEGAPIXEL,
     IMAGE_TOKEN_DIVISOR,
+    MAX_INGEST_LONG_EDGE,
+    MIN_INGEST_LONG_EDGE,
     OLLAMA_DEFAULT_INGEST_LONG_EDGE,
     OPENAI_DEFAULT_INGEST_LONG_EDGE,
     PROMPT_OVERHEAD_TOKENS,
@@ -41,6 +43,48 @@ class Tile:
     col: int
 
 
+def stored_long_edge(raw: str | None) -> int | None:
+    """The image size Shelf uses for a stored one; None means the default.
+
+    A row can hold a size the form would refuse today (an older save, a
+    restored backup), so this never raises. A size that is not a plain whole
+    number or is under the floor counts as unset; one over the ceiling is the
+    ceiling.
+    """
+    text = (raw or "").strip()
+    # isdigit() alone also accepts "²" and digits of other scripts.
+    if not (text.isascii() and text.isdigit()):
+        return None
+    try:
+        size = int(text)
+    except ValueError:  # Python refuses to convert more than 4,300 digits
+        return None
+    if size < MIN_INGEST_LONG_EDGE:
+        return None
+    return min(size, MAX_INGEST_LONG_EDGE)
+
+
+def submitted_long_edge(raw: str) -> str | None:
+    """The text to store for an image size typed in Settings; None refuses it.
+
+    Blank stays blank and means the default. Unlike `stored_long_edge`, a size
+    over the ceiling is refused, so nobody saves a number Shelf does not use.
+    """
+    text = raw.strip()
+    if not text:
+        return ""
+    if not (text.isascii() and text.isdigit()):
+        return None
+    # Measured before int(), which refuses very long numbers.
+    digits = text.lstrip("0")
+    if len(digits) > len(str(MAX_INGEST_LONG_EDGE)):
+        return None
+    size = int(digits or "0")
+    if not MIN_INGEST_LONG_EDGE <= size <= MAX_INGEST_LONG_EDGE:
+        return None
+    return str(size)
+
+
 def ingest_cap(settings: dict) -> dict:
     """Resolution cap for the active provider: {long_edge, max_pixels}."""
     provider = settings.get("vision_provider") or ""
@@ -52,10 +96,10 @@ def ingest_cap(settings: dict) -> dict:
     if provider == "openai":
         # OpenAI-compatible endpoints downscale on their side; the knob is the
         # effective long edge the model sees, so tiling kicks in above it.
-        long_edge = int(settings.get("openai_ingest_long_edge") or OPENAI_DEFAULT_INGEST_LONG_EDGE)
+        long_edge = stored_long_edge(settings.get("openai_ingest_long_edge")) or OPENAI_DEFAULT_INGEST_LONG_EDGE
         return {"long_edge": long_edge, "max_pixels": long_edge * long_edge}
     # Ollama: we control resolution entirely; treat the knob as the long edge
-    long_edge = int(settings.get("ollama_ingest_long_edge") or OLLAMA_DEFAULT_INGEST_LONG_EDGE)
+    long_edge = stored_long_edge(settings.get("ollama_ingest_long_edge")) or OLLAMA_DEFAULT_INGEST_LONG_EDGE
     return {"long_edge": long_edge, "max_pixels": long_edge * long_edge}
 
 

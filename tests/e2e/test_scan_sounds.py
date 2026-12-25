@@ -571,7 +571,7 @@ def test_a_title_search_add_is_silent(sounds_at):
              lambda route: route.fulfill(content_type="text/html", body=results))
     pg.route("**/api/books/add",
              lambda route: route.fulfill(content_type="text/html", body=_card("added")))
-    pg.locator("#title-search-input").press_sequentially("dune")  # keyup (G216)
+    pg.locator("#title-search-input").press_sequentially("dune")
     add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
     expect(add).to_be_visible()
     expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)

@@ -3,6 +3,7 @@ import re
 import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Sequence
 
 from app import household
@@ -1162,6 +1163,61 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (141, "Index reader guardians by guardian",
      "CREATE INDEX IF NOT EXISTS idx_reader_guardians_guardian "
      "ON reader_guardians(guardian_id)"),
+    # A finish recorded for several people at once. session_key names the
+    # submission that made the read; NULL means it was not made by that form.
+    # shared is 1 when the book was read together, and 0, an ordinary read, on
+    # every existing row. The MIGRATION_TABLES copy of user_reads carries both
+    # columns too (G1, G109).
+    (142, "Add session key to reads",
+     "ALTER TABLE user_reads ADD COLUMN session_key TEXT"),
+    (143, "Add shared mark to reads",
+     "ALTER TABLE user_reads ADD COLUMN shared INTEGER NOT NULL DEFAULT 0"),
+    # One submission makes at most one read per person.
+    (144, "Allow one read per user and session key",
+     "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_session "
+     "ON user_reads(user_id, session_key) WHERE session_key IS NOT NULL"),
+    # Audiobookshelf sends a full date, and SQLite kept it as text in this
+    # INTEGER column. The month and day are dropped on purpose (2026-12-23);
+    # nothing in Shelf reads them. Every household and Trash included, and
+    # updated_at is left alone. Text that names no year stays as it is.
+    # `blanks` is every character Python counts as whitespace: SQLite's own
+    # trim strips spaces only. The rule is publish_year.leading_year's, spelled
+    # out here because an entry must not change when that function does.
+    (145, "Store a publication date as its year",
+     """WITH blanks(chars) AS (SELECT char(
+            9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 133, 160, 5760,
+            8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202,
+            8232, 8233, 8239, 8287, 12288))
+        UPDATE items SET publish_year =
+            CAST(substr(ltrim(publish_year, (SELECT chars FROM blanks)), 1, 4) AS INTEGER)
+        WHERE typeof(publish_year) = 'text'
+          AND ltrim(publish_year, (SELECT chars FROM blanks)) GLOB '[0-9][0-9][0-9][0-9]*'
+          AND ltrim(publish_year, (SELECT chars FROM blanks)) NOT GLOB '[0-9][0-9][0-9][0-9][0-9]*'
+          AND ltrim(publish_year, (SELECT chars FROM blanks)) NOT GLOB '0000*'"""),
+    # The person's own choice to let this library's owners and members see
+    # which items they have finished. Per membership, so it covers one library
+    # and goes when they leave it. Read only by finished_by_live. In the
+    # MIGRATION_TABLES CREATE it sits after can_see_wishlist (G1, G193).
+    (146, "Add household_members finished sharing",
+     "ALTER TABLE household_members ADD COLUMN share_finished "
+     "INTEGER NOT NULL DEFAULT 0"),
+    # The packing list of each library (app/services/trip.py, its one writer).
+    # A row means "on the list", so an item is on one list at most. A stock
+    # tenant view (_DIRECT_TENANT_TABLES) reads it. household_id has no foreign
+    # key, as in 127: delete_household sweeps the rows. A numbered entry *and*
+    # an identical MIGRATION_TABLES copy (G1).
+    (147, "Add the trip list", """CREATE TABLE IF NOT EXISTS trip_items (
+    item_id      INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    household_id INTEGER NOT NULL,
+    packed       INTEGER NOT NULL DEFAULT 0 CHECK (packed IN (0, 1))
+)"""),
+    # Off on every upgrade, whatever the profile: the shape of 53, not of 135.
+    # An install with a user is an upgrade; a new one gets its row from the
+    # profile chosen at setup (G135).
+    (148, "Start the trip list off on upgrade",
+     """INSERT OR IGNORE INTO settings (key, value)
+        SELECT 'feature.trip', '0'
+        WHERE EXISTS (SELECT 1 FROM users)"""),
 )
 
 MIGRATION_TABLES = """
@@ -1179,6 +1235,7 @@ CREATE TABLE IF NOT EXISTS household_members (
     role         TEXT NOT NULL CHECK (role IN ('owner', 'member', 'viewer')),
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
     can_see_wishlist INTEGER NOT NULL DEFAULT 0,
+    share_finished INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (household_id, user_id)
 );
 
@@ -1218,6 +1275,8 @@ CREATE INDEX IF NOT EXISTS idx_user_item_state_item ON user_item_state(item_id);
 -- Reading life. Also created by migrations 115-118 for upgrades. One row
 -- per read; a NULL outcome is an open read, and idx_user_reads_open allows
 -- one per user and item. Read through user_reads_live (get_db()).
+-- A NULL session_key means the read was not made by the "record a finish"
+-- form; shared is 1 when the book was read together, else 0.
 CREATE TABLE IF NOT EXISTS user_reads (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1227,13 +1286,16 @@ CREATE TABLE IF NOT EXISTS user_reads (
     outcome     TEXT CHECK (outcome IN ('finished','dnf')),
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     hardcover_read_id INTEGER,
-    abs_finish_id TEXT
+    abs_finish_id TEXT,
+    session_key TEXT,
+    shared INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_user_reads_user_item ON user_reads(user_id, item_id);
 CREATE INDEX IF NOT EXISTS idx_user_reads_item ON user_reads(item_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_open ON user_reads(user_id, item_id) WHERE outcome IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_hardcover ON user_reads(user_id, hardcover_read_id) WHERE hardcover_read_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_abs_finish ON user_reads(user_id, abs_finish_id) WHERE abs_finish_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reads_session ON user_reads(user_id, session_key) WHERE session_key IS NOT NULL;
 
 -- Reading journal. Also created by migrations 120-121 for upgrades. One row
 -- per dated update on a read; read through reading_entries_live (get_db()).
@@ -1262,6 +1324,14 @@ CREATE TABLE IF NOT EXISTS user_up_next (
     PRIMARY KEY (user_id, item_id)
 );
 CREATE INDEX IF NOT EXISTS idx_user_up_next_item ON user_up_next(item_id);
+
+-- The trip list. Also created by migration 147 for upgrades. One packing list
+-- per library; a row means "on the list". Read through trip_items_live.
+CREATE TABLE IF NOT EXISTS trip_items (
+    item_id      INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    household_id INTEGER NOT NULL,
+    packed       INTEGER NOT NULL DEFAULT 0 CHECK (packed IN (0, 1))
+);
 
 CREATE TABLE IF NOT EXISTS user_settings (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2219,9 +2289,8 @@ def _run_migrations(db: sqlite3.Connection) -> list[str]:
             # run rolled back cleanly.
             db.execute("BEGIN IMMEDIATE")
             # Re-read under the write lock. `applied` was sampled before the
-            # loop, so it is stale if another runner (a concurrent boot, or a
-            # restore migrating the live database) committed this version
-            # while we waited for the lock.
+            # loop, so it is stale if another runner (a concurrent boot)
+            # committed this version while we waited for the lock.
             if db.execute(
                 "SELECT 1 FROM schema_version WHERE version = ?", (version,)
             ).fetchone():
@@ -2528,17 +2597,14 @@ def refuse_newer_schema(conn: sqlite3.Connection) -> None:
         raise NewerDatabaseError(found, supported)
 
 
-def init_db():
-    # First, because everything below writes. An ordinary connection on purpose:
-    # `mode=ro` cannot recover the rollback journal a crash leaves, so it would
-    # stop a healthy database, and get_db() sets WAL, which is a write.
-    # A missing file is a fresh install, and connecting would create it.
-    if DATABASE_PATH.exists():
-        with closing(sqlite3.connect(str(DATABASE_PATH))) as conn:
-            refuse_newer_schema(conn)
-    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    COVERS_DIR.mkdir(parents=True, exist_ok=True)
-    with get_db() as db:
+def prepare_database(path: Path | None = None) -> list[str]:
+    """Bring the database at `path` (default: the live one) to this release's schema.
+
+    Returns the log lines and logs nothing (G3): SQLiteHandler writes to the
+    live database, which a restore is about to replace. Does not refuse a
+    newer database; the caller runs `refuse_newer_schema` first.
+    """
+    with get_db(path) as db:
         db.executescript(SCHEMA)
         migration_logs = _run_migrations(db)
     # Planner statistics (Households 1b, G180). The keys now
@@ -2549,11 +2615,25 @@ def init_db():
     # narrows nothing. Measured at 76 ms for 100,000 items and their copies.
     # Only when a migration ran or no statistics exist yet: a second boot of
     # an unchanged database writes nothing (diff review codex M1).
-    with get_db() as db:
+    with get_db(path) as db:
         if migration_logs or not db.execute(
             "SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'"
         ).fetchone():
             db.execute("ANALYZE")
+    return migration_logs
+
+
+def init_db():
+    # First, because everything below writes. An ordinary connection on purpose:
+    # `mode=ro` cannot recover the rollback journal a crash leaves, so it would
+    # stop a healthy database, and get_db() sets WAL, which is a write.
+    # A missing file is a fresh install, and connecting would create it.
+    if DATABASE_PATH.exists():
+        with closing(sqlite3.connect(str(DATABASE_PATH))) as conn:
+            refuse_newer_schema(conn)
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    COVERS_DIR.mkdir(parents=True, exist_ok=True)
+    migration_logs = prepare_database()
     # Only now, with the migration transaction committed and its connection
     # closed, is it safe for SQLiteHandler to open its own connection and
     # write these records to log_entries.
@@ -2613,7 +2693,7 @@ _DIRECT_TENANT_TABLES = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
     "periodical_publications", "borrow_requests", "fill_sessions",
-    "fill_entries", "reader_guardians",
+    "fill_entries", "reader_guardians", "trip_items",
 )
 
 
@@ -2706,8 +2786,10 @@ def _rebuild_items_live(conn: sqlite3.Connection) -> None:
 
 
 @contextmanager
-def get_db():
-    conn = sqlite3.connect(str(DATABASE_PATH), factory=_Connection)
+def get_db(path: Path | None = None):
+    """Open the database at `path`, or the live one, and commit on success."""
+    # Resolved here, not as a default argument: tests patch DATABASE_PATH.
+    conn = sqlite3.connect(str(DATABASE_PATH if path is None else path), factory=_Connection)
     conn.row_factory = sqlite3.Row
     # The Browse language filter calls it, so the menu and the filter cannot
     # disagree. Never use it in a view, index or schema object: a backup
@@ -2722,7 +2804,7 @@ def get_db():
     #
     # TEMP, not persistent: backups are taken with VACUUM INTO, which copies
     # the whole persistent schema, and the restore validator in
-    # app/routers/settings.py refuses any uploaded database that contains a
+    # app/services/db_restore.py refuses any uploaded database that contains a
     # view — so a persistent items_live would make every backup taken after it
     # shipped unrestorable through Shelf's own UI.
     #
@@ -2838,6 +2920,29 @@ def get_db():
         "WHERE m.household_id = c.household_id "
         f"AND m.user_id = {household.ACTOR_SQL} "
         "AND m.role = 'viewer' AND m.can_see_wishlist = 1)"
+    )
+    # Who has finished an item: the one view that shows another person's
+    # status, and only the pair (item, person). It follows the status, not
+    # the history: a Read set back to something else must take the name away,
+    # and a finished read outlives that. A row needs both sides: the person
+    # named is in this library and turned `share_finished` on there, and the
+    # signed-in person (`ACTOR_SQL`, also while they read as a managed
+    # reader) is an owner or member of it. `sees_private = 1` alone is
+    # not enough, because it is also 1 with no user (G187); together with the
+    # role test it keeps share pages and API tokens (`public_scope()`) out.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS finished_by_live AS "
+        "SELECT st.item_id, st.user_id FROM user_item_state st "
+        "JOIN items i ON i.id = st.item_id "
+        "JOIN household_members s ON s.household_id = i.household_id "
+        "AND s.user_id = st.user_id AND s.share_finished = 1 "
+        "WHERE st.reading_status = 'read' AND i.deleted_at IS NULL "
+        f"AND i.household_id = {household.SCOPE_SQL} "
+        f"AND {household.SEES_PRIVATE_SQL} = 1 "
+        "AND EXISTS (SELECT 1 FROM household_members m "
+        "WHERE m.household_id = i.household_id "
+        f"AND m.user_id = {household.ACTOR_SQL} "
+        "AND m.role IN ('owner', 'member'))"
     )
     # Saved searches: the actor's own (the signed-in person, even while they
     # read as a managed reader), in the scope household. With no user in

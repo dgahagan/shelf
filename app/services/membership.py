@@ -11,8 +11,8 @@ The guards:
 
 - a library's last **owner** cannot be demoted, removed, or deleted;
 - the server's last **server admin** cannot lose the flag or be deleted;
-- a **managed reader** is never a member to `set_role`, `set_wishlist_access`
-  or `remove_member` (they raise `NotAMember`), never a server admin, and is
+- a **managed reader** is never a member to `set_role`, `set_wishlist_access`,
+  `set_share_finished` or `remove_member` (they raise `NotAMember`), never a server admin, and is
   added to one library only (`ManagedUser`).
 
 `users.role` is a legacy mirror kept for one release (design §1): every
@@ -39,7 +39,7 @@ child does not fail the statement.
 
 from __future__ import annotations
 
-from app import household
+from app import household, live_user
 from app.database import _ident
 from app.household import MEMBER_TO_GATE
 
@@ -141,6 +141,27 @@ def is_current_member_library(db, posted: str) -> bool:
         posted == str(household_id)
         and role_of(db, household_id, household.actor(db)) is not None
     )
+
+
+def actor_is_member(db) -> bool:
+    """Is the signed-in person still a member of this connection's library?
+
+    For a write that belongs to a person in a library, such as a read, a
+    rating or a journal entry. The request resolved the membership before it
+    waited for the write lock, so it is read again here, inside the caller's
+    transaction (G18). The person is the actor: the guardian while they read
+    as a managed reader (G274). With nobody signed in the answer is False.
+
+    Raises `UserGone` for a deleted account, whose membership went with it, so
+    it answers as an expired session (G210). Call it before the item is read:
+    a lost membership can also hide the item.
+    """
+    _need_transaction(db)
+    actor_id = household.actor(db)
+    if actor_id is None:
+        return False
+    live_user.require_live_user(db, actor_id)
+    return role_of(db, household.scope_id(db), actor_id) is not None
 
 
 def _is_managed(db, user_id: int) -> bool:
@@ -274,6 +295,43 @@ def can_see_wishlist(db, household_id: int, user_id: int) -> bool:
         "AND role = 'viewer' AND can_see_wishlist = 1",
         (household_id, user_id),
     ).fetchone() is not None
+
+
+def set_share_finished(db, household_id: int, user_id: int, on: bool) -> None:
+    """Let one library's owners and members see what `user_id` has finished,
+    or stop. The person's own choice: the only caller passes the signed-in
+    user, and no route sets it for someone else. Any role may share. A managed
+    reader has no sign-in to choose with, so they are refused as a stranger is.
+    """
+    _need_transaction(db)
+    if _member_role(db, household_id, user_id) is None:
+        raise NotAMember(f"user {user_id} is not in library {household_id}")
+    db.execute(
+        "UPDATE household_members SET share_finished = ? "
+        "WHERE household_id = ? AND user_id = ?",
+        (int(bool(on)), household_id, user_id),
+    )
+
+
+def share_finished_in(db, user_id: int) -> set[int]:
+    """The libraries where the user shares what they have finished."""
+    return {r[0] for r in db.execute(
+        "SELECT household_id FROM household_members WHERE user_id = ? AND share_finished = 1",
+        (user_id,),
+    )}
+
+
+def finished_by(db, item_id: int) -> list[str]:
+    """Names of the people who finished an item and chose to share that.
+
+    `finished_by_live` holds the whole rule. Nothing here may say who is
+    missing: a name left out can mean "not finished" or "not shared"."""
+    return [r[0] for r in db.execute(
+        "SELECT COALESCE(NULLIF(u.display_name, ''), u.username) AS name "
+        "FROM finished_by_live f JOIN users u ON u.id = f.user_id "
+        "WHERE f.item_id = ? ORDER BY name COLLATE NOCASE, u.id",
+        (item_id,),
+    )]
 
 
 def remove_member(db, household_id: int, user_id: int) -> None:

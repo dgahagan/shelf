@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app import config
 from app import household
+from app import version
 from app.services import archive_format
 from app.services import archive_tmp
 from app.services import journal
@@ -244,7 +245,7 @@ def _fetch_series(db) -> list[dict]:
 def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
     rows = db.execute(
         "SELECT r.id AS id, r.item_id AS item_id, r.started_at AS started_at, r.ended_at AS ended_at, "
-        "r.outcome AS outcome, r.created_at AS created_at "
+        "r.outcome AS outcome, r.created_at AS created_at, r.shared AS shared "
         # The physical tables, scoped: a trashed item's reads ride with it,
         # as the archive carries Trash. Only the exporting user's reads: the
         # archive carries one person's history (Households 2b, D10).
@@ -266,6 +267,8 @@ def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:
             "ended_at": r["ended_at"],
             "outcome": r["outcome"],
             "created_at": r["created_at"],
+            # Present only on a shared read. `session_key` is not exported.
+            **({"shared": 1} if r["shared"] == 1 else {}),
             "entries": entries.get(r["id"], []),
         })
     return out
@@ -333,7 +336,9 @@ def build_archive(db) -> Path:
         "format": archive_format.FORMAT_NAME,
         "version": archive_format.FORMAT_VERSION,
         "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "app_version": None,
+        # Already loaded at start-up, so nothing is read or logged while this
+        # connection is open.
+        "app_version": version.current().label,
         **({"library": lib_row["name"]} if lib_row else {}),  # additive, no version bump
         "counts": {
             "items": len(library["items"]),

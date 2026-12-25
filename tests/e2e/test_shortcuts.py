@@ -309,6 +309,38 @@ def test_account_menu_help_keyboard_and_focus(authed_page, live_server, size, di
     expect(modal).to_be_hidden()
 
 
+@pytest.mark.parametrize("touch", [True, False], ids=["touch", "mouse"])
+def test_the_round_help_button_is_for_a_mouse(live_server, browser, setup_admin, touch):
+    """On a touch screen it lay over Save, and it lists keys that are not there.
+    The account menu opens the same list. The width does not decide: a narrow
+    window on a desktop has a keyboard."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=touch, has_touch=touch)
+    try:
+        page = attach_page_guard(ctx.new_page())
+        page.goto(f"{live_server['url']}/login")
+        page.fill("input[name=username]", setup_admin["username"])
+        page.fill("input[name=password]", setup_admin["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{live_server['url']}/", timeout=10_000)
+        page.goto(f"{live_server['url']}/browse")
+        page.wait_for_load_state("networkidle")
+
+        trigger, modal = page.locator("#shortcut-help-trigger"), page.locator("#shortcut-modal")
+        opener = page.get_by_test_id("account-menu-button")
+        expect(opener).to_be_visible()
+        if touch:
+            expect(trigger).to_be_hidden()
+            opener.tap()
+            page.get_by_test_id("account-menu-shortcuts").tap()
+        else:
+            expect(trigger).to_be_visible()
+            trigger.click()
+        expect(modal).to_be_visible()
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+
+
 @pytest.mark.parametrize("locale,html_lang", [("it-IT", "it"), ("zh-CN", "zh-Hans")])
 def test_account_menu_help_reuses_translated_dialog(live_server, browser, setup_admin, locale, html_lang):
     ctx = browser.new_context(locale=locale)

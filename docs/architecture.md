@@ -68,9 +68,9 @@ nothing.
    itself (`body_limit.limit_for`). `static/js/app.js` turns it into a toast
    in the page's own catalog language, "That is larger than the N MB limit".
    Any other caller gets the plain-text `Request body too large`.
-2. **SecurityHeaders** — strict CSP (no `unsafe-inline`/`unsafe-eval`, no
-   third-party origins), frame/denial headers, and HSTS only when
-   `request.url.scheme` is `https`.
+2. **SecurityHeaders** — strict CSP (scripts only from Shelf itself: no
+   inline scripts, no `eval`, no CDNs; inline styles are allowed), frame/denial
+   headers, and HSTS only when `request.url.scheme` is `https`.
 3. **RateLimit** — per-IP sliding window on `/api/`, `/share/`, `/join/`,
    `/login`, `/setup`. **A share page's covers are not charged:** `/share/{token}/cover/{id}`
    passes straight through, because one share page lazily loads up to 500
@@ -115,6 +115,13 @@ nothing.
    follows the same rule. The event's fixed `"target": "body"` makes htmx dispatch
    it on `document.body`, so the toast still shows when a swap has removed
    the control that sent the request.
+   **Auth sends the same event, of kind `access`,** with its `403` to `/api`
+   and htmx requests when the user is in no library or a proxy sign-in is
+   refused. The `403` keeps its plain text, which other clients read, and a
+   page navigation gets the notice page without the event. Every repeat of
+   `access` renews the one notice. htmx reads `HX-Trigger` itself; for a plain
+   `fetch`, `app.js` wraps `window.fetch` and raises the event from a `403`
+   that carries it, then hands the caller the same unread response.
    **A sign-in over its limit is not refused by the limiter.** It sets
    `request.state.rate_limited` to the wait and calls the route.
    `/login`, `/setup` and `/join/…` check the flag before any bcrypt work,
@@ -172,7 +179,7 @@ nothing.
    empty `200` with `Refresh: 0` to the same path, which the browser re-requests
    same-origin with the cookie; `/login` itself included. Never on `/api/`:
    the GET event streams there (Hardcover export and import, synopsis
-   backfill, cover bulk retry, Komga / RomM / Audiobookshelf sync, valuation)
+   backfill, series lookup, cover bulk retry, Komga / RomM / Audiobookshelf sync, valuation)
    do real work, and the CSRF stage refuses a foreign `/api/` request of every
    method.
    Auth also sets the request's **UI locale** (`app/i18n.py`): the user's
@@ -242,8 +249,9 @@ Routes live in `app/routers/`, one module per feature. Pages render full
 templates; HTMX endpoints render fragments from `app/templates/fragments/`.
 `TemplateResponse` is wrapped to inject `user`, `nav_tabs`, `trash_nag`,
 `borrow_nav`, `household` (the active library, with a translatable `role_label`),
-`households` (every membership), `reading_as` and `readers_nav` into every
-context (the last two under *Managed readers and Reading as*, below).
+`households` (every membership), `reading_as`, `readers_nav` and `bell` into
+every context (`reading_as` and `readers_nav` under *Managed readers and
+Reading as*, below).
 `household` and `households` are built
 from the user dict Auth already resolved, with no second query and no Jinja
 global, and are `None` and `[]` with no library. `trash_nag` is the owner's
@@ -269,6 +277,30 @@ linked to them), read on the same connection as the count. So a viewer's
 render runs no query, and an owner's or member's render of the account menu
 opens one connection for at most two statements. Neither value is cached (G13) or a Jinja global (G92). A failed read
 logs one warning and answers 0 and false: a count never fails a page.
+
+`bell` (`_NoticeBell`, same file) is the header's notice bell, and lazy in the
+same way. The rules are `app/services/notices.py`. `.shown` asks the role and
+the feature flags, with no query of its own; it is false for a viewer who is
+not a server admin, and while reading as a managed reader, because opening the
+bell marks the guardian's notices as seen. `.new` decides the dot on one
+connection per full page: `notices.has_new` stops at the first notice that is
+new, in the order requests, overdue loans, version, price drops, new volumes.
+Trash and missing covers are never asked, since they never light it. Two reads
+are shaped for this. `price_alerts.recent_drops` starts from the wishlist and
+walks `idx_price_history_item`. `release_radar.iter_recent` looks up one series
+at a time and stops at the first volume that counts; `visible_rows` looks up
+every watched series and must not run on a page load. There is no cache: with
+everything seen a page of a 5,000-item library pays about 4 ms, half of it for
+opening the connection, and a cache would have to be cleared for each person by
+every writer of a loan, a request, a price or an announcement. A failed read logs one warning and gives no dot.
+
+`POST /api/notices/open` returns the list and marks it as seen in one
+`BEGIN IMMEDIATE`. It is a POST because a GET must not write, and because a GET
+followed by a POST could mark a notice that arrived in between and was never
+shown. The page posts the library it was drawn for; another active library
+writes nothing. The notices are derived on each opening and stored nowhere, so
+one goes when its cause goes. What each person has seen is two `user_settings`
+keys (*Data*, below).
 
 ### The installed app's start page
 
@@ -414,10 +446,16 @@ library holding a reader refuses deletion though its Members list is empty.
 **Promotion** (`guardians.promote`) is the one way out: in one transaction it
 sets a username and password, clears `managed`, bumps `token_version` and
 deletes the reader's guardian rows. The id is unchanged, so every read, goal
-and journal entry stays.
+and journal entry stays. It also stores `count_shared_reads = 1` when the
+reader has no choice stored, because the default depends on `managed` and the
+reader's counts must not change (see *Personal state*).
 
 **The invariant: the scope user is the signed-in user, or a reader they
-guard, and only `AuthMiddleware` sets it.** A guardian picks a reader from
+guard, and only `AuthMiddleware` sets it for a request.** One service opens
+connections in a reader's scope itself: `finish_together`, through
+`household.acting_scope`, after `guardians.guarded_by` has named the reader,
+and it checks the guardian row again under the lock (see *Personal state*). A
+guardian picks a reader from
 the account menu, which posts to `POST /reading-as` (`app/routers/readers.py`,
 `require_role("viewer")` plus `guardians.is_guardian`; anything else, an
 unknown id and another library's reader alike, is `404`). That sets the
@@ -454,7 +492,9 @@ and a library switch clear the cookie too.
   `scanned_by`), saved searches (`saved_searches_live`), gift claims
   (`wishlist_claims_live`), the role that decides `sees_private` (so an owner
   reading as a child keeps every private item; see *Item visibility*), and
-  `membership.is_current_member_library`'s re-check of a library-keyed form.
+  `membership.is_current_member_library`'s re-check of a library-keyed form,
+  and `membership.actor_is_member`, the same check under the write lock for
+  reads, reading status, finishes, ratings and journal entries.
   Reading state stays on the scope user: the personal columns of
   `items_live`, `user_reads_live`, `reading_entries_live`,
   `user_up_next_live`, the reading goal and every reading write. Account-level
@@ -471,7 +511,9 @@ and a library switch clear the cookie too.
   before. `POST /reading-as` and `/logout` are exempt. `static/js/app.js`
   also compares the meta tag with the cookie on `pageshow` and
   `visibilitychange` and reloads once when they differ, so a tab left open
-  for the other person redraws before it is used.
+  for the other person redraws before it is used. Scan and Shelf Fill do not
+  reload while unsent scans exist only in the page's memory (see the scan queue
+  under Frontend).
 - **The page says who.** The template wrapper adds `reading_as` and a lazy
   `readers_nav` (built like `borrow_nav`: one query, only when a template
   reads it) listing `guardians.guarded_by` for the signed-in person in the
@@ -517,18 +559,25 @@ with the cookie set.
 | class | what | how |
 |---|---|---|
 | follows the reader | reading status, dates and rating (item page, Browse, the quick-rate scan mode), reads (add, edit, delete), journal entries (including Home's **Update**), Up Next, the reading goal (`reading_goal.<library>.<year>` is the reader's row) | the personal columns of `items_live`, `user_reads_live`, `reading_entries_live` and `user_up_next_live`, keyed on `SCOPE_USER_SQL`; the goal through `reading_goals`, which reads and writes `household.scope_user()`'s setting |
-| follows the reader | Home, Stats, the wrap-up, the Journal page and the Up Next page show the reader's reading and none of the guardian's | the same views |
+| follows the reader | whether shared reads count (`count_shared_reads`) | `shared_reads`, which reads the read's own user and writes `household.scope_user()`'s setting |
+| follows the reader | Home, Stats, the wrap-up, the Journal page, the Up Next page, the next-volume line on the Series pages and the Trip list's suggestions show the reader's reading and none of the guardian's | the same views |
 | follows the reader | a CSV import's reading fields; a portable-archive export (the reader's reads and journal, none of the guardian's) and a plan/apply import (onto the reader, refused for a different person) | `items_csv`, `archive_export` and `archive_apply` read the scope user (`SCOPE_USER_SQL`, `household.scope_user()`) |
 | stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
-| stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL), the app start page | `user["id"]`, never the scope |
+| stays the guardian's | who **Record a finish** offers and may record for; the reads go to the people ticked, and the history drawn afterwards is the reader's | `household.actor()` in `finish_together` |
+| stays the guardian's | dismissing the card about a newer Shelf (`POST /settings/version/dismiss`); Home does not show the card while reading as | `request.state.user["id"]` in `version_page` |
+| stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL, finished sharing), the app start page, the theme | `user["id"]`, never the scope |
 | stays the guardian's | the Audiobookshelf finished-listens import on the Account page, and the cross-library reads (search elsewhere, Store Mode's other-library codes) | they open their own connections under `user_scope(user["id"])`, which clears the actor |
+| stays the guardian's | who the **Finished by** line is shown to | `ACTOR_SQL` in `finished_by_live` |
 | stays the guardian's | the role every gate checks, and the role that decides `sees_private` | `request.state.user`; the actor's membership |
 | refused while reading as | `POST /api/hardcover/push/{item_id}`, `GET /api/hardcover/export/stream`, `GET /api/hardcover/import/stream`, `POST /api/import/archive` | `auth.require_self` |
 | refused while reading as | a write whose `X-Shelf-Reading-As` marker names someone else | `AuthMiddleware`, `409` |
 
 **History stays private.** An owner who is not a guardian cannot set the
 cookie (`POST /reading-as` answers `404`), and the Readers card lists names
-and guardians only, so no route shows them a reader's reads.
+and guardians only, so no route shows them a reader's reads. There is one
+exception to a private history: `finished_by_live` shows that a person finished
+an item, never a read, to the library's owners and members, and only for a person
+who turned it on. A managed reader cannot.
 
 ### The `/api/v1` surface
 
@@ -554,6 +603,15 @@ menus, where the route reads them in the same block) describe one moment.
 `app/services/series_list.py` serves `/series` (and its `q` search), each series' own page `/series/{name}`, and
 `/api/v1/series`; `checkouts.get_open_loans` shares `OVERDUE_CONDITION`
 with the overdue list and the stats count.
+
+**One "today".** `app/services/local_day.py` is the one home for a day decided
+in SQL. A stored moment is UTC, while a due date is a day in the server's own
+time zone, so `TODAY` is `date('now', 'localtime')`, the same day as Python's
+`date.today()`. `OVERDUE_CONDITION` compares a due date with it, and a copy
+marked missing is stamped with it. `local_stamp(column)` moves a full stored
+moment to local time, and leaves a date alone or plain text, which an imported
+archive can hold, as it is. The wrap-ups and Stats' growth chart count an added
+item in its month through it.
 
 **The schema.** FastAPI's own `/docs`, `/redoc` and `/openapi.json` are off
 (`docs_url=None`, `redoc_url=None`, `openapi_url=None`): the default schema
@@ -609,6 +667,56 @@ be turned off.
   `OPTIONAL_KEYS` lists the keys that improve a media type and have no switch.
   `tests/test_setup_guide.py` fails when a registered feature is in neither
   `TASKS` nor `MEDIA_FEATURES`, so a new feature must be placed in one of them.
+- **The version comes from the changelog that ships with the code.**
+  `app/version.py` (standard library only) takes it from the first release
+  heading in `CHANGELOG.md`, and calls the build a release only when the
+  `RELEASE` file beside `app/` holds the matching tag. The publish workflow is
+  the only thing that writes a tag there. Both files are read once and kept: the
+  running code dates from the start, so a checkout pulled under a running server
+  goes on showing what is running. A changelog that cannot be read means an
+  unknown version and one warning, never a failed start.
+- **The start-up step remembers which version ran before.** `lifespan` calls
+  `release_notes.record_start()` after `init_db()`, because a warning is written
+  to the database, and before the background tasks. Two server-wide `settings`
+  rows hold the answer: `app_version` and `app_version_previous`. A different
+  version moves the old one across and stores the new one in one transaction; the
+  same version, or an unknown one, writes nothing. `updated_from()` claims an
+  update only when `app_version` is the running version and the previous one is
+  older. So a downgrade claims nothing, and neither does a restored backup until
+  the next start.
+- **The release notes are plain text, never HTML.** `GET /settings/version`
+  (`app/routers/version_page.py`, `require_server_admin()`) lists the versions
+  since the previous one: at least five, at most 50. `reduce_notes()` turns each
+  into (kind, text) pairs without links, bold or code marks, and the template
+  prints them with its normal escaping. Nothing is marked safe, and these notes
+  need no network call. The link pattern must stay linear on hostile text, because
+  the notes of a newer version come from outside.
+- **The update check is off unless a server admin turned it on.**
+  `app/services/update_check.py` holds all of it: the rows, the one request, the
+  validation and what the pages show. Four server-wide `settings` rows:
+  `update_check` (only `1` is on; an absent row is off, so it is not a feature
+  flag), `update_check_tried` (the time of the last attempt),
+  `update_check_result` (`ok`, `unreachable` or `unusable`) and
+  `update_check_answer` (JSON, the version and the notes as GitHub sent them). One
+  `user_settings` row for each server admin, `update_check_dismissed`, holds the
+  version whose Home card they hid. Three forms write the switch: the version page,
+  `/setup` (in the transaction that creates the account) and the feature guide,
+  which writes only when the box differs from what the page was drawn with.
+  - **An attempt is claimed in the database before the request.** `claim()` reads
+    the switch and the time under `BEGIN IMMEDIATE`, and writes the new time. Only
+    the caller that wrote it asks: the daily job after a day, **Check now** after a
+    minute. A crash repeats nothing, and a time in the future counts as due.
+    `_save()` writes only while the switch is on and the stored time is still its
+    own, so an answer that arrives after a switch-off or a restored backup is
+    dropped.
+  - **The request** is one GET to `api.github.com` with a fixed User-Agent: no
+    retry, no redirect, 64 KB, ten seconds in total. It carries no installed
+    version. `config.update_check_url()` names the address. It has no row in
+    `HOST_RATE_LIMITS`, because the claim is the limit.
+  - **Fresh and stored answers pass the same validation** (`_checked()`), so a
+    hand-edited row shows nothing and breaks no page. `newer()` compares with the
+    running version each time it is shown, so an update takes the notice away. The
+    link to the release is built from the checked number, never from the answer.
 - **The gate is a route dependency, not a middleware.**
   `require_feature(key)` runs after the middlewares above and is declared
   **after** the route's `require_role`, so a user without the role gets the
@@ -696,7 +804,11 @@ And it owns the **duplicate finder**, two routers in
 `app/routers/duplicates.py`: the page (`GET /duplicates`) and
 `POST`/`DELETE /api/duplicates/dismiss`, every route **admin** then feature —
 admin because the merge it fronts, the existing `POST /api/items/merge`, is
-admin. The grouping is `app/services/duplicates.py`. A merge of several records
+admin. The grouping is `app/services/duplicates.py`. The marks for what a merge
+will copy come from `item_merge.preview`, which applies the merge's own rules
+to each choice of kept record; a group over `MAX_PLANNED` (50) records gets
+none. The preview sees only the group, so it still marks an ISBN or barcode
+that a live item outside it holds, which the merge leaves out. A merge of several records
 is one transaction: a refusal on any target rolls back the targets already
 merged, so an `ok: false` answer means nothing was written.
 
@@ -709,6 +821,29 @@ because dropping it would widen the list. Its counts are not queried while the
 feature is off and the filter unused. Migration 135 starts it off where
 Valuation is off, like migration 44. The rules for the two values are
 under *Frontend*, after disc formats.
+
+**Trip list** (`trip`, Everything profile) owns one module,
+`app/routers/trip.py`, whose four routes are editor then feature. The library's
+packing list is the table `trip_items`: a row means that the item is on the
+list, and `packed` that it is in the bag. It is a fact of the library, so it
+names no person and no reason. Only `app/services/trip.py` writes it, and no
+column of `items` changes. Reads join `items_live`, so a trashed item is hidden
+and comes back with its box; **Clear** alone reads no item and takes those rows
+too, so an old trip never returns from Trash. The archive, the CSV export and
+API v1 leave the list out. The suggestions are the scope user's: their
+`reading_status` through `items_live`, and `series_list.next_volume`, the
+Series page's own rule. What can go in the bag is decided in SQL when the
+suggestions are read, and again under the write lock when they are added.
+The search and the boxes are one GET form: a search carries the ticks in the
+address (`item_ids`), and `trip.chosen` draws them first, still ticked. No script
+or storage keeps them.
+A press names the state it wants (`packed`, `listed`, `removed`, `back`), so a
+repeat after a lost reply is harmless, and `packed` never inserts: a book that
+somebody else took off stays off. The box is a button with `role="checkbox"`
+that draws the stored value, never an `<input>`, which would tick itself. Clear
+carries no item id, so its form names the library it was drawn for and
+`membership.is_current_member_library` checks it (`GOTCHAS.md` G226). A
+migration starts the feature off on every upgrade of an install that has a user.
 
 **Release radar** (`release_radar`, profile Everything) is the watched-series
 feature and depends on **Hardcover**: every one of its routes declares
@@ -999,7 +1134,7 @@ unscoped connection reads nothing.**
   `authors_live` (global rows, visible where one of this household's items
   uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
   also take the item visibility predicate (see *Item visibility* below).
-  The two exceptions have a predicate of their own. `wishlist_claims_live` adds to the
+  Three exceptions have a predicate of their own. `wishlist_claims_live` adds to the
   household filter that the actor (`ACTOR_SQL`: the signed-in person, even
   while they read as a reader) is a viewer of that household with
   `can_see_wishlist = 1`. Owners and members read it empty. It is built in
@@ -1008,7 +1143,15 @@ unscoped connection reads nothing.**
   win. See *The claim-secrecy invariant* below. `saved_searches_live` adds that
   the row's `user_id` is the actor, and is built there for the same
   reason: the stock view would show every member's searches to the whole
-  library.
+  library. `finished_by_live` is the one view that shows another person's
+  status, and only as pairs of item and person: the person named has
+  `share_finished = 1` in this library and their status for the item is `read`,
+  the actor is an owner or member of the library, and `sees_private = 1`, which
+  keeps `public_scope()` (share pages, API tokens) out. It follows the status and
+  not `user_reads`, so a Read set back to something else takes the name away,
+  though the finished read stays in the person's history. Its one reader is
+  `membership.finished_by`, called by the item page alone;
+  `tests/test_finished_by_privacy.py` pins both and walks every page.
   Three views are personal as well as scoped, and inherit their household
   through the item: `user_reads_live` holds the scope user's own reads of
   untrashed items this connection may see, `reading_entries_live` joins
@@ -1294,7 +1437,10 @@ any of them. The archive has one exception: it never carries
   when there is none or another read of the reader holds it; the id is then
   linked to the summary's read (`reading.link_hardcover_read`) under
   `BEGIN IMMEDIATE` while `ids_still_bound` holds. At most four requests.
-  A month- or year-precise date is never sent (`hardcover.is_full_day`).
+  A month- or year-precise date is never sent (`hardcover.is_full_day`), and
+  neither is a shared finish: when the summary's read has `shared = 1`,
+  `_push_finish` answers `FINISH_NOTHING` with no request, so status and rating
+  go out and the date does not.
   The single **Push to Hardcover** holds the entry's lock from its item
   read through the create or update and `_push_finish` (which takes no lock
   of its own: an `asyncio.Lock` is not re-entrant), so a star change made
@@ -1350,13 +1496,19 @@ any of them. The archive has one exception: it never carries
   years, then an undated finished read, then the open read); else a read is
   inserted — and then writes `reading.remote_projection` as the summary
   inside `reading.writing_back()`, so the status hook finds nothing left to
-  do. Fill, never overwrite: no present date is replaced. A Hardcover finish
+  do. A remote id held by a read of another item is left there and skipped,
+  except in Import library, for the item it matched or added:
+  `reading.release_hardcover_read_ids` first clears that link on the user's
+  reads of other live items in the household, because an earlier import had
+  put two volumes in one item. The old read keeps its dates. The scheduled
+  sync leaves such a link alone.
+  Fill, never overwrite: no present date is replaced. A Hardcover finish
   of precision 2 or 3 is stored as `YYYY-MM` or `YYYY`, which `finishes.py`
   reads by prefix (`names_month`, `names_year`), so it counts in its month
   or year and asserts no day; the read editor keeps such a stored value
   unchanged on save and otherwise demands a full day. The second writer path
-  beside the hook is `reading.record_finish`, for an Audiobookshelf finish (next
-  bullet). When a `reading` / `paused` summary is left
+  beside the hook is `reading.record_finish`, for an Audiobookshelf finish and
+  for one recorded for several people (the next two bullets). When a `reading` / `paused` summary is left
   carrying a `date_finished`, `reconcile` returns a correction and the
   funnel clears that date with one `UPDATE`. A rating-only write takes no snapshot.
   `fill_personal_if_unset` refuses a `READ_COLUMNS` name, so it cannot
@@ -1367,7 +1519,8 @@ any of them. The archive has one exception: it never carries
   `reading.stamp_end` in the same transaction. The item page's history
   (`reading.history`, through `user_reads_live`, the scope user's reads of
   an untrashed item) is rendered by `pages.item_detail`, the toggle and the
-  read routes; a renderer that does not pass it shows no history.
+  read routes, with `finish_together.panel`; a renderer that does not pass both
+  shows no history or no panel.
   Its add, edit and delete controls are `routers/items_reads.py`
   (`POST /api/items/{id}/reads`, `…/reads/{read_id}`,
   `…/reads/{read_id}/delete`, viewer and up): each writes the read through
@@ -1389,7 +1542,9 @@ any of them. The archive has one exception: it never carries
   closed read already has the summary's dates, it rewrites no read, so a
   merge of two histories keeps both reads' dates. The archive import ends
   with the same call. The merge also moves each user's Up Next row
-  (`up_next.reparent`, after the status fold; below).
+  (`up_next.reparent`, after the status fold; below), and the library's
+  packing-list row (`trip.reparent`: listed if either item was, packed if
+  either was).
 - **An Audiobookshelf finish is imported beside the Hardcover reads, by the
   reader and after a preview.** `routers/account_abs.py` has two routes, the
   preview and the import (viewer, then the `abs_sync` feature).
@@ -1423,9 +1578,34 @@ any of them. The archive has one exception: it never carries
   unlike `hardcover_read_id`. It holds Audiobookshelf's own progress id and is
   only compared with the finishes a reply names, never sent anywhere, so one
   from another account matches nothing.
+- **One finish can be recorded for several people.**
+  `POST /api/items/{id}/finish` (`routers/items_reads.py`, viewer and up) takes
+  the ticked user ids, one date, together or on their own, and a key.
+  `app/services/finish_together.py` decides who may be named: the actor and the
+  readers they guard, for a book-family item. It checks everyone before the
+  first write, and one id that is not theirs refuses the whole submission.
+  **Each person is one transaction on their own connection**, readers first and
+  the actor last. The funnel and every `*_live` view work for the connection's
+  scope user, and a scope is fixed when the connection opens, so one
+  transaction cannot write for two people. A reader's connection opens under
+  `acting_scope(reader, actor)`, so a private item the actor may see is recorded
+  for the reader too. Under each `BEGIN IMMEDIATE` it checks again that the actor
+  exists, still guards the reader and can see the item, and that the key is not
+  held.
+  **The key repairs a run that stopped halfway.** The server mints one each time
+  it draws the form and stores it in `user_reads.session_key`, unique per user.
+  A refusal the person can correct keeps the key, so sending the form again
+  skips whoever has it and fills in the rest. A success draws a new key, so
+  recording the book again is a second read.
+  The finish closes the person's open read if that had started by the day given
+  (`reading.open_read_by`), else it adds a closed read. The summary follows by
+  `reading.summary_after_finish`, as for an Audiobookshelf finish. `shared` is 1
+  when together was chosen and at least two people were named. The route pushes
+  nothing to Hardcover.
 - **Finished means a finished read, spelled once.** `app/services/finishes.py`
   holds the one predicate, over `user_reads_live` joined to `items_live`:
-  `outcome = 'finished'` with an `ended_at`. Stats, the wrap-up
+  `outcome = 'finished'` with an `ended_at`, and, for a shared read, a reader
+  who counts shared reads. Stats, the wrap-up
   (`app/services/wrapups.py`) and the reading goal all count through it, so
   they cannot disagree. `tests/test_finishes.py` fails when another file in
   `app/` spells `outcome = 'finished'` or `reading_status = 'read'`; only
@@ -1443,6 +1623,20 @@ any of them. The archive has one exception: it never carries
   period, and its top author needs two different items. A finished read stays
   counted when the status later moves to `want_to_read`, `dnf` or none; only
   deleting the read removes it.
+- **A shared read counts only for a reader who counts shared reads.** The choice
+  is the `user_settings` row `count_shared_reads`, `1` or `0`, one per person and
+  not per library. With no row, a managed reader counts them and anyone else does
+  not. `app/services/shared_reads.py` spells the rule once, and
+  `finishes._FINISHED` holds it, so every count changes together;
+  `finishes.again` applies it to the earlier read as well. The rule casts the
+  value to an integer, because the setting is text and `users.managed` is not,
+  and without the cast a stored `'1'` never equals 1. The item page's history
+  ignores the rule and lists every read.
+  `POST /api/stats/count-shared-reads` (viewer, then the `stats` feature) writes
+  the choice for the scope user, and refuses a card drawn for another library.
+  It answers with a page reload, because the goal, the year's bar and the
+  **Finished in** tile all change. The box shows only when the reader has a shared
+  read in the active library.
 - **The yearly reading goal is a `user_settings` row**, key
   `reading_goal.<household id>.<year>`, value the number.
   `app/services/reading_goals.py` is the only code that builds the key or
@@ -1650,9 +1844,51 @@ version tracking. Two callers share the function, so they cannot disagree:
   `mode=ro` cannot recover the rollback journal a crash leaves, so it would
   stop a healthy database; `get_db()` sets WAL, which is a write. An ordinary
   connection does let SQLite finish its own recovery after a crash.
-- **Restore.** `restore_backup` in `app/routers/settings.py` calls it on the
-  uploaded temp file, before the copy over the live database. The `init_db()`
-  after the copy would refuse the file too, but the live data would be gone.
+- **Restore.** `app/services/db_restore.py` calls it on the uploaded temp
+  file, among the schema checks and before the migrations, which do not check.
+
+**A restore does everything that can fail before it changes the library.**
+`restore_backup` in `app/routers/settings.py` reads the upload and decrypts
+it; `db_restore.restore` does the rest, in this order:
+
+1. Write the upload to a private temp file.
+2. Check its schema: no triggers, views, virtual tables or attached
+   databases, the required tables and columns, and not a newer release's.
+3. Run `PRAGMA integrity_check`. Not `quick_check`, which does not compare an
+   index with its table.
+4. Migrate it with `prepare_database(path)`, the code `init_db()` runs at a
+   start, with no household and no user in scope, as at a start.
+5. Lift every `token_version` in it above the live maximum. If the live
+   database is too damaged to read, the current Unix time stands in. Set
+   `household_members.share_finished` to 0 in every library, so that an older
+   backup cannot undo a person's opting out.
+6. Save the live database as `shelf_before_restore_<YYYYMMDD_HHMMSS>.db` in
+   `DATA_DIR`, mode 0600. It is written under a temp name and renamed when
+   complete.
+7. Copy the temp file over the live database.
+8. Clear the nav, feature, currency and Trash-count caches, delete old saved
+   copies, and log what the migrations did. Earlier, those rows would go into the replaced database.
+
+**The invariant: nothing writes the library in the live database before the
+backup has passed every check and the old one is saved.** Only log rows are
+written earlier. A failure up to and including step 7 raises `RestoreRefused`,
+whose text is the message on the card.
+
+- **Both copies use SQLite's `backup()`.** A file copy over `shelf.db` would
+  leave the old `-wal` beside it, to be replayed over the new file. `backup()`
+  is one transaction on the destination, so a failure keeps the old content.
+  Step 6 does not use `VACUUM INTO`, which stops on a damaged database, and a
+  damaged library is one reason to restore.
+- **Each copy has a deadline.** `backup()` retries a locked database for ever,
+  and the restore runs on the event loop, so a lock held across an `await`
+  would hang the server. A `progress` callback raises after
+  `COPY_BUSY_SECONDS` (10) of waiting. The connections use `timeout=0`,
+  because SQLite otherwise waits that timeout out before each callback.
+- **Three saved copies stay** (`KEEP_SAVED`): the one just made, whatever its
+  name says, because local time goes back an hour once a year, and the newest
+  two others. Only a regular file whose whole name fits the pattern is ever
+  deleted, and only after a restore succeeded. If step 7 fails, the copy from
+  step 6 stays and the log names it.
 
 `app/main.py` attaches `SQLiteHandler`, which writes the `app` logger's records
 to `log_entries`, **below** its app imports. `app.config` can log a warning
@@ -1684,8 +1920,10 @@ deliberately not archived; a failed lookup never overwrites it, and a check
 whose series was removed during the Hardcover call stores nothing), `user_reads` (one row per
 read: `user_id`, `item_id`, `started_at`, `ended_at`, `outcome` NULL while open
 or `finished`/`dnf`, `created_at`, and `hardcover_read_id`, the Hardcover read
-it is linked to, and `abs_finish_id`, the Audiobookshelf finish it was imported
-from, each unique per user where set; both keys `ON DELETE CASCADE`, at
+it is linked to, `abs_finish_id`, the Audiobookshelf finish it was imported
+from, and `session_key`, the **Record a finish** submission that made or closed
+it, each unique per user where set (`idx_user_reads_session` for the last); and
+`shared`, 1 when the book was read together, else 0; both foreign keys `ON DELETE CASCADE`, at
 most one open read per user and item; it replaced `reading_log` in migration 119 — see
 *Households → Personal state*), `reading_entries` (the reading journal: one
 row per dated update on a read, `read_id` `ON DELETE CASCADE`, no user or
@@ -1697,7 +1935,9 @@ state*), `saved_searches` (one user's named Browse queries in one library: a
 direct tenant table with `household_id`, `user_id` `ON DELETE CASCADE`, `name`,
 `query` and `created_at`, `UNIQUE (user_id, household_id, name)` with names
 compared without case; read only through `saved_searches_live` — see
-*Frontend*), `user_item_state` (one user's `reading_status`, `date_started`,
+*Frontend*), `trip_items` (one library's packing list: `item_id` the primary
+key, `ON DELETE CASCADE`, `household_id` and `packed`; read through
+`trip_items_live` — see **Trip list** under the features), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
@@ -1706,11 +1946,18 @@ compared without case; read only through `saved_searches_live` — see
 sensitive `settings` rows, plus `abs_token_url`, the server address `abs_token`
 was saved for, stored plain, `notify_format`, `hc_last_sync`,
 `loan_reminder_last_sent`, `start_page` (the name of the page the installed app
-opens on), `hardcover_account_id`, the Hardcover account
-the reader's stored user-book ids belong to, and
+opens on), `theme` (`light` or `dark`; no row follows the device),
+`hardcover_account_id`, the Hardcover account
+the reader's stored user-book ids belong to, `count_shared_reads` (whether
+shared reads count, written only through `app/services/shared_reads.py`), and
 `reading_goal.<household id>.<year>`, the yearly reading goal, written only
 through `app/services/reading_goals.py` and keyed by library because its count
-is — see *Households → Personal state*; `app/services/user_settings.py`), `users` (with
+is — see *Households → Personal state*, `bell_seen.<household id>`, JSON with
+the highest request, loan, price and announcement id the bell has listed to
+this person in that library and the time of the last opening, and
+`bell_seen_version`, the newest version it has listed, both written only by
+`app/services/notices.py`, which reads a damaged row as nothing seen;
+`app/services/user_settings.py`), `users` (with
 `is_server_admin`, the instance flag, `managed`, set on a managed reader that
 can never sign in, and `role`, a legacy mirror; see *Households* and
 *Request path → Managed readers and Reading as*), `reader_guardians` (who may
@@ -1721,7 +1968,9 @@ their library, and `created_at`; indexed on `guardian_id`; read only through
 `reader_guardians_live`; not in the portable archive), `households` +
 `household_members` + `household_invites` (libraries, who is in each in which
 role — plus `household_members.can_see_wishlist`, the gift-ideas flag, read
-as true only with `role = 'viewer'` — and single-use invite links stored as a SHA-256 hash with `role`,
+as true only with `role = 'viewer'`, and `household_members.share_finished`,
+the person's own choice to show what they have finished, written only by
+`membership.set_share_finished` for the signed-in person and set to 0 by a restore — and single-use invite links stored as a SHA-256 hash with `role`,
 `label`, `expires_at`, `used_at`, and `created_by`/`used_by`
 `ON DELETE SET NULL`), `settings` (k/v, secrets encrypted),
 `share_links` (a public link's token, scope and library, plus an optional
@@ -1909,14 +2158,18 @@ module that names either table.
   `X-Shelf-Fill-Session` from the page and an `X-Shelf-Fill-Key` per
   submission, made with `crypto.getRandomValues`. A submission that got no
   answer, or a failed one, repeats its key for the same path, code and shelf;
-  an answered one clears it. A missing or malformed key gets a server-made one, which means no
+  an answered one clears it. A typed scan's key is chosen when the scan is made
+  and stays with it in the scan queue (in memory, not in `sessionStorage`), so two
+  quick scans of one barcode have two keys and **Send again** repeats the scan's
+  own. A missing or malformed key gets a server-made one, which means no
   dedup for that request. Without the session header every Shelf Fill path is
   the one it was before sessions.
 - **A filing and its decision commit together.** The scan, the pressing pick
   and the film pick run their filing inside `fill_sessions.claiming`, a
   `ContextVar` block that holds the session, the key, the shelf and the
-  put-aside entry, if any. `insert_item` (a new or a restored row) and
-  `promote_wishlisted` consume it through `claim_pending`, on their own
+  put-aside entry, if any. `insert_item` (a new or a restored row),
+  `promote_wishlisted` and `item_add.answer_holder` (a restored row that
+  becomes owned) consume it through `claim_pending`, on their caller's
   connection: it records the entry as `added`, or resolves the put-aside one,
   in the transaction that files the item. If another request has used the key
   or decided the entry meanwhile, it raises and the filing rolls back, so two
@@ -1981,7 +2234,8 @@ else `upc` — the permissive helper, so a pre-#20 UPC filed in `isbn` meets its
 correctly filed twin) or, only for rows with no identifier, a title + author
 key (`title_match.fold_title` plus the first author's `name_key`). **A group
 never crosses `media_type`; the periodical and music families are excluded;
-an empty title fold never groups** (every CJK title folds to `""`). A group is
+an empty title fold never groups** (a title with no letter or digit, such as
+"???", folds to `""`; titles in every script have a key). A group is
 hidden while every pair in it is in `duplicate_dismissals`, read joined through
 `items_live` on both sides. **A merge moves audit entries onto the kept
 record**: `item_merge.reparent_children` re-points `audit_entries` with the
@@ -1990,14 +2244,17 @@ other child tables, so an audit report keeps the merged-away record's rows;
 are not in the portable archive.
 
 **The portable archive is versioned, and an older reader refuses a newer
-archive.** The code is split seven ways behind the `services/archive.py`
+archive.** The code is split eight ways behind the `services/archive.py`
 facade: `archive_format` (the format contract), `archive_reader`,
 `archive_export`, `archive_match` (which local row a record is, and what an
-update must not write onto it), `archive_plan` (reads only), `archive_apply` (the item
+update must not write onto it), `archive_pairs` (the records that only a title
+can place), `archive_plan` (reads only), `archive_apply` (the item
 writes) and `archive_history` (the reads, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
-Outside that chain, `archive_tmp` (imports only `app.config`) creates each
+Outside that chain, `archive_messages` (imports only `app.i18n`) holds the
+sentences of the preview's and the import's error list, one function each, and
+`archive_tmp` (imports only `app.config`) creates each
 request's temp zip and sweeps stray ones; see **Archive requests are isolated
 from each other** below.
 The reader takes no database, because it is the trust boundary for an
@@ -2028,7 +2285,7 @@ before its first write, and the preview names the platform; `skip` and
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
 `game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
-periodical tables, `borrow_requests` and `saved_searches` travel only in a
+periodical tables, `borrow_requests`, `saved_searches` and `trip_items` travel only in a
 database backup (`GOTCHAS.md` G147). A saved search could not be copied as it
 is: its query names locations and authors by this server's ids.
 The manifest's optional `library` key, the exporting library's name, ships
@@ -2077,19 +2334,32 @@ private temp file (`backup_tmp.new_tmp`: `mkstemp` in `DATA_DIR`, mode 0600),
 so two at once cannot collide. `SelfRemovingFileResponse`
 (`app/file_response.py`, shared with the archive export) deletes it when the
 reply ends, however it ends, and both replies carry `Cache-Control: no-store`.
-An encrypted backup deletes the plain copy as soon as it is read. Only a killed
+An encrypted backup deletes the plain copy as soon as it is read. A restore
+writes its upload, and the saved copy in progress, to the same kind of file, and
+`backup_tmp.discard` deletes each with the `-wal`, `-shm` and `-journal` files
+SQLite may leave beside it. Only a killed
 process leaves a file, so `backup_tmp.sweep_stray` runs at startup and before
-each backup, under the archive sweep's rules and its 6-hour age. It also takes
-the two fixed names older releases left, `shelf_backup.db` and
-`shelf_backup.db.enc`. The temp prefix is `shelf_dbcopy_`, never
+each backup and restore, under the archive sweep's rules and its 6-hour age. It
+takes the side files too, but only beside a temp name: the live `shelf.db-wal`
+holds data. It also takes the three fixed names older releases left,
+`shelf_backup.db`, `shelf_backup.db.enc` and `shelf_restore_tmp.db`. The temp prefix is `shelf_dbcopy_`, never
 `shelf_backup_`: that is the name of the file the user downloads, and a sweep
 on it would delete a real backup someone copied into the data directory.
 
 **Each archive record imports whole or not at all.** The plan matches a record
-to a live item exactly on ISBN, then on UPC (the key the insert funnel's
+to a live item on ISBN (exactly, then, for an old item, without the white space
+stored around it: `Library.holding`, which the CSV import uses too), then on UPC (the key the insert funnel's
 collision rule uses, so a UPC twin is a `skip` or `update`, not a failed
-insert), then — only for a record with no ISBN (G81) — on title + authors
-(`archive_match._dedupe_lookup`). A record is
+insert; both in `archive_match._dedupe_lookup`), then — only for a record with no
+valid ISBN (G81) — by title, together with every other record of that title
+(`archive_pairs`; see *Same-title items in an import* below). Both stages build
+that pairing with one function, `archive_plan._paired`, over the items that were
+there before the import. `_classify` puts the parts in order: a live ISBN or
+barcode, a live title match, then Trash the same way. A record set aside is a
+`skip` with no `basis` and its reason in `aside`. Each plan record carries `twin`,
+the id of its partner, and apply treats another partner as drift. A record that
+fails its write does not give its item to another record: the others keep the
+partners the preview showed. A record is
 preflighted first (`archive_plan._record_preflight`, and the platform decision in
 `archive_apply._apply_record`), so the preview names every refusal it can
 predict before anything is written (`GOTCHAS.md` G190). It is then written
@@ -2144,10 +2414,60 @@ purpose: that one rewinds the archive's run state and raises the archive's
 error type, and sharing it would put the archive import at risk for no
 change in behaviour.
 
+**Same-title items in an import are paired together, before the first write.**
+A row with no ISBN, barcode or ASIN to go by can only be placed by its title, and
+two items can share title, author and type. Four modules, each with one job:
+
+- `services/title_pairs.py` is the rule for one title: its rows and its items,
+  Trash included, in, and one answer per row out: an item, a new item, or a reason
+  to set it aside (`repeat`, `unsure`, `deleted`). Pure. Best agreement goes first,
+  so neither file order nor id order decides anything the rows can.
+- `services/import_pairs.py` reads the household's items once and runs the rule for
+  each title of the file. It then pairs the title **again, in memory, against what
+  the rows would leave** (the second-run check). If the next import of the same file
+  would answer differently, the whole title is set aside as `unsure`.
+- `csv_pairs.py` and `archive_pairs.py` prepare each side's rows, let an identifier
+  decide first, and project what the writer would leave. **A change to
+  `update_from_row`, `_update_fields` or a restore must be made in the projection
+  too**; `tests/test_same_title_random.py` compares the two.
+
+A CSV row that fails gives its item back, one found by its barcode included, and
+the title's rows that have not run are paired again (`FilePairs.failed`), so a
+corrected repeat still lands. Of the rows that share a new barcode only one makes
+an item: a later one counts once every row before it has failed. An archive record that renames the item its barcode
+found counts for the new title only when its update would pass every check the
+preview knows; otherwise the item stays under its old title. A second record
+that an ISBN or a barcode leads to the same item is a `repeat`, and so is a
+second record with the ISBN of a book the import is about to add. A record that
+the create checks refuse does not count as that first one. A deleted record is out
+of date, so it is the `repeat` when the file holds a live record of the same ISBN
+and type, wherever each stands. If that live record cannot be added, the deleted
+one may still land in Trash, but it is never written over a live item. Rows are
+an item each in an archive, an Audible file and Shelf's own CSV, which is known by
+its `source` column; in any other CSV a repeated title is one book
+(`csv_pairs.rows_are_items`), and its second row takes an item of its own only when
+it agrees with that one better than with the first row's. Both answers carry `set_aside` and `set_aside_count`,
+and those rows are counted as skipped.
+
+**CSV rows marked `deleted` run last, and never edit an item.**
+`csv_import.rows_deleted_last` holds them back until every other row has run,
+because a deleted row read first could claim the in-file key its live
+twin needs. Row numbers stay the file's own. Only the generic format has the
+column. `import_row` skips a deleted row that matches any item, live or
+trashed, in both modes and before any write. The skip also comes before the
+row's location is checked, so a match is skipped even when its `Room / Shelf`
+does not exist. A deleted row that matches nothing is created, so its location
+is still checked. By title it takes only an item in Trash, unless it is the
+title's only row and there is only one item. Beside a live twin it is a second
+item in Shelf's own CSV, and set aside as `deleted` in any other. The archive does
+not reorder, and matches only against items that were there before the import.
+
 **The archive carries `reads`**, the exporting user's reads of every exported
 item, Trash included, as `{item_id, started_at, ended_at, outcome,
 created_at}`, with no format-version bump: an older reader ignores the key and
-imports no history. The two provider links, `hardcover_read_id` and
+imports no history. A shared read also carries `shared: 1`; without the key a
+read is not shared, and the import honours it only on a `finished` read.
+`session_key` does not travel: it guards one submission on one server. The two provider links, `hardcover_read_id` and
 `abs_finish_id`, do not travel: each names a row in one person's account. After
 a restore, the one-day rule recognises an imported Audiobookshelf finish. On import a non-empty `reads` wins; otherwise a non-empty
 legacy `reading_log` is read as `finished` reads
@@ -2268,7 +2588,7 @@ are load-bearing rather than stylistic:
 
 - **`TEMP`, because a persistent view would make every backup unrestorable.**
   Backups are taken with `VACUUM INTO`, which copies the whole persistent
-  schema, and the restore validator in `app/routers/settings.py` refuses any
+  schema, and the restore validator in `app/services/db_restore.py` refuses any
   uploaded database containing a view — a view can embed arbitrary SQL. A
   persistent `items_live` would therefore be copied into every backup and
   rejected by Shelf's own restore. A TEMP view appears in `sqlite_temp_master`
@@ -2286,8 +2606,9 @@ The trade the TEMP choice makes is that a connection bypassing `get_db()` has
 no view and fails with `no such table: items_live`. That is loud rather than
 silent, and no other `sqlite3.connect` call in the app queries item rows:
 `init_db()`'s version check reads only `sqlite_master` and `schema_version`,
-and a restore validates the uploaded temp file's schema, then copies that file
-over the live database whole.
+and a restore's own connections read the uploaded file's schema, run its
+integrity check, read the live session versions and copy whole databases. The
+restore migrates the uploaded file through `get_db(path)`, which has the views.
 
 **A second TEMP view, `copies_live`, does the same for `item_copies`** — and it
 **joins the items relation**, which is the design decision rather than an
@@ -2345,11 +2666,22 @@ object rather than to the edition: `condition`, `acquired_date`,
 (`ON DELETE SET NULL`). `(item_id, copy_number)` is unique and a partial
 unique index allows at most one `is_primary = 1` row per item; permanently
 deleting an item cascades to its copies (trashing one writes nothing to them). **`items.location_id` is the compatibility seam**:
-`item_write.py` mirrors a written `location_id` into that item's primary copy
-(creating it if needed), a null never invents a copy, and secondary copies are
+`item_write.py` mirrors a written `location_id` into that item's primary copy.
+With no primary copy, it creates one for an owned item only; an unowned item
+keeps the location in the seam alone. An update that turns an unowned, located
+item with no live copy owned creates that copy (`_copy_what_became_owned`). A
+null never invents a copy, and secondary copies are
 never moved by the legacy field. In the other direction, `add_copy` sets the
 item's location to its first copy's, and clears it when that copy has none — see `app/services/item_copies.py` and
-`docs/item-copies.md`. The upgrade backfill creates a primary
+`docs/item-copies.md`. Two writes skip the seam on purpose, both for a merge.
+`item_write.set_location_without_copy` is for a kept item with no live
+copy and no location: it takes the merged-away item's location as a field and
+creates no copy. `item_write.mark_owned_without_copy` marks the kept item owned
+because the merged-away one was, and does not turn the kept item's wished-for
+shelf into a copy. The edit form drops a blank location over a blank stored one,
+since writing it would clear a primary copy's own shelf. It also drops an
+unchanged location on an item with no live copy, since writing it would create
+one. The upgrade backfill creates a primary
 copy only for an item that is *both* owned and already located; `owned` alone
 is not treated as evidence that a row is physical.
 
@@ -2360,8 +2692,8 @@ the seam, because a merged item legitimately has copies in two rooms and the
 seam names only one. (They read it through `copies_live`, not the physical
 table — see the read invariant below — except the archive export, which carries
 trashed and departed copies and so reads the physical table.)
-Where an item has no copy rows at all — the conservative backfill leaves
-wishlist rows without one — those readers fall back to the seam, which is then
+Where an item has no copy rows at all — an unowned item with a location has
+none — those readers fall back to the seam, which is then
 the only answer there is. Browse's Location filter, its counts and its list
 view's Location column read every live copy as well as the seam, so an item is
 found under each place it sits (still one row per item). Scan's Move mode, the
@@ -2376,7 +2708,10 @@ table, and `purge_copy` (Trash's Delete permanently, trashed copies only) /
 ways one leaves it, exactly as `item_write.py` is for `items`: column names are validated against
 `PRAGMA table_info`, so an unknown column raises instead of being dropped, and
 a location change clears the copy's location-scoped `position_order` unless the
-caller sets one explicitly. `tests/test_item_write.py` enforces the funnel by
+caller sets one explicitly. Both check a `location_id` they are given
+(`write_targets.validated_location_id`): one that is not in this library raises
+`UnknownLocationError`, a `ValueError`, and the reply is the same whether
+another library has it or nobody does. `tests/test_item_write.py` enforces the funnel by
 scanning `app/` for raw statements. Two set-based `INSERT ... SELECT` backfills
 stay raw and are allowlisted by path — migration 26's, which runs before any
 application code is importable, and `backfill_legacy_locations`. `add_copy`
@@ -2436,7 +2771,13 @@ not grow a column per family:
   `musicbrainz_release_id` is `UNIQUE`, which is what makes re-adding a release
   update rather than duplicate it, while `musicbrainz_release_group_id` is
   indexed and *not* unique — that is how the vinyl and the CD of one album find
-  each other.
+  each other. **The release id counts only for a music item.** An item changed to
+  another type keeps its release row, but `music._release_holder` no longer
+  answers with it, and `music_catalog.save_release` clears the id from such an
+  item of the same library, in Trash or not, when it saves it on another. A scan
+  with a music type picked also passes over such an item, which still holds the
+  barcode (`items_common._find_barcode_row`). Format links are made between music
+  items only.
 - **Periodicals.** `periodical_publications` is the ongoing thing, with a
   `COLLATE NOCASE` ISSN unique within its household (each household has its
   own publications); `periodical_issues` is 1:1 with `items` and
@@ -2446,6 +2787,10 @@ not grow a column per family:
   by a different one, and a title match only lets an ISSN-less publication
   adopt its first ISSN. So same-titled editions — the US and UK *Wired* —
   stay separate publications.
+  An issue is recognised by its full barcode (EAN and add-on), else by volume
+  and number, else by date. When the scan and a stored issue both have a full
+  barcode and the two differ, number and date cannot match them: numbers restart
+  every year, and the match may mark a wish as owned.
   The family is named rather than hardcoded to `magazine` so journals and
   newspapers can join it without every consumer being rewritten.
 
@@ -2479,18 +2824,55 @@ excludes every item already in the component, so a redundant edge cannot be
 added merely to make a transitive member direct. Adding and removing need
 editor or admin; the panel itself is readable by a viewer. Reads go through
 `items_live`, so a trashed item leaves every panel, search and link target.
-Only two callers infer a `format` link, and both after their own
-transaction has committed, on a fresh connection:
+Only two callers infer a `format` link from an ISBN or a title, and both after
+their own transaction has committed, on a fresh connection (the pressings of one
+MusicBrainz release group are linked by that id, in `music_catalog.py`):
 `audiobookshelf.auto_link(origin_ids)` runs after every Audiobookshelf sync
 for the synced rows, and after an Audible CSV import for the audiobooks it
 created or matched. The sync runs it once per target household, inside that
 household's scope and after that household's libraries are written, so a
 `format` link never spans households. It links an origin to a live row of a different media
 type that shares its ISBN, or else its normalized title and first author.
-The title normalisation keeps letters of every script, and a title that
-normalises to nothing never title-matches.
+The title is compared by `title_match.title_key`, after a leading English
+article and the subtitle are dropped, and a title that normalises to nothing
+never title-matches. `title_match.same_volume` then compares the numbers of the
+dropped part or, when that has none, of the stored subtitle. When these are equal,
+the volumes that both stored subtitles name must be equal too: "Saga: Part One"
+with "Volume 1" is not the one with "Volume 2". `key_numbers`
+reads them: digits, roman numerals up to xii, a number word up to twelve beside a
+volume word ("Book One", "Erster Band"), and in Chinese and Japanese 第一巻 and
+marks such as 上 and 下. On `True` (the same numbers, or none) the two are linked.
+On `False` (other numbers or volumes, or one title goes on with a volume number in
+digits or roman numerals) they are not. On `None` (one side alone has a number, which
+may be a year, an edition or a volume in words) they are linked only when all items
+with that title and a compatible author, the origin included, name one volume at
+most, by title and by stored subtitle. A `True` where one side alone stores a volume
+is checked the same way, among the items with the same numbers
+(`title_match.not_among_volumes`). When the origin has the number, the same must hold
+for the authors that fit the other item: one with no author fits two volumes whose
+authors are spelled differently. Import library asks the same function
+(`routers/hardcover._of_the_same_volume`). It takes an item on `None` only when
+the book, the items with that title and author, and those this run added name
+one volume at most, that item has no Hardcover id, and a numbered book brings one.
+`auto_link` keeps each title's keys for the length of one
+call, because it compares every origin with every item.
+
 The Related Media panel never infers one: a `related` or `adaptation` link
 exists because someone made it.
+
+**Import library matches a title under the write lock, and by its author.** The
+title index (`_TitleIndex`) is read before the first book and says only which
+ids to look at. `_title_candidates` takes in the items added since, then reads
+the candidates again under the lock that covers the write, and compares title
+and surname again. So an item that was renamed or trashed during the run is not
+written to, and one that a person added is found. Left out of the items added
+since are those linked to a Hardcover book. An item the run itself made is never a
+match by title, so two records of one title stay two items on a first import. It
+only shows the volume rule which volumes exist. Among the candidates,
+`authors.matches` compares the book's first author with the item's first author.
+If any agrees, only those stay; if none does, the ones linked to a Hardcover
+book drop out, since they are another person's book. An unlinked item comes
+before a linked one. Then the volume rule above decides.
 
 Secrets in `settings` are encrypted with a key kept *outside* the database
 (`data/encryption.key` or `SHELF_ENCRYPTION_KEY`), so a DB backup contains
@@ -2534,9 +2916,11 @@ are deliberately *not* collapsed — `authors.matches()` treats "J. Smith" and
 "John Smith" as one person, which is right for validating a lookup and wrong
 for counting contributors. The funnel refuses a bare string (iterating one
 would store its characters) and a bare mapping (iterating one would store
-its keys), so a client whose payload may be a string wraps it at its own
-call site, and a client with no parse guard of its own drops any other
-shape before calling. BN (`bn.py`) uses the same funnel after MARC author-relator
+its keys), so each client drops a wrong shape before calling. Open Library,
+Google Books and Hardcover's edition and library answers read the list through
+`provider_fields`: a string or a mapping in its place is dropped, and the book
+is kept without authors. `hardcover.search_books` wraps a string instead, since
+that search index sends one author that way. BN (`bn.py`) uses the same funnel after MARC author-relator
 filtering, preserving distinct coauthors. The other national-bibliography clients
 build their own value: `dnb.py` joins a list that has
 already been through MARC relator filtering and `matches()` de-duplication,
@@ -3064,15 +3448,60 @@ bytes, and writes through a temp file and `os.replace`, so a half-written
 file is never served. Every download — the provider cascade, the scan
 preview and the Audiobookshelf sync — reads through `outbound.fetch_capped`,
 which stops the read once the body passes the cap instead of buffering it
-first. `covers.publication_lock` serialises the final file swap across threads
+first. When it follows redirects, the cap applies to the last body only. `covers.publication_lock` serialises the final file swap across threads
 and processes, so a writer that passes `store_cover` its `commit` (the music
-artwork choice) can put the old file back when the commit fails without
+artwork choice and `cover_fill.attach`) can put the old file back when the commit fails without
 undoing a newer upload. A caller holds the database write lock before it takes
-this one, never the reverse. Every `cover_path` write goes through `covers.set_item_cover`, except
-the remove route; its required `touch` says whether the write stamps
+this one, never the reverse. A merge passes its `commit` too
+(`item_merge.copy_cover`). Every `cover_path` write goes through `covers.set_item_cover`, except
+the remove route and two that use `update_item_fields`: a merge and the edit
+form's upload. Its required `touch` says whether the write stamps
 `updated_at` — a user's cover verb does, a sync or add flow does not — and
 Cover Review's queue order depends on that. (`tests/test_cover_single_writer.py`
-and `tests/test_item_write.py` pin both funnels.) Misses are retried by a background **cover queue**
+and `tests/test_item_write.py` pin both funnels.)
+
+**An automatic cover is only ever added to an item that still has none, and
+only when what it was found by is still true** (`services/cover_fill.py`). A
+job reads the item (`cover_fill.read`), keeps the image in memory
+(`covers.Staged`, the `into` of a download), and hands both to
+`cover_fill.attach`. That reads the item again under the write lock, and drops
+the image unless the item is live, has no cover, and has the same cover file
+and the same "no cover" answer as before. The file counts as well as the
+column because the picker writes the file first. These must also be unchanged:
+
+| The image was found by | Must be unchanged |
+|---|---|
+| a hint, the ISBN, the ASIN, LibraryThing | `isbn`, `asin`, `media_type` |
+| the title search | the same three, `title` and `authors` |
+| the Audiobookshelf record | `abs_id` |
+| the Hardcover book | `hardcover_book_id`, `media_type` |
+| the BGG game | `bgg_id`, `media_type` |
+| the Komga book, the RomM game, the music release | `media_type` |
+
+So a small title edit after a scan does not cost a cover found by its ISBN. An
+ISBN found by the title search follows the same rule (`cover_fill.store_isbn`).
+A dropped image is logged at INFO and not searched for again.
+
+A job that waits carries the item as it was when it was chosen; read later, an
+answer given meanwhile would look like the start. Every queued job carries the
+cover file and the "no cover" answer, also into a retry, and with an image hint
+the ISBN, ASIN and type the hint was found for as well. Each cover of a
+Hardcover import that does not overwrite carries its first reading. When a
+carried value changed, the job is dropped with no request.
+
+Two kinds of writer stay outside the rule: a person's own choice, where the last one wins, and the
+request that adds the item and downloads its cover itself. A Hardcover import
+set to overwrite replaces covers on purpose.
+
+**A fetched synopsis follows the same idea** (`services/synopsis.py`), for the
+item page's button and for the bulk fill. `synopsis.read` gives what the lookup
+searches by, and `synopsis.store_if_empty` reads the item again under the write
+lock. It writes only when the item is live, has no synopsis, and has the same
+`isbn`, `title`, `authors` and `media_type`. An item that got a synopsis meanwhile
+counts as found and keeps it. The bulk fill reads each item just before its
+lookup, so one filled earlier in the run is not searched for.
+
+Misses are retried by a background **cover queue**
 (`services/cover_queue.py`). For an **audiobook with an ASIN**,
 `resolve_missing_cover` asks Audnexus for the Audible edition's cover after
 any caller hint and **before** the ISBN chain, so the queue, the startup
@@ -3149,13 +3578,18 @@ than being shown as a genuine miss.
 item acts on the item or reports.** `app/services/barcode_resolve.resolve` is
 the one resolver for every existing-item mode: an exact copy-barcode match
 first (physical tables, so a trashed copy, a departed copy or a copy of a
-trashed item is still found and reported), then the ISBN and UPC reads. Its result is the item row
+trashed item is still found and reported), then the ISBN and UPC reads. The ISBN
+read looks for every form an old row may hold (`isbn_holder`, see the write
+funnels below). Its result is the item row
 plus `copy_id`, `copy_number`, `copy_location_id`, `copy_location_name`,
 `copy_in_trash`, `copy_left_on` and `copy_left_reason`, all empty unless a copy barcode matched. Inventory and Move
 relocate that copy alone (and clear its `missing_since` mark), Lookup names it, Add and Wishlist report the
 existing item before any provider lookup, and Lend, Return and Quick Rate act
 on the item. The ISBN read orders its rows live before trashed, then a row that
-can sit on a shelf before an `ebook` or a row with an `abs_id`, then by id. It
+can sit on a shelf before an `ebook` or a row with an `abs_id`, then the row
+stored under the ISBN-13, then by id. The UPC read orders live before trashed,
+then owned before not owned, then by id, because items of two types can share a
+barcode; Add's own look puts the chosen type before all of that. It
 is an order and not a filter, so an ebook alone still resolves. Shelf Fill passes
 `shelf_hint`, its media-type choice, and the read then picks by type instead,
 live before trashed. It may answer "no match", and Add then files the physical
@@ -3213,9 +3647,13 @@ paths and is never inserted. An expired session is the usual cause, and each
 path sees it differently. A typed scan goes through htmx and gets the 401 with
 `HX-Redirect`. `app.js` refuses it at `htmx:beforeOnLoad`, before htmx reads that
 header, so the page, its results and an open choice card stay. A pick on a card
-and Shelf Fill's **Look up again** are treated the same. The camera uses
-`fetch()`, follows the 303 and reads the sign-in page with a 200, which holds no
-card. Both say *Scan failed*.
+and Shelf Fill's **Look up again** are treated the same. While unsent scans exist
+only in memory, so is every other htmx request on the page (the scan queue,
+below). The camera uses
+`fetch()`, which follows the 303 to the sign-in page's 200, so both `onScan`
+functions test `resp.redirected` (or a 401) before `resp.ok`. Every path says
+*You are signed out. Sign in and try again.*, and the camera overlay adds a link
+to `/login`. Any other reply without a card says *Scan failed*.
 
 That catch-all error arm can also carry a **manual-add offer** — the button
 that opens the Scan page's Add by hand panel with the typed text as the
@@ -3305,8 +3743,9 @@ error is not read as a spent quota. No client raises for a
 rejected credential or a spent quota any more.
 
 Three of the four ISBN sources never enter `outbound.fetch` at all: they call
-`outbound.acquire` and issue `client.get` themselves, then run the response
-they already hold through `classify_response`. A transport failure — a dead
+`outbound.acquire` and send the request themselves, then run the response
+they already hold through `classify_response`. Open Library answers
+`/isbn/…` with a redirect, so it passes its response to `outbound.follow` first. A transport failure — a dead
 socket or a timeout — is caught inside the client and returned as
 `transport_failed`, the same as any other outcome; no source propagates one,
 Open Library included, so `_lookup_metadata` and the *Add by ISBN* path both
@@ -3320,7 +3759,11 @@ source propagates" has to cover the *parse* as well as the request: an
 unreadable body — a proxy page returned as 200, a MARC record shaped in a way
 the field mapping did not anticipate — is caught inside the client and
 returned as `no_match`, so the cascade falls through to the next source
-instead of failing the scan. Open Library's follow-up work and author
+instead of failing the scan. **One odd field is not an unreadable body.** For
+Open Library, Google Books and Hardcover a title is required. Any other field of
+the wrong type is left out, and a list entry of the wrong type is skipped. The
+readers in `services/provider_fields.py` do this; they never raise and never
+convert a value. Open Library's follow-up work and author
 requests sit outside that guard on purpose: they run after the edition is
 already a hit, so a dead socket there costs fields and leaves the hit
 standing, rather than being laundered into "no such book". A failed work
@@ -3345,9 +3788,17 @@ ids, outcomes and statuses only.
 **Outbound pacing** (`services/outbound.py`, limits in `config.py`): every
 external host has a minimum interval matching its published rate limit,
 with retry on transient failures. This is what lets a 200-book session not
-get throttled. `api.audnex.us` runs at 1 req/s (it reports 300 per minute;
+get throttled. **A followed redirect waits its turn too**, at its own host: a
+client sends each request unfollowed, and `outbound.follow` calls `acquire`
+before every hop. `fetch` and `fetch_capped` do that for a caller that passes
+`follow_redirects=True`, and the whole chain is then one attempt: a transient
+failure on any hop starts it again from the first address. `api.audnex.us` runs at 1 req/s (it reports 300 per minute;
 its self-hosted README documents 100). The daily release-radar pass rides the same
-`api.hardcover.app` interval as every other Hardcover call. Retries honour a server's `Retry-After` up to a fixed ceiling
+`api.hardcover.app` interval as every other Hardcover call. So does the lookup of
+missing series (`routers/hardcover.py`): it allows one run for each library, and
+holds which libraries are running and where a run stopped in memory, which is
+enough because Shelf is one server process. A start names the library its page was
+drawn for, and is refused when another one is active. Retries honour a server's `Retry-After` up to a fixed ceiling
 (`RETRY_AFTER_MAX`, 30s); a stated wait beyond that ends the attempt and
 returns the response at once, on the reasoning that a server asking for an
 hour is reporting a spent quota rather than a blip — a 403 from Open Library
@@ -3383,22 +3834,93 @@ takes a location id — a stale id is refused before settings, providers or
 inserts are touched, never surfaced as a foreign-key failure), then runs each
 row through the metadata pipeline. Photos are never stored.
 
+**Every model answer becomes rows or a `VisionError`.** An empty list is a
+valid result: the model found nothing. Each adapter first checks its own
+provider's reply around the text (an "unexpected response" when that is not as
+expected). The text then goes through one decoder (`_decode_books`) and one
+shape rule (`_clean`): a bare list or a `books` list becomes rows, and any
+other shape is an "unreadable response" instead of "no books". An entry that
+cannot be used is skipped without losing the others.
+
+**Tile results are merged on the shared title key.** `vision.merge_tile_books`
+compares titles by `title_match.title_key`, the key behind every check in that
+module: it keeps the letters and digits of every script, and drops an accent
+only where a title may be written without it. A mark between two digits separates
+two numbers, so volume 1.5 is not volume 15. Two rows are one book when their
+authors and ISBNs do not conflict, their numbers are the same in the same order
+(`key_numbers`; a number on one side only is a difference), and `keys_match`
+accepts the keys. That is a near match in an alphabet, to absorb a misread
+letter, and only equality in Chinese, Japanese and Korean, where one character
+can be the whole difference between two volumes. Two different number words at
+the same place are never taken for a misread letter, so "Ready Player One" and
+"Ready Player Two" stay two rows. An empty key never matches. The
+rule prefers an extra row to a lost one: the user can delete a row, but never
+sees a book that was merged away. When several tiles go in one request, the
+model is also asked to merge duplicates, before this rule runs.
+
+**A stored image size is not trusted.** `tiling.stored_long_edge` reads one
+that cannot work (not a plain whole number, or under 256) as the default, and
+one over 100000 as 100000. The planner and the Settings form both use it, so
+the form never posts such a value back; the save route
+(`tiling.submitted_long_edge`) refuses anything outside the range.
+
+**The page drops late results by photo generation.** Each new photo bumps a
+counter, and both a read and an add compare it after waiting, so an older
+request writes nothing to a newer photo's page. A late add still reports its
+outcome as a toast.
+
 What that pipeline is depends on the row's media type. The book family goes to
 Open Library on title and author and is handed to the cover queue. A row typed
 DVD or Video Game goes instead through `services/title_lookup.py`, the
 media-typed metadata adapter, to TMDb or IGDB — asked for a single result, and
 trusted only when `title_match.titles_match_exactly` accepts it. That guard is
-deliberately stricter than the book path's `titles_agree`, which strips a
+deliberately stricter than the printed ISBN's `titles_agree`, which strips a
 `": subtitle"` tail and would therefore accept *Dune* for *Dune: Part Two*.
 A row whose lookup was declined is reported as such, distinctly from one that
 was never eligible. Anything else (a CD, for want of a music provider) is
 filed title-only with no outbound request at all.
 
+**A title search answer must name the book.** Open Library's `title` parameter
+matches words over the titles of a work's editions, so the usual wrong answer
+has *more* words than the row: another volume, or a longer title by the same
+author. After the author check, `openlibrary.answer_for(title, result)` compares
+the row's title with every name of the work and of the edition returned (a
+record with a subtitle has two names):
+
+- none equal: the answer is refused whole. When this happens to every answer by
+  the row's author, the row is reported as declined.
+- one equal, but none of the record the ISBN came from: the right work in
+  another edition or volume, so the details are used and the ISBN is not. That
+  record is the edition when it has both an ISBN and a title, otherwise the work.
+- one equal there too: accepted.
+
+`title_match.search_title_agrees` decides "equal": the folded titles with roman
+numerals as digits, or the same with English number words as digits ("1984" is
+*Nineteen Eighty-Four*). It is equality and not `titles_agree`, whose near match
+and subtitle rule would accept *Aliens* for "Alien" and *Dune: House Atreides*
+for "Dune". It fails closed. `_search_isbn_for_item` applies the same two checks
+for the cover queue, CSV imports and the retry button.
+
+Both callers go through `openlibrary.answers_for`. With an author, the answers
+after a refused one are still tried. **Without an author the search ends at the
+first answer refused by its title.** Seen live: "Война и мир" was answered first
+by the novel under a double title, which is refused, and then by lectures about
+it, which differ only in the subtitle. Only an author could tell those apart.
+
+**A refused printed ISBN stays refused.** When the ISBN lookup names another
+book, confirm drops every search answer that carries that ISBN. Later,
+`resolve_missing_cover` never writes an ISBN to an item whose `source` is
+`photo_intake`, and never downloads a cover by one that it found. The item
+records no refusal, but the source is enough: confirm has already run the same
+search for it. So an Archive Update keeps that source on the item
+(`archive_match.withheld_columns`); any other source is still overwritten.
+
 **Invariant: non-book rows are enriched by a direct provider lookup and a
 direct cover download, and they bypass the cover queue by design.** The queue's
-`resolve_missing_cover` falls back to a title search, which accepts the first
-Open Library hit for an item with no authors and then stores the ISBN it found
-— that once wrote a novel's cover *and* its ISBN onto a cover-less DVD row.
+`resolve_missing_cover` falls back to a title search for books, and then stores
+the ISBN it found — that once wrote a novel's cover *and* its ISBN onto a
+cover-less DVD row. The search now needs a matching title, but that does not
+help here: a film and the novel it was made from share theirs.
 `cover_queue.COVER_REQUEUE_MEDIA_TYPES` is what keeps non-book rows out, and
 widening it is the mistake this invariant exists to prevent; the disc and game
 covers are fetched straight through `covers._download_to_item` instead.
@@ -3441,24 +3963,39 @@ the queue and walk the reviewer backwards.
 
 ## Background tasks
 
-Started in the app lifespan, each polling every 5 minutes and reading its
-schedule from `settings`: Audiobookshelf sync, Hardcover reading-status
-sync, overdue-loan reminder digest (ntfy / webhook via `services/notify.py`),
-the wishlist price-alert pass (`services/price_alerts.py`), the release-radar
-pass (`services/release_radar.py`), plus the cover queue worker. All are plain `asyncio` tasks in the one
-process. Each scheduled pass runs its body once per household (see
-*Households*) — the Hardcover pass once per user, then per household — except
-the Audiobookshelf sync, which runs once per pass. Its source is one instance-wide ABS server, and each
-ABS library belongs in exactly one household, so a loop would copy every
-library into every household. `sync()` instead groups the included
-libraries by target household (`library_targets`; a library mapped to a
-household that no longer exists is skipped and counted as an error) and
-writes each group inside `household_scope(hid)`. The sync is idempotent per item — an unchanged item
-is neither rewritten nor re-covered, and a same-format ISBN already present
-is adopted rather than inserted — and isolated per library: a library whose
-item listing fails (a transport error, a non-200, or a body of the wrong
-shape) is counted as an error, and the rest still run. One warning per run
-names every library that failed this way, with its reason.
+**Work a request starts and does not wait for** goes through
+`background.spawn()` (`app/background.py`): the cover hand-off after a CSV
+import or a photo confirm, and the push of a reading state to Hardcover. It
+holds a reference until the task ends and logs a failure at ERROR with its
+traceback, so it shows in Settings → Logs. The task copies the caller's context,
+and with it the household and user scope. `tests/test_background_spawn.py`
+refuses a bare `create_task` or `ensure_future` whose result is dropped.
+
+The scheduled passes and the cover worker are different. They are started in the
+app lifespan, and each scheduled pass polls every 5 minutes and reads its
+schedule from `settings`: Audiobookshelf sync, Hardcover reading-status sync,
+overdue-loan reminder digest (ntfy / webhook via `services/notify.py`), the
+wishlist price-alert pass (`services/price_alerts.py`), the release-radar pass
+(`services/release_radar.py`), the optional update check
+(`services/update_check.py`), plus the cover queue worker. All are plain
+`asyncio` tasks in the one process. Each scheduled pass runs its body once per
+household (see *Households*) — the Hardcover pass once per user, then per
+household — except two. The update check runs once for the server and reads no
+household table. The Audiobookshelf sync runs once per pass. Its source
+is one instance-wide ABS server, and each ABS library belongs in exactly one
+household, so a loop would copy every library into every household. `sync()`
+instead groups the included libraries by target household (`library_targets`; a
+library mapped to a household that no longer exists is skipped and counted as an
+error) and writes each group inside `household_scope(hid)`. The sync is
+idempotent per item — an unchanged item is neither rewritten nor re-covered, and
+a same-format ISBN already present is adopted rather than inserted. Each item is
+matched and written in one transaction that takes the write lock first
+(`_sync_item`), so an item another writer files meanwhile is found. Its warning,
+its count and the progress event come after that transaction has closed. The sync is also
+isolated per library: a library whose item listing fails (a transport error, a
+non-200, or a body of the wrong shape) is counted as an error, and the rest
+still run. One warning per run names every library that failed this way, with
+its reason.
 
 **An Audiobookshelf pass that calls `sync()` has three outcomes**, and
 `abs_last_sync` records which of them count as a run:
@@ -3479,7 +4016,7 @@ The count is kept in memory, so a restart clears it, as does a scheduled run
 that stamps. **Sync Now** calls `sync()` directly: it neither waits nor
 changes the count. The other scheduled jobs have no backoff.
 
-**`lifespan` owns the tasks it starts**: the five scheduled jobs and, unless
+**`lifespan` owns the tasks it starts**: the six scheduled jobs and, unless
 `SHELF_DISABLE_COVER_ENRICH` is set, the cover queue worker. Each has a name.
 On a normal exit and on an exception, including one raised while the tasks are
 being started, it cancels every one and waits until all have finished. It then
@@ -3487,7 +4024,7 @@ logs at ERROR, by name, any task that had failed. The wait has no timeout: one
 would return with a task still running. Tasks started by a request, such as a
 **Sync Now** stream, are not in this list.
 
-Each of the five scheduled jobs checks its feature flag (`abs_sync`,
+Five of the six scheduled jobs check a feature flag (`abs_sync`,
 `hardcover`, `lending`, `price_alerts`, `release_radar` — which also needs
 `hardcover`) at the top of every pass. A disabled
 job skips the pass without calling its service and without writing its
@@ -3495,7 +4032,10 @@ job skips the pass without calling its service and without writing its
 `price_alert_last_run` / `release_radar_last_run` stamp, so
 re-enabling does not pretend a sync ran. The loop never exits: turning the
 feature back on resumes it at the next five-minute wake, with no restart. The
-cover queue is core and has no flag.
+update check has a plain switch and no feature flag. While it is off, a wake is
+one small read. While it is on, it stores its time before the call, not after a
+success, so a failed attempt waits a day too. The cover queue is core and has no
+flag.
 
 **Two passes follow people, not libraries** (Households 2b).
 
@@ -3616,8 +4156,10 @@ whose series still has a live item, never-checked first and then oldest
 books with `get_series_upcoming` — a sibling of the completeness query that
 keeps announced volumes (the 1% readers floor applies only to books already
 out) and returns a `ProviderResult`. `no_match` marks the watch `not_found`;
-a transport failure records nothing, so the watch keeps its place;
-`rejected`, `rate_limited` or `no_credential` end the pass. Each book dated
+a transport failure, or an answer that cannot be read or saved, records nothing
+and counts as failed, so the watch keeps its place and the next one still runs;
+`rejected`, `rate_limited` or `no_credential` end the pass, and so does a locked
+or full database (`sqlite3.OperationalError`), which raises. Each book dated
 within the last 30 days or later (or undated, with this year's or a later
 release year) and not already owned or wishlisted — by `hardcover_book_id`
 anywhere, or by casefolded title in the series — is upserted into
@@ -3675,6 +4217,20 @@ reader's key. For the OpenAI-compatible card a blank address is
 the comparison; for the other three a blank means "off". A refused save writes
 nothing and redirects back with a message asking for the key again. A RomM cover is fetched with the token, so its URL must have
 the configured server's origin: scheme, host and port.
+
+**A refresh never erases.** The three syncs share one rule for an item they
+already know: a value the server sends is written, a value it does not send
+leaves the column alone, and a cover is downloaded only when the item has none.
+For Audiobookshelf an empty string counts as not sent. The servers give no
+usable sign that a cover changed, and a wrong guess would destroy a chosen one.
+The one deliberate erasure is an ASIN that an old Audiobookshelf sync stored in
+`isbn`. Because a kept ISBN can meet a format change, the Audiobookshelf sync
+checks the ISBN the row *will hold* against its `UNIQUE(household_id, isbn,
+media_type)` twins, not only the ISBN it received, and skips the item on a
+match. The same format change can meet `UNIQUE(household_id, upc, media_type)`,
+so for a linked item it also looks for another live item with that item's stored
+`upc` under the new format, and skips on a match. A holder in Trash is refused
+by the update funnel instead (see *Writing items*).
 
 **Provider identity lives in a side table whose primary key is the provider's
 own id** — `romm_records(romm_id, item_id, platform_id)` and
@@ -3748,7 +4304,10 @@ are committed so the image needs no Babel. They are **generated output**: CI's
 `restamp` job recompiles them on `main`, and a pull request that carries one is
 refused, like `app.css`. `make i18n` extracts and compiles. `make check-i18n`
 fails when a marked string is missing from a `.po`, and when a `.mo` is stale,
-except on a pull-request build, where a stale `.mo` is only reported. The `.po`
+except on a pull-request build, where a stale `.mo` is only reported. It also
+refuses, everywhere, text that nothing marks (`scripts/i18n_text.py`): bare
+sentences in templates and in script messages, and media types printed without
+`_()`. The `.po`
 files are also written by Weblate, which proposes community translations as
 pull requests, so the writer keeps a catalog's header as found and never
 rewrites a `.po` on compile. Each user picks a language on the Account page (any role);
@@ -3765,6 +4324,48 @@ desktops (a fine, hovering primary pointer: a webcam, which html5-qrcode's
 default resolution and small qrbox read poorly) and html5-qrcode on other
 touch devices.
 
+**The light and the dark theme are one list of colours**, `--shelf-*` in
+`static/css/input.css`. Each line holds the light value and the dark one, and two
+switches, `--light` and `--dark`, drop one of them. The Tailwind names
+(`text-shelf-muted`, `bg-shelf-card`) point at the list, and so do the chart
+colours in `app/services/charts.py`. The class on `<html>` sets the switches:
+`light`, `dark`, or `auto`, which follows `prefers-color-scheme`. The server
+writes that class, so the first paint is right with no script, and on `auto` an
+open page follows the device at once. It comes from the signed-in person's
+`user_settings.theme`, which `app/auth.py` reads in the same statement as the
+account; no row, or any other value, is `auto`. A page without a sign-in, a share
+link included, has no user in its context and is `auto`.
+`fragments/theme_color.html` gives the browser bar the same colour. `dark` on an
+element inside a page gives that part the dark colours back: the camera result
+and the yellow Wishlist badge. The wrap-up image, the printed labels and the
+valuation report have fixed colours of their own. `make check-colours` refuses
+any other colour that ignores the theme, and `tests/test_theme.py` measures the
+contrast of the list.
+
+**Closing a camera covers one that is still starting.** The browser may answer
+long after the reader pressed Cancel, so the scanner engine and Photo Intake's
+`static/js/intake-capture.js` keep the same contract:
+
+- `stop()` cancels a start in flight. A stream that arrives for it is ended and
+  never shown.
+- Each start owns only its own stream. A cancelled one never touches the stream,
+  the picture or the result of a newer one. Two starts with no stop between them
+  share one request.
+- A cancelled start is not a failure: its promise resolves `false`, a live one
+  resolves `true`, and only a start that is still wanted rejects. So a page's
+  `catch` is always about the camera it is showing.
+- No barcode is reported after a stop. ZXing's `resume()` opens the camera again,
+  so it is a start and follows the same rules. If the browser refuses it, Scan and
+  Shelf Fill close the viewfinder and say so.
+- Leaving the page (`pagehide`) is a stop.
+
+A page that waits before it starts the scanner (Scan, Shelf Fill and the edit
+page) checks after each wait that the camera is still the one it opened.
+html5-qrcode opens the camera itself and offers no way in, so there a cancelled
+start may light the camera for a moment before it is ended. The wanted aspect
+ratio goes into the camera request, because the library would otherwise apply it to
+a stream it has not handed over, and leave the camera on if that failed.
+
 **A click- or submit-triggered htmx control is guarded by default.** A
 delegated listener in `static/js/app.js` marks the control that issued a
 request `aria-busy` (a spinner in CSS) and disables it — a form's submitter,
@@ -3775,9 +4376,12 @@ not disable, and ignores a request a form listener cancelled, which gets no
 `afterRequest`. What it disabled is keyed on the request's `xhr`, not the
 element, because htmx rewrites `detail.elt` between events. It works
 alongside `hx-disabled-elt` rather than deferring to it. A control carrying
-`data-busy-keep-enabled` is marked busy but never disabled: the rating
-control's star buttons use it, because a disabled button drops focus and
-htmx then has nothing to restore it to after the `outerHTML` swap. So a new htmx
+`data-busy-keep-enabled` is marked busy but never disabled. Repeatable
+controls such as the rating control's star buttons use it, because a disabled
+button drops focus and htmx then has nothing to restore it to after the
+`outerHTML` swap. The submit buttons of the Scan and Shelf Fill barcode forms use
+it for another reason: a disabled one would swallow the Enter of the next scan
+(the scan queue, below). So a new htmx
 button needs no attribute to be guarded, and an Alpine control can opt into
 the same look with `:aria-busy`. The 2px bar at the top of the viewport
 remains for requests no control started (lazy loaders, polling,
@@ -3792,10 +4396,81 @@ timeout or an abort, and a 4xx or 5xx also counts); focus is on the page body
 now, so a user who moved it elsewhere keeps it there; and the button is still
 on the page and not disabled. Focus returns without scrolling, and it shows a
 ring only for a keyboard user, because the browser decides that. A success is
-left alone: the swap or the handler decides where focus goes. **Scan and Shelf
-Fill are the exception.** Their `clear-scan-input` handler puts focus in the
-barcode field after every outcome, success or failure, because a barcode
-scanner types into whatever has focus.
+left alone: the swap or the handler decides where focus goes. **The Scan and
+Shelf Fill barcode forms are the exception.** Their buttons are never disabled,
+and the scan queue puts focus in the barcode field when a scan is submitted,
+because a barcode scanner types into whatever has focus. Nothing moves focus when
+the reply lands: the next code may be half typed, or the user may be in another
+field. The one thing that may take it is a card with `autofocus`, by the next
+rule.
+
+**An answer may take the focus only if the user has not moved on since the
+request was sent.** htmx focuses the first `[autofocus]` in what it swaps in,
+whatever the user is doing. A listener in `static/js/app.js` applies the rule to
+every htmx answer, so a fragment only marks its control and needs nothing else:
+
+- At `htmx:beforeSend` it remembers which element has the focus, and its text.
+- At `htmx:beforeSwap` the user has moved on if another element has the focus, or
+  if the same field holds other text. The page body and an empty field do not
+  count.
+- At `htmx:afterSwap` it then takes `autofocus` off what was swapped in,
+  out-of-band parts included. Another answer's part that has not settled yet
+  keeps its own.
+
+The state is kept by the request's `xhr`, so with two requests out each answer is
+judged by its own. There are two special cases. A queued scan (below) is sent
+after its field was emptied, perhaps with the next code half typed already, so
+any text in the barcode field counts as moving on, even if it was there when the
+request went out. And if the answer replaced the element the user had moved to,
+nobody has the focus after the swap, so the new control still gets it. The
+decision is made at the swap because htmx may put the focus back on a new element
+with the old id before it settles, 20 ms later, and the two cases then look the
+same. A user who moves in those 20 ms can still lose the focus.
+
+**A client-side queue owns sending on Scan and Shelf Fill.**
+`static/js/scan-queue.js` serves each `form[data-scan-queue]`. It stops the
+user's submit before htmx sees it, copies the form's values, empties the field,
+and sends the copies one at a time, in order, because each Shelf Fill scan takes
+the next position on the shelf. The request is still the form's own htmx request,
+with the copied values put in place at `htmx:configRequest`, so the swap, the
+toast, the sound and the Shelf Fill request key work as for any other. The queue
+advances on the XHR's `loadend`, not on `htmx:afterRequest`: htmx still holds the
+form's request at that event, so a submit made there would wait in htmx's own
+queue. A scan is answered when a 2xx reply holds a scan card; any other is listed
+as not sent until the user sends it again or discards it. Unanswered scans are
+mirrored to `sessionStorage`, keyed by library, user, reader and form URL. After
+a load they are listed and never sent on their own. The camera path does not use
+the queue.
+
+Two flags in the queue follow the session:
+
+- `signedOut` is true while the latest answer to a queued scan was the 401 with
+  `HX-Redirect`. With the list only in memory, that 401 to any other request on
+  the page sets it too. So does Send again when it finds nobody signed in. A lost
+  connection does not change it. Any other answer clears it, but only to a scan
+  that went out after the last signed-out answer on the page (`signOuts` counts
+  them): an older one says nothing about the session now. A return from the
+  browser's page cache clears it too. It shows the line with the **Sign in** link
+  above the buttons.
+- `askWho` is set by two events on `document`. `shelf:signed-out` is raised by
+  any signed-out answer to a queued scan, a camera scan, a pick or Look up
+  again. `shelf:drawn-for-another` is raised when `app.js` refuses a 409 with
+  `HX-Refresh`, the answer to a page drawn for another person. With the list only
+  in memory, any htmx request on the page can raise either one. Only a "same
+  person" answer clears the flag. While it is set, Send again first reads the
+  page again with a plain GET and compares
+  `data-scan-owner` (library, user, reader). A different owner, a sign-in page or
+  no usable answer sends nothing and keeps the list. It outlives `signedOut`
+  because an answered scan does not say who is signed in now.
+
+When the browser refuses `sessionStorage`, the list exists only in the page. The
+queue then marks its form `data-scan-queue-memory-only` while a scan is unsent.
+With the mark, every sign-in link on the page opens a new tab, and `app.js`
+refuses at `htmx:beforeOnLoad` the two answers that would leave the page: the 401
+with `HX-Redirect` and the 409 with `HX-Refresh`. It does so for every htmx
+request on the page, such as a title search or a change of shelf. Two more
+reloads for a page drawn for another person do not happen: `checkReadingAs()`
+and the camera's 409 on Scan. The refused request writes nothing either way.
 
 **`GET /api/tags` is the one source for every tag datalist** on the add
 surfaces (Scan, Shelf Fill, Photo Intake). `static/js/tag-suggest.js` — a
@@ -4078,7 +4753,10 @@ list (the other libraries' owned codes, above) is stored apart, under
 `shelf-store-elsewhere:<household>:<user>`, and swept on load the same way.
 It is written after the own dataset and, if that write fails for storage,
 removed alone: an offline reload then shows no "Also in" note rather than
-a stale one, and the own dataset is kept. The note names those libraries
+a stale one, and the own dataset is kept. It is also removed to make room when
+the own dataset or the scan queue cannot be stored. If the queue still cannot be,
+it lives in memory, the page says so, and each later queue write tries storage
+again. The note names those libraries
 on a `NOT IN LIBRARY` verdict only; the scan is still queued. A queue entry is
 `{isbn, at, household_id}`, deduplicated on `(household_id, isbn)`; an entry
 queued before libraries existed is stamped with the current library on first
@@ -4143,6 +4821,24 @@ matches. One case remains: Store's own first load after an upgrade can still
 pair the new page with the old files, because its offline copy has to stay on
 the cached addresses.
 
+### Numbers and JSON a request sends
+
+SQLite holds a signed 64-bit integer, and binding a wider one raises. So a
+number is checked before the handler uses it:
+
+- **A path, form or query parameter** takes a type from `app/row_ids.py`:
+  `RowId`, `FormInt`, `QueryInt`, `StoredInt` (inside a union or a list) or
+  `FiniteFloat`. Out of range is a `404` for a path id and a `422` for the
+  others. A census in `tests/test_row_ids.py` fails for a parameter with no
+  limits.
+- **Text that a route turns into a number itself** goes through
+  `app/numbers.py`: `whole` for a whole number between two limits, `amount` for
+  a finite number, zero or more. Both answer `None` and never raise, and the
+  caller keeps its own message.
+- **A JSON body read by hand** goes through `json_object` in
+  `app/json_body.py`. It answers `None` for anything that is not an object,
+  a body nested too deep to parse included, and the route refuses with a `400`.
+
 ### Item routers
 
 The item routes are four modules sharing the `/api` prefix: `items.py` (scan,
@@ -4164,11 +4860,32 @@ functions the routers call, split out under `items.py`'s 1600-line cap rather
 than to add a surface. `items_scan_modes.py` carries what a scan *does* to an
 item that already exists (lend, return, move, lookup, quick-rate; Inventory
 has its own module, `scan_inventory.py`, since 0.70.0) as plain handlers taking everything but the database and the scan log as arguments;
-`services/item_merge.py` is the same shape for merge. Split on 2026-09-07, when
+`services/item_merge.py` holds the merge: `merge_into` merges one pair and
+`copy_cover` runs once after the last, while the route in `items.py` keeps the
+request, the transaction and the wording of a refusal. Split on 2026-09-07, when
 two independent changes together pushed the module past the cap.
 `items_film_scan.py` is a third of this shape: the film tail of the UPC scan,
 moved out of `items_common.py` at that module's own size cap. It declares no
 router; `/api/dvds/add` and `/api/shelf-fill/film-pick` call its `pick_film`.
+
+- **Every `items` column has a declared merge rule, and the kept item mirrors
+  its primary copy.** `item_merge.MERGE_RULES` names each column's rule: fill
+  when empty, join (notes), fill as a group (`Group`: digitization, series,
+  Audiobookshelf, Hardcover, cover), a rule of its own (`visibility`, `owned`,
+  `location_id`), per-reader, or kept. `tests/test_item_merge.py` fails on a
+  column with none. `MERGE_FILLABLE` and `MERGE_GROUPS` are derived from it.
+  `_settle_location` sets `items.location_id` to the primary copy's after the
+  copies move; before they move, `_seed_first_copy` gives an owned, located
+  item that never had a copy row its first copy, so its shelf is not lost. It
+  reads the `owned` each record had before the pair was merged, so an unowned
+  record's shelf does not become a copy.
+- **An identifier is copied only if its slot is free.** An ISBN or UPC a third
+  live item holds is left out. One a trashed row holds, or an ISBN that is not
+  valid, refuses the merge before that pair writes anything, and the route
+  rolls back the pairs before it.
+- **The cover file is copied, not shared,** to the kept item's own
+  `<id>.jpg`. `copy_cover` runs last because it commits. A cover that cannot be
+  read or stored never fails the merge.
 
 `reparent_children` moves every child record of the merged-away row onto the
 kept one before the `DELETE`, because each child table is `ON DELETE CASCADE`.
@@ -4185,6 +4902,7 @@ merged-away item's claim, and when the keeper already holds one the other's
 claim is left to the cascade (`UNIQUE (item_id)`, one claim per item).
 Up Next rows move through `up_next.reparent`, after the reading states are
 folded, because it reads the folded status (see *Households → Personal state*).
+The packing-list row moves through `trip.reparent`.
 `romm_records`, `komga_records`, `periodical_issues` and the `music_*` tables
 are deliberately left to the cascade — each keys a single item by design.
 
@@ -4209,7 +4927,9 @@ to at least one BGG game goes this way; everything else carries on to UPC Item
 DB as before. Both hosts are paced through `outbound.py`. The cover picker
 asks BGG for the game's printings (`versions=1`) and offers each edition's box,
 the viewer's language first; **Update from BGG** fills only empty fields and a
-missing cover, never a value already on the item.
+missing cover, never a value already on the item. It chooses the empty fields
+under the write lock, so a value saved during the lookup counts. A game with no
+BGG id is found by its title, so a new title during the lookup drops the match.
 
 BGG's categories ("Puzzle", "Party Game", …) and a handful of mechanics a
 player picks a game by ("Cooperative", "Trick-taking", …) are filed as
@@ -4268,14 +4988,14 @@ nothing needs a value per disc, and a combo pack stays one row in every count.
 - **A file writes it only where the edition is clear.** A DVD and a Blu-ray of
   one film share title and director, and the CSV has no barcode. So a CSV row
   that matched by title while another item has the same title and author
-  (`twins` in `csv_import.update_from_row`) writes no format, not even into an
+  (`twins` in `csv_import.update_from_row`, from the pairing) writes no format, not even into an
   empty one. The archive does carry the barcode, and `disc_format.withheld`
   names the columns a record must not write on the row it matched. A record
   replaces a stored format only on a shared ISBN or UPC. A title match may only
   fill an empty one, and only when no other item of the household, live or
-  trashed, has the same title and authors with no ISBN;
-  `archive_match.withhold_doubtful`, the last step of `_record_preflight`,
-  counts them as the title lookup matches them. When the two UPCs differ (in
+  trashed, has the same title and authors with no ISBN (`Library.same_title`).
+  `archive_match.withhold_doubtful`, the last step of `_record_preflight`, drops
+  the columns. When the two UPCs differ (in
   their 13-digit form), or a title match refuses a format that differs from the
   film's, the film takes neither the format nor the UPC. Writing
   the UPC would make the next run of the same archive match on it and replace
@@ -4311,7 +5031,7 @@ counts once.
   `BEGIN IMMEDIATE`.
 - **A merge and the archive treat the two as a pair**, so one release's note
   never lands beside another's state. A merge copies them only when the kept row
-  has neither (`item_merge.MERGE_PAIR`). An archive record that may write them
+  has neither (the `digitization` group in `item_merge.MERGE_RULES`). An archive record that may write them
   writes both, a missing half as NULL; one with neither changes nothing.
 - **An archive record writes them only where the release is clear.**
   `digitization.withheld` shares `disc_format.release_match` with the disc
@@ -4336,7 +5056,13 @@ Callers pass their own connection so the insert and any follow-up writes share
 one transaction. It is also where the physical-copy projection happens: a write
 that carries `location_id` calls `item_copies.sync_primary_location()` on the
 same connection, so every add and edit surface keeps an item's primary copy in
-step without any of them knowing copies exist.
+step without any of them knowing copies exist. That call creates a first copy
+only for an owned item, and an update that turns a located item owned creates it
+then (see *`items.location_id` is the compatibility seam* above).
+
+When the library already holds the item, there is nothing to insert. What
+happens to the holder is one rule, `answer_holder()` in
+`app/services/item_add.py` (see **What an add does to a holder** below).
 
 Field names were the first invariant; **values are the second.** The same
 module holds the one value stage, `validate_item_fields()`, and every write
@@ -4406,7 +5132,8 @@ since the same router carries the editor routes.
 add route wraps its insert in them, and `insert_item` applies them to the row
 it inserts or restores, on the same connection, so the item and its defaults
 commit together or not at all (G118). Only a row the funnel files takes them —
-a `duplicate`, `promoted` or `in_trash` result never reaches the funnel. Each
+a `duplicate`, `promoted` or `in_trash` result never reaches the funnel, and
+neither does a holder that `answer_holder` restores. Each
 block empties itself on exit, so a background task spawned inside it does not
 inherit it.
 
@@ -4457,16 +5184,72 @@ default of 1, and a partial update means the row's current value.
 > coupling. Readers follow from the states: the valuation (total, report,
 > snapshot, sweeps, the Stats tile) counts `owned = 1` only; the Store Mode
 > manifest carries owned and wishlisted rows only, so a neither row reads
-> *Not in library* offline and a flush adds it to the wishlist; Add mode's
-> duplicate guards promote a wishlisted row to owned (`item_write.
-> promote_wishlisted`, status `promoted`) under the same `BEGIN IMMEDIATE`
-> as the guard read.
+> *Not in library* offline and a flush adds it to the wishlist; an owned
+> add promotes a wishlisted row to owned under the same `BEGIN IMMEDIATE`
+> as the guard read, as described next.
+
+**What an add does to a holder.** Finding the item that already holds the
+place stays with each route, because the keys differ: ISBN, barcode, title and
+platform, release id, issue number. What happens to it is one rule.
+`item_add.answer_holder(db, item_id, owned=…, location_id=…)` applies it and
+returns an `Answer`: `outcome` is `restored`, `promoted` or `duplicate`, and
+`bought` says that a wished-for item became owned. The book, game and DVD
+title adds, the music release add, the music scan, both magazine guards and
+photo intake call it. The other scan guards, Add by hand and the board game add
+look only at live rows and call `item_write.promote_wishlisted` directly, which
+is the same rule for a live holder; a trashed one reaches `insert_item`.
+
+- **In Trash:** restored. An owned add also makes an unowned row owned.
+- **Live and wishlisted, on an owned add:** promoted (card status `promoted`).
+- **Anything else is left alone**, a *neither* row included. An owned item
+  never moves.
+- **The chosen shelf goes with the purchase**, in one write with `owned`, so
+  the first copy is made once and in the right place. It beats the shelf noted
+  on the wish. With no shelf chosen, or one deleted meanwhile, the noted shelf
+  stands. `location_id` has no default, so a new caller cannot forget it. An
+  import passes `insert_item(shelf_is_chosen=False)`: a file's location is not
+  a shelf someone just chose. An open Shelf Fill claim runs last, so the
+  session's shelf wins.
+
+The caller holds `BEGIN IMMEDIATE`, taken before the read that found the
+holder, and logs, renders and calls providers after its block has closed.
+
+**A doubtful match writes nothing**, because marking the wrong item owned is
+worse than a duplicate card. A game or DVD matched by title is answered only
+when `item_add.years_agree` accepts the two years; a missing year contradicts
+nothing. Photo intake answers a match on a printed ISBN, or the item that
+`intake._title_holder` finds. For a book type that is an item with the row's
+title and one author in common, compared by `authors.matches`. When the row or
+the item has no author the title alone finds it, but buys it only when no other
+item of that type has the title. Among items that share an author an owned one
+is answered first, then the one with the same author text, so a wish is not
+bought beside an owned copy. Other types need the same author text, because a
+film's year and a game's platform are not on the row. An authorless book row
+whose title is held under another ISBN than the printed one may be another
+book, so it goes on to the lookup, and the question is asked again with the
+author found. That author finds the item but buys only under the title-alone
+rule, and it does not rule out an item that the row's title alone finds. An ISBN from its title search counts only when the row's authors were
+read and `titles_match_exactly` accepts the title found. Otherwise it neither buys a wish nor,
+through `restore_trashed=False`, restores an item from Trash. A printed ISBN's holder is
+answered before a title's, at both checks, and a title's holder stored under
+another valid ISBN is another edition, so the row is skipped and the wish stays.
+
+**A merged MusicBrainz release is looked up by the id that came back.**
+MusicBrainz can answer a merged release with the one that replaced it. The
+music add therefore looks for the holder of the returned id, after the lookup
+and under the lock, and the artwork is fetched by that id. A refresh re-reads
+its item and release under the lock and answers 409, changing nothing, when
+another item holds the returned id. That holder may be in another household or
+in Trash, so the sentence names nobody.
 
 **When a route decides on a `SELECT`, the transaction is the third.** Every
 add path that reads a duplicate guard and then inserts on the answer runs both
 inside one `BEGIN IMMEDIATE` transaction, taken as the first statement of the
-block — photo intake's confirm, the UPC scan flow, the game, DVD and Hardcover
-adds, the borrower delete. `get_db()` hands back sqlite3's deferred isolation,
+block — photo intake's confirm, the UPC scan flow, the game, DVD, music release
+and Hardcover adds, the magazine confirm, the borrower delete. A guard that may
+promote its holder takes the lock too, even where the insert is in a later
+block, as in the book title add and the magazine scan. `get_db()` hands back
+sqlite3's deferred isolation,
 which opens no transaction for a bare `SELECT`, so a route that guards in one
 block and inserts in another takes its write lock only at the INSERT, and
 anything a rival committed in the window is acted on blind: two overlapping
@@ -4478,9 +5261,19 @@ constraint behind them, so the transaction is the whole of their defence
 (`GOTCHAS.md` G18).
 
 Two rules follow from it. **A pre-check that runs before an outbound lookup
-decides nothing** — photo intake and the UPC scan both query before their
-provider calls, purely to skip a paced request on a plainly-owned row, and the
-locked re-check below is what decides; holding the write lock across that
+decides nothing about the insert** — photo intake and the UPC scan both query
+before their provider calls, to skip a paced request on a row already held, and
+the locked re-check below is what decides. Photo intake re-checks on both of its
+paths: a book found by its printed ISBN is asked for again under the title in
+the photo, and then under the catalogue's title, which is the one stored. That
+last question ignores an item under another ISBN, a title with other numbers and
+a title that lacks the photo's `": subtitle"`,
+because `titles_agree` also accepts a bare series title for one of its books.
+`_save_item(db=…)` then inserts in the same transaction. An `IntegrityError` is
+classified only after that transaction has rolled back; inside it, the row's own
+partial write would look like a rival's. Each pre-check runs in its own short
+lock, because it may promote the holder it finds, and closes it before the first
+request; holding the write lock across that
 network I/O would stall every other writer for up to `HTTP_TIMEOUT`. And
 **nothing that opens a second connection runs inside the block**: the scan-log
 write and the template render happen after it closes, because a second
@@ -4500,17 +5293,42 @@ template, keyed on the code), a `{"ok": false, "message": …}` body, a
 per-row `errors` line on CSV import. Two provider-backed boundaries also
 check the ISBN digit and the location *before* their lookup (`/api/scan`'s
 add mode, `/api/books/add`), so a mistyped value never costs a network call;
-lookup modes keep the permissive `to_isbn13`, so an old row whose stored
-ISBN fails the check is still found by a scan.
+lookup modes compare a code that fails the check only as it was scanned, so an
+old row that holds the same text is still found, and a computed digit never
+names a book nobody scanned.
+
+**An ISBN is looked for in every form a row may hold.** New rows store the
+ISBN-13, but an old one can hold the ISBN-10, or a text with hyphens or spaces,
+and the unique key takes that for another book. `services/isbn_holder.py` answers
+for both: `stored_forms` lists the texts this household holds a valid ISBN under,
+in Trash too, and `live_item` names the live item of one media type, the one
+stored under the ISBN-13 first. The adds (`/api/scan`, `/api/books/add`, manual
+add), Photo Intake, Store Mode, the barcode resolver, Import library and the
+Audiobookshelf sync's look for a new book all use it.
+Both functions run on the caller's connection, so they are safe under its write
+lock, and they never rewrite the stored text. `stored_forms` reads the whole ISBN
+index, about 2 ms for 20,000 items. The archive import therefore builds its own
+map once (`archive_match.old_isbn_forms`), and keeps the library's ISBN text when
+it updates such an item. CSV import and the Komga sync do not look for the old
+forms.
 
 **A user's value is refused; a provider's is dropped.** The funnel is strict
 in both cases. A value typed into a form, a CSV row, or the store queue is
-refused with its message. An ISBN that arrives from a provider — an
-Audiobookshelf record, a Hardcover edition, an Open Library title-search hit,
+refused with its message. The one exception is a CSV row's ISBN: `import_row`
+checks it with `canonical_isbn_pair()` first, and a refused one is dropped while
+the row imports. The row then matches by barcode if its normalizer gave one, and
+otherwise by title and author, against items with no ISBN or with the same text
+(`csv_pairs`). The response lists each row that lost its ISBN in
+`isbn_dropped` (the first 20, with the true count in `isbn_dropped_count`). A
+skipped row, or one whose item already holds the text, is not listed. An ISBN
+that arrives from a provider — an Audiobookshelf record, a Hardcover edition,
+an Open Library title-search hit,
 a row in a portable archive — is pre-cleaned at the call site with
-`canonical_isbn_pair()` and stored as `NULL` when it fails, with a warning in
-the log (and, for an archive, a line in the import's error report), because a
-sync or a restore that refuses a whole row over a bad ISBN loses data. The
+`canonical_isbn_pair()` and dropped when it fails, with a warning in the log
+(and, for an archive, a line in the import's error report, unless the matched
+item already holds the same text), because a sync or a
+restore that refuses a whole row over a bad ISBN loses data. A new row is stored
+without one; an Audiobookshelf refresh keeps the ISBN the row has. The
 visible consequence: Audiobookshelf ASINs are no longer stored in `isbn`, and
 a row that carried one from an earlier sync is cleared on the next.
 
@@ -4523,9 +5341,13 @@ a trashed row:
 
 - **`insert_item` restores or refuses.** Before its `INSERT`, a write carrying
   an `isbn` or a `upc` looks for a trashed row holding the slot it is about to
-  claim. By default — a **person** re-adding something — it restores that row
-  and returns its id, leaving every stored field alone and applying the
-  caller's ownership intent only toward owned. With `restore_trashed=False` —
+  claim. An old row can be stored under the ISBN-10 of the same book, so that
+  form is looked for as well, after the ISBN-13 and before the barcode, and only
+  while no live row holds the ISBN-13. No unique key guards that check, so
+  `insert_item` takes the write lock before it when its caller has not. By default — a **person** re-adding something — it restores that row
+  and returns its id, applying the caller's ownership intent only toward owned
+  and leaving every other stored field alone. The one addition is the chosen
+  shelf, which a row takes when it turns from unowned to owned. With `restore_trashed=False` —
   a **machine** re-syncing — it raises `IdentifierInTrash` and writes nothing,
   so a background sync never resurrects what a person deleted. The return is
   an `ItemId`, an `int` subclass carrying `.restored`, read through
@@ -4544,13 +5366,14 @@ their comments say again — a lost race, not a trashed twin.
 
 Four places cannot reach the funnel's rule and carry it themselves. Music's
 and periodicals' earliest duplicate guards read a child table with no items
-join, so they restore at that guard, before a redirect to a page that would
-bounce to Browse. CSV import's dedup reads find an existing row directly — no
-`INSERT` to fold into — and restore it there. The portable archive import
+join, so they restore at that guard, through `answer_holder`, before a redirect
+to a page that would bounce to Browse. CSV import's dedup reads find an existing row directly — no
+`INSERT` to fold into — and restore it there, as they do the item the title
+pairing gave a row. The portable archive import
 classifies every record before it writes anything (`_classify` in
 `services/archive_match.py`, shared by the plan and apply stages): a live record
 whose twin is in Trash gets a **`restore`** verdict, found by its own physical
-lookup over ISBN, UPC *and* title/author — the funnel keys on ISBN and UPC
+lookup over ISBN and UPC, and by the title pairing — the funnel keys on ISBN and UPC
 only, so an ISBN-less record would otherwise land as a second live row beside
 its trashed twin. And the external-id matchers of
 the four syncs (Audiobookshelf's `abs_id`, Komga's and RomM's record tables,
@@ -4562,11 +5385,14 @@ block back.
 
 **Live wins wherever the key is not unique.** The funnel's own lookups need no
 ordering — a trashed row holding a unique slot means there is no live holder.
-But CSV's title/author fallback, the Audible import's ASIN and widened
-title rungs (`csv_import.match_audiobook`), `find_duplicate_issue`, `abs_id`
+Its ISBN-10 look is the exception, and asks for a live holder of the ISBN-13 first.
+But the Audible import's ASIN (`csv_import.match_audiobook`),
+`find_duplicate_issue`, `abs_id`
 and `hardcover_book_id` are covered by no unique index, so each lets a live row win
 and acts on a trashed hit only when no live row matches. Without that, deleting
-one of two equal matches and re-importing resurrects the deleted one.
+one of two equal matches and re-importing resurrects the deleted one. A title
+match is the exception: with several items of one title, the details decide, and a
+live item wins a tie (`title_pairs`).
 
 **`deleted_at` is written by exactly four functions** — `item_write.trash_item`
 / `restore_item` and `item_copies.trash_copy` / `restore_copy` — and both
@@ -4590,14 +5416,16 @@ archive's `FORMAT_VERSION` became 2 — an older reader refuses the archive
 rather than importing its Trash as live rows; a version 1 archive imports every
 row live. `FORMAT_VERSION` is now 3, for the same reason (see
 **The portable archive is versioned** under *Data*). **No import ever
-trashes a row that was live before it ran** — a record that matches a live
-item is skipped or updated whatever its file says. None of them touches
+trashes a row that was live before it ran.** An archive record that matches a
+live item is skipped or updated by the import's mode, whatever its file says. A
+CSV row marked `deleted` that matches one is skipped in both modes; any other
+CSV row that matches one is skipped or updated by mode. None of them touches
 `scan_log`: the link survives, recent scans join `items_live`, and a restore
 re-links it for free.
 
-**`DELETE FROM items` lives in exactly three functions** — `merge_items`
-(`routers/items.py`, the husk, after `item_merge.reparent_children` has moved
-every child including trashed and departed copies), `_retire_kids_book` (`database.py`, a
+**`DELETE FROM items` lives in exactly three functions** —
+`item_merge.merge_into` (the husk, after `reparent_children` has moved every
+child, including trashed and departed copies), `_retire_kids_book` (`database.py`, a
 twin folded into its book), and `trash.purge_item` (Trash's Delete permanently,
 which accepts only a trashed row and nulls `scan_log.item_id` first, the one
 child without an `ON DELETE` clause). A purge is the one place the child
@@ -4681,9 +5509,10 @@ path — never by basename — with its reason at the entry. On the **items** si
 - the four historical backfills inside the append-only `MIGRATIONS` tuple, which
   ran against the table at a past schema version;
 - `_find_item_by_barcode`'s two lookups (`routers/items_scan_modes.py`) and the CSV dedup
-  reads (`services/csv_import.py` — ISBN, UPC for an ISBN-less row, then
-  title/author) — the existing-item scan and import paths must
-  still *see* a soft-deleted row, so that a restore can match on it rather
+  reads (`services/csv_import.py` — ISBN, UPC for a row with no valid ISBN, ASIN,
+  and the item the title pairing gave the row, by id) —
+  the existing-item scan and import paths must still *see* a soft-deleted row,
+  so that a restore can match on it rather
   than creating a duplicate. CSV import now restores through it, ordering live
   rows first;
 - the `series_meta` garbage collector in `database.py` — a soft-deleted item
@@ -4710,8 +5539,11 @@ path — never by basename — with its reason at the entry. On the **items** si
   (`services/archive_export.py`) and the CSV export's editor/admin branch
   (`routers/items_csv.py` — a viewer's export stays on `items_live`, because
   the Trash page is editor-only);
-- the archive import's trashed-twin lookup (`services/archive_match.py`, three
-  statements: ISBN, UPC, title/author) and its pre-import `MAX(id)` bound, one
+- the import pairing's one read of the household's items
+  (`services/import_pairs.read_library`), because an item in Trash can be the one a
+  row means, and counts as another item of its title;
+- the archive import's trashed-twin lookup (`services/archive_match.py`, ISBN in
+  either form and UPC, and the paired item by id) and its pre-import `MAX(id)` bound, one
   statement text read by both the plan and apply stages
   (`services/archive_plan.py`, `services/archive_apply.py`). The bound is physical
   so a trashed row numbered above the live maximum is still inside it.
@@ -4745,7 +5577,9 @@ hides, and none predicts a constraint: `restore_copy` and `purge_copy`
 on; `return_copy`, `departed_for_item` and `departed_copy` (same file), which
 find the copies that left; the four Trash service reads above that join copies; the archive export's
 `_copies_by_item` (`services/archive_export.py`), which carries trashed and departed copies into the
-archive; and `_reparent_copies`' row-selection read
+archive; `_seed_first_copy` (`services/item_merge.py`), which asks whether an
+item has a copy row of any kind, since a trashed or departed copy also means
+its shelf was recorded and a merge must not invent another; and `_reparent_copies`' row-selection read
 (`services/item_merge.py`), which moves a merged item's trashed and departed copies onto the
 keeper — through the view they would stay parented to the husk and be destroyed
 by its `ON DELETE CASCADE`, losing a restorable row, or the only record of a
@@ -4783,8 +5617,22 @@ tests drive a real browser against a uvicorn subprocess that the fixtures boot
 themselves. `make test` runs the first, `make test-e2e` the second.
 
 **The release gate makes no live third-party call.** That is a stated
-invariant, not an accident of which tests happen to be written. For UPC Item DB
-it is enforced structurally: `tests/e2e/conftest.py::upc_stub` is a session-scoped
+invariant, not an accident of which tests happen to be written. The E2E suite
+enforces it for every host: `_boot_server` (`tests/e2e/conftest.py`) sets the
+standard proxy variables to the local stub in its *fixed* environment block, with
+`127.0.0.1` and `localhost` exempt. The stub refuses a request for any other host
+and records the host, and an autouse fixture fails the test that caused it. A
+test that means to ask names the hosts with `@pytest.mark.refuses(...)`; the call
+is still refused, and a named host that was not asked fails too. The proxy
+variables cannot reach three calls: the cover from a typed address
+(`services/manual_cover.py`), which has a transport of its own, the Hungarian
+library's `yaz-client` process (`services/oszk.py`), and the container's health
+check (`app/healthcheck.py`), which asks only 127.0.0.1 and which no browser test
+server loads. `tests/test_outbound_blind_spots.py` reads every module in `app/`
+and pins that there is no fourth.
+
+The stub also answers for the providers that tests do use. For UPC Item DB,
+`tests/e2e/conftest.py::upc_stub` is a session-scoped
 stdlib HTTP server that replays responses recorded under `tests/fixtures/`, and
 `_boot_server` injects its URL into the *fixed* environment block every E2E
 server gets — so no test opts in, and an inherited `SHELF_UPC_LOOKUP_URL` from
@@ -4814,6 +5662,9 @@ that block as well: the same stub answers `/hardcover/graphql` from a small
 in-memory library (`_hardcover_answer`) and records each request, so a saved
 token's pushes and syncs in E2E land on the stub, never on Hardcover. Pacing
 is keyed on the URL's host, so the stub is unpaced.
+`SHELF_UPDATE_CHECK_URL` (`config.update_check_url()`) is in that block too. The
+stub answers the update check with version 999.0.0, but no server asks until a
+test turns the check on.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a
 third party is marked `live` and lives in `tests/contract/`, which every

@@ -8,10 +8,24 @@
 //   window.createBarcodeScanner({ html5ElId, videoEl, html5Config, onDecode })
 //     -> { engine: 'zxing'|'html5-qrcode', start(), stop(), pause(), resume() }
 //
-//   start() and stop() return Promises under both strategies. start() rejects
-//   on a start failure — the page handles the error UX; strategies never touch
-//   page state and never raise toasts. stop()/pause()/resume() never reject,
-//   and are safe no-ops when the engine is idle.
+//   start() returns a Promise. It resolves true when the camera is live and
+//   false when stop() cancelled it first. It rejects only when a start that is
+//   still wanted fails, after ending any track it got; the page handles the
+//   error UX. A start() while one is in flight returns the SAME promise.
+//   stop() covers a start in flight: a stream that arrives later is ended and
+//   never shown, and stop() does not wait for it.
+//   Each start owns only its own stream. A cancelled one never touches the
+//   stream or the picture of a newer one.
+//   onDecode is never called after stop(), nor while paused.
+//   resume() on a live ZXing scanner is a start: stop() cancels it too, and it
+//   rejects if the camera cannot be opened again.
+//   Leaving the page (pagehide) is a stop, also for a scanner that was made
+//   but not yet started.
+//   stop() and pause() never reject, and all three are safe no-ops when the
+//   engine is idle. Strategies never touch page state and never raise toasts.
+//
+//   html5-qrcode opens the camera itself, so a cancelled start may light it for
+//   the moment until the library hands it over.
 (function () {
     'use strict';
 
@@ -30,116 +44,270 @@
         return typeof ref === 'string' ? document.getElementById(ref) : ref;
     }
 
-    function createHtml5Engine(opts) {
-        var scanner = false;
+    function endTracks(stream) {
+        if (!stream) return;
+        stream.getTracks().forEach(function (track) {
+            try { track.stop(); } catch (e) {}
+        });
+    }
+
+    // Calls fn now. Neither a throw nor a rejection gets out.
+    function quietly(fn) {
+        try {
+            return Promise.resolve(fn()).catch(function () {});
+        } catch (e) {
+            return Promise.resolve();
+        }
+    }
+
+    // Every run that is starting or live, for the one pagehide listener.
+    var runs = new Set();
+    var departures = 0;
+    window.addEventListener('pagehide', function () {
+        departures += 1;
+        runs.forEach(function (run) { run.stop(); });
+    });
+
+    // The part of the contract both engines share. `open(run)` asks for the
+    // camera and resolves when it is live; it must end what it got if
+    // run.cancelled was set meanwhile. `release(run)` ends what a run holds.
+    function createLifecycle(opts, open, release) {
+        var current = false;
+        var paused = false;
+        var started = false;
+        var madeAt = departures;
+
+        function drop(run) {
+            runs.delete(run);
+            if (current === run) current = false;
+            return release(run);
+        }
+
+        function stop() {
+            if (!current) return Promise.resolve();
+            current.cancelled = true;
+            return drop(current);
+        }
+
+        function start() {
+            if (current && !current.live) return current.promise;
+            // The page was left between making this scanner and starting it.
+            var left = !started && madeAt !== departures;
+            started = true;
+            if (left) return Promise.resolve(false);
+
+            stop();
+            paused = false;
+            var run = {
+                cancelled: false,
+                live: false,
+                stop: stop,
+                report: function (text) {
+                    if (current === run && !paused) opts.onDecode(text);
+                }
+            };
+            current = run;
+            runs.add(run);
+            run.promise = Promise.resolve().then(function () {
+                if (!run.cancelled) return open(run);
+            }).then(function () {
+                run.live = !run.cancelled;
+                return run.live;
+            }).catch(function (err) {
+                if (run.cancelled) return false;
+                drop(run);
+                throw err;
+            });
+            return run.promise;
+        }
 
         return {
-            engine: 'html5-qrcode',
+            start: start,
+            stop: stop,
+            current: function () { return current; },
+            setPaused: function (value) { paused = value; }
+        };
+    }
 
-            start: function () {
-                scanner = new Html5Qrcode(opts.html5ElId);
-                return scanner.start(
+    // Resolves once the run's box is on screen, or after about a second. The
+    // library measures its box when it starts, and Alpine shows an element a
+    // moment after the state that opens it. Measured too early, the picture is
+    // 0 px wide and nothing is read.
+    function onScreen(run) {
+        return new Promise(function (resolve) {
+            var frames = 60;
+            (function look() {
+                if (run.cancelled || run.box.offsetWidth || !frames) return resolve();
+                frames -= 1;
+                requestAnimationFrame(look);
+            })();
+        });
+    }
+
+    var boxCount = 0;
+
+    function createHtml5Engine(opts) {
+        // The library's start() resolves before the picture plays, and its
+        // stop() fails until then. So a run that ends earlier has its tracks
+        // ended at once, and the library is stopped when the video plays.
+        function finish(run) {
+            return quietly(function () { return run.handle.stop(); })
+                .then(function () { run.box.remove(); });
+        }
+
+        function release(run) {
+            if (!run.box) return Promise.resolve();
+            if (!run.video) {
+                run.box.remove();
+                return Promise.resolve();
+            }
+            endTracks(run.video.srcObject);
+            if (run.playing) return finish(run);
+            // Taking a video out of the page while its play() is pending raises
+            // an uncaught error, so it is only hidden here.
+            run.box.style.display = 'none';
+            return Promise.resolve();
+        }
+
+        function open(run) {
+            // A child for each run, so two runs never share an element.
+            run.box = document.createElement('div');
+            boxCount += 1;
+            run.box.id = opts.html5ElId + '-run-' + boxCount;
+            document.getElementById(opts.html5ElId).appendChild(run.box);
+            // The library writes the width it can use into qrbox, and that is 0 for
+            // a box that is not shown. A copy keeps it out of the next run.
+            var config = Object.assign({}, opts.html5Config);
+            if (typeof config.qrbox === 'object') config.qrbox = Object.assign({}, config.qrbox);
+            // Given an aspect ratio, the library applies it to a stream it has not
+            // handed over yet, and leaves that camera on if this fails. So it goes
+            // into the camera request. These constraints replace start()'s own.
+            if (config.aspectRatio) {
+                config.videoConstraints = { facingMode: 'environment', aspectRatio: config.aspectRatio };
+                delete config.aspectRatio;
+            }
+            return onScreen(run).then(function () {
+                if (run.cancelled) return;
+                run.handle = new Html5Qrcode(run.box.id);
+                return run.handle.start(
                     { facingMode: 'environment' },
-                    opts.html5Config,
-                    function (decodedText) { opts.onDecode(decodedText); },
+                    config,
+                    run.report,
                     function () { /* per-frame decode misses are normal */ }
                 );
-            },
+            }).then(function () {
+                if (!run.handle) return;
+                run.video = run.box.querySelector('video');
+                run.video.addEventListener('playing', function () {
+                    run.playing = true;
+                    if (run.cancelled) finish(run);
+                }, { once: true });
+                if (run.cancelled) release(run);
+            });
+        }
 
-            stop: function () {
-                if (!scanner) return Promise.resolve();
-                var handle = scanner;
-                scanner = false;
-                return Promise.resolve()
-                    .then(function () { return handle.stop(); })
-                    .catch(function () {});
-            },
+        var life = createLifecycle(opts, open, release);
+        return {
+            engine: 'html5-qrcode',
+            start: life.start,
+            stop: life.stop,
 
             pause: function () {
-                return Promise.resolve()
-                    .then(function () { if (scanner) return scanner.pause(true); })
-                    .catch(function () {});
+                life.setPaused(true);
+                return quietly(function () { return life.current().handle.pause(true); });
             },
 
             resume: function () {
-                return Promise.resolve()
-                    .then(function () { if (scanner) return scanner.resume(); })
-                    .catch(function () {});
+                life.setPaused(false);
+                return quietly(function () { return life.current().handle.resume(); });
             }
         };
     }
 
     function createZxingEngine(opts) {
-        var reader = false;
-        var controls = false;
-        var paused = false;
-
-        function stop() {
-            if (controls) {
-                try { controls.stop(); } catch (e) {}
-                controls = false;
+        function release(run) {
+            endTracks(run.stream);
+            if (run.controls) {
+                // On a camera with a torch this returns a promise that can reject.
+                quietly(function () { return run.controls.stop(); });
+                run.controls = false;
             }
-            // BrowserMultiFormatReader in @zxing/browser 0.1.5 has no reset();
-            // teardown is the IScannerControls handle from decodeFromConstraints,
-            // already stopped above.
-            reader = false;
+            var video = run.video;
+            if (!video) return Promise.resolve();
+            // The library clears the video whatever it shows, and may have done so
+            // before this. If a newer run shows its picture there, put it back.
+            var newer = Array.from(runs).find(function (other) {
+                return other !== run && other.stream && other.video === video;
+            });
+            if (!newer) {
+                video.srcObject = null;
+            } else if (video.srcObject !== newer.stream) {
+                video.srcObject = newer.stream;
+                quietly(function () { return video.play(); });
+            }
             return Promise.resolve();
         }
 
-        function start() {
-            // Single stop -> start: callers may restart a live stream (resume).
-            return stop().then(function () {
-                var formats = ZXingBrowser.BarcodeFormat;
-                var hints = new Map();
-                hints.set(HINT_POSSIBLE_FORMATS, [
-                    formats.EAN_13,
-                    formats.UPC_A,
-                    formats.EAN_8,
-                    formats.UPC_E,
-                    formats.CODE_128
-                ]);
-                hints.set(HINT_TRY_HARDER, true);
+        function open(run) {
+            var formats = ZXingBrowser.BarcodeFormat;
+            var hints = new Map();
+            hints.set(HINT_POSSIBLE_FORMATS, [
+                formats.EAN_13,
+                formats.UPC_A,
+                formats.EAN_8,
+                formats.UPC_E,
+                formats.CODE_128
+            ]);
+            hints.set(HINT_TRY_HARDER, true);
 
-                reader = new ZXingBrowser.BrowserMultiFormatReader(hints, {
-                    delayBetweenScanAttempts: 100,
-                    delayBetweenScanSuccess: 250
+            var reader = new ZXingBrowser.BrowserMultiFormatReader(hints, {
+                delayBetweenScanAttempts: 100,
+                delayBetweenScanSuccess: 250
+            });
+
+            var constraints = {
+                audio: false,
+                video: {
+                    width: { ideal: 1920 },
+                    height: { ideal: 1080 },
+                    facingMode: { ideal: 'environment' }
+                }
+            };
+
+            return navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
+                run.stream = stream;
+                if (run.cancelled) {
+                    release(run);
+                    return;
+                }
+                run.video = resolveEl(opts.videoEl);
+                return reader.decodeFromStream(stream, run.video, function (result) {
+                    if (result) run.report(result.getText());
+                }).then(function (controls) {
+                    // BrowserMultiFormatReader in @zxing/browser 0.1.5 has no
+                    // reset(); teardown is this IScannerControls handle.
+                    run.controls = controls;
+                    if (run.cancelled) release(run);
                 });
-
-                var constraints = {
-                    audio: false,
-                    video: {
-                        width: { ideal: 1920 },
-                        height: { ideal: 1080 },
-                        facingMode: { ideal: 'environment' }
-                    }
-                };
-
-                paused = false;
-                return reader.decodeFromConstraints(constraints, resolveEl(opts.videoEl), function (result) {
-                    if (result && !paused) opts.onDecode(result.getText());
-                });
-            }).then(function (handle) {
-                controls = handle;
             });
         }
 
+        var life = createLifecycle(opts, open, release);
         return {
             engine: 'zxing',
-            start: start,
-            stop: stop,
+            start: life.start,
+            stop: life.stop,
 
             // ZXing has no native pause: gate the decode callback instead.
             pause: function () {
-                paused = true;
+                life.setPaused(true);
                 return Promise.resolve();
             },
 
             resume: function () {
-                if (!controls) {
-                    paused = false;
-                    return Promise.resolve();
-                }
-                return start().catch(function () {});
+                if (life.current().live) return life.start();
+                life.setPaused(false);
+                return Promise.resolve();
             }
         };
     }

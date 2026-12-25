@@ -1,4 +1,6 @@
 """The series list — one query for the /series page and the v1 API."""
+import math
+
 from app.config import BOOK_MEDIA_TYPES
 from app.services import lists, series_completeness, series_names, series_number
 
@@ -21,42 +23,91 @@ def find_gaps(positions: list) -> list[int]:
     return [n for n in range(1, max(ints) + 1) if n not in ints]
 
 
-def next_volume(items: list[dict]) -> dict | None:
-    """The reader's next volume in one series, or None.
+#: The kinds that share one set of numbers and one progress, in the order a card
+#: asks them. The books come first because the page itself is about books. Music
+#: and magazines carry no reading status, so they are never suggested.
+_KINDS = (BOOK_MEDIA_TYPES, frozenset({"dvd"}), frozenset({"video_game"}), frozenset({"board_game"}))
 
-    `items` is one series in shelf order, as `series_list` builds it, with the
-    scope user's own `reading_status`. A series counts as started once a volume
-    is finished, in progress or paused; before that there is nothing to
-    continue. A volume in progress is the answer itself. Otherwise it is the
-    first unread volume after the last finished one: an earlier volume the
-    reader skipped is not "next", and one they gave up on is passed over.
 
-    A position counts once: a book already heard as an audiobook is not next.
-    A volume with no position has no place in the order, so it never counts.
+def next_volume(items: list[dict], kind=BOOK_MEDIA_TYPES) -> dict | None:
+    """How far the reader is in one series, counting one kind of item only.
 
-    `missing` is the first whole number between the last finished volume and
-    this one that the library has no item for, so a hole is named, not skipped.
+    `items` are the rows of one series, as `series_list` builds them, with the
+    scope user's own `reading_status`. Items outside `kind` and items with no
+    number are ignored: a film and a novel may share a series name and still
+    count from 1 each. Returns None for a series that is not started or has
+    nothing left to name, otherwise:
+
+    `current`: the volume the reader is on, or None. The furthest one in
+        progress wins. Without one it is the furthest paused volume, unless a
+        finished volume equals or passes it: reading on past a paused volume
+        says it was left behind.
+    `following`: every item at the first place after the furthest volume
+        finished, in progress or paused, skipping a place where any item is
+        finished or given up. Owned items come first, then wishlisted ones, then
+        the rest. It is filled beside `current` too, because a list of books to
+        pack (#324) needs the volume after the one being read.
+    `missing`: the first whole number between the two that this kind has no item
+        for, or None. Numbers below 1 are never missing, as in `find_gaps`.
     """
-    placed = [i for i in items if i["series_position"] is not None]
-    for status in ("reading", "paused"):
-        for item in placed:
-            if item["reading_status"] == status:
-                return {"item": item, "current": True, "missing": None}
-
-    def place(item):
-        return series_number.sort_key(item["series_position"], item.get("series_label"))
-
-    finished = [i for i in placed if i["reading_status"] == "read"]
-    if not finished:
+    placed = [
+        (series_number.sort_key(i["series_position"], i.get("series_label")), i)
+        for i in items
+        if i["series_position"] is not None and i["media_type"] in kind
+    ]
+    by_status: dict[str, list] = {"read": [], "reading": [], "paused": []}
+    for pair in placed:
+        if pair[1]["reading_status"] in by_status:
+            by_status[pair[1]["reading_status"]].append(pair)
+    started = [pair for pairs in by_status.values() for pair in pairs]
+    if not started:
         return None
-    last = max(finished, key=place)
-    done_with = {place(i) for i in placed if i["reading_status"] in ("read", "dnf")}
-    following = next((i for i in placed if place(i) > place(last) and place(i) not in done_with), None)
-    if following is None:
+
+    def place(pair):
+        return pair[0]
+
+    reached, furthest = max(started, key=place)
+    finished = max((p for p, _ in by_status["read"]), default=None)
+    paused = [pair for pair in by_status["paused"] if finished is None or pair[0] > finished]
+    current = max(by_status["reading"] or paused, key=place, default=(None, None))[1]
+
+    done_with = {p for p, i in placed if i["reading_status"] in ("read", "dnf")}
+    ahead = [pair for pair in placed if pair[0] > reached and pair[0] not in done_with]
+    following: list[dict] = []
+    missing = None
+    if ahead:
+        first = min(p for p, _ in ahead)
+        # Stable, so the shelf order (title) survives within equal keys.
+        following = sorted((i for p, i in ahead if p == first),
+                           key=lambda i: (not i["owned"], not i["wishlisted"]))
+        numbers = {i["series_position"] for _, i in placed}
+        number = max(1, math.floor(furthest["series_position"]) + 1)
+        while number in numbers:
+            number += 1
+        if number < following[0]["series_position"]:
+            missing = number
+    if current is None and not following:
         return None
-    gaps = find_gaps([i["series_position"] for i in placed])
-    missing = next((g for g in gaps if last["series_position"] < g < following["series_position"]), None)
-    return {"item": following, "current": False, "missing": missing}
+    return {"current": current, "following": following, "missing": missing}
+
+
+def card_volume(items: list[dict]) -> dict | None:
+    """The one volume a series card names, or None: `{"item", "current", "missing", "books"}`.
+
+    The first of `_KINDS` with an answer gives it, so finished novels do not
+    hide a film series the reader is in the middle of. `current` is True when
+    `item` is the volume the reader is on, and `missing` is then None. `books` is
+    True when the book kind gave the answer: a new book can replace any other.
+    """
+    for kind in _KINDS:
+        found = next_volume(items, kind)
+        if found is None:
+            continue
+        books = kind is BOOK_MEDIA_TYPES
+        if found["current"] is not None:
+            return {"item": found["current"], "current": True, "missing": None, "books": books}
+        return {"item": found["following"][0], "current": False, "missing": found["missing"], "books": books}
+    return None
 
 
 def series_list(db, *, name: str | None = None, q: str | None = None) -> list[dict]:
@@ -74,8 +125,8 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
 
     Each entry carries `book_family`: True when any of its items has a media
     type in `BOOK_MEDIA_TYPES`. The card offers Check and Watch only then (#263).
-    `next_volume` is the scope user's own (`next_volume`), so it is never part of
-    what the v1 API returns.
+    `next_volume` is `card_volume`'s answer, or None. It follows the scope user's
+    own reading status, so it is never part of what the v1 API returns.
     """
     name = (name or "").strip() or None
     q = (q or "").strip() or None
@@ -151,7 +202,7 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
         entry["owned_count"] = sum(1 for i in entry["items"] if i["owned"])
         entry["wishlist_count"] = sum(1 for i in entry["items"] if i["wishlisted"])
         entry["gaps"] = find_gaps([i["series_position"] for i in entry["items"]])
-        entry["next_volume"] = next_volume(entry["items"])
+        entry["next_volume"] = card_volume(entry["items"])
         key = series_names.key(entry["name"])
         meta = meta_rows.get(key)
         entry["description"] = meta["description"] if meta else None

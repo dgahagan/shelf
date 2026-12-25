@@ -13,7 +13,7 @@ from app.auth import hash_password
 from app.database import get_db
 from app.live_user import UserGone
 from app.row_ids import SQLITE_INT_MAX
-from app.services import guardians, membership
+from app.services import finishes, guardians, membership, shared_reads, user_settings
 from tests.conftest import _add_member, _create_reader, _create_user, _insert_item
 
 HASH = hash_password("thrown-away-bytes")
@@ -329,7 +329,9 @@ def test_promotion_keeps_the_id_and_history_and_ends_guardianship(reader, member
     username, password, _name, managed, token_version, _legacy = _user_row(reader)
     assert (username, password, managed, token_version) == ("mia", new_hash, 0, tv + 1)
     assert _raw("SELECT id FROM user_reads WHERE user_id = ?", (reader,)) == [(read,)]
-    assert set(_history(reader).values()) == {1}
+    # One more setting: the promotion stores that shared reads keep counting.
+    assert _history(reader) == {"user_item_state": 1, "user_reads": 1, "user_up_next": 1,
+                                "user_settings": 2, "reading_entries": 1}
     assert _guardian_ids(reader) == []
     assert _raw("SELECT household_id, role FROM household_members WHERE user_id = ?",
                 (reader,)) == [(1, "viewer")]
@@ -338,11 +340,32 @@ def test_promotion_keeps_the_id_and_history_and_ends_guardianship(reader, member
         _tx(guardians.rename, reader, member, "Max")
 
 
+@pytest.mark.parametrize("chosen, count, stored", [(None, 1, "1"), (False, 0, "0"),
+                                                   (True, 1, "1")])
+def test_promotion_keeps_the_count_of_shared_reads(reader, member, chosen, count, stored):
+    with get_db() as db:
+        item = _insert_item(db, title="Together", isbn=None)
+        db.execute("INSERT INTO user_reads (user_id, item_id, ended_at, outcome, shared) "
+                   "VALUES (?, ?, '2026-01-02', 'finished', 1)", (reader, item))
+    with household.user_scope(reader):
+        if chosen is not None:
+            _tx(shared_reads.set_counts, chosen)
+        assert _ro(finishes.books_in_year, 2026) == count
+    _tx(guardians.promote, reader, member, "mia", HASH)
+    with household.user_scope(reader):
+        assert _ro(finishes.books_in_year, 2026) == count
+    assert _ro(user_settings.raw, reader, shared_reads.KEY) == stored
+
+
 def test_a_taken_username_writes_nothing(reader, member):
     before = _user_row(reader), _guardian_ids(reader)
-    with pytest.raises(guardians.UsernameTaken):
-        _tx(guardians.promote, reader, member, "MEM1", HASH)
+    # Caught inside the block, so the connection commits what was written.
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        with pytest.raises(guardians.UsernameTaken):
+            guardians.promote(db, reader, member, "MEM1", HASH)
     assert (_user_row(reader), _guardian_ids(reader)) == before
+    assert _raw("SELECT key FROM user_settings WHERE user_id = ?", (reader,)) == []
 
 
 def test_a_short_username_is_refused(reader, member):

@@ -19,6 +19,7 @@ import re
 import sqlite3
 
 import pytest
+from app.services.lists import WISHLISTED_SQL
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import _boot_server, _run_setup_wizard, assert_page_clean, assert_page_quiet
@@ -28,6 +29,7 @@ pytestmark = pytest.mark.e2e
 ONE_FILM_BARCODE = "404040404048"   # "Lantern Harbor Chronicle": exactly one agreeing film
 TWO_FILMS_BARCODE = "414141414143"  # "Copper Meridian Sealed": two films, 1951 and 1987
 RESCAN_BARCODE = "424242424248"     # the same title as TWO_FILMS_BARCODE, for the self-contained rescan test
+LATE_CARD_BARCODE = "454545454543"  # the same title again, for the card that arrives after a mode change
 
 @pytest.fixture(scope="module")
 def live_server(upc_stub):
@@ -207,4 +209,49 @@ def test_catalog_seasons_expand_and_add(live_server, film_page):
     finally:
         conn.close()
     assert titles == ["Lantern Tide Station — Season 2"]
+    assert_page_clean(page)
+
+
+def test_a_choice_card_that_arrives_after_a_mode_change_keeps_its_own_mode(live_server, film_page):
+    page = film_page
+    page.goto(f"{live_server['url']}/scan")
+    page.wait_for_load_state("networkidle")
+
+    def choose_mode(label):
+        with page.expect_response(lambda r: "/api/recent-scans" in r.url and r.ok):
+            page.get_by_role("button", name=label, exact=True).click()
+
+    choose_mode("Wishlist")
+    page.select_option("#media-type", "dvd")
+    held = []
+    page.route("**/api/scan", lambda route: held.append(route))
+    page.fill("#isbn-input", LATE_CARD_BARCODE)
+    page.press("#isbn-input", "Enter")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)  # not time.sleep: it would block the route (G246)
+    assert len(held) == 1
+
+    choose_mode("Add")
+    held[0].continue_()
+
+    card = page.locator(".scan-result[data-scan-status='film_choice']")
+    expect(card).to_be_visible(timeout=20_000)
+    expect(page.locator("#scan-mode")).to_have_value("add")
+    expect(page.locator(".htmx-added")).to_have_count(0)  # G189
+    with page.expect_response(lambda r: r.url.split("?")[0].endswith("/api/dvds/add")):
+        card.locator("form", has=page.locator("input[name=tmdb_id][value='920003']")) \
+            .locator("button[type=submit]").click()
+    expect(page.locator(".scan-result[data-scan-status='wishlisted']")).to_be_visible(timeout=10_000)
+
+    ((item_id, *_rest),) = _rows(live_server, LATE_CARD_BARCODE)
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        filed = conn.execute(
+            f"SELECT i.owned, {WISHLISTED_SQL} FROM items i WHERE i.id = ?",
+            (item_id,)).fetchone()
+    finally:
+        conn.close()
+    assert filed == (0, 1)
     assert_page_clean(page)

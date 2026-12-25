@@ -10,7 +10,7 @@
             {{ ngettext('%(num)s item in Trash has been there longer than your retention window.', '%(num)s items in Trash have been there longer than your retention window.', trash_nag.count) }}
         </span>
         <a href="{{ base_path }}/trash?expired=1" data-testid="trash-nag-link"
-           class="underline hover:text-white">{{ _('Review expired items') }}</a>
+           class="underline hover:text-shelf-strong">{{ _('Review expired items') }}</a>
         <button type="button" data-testid="trash-nag-dismiss"
                 hx-post="{{ base_path }}/api/trash/nag/dismiss"
                 hx-target="#trash-nag" hx-swap="outerHTML"
