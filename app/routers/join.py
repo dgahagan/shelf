@@ -54,6 +54,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app import auth, i18n, proxy_trust
 from app.auth import (
+    PASSWORD_MIN,
     create_token,
     get_user_count,
     hash_password,
@@ -238,7 +239,7 @@ async def _signup(request, token, invite, username, display_name, password, pass
 
     if not username or len(username) < 2:
         return form("username_short")
-    if len(password) < 8:
+    if len(password) < PASSWORD_MIN:
         return form("password_short")
     if password != password_confirm:
         return form("password_mismatch")

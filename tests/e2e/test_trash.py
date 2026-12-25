@@ -151,22 +151,19 @@ def test_delete_from_item_page_then_restore_from_trash_brings_it_back(
             dialog.accept()
 
         pg.once("dialog", accept)
-        # Exact role name, not the broader "has hx-delete" locator
-        # test_item_crud.py uses: this page now also carries the tag pill's
-        # hx-delete "remove tag" button (added above via _seed_tag), which a
-        # `[hx-delete]` selector's `.first` would resolve to instead, before
-        # any dialog ever fires.
+        # The exact role name, not a `[hx-delete]` selector: the tag seeded
+        # above has its own hx-delete "remove tag" button, which `.first`
+        # would pick instead, and no dialog would ever open.
         delete_btn = pg.get_by_role("button", name="Delete", exact=True)
         # The DELETE answers 200 with a body; a second, JS-driven step
         # (data-after-request="goto-browse") navigates to /browse once the
         # swap lands. The assertion below reads page.url, so the waiter is
-        # the navigation, not the response (G83 — same shape as
-        # test_item_crud.py's test_item_delete).
+        # the navigation, not the response (G83).
         with pg.expect_navigation():
             delete_btn.click()
 
         assert messages == ["Move 'Trash CRUD Subject' to Trash?"]
-        assert "/item/" not in pg.url
+        assert pg.url == f"{base}/browse"
 
         pg.goto(f"{base}/trash")
         pg.wait_for_load_state("networkidle")

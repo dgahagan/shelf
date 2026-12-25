@@ -527,3 +527,249 @@ def test_sharing_finished_items_saves_and_a_failed_save_puts_the_box_back(live_s
     with page.expect_response("**/api/account/share-finished/1"):
         box.uncheck()
     assert_page_clean(page)
+
+
+# --- the sharing switch --------------------------------------------------------
+
+SHARE = "**/api/account/share-finished/*"
+UNCLEAR = ("Shelf could not confirm this change. The box is ticked to be safe. "
+           "Reload the page to see what is saved.")
+
+
+def _run(live_server, sql, params=()):
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        rows = conn.execute(sql, params).fetchall()
+        conn.commit()
+        return rows
+    finally:
+        conn.close()
+
+
+class _Sharing:
+    """The signed-in person's own switch in the database, and nobody else's."""
+
+    def __init__(self, live_server, username):
+        self._server = live_server
+        self.user = _run(live_server, "SELECT id FROM users WHERE username = ?", (username,))[0][0]
+        self.added = []
+
+    def set(self, on, library=1):
+        _run(self._server, "UPDATE household_members SET share_finished = ? "
+                           "WHERE household_id = ? AND user_id = ?", (on, library, self.user))
+
+    def saved(self, library=1):
+        return _run(self._server, "SELECT share_finished FROM household_members "
+                                  "WHERE household_id = ? AND user_id = ?", (library, self.user))[0][0]
+
+    def add_library(self, name):
+        """A library of the test's own, on a free id, with this person in it."""
+        library = _run(self._server, "INSERT INTO households (name) VALUES (?) RETURNING id", (name,))[0][0]
+        self.added.append(library)
+        _run(self._server, "INSERT INTO household_members (household_id, user_id, role) "
+                           "VALUES (?, ?, 'member')", (library, self.user))
+        return library
+
+
+@pytest.fixture
+def sharing(live_server, setup_admin):
+    """Sharing starts off. The person's flag, library 1's name and the libraries
+    a test adds go back; other people's rows are not touched (G253)."""
+    mine = _Sharing(live_server, setup_admin["username"])
+    before = mine.saved()
+    name = _run(live_server, "SELECT name FROM households WHERE id = 1")[0][0]
+    mine.set(0)
+    yield mine
+    mine.set(before)
+    _run(live_server, "UPDATE households SET name = ? WHERE id = 1", (name,))
+    for library in mine.added:
+        _run(live_server, "DELETE FROM household_members WHERE household_id = ?", (library,))
+        _run(live_server, "DELETE FROM households WHERE id = ?", (library,))
+
+
+def _open_account(live_server, page):
+    page.goto(f"{live_server['url']}/account")
+    page.wait_for_load_state("networkidle")
+    return page.get_by_test_id("share-finished-1")
+
+
+def _tab_to(page, box):
+    """From the Password section above, by Tab alone (G288)."""
+    page.get_by_test_id("account-section-password").locator("input[type=password]").last.focus()
+    for _ in range(4):
+        page.keyboard.press("Tab")
+        if box.evaluate("el => el === document.activeElement"):
+            return
+    raise AssertionError("Tab did not reach the switch")
+
+
+def _press(page, answered=True):
+    """Press Space and wait for the reply, or for its loss."""
+    if answered:
+        with page.expect_response(SHARE):
+            page.keyboard.press("Space")
+        return
+    with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"
+                           and r.url.endswith("/api/account/share-finished/1")):
+        page.keyboard.press("Space")
+
+
+def _toast(page, text):
+    return page.locator("#toast-container").get_by_text(text, exact=True)
+
+
+def _drop_the_reply(route):
+    route.fetch()  # the server has saved it
+    route.abort("failed")
+
+
+def test_the_switch_works_by_keyboard_and_keeps_the_focus(live_server, authed_page, sharing):
+    page = authed_page
+    _run(live_server, "UPDATE households SET name = 'Home Shelves' WHERE id = 1")
+    box = _open_account(live_server, page)
+    _tab_to(page, box)
+    _press(page)
+    expect(_toast(page, "Owners and members of Home Shelves can now see what you have finished.")).to_be_visible()
+    expect(box).to_be_enabled()
+    expect(box).to_be_focused()
+    expect(box).to_be_checked()
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(box).to_be_checked()
+
+    _tab_to(page, box)
+    _press(page)
+    expect(_toast(page, "Your name no longer shows in Home Shelves.")).to_be_visible()
+    expect(box).to_be_enabled()
+    expect(box).to_be_focused()
+    expect(box).not_to_be_checked()
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(box).not_to_be_checked()
+    assert_page_clean(page)
+
+
+def test_the_box_waits_for_its_script(live_server, authed_page, sharing):
+    """A click before Alpine has bound the box would save nothing, and leave it
+    empty while the name still shows (G307)."""
+    page = authed_page
+    sharing.set(1)
+    held, posts = [], []
+    page.route("**/alpinejs-csp-*.min.js", lambda route: held.append(route))
+    page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+    page.goto(f"{live_server['url']}/account", wait_until="commit")
+    box = page.get_by_test_id("share-finished-1")
+    expect(box).to_be_visible()
+    expect(box).to_be_checked()
+    expect(box).to_be_disabled()
+    for _ in range(100):  # poll from Python (G21)
+        if held:
+            break
+        page.wait_for_timeout(50)
+    held[0].continue_()
+    expect(box).to_be_enabled()
+    expect(box).to_be_checked()
+    with page.expect_response(SHARE):
+        box.uncheck()
+    assert len([u for u in posts if "share-finished" in u]) == 1, posts
+    page.unroute("**/alpinejs-csp-*.min.js")
+    page.reload()
+    expect(box).to_be_enabled()
+    expect(box).not_to_be_checked()
+    assert_page_clean(page)
+
+
+def test_focus_moved_during_the_save_is_left_alone(live_server, authed_page, sharing):
+    page = authed_page
+    box = _open_account(live_server, page)
+    held = []
+    page.route(SHARE, lambda route: held.append(route))
+    _tab_to(page, box)
+    page.keyboard.press("Space")
+    expect(box).to_be_disabled()
+    name = page.locator("input[x-model='displayName']")
+    name.focus()
+    with page.expect_response(SHARE):
+        held[0].continue_()
+    expect(box).to_be_enabled()
+    expect(name).to_be_focused()
+    page.unroute(SHARE)
+    assert_page_clean(page)
+
+
+@pytest.mark.parametrize("start", [0, 1], ids=["turning-on", "turning-off"])
+@pytest.mark.parametrize("lost", ["dropped", "html"])
+def test_an_unclear_reply_ticks_the_box_and_a_reload_shows_the_truth(
+        live_server, authed_page, sharing, start, lost):
+    """The server saved the change and the browser cannot know it."""
+    page = authed_page
+    sharing.set(start)
+    box = _open_account(live_server, page)
+    expect(box).to_be_checked(checked=bool(start))
+
+    def html(route):
+        route.fetch()
+        route.fulfill(status=200, content_type="text/html", body="<html>Gateway</html>")
+
+    page.route(SHARE, _drop_the_reply if lost == "dropped" else html)
+    _tab_to(page, box)
+    _press(page, answered=lost == "html")
+    expect(_toast(page, UNCLEAR)).to_be_visible()
+    expect(box).to_be_enabled()
+    expect(box).to_be_checked()
+    expect(box).to_be_focused()
+    page.unroute(SHARE)
+    assert sharing.saved() == 1 - start
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(box).to_be_checked(checked=not start)
+    assert_page_clean(page)
+
+
+@pytest.mark.parametrize("start", [0, 1], ids=["turning-on", "turning-off"])
+def test_a_clear_refusal_puts_the_box_back(live_server, authed_page, sharing, start):
+    page = authed_page
+    sharing.set(start)
+    box = _open_account(live_server, page)
+    page.route(SHARE, lambda route: route.fulfill(
+        json={"ok": False, "message": "You are not in that library"}))
+    _tab_to(page, box)
+    _press(page)
+    expect(_toast(page, "You are not in that library")).to_be_visible()
+    expect(box).to_be_enabled()
+    expect(box).to_be_checked(checked=bool(start))
+    page.unroute(SHARE)
+    assert_page_clean(page)
+
+
+def test_turning_one_library_off_names_it_and_leaves_the_other(live_server, authed_page, sharing):
+    page = authed_page
+    library = sharing.add_library("Beach House")
+    sharing.set(1, library)
+    sharing.set(1)
+    home = _open_account(live_server, page)
+    beach = page.get_by_test_id(f"share-finished-{library}")
+    expect(home).to_be_checked()
+    expect(beach).to_be_checked()
+    _tab_to(page, beach)
+    with page.expect_response(f"**/api/account/share-finished/{library}"):
+        page.keyboard.press("Space")
+    expect(_toast(page, "Your name no longer shows in Beach House.")).to_be_visible()
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(beach).not_to_be_checked()
+    expect(home).to_be_checked()
+    assert_page_clean(page)
+
+
+@pytest.mark.parametrize("width", [320, 390, 768, 1280])
+def test_a_long_library_name_does_not_widen_the_account_page(live_server, authed_page, sharing, width):
+    page = authed_page
+    _run(live_server, "UPDATE households SET name = ? WHERE id = 1", ("L" * 100,))
+    page.set_viewport_size({"width": width, "height": 800})
+    box = _open_account(live_server, page)
+    expect(box).to_be_visible()
+    widths = page.evaluate(
+        "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    assert widths[0] <= widths[1], widths
+    assert_page_clean(page)

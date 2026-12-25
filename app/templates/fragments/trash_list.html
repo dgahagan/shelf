@@ -98,7 +98,7 @@
                     <span class="text-shelf-text text-sm font-medium truncate">{{ row.title }}</span>
                     {% if row.has_open_loan and feature_on('lending') %}
                     <span data-testid="trash-loaned-{{ row.id }}"
-                          class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-orange-500/90 text-white shrink-0">{{ _('Loaned') }}</span>
+                          class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-orange-700 text-white shrink-0">{{ _('Loaned') }}</span>
                     {% endif %}
                     {% if row.expired %}
                     <span data-testid="trash-expired-{{ row.id }}"
@@ -118,7 +118,7 @@
                 <button type="button" data-testid="trash-delete-item-{{ row.id }}"
                         hx-delete="{{ base_path }}/api/trash/items/{{ row.id }}"
                         hx-target="#trash-list" hx-swap="outerHTML"
-                        hx-confirm="Delete '{{ row.title }}' permanently? This cannot be undone."
+                        hx-confirm="{{ _("Delete '%(title)s' permanently? This cannot be undone.", title=row.title) }}"
                         class="px-3 py-1.5 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">
                     {{ _('Delete permanently') }}
                 </button>
@@ -166,7 +166,7 @@
                         <button type="button" data-testid="trash-delete-copy-{{ copy.id }}"
                                 hx-delete="{{ base_path }}/api/trash/copies/{{ copy.id }}"
                                 hx-target="#trash-list" hx-swap="outerHTML"
-                                hx-confirm="Delete copy #{{ copy.copy_number }} of '{{ group.item_title }}' permanently? This cannot be undone."
+                                hx-confirm="{{ _("Delete copy #%(number)s of '%(title)s' permanently? This cannot be undone.", number=copy.copy_number, title=group.item_title) }}"
                                 class="px-3 py-1.5 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">
                             {{ _('Delete permanently') }}
                         </button>

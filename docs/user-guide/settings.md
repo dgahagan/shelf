@@ -9,6 +9,8 @@ Each person sees only the cards they can use (see [Users & roles](users-and-role
 
 Most server admins are also an owner of the library they are looking at, and then they see both sets. A section with no card for you is not shown.
 
+For server admins, the top of the page also names the running version of Shelf, with a link to [what changed](#version) and to the optional [check for a newer version](#updates).
+
 The Settings page is organised into five sections, listed in a sidebar on a wide screen and as a row of buttons above the content on a narrow one:
 
 - **Library** — collection display, lending, locations, **tags**, game platforms, navigation preferences, **buy links**, **Trash** retention, the **copy label** prefix and the **public address**.
@@ -18,6 +20,56 @@ The Settings page is organised into five sections, listed in a sidebar on a wide
 - **Features** — turn optional parts of Shelf, such as Lending, Sharing, Hardcover, Digitization or Collector tools, on or off, one at a time or all at once with a Minimal, Standard or Everything profile (server admins only). **Help me choose** asks three questions and suggests which ones to turn on; nothing changes until you save. Collector tools gates the copy-label, **Audits** and **Duplicates** pages (Duplicates is for owners); the Scan page's audit strip works without it. See [Configuration → Features](../configuration.md#features).
 
 The selected section is remembered in the browser, so returning to Settings opens the area you were working in. A link that names a section, such as **Set it up** in the feature guide, opens that section instead. The redesign changes navigation and presentation only: existing settings forms, endpoints and stored values keep their current behaviour.
+
+## Version
+
+The line under the Settings heading names the version of Shelf you are running.
+Only server admins see it. **What changed** beside it opens the release notes,
+newest first. The newest version is open; select an older one to open it.
+
+After an update, the page also says which version you updated from, and every
+version since then is marked **New**. It lists all of those, and never fewer
+than the five newest, up to 50. Each version links to its page on GitHub, and
+**All versions on GitHub** leads to the rest.
+
+- **Built from source** — this copy is not a published release image. You built
+  the image yourself, or you run Shelf from a checkout. It may hold changes newer
+  than the version it names.
+- **Version unknown** — Shelf could not read the changelog that ships with it.
+  Everything else works as usual, and a warning is in **Logs**.
+
+The notes come with Shelf, in English.
+
+### Updates
+
+Shelf can look for a newer version by itself. The check is **off** until a server
+admin turns it on: tick **Check for a newer Shelf once a day** on this page and
+press **Save**. The [setup wizard](getting-started.md#1-the-setup-wizard) and
+[Help me choose](getting-started.md#help-me-choose) have the same box.
+
+Once a day Shelf asks GitHub for the newest version. GitHub sees this server's
+address and the time, and nothing about your library. The request does not say
+which version you run. While it is off, it sends nothing.
+
+While the check is on, this page also shows:
+
+- **when Shelf last asked**, and how it went. If GitHub could not be reached, or
+  gave no answer that Shelf can use, the line says so. Shelf asks again a day
+  later;
+- **Check now**, which asks at once. It works once a minute;
+- **the newer version**, if there is one, with its notes, a link to it on GitHub
+  and a link to the upgrade steps.
+
+A newer version also puts a card at the top of [Home](home.md), for server admins
+only. **What is new** opens this page. **Dismiss** hides the card for you until a
+still newer version comes out. Other server admins keep theirs, and this page
+goes on showing the version. After you update Shelf, both go away by themselves.
+
+Shelf never updates itself. See
+[Upgrading & backups](../upgrading-and-backups.md).
+
+The switch belongs to the whole server and travels with a database backup. If you
+restore a backup made while the check was on, the check is on again.
 
 ## Trash retention
 
@@ -31,6 +83,9 @@ library sees a banner across the top of each page — *N items in Trash have bee
 than your retention window* — linking to the expired rows, where **Empty
 expired** deletes them permanently. **Dismiss** hides the banner on every
 device until more rows expire. Changing the setting takes effect at once.
+
+When Shelf refuses to save the card, the reason is directly above **Save**, and
+what you typed stays.
 
 ## Copy labels
 
@@ -70,7 +125,9 @@ missing series volumes:
   default. It adds an untagged link to an Open Library search for the book.
 
 A blank tag turns that store off. A value that breaks a rule is refused with
-the rule named, and nothing on the card is saved, the checkbox included. The tags are not secrets:
+the rule named directly above **Save**, and nothing on the card is saved, the
+checkbox included. What you typed stays, so you can correct it and press
+**Save** again. The tags are not secrets:
 they appear in every link, so the card shows them as saved. The feature itself
 is the **Buy links** row in Features.
 
@@ -85,6 +142,9 @@ lookups ISBNdb did not answer and why (a refused key, a rate limit):
   **15**.
 - **Books checked per night** — how many wishlisted books one nightly check
   looks up, 1–500, default **100**. Each lookup is one ISBNdb request.
+
+When Shelf refuses to save them, the reason is directly above **Save**, nothing
+is saved, and what you typed stays.
 
 The block reminds you that it tracks the publisher's list price, not
 used-market prices. It says where alerts go: to each owner and member of a

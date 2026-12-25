@@ -49,6 +49,7 @@ PUBLIC = {
 #: T7 proves the archive; test_household_items proves the CSV export's read).
 NOT_WALKED = {
     "/api/synopses/backfill/stream", "/api/covers/bulk-retry/stream",
+    "/api/hardcover/series-backfill/stream",
     "/api/sync/audiobookshelf/stream", "/api/valuate/stream",
     "/api/hardcover/export/stream", "/api/hardcover/import/stream",
     # An external TMDb id, not a household row: nothing tenant-scoped to leak.
@@ -82,7 +83,12 @@ FORM = {
     # The reader routes' promotion fields (managed readers, T9): valid, so a
     # foreign reader is refused for the reader alone.
     "username": "census-promoted", "password": "census-password-1",
+    # The trip list's row route: the state that would delete a foreign row.
+    "state": "removed",
 }
+
+#: A field two routes read with different values.
+ROUTE_FORM = {"/api/digitization/items/{item_id}": {"state": "done"}}
 
 
 def _routes():
@@ -115,7 +121,7 @@ def _h1_snapshot():
                       "release_watches", "audit_sessions", "valuation_history",
                       "scan_log", "share_links", "periodical_publications",
                       "borrow_requests", "saved_searches", "fill_sessions",
-                      "fill_entries"):
+                      "fill_entries", "trip_items"):
             out[table] = [tuple(r) for r in db.execute(
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),
@@ -180,7 +186,7 @@ def _request(client, method, path, *, template=None, form=None, library=None):
         if template in JSON_BODY:
             kwargs["json"] = JSON_BODY[template]
         else:
-            kwargs["data"] = form or FORM
+            kwargs["data"] = {**(form or FORM), **ROUTE_FORM.get(template, {})}
             if library is not None and template in LIBRARY_CHECKED:
                 kwargs["data"] = {**kwargs["data"], "household_id": str(library)}
     elif library is not None and template in LIBRARY_CHECKED:
@@ -252,6 +258,7 @@ def test_a_member_of_both_sees_only_the_active_library(two_households):
         # The walk is not vacuous: the active library's own rows do show.
         assert own_marker in client.get("/browse").text, active
         assert own_marker in client.get("/up-next").text, active
+        assert own_marker in client.get("/trip").text, active
         problems = _walk_parameterless_gets(client, other_markers)
         assert not problems, f"active library {active}:\n" + "\n".join(problems)
 
@@ -297,6 +304,7 @@ def test_body_supplied_ids_from_another_household_change_nothing(two_households)
     with household.household_scope(None), get_db() as db:
         foreign_disc = _insert_item(db, title="Foreign disc", isbn=None, media_type="cd",
                                     owned=1, household_id=1)
+        foreign_book = _insert_item(db, title="Foreign book", isbn=None, owned=1, household_id=1)
         db.commit()
     before = _h1_snapshot()
     responses = [
@@ -316,7 +324,11 @@ def test_body_supplied_ids_from_another_household_change_nothing(two_households)
         client.post(f"/api/items/{h2['item']}/copies/{h1['copy']}", data={"condition": "x"},
                     follow_redirects=False),
         client.post("/api/digitization/bulk", json={"item_ids": [foreign_disc], "state": "done"}),
+        client.post("/api/trip/add", data={"item_ids": [str(foreign_book)]}),
+        # Its own list is cleared, and library 1's is in the snapshot.
+        client.post("/api/trip/clear", data={"household_id": str(h2["library"])}),
     ]
+    assert responses[-1].headers["HX-Redirect"] == "/trip"
     for resp in responses:
         assert resp.status_code < 500, (resp.request.url.path, resp.status_code)
         # Each request reached its handler: a 404 route or a 422 body would

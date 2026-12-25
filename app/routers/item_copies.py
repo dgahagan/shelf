@@ -74,12 +74,12 @@ def _all_locations(db):
     return db.execute("SELECT * FROM locations_live ORDER BY sort_order, name").fetchall()
 
 
-def _render_block(request: Request, db, item_id: int, *, places_changed: bool = False):
+def _render_block(request: Request, db, item_id: int, *, places_changed: bool = False, focus: str | None = None):
     """Re-render the collapsed Copies block. `user` is injected by the
     TemplateResponse wrapper in app/main.py, so it is not passed here.
-    Every caller is an `editor` route, hence `editor=True`."""
+    Every caller is an `editor` route, hence `editor=True`. See `with_focus`."""
     item = _item_with_location(db, item_id)
-    return request.app.state.templates.TemplateResponse(
+    return items_common.with_focus(request.app.state.templates.TemplateResponse(
         request,
         "fragments/item_copies.html",
         {
@@ -90,7 +90,7 @@ def _render_block(request: Request, db, item_id: int, *, places_changed: bool = 
             **copy_departures.block_context(db, item, editor=True),
             **(editions.places_swap(db, item_id) if places_changed else {}),
         },
-    )
+    ), focus)
 
 
 def _clean(value: str | None) -> str | None:
@@ -168,10 +168,12 @@ def _barcode_taken_message(row) -> str:
 async def collapsed_block(
     request: Request,
     item_id: row_ids.RowId,
+    copy: row_ids.StoredInt | None = None,
     _=Depends(require_role("editor")),
 ):
     """The collapsed Copies block. This is what Cancel calls — the panel
     replaced the block, so leaving the panel means asking for the block back.
+    `copy` is the one the panel was about: its Edit takes the focus.
 
     `editor` rather than `viewer`, matching the Edit control that reaches it:
     a viewer's page renders no control that calls this.
@@ -179,11 +181,11 @@ async def collapsed_block(
     with get_db() as db:
         if not db.execute("SELECT 1 FROM items_live WHERE id = ?", (item_id,)).fetchone():
             return _refusal(i18n.gettext("Item not found"), 404)
-        return _render_block(request, db, item_id)
+        return _render_block(request, db, item_id, focus="item-left" if copy is None else f"copy-edit-{copy}")
 
 
 def _render_edit_panel(request: Request, db, item_id: int, copy_id: int,
-                       unsaved: dict | None = None):
+                       unsaved: dict | None = None, focus: str = "copy-location"):
     """The edit panel for one live copy, or a 404 refusal; shared with labels.
 
     `unsaved` overlays values the user typed but has not saved (Assign code
@@ -196,10 +198,10 @@ def _render_edit_panel(request: Request, db, item_id: int, copy_id: int,
         return _refusal(i18n.gettext("Copy not found"), 404)
     if unsaved:
         copy = {**dict(copy), **unsaved}
-    return request.app.state.templates.TemplateResponse(
+    return items_common.with_focus(request.app.state.templates.TemplateResponse(
         request, "fragments/item_copy_edit.html",
         {"item_id": item_id, "copy": copy, "locations": _all_locations(db)},
-    )
+    ), f"{focus}-{copy_id}")
 
 
 @router.get("/items/{item_id}/copies/{copy_id}/edit")
@@ -222,7 +224,7 @@ async def edit_panel(
 async def add_copy(
     request: Request,
     item_id: row_ids.RowId,
-    location_id: int | None = Form(None),
+    location_id: row_ids.StoredInt | None = Form(None),
     condition: str | None = Form(None),
     copy_barcode: str | None = Form(None),
     _=Depends(require_role("editor")),
@@ -247,7 +249,7 @@ async def add_copy(
         fields = {"location_id": location_id, "condition": _clean(condition),
                   "copy_barcode": barcode}
         try:
-            item_copies.add_copy(db, item_id, fields)
+            new_id = item_copies.add_copy(db, item_id, fields)
         except sqlite3.IntegrityError:
             db.rollback()
             warning = ("Copy add refused for item %s", item_id)
@@ -257,7 +259,7 @@ async def add_copy(
             failure = (str(exc), 400)
 
         if failure is None:
-            return _render_block(request, db, item_id, places_changed=True)
+            return _render_block(request, db, item_id, places_changed=True, focus=f"copy-edit-{new_id}")
 
     return _refuse(failure, warning)
 
@@ -267,11 +269,11 @@ async def update_copy(
     request: Request,
     item_id: row_ids.RowId,
     copy_id: row_ids.RowId,
-    location_id: int | None = Form(None),
+    location_id: row_ids.StoredInt | None = Form(None),
     condition: str | None = Form(None),
     acquired_date: str | None = Form(None),
     acquisition_source: str | None = Form(None),
-    acquisition_price: float | None = Form(None),
+    acquisition_price: row_ids.FiniteFloat | None = Form(None),
     provenance: str | None = Form(None),
     copy_barcode: str | None = Form(None),
     notes: str | None = Form(None),
@@ -344,7 +346,7 @@ async def update_copy(
             failure = (str(exc), 400)
 
         if failure is None:
-            return _render_block(request, db, item_id, places_changed=True)
+            return _render_block(request, db, item_id, places_changed=True, focus=f"copy-edit-{copy_id}")
 
     return _refuse(failure, warning)
 
@@ -376,7 +378,8 @@ async def remove_copy(
             return _refusal(i18n.gettext("Copy not found"), 404)
 
         item_copies.trash_copy(db, copy_id)
-        return _render_block(request, db, item_id, places_changed=True)
+        left = [f"copy-edit-{c['id']}" for c in item_copies.copies_for_item(db, item_id)]
+        return _render_block(request, db, item_id, places_changed=True, focus=(left or ["copy-add-location"])[0])
 
 
 @router.post("/items/{item_id}/copies/{copy_id}/found")
@@ -394,4 +397,4 @@ async def copy_found(
             db.rollback()
             return _refusal(i18n.gettext("Copy not found"), 404)
         item_copies.clear_missing(db, copy_id)
-        return _render_block(request, db, item_id)
+        return _render_block(request, db, item_id, focus=f"copy-edit-{copy_id}")

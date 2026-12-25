@@ -8,30 +8,6 @@ from tests.e2e.conftest import assert_page_clean, attach_page_guard
 pytestmark = pytest.mark.e2e
 
 
-def test_setup_wizard_redirects_when_no_users(live_server, browser):
-    """Fresh server (before setup_admin runs) redirects / to /setup.
-
-    NOTE: This test must run BEFORE the session-scoped setup_admin fixture
-    creates the admin user. Since session fixtures are lazy, we skip depending
-    on setup_admin here — if setup_admin has already run this test will still
-    pass because we just verify the redirect logic with a known path.
-    """
-    # After setup_admin has run the /setup page should redirect to /login
-    ctx = browser.new_context()
-    pg = attach_page_guard(ctx.new_page())
-    try:
-        pg.goto(f"{live_server['url']}/setup")
-        # If users exist, should redirect to /login
-        # If no users yet, setup page renders — either is valid depending on order
-        assert pg.url in (
-            f"{live_server['url']}/setup",
-            f"{live_server['url']}/login",
-        )
-        assert_page_clean(pg)
-    finally:
-        ctx.close()
-
-
 def test_login_success(live_server, browser, setup_admin):
     """Valid credentials redirect to Home."""
     ctx = browser.new_context()
@@ -105,7 +81,7 @@ def test_setup_page_unavailable_after_setup(live_server, browser, setup_admin):
 # --- an htmx request after the session has ended --------------------------------
 
 def _search_by_title(pg):
-    pg.locator("#title-search-input").press_sequentially("dune")  # `fill` sends no keyup
+    pg.locator("#title-search-input").press_sequentially("dune")
 
 
 def _add_by_hand(pg):

@@ -1,21 +1,26 @@
 import asyncio
 import json
 import logging
+import math
 import re
+import sqlite3
 
 import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.responses import StreamingResponse
 
-from app.row_ids import RowId
-from app import i18n
+from app.row_ids import RowId, fits_sqlite_int
+from app import household, i18n, numbers
 from app.auth import require_role, require_self, require_server_admin
 from app.features import require_feature
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
 from app.database import get_db, get_setting
-from app.services import hardcover, covers, lists, restore_report, user_settings
+from app.json_body import json_object
+from app.services import hardcover, cover_fill, covers, lists, publish_year, reading, restore_report, title_match, user_settings
+from app.services import authors as authors_svc
 from app.services import isbn as isbn_svc
+from app.services import isbn_holder
 from app.services import rating as rating_svc
 from app.services import item_write
 from app import live_user
@@ -45,8 +50,11 @@ def _require_reader_live(user_id: int) -> None:
 @router.post("/test")
 async def test_hardcover(request: Request, _=Depends(require_server_admin())):
     """Test a Hardcover API token."""
-    data = await request.json()
-    token = data.get("token", "").strip()
+    data = await json_object(request)
+    token = (data or {}).get("token") or ""
+    if data is None or not isinstance(token, str):
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
+    token = token.strip()
     if not token:
         # Masked field posts empty — test the stored token instead
         with get_db() as db:
@@ -91,12 +99,54 @@ async def search_hardcover(request: Request, q: str = "", _=Depends(require_role
     )
 
 
+_BOOK_TEXT = ("title", "authors", "isbn", "cover_url", "publisher", "description", "series_name")
+
+
+def _series_position(raw) -> int | float | None:
+    """A posted series position as a number, or None for no position.
+
+    Raises ValueError for anything else. The column takes text without an
+    error, and the item page of every book in the series then fails on it.
+    """
+    if isinstance(raw, str):
+        raw = float(raw) if raw.strip() else None
+    if raw is None:
+        return None
+    if type(raw) not in (int, float) or not math.isfinite(raw) or not fits_sqlite_int(int(raw)):
+        raise ValueError("not a series position")
+    return raw
+
+
+def _posted_book(data: dict | None) -> dict | None:
+    """The posted book with its position and year as numbers, or None when a
+    field has the wrong type or a number is one SQLite cannot store."""
+    if data is None:
+        return None
+    if any(not isinstance(data.get(k), str | None) for k in _BOOK_TEXT):
+        return None
+    year = data.get("year")
+    if isinstance(year, str):
+        text, year = year.strip(), publish_year.parse(year)
+        if text and year is None:
+            return None
+    # `type`, not isinstance: `true` is no book id (G182).
+    if any(v is not None and not (type(v) is int and fits_sqlite_int(v))
+           for v in (data.get("hardcover_book_id"), data.get("pages"), year)):
+        return None
+    try:
+        return {**data, "year": year, "series_position": _series_position(data.get("series_position"))}
+    except (ValueError, OverflowError):
+        return None
+
+
 @router.post("/add-to-shelf")
 async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("editor")),
                                  __=Depends(require_feature("hardcover"))):
     """Add a book from Hardcover search to Shelf as a wishlist item."""
-    data = await request.json()
-    title = data.get("title", "").strip()
+    data = _posted_book(await json_object(request))
+    if data is None:
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
+    title = (data.get("title") or "").strip()
     if not title:
         return {"ok": False, "message": i18n.gettext("Title required")}
 
@@ -157,10 +207,8 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
                 "WHERE hardcover_book_id = ?", (hc_book_id,)
             ).fetchone()
         if not existing and isbn:
-            existing = db.execute(
-                f"SELECT id, owned, {lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
-                "WHERE isbn = ?", (isbn,)
-            ).fetchone()
+            existing = _find_by_isbn(
+                db, isbn, f"id, owned, {lists.WISHLISTED_SQL} AS wishlisted")
         # Both live guards missed. The funnel keys on isbn/upc only, and the
         # series "missing books" button sends a hardcover_book_id and no
         # isbn — so a trashed book is found by its Hardcover id here, or it
@@ -198,6 +246,14 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
                 )
             except ItemValueError as e:
                 value_error = str(e)
+            except sqlite3.IntegrityError:
+                # A lost race for the ISBN slot: answer with the holder. With
+                # none, the error is about something else.
+                existing = db.execute(
+                    "SELECT id FROM items_live WHERE isbn = ?", (isbn_clean,)
+                ).fetchone() if isbn_clean else None
+                if existing is None:
+                    raise
         elif not existing["owned"] and not existing["wishlisted"]:
             # A neither row: this book is already tracked (by hardcover_book_id
             # or isbn) but is on no list and not owned. Adding it from
@@ -218,7 +274,7 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
     # is made for a cover we would then discard, claude-R8).
     if cover_url and not restore_report.keeps_stored_cover(item_id):
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-            cover_path = await covers.download_cover(item_id, isbn, None, None, client, hardcover_cover_url=cover_url)
+            cover_path = await covers.download_cover(item_id, isbn_clean or isbn, None, None, client, hardcover_cover_url=cover_url)
         if cover_path:
             with get_db() as db:
                 covers.set_item_cover(db, item_id, cover_path, touch=False)
@@ -279,7 +335,8 @@ async def push_to_hardcover(item_id: RowId, user=Depends(require_role("editor"))
             result = await hardcover.push_item_to_hardcover(
                 token, dict(item), client, hc_user_id=hc_id)
         if not result.get("ok"):
-            return result
+            message = result["message"]
+            return {**result, "message": i18n.gettext(message)}
 
         # Stored before the finish is tried, so a refused finish leaves the
         # entry linked and a retry updates it rather than adding it again.
@@ -317,6 +374,134 @@ def _store_pushed_ids(item_id: int, result: dict, user_id: int, hc_id: int) -> N
         if hardcover.ids_still_bound(db, user_id, hc_id):
             updates["hardcover_user_book_id"] = result.get("hardcover_user_book_id")
         item_write.update_item_fields(db, item_id, updates)
+
+
+#: Libraries whose series lookup is running now. Shelf is one server process.
+_series_running: set[int] = set()
+#: Per library, the last book an unfinished run got an answer for: the next run starts after it.
+_series_resume: dict[int, int] = {}
+#: Failures in a row that end a run.
+_SERIES_FAILURES = 5
+
+
+def _fill_series(item_id: int, isbn: str, found: dict) -> bool:
+    """Store a looked-up series on an item that still has none.
+
+    `isbn` is the number that was looked up. A run can take an hour, so the row
+    is read again under the write lock (G18). It is left alone when its ISBN
+    changed, it is no longer a book, it went to Trash, or a series was typed in
+    meanwhile; a number typed in before stays too. Returns whether anything
+    was stored.
+    """
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT series_position, media_type FROM items_live "
+            "WHERE id = ? AND isbn = ? AND TRIM(COALESCE(series_name, '')) = ''",
+            (item_id, isbn),
+        ).fetchone()
+        if not row or row["media_type"] not in BOOK_MEDIA_TYPES:
+            return False
+        updates = {"series_name": found["series_name"]}
+        if row["series_position"] is None:
+            updates["series_position"] = found.get("series_position")
+        update_item_fields(db, item_id, updates)
+    return True
+
+
+@router.get("/series-backfill/stream")
+async def backfill_series_stream(request: Request, _=Depends(require_role("admin")),
+                                 __=Depends(require_feature("hardcover"))):
+    """SSE endpoint: look up series name and number for books that have none.
+
+    A scan asks Hardcover for the series only at that moment, so books added
+    before the token was saved, or by CSV import, never get one. By ISBN only:
+    a title search could put a book in the wrong series.
+
+    One run for each library at a time. A run that ends early is picked up by
+    the next one after the last book that got an answer.
+
+    `household_id` names the library the page was drawn for. The active library
+    is one cookie for all tabs, so an old page could otherwise fill another
+    library's books (G226). It is only compared, never used to choose books.
+    """
+    def frame(**msg):
+        return f"data: {json.dumps(msg)}\n\n"
+
+    library = household.current_household.get()
+    if request.query_params.get("household_id") != str(library):
+        # 200 and one frame: an EventSource cannot read a 4xx (G125).
+        switched = i18n.gettext("The active library has changed. Reload Settings to start the series lookup.")
+        return StreamingResponse(iter([frame(type="error", message=switched)]),
+                                 media_type="text/event-stream")
+    placeholders = ",".join("?" * len(BOOK_MEDIA_TYPES))
+    with get_db() as db:
+        token = get_setting(db, "hardcover_token")
+        items = db.execute(
+            f"SELECT id, isbn, title FROM items_live "
+            f"WHERE TRIM(COALESCE(series_name, '')) = '' AND COALESCE(isbn, '') != '' "
+            f"AND media_type IN ({placeholders}) ORDER BY id",
+            tuple(BOOK_MEDIA_TYPES),
+        ).fetchall()
+    # Read here: the stream runs after the request's language is gone.
+    stopped = {
+        "no_credential": i18n.gettext("Shelf has no Hardcover token. A server admin can save one under Settings → Integrations."),
+        "rejected": i18n.gettext("Hardcover refused the token. A server admin can check it under Settings → Integrations."),
+        "rate_limited": i18n.gettext("Hardcover asked Shelf to slow down. Try again later; what was found is saved."),
+    }
+    gave_up = {
+        "transport_failed": i18n.gettext("Hardcover did not answer five times in a row. Try again later; what was found is saved."),
+        "raised": i18n.gettext("Series lookup failed — check server logs"),
+    }
+    already_running = i18n.gettext("A series lookup is already running in this library.")
+
+    async def event_stream():
+        if not token:
+            yield frame(type="error", message=stopped["no_credential"])
+            return
+        if library in _series_running:
+            yield frame(type="error", message=already_running)
+            return
+        _series_running.add(library)  # nothing awaits between the check and this
+        try:
+            last = _series_resume.get(library, 0)
+            queue = [i for i in items if i["id"] > last] + [i for i in items if i["id"] <= last]
+            success = failed = in_a_row = 0
+            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+                for n, item in enumerate(queue, 1):
+                    status = "no series"
+                    try:
+                        result = await hardcover.lookup_by_isbn(item["isbn"], client, token=token)
+                        outcome = result.outcome
+                        if result.found and result.payload.get("series_name"):
+                            status = "skipped"  # the book changed during the run (G308)
+                            if _fill_series(item["id"], item["isbn"], result.payload):
+                                success += 1
+                                status = "found"
+                    except Exception:
+                        logger.exception("Series lookup failed for item %d", item["id"])
+                        outcome = "raised"
+                    if outcome in stopped:
+                        yield frame(type="error", message=stopped[outcome])
+                        return
+                    if outcome in gave_up:
+                        failed += 1
+                        in_a_row += 1
+                        status = "error"
+                    else:
+                        in_a_row = 0
+                        _series_resume[library] = item["id"]
+                    yield frame(type="progress", current=n, total=len(queue),
+                                title=item["title"] or item["isbn"], status=status)
+                    if in_a_row == _SERIES_FAILURES:
+                        yield frame(type="error", message=gave_up[outcome])
+                        return
+            _series_resume.pop(library, None)
+            yield frame(type="done", success=success, failed=failed, total=len(queue))
+        finally:
+            _series_running.discard(library)
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
 @router.get("/export/stream")
@@ -406,12 +591,15 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
                                 library[int(result["hardcover_book_id"])] = result["hardcover_user_book_id"]
                             _store_pushed_ids(item["id"], result, user_id, hc_id)
                         else:
-                            if "not found" in result.get("message", "").lower():
+                            # The service answers in English, so this counts
+                            # the same whatever the reader's language is.
+                            message = result.get("message", "")
+                            if "not found" in message.lower():
                                 stats["not_found"] += 1
                                 status = "not found"
                             else:
                                 stats["errors"] += 1
-                                status = result.get("message", "error")
+                                status = i18n.gettext(message) if message else "error"
                         await queue.put({
                             "type": "progress", "current": i, "total": len(items),
                             "title": title, "status": status,
@@ -473,8 +661,9 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
     if status_ids is not None:
         # Present but naming no real status (empty, junk): never the whole
         # library. Omitted entirely keeps the whole-library contract.
-        selected_statuses = [int(s) for s in status_ids.split(",")
-                             if s.isascii() and s.isdigit() and 1 <= int(s) <= 5]
+        selected_statuses = [n for s in status_ids.split(",")
+                             if s.isascii() and s.isdigit()
+                             and (n := numbers.whole(s, 1, 5)) is not None]
         if not selected_statuses:
             message = i18n.gettext("Choose at least one status to import.")
 
@@ -499,7 +688,7 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                 return
 
             # Fetch user's books
-            await queue.put({"type": "progress", "current": 0, "total": 0, "title": "Fetching library from Hardcover...", "status": "loading"})
+            await queue.put({"type": "progress", "current": 0, "total": 0, "title": i18n.gettext("Fetching library from Hardcover..."), "status": "loading"})
 
             async with httpx.AsyncClient(timeout=30) as client:
                 books = await hardcover.get_user_books(
@@ -523,13 +712,15 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
             title_index = _build_title_index()
 
             # Phase 1: Process metadata (fast — no network calls)
-            cover_jobs = []  # (item_id, isbn, cover_url) tuples for phase 2
+            cover_jobs = []  # `_cover_job` dicts for phase 2
             for i, book in enumerate(books, 1):
                 _require_reader_live(user_id)  # stop before the next book
                 title = book["title"]
                 try:
                     result, cover_job = _import_single_book_metadata(
                         book, overwrite, title_index, user_id=user_id, hc_id=hc_id)
+                    if cover_job and not overwrite:
+                        cover_job = _with_reading(cover_job)
                     stats[result] += 1
                     if cover_job:
                         cover_jobs.append(cover_job)
@@ -551,29 +742,51 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                     stats["errors"] += 1
                     await queue.put({
                         "type": "progress", "current": i, "total": len(books),
-                        "title": title, "status": f"error: {e}",
+                        "title": title, "status": i18n.gettext("error: %(error)s") % {"error": e},
                     })
 
             # Phase 2: Download covers in parallel batches
             _require_reader_live(user_id)
             if cover_jobs:
-                await queue.put({"type": "progress", "current": 0, "total": len(cover_jobs), "title": f"Downloading {len(cover_jobs)} covers...", "status": "loading"})
+                await queue.put({
+                    "type": "progress", "current": 0, "total": len(cover_jobs),
+                    "title": i18n.ngettext("Downloading %(count)s cover...", "Downloading %(count)s covers...",
+                                           len(cover_jobs)) % {"count": len(cover_jobs)},
+                    "status": "loading",
+                })
                 batch_size = 5
                 done_covers = 0
                 async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
                     for batch_start in range(0, len(cover_jobs), batch_size):
+                        _require_reader_live(user_id)  # stop before the next requests
                         batch = cover_jobs[batch_start:batch_start + batch_size]
-                        tasks = [_download_cover_with_fallback(job, client) for job in batch]
+                        tasks = [_download_cover_with_fallback(job, client, overwrite=overwrite) for job in batch]
                         results = await asyncio.gather(*tasks, return_exceptions=True)
                         for job, result in zip(batch, results):
                             done_covers += 1
-                            if isinstance(result, str) and result:
+                            if isinstance(result, sqlite3.Error):
+                                raise result
+                            if isinstance(result, Exception):
+                                logger.warning("Could not fetch the cover of item %s",
+                                               job["item_id"], exc_info=result)
+                            elif isinstance(result, tuple):
+                                seen, content = result
+                                try:
+                                    cover_fill.attach(
+                                        seen, content, same=_COVER_FOUND_BY, touch=False,
+                                        check=lambda db: live_user.require_live_user(db, user_id))
+                                except OSError:  # never wider: `UserGone` ends the run
+                                    logger.warning("Could not store the cover of item %s",
+                                                   job["item_id"], exc_info=True)
+                            elif isinstance(result, str) and result:
                                 with get_db() as db:
                                     live_user.require_live_user(db, user_id)
                                     covers.set_item_cover(db, job["item_id"], result, touch=False)
                         await queue.put({
                             "type": "progress", "current": done_covers, "total": len(cover_jobs),
-                            "title": f"Covers: {done_covers}/{len(cover_jobs)}", "status": "covers",
+                            "title": i18n.gettext("Covers: %(done)s/%(total)s")
+                            % {"done": done_covers, "total": len(cover_jobs)},
+                            "status": "covers",
                         })
 
             _require_reader_live(user_id)
@@ -600,34 +813,103 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
+def _whole_title(title: str) -> str:
+    """The title in lower case and trimmed, with each accent in one form (NFC)."""
+    import unicodedata
+    return unicodedata.normalize("NFC", title).lower().strip()
+
+
+def _main_title(title: str) -> str:
+    """`_whole_title` without a leading English article and without the subtitle."""
+    t = re.sub(r"^(the|a|an)\s+", "", _whole_title(title))
+    return re.sub(r"\s*[:—–\-]\s.*$", "", t)
+
+
 def _normalize_title(title: str) -> str:
-    """Normalize a title for fuzzy matching."""
-    t = title.lower().strip()
-    t = re.sub(r"^(the|a|an)\s+", "", t)
-    t = re.sub(r"\s*[:—–\-]\s.*$", "", t)  # strip subtitle
-    t = re.sub(r"[^\w\s]", "", t)
-    t = re.sub(r"\s+", " ", t).strip()
-    return t
+    """The key a book is matched by: `title_match.title_key` of `_main_title`.
+
+    An empty key means "cannot tell", so the caller must not match on it.
+    """
+    return title_match.title_key(_main_title(title))
 
 
-def _build_title_index() -> dict:
-    """Build a lookup dict of normalized_title -> [(id, authors, cover_path, title)] for fuzzy matching."""
-    index: dict[str, list] = {}
+def _subtitle_key(title: str, subtitle: str | None) -> tuple[str, str]:
+    """`title_match.subtitle_keys` of the part `_main_title` drops, and `subtitle`."""
+    whole = re.sub(r"^(the|a|an)\s+", "", _whole_title(title))
+    return title_match.subtitle_keys(whole[len(_main_title(title)):], subtitle)
+
+
+class _TitleIndex(dict):
+    """The ids of the live items by `_normalize_title`, lowest first. It only says
+    where to look: `_title_candidates` reads the items again under the lock."""
+
+    def __init__(self, rows=()):
+        super().__init__()
+        self.newest = 0  # the highest id read so far
+        self.added: set[int] = set()  # the items this run made
+        for row in rows:
+            self._take(row)
+
+    def _take(self, row) -> None:
+        self.setdefault(_normalize_title(row["title"] or ""), []).append(row["id"])
+        self.newest = row["id"]
+
+    def read_on(self, db) -> None:
+        """Take in the items added since the last read, by a person or a sync.
+        One that is linked to a Hardcover book, or that this run made, is left
+        out: two records of one title stay two items on a first import."""
+        for row in db.execute(
+                "SELECT id, title, hardcover_book_id FROM items_live WHERE id > ? ORDER BY id",
+                (self.newest,)).fetchall():
+            if row["hardcover_book_id"] is None and row["id"] not in self.added:
+                self._take(row)
+            self.newest = row["id"]
+
+
+def _build_title_index() -> _TitleIndex:
     with get_db() as db:
-        rows = db.execute("SELECT id, title, authors, cover_path FROM items_live WHERE title IS NOT NULL").fetchall()
-    for row in rows:
-        norm = _normalize_title(row["title"])
-        if norm not in index:
-            index[norm] = []
-        index[norm].append({"id": row["id"], "title": row["title"], "authors": row["authors"], "cover_path": row["cover_path"]})
-    return index
+        return _TitleIndex(db.execute("SELECT id, title FROM items_live ORDER BY id").fetchall())
 
 
-async def _download_cover_with_fallback(job: dict, client: httpx.AsyncClient) -> str | None:
-    """Download cover using full pipeline: Hardcover URL -> Open Library -> Amazon."""
+# What a cover found for a Hardcover book depends on; the id because a later
+# book of the run can match the same item and leave its own there.
+_COVER_FOUND_BY = ("hardcover_book_id", "media_type")
+
+
+def _with_reading(job: dict) -> dict | None:
+    """`job` with the item as it is now, in "seen". None when there is no item,
+    or no covers folder to read: that costs the cover, not the book."""
+    try:
+        seen = cover_fill.read(job["item_id"])
+    except OSError:
+        logger.warning("Could not read the cover of item %s", job["item_id"], exc_info=True)
+        return None
+    return {**job, "seen": seen} if seen else None
+
+
+async def _download_cover_with_fallback(job: dict, client: httpx.AsyncClient, *,
+                                        overwrite: bool) -> str | tuple[dict, bytes | None] | None:
+    """Download cover using full pipeline: Hardcover URL -> Open Library -> Amazon.
+
+    With `overwrite` the reader asked for their covers to be replaced: the file
+    is written here and its path returned. Without it, returns the item's
+    reading and the image for `cover_fill.attach`, or None. An item that has a
+    cover by now, or that changed since the job was made (`_with_reading`),
+    costs no request: a large import waits minutes for its last covers.
+    """
     item_id = job["item_id"]
     isbn = job.get("isbn")
     hc_url = job.get("cover_url")
+
+    if not overwrite:
+        seen = cover_fill.read(item_id)
+        if not seen or seen["cover_path"] or any(
+                seen[name] != job["seen"][name] for name in ("file", "cover_review_dismissed", *_COVER_FOUND_BY)):
+            return None
+        staged = covers.Staged()
+        found = await covers.download_cover(item_id, isbn, None, None, client,
+                                            hardcover_cover_url=hc_url, into=staged)
+        return (seen, staged.content) if found else None
 
     # Use the full cover pipeline with all fallback sources
     cover_path = await covers.download_cover(
@@ -653,10 +935,111 @@ def _trashed_by_hardcover_id(db, hc_book_id) -> int | None:
     return row["id"] if row else None
 
 
+def _find_by_isbn(db, raw, columns: str):
+    """The live item holding this ISBN in any of its forms, or None.
+
+    Older rows can hold an ISBN-10 or unclean text, so compare every form the
+    library stores and the text as sent; the ISBN-13 holder wins, then the
+    lowest id. A value that is no valid ISBN is compared only as sent.
+    """
+    pair = isbn_svc.canonical_isbn_pair(raw)
+    forms = [raw, *(isbn_holder.stored_forms(db, pair[0]) if pair else ())]
+    return db.execute(
+        f"SELECT {columns} FROM items_live i WHERE isbn IN ({', '.join('?' for _ in forms)}) "
+        "ORDER BY isbn IS NOT ?, id LIMIT 1",
+        (*forms, pair[0] if pair else None),
+    ).fetchone()
+
+
+def _book_isbn(book: dict):
+    """A Hardcover edition may carry only an ISBN-10."""
+    return book.get("isbn") or book.get("isbn10")
+
+
+def _first_surname(authors: str) -> str | None:
+    """The last word of the first author, in lower case, or None if there is none."""
+    words = authors.split(",")[0].split()
+    return words[-1].lower() if words else None
+
+
+def _of_the_same_volume(book: dict, candidates: list, added: list) -> list:
+    """The candidates that may be `book`, by the numbers after the main title
+    (`title_match.same_volume`).
+
+    Items that agree stand alone, except one that could be another volume too:
+    "Saga: Part One" when the library stores volumes 1 and 2 of that part. Without
+    an item that agrees, one stays when the numbers cannot tell ("Dune" and "Dune:
+    50th Anniversary Edition"), but only when
+    - the book, all candidates and the items this run `added` name one volume at
+      most, or a bare title could be any of them;
+    - the item has no Hardcover id. Its id would be another book's, because the
+      look-up by id came first;
+    - a numbered book brings an id, or nothing would keep the next volume off
+      the same item.
+    """
+    ours = _subtitle_key(book["title"], book.get("subtitle"))
+    keys = [_subtitle_key(row["title"], row["subtitle"]) for row in candidates]
+    answers = [title_match.same_volume(ours, key) for key in keys]
+    known = keys + [_subtitle_key(row["title"], row["subtitle"]) for row in added]
+    if True in answers:
+        return [row for row, key, answer in zip(candidates, keys, answers)
+                if answer and title_match.not_among_volumes(ours, key, known)]
+    if not title_match.one_volume([ours, *known]):
+        return []
+    if title_match.subtitle_numbers(ours) and not book.get("hardcover_book_id"):
+        return []
+    return [row for row, answer in zip(candidates, answers)
+            if answer is None and row["hardcover_book_id"] is None]
+
+
+def _title_candidates(db, book: dict, title_index: dict) -> tuple[list, list]:
+    """The live items that share the book's title key and its author's surname, and
+    may be by the same person.
+
+    The index is older than the first book of the run, so the items are read
+    again here, under the caller's write lock (G18): one that was renamed or
+    trashed since is no candidate, and one that a person added is.
+
+    An author spelled another way ("A. Martin", "Andrew Martin") is the same
+    person, "B. Martin" is not. If no item is by the same person, one that is
+    linked to a Hardcover book is that other person's, and is left alone. An
+    unlinked item comes before a linked one.
+
+    The second list is the items this run added. They only show which volumes
+    the title has (`_of_the_same_volume`) and are no match by title.
+    """
+    # An empty title key or an author with no name cannot tell, so neither matches.
+    surname = _first_surname(book["authors"]) if book.get("authors") else None
+    key = _normalize_title(book["title"]) if surname else ""
+    if not key:
+        return [], []
+    if isinstance(title_index, _TitleIndex):
+        title_index.read_on(db)
+    ids = title_index.get(key, [])
+    rows = [row for row in db.execute(
+        "SELECT id, title, subtitle, authors, cover_path, hardcover_book_id FROM items_live "
+        f"WHERE id IN ({', '.join('?' for _ in ids)}) ORDER BY hardcover_book_id IS NOT NULL, id", ids)
+        if row["authors"] and _first_surname(row["authors"]) == surname
+        and _normalize_title(row["title"] or "") == key]
+    added_ids = getattr(title_index, "added", ())
+    added = [row for row in rows if row["id"] in added_ids]
+    rows = [row for row in rows if row["id"] not in added_ids]
+
+    def by_the_author(some: list) -> list:
+        # The item's first author only: a co-author's own book is another book.
+        return [row for row in some
+                if authors_svc.matches(book["authors"], row["authors"].split(",")[0])]
+
+    same = by_the_author(rows)
+    if same:
+        return same, by_the_author(added)  # another author's volumes say nothing here
+    return [row for row in rows if row["hardcover_book_id"] is None], added
+
+
 def _find_existing_item(db, book: dict, title_index: dict):
     """Find an existing item matching a Hardcover book. Returns sqlite3.Row or None."""
     hc_book_id = book.get("hardcover_book_id")
-    isbn = book.get("isbn")
+    isbn = _book_isbn(book)
 
     if hc_book_id:
         existing = db.execute(
@@ -666,24 +1049,24 @@ def _find_existing_item(db, book: dict, title_index: dict):
             return existing
 
     if isbn:
-        existing = db.execute(
-            "SELECT id, title, cover_path, authors FROM items_live WHERE isbn = ?", (isbn,)
-        ).fetchone()
+        existing = _find_by_isbn(db, isbn, "id, title, cover_path, authors")
         if existing:
             return existing
 
-    # Fuzzy match using pre-built title index
-    if book.get("authors"):
-        norm_title = _normalize_title(book["title"])
-        candidates = title_index.get(norm_title, [])
-        hc_first = book["authors"].split(",")[0].strip().split()[-1].lower()
+    # By title and author. The key drops the subtitle, and that is where a
+    # volume may be named.
+    candidates, added = _title_candidates(db, book, title_index)
+    if not candidates:
+        return None
+    candidates = _of_the_same_volume(book, candidates, added)
+    # The key drops the article, the subtitle and the accents. An item with the
+    # whole title comes first, then one that has its accents, then any other.
+    for form in (_whole_title, _main_title):
+        title = form(book["title"])
         for row in candidates:
-            if row["authors"]:
-                shelf_first = row["authors"].split(",")[0].strip().split()[-1].lower()
-                if shelf_first == hc_first:
-                    return row
-
-    return None
+            if form(row["title"]) == title:
+                return row
+    return candidates[0] if candidates else None
 
 
 _MERGE_FIELDS = ("subtitle", "description", "series_name", "series_position",
@@ -727,6 +1110,8 @@ def _merge_reads(db, item_id: int, book: dict, updates: dict, *, user_id: int,
         return False
     fields = {k: v for k, v in updates.items() if k != "reading_status"}
     _apply_updates(db, item_id, fields)
+    # An import that took this book for another one left its reads there.
+    reading.release_hardcover_read_ids(db, user_id, item_id, reads)
     target = updates.get("reading_status", current)
     return hardcover.apply_remote_reads(db, user_id, item_id, reads,
                                         current=current, target=target)
@@ -743,7 +1128,10 @@ def _fill_rating(db, item_id: int, book: dict) -> bool:
 
 
 def _cover_job(item_id: int, book: dict) -> dict:
-    return {"item_id": item_id, "isbn": book.get("isbn"), "cover_url": book.get("cover_url")}
+    raw = _book_isbn(book)
+    pair = isbn_svc.canonical_isbn_pair(raw) if raw else None
+    return {"item_id": item_id, "isbn": pair[0] if pair else raw,
+            "cover_url": book.get("cover_url")}
 
 
 def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict, *,
@@ -822,7 +1210,7 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
         # New item — insert. A Hardcover ISBN is a provider value: pre-clean
         # it per #54 rather than passing it to the funnel raw, which would
         # refuse to insert the whole book over a bad check digit.
-        raw_isbn = book.get("isbn")
+        raw_isbn = _book_isbn(book)
         isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
         if raw_isbn and isbn_pair is None:
             bad_isbn = raw_isbn  # logged once the write lock is released (G3)
@@ -864,10 +1252,16 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
             outcome = ("in_trash", None)
         else:
             if with_reads:
+                # As in `_merge_reads`.
+                reading.release_hardcover_read_ids(db, user_id, item_id, book["reads"])
                 hardcover.apply_remote_reads(db, user_id, item_id, book["reads"], current=None,
                                              target=book.get("reading_status"))
             outcome = ("added", _cover_job(item_id, book))
 
+    # After the commit: an insert that was rolled back gives its id away again.
+    if outcome[0] == "added" and isinstance(title_index, _TitleIndex):
+        title_index.added.add(item_id)
+        title_index.setdefault(_normalize_title(book["title"]), []).append(item_id)
     if bad_isbn is not None:
         logger.warning(
             "%s: %r is not a valid ISBN — stored without one",

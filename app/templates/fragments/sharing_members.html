@@ -57,7 +57,7 @@
                     hx-post="{{ base_path }}/api/library/members/{{ m.id }}/remove"
                     hx-confirm="{{ _('Remove %(name)s from this library?', name=m.display_name) }}"
                     hx-target="#sharing-members" hx-swap="innerHTML"
-                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Remove') }}</button>
+                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">{{ _('Remove') }}</button>
         </div>
     </li>
     {% endfor %}

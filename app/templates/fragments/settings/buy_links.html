@@ -1,5 +1,5 @@
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
-{# Buy links: the owner's own affiliate tags, and the Open Library box. A plain form, no Alpine. The
+{# Buy links: the owner's own affiliate tags, and the Open Library box. No Alpine. The
    host options come from the settings context (buy_links_*_hosts), never a
    Jinja global (G92). A blank tag is valid and turns that store off. #}
     <!-- Buy links -->
@@ -9,7 +9,8 @@
         <p class="text-sm text-shelf-muted mb-4" data-testid="buy-links-honesty">{{ _('Bookshop.org and Amazon links pay you, through your own affiliate accounts. Open Library links carry no tag. Shelf earns nothing; the Internet Archive, not Shelf, may earn a commission when you buy from Open Library\'s page. A Bookshop.org link without an ISBN is a plain search and pays nobody.') }}</p>
         {% set bs_host = settings.get('buy_links_bookshop_host') or buy_links_bookshop_hosts[0] %}
         {% set amz_host = settings.get('buy_links_amazon_host') or buy_links_amazon_hosts[0] %}
-        <form method="POST" action="{{ base_path }}/api/settings/buy-links" class="space-y-4">
+        <form method="POST" action="{{ base_path }}/api/settings/buy-links" class="space-y-4" data-keep-edits
+              hx-post="{{ base_path }}/api/settings/buy-links" hx-target="#buy-links-message" hx-swap="innerHTML" hx-sync="this:replace">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="buy_links_bookshop_id" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Bookshop.org affiliate id (blank turns it off)') }}</label>
@@ -47,7 +48,8 @@
                        data-testid="buy-links-open-library">
                 <span>{{ _('Open Library (supports the Internet Archive)') }}</span>
             </label>
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <div id="buy-links-message" data-form-message class="empty:hidden"></div>
+            <button type="submit" id="buy-links-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>
         </form>

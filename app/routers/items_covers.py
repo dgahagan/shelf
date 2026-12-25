@@ -15,14 +15,14 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from starlette.responses import StreamingResponse
 
-from app.row_ids import RowId
+from app.row_ids import QueryInt, RowId
 from app import auth, features, i18n
 from app.i18n import N_
 from app.auth import require_role
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import audnexus, covers, cover_queue, manual_cover, music_cover_picker, scan_outcome
+from app.services import audnexus, cover_fill, covers, cover_queue, manual_cover, music_cover_picker, scan_outcome
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api")
 MAX_COVER_POLLS = 2
 
 @router.get("/items/{item_id}/cover-status")
-async def cover_status(request: Request, item_id: RowId, attempt: int = 0, _=Depends(require_role("viewer"))):
+async def cover_status(request: Request, item_id: RowId, attempt: QueryInt = 0, _=Depends(require_role("viewer"))):
     """Fragment: the scan card's cover thumbnail, or the next poller.
 
     Scan queues its cover download, so the result card renders before the
@@ -78,14 +78,21 @@ async def retry_cover(item_id: RowId, _=Depends(require_role("editor"))):
         return {"ok": False, "message": i18n.gettext("No ISBN")}
     if item["cover_path"]:
         return {"ok": True, "cover_path": item["cover_path"]}
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        if item["media_type"] in BOOK_MEDIA_TYPES:
-            cover_path = await items_common.resolve_missing_cover(item_id, client)
-        else:
-            cover_path = await covers.download_cover(item_id, item["isbn"], None, None, client)
-            if cover_path:
-                with get_db() as db:
-                    covers.set_item_cover(db, item_id, cover_path, touch=True)
+    cover_path = None
+    try:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+            if item["media_type"] in BOOK_MEDIA_TYPES:
+                cover_path = await items_common.resolve_missing_cover(item_id, client)
+            elif (seen := cover_fill.read(item_id)) and not seen["cover_path"]:
+                staged = covers.Staged()
+                if await covers.download_cover(item_id, seen["isbn"], None, None, client, into=staged):
+                    cover_path = cover_fill.attach(seen, staged.content, same=cover_fill.BY_EDITION, touch=True)
+    except OSError:
+        logger.warning("Could not store the cover of item %s", item_id, exc_info=True)
+    if not cover_path:  # one saved during the retry is the answer too
+        with get_db() as db:
+            now = db.execute("SELECT cover_path FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        cover_path = now["cover_path"] if now else None
     if cover_path:
         return {"ok": True, "cover_path": cover_path}
     return {"ok": False, "message": i18n.gettext("No cover found")}
@@ -99,8 +106,8 @@ async def retry_cover(item_id: RowId, _=Depends(require_role("editor"))):
 # needs a Client ID *and* a Client Secret; a presence flag for one does not
 # satisfy the other, which is the defect that entry exists for.
 _SEARCH_NOTES = {
-    "tmdb": "DVD cover search needs a TMDb API key — add one in Settings → Integrations.",
-    "igdb": (
+    "tmdb": N_("DVD cover search needs a TMDb API key — add one in Settings → Integrations."),
+    "igdb": N_(
         "Video game cover search needs a Twitch Client ID and Client Secret — "
         "add both in Settings → Integrations."
     ),
@@ -218,7 +225,7 @@ async def _music_picker(request, item_id, *, failed_url=None):
         headers={"Cache-Control": "no-store"},
     )
     if failed_url:
-        response.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
+        response.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Failed to download cover"), "error")
     return response
 
 
@@ -263,9 +270,9 @@ async def _select_artwork(request, item_id, url, choice):
                     raise ValueError("Invalid cover")
     except (OSError, ValueError, sqlite3.Error):
         return HTMLResponse("", status_code=409, headers={
-            "HX-Trigger": items_common._toast_header("Failed to download cover", "error"),
+            "HX-Trigger": items_common._toast_header(i18n.gettext("Failed to download cover"), "error"),
         })
-    return HTMLResponse("", headers={"HX-Trigger": items_common._toast_header("Cover updated"),
+    return HTMLResponse("", headers={"HX-Trigger": items_common._toast_header(i18n.gettext("Cover updated")),
                                      "HX-Redirect": f"/item/{item_id}"})
 
 
@@ -316,7 +323,7 @@ async def _render_picker(request, item_id, query, *, failed_url=None):
         },
     )
     if failed_url:
-        resp.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
+        resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Failed to download cover"), "error")
     return resp
 
 
@@ -353,7 +360,7 @@ async def cover_select(
                 items_common.update_item_fields(db, item_id, {"cover_edition_isbn": provenance[0],
                                                            "cover_edition_language": provenance[1]})
         resp = HTMLResponse("")
-        resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+        resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
         resp.headers["HX-Redirect"] = f"/item/{item_id}"
         return resp
 
@@ -377,7 +384,7 @@ async def cover_from_url(
     if not cover_path:
         resp = HTMLResponse("")
         resp.headers["HX-Trigger"] = items_common._toast_header(
-            "Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB",
+            i18n.gettext("Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB"),
             "error",
         )
         return resp
@@ -385,7 +392,7 @@ async def cover_from_url(
     with get_db() as db:
         covers.set_item_cover(db, item_id, cover_path, touch=True)
     resp = HTMLResponse("")
-    resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
     if return_to != "edit":
         resp.headers["HX-Redirect"] = f"/item/{item_id}"
     return resp
@@ -421,13 +428,13 @@ async def cover_upload(request: Request, item_id: RowId, _=Depends(require_role(
     if not cover_path:
         resp = HTMLResponse("")
         resp.headers["HX-Trigger"] = items_common._toast_header(
-            "Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB", "error")
+            i18n.gettext("Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB"), "error")
         return resp
 
     with get_db() as db:
         covers.set_item_cover(db, item_id, cover_path, touch=True)
     resp = HTMLResponse("")
-    resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
     resp.headers["HX-Redirect"] = f"/item/{item_id}"
     return resp
 
@@ -460,7 +467,7 @@ async def cover_remove(item_id: RowId, _=Depends(require_role("editor"))):
         )
 
     resp = HTMLResponse("")
-    resp.headers["HX-Trigger"] = items_common._toast_header("Cover removed")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover removed"))
     resp.headers["HX-Redirect"] = f"/item/{item_id}"
     return resp
 

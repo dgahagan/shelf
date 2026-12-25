@@ -1,3 +1,6 @@
+import html as html_lib
+import re
+
 import pytest
 
 from app.services import item_copies, location_order
@@ -144,6 +147,23 @@ def test_issue_order_uses_periodical_metadata_when_available(db):
     assert location_order.auto_order_copies(db, location_id, "issue") == [earlier, later]
 
 
+def _position_slots(html):
+    return re.findall(r"<span data-copy-position[^>]*>([^<]*)</span>", html)
+
+
+def _move_buttons(html):
+    """[(direction, aria-label, aria-disabled)] for every Move button, in page order."""
+    buttons = []
+    for tag in re.findall(r"<button[^>]*\bdata-move=[^>]*>", html):
+        assert not re.search(r"\sdisabled\b", tag), tag
+        buttons.append((
+            re.search(r'data-move="([^"]*)"', tag).group(1),
+            html_lib.unescape(re.search(r'aria-label="([^"]*)"', tag).group(1)),
+            'aria-disabled="true"' in tag,
+        ))
+    return buttons
+
+
 class TestArrangePageRendering:
     """The Arrange page renders, and its cover thumbnails resolve.
 
@@ -182,3 +202,155 @@ class TestArrangePageRendering:
         html = viewer_client.get(f"/locations/{location_id}/arrange").text
 
         assert "<img" not in html.split('data-copy-id')[1].split('</div>')[0]
+
+    def test_an_editor_row_has_a_position_slot_even_without_a_position(self, editor_client, db):
+        location_id = _location(db, "Living Room")
+        copy_id = _copy(db, location_id, "Unplaced")
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        assert f'data-copy-id="{copy_id}"' in html
+        assert _position_slots(html) == [""]
+
+    def test_an_editor_sees_the_saved_positions(self, editor_client, db):
+        location_id = _location(db, "Living Room")
+        a = _copy(db, location_id, "A")
+        b = _copy(db, location_id, "B")
+        location_order.apply_copy_order(db, location_id, [b, a])
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        assert html.index(f'data-copy-id="{b}"') < html.index(f'data-copy-id="{a}"')
+        assert _position_slots(html) == ["#1", "#2"]
+
+    def test_a_viewer_sees_positions_without_the_editor_hook(self, viewer_client, db):
+        location_id = _location(db, "Living Room")
+        copy_id = _copy(db, location_id, "Placed")
+        location_order.apply_copy_order(db, location_id, [copy_id])
+        db.commit()
+
+        html = viewer_client.get(f"/locations/{location_id}/arrange").text
+
+        assert f'data-copy-id="{copy_id}"' in html
+        assert "data-copy-position" not in html
+        assert '<span class="text-xs text-shelf-muted">#1</span>' in html
+
+    @pytest.mark.parametrize("count,stuck", [
+        (1, [("A", "up"), ("A", "down")]),
+        (2, [("A", "up"), ("B", "down")]),
+        (3, [("A", "up"), ("C", "down")]),
+    ])
+    def test_every_editor_row_has_both_move_buttons(self, editor_client, db, count, stuck):
+        location_id = _location(db, "Living Room")
+        titles = ["A", "B", "C"][:count]
+        for title in titles:
+            _copy(db, location_id, title)
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        assert _move_buttons(html) == [
+            (way, f"Move {way}: {title}, Copy 1", (title, way) in stuck)
+            for title in titles for way in ("up", "down")
+        ]
+        assert "Move up and Move down on each copy" in html
+
+    def test_two_copies_of_one_item_have_different_button_names(self, editor_client, db):
+        location_id = _location(db, "Living Room")
+        first = _copy(db, location_id, "Dune")
+        db.execute(
+            "INSERT INTO item_copies (item_id, copy_number, location_id, is_primary) "
+            "SELECT item_id, 2, location_id, 0 FROM item_copies WHERE id = ?", (first,),
+        )
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        assert [name for _way, name, _stuck in _move_buttons(html)] == [
+            "Move up: Dune, Copy 1", "Move down: Dune, Copy 1",
+            "Move up: Dune, Copy 2", "Move down: Dune, Copy 2",
+        ]
+
+    def test_a_title_with_markup_is_escaped_in_the_button_name(self, editor_client, db):
+        location_id = _location(db, "Living Room")
+        title = """The "Big" <b>Book</b>'s"""
+        _copy(db, location_id, title)
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        assert "<b>Book" not in html
+        assert [name for _way, name, _stuck in _move_buttons(html)] == [
+            f"Move up: {title}, Copy 1", f"Move down: {title}, Copy 1",
+        ]
+
+    def test_a_viewer_has_no_move_buttons(self, viewer_client, db):
+        location_id = _location(db, "Living Room")
+        ids = [_copy(db, location_id, title) for title in ("A", "B")]
+        db.commit()
+
+        html = viewer_client.get(f"/locations/{location_id}/arrange").text
+
+        for copy_id in ids:
+            assert f'data-copy-id="{copy_id}"' in html
+        assert "data-move" not in html
+        assert "data-copy-title" not in html
+        assert "Move up and Move down" not in html
+
+    def test_an_editor_has_a_save_button_above_and_below_the_list(self, editor_client, db):
+        location_id = _location(db, "Living Room")
+        _copy(db, location_id, "A")
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        above, below = html.split("data-copy-list")
+        assert (above.count("data-save-order"), below.count("data-save-order")) == (1, 1)
+        assert below.count("data-order-status-copy") == 1
+
+    def test_a_viewer_has_no_save_button(self, viewer_client, db):
+        location_id = _location(db, "Living Room")
+        _copy(db, location_id, "A")
+        db.commit()
+
+        html = viewer_client.get(f"/locations/{location_id}/arrange").text
+
+        assert "data-copy-list" in html
+        assert "data-save-order" not in html and "data-order-status" not in html
+
+    def test_an_empty_shelf_has_no_save_button(self, editor_client, db):
+        location_id = _location(db, "Empty")
+        db.commit()
+
+        html = editor_client.get(f"/locations/{location_id}/arrange").text
+
+        assert "No physical copies are stored directly" in html
+        assert "data-save-order" not in html and "data-order-status" not in html
+
+
+class TestARefusedOrder:
+    @pytest.mark.parametrize("case,message", [
+        ("missing", "A copy was added here or taken away since you opened this page, so nothing "
+                    "was saved. Reload the page and set the order again."),
+        ("foreign", "A copy was added here or taken away since you opened this page, so nothing "
+                    "was saved. Reload the page and set the order again."),
+        ("twice", "Copy order must contain every copy in this location exactly once"),
+    ])
+    def test_it_says_why_and_changes_no_position(self, editor_client, db, case, message):
+        location_id = _location(db)
+        a = _copy(db, location_id, "A")
+        b = _copy(db, location_id, "B")
+        elsewhere = _copy(db, _location(db, "Shelf 2"), "C")
+        location_order.apply_copy_order(db, location_id, [a, b])
+        db.commit()
+        sent = {"missing": [b], "foreign": [b, a, elsewhere], "twice": [b, a, b]}[case]
+
+        answer = editor_client.post(
+            f"/api/locations/{location_id}/order", json={"copy_ids": sent})
+
+        assert answer.status_code == 409
+        assert answer.json() == {"ok": False, "message": message}
+        rows = location_order.direct_copies(db, location_id)
+        assert [(row["copy_id"], row["position_order"]) for row in rows] == [(a, 1), (b, 2)]

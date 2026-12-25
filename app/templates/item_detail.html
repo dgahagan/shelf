@@ -63,7 +63,7 @@
             <!-- Metadata -->
             {# data-item-metadata: komga-item.js and romm-item.js add their button here. #}
             <div class="flex-1 min-w-0" data-item-metadata>
-                <h1 class="text-2xl font-bold mb-1 wrap-anywhere">{{ item.title }}{% if item.wishlisted %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shrink-0 align-middle" data-testid="wishlist-badge">{{ _('Wishlist') }}</span>{% endif %}{% if item.visibility == 'private' %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shrink-0 align-middle" data-testid="private-badge">{{ _('Private') }}</span>{% endif %}</h1>
+                <h1 class="text-2xl font-bold mb-1 wrap-anywhere">{{ item.title }}{% if item.wishlisted %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shrink-0 align-middle" data-testid="wishlist-badge">{{ _('Wishlist') }}</span>{% endif %}{% if item.visibility == 'private' %} <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shrink-0 align-middle" data-testid="private-badge">{{ _('Private') }}</span>{% endif %}</h1>
                 {% if item.wishlisted and price_line and feature_on('price_alerts') %}<p class="text-sm text-shelf-muted mb-2" data-testid="list-price-line">{{ _('List price %(price)s', price=price_line.current|money) }}{% if price_line.stale %} {{ _('as of %(date)s', date=price_line.current_on) }}{% endif %}{% if price_line.was is not none %} &middot; {{ _('was %(price)s on %(date)s', price=price_line.was|money, date=price_line.was_on) }}{% endif %}</p>{% endif %}
                 {% if item.wishlisted and buy_links and feature_on('buy_links') %}<div class="mb-2" data-testid="buy-links">
                     <p class="text-sm"><span class="text-shelf-muted">{{ _('Buy:') }}</span>{% for l in buy_links %} <a href="{{ l.url }}" target="_blank" rel="noopener sponsored" data-testid="buy-link-{{ l.store }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ l.label }}</a>{% if not loop.last %} &middot;{% endif %}{% endfor %}</p>
@@ -128,7 +128,7 @@
                     <div data-testid="board-game-players"><span class="text-shelf-muted">{{ _('Players:') }}</span> {% if item.max_players and item.max_players != item.min_players %}{{ item.min_players }}&ndash;{{ item.max_players }}{% else %}{{ item.min_players }}{% endif %}</div>
                     {% endif %}
                     {% if item.duration_mins %}
-                    <div data-testid="board-game-play-time"><span class="text-shelf-muted">{{ _('Play time:') }}</span> {{ item.duration_mins }} min</div>
+                    <div data-testid="board-game-play-time"><span class="text-shelf-muted">{{ _('Play time:') }}</span> {{ _('%(n)s min', n=item.duration_mins) }}</div>
                     {% endif %}
                     {% if item.min_age %}
                     <div data-testid="board-game-min-age"><span class="text-shelf-muted">{{ _('Age:') }}</span> {{ item.min_age }}+</div>
@@ -199,7 +199,7 @@
 
                 {% if item.notes %}
                 <div class="text-sm bg-shelf-bg rounded-lg p-3 mb-6">
-                    <span class="text-shelf-muted">{{ _('Notes:') }}</span> {{ item.notes }}
+                    <span class="text-shelf-muted">{{ _('Notes:') }}</span> <span class="whitespace-pre-line wrap-anywhere" data-testid="item-notes">{{ item.notes }}</span>
                 </div>
                 {% endif %}
 
@@ -271,7 +271,7 @@
                 {# Only people who chose to share it, and only for owners and
                    members: finished_by_live holds the rule. #}
                 {% if finished_by %}
-                <p class="text-sm text-shelf-muted mb-6" data-testid="finished-by">{{ _('Finished by %(names)s', names=finished_by | join(', ')) }}</p>
+                <p class="text-sm text-shelf-muted mb-6 wrap-anywhere" data-testid="finished-by">{{ _('Finished by %(names)s', names=finished_by | join(', ')) }}</p>
                 {% endif %}
 
                 {# Outside the status block above: a CD carries no status. #}
@@ -390,7 +390,7 @@
                     </a>
                     {% endif %}
                     {% if user and user.role in ('admin', 'editor') %}
-                    <button hx-delete="{{ base_path }}/api/items/{{ item.id }}" hx-confirm="Move '{{ item.title }}' to Trash?" data-after-request="goto-browse"
+                    <button hx-delete="{{ base_path }}/api/items/{{ item.id }}" hx-confirm="{{ _("Move '%(title)s' to Trash?", title=item.title) }}" data-after-request="goto-browse"
                             class="px-4 py-2 bg-shelf-error/20 text-shelf-error rounded-lg text-sm hover:bg-shelf-error/30 transition-colors">
                         {{ _('Delete') }}
                     </button>

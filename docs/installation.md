@@ -82,7 +82,6 @@ docker run -d \
 | `latest` | Latest stable release |
 | `x.y.z` | A specific release, e.g. `0.13.0` |
 | `x.y` | Latest patch of a minor line, e.g. `0.13` |
-| `beta` | Pre-release, may have rough edges |
 
 Pin to `x.y.z` if you want upgrades to be deliberate; see
 [Upgrading & backups](upgrading-and-backups.md).
@@ -99,6 +98,8 @@ data/
   encryption.key  — key for API credentials stored in the DB
                     (unless SHELF_ENCRYPTION_KEY is set)
   signing.key     — signs login sessions (unless SECRET_KEY is set)
+  shelf_before_restore_*.db
+                  — libraries a restore replaced, newest three
 ```
 
 Back it up by copying the directory, or use Settings → Data → Backup &

@@ -8,6 +8,8 @@ disarmed tripwire that silently passes is the failure this file exists to catch.
 """
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -131,3 +133,129 @@ class TestBadgeStamp:
         """
         assert all("--co" not in args for _slug, args in stamp_test_badges.SUITES)
         assert stamp_test_badges.collect_count(["tests/", "--ignore=tests/e2e"]) > 0
+
+
+BADGE = 1000
+SUITE_NAMES = ["unit", "browser"]
+
+
+class TestBadgeFloor:
+    """A suite that lost more than 5% of its tests is refused, not restamped.
+
+    A README with two badges of 1000 and a `collect_count` that answers at
+    once, so each case costs nothing.
+    """
+
+    @pytest.fixture
+    def readme(self, tmp_path, monkeypatch):
+        path = tmp_path / "README.md"
+        path.write_text("".join(
+            f"![](https://img.shields.io/badge/{slug}-{BADGE}%20passing-green)\n"
+            for slug, _args in stamp_test_badges.SUITES))
+        monkeypatch.setattr(stamp_test_badges, "README_PATH", path)
+        monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
+        return path
+
+    @staticmethod
+    def _collects(monkeypatch, count, short="both"):
+        """Both suites collect `count`, or only the one named, the other 1000."""
+        counts = {
+            tuple(args): count if short in (name, "both") else BADGE
+            for name, (_slug, args) in zip(SUITE_NAMES, stamp_test_badges.SUITES)
+        }
+        monkeypatch.setattr(stamp_test_badges, "collect_count", lambda args: counts[tuple(args)])
+
+    @staticmethod
+    def _run(monkeypatch, *argv):
+        """The script as the command line runs it; returns the exit code."""
+        monkeypatch.setattr(sys, "argv", ["stamp_test_badges.py", *argv])
+        return stamp_test_badges.main()
+
+    @staticmethod
+    def _badges(readme):
+        text = readme.read_text()
+        return [int(stamp_test_badges._badge_re(slug).search(text).group(2))
+                for slug, _args in stamp_test_badges.SUITES]
+
+    @pytest.mark.parametrize("short", SUITE_NAMES)
+    @pytest.mark.parametrize("count", [960, 950], ids=["4_percent", "exactly_5_percent"])
+    def test_a_small_fall_is_stamped(self, readme, monkeypatch, short, count):
+        self._collects(monkeypatch, count, short)
+        assert self._run(monkeypatch, "--check") == 1  # stale, as any other change
+        assert self._run(monkeypatch) == 0
+        assert self._badges(readme) == [count if name == short else BADGE for name in SUITE_NAMES]
+        assert self._run(monkeypatch, "--check") == 0
+
+    @pytest.mark.parametrize("short", SUITE_NAMES)
+    @pytest.mark.parametrize("count", [949, 940], ids=["just_over_5_percent", "6_percent"])
+    def test_a_large_fall_is_not_stamped(self, readme, monkeypatch, capsys, short, count):
+        before = readme.read_bytes()
+        self._collects(monkeypatch, count, short)
+        assert self._run(monkeypatch) == 1
+        assert readme.read_bytes() == before
+        said = capsys.readouterr().err
+        assert f"badge says 1000, pytest collects {count}" in said
+        assert "make badges SHRINK=1" in said
+
+    @pytest.mark.parametrize("short", SUITE_NAMES)
+    @pytest.mark.parametrize("event", ["push", "pull_request", None])
+    def test_a_large_fall_fails_the_check_everywhere(self, readme, monkeypatch, capsys, short, event):
+        """Refused for the fall, not for a stale badge, and the floor stays put."""
+        if event:
+            monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+        before = readme.read_bytes()
+        self._collects(monkeypatch, 940, short)
+        assert self._run(monkeypatch, "--check") == 1
+        assert readme.read_bytes() == before
+        said = capsys.readouterr().err
+        assert "lost more than 5%" in said
+        assert "badge says 1000, pytest collects 940" in said
+
+    def test_a_small_fall_is_still_only_reported_on_a_pull_request(self, readme, monkeypatch):
+        monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+        self._collects(monkeypatch, 960)
+        assert self._run(monkeypatch, "--check") == 0
+
+    def test_shrink_accepts_one_fall_and_the_new_badge_is_the_floor(self, readme, monkeypatch):
+        self._collects(monkeypatch, 500)
+        assert self._run(monkeypatch, "--shrink") == 0
+        assert self._badges(readme) == [500, 500]
+        assert self._run(monkeypatch) == 0
+        assert self._run(monkeypatch, "--check") == 0
+
+        self._collects(monkeypatch, 470)
+        assert self._run(monkeypatch) == 1
+        assert self._badges(readme) == [500, 500]
+
+    def test_more_tests_never_trip_it(self, readme, monkeypatch):
+        self._collects(monkeypatch, 5000)
+        assert self._run(monkeypatch) == 0
+        assert self._badges(readme) == [5000, 5000]
+
+    def test_a_check_cannot_be_told_to_shrink(self, readme, monkeypatch):
+        self._collects(monkeypatch, 500)
+        with pytest.raises(SystemExit) as exited:
+            self._run(monkeypatch, "--check", "--shrink")
+        assert exited.value.code == 2
+
+    @pytest.mark.parametrize("argv", [[], ["--shrink"], ["--check"]], ids=["stamp", "shrink", "check"])
+    def test_a_collection_that_failed_is_not_a_count(self, readme, monkeypatch, capsys, argv):
+        """pytest prints a count beside the error, close enough to pass the floor."""
+        monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+        monkeypatch.setattr(stamp_test_badges.subprocess, "run", lambda cmd, **kwargs: (
+            subprocess.CompletedProcess(cmd, 2, "999 tests collected, 1 error in 0.10s\n", "")))
+        before = readme.read_bytes()
+        assert self._run(monkeypatch, *argv) == 1
+        assert readme.read_bytes() == before
+        said = capsys.readouterr().err
+        assert "exit 2" in said and "1 error" in said and "tests/" in said
+
+    @pytest.mark.parametrize("setting,passed", [
+        ([], False), (["SHRINK=1"], True), (["SHRINK=0"], False), (["SHRINK="], False),
+        (["SHRINK=0 1"], False)])
+    def test_make_passes_shrink_only_when_it_is_1(self, setting, passed):
+        proc = subprocess.run(["make", "-n", "badges", *setting],
+                              cwd=REPO_ROOT, capture_output=True, text=True)
+        assert proc.returncode == 0, proc.stderr
+        assert "stamp_test_badges.py" in proc.stdout
+        assert ("--shrink" in proc.stdout) is passed

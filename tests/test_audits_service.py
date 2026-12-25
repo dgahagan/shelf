@@ -248,7 +248,7 @@ class TestMissingMark:
 
         db.execute("UPDATE item_copies SET missing_since = NULL WHERE id = ?", (c1,))
         assert item_copies.mark_missing(db, c1) is True
-        today = db.execute("SELECT date('now')").fetchone()[0]
+        today = db.execute("SELECT date('now', 'localtime')").fetchone()[0]
         assert db.execute("SELECT missing_since FROM item_copies WHERE id = ?",
                           (c1,)).fetchone()[0] == today
 
@@ -401,6 +401,14 @@ class TestSessions:
         session = audits.get_session(db, _session(db))
         assert session["location_name"] == "Whole library"
         assert session["location_id"] is None and session["scope"] == "library"
+
+    def test_only_a_library_audit_has_a_translated_label(self, db, monkeypatch):
+        shelf = _session(db, _insert_location(db, "Whole library"))
+        library = _session(db)
+        monkeypatch.setattr(audits.i18n, "gettext", lambda message: "¤" + message)
+        assert audits.get_session(db, library)["label"] == "¤Whole library"
+        assert audits.get_session(db, library)["location_name"] == "Whole library"
+        assert audits.get_session(db, shelf)["label"] == "Whole library"
 
     def test_delete_cascades_entries(self, db):
         here = _insert_location(db, "Shelf")

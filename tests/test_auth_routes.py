@@ -226,7 +226,7 @@ class SetupForm(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        if tag != "input" or (a.get("type") == "radio" and "checked" not in a):
+        if tag != "input" or (a.get("type") in ("radio", "checkbox") and "checked" not in a):
             return
         self.fields[a["name"]] = a.get("value") or ""
 
@@ -296,6 +296,73 @@ class TestSetupKeepsTheNames:
         with get_db() as db:
             users = [tuple(r) for r in db.execute("SELECT username, display_name FROM users")]
         assert users == [(self.NAME, self.DISPLAY)]
+
+
+class TestSetupUpdateCheck:
+    """The box for the update check: off unless ticked, in the account's transaction."""
+
+    _ACCOUNT = TestSetupProfile._ACCOUNT
+
+    @staticmethod
+    def _rows():
+        from app.database import get_db
+        with get_db() as db:
+            return [tuple(r) for r in db.execute("SELECT key, value FROM settings WHERE key LIKE 'update_check%'")]
+
+    @staticmethod
+    def _create(client, **data):
+        return client.post("/setup", data=data, follow_redirects=False)
+
+    @pytest.mark.parametrize("profile", ["minimal", "standard", "everything"])
+    def test_the_form_as_rendered_leaves_it_off(self, client, profile):
+        fields = SetupForm(client.get("/setup").text).fields
+        assert "updates" not in fields
+        assert self._create(client, **{**fields, **self._ACCOUNT, "profile": profile}).status_code == 303
+        assert self._rows() == []
+
+    @pytest.mark.parametrize("value", ["", "0", "on", "true"])
+    def test_only_the_boxs_own_value_turns_it_on(self, client, value):
+        assert self._create(client, **self._ACCOUNT, updates=value).status_code == 303
+        assert self._rows() == []
+
+    def test_the_tick_turns_it_on(self, client):
+        assert 'name="updates" value="1"' in client.get("/setup").text
+        assert self._create(client, **self._ACCOUNT, updates="1").status_code == 303
+        assert self._rows() == [("update_check", "1")]
+
+    @pytest.mark.parametrize("ticked", [True, False])
+    @pytest.mark.parametrize("case", TestSetupKeepsTheNames.ERRORS)
+    def test_a_refused_form_keeps_the_tick(self, client, case, ticked):
+        broken, _ = TestSetupKeepsTheNames.ERRORS[case]
+        box = {"updates": "1"} if ticked else {}
+        resp = self._create(client, **{**self._ACCOUNT, **broken, **box})
+        assert resp.status_code == 200 and self._rows() == []
+        assert SetupForm(resp.text).fields.get("updates") == ("1" if ticked else None)
+
+    def test_the_tick_survives_a_refusal_through_to_the_row(self, client):
+        """G36: post what the refused form rendered, plus the two passwords."""
+        resp = self._create(client, **{**self._ACCOUNT, "password_confirm": "password456", "updates": "1"})
+        again = {**SetupForm(resp.text).fields, "password": "password123", "password_confirm": "password123"}
+        assert self._create(client, **again).status_code == 303
+        assert self._rows() == [("update_check", "1")]
+
+    @pytest.mark.parametrize("broken", ["features.apply_profile", "services.update_check.set_enabled"])
+    def test_a_failed_write_leaves_neither_account_nor_row(self, client, monkeypatch, broken):
+        """G118: the account and the switch commit together or not at all."""
+        from app.auth import get_user_count
+
+        def boom(*args):
+            raise RuntimeError("write failed")
+
+        monkeypatch.setattr(f"app.{broken}", boom)
+        with pytest.raises(RuntimeError):
+            self._create(client, **self._ACCOUNT, updates="1")
+        assert get_user_count() == 0 and self._rows() == []
+
+    def test_a_configured_server_is_not_changed(self, client, admin_user):
+        resp = self._create(client, **self._ACCOUNT, updates="1")
+        assert resp.status_code == 303 and resp.headers["location"] == "/login"
+        assert self._rows() == []
 
 
 # --- Login ---

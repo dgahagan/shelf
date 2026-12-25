@@ -49,7 +49,7 @@ already uses for `/api/scan`. The request that swaps the card is real; only
 the far side (a live Hardcover account) is substituted.
 
 `manualAddForm` needs no such substitution: `media_type=dvd` with the
-12-digit code "999999999999" is a deterministic route to a `not_found` card,
+12-digit code "999999999137" is a deterministic route to a `not_found` card,
 and since #123 it is literally offline — `upc_stub` in `conftest.py` serves
 that code the recorded `400 INVALID_UPC` the live API answers with, so the
 card is reached through the real router with no request leaving the machine.
@@ -379,7 +379,7 @@ def test_components_js_loss_on_base_shell_reports_and_toasts(live_server, browse
     alpine:initialized (the disclosure menu is CSS-hidden above lg, not
     removed from the DOM; the tab row's group disclosures are CSS-hidden
     below it; the account menu sits inside `{% if user %}`) — one message
-    naming all three, in DOM order and each name once however many roots it
+    naming all four, in DOM order and each name once however many roots it
     has, plus the base shell's toast. accountMenu was missing from the
     guard's map until H-4 (2026-09-23); navGroup joined with the nav groups.
     accountModal left the shell when the Account modal became the /account
@@ -393,7 +393,7 @@ def test_components_js_loss_on_base_shell_reports_and_toasts(live_server, browse
     _settle(pg)
 
     msg = _only(guard_msgs)
-    assert "/static/js/components.js did not register navMenu, navGroup, accountMenu" in msg
+    assert "/static/js/components.js did not register navMenu, navGroup, noticeBell, accountMenu" in msg
     assert "accountModal" not in msg
     assert "Alpine Expression Error" not in msg
 
@@ -407,7 +407,7 @@ def test_components_js_loss_on_base_shell_reports_and_toasts(live_server, browse
 
 
 def test_components_js_loss_on_the_account_page_names_account_modal(live_server, browser, setup_admin):
-    """/account: the page's own root, accountModal, joins the shell's three
+    """/account: the page's own root, accountModal, joins the shell's four
     (it was the modal's name until T10 moved it onto the page)."""
     base = live_server["url"]
     ctx, pg = _login(browser, base, setup_admin)
@@ -418,7 +418,7 @@ def test_components_js_loss_on_the_account_page_names_account_modal(live_server,
     _settle(pg)
 
     msg = _only(guard_msgs)
-    assert "/static/js/components.js did not register navMenu, navGroup, accountMenu, accountModal" in msg
+    assert "/static/js/components.js did not register navMenu, navGroup, noticeBell, accountMenu, accountModal" in msg
 
     _finish(pg, guard_msgs)
     ctx.close()
@@ -503,7 +503,7 @@ def test_manual_add_form_swap_reports_and_toasts_once(live_server, browser, setu
     """/scan carries a manualAddForm root at alpine:initialized since #120 —
     the manual entry panel — so the guard reports the lost script on page
     load, before any swap. Two scans of the same offline-deterministic
-    non-match (media_type=dvd, "999999999999" — served the recorded 400 by
+    non-match (media_type=dvd, "999999999137" — served the recorded 400 by
     `upc_stub` in conftest.py) then swap in two
     not_found cards (hx-swap="afterbegin"), each carrying its own instance;
     reportedScripts dedupes, so it is still exactly one message and one
@@ -533,7 +533,7 @@ def test_manual_add_form_swap_reports_and_toasts_once(live_server, browser, setu
     base_count = pg.locator(".scan-result").count()
 
     pg.select_option("#media-type", "dvd")
-    pg.fill("#isbn-input", "999999999999")
+    pg.fill("#isbn-input", "999999999137")
     pg.press("#isbn-input", "Enter")
     expect(pg.locator(".scan-result")).to_have_count(base_count + 1, timeout=20_000)
     # The card's own status, not a bare count — a duplicate or error card
@@ -543,7 +543,7 @@ def test_manual_add_form_swap_reports_and_toasts_once(live_server, browser, setu
     expect(first_card).to_have_attribute("data-scan-status", "not_found")
     expect(first_card).to_contain_text("not found")
 
-    pg.fill("#isbn-input", "999999999999")
+    pg.fill("#isbn-input", "999999999137")
     pg.press("#isbn-input", "Enter")
     expect(pg.locator(".scan-result")).to_have_count(base_count + 2, timeout=20_000)
     expect(pg.locator(".scan-result").first).to_have_attribute(

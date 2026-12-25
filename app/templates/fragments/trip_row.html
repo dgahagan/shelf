@@ -1,0 +1,49 @@
+{#- One book of the packing list: a row of `trip.listing`, or `{id, name, off}`
+    for a book that is not on the list any more. As the answer to a press it
+    carries the count too (`oob`, with `counts`).
+
+    The box shows what the server stored, never what was pressed, so it is a
+    button with role="checkbox" and not an <input>: when the reply is lost it
+    stays as it was. A press sends the state it wants, and the row waits, dimmed,
+    for its own answer; a second press on a waiting row is dropped. No other row
+    waits with it.
+
+    Focus (G188): each button keeps its id over the swap, Remove and Put back
+    share one, and data-busy-keep-enabled stops the busy listener from disabling
+    the button first. `take_focus` is for a box whose row is gone. -#}
+<li id="trip-row-{{ row.id }}" data-testid="trip-row-{{ row.id }}" class="flex items-center gap-2 bg-shelf-card border border-shelf-border rounded-lg px-2 py-2 transition-opacity has-[[aria-busy=true]]:opacity-50">
+    {% if row.off %}
+    <p class="min-w-0 flex-1 px-2 text-sm text-shelf-muted wrap-anywhere">{{ _('Not on the list: %(title)s', title=row.name) }}</p>
+    <button type="button" id="trip-toggle-{{ row.id }}" data-testid="trip-toggle-{{ row.id }}" data-busy-keep-enabled
+            hx-post="{{ base_path }}/api/trip/{{ row.id }}" hx-vals='{"state": "back"}'
+            hx-sync="closest li:drop" hx-target="#trip-row-{{ row.id }}" hx-swap="outerHTML"{% if take_focus | default(false) %} autofocus{% endif %}
+            aria-label="{{ _('Put %(title)s back on the list', title=row.name) }}"
+            class="inline-flex items-center shrink-0 min-h-11 px-3 rounded-lg text-xs text-shelf-text bg-shelf-hover hover:bg-shelf-border transition-colors">{{ _('Put back') }}</button>
+    {% else %}
+    <button type="button" id="trip-pack-{{ row.id }}" data-testid="trip-pack-{{ row.id }}" data-busy-keep-enabled
+            hx-post="{{ base_path }}/api/trip/{{ row.id }}" hx-vals='{"state": "{{ 'listed' if row.packed else 'packed' }}"}'
+            hx-sync="closest li:drop" hx-target="#trip-row-{{ row.id }}" hx-swap="outerHTML" role="checkbox" aria-checked="{{ 'true' if row.packed else 'false' }}"
+            aria-label="{{ _('Packed: %(title)s', title=row.name) }}"
+            class="group inline-flex items-center justify-center shrink-0 w-11 h-11 rounded-lg hover:bg-shelf-hover transition-colors">
+        <span aria-hidden="true" class="inline-flex items-center justify-center w-6 h-6 rounded-sm border text-sm font-bold group-aria-busy:hidden {% if row.packed %}bg-shelf-accent border-shelf-accent text-white{% else %}border-shelf-muted{% endif %}">{% if row.packed %}&#10003;{% endif %}</span>
+    </button>
+    <div class="min-w-0 flex-1">
+        <a href="{{ base_path }}/item/{{ row.id }}" class="text-sm font-medium {{ 'text-shelf-muted' if row.packed else 'text-shelf-text' }} hover:text-shelf-accent wrap-anywhere">{{ row.title }}</a>
+        {% if row.authors or row.series_name %}<p class="text-xs text-shelf-muted wrap-anywhere">{% include "fragments/trip_byline.html" %}</p>{% endif %}
+        <p class="text-xs mt-0.5{% if row.packed %} text-shelf-muted{% endif %} wrap-anywhere" data-testid="trip-location">{{ row.location or _('No location') }}</p>
+        {% if row.note %}
+        <p class="text-xs text-shelf-warning wrap-anywhere" data-testid="trip-note">
+            {%- if row.note == 'lent' %}{{ _('Lent to') }} {{ row.lent_to }}
+            {%- elif row.note == 'missing' %}{{ _('Missing') }}
+            {%- else %}{{ _('No longer here') }}{% endif -%}
+        </p>
+        {% endif %}
+    </div>
+    <button type="button" id="trip-toggle-{{ row.id }}" data-testid="trip-toggle-{{ row.id }}" data-busy-keep-enabled
+            hx-post="{{ base_path }}/api/trip/{{ row.id }}" hx-vals='{"state": "removed"}'
+            hx-sync="closest li:drop" hx-target="#trip-row-{{ row.id }}" hx-swap="outerHTML"
+            aria-label="{{ _('Remove %(title)s', title=row.name) }}"
+            class="inline-flex items-center shrink-0 min-h-11 px-3 rounded-lg text-xs text-shelf-muted hover:bg-shelf-hover transition-colors">{{ _('Remove') }}</button>
+    {% endif %}
+</li>
+{% if oob | default(false) %}{% include "fragments/trip_progress.html" %}{% endif %}

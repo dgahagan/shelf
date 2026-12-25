@@ -1,5 +1,6 @@
 """Tests for the insurance valuation report (routers/valuation.py)."""
 import json
+import re
 from unittest.mock import AsyncMock, patch
 
 from app.currency import invalidate_cache
@@ -57,6 +58,24 @@ class TestValuationReport:
         assert "No location" in html
         assert html.index("No location") > html.index("Attic")
         assert html.index("No location") > html.index("Office")
+
+    def test_a_shelf_called_no_location_is_not_the_unlocated_group(self, admin_client, db):
+        shelf = _insert_location(db, "No location")
+        _insert_item(db, title="Shelved Book", isbn=None, location_id=shelf, estimated_value=7.00)
+        _insert_item(db, title="Homeless Book", isbn=None, estimated_value=5.00)
+        db.execute("COMMIT")
+
+        def subtotals(**kwargs):
+            html = admin_client.get("/api/valuation/report", **kwargs).text
+            return [foot.split("(")[0].rsplit(">", 1)[1].strip()
+                    for foot in html.split("<tfoot")[1:]], html
+
+        labels, html = subtotals()
+        assert labels == ["No location subtotal", "No location subtotal"]
+        assert "$7.00" in html and "$5.00" in html
+        _, html = subtotals(headers={"Accept-Language": "it"})
+        assert re.findall(r'<h2 class="text-lg font-semibold">([^<]*)</h2>', html)[:2] == [
+            "No location", "Nessuna posizione"]
 
     def test_total_value_sums_priced_only(self, admin_client, db):
         self._seed(db)

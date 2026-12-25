@@ -10,7 +10,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, Form, Request
 
 from app.row_ids import RowId
-from app import i18n
+from app import i18n, numbers
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
@@ -41,10 +41,14 @@ async def scan_add_copy(
     only copy has left has nothing there to record, so it gets one copy.
     """
     templates = request.app.state.templates
-    try:
-        location = int(location_id) if location_id else None
-    except ValueError:
-        location = None
+    location_id = (location_id or "").strip()
+    location = numbers.whole(location_id) if location_id else None
+    if location_id and location is None:
+        # Never file the copy without the place the person chose.
+        return templates.TemplateResponse(
+            request, "fragments/scan_result.html",
+            {"status": "error", "isbn": code or "", "message": i18n.gettext("Could not add that copy.")},
+        )
     error = None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")

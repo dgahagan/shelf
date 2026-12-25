@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import sqlite3
+from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, Request, Form, Query
@@ -10,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.responses import StreamingResponse
 
 from app import browse_filters
-from app import household, i18n, row_ids
+from app import background, household, i18n, numbers, row_ids
 from app.i18n import NC_
 from app import nav
 from app.auth import require_role, require_server_admin
@@ -18,7 +19,8 @@ from app.auth import require_role, require_server_admin
 logger = logging.getLogger(__name__)
 from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, BULK_VISIBILITY_MAX, canonical_media_type, status_labels
 from app.database import get_db, get_setting, gc_orphaned_series_meta
-from app.services import reading
+from app.json_body import json_object
+from app.services import finish_together, isbn_holder, membership, reading
 from app.routers.series import MAX_SERIES_NAME
 from app.routers import items_browse, items_common
 from app.routers import items_scan_modes, scan_copy_left, scan_inventory
@@ -69,10 +71,7 @@ def _find_duplicate_item(db, isbn13: str | None, upc_code: str | None, media_typ
     caller can report a duplicate instead of letting IntegrityError escape.
     """
     if isbn13:
-        row = db.execute(
-            "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-            (isbn13, media_type),
-        ).fetchone()
+        row = isbn_holder.live_item(db, isbn13, media_type)
         if row:
             return dict(row)
     if upc_code:
@@ -211,8 +210,8 @@ _EXISTING_ITEM_MODES = {"lend", "return", "move", "inventory", "lookup", "quick_
 @router.post("/scan")
 async def scan_isbn(
     request: Request, isbn: str = Form(...), media_type: str = Form("book"),
-    location_id: int | None = Form(None), platform: str = Form(""),
-    mode: str = Form("add"), borrower_id: int | None = Form(None),
+    location_id: row_ids.StoredInt | None = Form(None), platform: str = Form(""),
+    mode: str = Form("add"), borrower_id: row_ids.StoredInt | None = Form(None),
     legacy_confirm_isbn13: str = Form(""),
     legacy_supplement: str = Form(""),
     tags: str = Form(""), reading_status: str = Form(""),
@@ -223,8 +222,7 @@ async def scan_isbn(
     # Raw text, parsed only in Inventory mode: every mode submits the Scan
     # page's persisted value, and an int field would 422 on a corrupt one
     # before the handler could ignore it.
-    raw_audit = audit_id.strip() if mode == "inventory" else ""
-    audit_id = int(raw_audit) if raw_audit.isascii() and raw_audit.isdigit() and int(raw_audit) > 0 else None
+    audit_id = numbers.whole(audit_id, 1) if mode == "inventory" else None
     try:
         with tags_svc.default_tags(tags), item_write.default_reading_status(reading_status):
             return await _scan_isbn_inner(request, isbn, media_type, location_id, platform, mode,
@@ -324,7 +322,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                     {
                         "status": "error",
                         "isbn": raw,
-                        "message": (
+                        "message": i18n.gettext(
                             "Couldn’t safely verify the selected book right now — "
                             "scan the printed ISBN or try again"
                         ),
@@ -502,12 +500,9 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
     promoted = False
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-            (isbn13, media_type),
-        ).fetchone()
+        existing = isbn_holder.live_item(db, isbn13, media_type)
         if existing and mode != "wishlist":
-            promoted = item_write.promote_wishlisted(db, existing["id"])
+            promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
     if existing:
         return items_common._duplicate_card(request, templates, isbn13, media_type, existing, promoted, mode, isbn=isbn13, media_type=media_type)
 
@@ -605,11 +600,8 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
             # reach the caller as a 500 (F-BUG-1).
             with get_db() as db:
                 db.execute("BEGIN IMMEDIATE")
-                existing = db.execute(
-                    "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-                    (isbn13, media_type),
-                ).fetchone()
-                promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
+                existing = isbn_holder.live_item(db, isbn13, media_type)
+                promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
             if existing is None:
                 raise
             return items_common._duplicate_card(request, templates, isbn13, media_type, existing, promoted, mode, isbn=isbn13, media_type=media_type)
@@ -711,9 +703,8 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
 
     pub_year_raw = (form.get("publish_year") or "").strip()
     if pub_year_raw:
-        try:
-            pub_year = int(pub_year_raw)
-        except (TypeError, ValueError):
+        pub_year = numbers.whole(pub_year_raw)
+        if pub_year is None:
             return templates.TemplateResponse(
                 request, "fragments/scan_result.html",
                 {"status": "error", "isbn": isbn, "message": i18n.gettext("Invalid publish year")},
@@ -729,13 +720,13 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     series_name = form.get("series_name", "").strip() or None
     if series_name and len(series_name) > MAX_SERIES_NAME:
         series_name = series_name[:MAX_SERIES_NAME]
-    location_id_raw = form.get("location_id")
-    location_id = None
-    if location_id_raw:
-        try:
-            location_id = int(location_id_raw)
-        except (TypeError, ValueError):
-            location_id = None
+    location_id_raw = (form.get("location_id") or "").strip()
+    location_id = numbers.whole(location_id_raw) if location_id_raw else None
+    if location_id_raw and location_id is None:
+        return templates.TemplateResponse(
+            request, "fragments/scan_result.html",
+            {"status": "error", "isbn": isbn, "message": i18n.gettext("Location not found")},
+        )
 
     # Media type, platform and location are the funnel's to check (#54):
     # `insert_item` raises `ItemValueError` and the card carries its message.
@@ -786,7 +777,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
                         raise
             # Adding a wishlisted item in Add mode is buying it (#125).
             if existing and mode != "wishlist":
-                promoted = item_write.promote_wishlisted(db, existing["id"])
+                promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
             if mode != "wishlist" and not value_error and (existing is None or promoted):
                 fill_sessions.record_for_request(
                     db, request, barcode=isbn, item_id=existing["id"] if existing else item_id,
@@ -854,31 +845,28 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
 
     items_common._log_scan(isbn13 or upc_code or "", media_type, status, item_id, mode)
 
+    # A restored row shows its stored title and authors, in the toast too (G291);
+    # an explicitly uploaded cover still wins over the stored one.
+    card = {"title": title, "authors": form.get("authors")}
+    if status == "restored":  # empty when it went back to Trash meanwhile
+        card = restore_report.restored_card(item_id) or card
+    if cover_path:
+        card["cover_path"] = cover_path
+
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {
             "status": status,
             "isbn": isbn13 or upc_code or "",
-            # A restored row shows its stored title and authors; an
-            # explicitly uploaded cover still wins over the stored one.
-            **({"title": title, "authors": form.get("authors"),
-                "cover_path": cover_path}
-               if status != "restored"
-               else {**restore_report.restored_card(item_id),
-                     **({"cover_path": cover_path} if cover_path else {})}),
+            **card,
             "item_id": item_id,
             "source": "manual",
             "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)), "media_type": media_type,
         },
     )
-    toast_message = f"Added to wishlist: {title[:50]}" if mode == "wishlist" else f"Added: {title[:50]}"
     # Say what actually happened. Silently dropping the cover would leave the
     # user with a coverless item and no idea why; the item page can retry it.
-    if cover_failed:
-        toast_message += " — cover could not be saved"
-    resp.headers["HX-Trigger"] = items_common._toast_header(
-        toast_message, "warning" if cover_failed else "success"
-    )
+    resp.headers["HX-Trigger"] = items_common._added_toast(card["title"], "added", mode, cover_failed=cover_failed)
     return items_common.with_fill_oob(request, resp)
 
 
@@ -919,8 +907,8 @@ async def copy_template(item_id: row_ids.RowId, _=Depends(require_role("editor")
 @router.get("/search")
 async def search_items(
     request: Request,
-    page: int = Query(1, le=MAX_PAGE),
-    per_page: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    page: Annotated[int, Query(ge=row_ids.SQLITE_INT_MIN, le=MAX_PAGE)] = 1,
+    per_page: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     _=Depends(require_role("viewer")),
 ):
     """Search/filter items. Returns HTMX fragment of item cards.
@@ -992,16 +980,17 @@ async def search_items(
 @router.post("/items/bulk-update")
 async def bulk_update(request: Request, _=Depends(require_role("admin"))):
     """Bulk update multiple items with the same field values."""
-    data = await request.json()
-    raw_ids = data.get("item_ids", [])
-    updates = data.get("updates", {})
-
+    data = await json_object(request)
+    raw_ids, updates = (data or {}).get("item_ids"), (data or {}).get("updates")
+    # A boolean is a flag, never a shelf: `true` would be location 1 (G182).
+    if data is None or (updates and not (
+            isinstance(updates, dict) and not isinstance(updates.get("location_id"), bool)
+            and all(v is None or isinstance(v, (str, int)) for v in updates.values()))):
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
     if not raw_ids or not updates:
         return {"ok": False, "message": i18n.gettext("No items or updates specified")}
-
-    try:
-        item_ids = [int(i) for i in raw_ids]
-    except (ValueError, TypeError):
+    item_ids = row_ids.id_list(raw_ids, BULK_VISIBILITY_MAX)
+    if item_ids is None:
         return {"ok": False, "message": i18n.gettext("Invalid item IDs")}
 
     allowed = {"media_type", "location_id", "reading_status", "owned", "wishlisted", "series_name", "language", "disc_format"}
@@ -1029,6 +1018,10 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
     placeholders = ",".join("?" for _ in item_ids)
 
     with get_db() as db:
+        if "owned" in filtered:
+            # The funnel reads which items are unowned before it writes, and
+            # the two must see one state (G18).
+            db.execute("BEGIN IMMEDIATE")
         old_series_names = []
         if "series_name" in filtered:
             old_series_names = [
@@ -1065,13 +1058,9 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
 @router.post("/items/bulk-visibility")
 async def bulk_visibility(request: Request, _=Depends(require_role("editor"))):
     """Mark a Browse selection private or visible again (row 14d). Members too."""
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    raw_ids = data.get("item_ids") if isinstance(data, dict) else None
+    data = await json_object(request) or {}
     # Strict ids, as bulk-tags (G182, DR1).
-    raw_ids = row_ids.id_list(raw_ids, BULK_VISIBILITY_MAX)
+    raw_ids = row_ids.id_list(data.get("item_ids"), BULK_VISIBILITY_MAX)
     if raw_ids is None:
         return JSONResponse({"ok": False, "message": i18n.gettext("Invalid item IDs")}, status_code=400)
     if not raw_ids:
@@ -1096,26 +1085,27 @@ async def bulk_visibility(request: Request, _=Depends(require_role("editor"))):
 @router.post("/items/merge")
 async def merge_items(request: Request, _=Depends(require_role("admin"))):
     """Merge multiple items into one, keeping the first as primary."""
-    data = await request.json()
-    try:
-        keep_id = int(data.get("keep_id", 0))
-        merge_ids = [int(i) for i in data.get("merge_ids", [])]
-    except (ValueError, TypeError):
-        return {"ok": False, "message": i18n.gettext("Invalid item IDs")}
-
+    data = await json_object(request)
+    if data is None:
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
+    keep_id, merge_ids = data.get("keep_id"), data.get("merge_ids")
     if not keep_id or not merge_ids:
         return {"ok": False, "message": i18n.gettext("Specify keep_id and merge_ids")}
+    if row_ids.id_list([keep_id], 1) is None or row_ids.id_list(merge_ids, BULK_VISIBILITY_MAX) is None:
+        return {"ok": False, "message": i18n.gettext("Invalid item IDs")}
 
     # Drop the kept row and repeats before anything is written. Both end in
-    # `DELETE FROM items WHERE id = keep_id` further down, destroying the row
-    # the caller asked to keep (#86).
+    # `DELETE FROM items WHERE id = keep_id` in `merge_into`, destroying the
+    # row the caller asked to keep (#86).
     targets = list(dict.fromkeys(mid for mid in merge_ids if mid != keep_id))
     if not targets:
         return {"ok": False, "message": i18n.gettext("Cannot merge an item into itself")}
 
     with get_db() as db:
-        primary = db.execute("SELECT * FROM items_live WHERE id = ?", (keep_id,)).fetchone()
-        if not primary:
+        # Everything below is decided from rows another request can change, so
+        # the lock comes before the first read (G18). Nothing logs in here (G3).
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM items_live WHERE id = ?", (keep_id,)).fetchone():
             return {"ok": False, "message": i18n.gettext("Primary item not found")}
 
         # Refuse before writing anything: the merge is one transaction, and a
@@ -1136,51 +1126,34 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
                            % {"titles": ", ".join(f'"{t}"' for t in titles)},
             }
 
-        merged = 0
+        merged_covers = []  # one entry for each row that was merged
         for mid in targets:
-            other = db.execute("SELECT * FROM items_live WHERE id = ?", (mid,)).fetchone()
-            if not other:
-                continue
-            fill = item_merge.merge_fill(primary, other)
-            if fill:
-                # Validate *before* the DELETE: a merge must not delete a row
-                # whose values it failed to copy (#54). The write itself
-                # comes after the delete, because a filled isbn is still on
-                # the other row until then and UNIQUE(isbn, media_type)
-                # would refuse the copy.
-                try:
-                    fill = validate_item_fields(db, fill)
-                    # Collision preflight here, not at the write below: that
-                    # runs after the DELETE, so a refusal there would arrive
-                    # with the husk gone and roll the merge back. The husk is
-                    # live, so only a third, trashed row can collide.
-                    item_write.refuse_trash_collision(db, "id = ?", [keep_id], fill)
-                except ItemValueError as e:
-                    # Undo the targets already merged: a plain return commits,
-                    # and the client is told nothing was (duplicate-audit B1).
-                    db.rollback()
-                    # Name the row: the loop stops on the first bad one, and a
-                    # multi-row merge otherwise reports a value with no way to
-                    # tell which item carried it.
-                    return {
-                        "ok": False,
-                        "message": i18n.gettext("Cannot merge \"%(title)s\" (#%(id)s): %(reason)s") % {"title": other["title"], "id": mid, "reason": e},
-                        "item_id": mid,
-                    }
-
-            # Every child table of `items` is ON DELETE CASCADE, so this has to
-            # happen before the DELETE or the cascade takes the merged row's
-            # loans, tags, links and physical copies with it (#86).
-            item_merge.reparent_children(db, keep_id, mid)
-            db.execute("DELETE FROM items WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)", (mid,))
-            merged += 1
-            if fill:
-                update_item_fields(db, keep_id, fill)
-                primary = db.execute("SELECT * FROM items_live WHERE id = ?", (keep_id,)).fetchone()
+            try:
+                cover = item_merge.merge_into(db, keep_id, mid)
+                if cover is not None:
+                    merged_covers.append(cover)
+            except ItemValueError as e:
+                # Undo the targets already merged: a plain return commits,
+                # and the client is told nothing was (duplicate-audit B1).
+                db.rollback()
+                # Name the row: the loop stops on the first bad one, and a
+                # multi-row merge otherwise reports a value with no way to
+                # tell which item carried it. Read after the rollback, which
+                # brings the row back whatever the merge had done to it.
+                other = db.execute("SELECT title FROM items_live WHERE id = ?", (mid,)).fetchone()
+                return {
+                    "ok": False,
+                    "message": i18n.gettext("Cannot merge \"%(title)s\" (#%(id)s): %(reason)s")
+                               % {"title": other["title"] if other else "", "id": mid, "reason": e},
+                    "item_id": mid,
+                }
+        # Last, and only once nothing can be refused: it writes a file, which
+        # a rollback would not undo, and it commits.
+        item_merge.copy_cover(db, keep_id, merged_covers)
 
     # The count is what was actually merged, not what was asked for: an id that
     # named no row used to be reported as a success.
-    return {"ok": True, "merged": merged}
+    return {"ok": True, "merged": len(merged_covers)}
 
 
 @router.post("/items/{item_id}")
@@ -1226,9 +1199,13 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
                     fields[key] = None
                 elif key in ("publish_year", "page_count", "duration_mins", "location_id",
                              "min_players", "max_players", "min_age"):
-                    fields[key] = int(val) if val else None
+                    fields[key] = numbers.whole(val)
+                    if fields[key] is None:
+                        return _refused("invalid_number")
                 elif key == "manual_value":
-                    fields[key] = float(val) if val else None
+                    fields[key] = numbers.amount(val)
+                    if fields[key] is None:
+                        return _refused("invalid_number")
                 elif key == "owned":
                     fields[key] = int(val) if val else 0
                 else:
@@ -1272,7 +1249,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT isbn, upc, media_type, series_name, reading_status, date_started, "
-            "date_finished FROM items_live WHERE id = ?",
+            "date_finished, location_id FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
         # Missing or in Trash — a stale edit form must not write to either.
@@ -1301,6 +1278,15 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         if (fields.get("upc") is not None and fields["upc"] == row["upc"]
                 and not upc_svc.canonical_retail_barcode(fields["upc"])[0]):
             del fields["upc"]
+        # A blank location over a blank one is no change. Writing it would clear
+        # the primary copy's shelf, which can be set while the item's is not.
+        # An absent key never reaches `fields`, so it stays a different answer.
+        # The same shelf again is no change either on an item with no live copy:
+        # writing it would create one. With a copy it repairs one that disagrees.
+        if "location_id" in fields and fields["location_id"] == row["location_id"] and (
+                row["location_id"] is None or not db.execute(
+                    "SELECT 1 FROM copies_live WHERE item_id = ?", (item_id,)).fetchone()):
+            del fields["location_id"]
 
         if not fields:
             return RedirectResponse(url=redirect_url, status_code=303)
@@ -1397,9 +1383,12 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
     with get_db() as db:
         # The write lock first (G18): the dates rest on `old` and the open read.
         db.execute("BEGIN IMMEDIATE")
-        old = db.execute("SELECT reading_status, date_started FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        old = membership.actor_is_member(db) and db.execute(
+            "SELECT reading_status, date_started FROM items_live WHERE id = ?", (item_id,)).fetchone()
         if not old:
-            return HTMLResponse(i18n.gettext("Not found"), status_code=404)
+            db.rollback()
+            message = i18n.gettext("Not found")
+            return HTMLResponse(message, 404, {"HX-Trigger": items_common._toast_header(message, "error")})
         reader = household.scope_user(db)
         updates = {"reading_status": reading_status, **reading.stamped_dates(
             old["reading_status"], reading.has_open_read(db, reader, item_id), status, today,
@@ -1423,17 +1412,21 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
         # The fragment is rendered from here as well as from
         # pages.item_detail; both must pass the history (reading.history).
         reading_history = reading.history(db, item_id)
+        finish_panel = finish_together.panel(db, item)
 
     # Fire-and-forget: push to Hardcover if linked; a retyped disc or game keeps its IDs
     if item["hardcover_user_book_id"] and item["media_type"] in BOOK_MEDIA_TYPES:
-        asyncio.create_task(_push_status_to_hardcover(item_id, status))
+        background.spawn(_push_status_to_hardcover(item_id, status))
 
-    label = status_labels(item["media_type"]).label(status) or "Cleared"
+    label = status_labels(item["media_type"]).label(status)
+    message = i18n.gettext("Status: Cleared")
+    if label:
+        message = i18n.gettext("Status: %(status)s") % {"status": i18n.gettext(label)}
     resp = templates.TemplateResponse(
         request, "fragments/reading_status.html",
-        {"item": item, "reading_history": reading_history},
+        {"item": item, "reading_history": reading_history, "finish_panel": finish_panel},
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Status: {label}", events=("reads-changed",))
+    resp.headers["HX-Trigger"] = items_common._toast_header(message, events=("reads-changed",))
     return resp
 
 
@@ -1441,17 +1434,15 @@ async def _push_status_to_hardcover(item_id: int, status: str):
     """Background task: push the item's current reading state to the toggling
     user's Hardcover account. `status` is unused — the push sends the state it
     reads under its lock — and stays for the callers that pass it.
-    Inherits the request's household and user scope (asyncio.create_task copies context)."""
+    Inherits the request's household and user scope (background.spawn copies context)."""
     await hardcover.push_reading_state(item_id)
 
 
 @router.post("/items/{item_id}/fetch-synopsis")
 async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"))):
     """Look up a description for an item that's missing one."""
+    item = synopsis_svc.read(item_id)
     with get_db() as db:
-        item = db.execute(
-            "SELECT isbn, title, authors FROM items_live WHERE id = ?", (item_id,)
-        ).fetchone()
         hc_token = get_setting(db, "hardcover_token")
         google_api_key = get_setting(db, "google_books_api_key")
     if not item:
@@ -1462,12 +1453,7 @@ async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"
             item["isbn"], item["title"], item["authors"], client,
             hc_token=hc_token, google_api_key=google_api_key)
 
-    if desc:
-        with get_db() as db:
-            db.execute(
-                "UPDATE items SET description = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
-                (desc, item_id),
-            )
+    if desc and synopsis_svc.store_if_empty(item_id, item, desc):
         return {"ok": True}
     return {"ok": False, "message": i18n.gettext("No synopsis found")}
 
@@ -1478,7 +1464,7 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
     placeholders = ",".join("?" * len(synopsis_svc.SYNOPSIS_MEDIA_TYPES))
     with get_db() as db:
         items = db.execute(
-            f"SELECT id, isbn, title, authors FROM items_live "
+            f"SELECT id, isbn, title FROM items_live "
             f"WHERE (description IS NULL OR description = '') "
             f"AND media_type IN ({placeholders}) ORDER BY id",
             synopsis_svc.SYNOPSIS_MEDIA_TYPES,
@@ -1496,31 +1482,30 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
     async def run_backfill():
         results = {"success": 0, "failed": 0, "total": len(items)}
         try:
-            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-                for i, item in enumerate(items, 1):
-                    desc = None
-                    try:
-                        desc = await synopsis_svc.fetch_description(
-                            item["isbn"], item["title"], item["authors"], client,
-                            hc_token=hc_token, google_api_key=google_api_key)
-                    except Exception:
-                        logger.exception("Synopsis fetch failed for item %d", item["id"])
-                    if desc:
-                        with get_db() as db:
-                            db.execute(
-                                "UPDATE items SET description = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
-                                (desc, item["id"]),
-                            )
-                        results["success"] += 1
-                        status = "found"
-                    else:
-                        results["failed"] += 1
-                        status = "not found"
-
-                    await queue.put({
-                        "type": "progress", "current": i, "total": len(items),
-                        "title": item["title"] or item["isbn"], "status": status,
-                    })
+            # The idle connection keeps the WAL open between the items (G264).
+            with get_db():
+                async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+                    for i, listed in enumerate(items, 1):
+                        found, item = False, None
+                        try:
+                            # Read at its turn: the run is long, and the item may
+                            # have a synopsis by now, or be gone.
+                            item = synopsis_svc.read(listed["id"])
+                            if item and item["description"]:
+                                found = True
+                            elif item and item["media_type"] in synopsis_svc.SYNOPSIS_MEDIA_TYPES:
+                                desc = await synopsis_svc.fetch_description(
+                                    item["isbn"], item["title"], item["authors"], client,
+                                    hc_token=hc_token, google_api_key=google_api_key)
+                                found = bool(desc) and synopsis_svc.store_if_empty(listed["id"], item, desc)
+                        except Exception:
+                            logger.exception("Synopsis fetch failed for item %d", listed["id"])
+                        results["success" if found else "failed"] += 1
+                        shown = item or listed
+                        await queue.put({
+                            "type": "progress", "current": i, "total": len(items),
+                            "title": shown["title"] or shown["isbn"], "status": "found" if found else "not found",
+                        })
 
             await queue.put({"type": "done", **results})
         except Exception:
@@ -1549,10 +1534,11 @@ async def delete_item(item_id: row_ids.RowId, _=Depends(require_role("editor")))
     A second call on the same id is a no-op and still answers 200."""
     with get_db() as db:
         row = db.execute("SELECT title FROM items_live WHERE id = ?", (item_id,)).fetchone()
-        title = row["title"] if row else "Item"
+        title = row["title"] if row else i18n.gettext("Item")
         item_write.trash_item(db, item_id)
     resp = HTMLResponse('{"ok": true}', headers={"Content-Type": "application/json"})
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Moved to Trash: {title[:50]}")
+    resp.headers["HX-Trigger"] = items_common._toast_header(
+        i18n.gettext("Moved to Trash: %(title)s") % {"title": title[:50]})
     return resp
 
 
@@ -1579,9 +1565,10 @@ async def recent_scans(
 @router.post("/igdb/test-key")
 async def test_igdb_key(request: Request, _=Depends(require_server_admin())):
     """Test IGDB (Twitch) credentials."""
-    data = await request.json()
-    client_id = data.get("client_id", "")
-    client_secret = data.get("client_secret", "")
+    data = await json_object(request)
+    client_id, client_secret = ((data or {}).get(k) or "" for k in ("client_id", "client_secret"))
+    if data is None or not (isinstance(client_id, str) and isinstance(client_secret, str)):
+        return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
     if not client_id or not client_secret:
         # Masked fields post empty — fall back to the stored credentials
         with get_db() as db:

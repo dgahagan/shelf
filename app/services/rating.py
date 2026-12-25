@@ -16,6 +16,7 @@ import math
 import re
 from typing import Any
 
+from app import i18n
 from app.services.write_targets import ItemValueError
 
 MIN, MAX = 1, 10
@@ -46,8 +47,7 @@ def validate(value: Any) -> int | None:
             value = int(text)
     if type(value) is int and MIN <= value <= MAX:
         return value
-    # Unmarked, like InvalidReadingStatus's message.
-    raise InvalidRating(f"Invalid rating: {value!r}", value=value)
+    raise InvalidRating(i18n.gettext("Invalid rating: %(value)r") % {"value": value}, value=value)
 
 
 def from_stars(value: Any) -> int | None:

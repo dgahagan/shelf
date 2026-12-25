@@ -100,6 +100,23 @@ class TestActionable:
                 assert len(br.pending_for_library(db)) == br.pending_count(db) == 3
                 assert br.pending_count_for_item(db, a) == 2
 
+    def test_the_summary_and_any_after_follow_the_count(self, people):
+        with _conn() as db:
+            assert br.actionable_summary(db) == (0, 0)
+            assert br.any_actionable_after(db, 0) is False
+        a, b = self._seed(people)
+        with _conn() as db:
+            top = br.pending_for_library(db)[0]["id"]
+            assert br.actionable_summary(db) == (br.pending_count(db), top) == (3, top)
+            assert br.any_actionable_after(db, top - 1) is True
+            # The declined request has a higher id and does not count.
+            assert br.any_actionable_after(db, top) is False
+        with _conn() as db:
+            db.execute("UPDATE items SET visibility = 'private' WHERE id = ?", (b,))
+        with _conn() as db:
+            assert br.actionable_summary(db) == (2, top - 1)
+            assert br.any_actionable_after(db, top - 1) is False
+
     def test_the_decided_list_is_capped_and_newest_first(self, people):
         with _conn() as db:
             item = _insert_item(db, title="Alpha", isbn="9780000000101")

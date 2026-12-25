@@ -291,34 +291,32 @@ class TestGooglebooksAuthors:
         result = await googlebooks.lookup("9780000000020", object())
         assert result.payload["authors"] is None
 
-    async def test_a_string_authors_value_is_a_loud_no_match(self, fake_fetch):
-        """join_names raises TypeError on a bare str (G45); lookup's parse
-        guard turns that into the same no_match every other malformed
-        response gets, rather than silently storing "F, r, a, n, k, …"."""
+    async def test_a_string_authors_value_keeps_the_book_without_authors(self, fake_fetch):
+        """A bare str is not a list of names (G45): it is dropped, and never
+        stored as "F, r, a, n, k, …"."""
         fake_fetch.return_value = StubResponse(200, json_data={"items": [{
             "volumeInfo": {"title": "Some Book", "authors": "Frank Herbert"},
         }]})
         result = await googlebooks.lookup("9780000000019", object())
-        assert result.outcome == "no_match"
+        assert (result.payload["title"], result.payload["authors"]) == ("Some Book", None)
 
-    async def test_a_mapping_authors_value_is_a_loud_no_match(self, fake_fetch):
+    async def test_a_mapping_authors_value_keeps_the_book_without_authors(self, fake_fetch):
         """diff-review codex-B1: a mapping iterates over its keys, so this
-        used to store the author "name"; join_names now raises, and the parse
-        guard answers no_match."""
+        used to store the author "name"."""
         fake_fetch.return_value = StubResponse(200, json_data={"items": [{
             "volumeInfo": {"title": "Some Book", "authors": {"name": "Frank Herbert"}},
         }]})
         result = await googlebooks.lookup("9780000000019", object())
-        assert result.outcome == "no_match"
+        assert (result.payload["title"], result.payload["authors"]) == ("Some Book", None)
 
 
 class TestGooglebooksSearchByTitleAuthorAuthors:
-    """rev 1 (gemini-R1): this function has no parse guard of its own, and
-    its only caller (synopsis.py) catches httpx.HTTPError alone, so a
-    schema violation here must return [] rather than raise."""
+    """rev 1 (gemini-R1): its only caller (synopsis.py) catches
+    httpx.HTTPError alone, so a schema violation here must not raise. It
+    costs the authors, not the result."""
 
     @respx.mock
-    async def test_a_str_authors_value_returns_empty_list_not_a_raise(self):
+    async def test_a_str_authors_value_keeps_the_result_without_authors(self):
         respx.get("https://www.googleapis.com/books/v1/volumes").mock(
             return_value=httpx.Response(200, json={"items": [{
                 "volumeInfo": {"title": "Some Book", "authors": "Frank Herbert"},
@@ -326,11 +324,11 @@ class TestGooglebooksSearchByTitleAuthorAuthors:
         )
         async with httpx.AsyncClient() as client:
             results = await googlebooks.search_by_title_author("Some Book", None, client)
-        assert results == []
+        assert results == [{"title": "Some Book", "authors": None, "description": None}]
 
     @respx.mock
-    async def test_a_mapping_authors_value_returns_empty_list_not_a_raise(self):
-        """diff-review codex-B1: the mapping case takes the same guard."""
+    async def test_a_mapping_authors_value_keeps_the_result_without_authors(self):
+        """diff-review codex-B1: the mapping case is dropped the same way."""
         respx.get("https://www.googleapis.com/books/v1/volumes").mock(
             return_value=httpx.Response(200, json={"items": [{
                 "volumeInfo": {"title": "Some Book", "authors": {"name": "Frank Herbert"}},
@@ -338,7 +336,7 @@ class TestGooglebooksSearchByTitleAuthorAuthors:
         )
         async with httpx.AsyncClient() as client:
             results = await googlebooks.search_by_title_author("Some Book", None, client)
-        assert results == []
+        assert results == [{"title": "Some Book", "authors": None, "description": None}]
 
     @respx.mock
     async def test_a_well_formed_volume_joins_its_authors(self):
@@ -368,9 +366,9 @@ class TestGooglebooksNeverRaises:
         result = await googlebooks.lookup("9780441172719", object())
         assert result.outcome == "no_match"
 
-    async def test_an_identifier_with_no_type_key_returns_no_match_not_a_keyerror(self, fake_fetch):
-        """`ident["type"]` on an industryIdentifiers entry lacking "type" is a
-        real KeyError today -- this drives the request through outbound.fetch
+    async def test_an_identifier_with_no_type_key_is_skipped_not_a_keyerror(self, fake_fetch):
+        """An industryIdentifiers entry lacking "type" was a KeyError once, and
+        then lost the whole book. It costs the identifier only -- this drives the request through outbound.fetch
         (not a stub of lookup itself, per G31) so the code under test
         actually runs the indexing line."""
         fake_fetch.return_value = StubResponse(200, json_data={"items": [{
@@ -380,7 +378,8 @@ class TestGooglebooksNeverRaises:
             },
         }]})
         result = await googlebooks.lookup("9780441172719", object())
-        assert result.outcome == "no_match"
+        assert result.payload["title"] == "Some Book"
+        assert "isbn" not in result.payload and "isbn10" not in result.payload
 
 
 class TestOpenLibraryOutcomes:
@@ -554,12 +553,12 @@ def _work_authors(*numbers):
 
 @pytest.mark.usefixtures("unpaced_openlibrary")
 class TestOpenLibrarySearchAuthorShape:
-    """diff-review codex-B1: `_search`'s parse guard turns a join_names
-    TypeError into no_match, for a mapping as for a bare string."""
+    """diff-review codex-B1: a mapping or a bare string is not a list of
+    names, and it costs the authors rather than the result."""
 
     @respx.mock
     @pytest.mark.parametrize("author_name", ["Frank Herbert", {"name": "Frank Herbert"}])
-    async def test_a_non_list_author_name_is_no_match(self, author_name):
+    async def test_a_non_list_author_name_keeps_the_result_without_authors(self, author_name):
         respx.get("https://openlibrary.org/search.json").mock(
             return_value=httpx.Response(200, json={"docs": [
                 {"title": "Some Book", "key": "/works/OL1W", "author_name": author_name},
@@ -567,7 +566,7 @@ class TestOpenLibrarySearchAuthorShape:
         )
         async with httpx.AsyncClient() as client:
             result = await openlibrary.search_books("Some Book", client)
-        assert result.outcome == "no_match"
+        assert [(r["title"], r["authors"]) for r in result.payload] == [("Some Book", None)]
 
 
 class TestOpenLibraryEveryAuthor:
@@ -790,6 +789,7 @@ class TestHardcoverLookupByIsbnAuthors:
 
     async def test_two_authors_join_a_missing_name_is_dropped(self):
         edition = {
+            "id": 17,
             "book": {
                 "title": "Some Book",
                 "contributions": [

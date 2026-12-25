@@ -1,4 +1,4 @@
-"""Backup temp files: one per request, gone when the response ends, and the
+"""Database temp files: one per request, gone when the response ends, and the
 sweep for what a killed process leaves (`app/services/backup_tmp.py`).
 
 Every "no file" check compares the data directory's whole listing. A check for
@@ -200,14 +200,23 @@ def test_the_vacuumed_file_is_private(admin_client):
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
-GONE = ("shelf_dbcopy_old.tmp", "shelf_backup.db", "shelf_backup.db.enc")
+SIDES = ("-wal", "-shm", "-journal")
+GONE = (
+    "shelf_dbcopy_old.tmp", "shelf_backup.db", "shelf_backup.db.enc",
+    "shelf_restore_tmp.db", "shelf_restore_tmp.db-wal", "shelf_restore_tmp.db-shm",
+    *(f"shelf_dbcopy_old.tmp{side}" for side in SIDES),
+)
 KEPT = (
     "shelf_backup_20261215_2130.db",      # a download someone copied here
     "shelf_backup_20261215_2130.db.enc",
     "shelf.db",
     "shelf_dbcopy_old.txt",
     "other_shelf_dbcopy_.tmp",
+    "shelf_backup_20261215_2130.db-wal",
+    "shelf_before_restore_20261223_081500.db",   # a saved copy
 )
+# Never seeded: tests here open the live database, and a fake side file breaks it.
+LIVE_SIDES = tuple(f"shelf.db{side}" for side in SIDES)
 
 
 def _seed_strays():
@@ -222,7 +231,8 @@ def _seed_strays():
 
 
 def _assert_swept():
-    names = _listing()
+    # The whole folder: `_listing` hides the side files.
+    names = {p.name for p in config.DATA_DIR.iterdir()}
     assert not names & set(GONE)
     assert set(KEPT) | {"shelf_dbcopy_fresh.tmp", "shelf_dbcopy_link.tmp"} <= names
 
@@ -234,6 +244,17 @@ class TestSweep:
         _seed_strays()
         backup_tmp.sweep_stray()
         _assert_swept()
+
+    @pytest.mark.parametrize("name", [
+        *LIVE_SIDES,
+        "shelf_before_restore_20261223_081500.db",
+        "shelf_before_restore_20261223_081500_2.db",
+        *(f"shelf_before_restore_20261223_081500.db{side}" for side in SIDES),
+    ])
+    def test_never_matches_live_side_files_or_saved_copies(self, name):
+        from app.services import backup_tmp
+
+        assert not backup_tmp._is_backup_tmp(name)
 
     def test_keeps_a_fresh_file_under_an_old_name(self):
         from app.services import backup_tmp
@@ -262,8 +283,38 @@ class TestSweep:
         monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")
         for attr in ("_periodic_abs_sync", "_periodic_hardcover_sync",
                      "_periodic_loan_reminders", "_periodic_price_alerts",
-                     "_periodic_release_radar"):
+                     "_periodic_release_radar", "_periodic_update_check"):
             monkeypatch.setattr(main, attr, _forever)
         _seed_strays()
         async with main.lifespan(main.app):
             _assert_swept()
+
+
+class TestDiscard:
+    def test_deletes_the_file_and_its_side_files_only(self):
+        from app.services import backup_tmp
+
+        path = backup_tmp.new_tmp()
+        other = config.DATA_DIR / "shelf_dbcopy_other.tmp"
+        other.write_bytes(b"x")
+        for side in SIDES:
+            path.with_name(path.name + side).write_bytes(b"x")
+        backup_tmp.discard(path)
+        assert [p.name for p in config.DATA_DIR.iterdir()
+                if p.name.startswith("shelf_dbcopy_")] == [other.name]
+
+    def test_a_missing_file_is_fine(self):
+        from app.services import backup_tmp
+
+        backup_tmp.discard(config.DATA_DIR / "shelf_dbcopy_none.tmp")
+
+    def test_an_error_on_one_file_does_not_stop_the_rest(self):
+        from app.services import backup_tmp
+
+        # A folder cannot be unlinked, so the first delete raises OSError.
+        path = config.DATA_DIR / "shelf_dbcopy_dir.tmp"
+        path.mkdir()
+        wal = path.with_name(path.name + "-wal")
+        wal.write_bytes(b"x")
+        backup_tmp.discard(path)
+        assert path.is_dir() and not wal.exists()

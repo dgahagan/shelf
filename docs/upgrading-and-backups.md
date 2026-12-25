@@ -35,7 +35,7 @@ in Settings → **Features** keeps its setting across an upgrade. A feature new
 in a release usually starts on; the exceptions are named in its release's
 section below and in
 [Configuration → Features](configuration.md#features) — for example, API
-tokens start off on every upgrade.
+tokens and Trip list start off on every upgrade.
 
 Watch the first start after an upgrade:
 
@@ -45,7 +45,106 @@ docker compose logs -f shelf
 
 Release notes for every version are in the
 [changelog](../CHANGELOG.md) and on the
-[releases page](https://github.com/dgahagan/shelf/releases).
+[releases page](https://github.com/dgahagan/shelf/releases). After an upgrade, a
+server admin can read what changed since the version before it in Shelf itself:
+**What changed**, at the top of Settings. See
+[Settings → Version](user-guide/settings.md#version).
+
+**To be told about a new version**, a server admin can turn on the optional update
+check on that page. It is off by default. Once a day Shelf then asks GitHub for
+the newest version, and a card on Home says when there is one. See
+[Settings → Updates](user-guide/settings.md#updates). The image can appear some
+minutes after the release. If you pull in that time, you get the old image and
+the card stays: pull again a little later.
+
+### After upgrading to 0.160.0
+
+**If your device is set to light, Shelf is light after this update.** To keep
+the dark look, choose **Dark** under Account → **Theme**. Everybody starts on
+**Automatic**, which follows the device, and chooses for their own account. See
+[Users & roles → The Account page](user-guide/users-and-roles.md#the-account-page).
+
+An installed app that opens on Store can show the old dark colours the first
+time, because it still has the old files. The next time it is right.
+
+No migration runs for this.
+
+### After upgrading to 0.159.0
+
+**Trip list starts off.** It is a new optional page that suggests books for a trip
+and keeps the packing list. Nothing of it shows until a server admin turns it on
+under Settings → **Features**. A new install with the Everything profile has it on.
+See [Trip list](user-guide/trip-list.md).
+
+**An install that showed the Everything profile now shows Custom**, because one
+feature is off. Nothing else changed. Turn on **Trip list**, or apply
+**Everything** again, and it shows Everything.
+
+**Two migrations run on first start.** One adds an empty table, `trip_items`, for
+the packing list. The other sets the new switch to off. No item changes.
+
+**The packing list is in a database backup, not in a portable archive.**
+
+### After upgrading to 0.158.0
+
+**There is a bell in the header.** It lists what needs your attention, such as
+borrow requests and overdue loans, and a dot says that something is new. The
+first time, the dot may be lit for things you already know about: open the bell
+once and it goes. To make room, **Go to page** is an icon on screens narrower than
+1280 pixels. See
+[Home → The notice bell](user-guide/home.md#the-notice-bell).
+
+**People can show their library what they have finished.** Each person has a
+switch on their Account page, one for each library. Nobody shares anything until
+they turn it on. See
+[Libraries & members → Share what you have finished](user-guide/libraries-and-sharing.md#share-what-you-have-finished).
+
+**If you used Shelf before version 0.103.0, check your statuses before you turn it
+on.** That upgrade gave every member a copy of the library's statuses, so an item
+can be Read for you that you never marked yourself. Your name shows on every item
+whose status is Read, Watched or Played for you, also on items you finished before
+you turned the switch on. To check, open **Browse** and choose **Finished** in the
+status filter. With a media type chosen, the word there is **Read**, **Watched** or
+**Played**.
+
+**One migration runs.** Migration 146 adds one column to the memberships, which
+says whether the person shares, and it is off for everyone. There is nothing to
+do. Take a backup first, as before any upgrade that migrates the database.
+
+### After upgrading to 0.149.3
+
+**Shelf now stores a publication year, never a full date.** Audiobookshelf can
+send a full date, such as `2016-12-13`, and Shelf used to store it whole. Those
+items showed an empty year in **Edit**, saving the form cleared the year, and
+sorting by year put them in the wrong place. **Edit** now shows the year, and
+sorting is right.
+
+**One migration runs, and it drops the month and day for good.** Migration 145
+turns every stored publication date into its year, in every library and in
+Trash. Shelf cannot bring the month and day back. Audiobookshelf still has them
+for the items that are still there. No other detail of an item changes, and
+there is nothing to do. The next Audiobookshelf sync does not count these items
+as **Updated** because of it. Take a backup first, as before any upgrade that
+migrates the database.
+
+**An older backup or archive is converted too.** Restore a database backup or
+import a portable archive from before this version, and each full date in it
+becomes its year. See [Integrations → Audiobookshelf](user-guide/integrations.md#audiobookshelf).
+
+### After upgrading to 0.149.0
+
+**You can record one finish for several people.** If you look after a reader, a
+book's page has **Record a finish**: tick yourself and the reader, and each of
+you gets the read. Books read together do not count toward your own reading
+goal unless you choose that on Stats. See
+[Items → Status](user-guide/items.md#whats-on-the-page) and
+[Stats → Books read together](user-guide/stats-and-valuation.md#books-read-together).
+
+**Three migrations run.** Migrations 142 and 143 add two columns to the reads:
+one links a read to the form that recorded it, the other marks a read shared by
+several people. Migration 144 adds an index on the first. Every read you already
+have is an ordinary one, so no count changes, and there is nothing to do. Take a
+backup first, as before any upgrade that migrates the database.
 
 ### After upgrading to 0.147.0
 
@@ -1065,11 +1164,12 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, readers and their guardians, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, encrypted credentials (each person's own Hardcover token, Audiobookshelf key and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, readers and their guardians, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, every library's packing list, encrypted credentials (each person's own Hardcover token, Audiobookshelf key and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
 | `signing.key` | Signs login sessions | Optional — without it every user signs in again; nothing else is lost |
+| `shelf_before_restore_<date>_<time>.db` | A library that a restore replaced. Up to three of them, see [Undo a restore](#undo-a-restore) | No |
 
 ## Three kinds of backup
 
@@ -1088,15 +1188,24 @@ to hand to anyone else, because the database holds no key material.
 
 Settings → Data → **Backup & Restore** downloads `shelf.db`. Tick the
 passphrase option and the download is AES-encrypted — safe to store off-site.
-Restore from the same card, then **restart the container** — the restored
-file is picked up on the next start. Note this contains password hashes and encrypted
+Restore from the same card, then **restart the container** to finish.
+Everyone signs in again, with the accounts and passwords in the backup.
+
+Note the backup contains password hashes and encrypted
 credentials, but **no covers**. It holds every library's gift claims too,
 which Shelf shows to no owner or member, and every person's journal
 entries, which Shelf shows to no one else; keep the file private. It also carries which features are turned on
 or off in Settings → **Features**, because those switches are settings: a
-restore brings them back as they were when the backup was taken.
+restore brings them back as they were when the backup was taken. The switch of the
+optional [update check](user-guide/settings.md#updates) travels in the same way.
 
-Shelf refuses a backup whose database is newer than it supports. The card
+Before it replaces anything, Shelf checks the backup for damage, updates it to
+the version you are running, and saves a copy of your current library. If any
+of that fails, the restore stops, the card says why, and your library stays as
+it is. [Troubleshooting](troubleshooting.md#a-backup-is-refused-when-you-restore-it)
+says what to do about each message.
+
+Shelf also refuses a backup whose database is newer than it supports. The card
 says:
 
 ```
@@ -1106,11 +1215,81 @@ This backup was made by a newer version of Shelf (database version X; this versi
 Your current data stays as it is, and everyone stays signed in. Update Shelf,
 then restore the backup again. This check is also new in 0.128.3.
 
+**A restore turns [finished sharing](user-guide/libraries-and-sharing.md#share-what-you-have-finished)
+off for everyone**, in every library. The backup may be older than the day a
+person turned it off, and a restore must not show their name again. Whoever wants
+it ticks the box again on the Account page. Copying a database file into the data
+folder by hand does not do this: sharing is then as it was in that file.
+
 **Scan your location labels after you restore an older backup.** A restore
 brings back the number each location had in that backup. Locations made since
 then are gone, and a new location can get one of their numbers. A printed label
 for a lost location can then open another place. See
 [Locations → What a label does when things change](user-guide/locations.md#what-a-label-does-when-things-change).
+
+#### Undo a restore
+
+The library a restore replaced is saved in the data folder, beside `shelf.db`,
+as `shelf_before_restore_<date>_<time>.db`. The card shows the exact name. The
+time is the container's, which is usually UTC.
+
+To go back, copy that file to your computer, upload it on the same **Backup &
+Restore** card, and restart the container. Your user on the server may need
+`sudo` to read the file. If the replaced library was damaged, its copy is
+damaged too, and the card refuses it.
+
+Shelf keeps the newest three copies and deletes older ones after each
+successful restore. An undo is a restore too, so it also saves a copy. To keep
+one for longer, copy it somewhere else.
+
+Each copy is as large as `shelf.db` and holds the same private data, password
+hashes included. Delete the copies when you no longer need them.
+
+#### If you cannot sign in after a restore
+
+The restored library may have accounts or passwords you do not know. Put the
+saved copy back by hand, on the server. These steps are for Docker Compose,
+run in the folder with your `docker-compose.yml`. If you use `docker run`, the
+commands are `docker stop shelf` and `docker start shelf`, and the data folder
+is the one you gave to `-v`.
+
+1. Stop Shelf and go to the data folder:
+
+   ```bash
+   docker compose stop shelf
+   cd data
+   ls shelf_before_restore_*
+   ```
+
+2. Move the current database out of the way. The `*` matters: it also takes
+   `shelf.db-wal` and `shelf.db-shm`, if they are there. Left behind, they can
+   damage the database you put back.
+
+   ```bash
+   mkdir replaced && mv shelf.db* replaced/
+   ```
+
+3. Copy the saved file into place, with the name you saw in step 1:
+
+   ```bash
+   cp shelf_before_restore_20261223_081500.db shelf.db
+   ```
+
+4. Start Shelf:
+
+   ```bash
+   cd ..
+   docker compose start shelf
+   ```
+
+If a command says "Permission denied", put `sudo` in front of it. For step 2
+that means both parts: `sudo mkdir replaced && sudo mv shelf.db* replaced/`.
+You do not need to change the file's owner: Shelf corrects it at the start.
+
+Sign in with the password you had before the restore. Keep the `replaced`
+folder until everything looks right, then delete it. If it does not work, stop
+Shelf, move `shelf.db*` into a second new folder, then move the files in
+`replaced` back and start Shelf.
 
 ### 3. Portable archive
 
@@ -1208,9 +1387,13 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
 - **Related-media links** (`item_links`) — the links that tie an item to its
   other formats, related items and adaptations. Link them again on the new
   server.
+- **Who shares what they have finished** — an archive carries no accounts and no
+  memberships. After a move, everyone starts with sharing off.
 - **Reading goals** — set this year's again on Stats after a move.
 - **Up Next lists** (`user_up_next`) — add the items again from their pages
   after a move.
+- **The packing list** (`trip_items`) — it is for one trip. Choose the books
+  again on the [Trip list](user-guide/trip-list.md) page.
 - **Saved searches** (`saved_searches`) — they name this server's locations
   and authors by number, and those numbers can mean something else on another
   server. Save them again after a move.

@@ -15,9 +15,34 @@ represented by an `item_copies` row merely because of its media type.
 
 The existing item-level location remains the compatibility field while the UI
 is migrated incrementally. When an item write supplies a non-null
-`location_id`, Shelf creates or updates one `is_primary = 1` copy. Clearing the
+`location_id`, the primary copy moves there, whether or not the item is owned.
+If the item has no primary copy, **only an owned item gets one**. On an unowned
+item the location is a note about a wished-for thing, not evidence of an object,
+so it stays in `items.location_id` alone. Clearing the
 item location clears that primary copy's location but does not delete the
 copy. Secondary copies are never moved by the legacy item field.
+
+**An item that becomes owned gets its first copy then.** When a write through
+`update_item_fields` or `update_items_fields` turns an unowned item owned, and
+the item has a location and no live copy, the funnel creates the primary copy
+there. Only the change counts: writing `owned = 1` over an owned item with no
+copies creates none.
+
+Two callers do not follow the plain rule:
+
+- **The edit form** posts the location back on every save. It drops an
+  unchanged location when that location is blank, so a save cannot clear a
+  primary copy's own location. It also drops one when the item has no live copy,
+  so a save cannot create a copy nobody asked for.
+- **A duplicate merge** marks the kept item owned with `mark_owned_without_copy`
+  when only the merged-away one was. The kept item's shelf was for a wished-for
+  thing, so it does not become a copy. `set_location_without_copy` is the
+  matching write for a location taken from the merged-away item. In a merge of
+  three or more records, the next pair finds the kept item owned and located,
+  and gives it a first copy if it still has none.
+
+A merge otherwise follows the same mirror rule: once the copies have moved, the
+kept item's location is set to its primary copy's.
 
 The upgrade backfill is deliberately conservative: only an item that is both
 owned and already has an explicit legacy location receives a primary copy.
@@ -25,8 +50,9 @@ owned and already has an explicit legacy location receives a primary copy.
 
 The partial unique index on `item_copies(item_id)` permits at most one primary
 copy, `(item_id, copy_number)` is unique, and `copy_barcode` is unique across
-the whole server, across every library. Deleting an item permanently (a purge from Trash, or a merge's
-husk) cascades to its copies, those that have left included; moving it to Trash
+the whole server, across every library. Deleting an item permanently (a purge from Trash) cascades
+to its copies, those that have left included; a merge moves the merged-away
+item's copies to the kept item before it deletes the row. Moving an item to Trash
 hides them through the view and writes nothing to them. Deleting a location
 sets copy locations to `NULL`.
 
@@ -52,8 +78,9 @@ path in `tests/test_item_write.py`.
 `add_copy` is the funnel's front door for the item page: it numbers the new
 copy above the item's current highest and decides `is_primary` from what the
 item already has, so no caller reproduces either rule. A copy added to an item
-that has none becomes the primary, and `items.location_id` is re-pointed at it
-so the seam and the primary still mirror each other.
+that has none becomes the primary, whether or not the item is owned, and
+`items.location_id` is re-pointed at it so the seam and the primary still
+mirror each other.
 
 ## Removing a copy, and the promotion
 
@@ -72,9 +99,9 @@ Trash and then keeps every reader of "where is this item?" answering alike:
   item row standing. A located item with no copies is a legitimate state.
 
 The survivor is marked primary *before* the seam is written, because the seam
-write re-enters `sync_primary_location`, which creates a primary when it finds
-none — a seam write made while the item has no primary would invent a copy
-rather than move one.
+write re-enters `sync_primary_location`, which creates a primary for an owned
+item when it finds none — a seam write made while the item has no primary would
+invent a copy rather than move one.
 
 Removal is reversible. The copy keeps its row, with its condition, acquisition
 details and provenance, and gets a `deleted_at` stamp; every read of copies
@@ -203,9 +230,9 @@ value per title? — deserves answering on its own rather than as a side effect.
 
 Where an item has no live copy, every copy-reading surface falls back to the
 seam, which is NULL once a last copy was removed or left. An item with a
-location and no copy row is a real state, not only a legacy one: the backfill
-above is deliberately conservative, so a wishlist item with a location has no
-copy row.
+location and no copy row is a real state, not only a legacy one: an unowned item
+given a location has no copy row, whether it came from an upgrade or was added
+today.
 
 **Copies are not reconciled onto a matched item on re-import.** An archive
 restores copies for items it creates; an item that already exists locally keeps

@@ -105,6 +105,7 @@ class TestHardcoverCard:
         assert _note("hardcover") in html
         assert 'data-testid="hc-import"' not in html
         assert 'data-testid="hc-export"' not in html
+        assert 'data-testid="series-backfill"' not in html
         assert 'name="hardcover_token"' in html
         assert 'action="/api/hardcover/schedule"' in html
 
@@ -114,6 +115,7 @@ class TestHardcoverCard:
         assert _note("hardcover") not in html
         assert 'data-testid="hc-import"' in html
         assert 'data-testid="hc-export"' in html
+        assert 'data-testid="series-backfill"' in html
 
 
 class TestValuationCard:

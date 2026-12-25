@@ -1,5 +1,6 @@
 """Item page label controls: the code beside each copy, Print labels, Assign code."""
 
+import json
 import time
 
 from starlette.routing import Match
@@ -61,6 +62,9 @@ class TestAssignCode:
         assert 'id="item-copies"' in resp.text and 'value="SHF-000001"' in resp.text
         assert 'data-testid="assign-copy-code"' not in resp.text
         assert _code(db, cid) == "SHF-000001"
+        assert json.loads(resp.headers["HX-Trigger-After-Settle"]) == {
+            "shelfFocus": {"target": "body", "id": f"copy-barcode-{cid}"}}
+        assert resp.text.count(f' id="copy-barcode-{cid}"') == 1
 
     def test_unsaved_panel_fields_survive_the_rerender(self, editor_client, db):
         """qa-copy-labels Obs 4: the button posts the panel's form; its fields are
@@ -84,6 +88,7 @@ class TestAssignCode:
         resp = editor_client.post(f"/api/items/{item_id}/copies/{cid}/assign-code")
         assert resp.status_code == 409
         assert "HX-Trigger" in resp.headers
+        assert "HX-Trigger-After-Settle" not in resp.headers
         assert _code(db, cid) == "SHF-000001"
 
     def test_wrong_item_is_404(self, editor_client, db):

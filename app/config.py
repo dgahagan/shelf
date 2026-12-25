@@ -263,6 +263,12 @@ OLLAMA_DEFAULT_INGEST_LONG_EDGE = 1024  # gemma3 crops at 896px; qwen2.5vl is dy
 # OpenAI-compatible endpoints downscale to ~2048px on the long edge for
 # high-detail vision. Operator-tunable since compatible servers vary.
 OPENAI_DEFAULT_INGEST_LONG_EDGE = 2048
+# Limits for both stored image sizes. The floor is below what local vision
+# models take in (336px and up), and the lowest round size at which a 50 MP
+# photo stays under the form parser's 1,000 files. The ceiling is the largest
+# photo side /plan accepts; a size above the photo's own means "never resize".
+MIN_INGEST_LONG_EDGE = 256
+MAX_INGEST_LONG_EDGE = 100_000
 
 # Downscale factor at or above which the "what the model sees" preview and
 # the tiling offer appear. Below it the single-image path runs unchanged.
@@ -428,6 +434,18 @@ def tmdb_url() -> str:
     in production. Read at call time, so a test can set it after import.
     """
     return os.environ.get("SHELF_TMDB_URL") or TMDB_URL_DEFAULT
+
+
+UPDATE_CHECK_URL_DEFAULT = "https://api.github.com/repos/dgahagan/shelf/releases/latest"
+
+
+def update_check_url() -> str:
+    """Where the update check asks: `SHELF_UPDATE_CHECK_URL`, else GitHub.
+
+    For the test suite only (E2E points it at the local stub); leave it unset
+    in production. Read at call time, so a test can set it after import.
+    """
+    return os.environ.get("SHELF_UPDATE_CHECK_URL") or UPDATE_CHECK_URL_DEFAULT
 
 
 def coverart_url() -> str:

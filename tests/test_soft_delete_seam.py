@@ -387,15 +387,7 @@ class TestBackupsStayRestorableWithTheViewInPlace:
     assertion, and making either view persistent reds both.
     """
 
-    def _align_paths(self, monkeypatch):
-        import app.config as config
-        monkeypatch.setattr("app.routers.settings.DATA_DIR", config.DATA_DIR)
-        monkeypatch.setattr("app.routers.settings.DATABASE_PATH", config.DATABASE_PATH)
-
-    def test_a_backup_taken_on_this_schema_carries_no_views(
-        self, admin_client, tmp_path, monkeypatch
-    ):
-        self._align_paths(monkeypatch)
+    def test_a_backup_taken_on_this_schema_carries_no_views(self, admin_client, tmp_path):
         backup = admin_client.get("/api/settings/backup")
         assert backup.status_code == 200
 
@@ -409,10 +401,9 @@ class TestBackupsStayRestorableWithTheViewInPlace:
         finally:
             raw.close()
 
-    def test_that_same_backup_restores(self, admin_client, tmp_path, monkeypatch):
+    def test_that_same_backup_restores(self, admin_client):
         """A persistent `items_live` would land in the VACUUM INTO copy and
         this POST would answer `Database contains views — not allowed`."""
-        self._align_paths(monkeypatch)
         backup = admin_client.get("/api/settings/backup")
         assert backup.status_code == 200
 

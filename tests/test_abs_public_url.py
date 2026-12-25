@@ -4,6 +4,8 @@ Originally contributed by @sudo-rpaisley in PR #80. Rebased onto the shared
 `/api/settings` form, which replaced the dedicated card and route the PR added.
 """
 
+import pytest
+
 from app.database import get_setting
 from app.services.audiobookshelf import get_playback_url
 from tests.conftest import _insert_item
@@ -111,6 +113,66 @@ class TestAbsPublicUrlSetting:
         )
 
         assert get_setting(db, "abs_public_url") == "https://audio.example.test"
+
+
+class TestAbsUrlSetting:
+    """The server address becomes a link on the item page when no browser URL
+    is set, so it gets the same check."""
+
+    INVALID = "/settings?tab=integrations&abs_url_error=invalid#abs_url"
+
+    def _save(self, client, **data):
+        r = client.post("/api/settings", data=data, follow_redirects=False)
+        assert r.status_code == 303
+        return r.headers["location"]
+
+    @pytest.mark.parametrize("url", [
+        "javascript:alert(1)", "ftp://x", "media.local:13378", "http://", "http://x:port",
+        "/", "///", " // "])
+    def test_a_bad_address_saves_nothing(self, admin_client, db, url):
+        _set(db, "abs_url", "http://audiobookshelf:80")
+
+        location = self._save(admin_client, abs_url=url,
+                              abs_public_url="https://audio.example.test", hardcover_token="tok")
+
+        assert location == self.INVALID
+        assert get_setting(db, "abs_url") == "http://audiobookshelf:80"
+        assert get_setting(db, "abs_public_url") == ""
+        assert get_setting(db, "hardcover_token") == ""
+
+        html = admin_client.get(location.split("#")[0]).text
+        assert html.count('data-testid="abs-url-error"') == 1
+        assert "Audiobookshelf URL must be a valid http:// or https:// URL. Nothing was saved." in html
+
+    @pytest.mark.parametrize("url", ["/", "///", " // "])
+    def test_a_browser_address_of_only_slashes_saves_nothing(self, admin_client, db, url):
+        _set(db, "abs_public_url", "https://audio.example.test")
+        location = self._save(admin_client, abs_public_url=url, hardcover_token="tok")
+        assert location == "/settings?abs_public_url_error=invalid"
+        assert get_setting(db, "abs_public_url") == "https://audio.example.test"
+        assert get_setting(db, "hardcover_token") == ""
+
+    def test_a_bad_address_beside_a_saved_token_is_called_invalid(self, admin_client, db):
+        assert self._save(admin_client, abs_url="http://a.example", abs_token="t") == "/settings"
+        assert self._save(admin_client, abs_url="ftp://a.example") == self.INVALID
+
+    @pytest.mark.parametrize("url,stored", [
+        ("http://192.168.1.9:13378", "http://192.168.1.9:13378"),
+        ("http://localhost:13378/", "http://localhost:13378"),
+        ("  https://media.example/abs/ ", "https://media.example/abs"),
+        ("", ""), ("   ", "")])
+    def test_a_good_or_blank_address_saves(self, admin_client, db, url, stored):
+        _set(db, "abs_url", "http://audiobookshelf:80")
+        assert self._save(admin_client, abs_url=url) == "/settings"
+        assert get_setting(db, "abs_url") == stored
+
+    def test_an_address_from_the_environment_is_not_judged(self, admin_client, db, monkeypatch):
+        """The card posts `ABS_URL` back, whatever it holds."""
+        monkeypatch.setenv("ABS_URL", "media.local:13378/")
+        assert self._save(admin_client, abs_url="media.local:13378/",
+                          abs_public_url="https://audio.example.test") == "/settings"
+        assert get_setting(db, "abs_public_url") == "https://audio.example.test"
+        assert self._save(admin_client, abs_url="other.local:13378") == self.INVALID
 
 
 class TestAbsPublicPlaybackLinks:

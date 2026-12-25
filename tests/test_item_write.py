@@ -28,6 +28,7 @@ from app.services.item_write import (
     UnknownLocationError,
     UnknownMediaType,
     UnknownPlatform,
+    mark_owned_without_copy,
     insert_item,
     item_columns,
     promote_wishlisted,
@@ -65,11 +66,6 @@ RAW_UPDATE_ALLOWLIST: dict[str, set[str]] = {
         # user types into a field.
         "cover_review_dismissed = 1, ",
     },
-    "app/routers/items.py": {
-        # Synopsis fetch: backfills a missing description from a provider
-        # lookup, not a user edit — user edits go through item_write.
-        "description = ?, updated_at",
-    },
     # ISBNdb price lookup for the insurance valuation report — a computed
     # estimate, not a user-entered value.
     "app/routers/valuation.py": {"estimated_value = ?, value_updated_at"},
@@ -95,6 +91,7 @@ RAW_UPDATE_ALLOWLIST: dict[str, set[str]] = {
         "upc = '0' || upc",
         "upc = isbn, isbn = NULL, isbn10 = NULL",
         "language = CASE",
+        "publish_year = CAST(",
         # _retire_kids_book's row rewrite: a one-time vocabulary repair at
         # boot, not a request-path write of a user-supplied value. The
         # NULLIFs collapse a blank identifier so the row stops occupying
@@ -302,6 +299,13 @@ class TestSingleWritePath:
         writers = _writers_of("saved_searches")
         assert "app/services/saved_searches.py" in writers, writers
         assert set(writers) == {"app/services/saved_searches.py"}, writers
+
+    def test_only_trip_writes_trip_items(self):
+        """The trip list: `app/services/trip.py` is the one writer of
+        `trip_items`. No migration writes rows, so there is no second allowed
+        file. `UPDATE OR <conflict>` counts too: the merge uses it."""
+        writers = _writers_of("trip_items")
+        assert set(writers) == {"app/services/trip.py"}, writers
 
     def test_the_writer_scan_sees_a_split_literal_and_skips_a_comment(self, tmp_path):
         """The scan the pins above share (G53, G88)."""
@@ -620,17 +624,17 @@ class TestSingleWritePath:
 
         After soft-delete-trash T4 every user-facing delete moves a row to
         Trash. Three functions still remove an `items` row for real:
-        `merge_items` (the husk, after its children are reparented),
+        `item_merge.merge_into` (the husk, after its children are reparented),
         `_retire_kids_book` (a twin folded into its book), and
         `trash.purge_item` (Trash's Delete permanently). A fourth is a new way
         to lose data and should be a decision, not a drive-by — so the claim
         is about functions, not files. Scanned through the normalised buffer
-        (G53: the explanatory comment at `items.py` that spells the statement
-        is not a delete; a docstring would be).
+        (G53: a comment that spells the statement is not a delete; a docstring
+        would be).
         """
         pattern = re.compile(r"DELETE\s+FROM\s+items\b", re.I)
         expected = {
-            ("app/routers/items.py", "merge_items"),
+            ("app/services/item_merge.py", "merge_into"),
             ("app/database.py", "_retire_kids_book"),
             ("app/services/trash.py", "purge_item"),
         }
@@ -641,7 +645,7 @@ class TestSingleWritePath:
             for m in pattern.finditer(buf):
                 found.add((rel, _enclosing_function(path, line_for(m.start()))))
         assert found == expected, (
-            "`DELETE FROM items` may live only in merge_items, "
+            "`DELETE FROM items` may live only in item_merge.merge_into, "
             "_retire_kids_book and trash.purge_item — found: "
             + ", ".join(f"{rel}::{fn}" for rel, fn in sorted(found, key=str))
         )
@@ -1225,21 +1229,51 @@ class TestPromoteWishlisted:
 
     def test_a_member_becomes_owned_and_leaves_the_wishlist(self, db):
         item_id = _insert_item(db, title="Bought It", owned=0, wishlisted=True)
-        assert promote_wishlisted(db, item_id) is True
+        assert promote_wishlisted(db, item_id, location_id=None) is True
         assert self._state(db, item_id) == (1, False)
+
+    @pytest.mark.parametrize("chosen", [None, 0, -1, "gone", "another library's"])
+    def test_an_unusable_shelf_leaves_the_noted_one_standing(self, db, chosen):
+        noted = db.execute("INSERT INTO locations (name) VALUES ('Noted')").lastrowid
+        if chosen == "gone":
+            chosen = noted + 100
+        elif chosen == "another library's":
+            db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+            chosen = db.execute(
+                "INSERT INTO locations (name, household_id) VALUES ('Theirs', 2)").lastrowid
+        item_id = _insert_item(db, title="Bought It", owned=0, wishlisted=True, location_id=noted)
+
+        assert promote_wishlisted(db, item_id, location_id=chosen) is True
+
+        assert self._state(db, item_id) == (1, False)
+        assert db.execute("SELECT location_id FROM items WHERE id = ?", (item_id,)).fetchone()[0] == noted
+        assert [r[0] for r in db.execute(
+            "SELECT location_id FROM item_copies WHERE item_id = ?", (item_id,))] == [noted]
 
     def test_a_neither_row_is_left_alone(self, db):
         item_id = _insert_item(db, title="Read Elsewhere", owned=0)
-        assert promote_wishlisted(db, item_id) is False
+        assert promote_wishlisted(db, item_id, location_id=None) is False
         assert self._state(db, item_id) == (0, False)
 
     def test_an_owned_row_is_left_alone(self, db):
         item_id = _insert_item(db, title="Already Mine", owned=1)
         before = db.execute("SELECT updated_at FROM items WHERE id = ?", (item_id,)).fetchone()[0]
-        assert promote_wishlisted(db, item_id) is False
+        assert promote_wishlisted(db, item_id, location_id=None) is False
         assert self._state(db, item_id) == (1, False)
         after = db.execute("SELECT updated_at FROM items WHERE id = ?", (item_id,)).fetchone()[0]
         assert after == before
+
+
+class TestMarkOwnedWithoutCopy:
+    def test_it_ends_the_wish_and_leaves_the_shelf_a_note(self, db):
+        shelf = _insert_location(db)
+        item_id = _insert_item(db, title="Wished", owned=0, wishlisted=True, location_id=shelf)
+
+        mark_owned_without_copy(db, item_id)
+
+        assert tuple(_row(db, item_id, "owned", "location_id")) == (1, shelf)
+        assert not _is_member(db, item_id)
+        assert db.execute("SELECT COUNT(*) FROM item_copies").fetchone()[0] == 0
 
 
 class TestBlankCoverPathIsNoCover:
@@ -1266,6 +1300,41 @@ class TestBlankCoverPathIsNoCover:
         assert self._cover(db, item_id) == "covers/real.jpg"
         update_item_fields(db, item_id, {"cover_path": "covers/other.jpg"})
         assert self._cover(db, item_id) == "covers/other.jpg"
+
+
+class TestAPublicationDateIsStoredAsItsYear:
+    DATES = ["2016-12-13", "2016-12", "2016-12-13T00:00:00.000Z"]
+    NO_YEAR = ["c. 2023", "0000-01-01"]
+
+    def _year(self, db, item_id):
+        return tuple(db.execute(
+            "SELECT publish_year, typeof(publish_year) FROM items WHERE id = ?", (item_id,)
+        ).fetchone())
+
+    @pytest.mark.parametrize("date", DATES)
+    def test_insert(self, db, date):
+        item_id = insert_item(db, title="Dated", publish_year=date)
+        assert self._year(db, item_id) == (2016, "integer")
+
+    @pytest.mark.parametrize("date", DATES)
+    def test_update(self, db, date):
+        item_id = insert_item(db, title="Dated", publish_year=1984)
+        update_item_fields(db, item_id, {"publish_year": date})
+        assert self._year(db, item_id) == (2016, "integer")
+
+    @pytest.mark.parametrize("text", NO_YEAR)
+    def test_text_that_names_no_year_passes_unchanged(self, db, text):
+        inserted = insert_item(db, title="Inserted", publish_year=text)
+        updated = insert_item(db, title="Updated", publish_year=1984)
+        update_item_fields(db, updated, {"publish_year": text})
+        assert self._year(db, inserted) == self._year(db, updated) == (text, "text")
+
+    def test_an_absent_key_keeps_the_year_and_none_clears_it(self, db):
+        item_id = insert_item(db, title="Dated", publish_year=1984)
+        update_item_fields(db, item_id, {"title": "Renamed"})
+        assert self._year(db, item_id) == (1984, "integer")
+        update_item_fields(db, item_id, {"publish_year": None})
+        assert self._year(db, item_id) == (None, "null")
 
 
 class TestTheRetiredMediaTypeAlias:

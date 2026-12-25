@@ -34,6 +34,7 @@ from app import household, i18n
 from app.database import get_db
 
 SCOPES = ("location", "library")
+#: Stored as the audit's name, always in English. `_session_dict` translates it.
 WHOLE_LIBRARY = "Whole library"
 
 #: The results an entry may carry — the inventory arm's statuses, minus
@@ -64,10 +65,13 @@ def _session_dict(row) -> dict[str, Any] | None:
     session["location_deleted"] = (
         session["scope"] == "location" and session["location_id"] is None
     )
-    session["label"] = (
-        i18n.gettext("%(name)s (deleted)") % {"name": session["location_name"]}
-        if session["location_deleted"] else session["location_name"]
-    )
+    # By the scope, never by the name: a location may be called "Whole library".
+    if session["scope"] == "library":
+        session["label"] = i18n.gettext("Whole library")
+    elif session["location_deleted"]:
+        session["label"] = i18n.gettext("%(name)s (deleted)") % {"name": session["location_name"]}
+    else:
+        session["label"] = session["location_name"]
     session["is_open"] = session["finished_at"] is None
     return session
 

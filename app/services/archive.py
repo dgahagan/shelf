@@ -7,6 +7,7 @@ lives in seven sibling modules, each depending only on the ones before it:
 - `archive_reader` — validates and opens an untrusted archive file.
 - `archive_export` — builds an archive from this instance's database.
 - `archive_match` — which local row an import record is (the dedupe and trash lookups).
+- `archive_pairs` — which item each record is when only its title can say.
 - `archive_plan` — classifies what an import would do, with no writes.
 - `archive_apply` — writes a staged plan into this instance's database.
 - `archive_history` — the history merges apply runs after its item loop.

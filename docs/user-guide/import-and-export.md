@@ -14,8 +14,9 @@ covers every library on the server.
 
 **All three exports carry [Trash](items.md#trash).** The database backup,
 the CSV export and the portable archive each include the items you have
-deleted, marked as deleted. Importing a CSV or an archive puts them back in
-Trash, and **an import never moves a live item to Trash** — see
+deleted, marked as deleted. Importing an archive puts them back in Trash, and
+so does a CSV, except where a deleted row matches an item you have.
+**An import never moves a live item to Trash** — see
 [What an import does with Trash](#what-an-import-does-with-trash).
 
 ## CSV export
@@ -81,10 +82,31 @@ Rows that already exist are skipped, or refreshed — see
 A row is matched against your library by `isbn` + `media_type` when it has an
 ISBN, and by title + author + media type when it doesn't — so games, DVDs and
 ISBN-less books are recognised as duplicates too, and re-importing your own
-export adds nothing. A row without an ISBN is only ever matched against other
-items that also lack one: it will not be folded into an edition you own that
-*does* have an ISBN, because those are different copies. A row from an
-Audible export matches on its ASIN first — see [Audible](#audible).
+export adds nothing. Matching a title or author ignores the case of the letters
+A–Z only: `Dune` and `dune` match, but `Été` and `été` do not. A row without an
+ISBN is only ever matched against other items that also lack one: it will not be
+folded into an edition you own that *does* have an ISBN, because those are
+different copies. A row from an Audible export matches on its ASIN first — see [Audible](#audible).
+
+**Items that share a title, author and type are told apart by their details.**
+One row and one item with the same three are a match, whatever else they say, so
+a corrected year still lands. When there are more, Shelf looks at the whole file
+first and compares each row with each item: year, publisher, page count,
+narrator, length and subtitle. The pair that agrees best goes first. When two
+agree equally well, ownership, location, language, series, series number and
+value decide. Two different platforms, disc formats, barcodes or ASINs are never
+the same item then. A row that fits none of them, when every one of them has its
+own row, is a new item. A row that could be one of several is left out and named:
+see [Rows not imported](#rows-not-imported).
+
+**A row whose ISBN is not valid** is also matched by title, author and media
+type. It can match an item with no ISBN, or an item that holds the same invalid
+text, as some items saved by older versions of Shelf do. The one with the same
+text is preferred. If you renamed the item after the export, the row no longer
+matches it and is added as a new item. Within one file, two live rows with the
+same title, author and type are two books when their invalid ISBNs differ, or
+when only one row has one. Each gets an item of its own. See
+[An ISBN that is not valid](#an-isbn-that-is-not-valid).
 
 **ISBN form doesn't matter.** `0441172717`, `9780441172719` and
 `978-0-441-17271-9` are the same book, so a file carrying any of them matches
@@ -94,8 +116,7 @@ the copy you already own — whichever form Shelf stored it under.
 records where an item came from and is always set to the import itself. A
 library rebuilt from its own export gets its platforms, disc formats,
 digitization states and notes, languages, series numbers, locations and values
-back. Two releases with the same title are the exception: see `disc_format`
-below.
+back, and two releases with the same title come back as two items.
 
 **The export's extra `'` is removed.** In Shelf's own format, a cell that
 starts with `'` and then `=`, `+`, `-`, `@`, a tab or a carriage return loses
@@ -123,11 +144,12 @@ catalogue apps below are read as they are.
   Blu-ray` means the 4K disc alone. For a combo pack, separate the formats with
   a comma, a semicolon, `+` or `/`, as in `Blu-ray + DVD`.
 
-  **Two releases of one film look the same in a CSV**, because the file has no
-  barcode column. When two items share a title, director and type, an
-  **Update** leaves both their disc formats alone. Within one file, a second
-  row with the same title, director and type is skipped. To move both releases
-  to an empty library, use the [portable archive](#portable-archive).
+  **Two releases of one film can look the same in a CSV**, because the file has
+  no barcode column. When two items share a title, director and type, an
+  **Update** leaves both their disc formats alone. Shelf's own CSV brings both
+  releases back into an empty library. In a CSV from anywhere else, a second row
+  with the same title, director and type, and no ISBN, is the same film listed
+  twice, and is [left out](#rows-not-imported).
 - **`digitization`** — `done`, `verified` or `skipped`, in any case. For an
   item that is not digitized, leave the cell empty.
 - **`digitization_note`** — free text, up to 500 characters.
@@ -142,6 +164,8 @@ catalogue apps below are read as they are.
   and the summary lists it under **Created locations**. A cell containing
   ` / ` that matches nothing is a row error: Shelf does not build a nested
   location from a CSV, so create it under Settings → Locations first.
+  A location on an item you do not own is saved on the item, but adds no
+  [copy](items.md#an-item-with-no-copy-recorded).
 
 A cell in one of these columns that Shelf cannot read — `vol. 3` as a series
 number, `£5 (2 for 1)` as a value, a negative value, an unknown platform —
@@ -186,9 +210,17 @@ not owned, and every other new row arrives owned.
   and wishlist state change only where the file has a value for them: a
   file without an `owned` or `wishlisted` column leaves that part of every
   matched item as it was. A non-empty `location` **moves the item's primary
-  copy** there; any other copies stay where they are. `estimated_value` is
+  copy** there; any other copies stay where they are. If the item has no copy,
+  it gets one there only when you own it. The row's own `owned` value is applied
+  first. `estimated_value` is
   **never** overwritten on an existing item — the valuation report owns it —
   so it is restored only on items the import creates.
+
+Those are the only two. Any other value is refused outright: the whole file is
+rejected with an error, before it is read, and nothing is written.
+
+In either mode, a row marked deleted that matches an item changes nothing — see
+**The `deleted` column** below.
 
 **A row that matches an item in Trash restores it** — it comes back as it
 was, is counted as restored in the summary, and then Skip or Update applies to
@@ -197,14 +229,17 @@ something you deleted. The one exception is a row whose own `deleted` cell is
 `1`: that item is left in Trash — see
 [What an import does with Trash](#what-an-import-does-with-trash).
 
-**The `deleted` column.** A row with `deleted` set to `1` that matches
-nothing is added straight to Trash, and counted as "To Trash" in the summary.
-A blank cell, `0`, or a file with no `deleted` column at all means the row is
-live — so every CSV written before Shelf had this column imports exactly as
-it did, with every row live.
+**The `deleted` column.** A row with `deleted` set to `1` (`true` and `yes`
+work too) that matches nothing is added straight to Trash, and counted as
+"To Trash" in the summary. One that matches any item, live or in Trash, is
+skipped in both modes, even when its `location` does not exist. A blank cell,
+`0`, any value Shelf does not know, or a file with no `deleted` column at all
+means the row is live — so every CSV written before Shelf had this column
+imports exactly as it did, with every row live.
 
-Those are the only two. Any other value is refused outright: the whole file is
-rejected with an error, before it is read, and nothing is written.
+**Deleted rows are read last**, after every live row, wherever they stand in
+the file. Row numbers are still the file's own, so the error list may give them
+out of order.
 
 Options:
 
@@ -216,10 +251,9 @@ Options:
   is not owned goes on the wishlist. With the option off, it arrives neither
   owned nor wishlisted. It never changes whether a row is owned.
 
-Errors are reported per row (missing title, over-long fields, an ISBN whose
-check digit doesn't add up, a media type Shelf doesn't know, a series number,
-value or location Shelf cannot read); the rest of
-the file still imports. An ISBN-10 in the file stores both forms.
+Errors are reported per row (missing title, over-long fields, a media type
+Shelf doesn't know, a series number, value or location Shelf cannot read); the
+rest of the file still imports. An ISBN-10 in the file stores both forms.
 
 **A row that fails leaves nothing behind.** Each row imports whole or not
 at all. When a row fails, Shelf undoes everything that row did: it adds no
@@ -234,8 +268,7 @@ a price column Shelf has no place for. A column that was blank in every row
 is not listed. Re-importing Shelf's own export lists only `source`.
 
 In Shelf's own format, a full date in the year column (`2013-07-08`) gives its
-year. In **Update** mode, an item whose stored date is in that same year keeps
-the date.
+year.
 
 A page count or year that Shelf cannot read, such as `unknown` or
 `c. 2023`, is listed here too, marked *not a number Shelf can read*. It is
@@ -253,6 +286,46 @@ So does a `digitization` cell with any other word, listed as *not a
 digitization state Shelf knows*, and a `digitization_note` that is too long,
 listed as *longer than 500 characters*. Shelf does not shorten the note. If only
 one of the two cells is refused, the other still imports.
+
+**When a year is kept.** A row that is matched because its details agree updates
+the whole item, its year included. In one case Shelf is less sure: your library
+has one item with the title, and another is in Trash. An **Update** from a CSV
+then never replaces a year the item already has. An item with no year is still
+given the row's.
+
+### Rows not imported
+
+An import leaves a row out when it cannot tell which item the row means, or when
+the row says nothing new. A row that is left out changes nothing, in Skip and in Update, and is listed with its title and the
+reason. A CSV import lists them under **Rows not imported**, with the row number,
+and counts them as skipped. An archive lists them under **Items not imported**,
+in the preview and again in the report. Each list shows the first 20, and the
+number beside the heading is the total.
+
+| Reason | What it means | What you can do |
+|---|---|---|
+| the same item as another row | The file lists it twice: one ISBN, barcode or ASIN in two rows, one title twice in a file that Shelf did not write, or two archive records of one book: the same ISBN, or an ISBN and a barcode that are on one item | Nothing, or give the rows different ISBNs if they are two books |
+| it could be one of several items with this title | More than one item has the title, and the row's details do not say which it is, or fit none of them | Add a detail to the row, such as the year or publisher of the right item, or make the change by hand |
+| marked deleted, and you have an item with this title | The row was in Trash when the file was made, and the item with that title is live here | Nothing: an import never moves a live item to Trash |
+
+Shelf's own CSV, an archive and an Audible file list every item once, so there a
+repeated title is a second item. Other files, such as a Goodreads export, can list
+one book twice, so there it is one book.
+
+### An ISBN that is not valid
+
+An ISBN whose check digit doesn't add up does not stop its row. The row imports
+without the ISBN, and the summary lists it under **Imported without an ISBN,
+because the one in the file is not valid:** with the number of such rows. Each
+line gives the row number, the title and the text from the file. The first 20
+rows are listed. To add the right ISBN, open the item and use **Edit**.
+
+A row is not listed when nothing was lost: it was skipped, or the item it
+matched already holds the same text. A CSV import never changes the ISBN of an
+item you already have.
+
+In a file from a reading tracker or catalogue app, text that does not have the
+length of an ISBN, such as StoryGraph's own book ids, is ignored and not listed.
 
 ## Reading trackers and catalogue apps
 
@@ -420,7 +493,9 @@ cover ids.
 the second time. An audiobook you already have with no ASIN — one synced
 from [Audiobookshelf](integrations.md#audiobookshelf), say — matches on
 title and author instead, and **gains the ASIN** even in Skip mode; the
-summary says how many were matched that way. A print book never matches an
+summary says how many were matched that way. If you have several editions of one
+title, each row goes to the one whose year, narrator and length agree, and a row
+that could be more than one is [left out and named](#rows-not-imported). A print book never matches an
 audiobook. After the import, the print edition's page shows **Also
 available as: Audiobook** for each title that matches one.
 
@@ -436,7 +511,8 @@ To take the read ones off in one go:
 
 1. **Browse → Owned: Wishlist**.
 2. **Status: Finished**.
-3. **Select**, then **Select All**.
+3. **Select**, then **Select All**. On a phone or in a narrow window, press
+   **Actions**.
 4. **Wishlist… → Remove from wishlist → Apply**.
 
 **Select All** picks the items loaded on the page, so on a long list repeat
@@ -493,7 +569,10 @@ the archive changes on it is recorded like any other status change. An
 archive from a Shelf without re-reads carries a reading log instead, and
 each entry in it imports as a finished read. A Shelf from before re-reads
 ignores the reads in a newer archive: its items and statuses import, with
-no read history. In the preview, **reads** is a part you can uncheck, and
+no read history. A read marked **Together** keeps its mark. An archive from an
+older Shelf has no such marks, and an older Shelf ignores them. Your choice to
+[count books read together](stats-and-valuation.md#books-read-together) is not
+in the archive. In the preview, **reads** is a part you can uncheck, and
 the import's report counts the reads it left out.
 
 **Your journal entries travel inside your reads.** Each read in the archive
@@ -580,9 +659,9 @@ removed is never made an item's main copy.
 
 Five things to know about how copies come back:
 
-- **An archive taken before 0.38.0 imports as one copy per item**, from the
-  item's own location, exactly as it did then. Nothing is lost that was not
-  already lost.
+- **An archive taken before 0.38.0 carries no copies.** Each item you own that
+  has a location imports with one copy, at that location. An item you do not own
+  keeps its location and gets no copy.
 - **An item you already have keeps its own copies.** The archive updates the
   record's fields but does not touch your copies — reconciling two sets of
   copies would be guesswork, and it would duplicate them on every repeat
@@ -648,10 +727,18 @@ before archives carried Trash imports with every item live, and one written
 before archives carried the location tree and private items imports with
 flat locations and every item visible.
 
-A row whose ISBN isn't valid — an archive exported before Shelf stopped
-storing Audiobookshelf ASINs as ISBNs will carry some — is imported
-**without** its ISBN and listed in the import's report, so nothing is
-silently dropped. An invalid ASIN is treated the same way. The archive
+An item whose ISBN isn't valid — an archive exported before Shelf stopped
+storing Audiobookshelf ASINs as ISBNs will carry some — is matched by its
+barcode, if it has one, and then by title, author and media type. By title it
+can match an item with no ISBN, or one that holds the same invalid text, which
+is preferred. So an archive of your own library does not add such an item twice.
+Items that share a title are told apart by their details, as in a CSV, and one
+that could be several of yours is [left out and named](#rows-not-imported), in
+the preview and in the report. If the item it matched has changed since the
+preview, so that it would now match another, it is left alone.
+A new or updated item is imported **without** the invalid ISBN and listed in the
+import's report. It is not listed when the item it matched already holds the
+same text. An invalid ASIN is also left out and listed. The archive
 carries each audiobook's ASIN; an archive from an older Shelf has none, and
 imports without it. A row with a media type Shelf doesn't know, or a platform
 the server does not have and the import cannot add (see **Game platforms**
@@ -668,7 +755,8 @@ read or loan that cannot be written is skipped the same way, on its own. The val
 
 ## What an import does with Trash
 
-The CSV import and the archive import follow one rule:
+The CSV import and the archive import follow the same rules but for the last
+row:
 
 | The file says the item is… | Your library has… | Result |
 |---|---|---|
@@ -676,11 +764,24 @@ The CSV import and the archive import follow one rule:
 | deleted | no match | added **to Trash** |
 | live | a match in Trash | **restored** from Trash |
 | deleted | a match in Trash | left in Trash, unchanged |
-| either | a live match | Skip or Update as usual — **never moved to Trash** |
+| live | a live match | Skip or Update as usual |
+| deleted | a live match | CSV: skipped in both modes. Archive: Skip or Update as usual, unless another item with the title is there too (see below). Either way **never moved to Trash** |
 
 The last row matters most. Importing last month's file in Update mode will
 not delete everything you have restored since: an import can bring an item
 out of Trash, but it never puts a live one in.
+
+A deleted item is matched by title, author and media type only to an item in
+your Trash, unless it is the only one with that title in the file and you have
+only one. So it never changes a live item that shares its title. If the
+deleted item matches a live one by ISBN or barcode, Skip or Update works as usual.
+
+**A live item and a deleted one with the same title both come back** from an
+archive and from Shelf's own CSV: one live, one in Trash. In a CSV that Shelf did
+not write, the deleted row is left out and named, because there a repeated title
+is one book. When the two also have the same ISBN and type, they are one book in
+an archive too: the live record is used, whichever comes first, and the deleted
+one is listed as skipped.
 
 ## Database backup & restore
 

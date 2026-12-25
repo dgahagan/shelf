@@ -17,7 +17,7 @@ are looking at. Someone can own one library and only view another.
 
 | Role | Can |
 |---|---|
-| **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, re-run values); **delete permanently and empty expired Trash**; delete an audit; add a guardian to any [reader](#readers), and adopt or delete a reader that has none |
+| **Owner** | Everything a member can, plus: the library's members, invites and name (account menu → **Sharing**); locations, borrowers and tags (rename, scope, delete) in Settings; the owner-only Browse bulk actions (Move, Change type, Set status, wishlist, Set series, Set language); **find and merge duplicate records**; CSV import and the portable archive; public share links; the maintenance sweeps (retry covers, backfill synopses, fetch missing series, re-run values); **delete permanently and empty expired Trash**; delete an audit; add a guardian to any [reader](#readers), and adopt or delete a reader that has none |
 | **Member** | Add / edit items, delete them to Trash and restore them from Trash, all scan modes, covers, lend and return, approve or decline [borrow requests](lending.md#borrow-requests), apply tags (one item or a Browse selection), [mark items private](#private-items) (one item or a Browse selection), record which discs and tapes are [digitized](items.md#digitization) (one item or a Browse selection), add [readers](#readers) and record for the ones they guard |
 | **Viewer** | Browse, search, Series, Stats, Store Mode, set their own status (read, watched, played), reads, rating and [journal](journal.md) on an item, set their own [reading goal](stats-and-valuation.md#reading-goal), keep their own [Up Next list](home.md#your-up-next-list) and [saved searches](browse-and-search.md#saved-searches), [ask to borrow](lending.md#borrow-requests) an item, export CSV (without the items in Trash). A viewer never sees an item marked [private](#private-items) |
 
@@ -167,14 +167,26 @@ the one library it was made in, as a viewer there, and to no other.
   still read as the reader, but cannot manage it until an owner raises the
   role again.
 
+### Recording a finish for a reader
+
+When you read a book to a child, you do not need to switch to them. On the
+book's page, open **Record a finish**, tick yourself and the reader, and press
+**Record**. Each of you gets the read in your own history. See
+[Items → Status](items.md#whats-on-the-page). For anything else, such as a
+rating or a journal entry, read as the reader.
+
 ### Reading as
 
-A guardian records for a reader by **reading as** them. Open the account
+A guardian records everything else for a reader by **reading as** them. Open the account
 menu: under **Reading as** it lists the readers you guard in the library you
 are looking at. Pick one, and Shelf opens Home as that reader. From then on, Shelf shows and records that reader's
 reading in place of yours: mark a book read, rate it, add a read or a journal
 entry, change the Up Next list or the reading goal, and it is the reader's.
+**Record a finish** is the exception: it offers the same people as before, and
+records for whoever is ticked.
 Home, Stats, the wrap-up, the Journal page and Up Next show the reader's.
+The [next volume](series.md#your-next-volume) on each series card and page follows the
+reader's progress. Adding it to Up Next puts it on the reader's list.
 
 While you read as someone, a banner at the top of every page in Shelf's
 normal layout says *Reading as* and their name, with **Back to me**. Click
@@ -224,7 +236,8 @@ page left open for a reader when you stop being their guardian.
 When a reader is ready for an account of their own, a guardian promotes it:
 open **Give *name* their own sign-in** on the reader's row, choose a username
 (2 to 64 characters) and a password (at least 8), and click **Promote**. The reader becomes an ordinary account, with every read,
-journal entry, rating, goal and Up Next list it had. It stays a viewer in its
+journal entry, rating, goal and Up Next list it had. Books read together keep
+counting toward its goal and Stats, unless that was turned off. It stays a viewer in its
 library, and an owner can change that role as for anyone. It has no guardians
 any more, and nobody can read as it: the person signs in for themselves.
 Give them the username and password you chose. They can change the password
@@ -275,6 +288,8 @@ duties that belong to the whole server:
   theirs, on the
   [Account page](#the-account-page);
 - **Features**, the feature switches;
+- the version page and the optional [update check](settings.md#updates), with its
+  card on Home;
 - **Backup & Restore**;
 - accounts and libraries (Settings → **Users**), and every user's API tokens;
 - **Logs**.
@@ -335,7 +350,7 @@ owner counts, and creates new ones. The **API tokens** card lists every user's
 tokens and the library each one reads, and a server admin can revoke any of
 them — the way to stop a leaked token without its owner.
 
-Every user changes their **own** display name, password, language and app start
+Every user changes their **own** display name, password, language, theme and app start
 page on the [Account page](#the-account-page), from the account menu in the nav. The
 menu's trigger shows your name and the library you are looking at, and the panel opens with your name and your role in that library,
 so it is always clear which account and which library you are in. Its entries
@@ -357,11 +372,20 @@ server-wide ones. See [Configuration → The Settings page](../configuration.md#
 
 ## The Account page
 
-Account menu → **Account** opens your own page, for every role. Nothing on it
-belongs to a library.
+Account menu → **Account** opens your own page, for every role. What you set here
+is yours, not a library's. One switch, **Share what you have finished**, is set
+for each library you belong to.
 
-- **Profile** — display name and language. Your role in the library you are
+- **Profile** — display name, language and theme. Your role in the library you are
   looking at is shown, but an owner changes it on the Sharing page.
+  **Theme** is **Automatic**, **Light** or **Dark**. Automatic is the default
+  and follows your device's own setting; a pick of Light or Dark is saved with
+  your account and goes with you to every device. Pages you see before you sign
+  in, and [share links](sharing.md), always follow the device. While you
+  [read as a reader](#readers), the theme stays yours. Another tab that is open
+  changes when you load it again. With no network,
+  [Store Mode](wishlist-and-store-mode.md) has the theme you had when you last
+  opened it online; on Automatic it follows the device there too.
   **Installed app opens on** sets the page Shelf opens on when you launch it as
   an [installed app](wishlist-and-store-mode.md#installing-it-as-an-app):
   **Store** (the default), **Home**, **Browse** or **Scan**. Scan needs an
@@ -370,6 +394,10 @@ belongs to a library.
   in the library you are looking at, the app opens Store instead, or Home when
   Store Mode is off. Your choice is kept.
 - **Password** — change your own.
+- **Share what you have finished** — one box for each of your libraries, off until
+  you tick it. It shows your name to that library's owners and members on the
+  items you have finished. See
+  [Libraries & members → Share what you have finished](libraries-and-sharing.md#share-what-you-have-finished).
 - **API tokens** — with the API tokens feature on. See below.
 - **Hardcover** — your own Hardcover API token, with **Test**, **Save** and
   **Remove**. Reading-status sync, **Push to Hardcover**, and Hardcover import
@@ -426,7 +454,8 @@ Login attempts are rate-limited per IP.
 
 **Sign out**, in the account menu, ends the session on this device only. It
 also removes the [Store Mode](wishlist-and-store-mode.md#signing-out) offline
-list from the device. Scans you have not sent yet stay. After you sign out,
+list from the device. Scans you have not sent yet stay, unless Store Mode says
+the browser could not save them. After you sign out,
 the browser's Back button does not show your library's pages.
 
 To end every session, change your password. Your other devices are signed out,
@@ -447,11 +476,13 @@ being removed from a library.
 admin) — tails Shelf's application log in the browser:
 auth events (logins, failures, role changes, people joining a library), sync
 runs, metadata and cover lookups, errors. Handy for "why didn't that cover
-load" without touching `docker compose logs`.
+load" without touching `docker compose logs`. Tick **Auto-refresh** to update the
+list every 10 seconds without losing your place or what you are typing; it is off
+again after **Filter** or a page change.
 
 ## What's per-user today
 
-Your login, display name, password, language, app start page and API tokens,
+Your login, display name, password, language, theme, app start page and API tokens,
 your Hardcover account, Audiobookshelf key and notification URL, and which
 libraries you belong to.
 

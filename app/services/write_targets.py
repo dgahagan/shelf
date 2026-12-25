@@ -25,6 +25,8 @@ user-facing control-flow mechanism.
 
 from typing import Any
 
+from app import i18n, row_ids
+
 
 class ItemValueError(ValueError):
     """A value on an item write failed its invariant.
@@ -82,16 +84,17 @@ def validated_location_id(db, location_id: int | None) -> int | None:
     keep that compatibility. A positive id is different: it represents an
     explicit selection and must still exist when the mutation reaches the
     server, otherwise the caller gets ``UnknownLocationError`` rather than a
-    later SQLite ``IntegrityError``.
+    later SQLite ``IntegrityError``. An id too large for SQLite names no
+    location either, and binding it would raise ``OverflowError``.
     """
     if location_id is None or location_id <= 0:
         return None
-    row = db.execute(
+    known = row_ids.fits_sqlite_int(location_id) and db.execute(
         "SELECT 1 FROM locations_live WHERE id = ?",
         (location_id,),
     ).fetchone()
-    if row is None:
+    if not known:
         raise UnknownLocationError(
-            f"Location {location_id} not found", value=location_id
+            i18n.gettext("Location %(value)s not found") % {"value": location_id}, value=location_id
         )
     return location_id

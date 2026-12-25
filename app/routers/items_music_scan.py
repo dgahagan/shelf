@@ -5,7 +5,8 @@ The lookup chain for a scanned music barcode, entered from
 
 1. Duplicate check on the barcode alone — done by `_scan_upc` before it hands
    over, so a disc already on the shelf costs no lookup (and is promoted off
-   the wishlist there, G100).
+   the wishlist there, G100). An item changed from music to another type is
+   not the disc, so an explicit music pick passes over it.
 2. **Explicit music type** (`route_scan`): MusicBrainz is asked by barcode
    *before* UPC Item DB. A barcode is an exact identifier there, so the title
    ladder adds nothing. A miss or a failure is kept on `request.state` and
@@ -37,12 +38,13 @@ import sqlite3
 import httpx
 from fastapi import APIRouter, Depends, Form, Request
 
+from app.row_ids import StoredInt
 from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db
 from app.routers import items_common, music
-from app.services import fill_sessions, item_write, musicbrainz, provider_result, restore_report, scan_outcome, upcitemdb
+from app.services import fill_sessions, item_add, item_write, musicbrainz, provider_result, restore_report, scan_outcome, upcitemdb
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, insert_item
@@ -242,24 +244,28 @@ async def _resolve(request: Request, templates, *, upc_norm: str, releases: list
 
 
 def _guard(db, upc_key: str | None, media_type: str, release_id: str | None):
-    """`(existing row or None, bind)` under the caller's write lock.
+    """`(holder's {id} or None, bind)` under the caller's write lock. Reads only.
 
     The barcode row first. Then, with a release, `music._release_holder`,
     which reads every household because the release id is still global
-    (G176): ours → the row is restored from Trash and answered as the
-    duplicate (decision 10); anyone else's → file unbound, naming nobody
-    (decision 11).
+    (G176): ours, live or in Trash → `_answer` applies the add to it
+    (decision 10); anyone else's → file unbound, naming nobody (decision 11).
     """
     existing = items_common._find_upc_row(db, upc_key, media_type) if upc_key else None
     holder = music._release_holder(db, release_id) if release_id else None
     if existing is None and holder is not None and holder["ours"]:
-        # A Shelf Fill decision someone else made meanwhile must leave it in Trash.
-        fill_sessions.refuse_decided(db)
-        item_write.restore_item(db, holder["item_id"])
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE id = ?", (holder["item_id"],)
-        ).fetchone()
+        existing = {"id": holder["item_id"]}
     return existing, holder is None
+
+
+def _answer(db, item_id: int, *, owned: bool, location_id: int | None):
+    """Apply the scan to the holder `_guard` found: `(id and title, bought)`.
+
+    The row is read afterwards, because the live view hides it while in Trash.
+    """
+    bought = item_add.answer_holder(db, item_id, owned=owned, location_id=location_id).bought
+    row = db.execute("SELECT id, title FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    return row, bought
 
 
 async def file_scan(request: Request, templates, *, release: dict | None, title: str | None,
@@ -291,7 +297,8 @@ async def file_scan(request: Request, templates, *, release: dict | None, title:
                 item_id = insert_item(db, title=title, media_type=media_type, location_id=location_id,
                                       upc=upc_key, source="upc", owned=1 if owned else 0,
                                       wishlisted=not owned)
-            promoted = bool(existing) and owned and item_write.promote_wishlisted(db, existing["id"])
+            if existing is not None:
+                existing, promoted = _answer(db, existing["id"], owned=owned, location_id=location_id)
     except ItemValueError as e:  # a stale location (#54)
         value_error = str(e)
     except sqlite3.IntegrityError:
@@ -305,7 +312,7 @@ async def file_scan(request: Request, templates, *, release: dict | None, title:
             existing, _bind = _guard(db, upc_key, media_type, release_id)
             if existing is None:
                 raise
-            promoted = owned and item_write.promote_wishlisted(db, existing["id"])
+            existing, promoted = _answer(db, existing["id"], owned=owned, location_id=location_id)
 
     # `_log_scan` opens its own connection: after the write block (G3).
     if value_error:
@@ -410,7 +417,7 @@ async def add_scanned_release(
     release_id: str = Form(...),
     upc: str = Form(""),
     media_type: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),

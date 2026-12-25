@@ -50,7 +50,7 @@ def test_the_menu_links_the_page(admin_client):
 def test_the_menu_marks_the_page_when_on_it(admin_client):
     html = admin_client.get("/account").text
     link = html.split('data-testid="account-menu-profile"', 1)[1].split(">", 1)[0]
-    assert "bg-shelf-hover text-white" in link
+    assert "bg-shelf-hover text-shelf-strong" in link
 
 
 def test_the_status_messages_carry_test_ids(admin_client):

@@ -605,7 +605,7 @@ class ArchiveReader:
         raw = self._read_bounded(self._entries[name], MAX_JSON_SIZE, name)
         try:
             parsed = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (ValueError, RecursionError):  # nested too deep
             raise archive_format.ArchiveError(i18n.gettext("%(name)s inside the archive is not valid JSON.") % {"name": name})
         if not isinstance(parsed, dict):
             raise archive_format.ArchiveError(i18n.gettext("%(name)s inside the archive has the wrong shape.") % {"name": name})

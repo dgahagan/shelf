@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.services import librarything as lt, provider_result
+from tests.conftest import COVER_BYTES, cover_download
 
 ORIGINAL = "9786155420818"
 ENGLISH = "9780735211292"
@@ -127,7 +128,7 @@ async def test_limits_duplicates_and_download_failures(monkeypatch):
     assert len(inspected) == 9
     inspected.clear()
     attempts = []
-    async def download(item_id, url, client):
+    async def download(item_id, url, client, *, into=None):
         attempts.append(url)
         return "covers/1.jpg" if len(attempts) == 2 else None
     monkeypatch.setattr(covers, "_download_to_item", download)
@@ -188,7 +189,8 @@ async def test_automatic_stores_provenance_and_keeps_original_metadata(monkeypat
         set_setting(db, "librarything_token", TOKEN)
     async def no_direct(*args, **kwargs):
         return None
-    async def mapped(*args):
+    async def mapped(*args, into):
+        into.content = COVER_BYTES
         return "covers/1.jpg", {"edition_isbn": ENGLISH, "edition_language": "en"}
     monkeypatch.setattr(covers, "download_cover", no_direct)
     monkeypatch.setattr(lt, "download_cover", mapped)
@@ -299,7 +301,7 @@ async def test_title_recovery_wins_before_librarything(monkeypatch):
         set_setting(db, "librarything_token", TOKEN)
     mapped = AsyncMock(return_value=(None, None))
     monkeypatch.setattr(lt, "download_cover", mapped)
-    monkeypatch.setattr(covers, "download_cover", AsyncMock(side_effect=[None, "covers/1.jpg"]))
+    monkeypatch.setattr(covers, "download_cover", cover_download(None, "covers/1.jpg"))
     monkeypatch.setattr(items_common, "_search_isbn_for_item", AsyncMock(return_value=(None, "https://books.google.com/recovered.jpg")))
     assert await items_common.resolve_missing_cover(item_id, None) == "covers/1.jpg"
     mapped.assert_not_awaited()

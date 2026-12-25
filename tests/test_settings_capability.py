@@ -13,6 +13,7 @@ import pytest
 
 #: Context keys that exist only for the instance half of the page.
 INSTANCE_KEYS = {
+    "shelf_build",
     "settings", "secrets_saved", "secrets_present", "abs_url_present", "item_count",
     "game_platforms_list", "hideable_nav_tab_states", "feature_rows", "profile_rows",
     "current_profile", "price_alert_last_run_display", "price_alert_default_threshold",
@@ -119,8 +120,8 @@ def test_a_server_admin_viewer_sees_the_instance_cards_and_no_library_control(
     for name in LIBRARY_HEADINGS:
         assert not _has_heading(html, name), name
     # No control that opens a library stream: valuation run, Hardcover
-    # import and export, cover retry and synopsis backfill.
-    for testid in ("valuation-run", "hc-import", "hc-export"):
+    # import and export, series lookup, cover retry and synopsis backfill.
+    for testid in ("valuation-run", "hc-import", "hc-export", "series-backfill"):
         assert f'data-testid="{testid}"' not in html, testid
     for stream in ("startValuation", "startImport", "startExport", "startRetry", "startSynopses"):
         assert stream not in html, stream

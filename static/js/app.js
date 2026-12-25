@@ -87,6 +87,19 @@ function scanReplyCard(html) {
     return tpl.content.querySelector('.scan-result');
 }
 
+// Are there unsent scans that a reload of this page would lose? scan-queue.js
+// marks its form while the browser refuses to store them.
+function scansOnlyInMemory() {
+    return !!document.querySelector('form[data-scan-queue-memory-only]');
+}
+
+// The server answered a scan, a pick or a camera scan with "signed out", or any
+// request while unsent scans exist only in memory. scan-queue.js listens, and asks
+// who is signed in before it sends again.
+function announceSignedOut() {
+    document.dispatchEvent(new CustomEvent('shelf:signed-out'));
+}
+
 // Is this htmx request a scan, or the follow-up of a scan card (a pick, the
 // five digits, Restore)? Ask at htmx:beforeSend only: there detail.elt is the
 // sender, but at htmx:beforeSwap htmx has rewritten it to the swap target.
@@ -149,6 +162,48 @@ function t(message) {
         try { _i18nCatalog = el ? JSON.parse(el.textContent) : {}; } catch (e) { _i18nCatalog = {}; }
     }
     return _i18nCatalog[message] || message;
+}
+
+// --- Copy buttons ---
+
+// Copy a text; the promise says whether it worked. Over plain HTTP a browser has
+// no navigator.clipboard, and elsewhere it can refuse, so the older command is
+// the second way. Some browsers allow that one only in the same step as the
+// click, so nothing is awaited before it when there is no clipboard.
+function copyText(text) {
+    if (!navigator.clipboard) return Promise.resolve(copyBySelection(text));
+    return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return copyBySelection(text); });
+}
+
+function copyBySelection(text) {
+    var focused = document.activeElement;
+    var box = document.createElement('textarea');
+    box.value = text;
+    box.readOnly = true;
+    box.style.position = 'fixed';
+    box.style.top = '0';
+    box.style.opacity = '0';
+    document.body.appendChild(box);
+    try {
+        box.focus({preventScroll: true});
+        box.setSelectionRange(0, text.length);
+        return document.execCommand('copy');
+    } catch (e) {
+        return false;
+    } finally {
+        box.remove();
+        if (focused && focused.focus) focused.focus({preventScroll: true});
+    }
+}
+
+// Copy a link, or show it in the browser's own prompt, ready to copy by hand.
+function copyLink(link) {
+    return copyText(link).then(function (copied) {
+        if (!copied) window.prompt(t('Copy this link:'), link);
+        return copied;
+    });
 }
 
 // --- Number pad on the barcode fields ---
@@ -265,29 +320,137 @@ document.body.addEventListener('showToast', function(e) {
 // place of showToast. A toast shown now would die with the reload, so it is
 // saved and shown by the next load (G267). Blocked storage costs only the
 // toast. Browse keeps its own key, whose value also carries a selection.
+// `focus` may name one element by its id: the reload drops the keyboard focus,
+// and the control that had it is often gone. It belongs to the reload alone. If
+// that was stopped, the next visit to a page shows the toast and moves nothing.
+// A control that has the focus by then keeps it.
+//
+// A reply that swaps in new controls without a reload names the one that takes
+// the focus as `shelfFocus` (items_common.with_focus), since the pressed control
+// went with the swap. It comes in HX-Trigger-After-Settle: before settle the new
+// controls are not bound yet, and a press on one would do nothing (G189). It
+// never takes the focus from somebody: a person who moved on while the reply was
+// out stays where they went.
 (function() {
     var KEY = 'shelf-page-flash';
+    function bringIntoView(el) {
+        if (document.activeElement !== el) return;
+        var bar = document.querySelector('[data-top-bar]');
+        var top = bar ? bar.getBoundingClientRect().bottom : 0;
+        var box = el.getBoundingClientRect();
+        if (box.top < top || box.bottom > window.innerHeight) el.scrollIntoView({block: 'center'});
+    }
+    // The element that took the focus, or null when it may not or cannot.
+    function takeFocus(id) {
+        var active = document.activeElement;
+        if (active && active !== document.body) return null;
+        var el = document.getElementById(id);
+        if (el) el.focus();
+        return el;
+    }
+    document.body.addEventListener('shelfFocus', function(e) {
+        var id = (e.detail || {}).id;
+        if (typeof id !== 'string' || !id) return;
+        var el = takeFocus(id);
+        if (el) bringIntoView(el);
+    });
     document.body.addEventListener('shelfReloadWithToast', function(e) {
         var d = e.detail || {};
         try {
-            sessionStorage.setItem(KEY, JSON.stringify({message: d.message, type: d.type}));
+            sessionStorage.setItem(KEY, JSON.stringify({message: d.message, type: d.type, focus: d.focus}));
         } catch (err) {}
         location.reload();
     });
+    function giveFocus(id) {
+        if (typeof id !== 'string' || !id) return;
+        var nav = performance.getEntriesByType('navigation')[0];
+        if (!nav || nav.type !== 'reload') return;
+        function give() {
+            var el = takeFocus(id);
+            if (!el) return;
+            // A reload puts the old scroll position back after this, which can
+            // leave the element outside the window or under the sticky bar.
+            window.addEventListener('pageshow', function() {
+                requestAnimationFrame(function() {
+                    requestAnimationFrame(function() { bringIntoView(el); });
+                });
+            }, {once: true});
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', give);
+        else give();
+    }
     try {
         var flash = sessionStorage.getItem(KEY);
         if (flash) {
             sessionStorage.removeItem(KEY);
             flash = JSON.parse(flash);
             showToast(flash.message, flash.type);
+            giveFocus(flash.focus);
         }
     } catch (err) {}
 })();
 
-// Listen for the shelfRefused event the rate limiter (429) and the body limit
-// (413) attach to an htmx refusal. Those stages sit outside auth and cannot
-// know the user's language, so they send only the facts and the page words
-// them from its own catalog. htmx reads HX-Trigger before its no-swap rule
+// --- `autofocus` in an answer ---
+// htmx focuses the first [autofocus] in what it swaps in, whatever the person is
+// doing by then. The rule: an answer may take the focus only if the person has not
+// moved on since its request was sent. If they have, the attribute comes off what
+// was swapped in, and nothing else about the answer changes.
+// - "Moved on" is another element with the focus, or other text in the same field.
+//   <body> has no focus to lose, and an empty field no text. The busy handler below
+//   disables the pressed button before htmx:beforeSend, so what is remembered is
+//   often <body>.
+// - Remembered by XHR, so that each answer is judged by its own request (G252).
+// - A scan is sent by scan-queue.js, which emptied the barcode field when the scan
+//   was made. A scan that had to wait goes out later, with the next code perhaps
+//   half typed already, so any text in that field counts.
+// - Decided at the swap, not when htmx settles 20 ms later. By then htmx may have
+//   given the focus back to a new element with the old id, and the two cases look
+//   alike. Somebody who moves in those 20 ms can still lose the focus.
+(function() {
+    var sent = new WeakMap(); // XHR -> the element with the focus, and its text
+    var late = new WeakMap(); // XHR -> the [autofocus] elements on the page before its swap
+
+    function xhrOf(evt) { return evt.detail && evt.detail.xhr; }
+    function textOf(el) { return el && 'value' in el ? el.value : ''; }
+
+    document.body.addEventListener('htmx:beforeSend', function(evt) {
+        var xhr = xhrOf(evt);
+        if (!xhr) return;
+        var form = evt.detail.elt;
+        if (form && form.matches && form.matches('form[data-scan-queue]')) {
+            sent.set(xhr, { el: form.querySelector('input[name="isbn"]'), text: '' });
+        } else {
+            sent.set(xhr, { el: document.activeElement, text: textOf(document.activeElement) });
+        }
+    });
+    document.body.addEventListener('htmx:beforeSwap', function(evt) {
+        var xhr = xhrOf(evt);
+        var before = xhr && sent.get(xhr);
+        var now = document.activeElement;
+        if (!before || !now || now === document.body) return;
+        var text = textOf(now);
+        if (now === before.el && (!text || text === before.text)) return;
+        late.set(xhr, new Set(document.querySelectorAll('[autofocus]')));
+    });
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        var xhr = xhrOf(evt);
+        var others = xhr && late.get(xhr);
+        if (!others) return;
+        late.delete(xhr);
+        // What they moved to was in the part just replaced, so nobody has the focus.
+        if (document.activeElement === document.body) return;
+        // The whole document, because an out-of-band part is not under evt.target.
+        // Another answer's part that has not settled yet keeps its own.
+        document.querySelectorAll('.htmx-added[autofocus], .htmx-added [autofocus]').forEach(function(el) {
+            if (!others.has(el)) el.removeAttribute('autofocus');
+        });
+    });
+})();
+
+// Listen for the shelfRefused event that the rate limiter (429), the body limit
+// (413) and the auth stage (403, `access`: the person is in no library any more,
+// or the proxy's sign-in is refused) attach to an htmx refusal. They send only
+// the facts, and the page words them from its own catalog. htmx reads HX-Trigger before its no-swap rule
 // for a 4xx (G145), so this fires although nothing is swapped.
 // A burst (several cover polls throttled together) would stack identical
 // toasts, so a refusal whose toast is still up renews that toast: it is lifted
@@ -296,7 +459,7 @@ document.body.addEventListener('showToast', function(e) {
 // toast is the only clock: once it has gone, a repeat raises a new one.
 // "The same refusal" is the same deadline within 2 s for `rate` (two polls of
 // one burst can straddle a second, so the text is not compared) and the same
-// `limit_bytes` for `body`. Every refusal still up is remembered, so a second
+// `limit_bytes` for `body`; every `access` refusal is the same one. Every refusal still up is remembered, so a second
 // bucket's wait gets its own toast, and A, B, A shows two. Both values are
 // numbers, so a plain .replace is safe (G206).
 (function() {
@@ -311,6 +474,9 @@ document.body.addEventListener('showToast', function(e) {
         } else if (d.kind === 'body') {
             msg = t('That is larger than the {size} MB limit').replace('{size}', String(Math.round(Number(d.limit_bytes) / 1048576)));
             key = Number(d.limit_bytes);
+        } else if (d.kind === 'access') {
+            msg = t('You no longer have access here. Shelf refused this request. Reload the page to see why.');
+            key = 'access';
         } else {
             return;
         }
@@ -326,6 +492,29 @@ document.body.addEventListener('showToast', function(e) {
         }
         shown.push({kind: d.kind, key: key, toast: showToast(msg, 'error')});
     });
+})();
+
+// htmx reads HX-Trigger itself; a `fetch` caller does not. So every `fetch` on
+// the page goes through this: a 403 whose HX-Trigger holds shelfRefused raises
+// that event, and the caller gets the same answer, its body unread. Only a 403
+// is looked at. The callers word a 429 themselves.
+(function() {
+    var send = window.fetch;
+    function refusal(response) {
+        if (response.status !== 403) return null;
+        try {
+            return JSON.parse(response.headers.get('HX-Trigger')).shelfRefused || null;
+        } catch (err) {
+            return null;
+        }
+    }
+    window.fetch = function() {
+        return send.apply(this, arguments).then(function(response) {
+            var detail = refusal(response);
+            if (detail) document.body.dispatchEvent(new CustomEvent('shelfRefused', {detail: detail}));
+            return response;
+        });
+    };
 })();
 
 // A request that got no reply at all (the XHR's `error`: the network dropped
@@ -365,6 +554,11 @@ document.body.addEventListener('showToast', function(e) {
 // - An expired session answers 401 with HX-Redirect. htmx follows that header
 //   before htmx:beforeSwap, so it is refused at htmx:beforeOnLoad. A 401 without
 //   the header is left to clear-scan-input, which words it: one toast, not two.
+// - A page drawn for another person gets a 409 with HX-Refresh. The reload would
+//   lose unsent scans kept only in memory, so it is refused while there are any.
+//   scan-queue.js is told, and asks who is signed in before it sends again.
+// - While there are such scans, both answers are refused for every request on the
+//   page, not only for a scan.
 // - Any other reply without a card is refused at htmx:beforeSwap.
 //   preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
 //   marks the request successful (G237).
@@ -384,9 +578,17 @@ document.body.addEventListener('showToast', function(e) {
     });
     document.body.addEventListener('htmx:beforeOnLoad', function(evt) {
         var xhr = evt.detail && evt.detail.xhr;
-        if (!xhr || !scans.has(xhr) || xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
+        if (!xhr || !(scans.has(xhr) || scansOnlyInMemory())) return;
+        if (xhr.status === 409 && xhr.getResponseHeader('HX-Refresh') && scansOnlyInMemory()) {
+            evt.preventDefault();
+            document.dispatchEvent(new CustomEvent('shelf:drawn-for-another'));
+            showToast(t('Sign in as the same person, in the same library, to send these scans.'), 'error');
+            return;
+        }
+        if (xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
         evt.preventDefault();
-        showToast(t('Scan failed'), 'error');
+        announceSignedOut();
+        showToast(t('You are signed out. Sign in and try again.'), 'error');
     });
     document.body.addEventListener('htmx:beforeSwap', function(evt) {
         var d = evt.detail;
@@ -417,8 +619,8 @@ document.body.addEventListener('showToast', function(e) {
 // The control that issued an htmx request is marked aria-busy (and disabled,
 // if it is a button) until htmx:afterRequest, which fires on 2xx, error,
 // abort and timeout alike — never release on afterSwap/afterSettle (G6).
-// - A cancelled beforeRequest (scan.js, shelf-fill.js) gets no afterRequest,
-//   so a defaultPrevented request is never marked.
+// - A cancelled beforeRequest gets no afterRequest, so a defaultPrevented
+//   request is never marked.
 // - Ownership is keyed on detail.xhr: htmx rewrites detail.elt per dispatch
 //   and re-fires afterRequest elsewhere when the issuer was swapped out.
 // - Text inputs are marked, never disabled; a control already disabled is
@@ -431,9 +633,11 @@ document.body.addEventListener('showToast', function(e) {
 //   decides where focus goes, so this leaves it alone, with one exception: a
 //   204 without HX-Redirect swaps nothing and navigates nowhere (Surprise me
 //   with no match), so the button gets its focus back as after a failure.
-// - Scan and Shelf Fill are the exception: their own handler
-//   (clear-scan-input, below) puts focus in the barcode field after every
-//   outcome, because a barcode scanner types into whatever has focus.
+// - Scan and Shelf Fill are the exception: their submit buttons carry
+//   data-busy-keep-enabled, so the next scan can be made while one is out.
+//   scan-queue.js puts focus in the barcode field at each submit, because a
+//   barcode scanner types into whatever has focus. Nothing moves it after the
+//   reply.
 (function() {
     var owned = new WeakMap();
 
@@ -445,7 +649,7 @@ document.body.addEventListener('showToast', function(e) {
             return Array.prototype.filter.call(elt.elements, function(c) { return c.type === 'submit'; });
         }
         if (tag === 'BUTTON') return [elt];
-        if (tag === 'INPUT' && trig && trig.type === 'keyup') return [elt];
+        if (tag === 'INPUT' && trig && (trig.type === 'keyup' || trig.type === 'input')) return [elt];
         return [];
     }
 
@@ -561,6 +765,8 @@ window.shelfTrapTab = function(container, event) {
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
             closeHelp();
+            // Handled: a page's own Escape (browse.js) must not act on this press too.
+            e.preventDefault();
             return;
         }
 
@@ -620,6 +826,16 @@ window.shelfTrapTab = function(container, event) {
 // Replaces the inline scripts formerly embedded in the book/dvd/game
 // search-result fragments (inline scripts cannot execute under the CSP).
 document.body.addEventListener('htmx:afterSwap', function() {
+    syncResultPickers();
+    syncDefaultTags();
+    syncDefaultReadingStatus();
+});
+
+// Each title-search result carries its own copy of the shelf and platform
+// pickers. They can change after the results are on screen, so they are
+// mirrored on change too, None included. A scan card's choice has none of
+// these classes: it keeps the shelf it was scanned with.
+function syncResultPickers() {
     var loc = document.getElementById('location');
     var plat = document.getElementById('platform');
     if (loc) {
@@ -632,10 +848,7 @@ document.body.addEventListener('htmx:afterSwap', function() {
             el.value = plat.value;
         });
     }
-    syncDefaultTags();
-    syncDefaultReadingStatus();
-});
-
+}
 // The default-tags field can change after the results are on screen, so it is
 // mirrored on its own input/change too, not only on swap. A disabled field
 // (a mode that takes no tags) mirrors as empty.
@@ -660,6 +873,7 @@ function syncDefaultReadingStatus() {
     document.body.addEventListener(type, function(e) {
         if (e.target && e.target.id === 'default-tags') syncDefaultTags();
         if (e.target && e.target.id === 'default-reading-status') syncDefaultReadingStatus();
+        if (e.target && (e.target.id === 'location' || e.target.id === 'platform')) syncResultPickers();
     });
 });
 
@@ -675,6 +889,30 @@ htmx.logger = function(elt, name, detail) {
     if (name === 'htmx:sendAbort' || name === 'htmx:afterRequest') delete detail.error;
 };
 
+// Empty the title search on the Scan page and cancel the search in flight, so
+// that its answer never lands. The box comes first: htmx sends a search it holds
+// in its queue from inside the abort, and reads the box at that moment.
+function clearTitleSearch() {
+    var box = document.getElementById('title-search-input');
+    if (!box) return;
+    box.value = '';
+    htmx.trigger(box, 'htmx:abort');
+    document.getElementById('title-search-results').innerHTML = '';
+}
+
+// Add on a title result clears the search. A newer search can replace that
+// result while its Add is out, and the events of a form that has left the page
+// reach nobody, so this waits on the request itself. htmx sets `successful` on
+// this same detail object while it handles the answer.
+document.body.addEventListener('htmx:beforeSend', function (evt) {
+    var detail = evt.detail;
+    var el = detail && detail.elt;
+    if (!el || !el.getAttribute || el.getAttribute('data-after-request') !== 'clear-title-search') return;
+    detail.xhr.addEventListener('loadend', function () {
+        if (detail.successful) clearTitleSearch();
+    }, {once: true});
+});
+
 document.body.addEventListener('htmx:afterRequest', function (evt) {
     var el = evt.detail.elt;
     if (!el || !el.getAttribute) return;
@@ -682,8 +920,10 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
     if (!action) return;
     var ok = evt.detail.successful;
     if (action === 'clear-scan-input') {
-        var input = el.querySelector('input[name="isbn"]');
-        if (input) { input.value = ''; input.focus(); }
+        // Despite the name, the field is not touched here. scan-queue.js owns it:
+        // it empties and focuses the field at submit, and by now the next code
+        // may be half typed. The name stays because isScanRequest selects by it.
+        //
         // This handler is the SOLE owner of the typed-scan toast: /api/scan
         // sets no HX-Trigger on any branch, so nothing else toasts here.
         // Typed/Enter entry has no camera overlay and the result card lands in
@@ -696,19 +936,15 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
             showToast(toast.text, toast.type);
         }
         // An HTTP error swaps nothing, so say so. Not for a refusal that words
-        // its own toast (429 and 413, shelfRefused above) or a redirect. No
+        // its own toast (429, 413 and the auth stage's 403, shelfRefused above), a redirect or a reload. No
         // reply is lostReply's, and a 200 without a card was toasted at
         // htmx:beforeSwap.
         var xhr = evt.detail.xhr;
         if (!ok && xhr && xhr.status >= 400 &&
-                !xhr.getResponseHeader('HX-Trigger') && !xhr.getResponseHeader('HX-Redirect')) {
+                !xhr.getResponseHeader('HX-Trigger') && !xhr.getResponseHeader('HX-Redirect') &&
+                !xhr.getResponseHeader('HX-Refresh')) {
             showToast(t('Scan failed'), 'error');
         }
-    } else if (action === 'clear-title-search' && ok) {
-        var si = document.getElementById('title-search-input') || document.getElementById('game-search-input');
-        if (si) si.value = '';
-        var sr = document.getElementById('title-search-results') || document.getElementById('game-search-results');
-        if (sr) sr.innerHTML = '';
     } else if (action === 'reload' && ok) {
         location.reload();
     } else if (action === 'goto-browse' && ok) {
@@ -747,6 +983,8 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
                 sessionStorage.removeItem(KEY);
                 return;
             }
+            // The server still refuses a wrong write.
+            if (scansOnlyInMemory()) return;
             var pair = tag + '|' + cookie;
             if (sessionStorage.getItem(KEY) === pair) return;
             sessionStorage.setItem(KEY, pair);
@@ -761,4 +999,12 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') checkReadingAs();
     });
+})();
+
+// A page that answers a refused form stands at the form's address, and a reload
+// would send the form again. Such a page names its own address, always from the
+// template and never from the query.
+(function () {
+    const box = document.querySelector('[data-page-address]');
+    if (box) history.replaceState(history.state, '', box.dataset.pageAddress);
 })();

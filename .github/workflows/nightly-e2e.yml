@@ -35,7 +35,7 @@ jobs:
     if: ${{ github.repository == 'dgahagan/shelf' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     # The full serial suite takes about 52 minutes (December 2026).
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

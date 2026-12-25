@@ -4,7 +4,8 @@ The **Series** page (under **Explore** in the nav) groups your library by series
 each volume's position and a cover strip. Each series also has
 [its own page](#a-series-own-page), which lists the books you own, have on
 your wishlist, or are missing. It is the fastest way to answer
-"which Discworld am I missing?"
+"which Discworld am I missing?" Once you have started a series, it also says
+[which volume is next for you](#your-next-volume).
 
 Series names match when they differ only in the case of the letters A–Z or
 in spaces at either end. So `Dune Saga` and ` dune saga ` are one series.
@@ -27,6 +28,9 @@ shortcut goes too.
   `2.5` or `3.10` fill no whole position.
 - **Complete** — mark a series finished so it stops nagging about gaps; the
   badge shows on the card.
+- **Next for you** or **You are on** — the volume to read next, or the one you are
+  reading, once you have started the series. See
+  [Your next volume](#your-next-volume).
 - **Synopsis** — write one inline, or **Fetch from Hardcover**. The fetch
   is offered for a book series only.
 - **Unassigned** — a block at the bottom for items with no series at all
@@ -35,6 +39,43 @@ shortcut goes too.
   series whose name contains what you typed, in any case. **Complete** and
   **Incomplete** then narrow the results further. The **Unassigned** block
   is hidden while a search is active. **Clear** shows every series again.
+
+## Your next volume
+
+Once you have finished, paused or are reading a volume, the card and the series'
+own page say where you are:
+
+- **You are on: #2** — the volume you are reading. If you are reading several,
+  it is the furthest one. If you are reading none, it is a volume you paused,
+  until you finish a later one or the same one in another format.
+- **Next for you: #3** — the first volume after the furthest one you have
+  reached. A volume you skipped earlier on is not suggested. One you marked
+  **Did not finish** is passed over. For a film that status is called
+  **Stopped watching**, and for a game **Dropped**.
+- **#3 is missing** — the next number is not in your library, so the volume
+  shown comes after a hole.
+
+When the volume shown is not on your shelf, **(Wishlist)** or **(Not owned)**
+follows its title. When you have the same number twice, a copy you own is named
+before one on your wishlist.
+
+On the series' own page, **Add to Up Next** puts the volume shown in
+[your Up Next list](home.md#your-up-next-list). The button is not there while
+the volume is in progress.
+
+Books, films, video games and board games are counted separately, so a film never
+follows a novel. Audiobooks, ebooks, comics and manga count as books. The line
+has room for one volume: Shelf looks at your books first, then films, video games
+and board games. Music and magazines have no reading status, so they are never
+suggested.
+
+This follows your own reading status, so each member sees their own next volume.
+A private volume you cannot see reads as missing. Volumes without a number are
+left out. When you have read everything up to the last volume in your library,
+nothing is shown.
+
+When you press **+ Wishlist** and the new volume may change the line, the line goes
+away. The right volume shows the next time the page loads.
 
 ## With Hardcover connected
 
@@ -58,11 +99,38 @@ When [buy links](wishlist-and-store-mode.md#buy-links) are set up, each
 missing volume also carries Bookshop.org and Amazon search links that use
 your own affiliate tags.
 
+### Books you added before connecting Hardcover
+
+A scan asks Hardcover for the series once, at that moment. Books you added
+earlier, or imported, keep an empty series. The library's owner can fill them
+in: Settings → **Data** → **Maintenance** → **Fetch Missing Series**. It looks
+up each book that has an ISBN and no series. A series or number you entered
+stays as it is, and a book Hardcover doesn't know, or lists in no series, is
+left alone.
+
+- **It is slow.** 1,000 books take about half an hour. Keep the page open until
+  the lookup ends. What it found is saved as it goes.
+- **Stop** ends it early. The next lookup goes on after the last book that got
+  an answer, then takes the earlier ones. After a restart of the server it
+  begins at the first book again.
+- It also ends by itself when Hardcover refuses the token, asks Shelf to slow
+  down, or does not answer five times in a row. Start it again later.
+- The details list says **skipped** for a book you changed while the lookup ran,
+  such as one you gave a series yourself. Your change stays.
+- Each library runs one lookup at a time. If you switched libraries in another
+  tab, reload Settings first.
+- A book you took out of a series can get it back, because Shelf cannot tell it
+  from a book that never had one.
+- If such a book still has its old number, the number stays, also beside the
+  new series name. You can correct it on the item page.
+
 ## A series' own page
 
 Each series has its own page. To open it, click the series name on an item
 page, or the series name on a card on the Series page. **All series** takes
-you back. The page has the same covers and actions as the series' card.
+you back. The page has the same covers and actions as the series' card. It also
+has the **Add to Up Next** button for [your next volume](#your-next-volume), which
+the card does not have.
 
 After a completeness check, the page lists every book in Hardcover's list
 for the series. Each book has a label: **Owned**, **On wishlist** or
@@ -127,10 +195,13 @@ can tell you when a new book in a series is announced.
   and to the server-wide URL on Settings → Library → Lending only when a
   server admin owns or is a member of the library. Viewers get none. On a
   server with more than one library, the title names the library. With no
-  URL that applies, the page still fills in. The number of
+  URL that applies, the page still fills in. Owners and members also see
+  new volumes in [the notice bell](home.md#the-notice-bell) for 14 days, with
+  or without a URL. The number of
   series checked per day is set in Settings → Integrations → Hardcover →
   **Release radar**; with more watches than that, they are checked in turn
-  over several days.
+  over several days. When Shelf refuses to save that number, the reason is
+  directly above **Save**, and what you typed stays.
 
 Announcements come from Hardcover. If none is found for a series, that does
 not mean nothing is coming — Hardcover may not list the next volume yet.
@@ -145,7 +216,8 @@ page, open the **⋮** menu:
   The box reads **Merge into** when the name you type matches an existing
   series by the rule at the top of this page.
 - **Remove all books** (disband) — clears the series from every item in it
-  (items stay).
+  (items stay). **Fetch Missing Series** can
+  [fill these books again](#books-you-added-before-connecting-hardcover).
 - Per-item position and name are edited on the item page or in bulk from
   Browse (**Set series**).
 

@@ -105,6 +105,7 @@
             <div class="text-xs text-shelf-muted" data-testid="read-row" data-read-id="{{ r.id }}">
                 <div class="flex gap-2">
                     <span data-testid="read-outcome">{% if r.outcome == 'finished' %}{{ _(sl.done) }}{% elif r.outcome == 'dnf' %}{{ _(sl.dnf) }}{% else %}{{ _(sl.doing) }}{% endif %}</span>
+                    {% if r.shared %}<span class="text-shelf-accent2" data-testid="read-together">{{ _('Together') }}</span>{% endif %}
                     <span>{{ (r.started_at or '—')[:10] }}</span><span>→</span><span>{{ (r.ended_at or '—')[:10] }}</span>
                 </div>
                 <div class="mt-1 flex flex-wrap items-end gap-2">
@@ -140,5 +141,6 @@
         {{ add_form }}
     </details>
     {% endif %}
+    {% if finish_panel %}{% include "fragments/finish_panel.html" %}{% endif %}
     {% endif %}
 </div>

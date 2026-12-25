@@ -1,16 +1,19 @@
 from datetime import date, datetime, timedelta
 import json
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.row_ids import RowId
-from app import browse_filters, features, i18n, nav, start_page
+from app.row_ids import RowId, SQLITE_INT_MIN, StoredInt
+from app import browse_filters, features, i18n, nav, numbers, start_page, version
 from app.auth import require_role, require_server_admin, require_settings_access
 from app.features import require_feature
+from app.i18n import N_
 from app.config import (
     MEDIA_TYPES, DEFAULT_PAGE_SIZE, MAX_PAGE, BOOK_MEDIA_TYPES, MUSIC_MEDIA_TYPES, STATUS_MEDIA_TYPES,
     status_labels, READ_LABELS, WATCH_LABELS, PLAY_LABELS,
+    MAX_INGEST_LONG_EDGE, MIN_INGEST_LONG_EDGE,
 )
 from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
 from app.currency import get_currency
@@ -25,20 +28,22 @@ from app.services import editions
 from app.services import finishes
 from app.services import lists
 from app.services import membership
-from app.services import reading
+from app.services import finish_together, reading
 from app.services import reading_goals
 from app.services import saved_searches
 from app.services import isbn as isbn_svc
 from app.services import national
 from app.services import upc as upc_svc
+from app.services import update_check
 from app.services import up_next
 from app.services import user_settings
 from app.services import tags as tags_svc
 from app.services import price_alerts
+from app.services import tiling
 from app.services import buy_links as buy_links_svc
 from app.services import release_radar
 from app.services import series_completeness
-from app.services import wrapups
+from app.services import local_day, wrapups
 from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
 from app.routers.series import find_gaps
@@ -68,9 +73,14 @@ async def start(user=Depends(require_role("viewer"))):
 @router.get("/")
 async def index(
     request: Request,
-    _=Depends(require_role("viewer")),
+    user=Depends(require_role("viewer")),
 ):
     """Render a collection overview while leaving Browse for exploration."""
+    # A newer Shelf is news for server admins, and not while they read as someone.
+    build = None
+    if user["is_server_admin"] and request.state.reading_as is None:
+        build = version.current()  # may log, so before the connection opens
+    update_notice = None
     with get_db() as db:
         # One read snapshot (G228): an item started or paused between the reads
         # must not show in both In progress and Up next.
@@ -80,12 +90,15 @@ async def index(
         if features.feature_enabled("stats"):
             card = reading_goals.card(db, _today().year)
             reading_goal = card if card["goal"] else None
+        if build is not None:
+            update_notice = update_check.home_notice(db, user["id"], build)
 
     return request.app.state.templates.TemplateResponse(
         request,
         "home.html",
         {
             **summary,
+            "update_notice": update_notice,
             "reading_goal": reading_goal,
             "media_type_labels": MEDIA_TYPES,
         },
@@ -255,10 +268,7 @@ async def scan(
     malformed, zero, negative and nonexistent ids all mean the same thing: no
     prefill, a normal 200 page. Never a 404.
     """
-    try:
-        candidate = int(from_)
-    except (TypeError, ValueError):
-        candidate = 0
+    candidate = numbers.whole(from_, 1) or 0
 
     # An audit report's Add link seeds Add mode and the code. Honoured only
     # as a pair: mode exactly "add" and a code of at most 64 characters.
@@ -426,6 +436,7 @@ async def item_detail(
         all_tags = get_all_tags(db, media_type=item["media_type"])
 
         reading_history = reading.history(db, item_id)
+        finish_panel = finish_together.panel(db, item)
         # The journal timeline, only while its feature is on (part 3b).
         journal_ctx = (journal_routes.context(db, item)
                        if features.feature_enabled("journal") else {"journal": None})
@@ -501,6 +512,7 @@ async def item_detail(
             **edition_block,
             "abs_url": abs_url,
             "reading_history": reading_history,
+            "finish_panel": finish_panel,
             **journal_ctx,
             "up_next": up_next_control,
             "finished_by": finished_by,
@@ -518,7 +530,7 @@ async def item_edit(
     item_id: RowId,
     from_: str = Query("", alias="from"),
     error: str | None = Query(None),
-    trashed: int | None = Query(None),
+    trashed: StoredInt | None = Query(None),
     _=Depends(require_role("editor")),
 ):
     back = nav.back_target(from_)
@@ -605,7 +617,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "SELECT media_type, COUNT(*) as c FROM items_live GROUP BY media_type ORDER BY c DESC"
         ).fetchall()
         by_location = db.execute(
-            "SELECT COALESCE(l.name, 'Unassigned') as name, COUNT(*) as c "
+            "SELECT l.name as name, COUNT(*) as c "
             "FROM items_live i LEFT JOIN locations_live l ON i.location_id = l.id "
             "GROUP BY l.name ORDER BY c DESC"
         ).fetchall()
@@ -637,7 +649,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
             "SELECT rating, COUNT(*) AS c FROM items_live WHERE rating IS NOT NULL GROUP BY rating"
         ).fetchall()
         growth_rows = db.execute(
-            "SELECT substr(created_at, 1, 7) as m, COUNT(*) as c FROM items_live "
+            f"SELECT substr({local_day.local_stamp('created_at')}, 1, 7) as m, COUNT(*) as c FROM items_live "
             "GROUP BY m ORDER BY m"
         ).fetchall()
         author_rows = db.execute(
@@ -692,13 +704,15 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
 
     from app.services import charts
     chart_read = charts.column_chart(
-        read_pairs, empty_message="Mark books as read (with a finish date) to build this chart")
+        read_pairs,
+        empty_message=i18n.gettext("Mark books as read (with a finish date) to build this chart"))
     # Fixed labels from `stars_text` and counts: no user text reaches the SVG (G58).
     rating_counts = {r["rating"]: r["c"] for r in rating_rows}
     rating_pairs = [(rating_stars_text(n), rating_counts.get(n, 0)) for n in range(1, 11)]
-    chart_rating = charts.column_chart(rating_pairs, empty_message="Rate items to build this chart")
-    chart_growth = charts.area_chart(growth_pairs, whole=True, empty_message="No items yet")
-    chart_authors = charts.hbar_chart(top_authors, empty_message="No authors yet")
+    chart_rating = charts.column_chart(
+        rating_pairs, empty_message=i18n.gettext("Rate items to build this chart"))
+    chart_growth = charts.area_chart(growth_pairs, whole=True, empty_message=i18n.gettext("No items yet"))
+    chart_authors = charts.hbar_chart(top_authors, empty_message=i18n.gettext("No authors yet"))
     currency = get_currency()
     if currency.suffix:
         chart_value_prefix, chart_value_suffix = "", " " + currency.symbol
@@ -706,7 +720,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         chart_value_prefix, chart_value_suffix = currency.symbol, ""
     chart_valuation = (
         charts.area_chart(valuation_pairs, value_prefix=chart_value_prefix, value_suffix=chart_value_suffix,
-                          empty_message="Run a batch valuation to start tracking value over time")
+                          empty_message=i18n.gettext("Run a batch valuation to start tracking value over time"))
         if len(valuation_pairs) >= 2 else None
     )
 
@@ -790,7 +804,7 @@ async def logs(
     level: str = "",
     module: str = "",
     q: str = "",
-    page: int = Query(1, le=MAX_PAGE),
+    page: Annotated[int, Query(ge=SQLITE_INT_MIN, le=MAX_PAGE)] = 1,
     _=Depends(require_server_admin()),
 ):
     per_page = 100
@@ -841,7 +855,7 @@ async def logs(
 
 
 BORROWER_ERROR_MESSAGES = {
-    "active": "That borrower still has an active loan — check the item in before removing them.",
+    "active": N_("That borrower still has an active loan — check the item in before removing them."),
 }
 
 
@@ -864,7 +878,8 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         ctx["has_personal_hardcover"] = bool(user_settings.effective_hardcover_token(db, user["id"]))
     if user["role"] == "admin":
         # Known codes only — never reflect the raw query param into the template.
-        borrower_error_message = BORROWER_ERROR_MESSAGES.get(request.query_params.get("borrower_error"))
+        borrower_error = BORROWER_ERROR_MESSAGES.get(request.query_params.get("borrower_error"))
+        borrower_error_message = i18n.gettext(borrower_error) if borrower_error else None
         with get_db() as db:
             locations = location_svc.location_tree(db)
             # Excludes items dismissed from the cover-review queue
@@ -963,11 +978,20 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         for k in SENSITIVE_KEYS:
             if k in settings:
                 settings[k] = ""
+        # Show the image size Shelf really uses. The card posts both sizes, so
+        # an unusable one kept in the hidden provider's field would come back
+        # with every save.
+        for k in ("openai_ingest_long_edge", "ollama_ingest_long_edge"):
+            if k in settings:
+                settings[k] = str(tiling.stored_long_edge(settings[k]) or "")
         ctx.update({
+            "shelf_build": version.current(),
             "settings": settings, "item_count": item_count, "secrets_saved": secrets_saved,
             "secrets_present": secrets_present, "abs_url_present": abs_url_present,
             "abs_token_stored": abs_token_stored,
             "openai_key_stored": openai_key_stored,
+            "min_image_size": MIN_INGEST_LONG_EDGE,
+            "max_image_size": MAX_INGEST_LONG_EDGE,
             "game_platforms_list": game_platforms_list,
             "hideable_nav_tab_states": hideable_nav_tab_states,
             "feature_rows": features_rows,

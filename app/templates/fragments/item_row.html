@@ -54,18 +54,18 @@
             <a href="{{ base_path }}/item/{{ item.id }}" @click.prevent
                class="text-shelf-text text-sm font-medium truncate max-w-xs hover:underline">{{ item.title }}</a>
             {% if item.wishlisted %}
-            <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-warning/90 text-black shrink-0">{{ _('Wishlist') }}</span>
+            <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shrink-0">{{ _('Wishlist') }}</span>
             {% endif %}
             {% if item.lent_to and feature_on('lending') %}
             <span x-data="{ show: false }" @click.stop.prevent="show = !show" @mouseleave="show = false"
                   data-testid="loan-badge"
-                  class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.lent_overdue %}bg-shelf-error/90{% else %}bg-orange-500/90{% endif %} text-white shrink-0 cursor-pointer"
+                  class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.lent_overdue %}bg-shelf-error/90{% else %}bg-orange-700{% endif %} text-white shrink-0 cursor-pointer"
                   title="{{ _('Loaned to %(name)s', name=item.lent_to) }}">
                 <span x-show="!show">{% if item.lent_overdue %}{{ _('Overdue') }}{% else %}{{ _('Loaned') }}{% endif %}</span><span x-show="show" style="display:none">{{ _('To: %(name)s', name=item.lent_to) }}</span>
             </span>
             {% endif %}
             {% if item.created_at and item.created_at >= seven_days_ago %}
-            <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/80 text-white shrink-0">{{ _('New') }}</span>
+            <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/90 text-white shrink-0">{{ _('New') }}</span>
             {% endif %}
         </div>
     </td>
@@ -78,7 +78,7 @@
         {%- elif col.name == 'status' %}
         {% set status_word = _(status_labels(item.media_type).label(item.reading_status)) if item.reading_status else '' %}
         {% if item.lent_to and feature_on('lending') %}
-        <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block" data-testid="loan-dot" title="{{ _('Loaned to %(name)s', name=item.lent_to) }}"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-orange-700 inline-block" data-testid="loan-dot" title="{{ _('Loaned to %(name)s', name=item.lent_to) }}"></span>
         {% elif item.reading_status == 'read' %}
         <span class="w-2.5 h-2.5 rounded-full bg-shelf-success inline-block" title="{{ status_word }}"></span>
         {% elif item.reading_status == 'reading' %}
