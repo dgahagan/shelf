@@ -4,6 +4,28 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.156.0] - 2026-12-24
+
+### Changed
+
+- **The pages of the German interface are translated.** Before, about half of the text
+  was still English: Settings, Shelf Fill, borrow requests, the reading journal and the
+  archive, among others. The audit report is in German too. Some text is still English
+  in every language: a few messages after an action, such as "Added: …", the results of
+  the provider key tests, and a few single words. Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#323](https://github.com/dgahagan/shelf/pull/323).
+
+### Fixed
+
+- **Settings and Account fit a narrow phone in German.** In Settings, Integrations and
+  Users were wider than the screen, and three key fields had room for only a few
+  characters. On Account, a key field shrank while you tested the key. A long library
+  name in the Users list now wraps instead of making the page wider, in every language.
+- **The help dialogs in Settings → Integrations scroll on a short screen.** A long one,
+  such as the TMDb help in German, ran past the top and bottom of a small phone, with
+  its title and its close button out of reach.
+
 ## [0.155.3] - 2026-12-24
 
 ### Fixed
@@ -10222,6 +10244,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.156.0]: https://github.com/dgahagan/shelf/releases/tag/v0.156.0
 [0.155.3]: https://github.com/dgahagan/shelf/releases/tag/v0.155.3
 [0.155.2]: https://github.com/dgahagan/shelf/releases/tag/v0.155.2
 [0.155.1]: https://github.com/dgahagan/shelf/releases/tag/v0.155.1

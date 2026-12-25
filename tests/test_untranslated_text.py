@@ -258,6 +258,12 @@ def test_the_series_watch_button(editor_client, db, catalog):
     assert (label("Dune"), label("Expanse")) == ("T-on", "T-off")
 
 
+def test_the_pill_of_a_watched_series_for_a_viewer(viewer_client, db, catalog):
+    _seed(db)
+    catalog({"Watching": "T-status", ("series watch", "Watching"): "T-on"})
+    assert _between(viewer_client.get("/series").text, 'data-testid="watching-pill">', "<") == "T-on"
+
+
 def test_a_periodical_with_no_title(admin_client, monkeypatch, catalog):
     async def resolve(raw, client):
         return provider_result.no_match("issn")

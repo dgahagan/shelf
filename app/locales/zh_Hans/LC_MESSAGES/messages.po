@@ -251,7 +251,7 @@ msgstr "再读一遍"
 msgid "Want to Watch"
 msgstr "想看"
 
-#: app/config.py:83 app/templates/fragments/series_card.html:68
+#: app/config.py:83
 msgid "Watching"
 msgstr "在看"
 
@@ -10406,9 +10406,10 @@ msgid "Not found on Hardcover"
 msgstr "在 Hardcover 上未找到"
 
 #: app/templates/fragments/series_card.html:66
+#: app/templates/fragments/series_card.html:68
 msgctxt "series watch"
 msgid "Watching"
-msgstr ""
+msgstr "已关注"
 
 #: app/templates/fragments/series_card.html:66
 msgid "Watch for new volumes"

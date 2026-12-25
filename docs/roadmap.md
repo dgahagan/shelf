@@ -81,9 +81,11 @@ Library, and thinner otherwise.
 - **A translated interface.** In progress. It is on by default, and the French,
   German, Italian and Simplified Chinese catalogs have landed. Each user can pick a
   language or follow the browser; `SHELF_DEFAULT_LANGUAGE` sets the language
-  for everyone else. Some text is still English: about two fifths of it in
-  French, and in the others mostly a few messages and, in German and Chinese,
-  the provider cards in Settings. Translating happens
+  for everyone else. The German pages are translated. A few messages after
+  an action and the results of the provider key tests are still English in every
+  language. About half of the text is still English in
+  French, about a third in Italian and about a fifth in Simplified Chinese.
+  Translating happens
   in the browser on [Weblate](https://hosted.weblate.org/engage/shelf-library/),
   with no git needed. More languages are welcome.
 
@@ -106,11 +108,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.155.3](https://github.com/dgahagan/shelf/releases/tag/v0.155.3) | **Many small faults on the pages, and in adding and importing.** Arrange has a second Save button, the log is readable on a phone, and one odd answer from a book service no longer loses the book. |
 | [0.155.2](https://github.com/dgahagan/shelf/releases/tag/v0.155.2) | **Selecting on a phone works tap after tap, and Photo Intake files the right book.** The bulk bar no longer covers the next card, and a photo no longer takes another book's details or adds a second copy. |
 | [0.155.0](https://github.com/dgahagan/shelf/releases/tag/v0.155.0) | **Shelf can tell you when a newer version exists.** Off until a server admin turns it on. Once a day it asks GitHub for the newest version, and shows a card on Home when there is one. |
 | [0.154.2](https://github.com/dgahagan/shelf/releases/tag/v0.154.2) | **Every Copy button works over plain HTTP, and more of Shelf follows your language.** Searches no longer show late results, and the log refreshes without losing your place. |
 | [0.154.0](https://github.com/dgahagan/shelf/releases/tag/v0.154.0) | **Shelf shows its version, and what changed in it.** Settings names the version, and one page lists the release notes, with everything since your last update marked New. |
-| [0.153.0](https://github.com/dgahagan/shelf/releases/tag/v0.153.0) | **An import keeps items with the same title apart.** Two editions, or a DVD and a Blu-ray, no longer overwrite each other when you import a backup or a CSV. Each row left out is listed with the reason. |
 ---
 
 ## Suggesting something

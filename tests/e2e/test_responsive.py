@@ -53,6 +53,18 @@ pytestmark = pytest.mark.e2e
 # `md` seam had been passing locally by 4px while failing on CI by 8px.
 VIEWPORTS = (320, 390, 430, 640, 768, 1024)
 
+# The page walk also runs in German, whose words are longer than the English
+# ones, so a row that fits in English can still be too wide. Four widths:
+# 320 is where two Settings tabs broke, 390 is the usual phone, 640 is the
+# width of the `sm:` seam, and 700 lies above that seam, where a row that has
+# room at the seam's own width can still be too tight.
+_ENGLISH = ("en-US", "en")
+_GERMAN = ("de-DE", "de")
+PAGE_WALKS = (
+    *(pytest.param(w, *_ENGLISH, id=str(w)) for w in VIEWPORTS),
+    *(pytest.param(w, *_GERMAN, id=f"de-{w}") for w in (320, 390, 640, 700)),
+)
+
 # (label, path template, data-testid to click after load or None)
 #
 # Settings is enumerated per tab: each pane is a separate `x-show` subtree, so
@@ -359,14 +371,21 @@ def wide_music_item(live_server):
 
 
 @contextmanager
-def _walk_pages(live_server, browser, setup_admin, item_id, width, music_item_id):
+def _walk_pages(
+    live_server, browser, setup_admin, item_id, width, music_item_id, locale, lang
+):
     """Log in once at `width`, then yield (label, path, page) for every page.
+
+    The browser asks for `locale`, and every page must answer in `lang`: a
+    German walk that quietly ran in English would measure nothing new.
 
     One context and one login per viewport rather than per page: the login is a
     real form POST plus a navigation, and this suite runs it once per fixture
     use otherwise.
     """
-    ctx = browser.new_context(viewport={"width": width, "height": 800})
+    ctx = browser.new_context(
+        viewport={"width": width, "height": 800}, locale=locale
+    )
     page = attach_page_guard(ctx.new_page())
 
     def _pages():
@@ -383,6 +402,7 @@ def _walk_pages(live_server, browser, setup_admin, item_id, width, music_item_id
             if testid:
                 page.click(f"[data-testid={testid}]")
                 _settle(page)
+            expect(page.locator("html")).to_have_attribute("lang", lang)
             yield label, path, page
 
     try:
@@ -392,14 +412,15 @@ def _walk_pages(live_server, browser, setup_admin, item_id, width, music_item_id
         ctx.close()
 
 
-@pytest.mark.parametrize("width", VIEWPORTS)
+@pytest.mark.parametrize("width, locale, lang", PAGE_WALKS)
 def test_no_horizontal_overflow(
-    live_server, browser, setup_admin, wide_item, wide_music_item, width
+    live_server, browser, setup_admin, wide_item, wide_music_item, width, locale, lang
 ):
     """Every top-level page must fit `width` without a horizontal scrollbar."""
     failures = []
     with _walk_pages(
-        live_server, browser, setup_admin, wide_item, width, wide_music_item
+        live_server, browser, setup_admin, wide_item, width, wide_music_item,
+        locale, lang,
     ) as pages:
         for label, path, page in pages:
             m = page.evaluate(_MEASURE)
@@ -408,9 +429,9 @@ def test_no_horizontal_overflow(
     assert not failures, _format(width, failures)
 
 
-@pytest.mark.parametrize("width", VIEWPORTS)
+@pytest.mark.parametrize("width, locale, lang", PAGE_WALKS)
 def test_no_collapsed_text_controls(
-    live_server, browser, setup_admin, wide_item, wide_music_item, width
+    live_server, browser, setup_admin, wide_item, wide_music_item, width, locale, lang
 ):
     """No text-entry control may be squeezed below a usable width.
 
@@ -424,7 +445,8 @@ def test_no_collapsed_text_controls(
     """
     failures = []
     with _walk_pages(
-        live_server, browser, setup_admin, wide_item, width, wide_music_item
+        live_server, browser, setup_admin, wide_item, width, wide_music_item,
+        locale, lang,
     ) as pages:
         for label, path, page in pages:
             for c in page.evaluate(_COLLAPSE):
@@ -448,6 +470,101 @@ def test_no_collapsed_text_controls(
             "and never add `sm:basis-auto` beside it (G41).",
         ]
     )
+
+
+@pytest.mark.parametrize("width", (320, 390, 1280))
+def test_a_long_library_name_stays_inside_the_users_list(
+    live_server, browser, setup_admin, width
+):
+    """A library name with no space in it must wrap inside its row.
+
+    A library name may hold 100 characters. The page walk cannot see this: the
+    names it meets are short, and the longest text of this column in German is
+    the role beside the name.
+    """
+    name = "W" * 100
+    users = [{
+        "id": 1, "username": "admin", "display_name": "Admin", "role": "admin",
+        "is_server_admin": True, "managed": False,
+        "memberships": [{"household_id": 1, "name": name, "role": "owner"}],
+    }]
+    ctx = browser.new_context(
+        viewport={"width": width, "height": 800}, locale=_GERMAN[0]
+    )
+    page = attach_page_guard(ctx.new_page())
+    try:
+        page.goto(f"{live_server['url']}/login")
+        page.fill("input[name=username]", setup_admin["username"])
+        page.fill("input[name=password]", setup_admin["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{live_server['url']}/", timeout=10_000)
+        page.route("**/api/users", lambda route: route.fulfill(json=users))
+        page.goto(f"{live_server['url']}/settings")
+        page.click("[data-testid=tab-users]")
+        memberships = page.get_by_test_id("user-memberships")
+        expect(memberships).to_contain_text(f"{name} (Verwaltung)")
+        # A hidden column holds the text too, and measures as a perfect fit.
+        expect(memberships.get_by_text(name)).to_be_visible()
+        _settle(page)
+
+        m = page.evaluate(_MEASURE)
+        assert m["scrollWidth"] <= m["clientWidth"] + 1, _format(
+            width, [{"label": "settings:users", "path": "/settings", **m}]
+        )
+        # The page can also fit because a parent cuts the name off.
+        column = memberships.evaluate("el => [el.scrollWidth, el.clientWidth]")
+        assert column[0] <= column[1] + 1, f"the name leaves its column: {column}"
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("flag", ("showTmdbHelp", "showGoogleBooksHelp"))
+def test_a_long_help_dialog_can_be_read_on_a_short_phone(
+    live_server, browser, setup_admin, flag
+):
+    """A help dialog taller than the screen must scroll inside its own card.
+
+    The overlay is fixed and centres its card, so a card that is too tall loses
+    its title above the screen and its close button below it, and the page
+    behind cannot scroll them back. The page walk does not open a dialog.
+    """
+    ctx = browser.new_context(
+        viewport={"width": 320, "height": 568}, locale=_GERMAN[0],
+        is_mobile=True, has_touch=True,
+    )
+    page = attach_page_guard(ctx.new_page())
+
+    def _in_screen(locator):
+        box = locator.bounding_box()
+        return box["y"] >= 0 and box["y"] + box["height"] <= 568, box
+
+    try:
+        page.goto(f"{live_server['url']}/login")
+        page.fill("input[name=username]", setup_admin["username"])
+        page.fill("input[name=password]", setup_admin["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{live_server['url']}/", timeout=10_000)
+        page.goto(f"{live_server['url']}/settings")
+        page.tap("[data-testid=tab-integrations]")
+        expect(page.locator("html")).to_have_attribute("lang", _GERMAN[1])
+        page.locator(f'button[\\@click="{flag} = true"]').tap()
+        overlay = page.locator(f'div[x-show="{flag}"]')
+        card = overlay.locator("> div")
+        expect(card).to_be_visible()
+        _settle(page)
+
+        ok, box = _in_screen(card.locator("h3"))
+        assert ok, f"the title is outside the screen: {box}"
+        card.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+        close = card.get_by_role("button", name="Verstanden")
+        ok, box = _in_screen(close)
+        assert ok, f"the close button is outside the screen: {box}"
+        close.tap()
+        expect(overlay).to_be_hidden()
+        assert_page_clean(page)
+    finally:
+        ctx.close()
 
 
 # ---------------------------------------------------------------------------

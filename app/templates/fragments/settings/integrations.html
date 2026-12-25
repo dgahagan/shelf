@@ -30,7 +30,7 @@
 
         <!-- Help Modal -->
         <div x-show="showAbsHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showAbsHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Connecting to Audiobookshelf') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Open your Audiobookshelf instance in a browser') }}</li>
@@ -76,10 +76,10 @@
             </div>
             <div>
                 <label for="abs_token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('API Token') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="abs_token" name="abs_token" x-model="absToken" autocomplete="new-password"
                            placeholder="{% if secrets_saved['abs_token'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Bearer token from ABS settings') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testAbs"
                             :disabled="absTesting || !absTestReady"
@@ -177,7 +177,7 @@
                 </div>
             </div>
 
-            <form action="{{ base_path }}/api/sync/audiobookshelf/schedule" method="post" class="mt-3 flex items-center gap-2">
+            <form action="{{ base_path }}/api/sync/audiobookshelf/schedule" method="post" class="mt-3 flex flex-wrap items-center gap-2">
                 <label class="text-sm text-shelf-muted">{{ _('Auto-sync:') }}</label>
                 <select name="interval" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                     <option value="off" {% if settings.get('abs_sync_interval', 'off') == 'off' %}selected{% endif %}>{{ _('Off') }}</option>
@@ -261,7 +261,7 @@
 
         {% if user.is_server_admin %}
         <div x-show="showHcHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showHcHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Connecting to Hardcover') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Create a free account at') }} <span class="text-shelf-accent2">{{ _('hardcover.app') }}</span></li>
@@ -282,10 +282,10 @@
             <div>
                 <label for="hardcover_token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Metadata token') }}</label>
                 <p class="text-xs text-shelf-muted mb-2">{{ _("Serves book lookups, series, synopses, Discover and the release radar. Reading-status sync, push, import and export use each reader's own token, saved on their Account page.") }}</p>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="hardcover_token" name="hardcover_token" x-model="hcToken" autocomplete="new-password"
                            placeholder="{% if secrets_saved['hardcover_token'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Your Hardcover API token') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testHc"
                             :disabled="hcTesting || (!hcToken && !hcSaved)"
@@ -329,7 +329,7 @@
         <div class="border-t border-shelf-border pt-4 mt-4">
             <h3 class="text-sm font-semibold mb-2">{{ _('Reading Status Sync') }}</h3>
             <p class="text-xs text-shelf-muted mb-3">{{ _('Pull reading status changes from Hardcover automatically. Status changes made in Shelf are pushed to Hardcover instantly.') }}</p>
-            <form action="{{ base_path }}/api/hardcover/schedule" method="post" class="flex items-center gap-2">
+            <form action="{{ base_path }}/api/hardcover/schedule" method="post" class="flex flex-wrap items-center gap-2">
                 <label class="text-sm text-shelf-muted">{{ _('Auto-sync:') }}</label>
                 <select name="interval" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                     <option value="off" {% if settings.get('hc_sync_interval', 'off') == 'off' %}selected{% endif %}>{{ _('Off') }}</option>
@@ -365,7 +365,7 @@
         {% if user.is_server_admin %}
         <!-- Help Modal -->
         <div x-show="showHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Getting an ISBNdb API Key') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('isbndb.com') }}</span> {{ _('and create an account') }}</li>
@@ -385,11 +385,11 @@
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4">
             <div>
                 <label for="isbndb_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('ISBNdb API Key') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="isbndb_api_key" name="isbndb_api_key"
                            x-model="apiKey" autocomplete="new-password"
                            placeholder="{% if secrets_saved['isbndb_api_key'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Your ISBNdb API key') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testKey"
                             :disabled="testing || (!apiKey && !apiKeySaved)"
@@ -503,7 +503,7 @@
 
         <!-- Help Modal -->
         <div x-show="showGoogleBooksHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showGoogleBooksHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Getting a Google Books API key') }}</h3>
                 <p class="text-sm text-shelf-muted mb-3">{{ _('The key comes from Google Cloud, not from a Google Books account.') }}</p>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
@@ -529,11 +529,11 @@
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
             <div>
                 <label for="google_books_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('API Key') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="google_books_api_key" name="google_books_api_key"
                            x-model="googleBooksKey" autocomplete="new-password"
                            placeholder="{% if secrets_saved['google_books_api_key'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Optional Google Books API key') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testGoogleBooks"
                             :disabled="googleBooksTesting || (!googleBooksKey && !googleBooksSaved)"
@@ -582,7 +582,7 @@
 
         <!-- Help Modal -->
         <div x-show="showTmdbHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showTmdbHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Getting a TMDb credential') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('themoviedb.org') }}</span> {{ _('and create a free account') }}</li>
@@ -602,10 +602,10 @@
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
             <div>
                 <label for="tmdb_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('TMDb credential (API Key or Read Access Token)') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="tmdb_api_key" name="tmdb_api_key" x-model="tmdbKey" autocomplete="new-password"
                            placeholder="{% if secrets_saved['tmdb_api_key'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Your TMDb API key or read access token') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testTmdb"
                             :disabled="tmdbTesting || (!tmdbKey && !tmdbSaved)"
@@ -765,7 +765,7 @@
 
         <!-- Help Modal -->
         <div x-show="showIgdbHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showIgdbHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl" @click.stop>
+            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
                 <h3 class="text-lg font-bold mb-3">{{ _('Getting IGDB Credentials') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('dev.twitch.tv/console') }}</span> {{ _('and log in with a Twitch account') }}</li>
@@ -791,10 +791,10 @@
             </div>
             <div>
                 <label for="igdb_client_secret" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Twitch Client Secret') }}</label>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <input type="password" id="igdb_client_secret" name="igdb_client_secret" x-model="igdbSecret" autocomplete="new-password"
                            placeholder="{% if secrets_saved['igdb_client_secret'] %}{{ _('Saved — leave blank to keep') }}{% else %}{{ _('Your Twitch Client Secret') }}{% endif %}"
-                           class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                           class="basis-full sm:flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <button type="button"
                             @click="testIgdb"
                             :disabled="igdbTesting || ((!igdbId || !igdbSecret) && !igdbSaved)"

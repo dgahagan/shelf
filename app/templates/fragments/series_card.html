@@ -65,7 +65,7 @@
                         class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-muted rounded-lg text-xs hover:text-shelf-text hover:border-shelf-accent/50 transition-colors disabled:opacity-50"
                         data-testid="watch-series" x-text="watchLabel">{{ pgettext('series watch', 'Watching') if s.watched else _('Watch for new volumes') }}</button>
                 {% elif radar and s.watched %}
-                <span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-shelf-accent/20 text-shelf-accent2" data-testid="watching-pill">{{ _('Watching') }}</span>
+                <span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-shelf-accent/20 text-shelf-accent2" data-testid="watching-pill">{{ pgettext('series watch', 'Watching') }}</span>
                 {% endif %}
                 {% if has_hardcover and can_edit and s.book_family %}
                 <button @click="fetchDescription"

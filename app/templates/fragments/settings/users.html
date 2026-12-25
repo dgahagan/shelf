@@ -16,17 +16,17 @@
         <!-- User list -->
         <div class="space-y-2 mb-6">
             <template x-for="u in users" :key="u.id">
-                <div class="flex items-center justify-between gap-3 bg-shelf-bg rounded-lg px-4 py-3">
-                    <div class="flex-1 min-w-0 wrap-anywhere" :data-managed="u.managed ? 'true' : 'false'" data-testid="user-row-name">
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-shelf-bg rounded-lg px-4 py-3">
+                    <div class="basis-full sm:flex-1 min-w-0 wrap-anywhere" :data-managed="u.managed ? 'true' : 'false'" data-testid="user-row-name">
                         <span class="font-medium text-shelf-text" x-text="u.display_name || u.username"></span>
                         {# A managed reader has an internal username and no sign-in
                            (managed readers, T10): say what it is instead. #}
                         <span x-show="!u.managed" class="text-shelf-muted text-sm ml-1" x-text="'@' + u.username"></span>
                         <span x-show="u.managed" class="text-shelf-muted text-sm ml-1" data-testid="user-reader-label">{{ _('Reader (no sign-in)') }}</span>
                     </div>
-                    <div class="flex-1 min-w-0 text-xs text-shelf-muted" data-testid="user-memberships">
+                    <div class="basis-full sm:flex-1 min-w-0 text-xs text-shelf-muted" data-testid="user-memberships">
                         <template x-for="m in u.memberships" :key="m.household_id">
-                            <span class="mr-2 whitespace-nowrap"><span x-text="m.name"></span> (<span x-text="roleLabel(m.role)"></span>)</span>
+                            <span class="mr-2 wrap-anywhere"><span x-text="m.name"></span> (<span x-text="roleLabel(m.role)"></span>)</span>
                         </template>
                     </div>
                     {# A reader can hold neither the server-admin flag nor a

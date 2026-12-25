@@ -9822,3 +9822,15 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   become as bought and filed no CD. The scan test had seeded no barcode.
 - **Verify:** `python -m pytest tests/test_scan_music.py -k its_own_barcode -q`
 - **Status:** documented.
+
+## G304 — When a centred dialog holds text that is translated
+
+- **Rule:** give the card `max-h-[calc(100dvh-2rem)] overflow-y-auto`, and test a
+  long one by itself on a short screen in German.
+- **Why:** a `fixed inset-0 flex items-center justify-center` overlay centres its
+  card, so a card that is too tall runs off both edges with its title and its
+  close button, and the page behind cannot scroll it back.
+- **Evidence:** 2026-12-24: the TMDb help in Settings fitted in English and not in
+  German at 320x610. The page walk in `test_responsive.py` opens no dialog.
+- **Verify:** `python -m pytest tests/e2e/test_responsive.py -q -m e2e -k dialog`
+- **Status:** pinned for the two longest of the six dialogs in Settings.
