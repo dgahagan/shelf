@@ -8,15 +8,16 @@ msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-11-29 12:24-0500\n"
-"PO-Revision-Date: 2026-11-27 23:58-0500\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"PO-Revision-Date: 2026-12-25 06:56+0000\n"
+"Last-Translator: Anonymous <anonymous@users.noreply.hosted.weblate.org>\n"
 "Language: de\n"
-"Language-Team: de <LL@li.org>\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Language-Team: German <https://hosted.weblate.org/projects/shelf-library/messages/de/>\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: app/auth.py:632
 msgid "Switch back to yourself to do this."
@@ -10992,7 +10993,7 @@ msgid "Promoting a reader makes them a full account with a viewer role. Everythi
 msgstr "Aus dem Leserprofil wird ein vollwertiges Konto mit der Rolle „Nur ansehen“. Alles Eingetragene bleibt erhalten. Die Betreuung endet."
 
 #: app/templates/fragments/sharing_readers.html:137
-#, python-format
+#, fuzzy, python-format
 msgid "Give %(name)s their own sign-in? Guardians will no longer read as them."
 msgstr "%(name)s eine eigene Anmeldung geben? Betreuungspersonen können dann nicht mehr als %(name)s lesen."
 
