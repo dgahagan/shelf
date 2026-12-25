@@ -16,14 +16,19 @@ from app.services.title_match import (
     game_title_agrees,
     has_subtitle,
     key_numbers,
+    no_other_fits,
+    same_book,
     same_volume,
+    says_more,
     search_title_agrees,
+    spaced_colon,
     subtitle_keys,
+    subtitle_text,
     title_key,
     titles_agree,
     titles_match_exactly,
 )
-from tests.test_title_scripts import DIFFERENT
+from tests.test_title_scripts import DIFFERENT, LONG
 
 
 # Matrix row label -> (row title, catalog title, must accept).
@@ -461,6 +466,45 @@ class TestSearchTitleAgrees:
         assert search_title_agrees(None, ["Dune"]) is False
 
 
+NORTH = "The Complete Illustrated Chronicles of the Northern Kingdom, Saga"
+
+
+@pytest.mark.parametrize("a,b,agree", [
+    (f"{NORTH} Volume One", f"{NORTH}: Volume Two", False),
+    (f"{NORTH} Volume 1", f"{NORTH}: Volume 2", False),
+    (f"{NORTH} Volume 1", f"{NORTH} (Volume Two)", False),
+    ("The Hitchhiker's Guide to the Galaxy Radio Scripts: Primary Phase",
+     "The Hitchhiker's Guide to the Galaxy Radio Scripts: Tertiary Phase", False),
+    # The same numbers in another place: the volume is 2 here, and the part is 1
+    (f"{NORTH} Volume 1", f"{NORTH}: Volume 2, Part 1", False),
+    (LONG * 2 + "Capital Volume One Part Two", LONG * 2 + "Capital: Volume Two Part One", False),
+    # The number stands alone behind the decoration
+    (f"{NORTH} Volume 1", f"{NORTH}: 2", False),
+    (f"{NORTH} Volume 1", f"{NORTH}: #2", False),
+    (f"{NORTH} Volume 1", f"{NORTH} (#2)", False),
+    (f"{NORTH} Volume 1", f"{NORTH}: II", False),
+    # Pins: the same volume, a number that names no volume, and more on one side
+    (f"{NORTH} Volume 2", f"{NORTH}: #2", True),
+    (f"{NORTH} Volume 2", f"{NORTH}: Volume 2, Part 1", True),
+    (f"{NORTH} Volume One", f"{NORTH}: Volume One", True),
+    (f"{NORTH} Volume 1", f"{NORTH}: Volume One", True),
+    ("1984", "1984 (50th Anniversary Edition)", True),
+    ("1984", "1984: Volume 2", True),
+    (f"{NORTH} 2004", f"{NORTH} (50th Anniversary Edition)", True),
+    ("300", "300: Volume 1", True),
+    ("Fahrenheit 451", "Fahrenheit 451 (Book 2 of the Classics)", True),
+    ("Catch-22", "Catch-22: 50th Anniversary Edition", True),
+    ("Mistborn Book 1", "Mistborn Book 1 (Mistborn, 1)", True),
+    ("Saga", "Saga: Volume Two", True),
+    ("The Final Empire", "The Final Empire (Mistborn, Book One)", True),
+    ("Saga Volume 1", "Saga Volume 1 (Book 3 of X)", True),
+    ("第1巻 三体", "三体: 第2巻", False),
+])
+def test_what_stands_behind_the_decoration(a, b, agree):
+    assert titles_agree(a, b) is agree
+    assert titles_agree(b, a) is agree
+
+
 @pytest.mark.parametrize("title,expected", [
     ("Foundation: Book Two", True), ("Foundation", False), ("Foundation:", False),
     ("Foundation (Book Two)", False), ("The Hobbit, or There and Back Again", False), ("3:10", False),
@@ -635,6 +679,398 @@ class TestSameVolume:
         assert len(pairs) >= 52
         for a, b in pairs:
             assert _same_volume((start + a, None), (start + b, None)) is False, (a, b)
+
+
+# --- two books under one series name ------------------------------------------------
+
+# (a, b, one book?, shares a linked item?), each side as (title, stored subtitle or
+# None). The Hardcover import and the format links run every row, both ways round.
+# "One book" is the answer for an item with no Hardcover id, and for a link. The last
+# column is the answer when the item is linked to another Hardcover book.
+BOOK_PAIRS = [
+    # Two books.
+    (("The Lord of the Rings: The Fellowship of the Ring", None),
+     ("The Lord of the Rings: The Two Towers", None), False, False),
+    (("The Lord of the Rings: The Two Towers", None),
+     ("The Lord of the Rings: The Return of the King", None), False, False),
+    (("Star Wars: Heir to the Empire", None), ("Star Wars: Dark Force Rising", None), False, False),
+    (("Star Wars: Thrawn: Alliances", None), ("Star Wars: Thrawn: Treason", None), False, False),
+    (("Dune: House Atreides", None), ("Dune: House Harkonnen", None), False, False),
+    (("The Walking Dead: Rise of the Governor", None),
+     ("The Walking Dead: The Fall of the Governor", None), False, False),
+    (("Discworld - Guards! Guards!", None), ("Discworld - Men at Arms", None), False, False),
+    (("A Series of Unfortunate Events: The Bad Beginning", None),
+     ("A Series of Unfortunate Events: The Reptile Room", None), False, False),
+    (("Halo: The Fall of Reach", None), ("Halo: First Strike", None), False, False),
+    (("Dungeons & Dragons: Player's Handbook", None),
+     ("Dungeons & Dragons: Monster Manual", None), False, False),
+    (("Batman: Volume 1: The Court of Owls", None),
+     ("Batman: Volume 1: I Am Gotham", None), False, False),
+    (("Sapiens: A Brief History of Humankind", None),
+     ("Sapiens: A Graphic History: The Birth of Humankind", None), False, False),
+    (("The Lord of the Rings", "The Fellowship of the Ring"),
+     ("The Lord of the Rings", "The Two Towers"), False, False),
+    (("The Lord of the Rings: The Fellowship of the Ring", None),
+     ("The Lord of the Rings", "The Two Towers"), False, False),
+    (("Star Wars: Thrawn", "Alliances"), ("Star Wars: Thrawn", "Treason"), False, False),
+    (("The Lord of the Rings: The Two Towers, Illustrated Edition", None),
+     ("The Lord of the Rings: The Return of the King (Illustrated Edition)", None), False, False),
+    (("Dune: House Atreides: A Novel", None), ("Dune: House Corrino: A Novel", None), False, False),
+    (("The Lord of the Rings: Boxed Set", None),
+     ("The Lord of the Rings: The Two Towers", None), False, False),
+    (("The Lord of the Rings: The Complete Trilogy", None),
+     ("The Lord of the Rings: The Two Towers", None), False, False),
+    (("The Lord of the Rings: The Fellowship of the Ring (The Lord of the Rings, #1)", None),
+     ("The Lord of the Rings: The Two Towers (The Lord of the Rings, #2)", None), False, False),
+    (("The Lord of the Rings: The Fellowship of the Ring (Tolkien Classics)", None),
+     ("The Lord of the Rings: The Two Towers (Tolkien Classics)", None), False, False),
+    (("Der Herr der Ringe: Die Gefährten", None),
+     ("Der Herr der Ringe: Die zwei Türme", None), False, False),
+    (("Die Zwerge: Der Krieg der Zwerge", None),
+     ("Die Zwerge: Die Rache der Zwerge", None), False, False),
+    (("Eberhofer: Winterkartoffelknödel. Kriminalroman", None),
+     ("Eberhofer: Dampfnudelblues. Kriminalroman", None), False, False),
+    (("Le Seigneur des anneaux : La Communauté de l'anneau", None),
+     ("Le Seigneur des anneaux : Les Deux Tours", None), False, False),
+    (("Fondation : Le Cycle de Fondation", None),
+     ("Fondation : Terre et Fondation", None), False, False),
+    (("Arsène Lupin - L'Aiguille creuse", None),
+     ("Arsène Lupin - Le Bouchon de cristal", None), False, False),
+    (("三体: 黒暗森林", None), ("三体: 死神永生", None), False, False),
+    (("機動戦士ガンダム: 閃光のハサウェイ", None), ("機動戦士ガンダム: 逆襲のシャア", None), False, False),
+    (("Метро 2033: Мраморный рай", None), ("Метро 2033: Путевые знаки", None), False, False),
+    # Two books that still match: the bare name says nothing. Do not "correct" these.
+    (("Star Wars: Thrawn", None), ("Star Wars: Thrawn: Alliances", None), True, False),
+    (("The Lord of the Rings", None), ("The Lord of the Rings: The Two Towers", None), True, False),
+    # One book.
+    (("Dune", None), ("Dune: A Novel", None), True, True),
+    (("Postwar", None), ("Postwar: A History of Europe Since 1945", None), True, False),
+    (("The Hobbit", None), ("The Hobbit: There and Back Again", None), True, False),
+    (("Sapiens", None), ("Sapiens", "A Brief History of Humankind"), True, False),
+    (("Moby-Dick", None), ("Moby-Dick - The Whale", None), True, False),
+    (("Educated: A Memoir", None), ("Educated", None), True, True),
+    (("The Lord of the Rings: The Two Towers", None),
+     ("The Lord of the Rings: The Two Towers", "Being the Second Part of The Lord of the Rings"),
+     True, False),
+    (("Sapiens: A Brief History of Humankind", None),
+     ("Sapiens", "A Brief History of Humankind"), True, True),
+    (("Postwar", "A History of Europe Since 1945"),
+     ("Postwar: A History of Europe since 1945", None), True, True),
+    (("Dune: A Novel", None), ("Dune: Deluxe Edition", None), True, True),
+    (("Dune: 50th Anniversary Edition", None), ("Dune: A Novel", None), True, False),
+    (("Sapiens: A Brief History of Humankind", None),
+     ("Sapiens: Illustrated Edition", None), True, False),
+    (("The Hobbit: There and Back Again", None),
+     ("The Hobbit: Collector's Edition", None), True, False),
+    (("The Lord of the Rings: The Two Towers", None),
+     ("The Lord of the Rings: The Two Towers, Illustrated Edition", None), True, True),
+    (("The Lord of the Rings: The Two Towers: A Novel", None),
+     ("The Lord of the Rings: The Two Towers (Unabridged)", None), True, True),
+    (("Dune: Penguin Classics Deluxe Edition", None), ("Dune: A Novel", None), True, False),
+    (("The Martian: Movie Tie-In", None), ("The Martian: A Novel", None), True, False),
+    (("Educated: A Memoir", None),
+     ("Educated: The international bestselling memoir", None), True, True),
+    (("Educated: A Memoir", None), ("Educated: The New York Times Bestseller", None), True, False),
+    (("Quiet: The Power of Introverts", None),
+     ("Quiet: The Power of Introverts in a World That Can't Stop Talking", None), True, False),
+    (("Into Thin Air: A Personal Account of the Mt. Everest Disaster", None),
+     ("Into Thin Air: A Personal Account of the Everest Disaster", None), True, False),
+    (("Lab Girl: A Memoir", None),
+     ("Lab Girl: A Story of Trees, Science and Love", None), True, False),
+    (("The Tipping Point: How Little Things Can Make a Big Difference", None),
+     ("The Tipping Point: How Little Things Make a Big Difference", None), True, False),
+    (("The Lord of the Rings: The Two Towers", None),
+     ("The Lord of the Rings: The Two Towers (The Lord of the Rings, #2)", None), True, False),
+    (("Leviathan Wakes: The Expanse, Book 1", None),
+     ("Leviathan Wakes: Book One of the Expanse", None), True, True),
+    (("Dune: A Novel (Dune Chronicles)", None), ("Dune", None), True, False),
+    (("One Piece: Vol. 1", None), ("One Piece: Vol. 1: Romance Dawn", None), True, False),
+    (("Saga: Volume 1", None), ("Saga: Volume 1", "Book 1 of the Saga"), True, False),
+    (("The Eye of the World: Book One of The Wheel of Time", None),
+     ("The Eye of the World", "The Wheel of Time, Book 1"), True, True),
+    (("Das Parfum: Roman", None), ("Das Parfum: Die Geschichte eines Mörders", None), True, False),
+    (("Die Verwandlung: Erzählung", None), ("Die Verwandlung", None), True, False),
+    (("Der Vorleser: Roman", None), ("Der Vorleser: Jubiläumsausgabe", None), True, True),
+    (("Tschick: Roman", None), ("Tschick: Ungekürzte Ausgabe", None), True, True),
+    (("L'Étranger : roman", None), ("L'Étranger : Édition intégrale", None), True, True),
+    (("Candide", None), ("Candide : ou l'Optimisme", None), True, False),
+    (("Sapiens: Eine kurze Geschichte der Menschheit", None), ("Sapiens", None), True, False),
+    (("Momo: Ein Märchen-Roman", None), ("Momo: Roman", None), True, False),
+    (("三体", None), ("三体: 新装版", None), True, True),
+    (("三体: 完全版", None), ("三体: 新装版", None), True, True),
+    # One book that no longer matches: its subtitles differ. Do not "correct" these.
+    (("Dune: Penguin Classics Deluxe Edition", None),
+     ("Dune: The Folio Society Edition", None), False, False),
+    (("Outliers: The Story of Success", None),
+     ("Outliers: Why Some People Succeed and Some Don't", None), False, False),
+    (("Bad Science: The Colour of Truth", None),
+     ("Bad Science: The Color of Truth", None), False, False),
+    (("Sapiens: A Brief History of Humankind", None),
+     ("Sapiens: Eine kurze Geschichte der Menschheit", None), False, False),
+    # A Chinese or Japanese title starts its subtitle at a colon with no space.
+    (("三体：黒暗森林", None), ("三体：死神永生", None), False, False),
+    (("三体：第1巻", None), ("三体：第2巻", None), False, False),
+    (("ノルウェイの森: 上巻", None), ("ノルウェイの森：上巻", None), True, True),
+    (("三体：第1巻", None), ("三体: 第一巻", None), True, True),
+    (("三体：死神永生", None), ("三体: 死神永生", None), True, True),
+]
+
+
+def book_pairs():
+    """The `BOOK_PAIRS`, each both ways round."""
+    return [(*pair, one, linked) for a, b, one, linked in BOOK_PAIRS for pair in ((a, b), (b, a))]
+
+
+# A name written against its edition or its number, with no space between them. As
+# `BOOK_PAIRS`, but the two sides are titles, and there is no linked case.
+ATTACHED_PAIRS = [
+    ("三体：黒暗森林（新装版）", "三体：死神永生（新装版）", False),
+    ("三体：黒暗森林（新版）", "三体：死神永生（新版）", False),
+    ("三体：黒暗森林", "三体：死神永生（新装版）", False),
+    ("三体：黒暗森林（第3版）", "三体：死神永生（第3版）", False),
+    ("三体：自費出版", "三体：海賊版", False),
+    ("神探：1月物語", "神探：1日旅程", False),
+    ("三体：1黑暗森林", "三体：1死神永生", False),
+    ("三体：黒暗森林", "三体：黒暗森林（新装版）", True),
+    ("三体：黒暗森林（完全版）", "三体：黒暗森林（新装版）", True),
+    ("三体：1黑暗森林", "三体: 1 黑暗森林", True),
+]
+
+
+# Editions that stand behind a name with no space, in Japanese and Chinese writing
+HAN_EDITIONS = (
+    "限定版 特装版 豪華版 豪华版 普及版 記念版 紀念版 纪念版 増補版 增補版 增补版 增訂版 增订版 "
+    "精装版 精裝版 愛藏版 爱藏版 决定版 珍藏本").split()
+ATTACHED_PAIRS += [pair for edition in HAN_EDITIONS for pair in (
+    ("三体：黒暗森林", f"三体：黒暗森林（{edition}）", True),
+    (f"三体：黒暗森林{edition}", f"三体：死神永生{edition}", False))]
+# A pin: "ウィキペディア日本語版" is a name, so a language is not taken off
+ATTACHED_PAIRS.append(("百科：ウィキペディア", "百科：ウィキペディア日本語版", False))
+
+
+# A stored subtitle that repeats the main title says nothing. As `BOOK_PAIRS`.
+FARM = "Animal Farm"
+REPEATED = [
+    ((FARM, FARM), (f"{FARM}: A Fairy Story", None), True),
+    ((FARM, "ANIMAL FARM!"), (f"{FARM}: A Fairy Story", None), True),
+    ((FARM, FARM), (FARM, "A Fairy Story"), True),
+    ((f"{FARM}: A Fairy Story", FARM), (FARM, None), True),
+    (("The Gunslinger", "The Gunslinger"), ("The Gunslinger: Revised by the Author", None), True),
+    (("The Gunslinger", "Gunslinger"), ("Gunslinger: Revised by the Author", None), True),
+    (("1984", "1984"), ("1984: A Fable of Power", None), True),
+    (("三体", "三体"), ("三体：黒暗森林", None), True),
+    # Pins: another book, and a stored subtitle that says more than the main title
+    ((f"{FARM}: A Fairy Story", FARM), (f"{FARM}: The Musical", None), False),
+    ((FARM, "Animal Farm Revisited"), (f"{FARM}: A Fairy Story", None), False),
+    (("Saga: Volume 1", "Saga"), ("Saga: Volume 2", "Saga"), False),
+]
+
+
+def repeated_pairs():
+    """The `REPEATED`, each both ways round."""
+    return [(*pair, one) for a, b, one in REPEATED for pair in ((a, b), (b, a))]
+
+
+def attached_pairs():
+    """The `ATTACHED_PAIRS`, each both ways round."""
+    return [(*pair, one) for a, b, one in ATTACHED_PAIRS for pair in ((a, b), (b, a))]
+
+
+def _import_keys(book):
+    from app.routers.hardcover import _subtitle_key
+    return _subtitle_key(*book)
+
+
+def _words(dropped, stored=None):
+    return set(subtitle_text(subtitle_keys(dropped, stored)))
+
+
+def _same_book(a, b):
+    """`same_book` for two (dropped part, stored subtitle); one answer both ways."""
+    ours, theirs = subtitle_keys(*a), subtitle_keys(*b)
+    answer = same_book(ours, theirs)
+    assert same_book(theirs, ours) is answer
+    return answer
+
+
+class TestSubtitleText:
+    @pytest.mark.parametrize("subtitle,words", [
+        ("The Two Towers", {"two", "towers"}),
+        ("The Two Towers, Illustrated Edition", {"two", "towers"}),
+        ("The Two Towers (Unabridged)", {"two", "towers"}),
+        ("A Novel", set()),
+        ("A Novel of the", set()),
+        ("A Novel of the Roman Empire", {"novel", "roman", "empire"}),
+        ("Illustrated Edition of the Two Towers", {"illustrated", "edition", "two", "towers"}),
+        # A number, and a volume word beside one
+        ("Volume 1: Romance Dawn", {"romance", "dawn"}),
+        ("Book One of the Expanse", {"expanse"}),
+        ("Second Book", set()),
+        ("Romance Dawn, Volume II", {"romance", "dawn"}),
+        ("The Lost Book", {"lost", "book"}),
+        ("50th Anniversary Edition", set()),
+        ("I Am Gotham", {"am", "gotham"}),
+        ("第1巻", set()), ("第一巻", set()), ("上巻", set()), ("巻二", set()), ("後編", set()), ("下", set()),
+        ("第1巻 黒暗森林", {"黒暗森林"}), ("黒暗森林第二部", {"黒暗森林"}), ("地下", {"地下"}),
+        # Only the edition or the number goes, and the name it is written against stays
+        ("黒暗森林（新装版）", {"黒暗森林"}), ("黒暗森林版", {"黒暗森林"}), ("黒暗森林 新装版", {"黒暗森林"}),
+        *((edition, set()) for edition in HAN_EDITIONS),
+        ("自費出版", {"自費出"}), ("第3版", set()), ("第三版", set()), ("黒暗森林第3版", {"黒暗森林"}),
+        ("1月物語", {"月物語"}), ("2001年宇宙の旅", {"年宇宙の旅"}), ("第二部隊", {"隊"}),
+        ("1st 2nd 3rd 4th 2e 1er 1ste 2de Fire", {"fire"}), ("007", set()),
+    ])
+    def test_the_words_that_name_a_book(self, subtitle, words):
+        assert _words(subtitle) == _words("", subtitle) == words
+
+    # Typed out, not read from the module: a word that leaves a list fails here.
+    @pytest.mark.parametrize("small", [
+        "a an the of and in to for from by with on at",
+        "der die das den dem des ein eine einer eines und von vom im zu zum zur für",
+        "le la les un une du de et en", "il lo gli i uno una di e del della", "el los las y",
+        "het een van", "w z i", "и в на",
+    ], ids=["en", "de", "fr", "it", "es", "nl", "pl", "ru"])
+    def test_small_words_count_nowhere(self, small):
+        for word in small.split():
+            assert _words(f"Zebra {word} Lion") == {"zebra", "lion"}, word
+
+    @pytest.mark.parametrize("decoration", [
+        "novel novella memoir thriller edition editions unabridged abridged illustrated annotated "
+        "revised updated expanded complete deluxe special collector's limited anniversary paperback "
+        "hardcover international bestselling bestseller",
+        "Roman Kriminalroman Krimi Ausgabe Auflage ungekürzt ungekürzte Taschenbuch "
+        "Jubiläumsausgabe Taschenbuchausgabe Neuauflage",
+        "récit intégrale poche", "romanzo edizione", "editie uitgave", "powieść wydanie",
+        "роман издание", "完全版 新装版 愛蔵版 決定版 改訂版 修订版 修訂版 典藏版 珍藏版 新版 文庫版 版",
+    ], ids=["en", "de", "fr", "it", "nl", "pl", "ru", "cjk"])
+    def test_an_edition_or_a_kind_of_book_counts_only_before_other_words(self, decoration):
+        for word in decoration.split():
+            assert _words(f"Zebra {word}") == {"zebra"}, word
+            assert _words(f"Zebra {word} Lion") == {"zebra", title_key(word), "lion"}, word
+
+    @pytest.mark.parametrize("word", ["Boxed", "Set", "Box", "Trilogy", "Collection", "Omnibus"])
+    def test_a_box_is_no_decoration(self, word):
+        assert _words(f"The {word}") == {word.lower()}
+
+    def test_neither_field_hides_the_other(self):
+        assert _words("The Two Towers", "Being the Second Part") == {"two", "towers", "being"}
+        assert _words("Volume 1", "Fire") == {"fire"}
+
+
+class TestSameBook:
+    def test_the_table_is_whole(self):
+        assert len(BOOK_PAIRS) == 80
+        assert [one for *_, one, _linked in BOOK_PAIRS].count(True) == 44
+        assert [linked for *_, linked in BOOK_PAIRS].count(True) == 18
+
+    @pytest.mark.parametrize("a,b,one_book,_linked", BOOK_PAIRS)
+    def test_every_row(self, a, b, one_book, _linked):
+        ours, theirs = _import_keys(a), _import_keys(b)
+        assert (same_book(ours, theirs) is not False) is one_book
+        assert same_book(theirs, ours) is same_book(ours, theirs)
+
+    @pytest.mark.parametrize("a,b,one_book", VOLUME_PAIRS)
+    def test_every_volume_row_keeps_its_answer(self, a, b, one_book):
+        """A pin. A row may go from True to None, and still match."""
+        assert (same_book(_import_keys(a), _import_keys(b)) is not False) is one_book
+
+    @pytest.mark.parametrize("start", ["", "The Story Goes On, "])
+    def test_every_way_to_write_a_volume_keeps_two_apart(self, start):
+        """A pin: what `same_volume` keeps apart stays apart."""
+        for a, b in DIFFERENT:
+            numbers = [key_numbers(title_key(t)) for t in (a, b)]
+            if all(numbers) and numbers[0] != numbers[1]:
+                assert _same_book((start + a, None), (start + b, None)) is False, (a, b)
+
+    @pytest.mark.parametrize("a,b,expected", [
+        # equal words, or none: what the numbers say
+        (("The Two Towers", None), ("", "Two Towers"), True),
+        (("A Novel", None), ("Deluxe Edition", None), True),
+        (("A Novel", None), ("50th Anniversary Edition", None), None),
+        (("", None), ("", None), True),
+        # one is part of the other
+        (("", None), ("The Two Towers", None), None),
+        (("The Two Towers", None), ("The Two Towers", "Being the Second Part"), None),
+        # each has a word the other lacks
+        (("The Two Towers", None), ("The Return of the King", None), False),
+        (("The Roman Empire", None), ("The Greek Empire", None), False),
+        (("Volume 1", "Fire"), ("Volume 1", "Ice"), False),
+        (("Boxed Set", None), ("The Two Towers", None), False),
+        (("The Complete Trilogy", None), ("The Two Towers", None), False),
+        # the same words, another volume
+        (("Fire, Volume 1", None), ("Fire, Volume 2", None), False),
+    ])
+    def test_the_words_decide_after_the_numbers(self, a, b, expected):
+        assert _same_book(a, b) is expected
+
+    def test_a_subtitle_may_be_split_over_both_fields(self):
+        assert _same_book(("Thrawn: Alliances", None), ("Thrawn", "Alliances")) is True
+        assert _same_book(("Thrawn", "Alliances"), ("Thrawn", "Treason")) is False
+
+
+class TestNoOtherFits:
+    FELLOWSHIP, TOWERS, BARE = (
+        subtitle_keys(s, None) for s in ("The Fellowship of the Ring", "The Two Towers", ""))
+    BEING = subtitle_keys("The Two Towers", "Being the Second Part of The Lord of the Rings")
+
+    def _both(self, a, b, known):
+        answer = no_other_fits(a, b, known)
+        assert no_other_fits(b, a, known) is answer
+        return answer
+
+    def test_a_bare_name_is_not_placed_among_two_books(self):
+        assert self._both(self.BARE, self.TOWERS, [self.TOWERS, self.FELLOWSHIP]) is False
+        assert self._both(self.BARE, self.TOWERS, [self.TOWERS, self.BARE]) is True
+
+    def test_a_longer_subtitle_still_meets_its_book(self):
+        assert self._both(self.TOWERS, self.BEING,
+                          [self.FELLOWSHIP, self.TOWERS, self.BEING, self.BARE]) is True
+
+    def test_two_books_of_equal_words_are_always_one(self):
+        assert self._both(self.TOWERS, self.TOWERS, [self.FELLOWSHIP, self.BEING]) is True
+
+    def test_only_books_with_the_same_numbers_count(self):
+        one, dawn, clown, ice = (subtitle_keys(s, None) for s in (
+            "Vol. 1", "Vol. 1: Romance Dawn", "Vol. 2: Buggy the Clown", "Vol. 1: Ice"))
+        assert self._both(one, dawn, [one, dawn, clown]) is True
+        assert self._both(one, dawn, [one, dawn, ice]) is False
+
+    def test_a_second_volume_still_refuses(self):
+        """A pin of `not_among_volumes`."""
+        two, three = (subtitle_keys(f"The Graphic Edition, Volume {n}", None) for n in (2, 3))
+        assert self._both(self.BARE, two, [three]) is False
+
+
+# A subtitle colon with no space, in each form: (title, with the space).
+COLONS = [
+    ("三体：第1巻", "三体: 第1巻"), ("三体:第1巻", "三体: 第1巻"),
+    ("三体： 第1巻", "三体: 第1巻"), ("三体:\u3000第1巻", "三体: 第1巻"),
+    ("三体：\u3000第1巻", "三体: 第1巻"), ("ガンダム：閃光", "ガンダム: 閃光"),
+    ("채식주의자：소설", "채식주의자: 소설"),
+    ("ｶﾞﾝﾀﾞﾑ：第1巻", "ｶﾞﾝﾀﾞﾑ: 第1巻"), ("三体：黒暗：森林", "三体: 黒暗: 森林"),
+]
+NO_SUBTITLE = ["Re：ゼロから始める異世界生活", "12：30", "3：10 to Yuma", "三体：", "三体： "]
+
+
+@pytest.mark.parametrize("title,spaced", [
+    *COLONS, *((title, title) for title in NO_SUBTITLE), ("Saga： Volume 1", "Saga： Volume 1"),
+    ("三体: 第1巻", "三体: 第1巻"), ("", ""),
+])
+def test_a_colon_after_a_chinese_or_japanese_character_gets_a_space(title, spaced):
+    assert spaced_colon(title) == spaced
+
+
+@pytest.mark.parametrize("a,b,more", [
+    (("The Two Towers", None), ("", None), True),
+    (("The Graphic Edition, Volume 2", None), ("The Graphic Edition", None), True),
+    (("Part One", "Volume 1"), ("Part One", None), True),
+    (("", None), ("", None), False),
+    (("A Novel", None), ("", None), False),
+    (("Volume 1", None), ("Vol. 1", None), False),
+])
+def test_which_of_two_books_says_more(a, b, more):
+    ours, theirs = subtitle_keys(*a), subtitle_keys(*b)
+    assert says_more(ours, theirs) is more
+    assert says_more(theirs, ours) is False
 
 
 # --- numbers written as words -----------------------------------------------------

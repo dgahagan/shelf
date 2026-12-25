@@ -23,7 +23,7 @@ msgid "Switch back to yourself to do this."
 msgstr ""
 
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
-#: app/templates/intake.html:181 app/templates/item_edit.html:123
+#: app/templates/intake.html:181 app/templates/item_edit.html:137
 #: app/templates/location_order.html:42 app/templates/valuation_report.html:80
 msgid "Title"
 msgstr "标题"
@@ -42,13 +42,13 @@ msgstr "类型"
 #: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:162
-#: app/templates/intake.html:202 app/templates/item_edit.html:97
-#: app/templates/item_edit.html:336 app/templates/item_edit.html:341
+#: app/templates/intake.html:202 app/templates/item_edit.html:101
+#: app/templates/item_edit.html:350 app/templates/item_edit.html:355
 msgid "Location"
 msgstr "位置"
 
 #: app/browse_columns.py:66 app/browse_filters.py:388
-#: app/templates/item_detail.html:253 app/templates/item_edit.html:159
+#: app/templates/item_detail.html:253 app/templates/item_edit.html:173
 msgid "Status"
 msgstr "状态"
 
@@ -64,32 +64,32 @@ msgstr "价值"
 #: app/services/audnexus.py:211 app/services/duplicates.py:93
 #: app/templates/browse.html:82
 #: app/templates/fragments/manual_add_form.html:157
-#: app/templates/item_edit.html:95 app/templates/item_edit.html:252
-#: app/templates/item_edit.html:256 app/templates/location_order.html:42
+#: app/templates/item_edit.html:99 app/templates/item_edit.html:266
+#: app/templates/item_edit.html:270 app/templates/location_order.html:42
 msgid "Series"
 msgstr "系列"
 
 #: app/browse_columns.py:70 app/services/audnexus.py:207
 #: app/services/duplicates.py:90
 #: app/templates/fragments/manual_add_form.html:98
-#: app/templates/item_edit.html:139
+#: app/templates/item_edit.html:153
 msgid "Publisher"
 msgstr "出版社"
 
 #: app/browse_columns.py:71 app/services/audnexus.py:208
 #: app/templates/fragments/manual_add_form.html:101
-#: app/templates/fragments/music_match.html:29 app/templates/item_edit.html:140
+#: app/templates/fragments/music_match.html:29 app/templates/item_edit.html:154
 msgid "Year"
 msgstr "年份"
 
 #: app/browse_columns.py:72 app/templates/fragments/page_launcher.html:10
-#: app/templates/item_edit.html:258 app/templates/share.html:12
+#: app/templates/item_edit.html:272 app/templates/share.html:12
 msgid "Pages"
 msgstr "页数"
 
 #: app/browse_columns.py:73 app/browse_filters.py:397
 #: app/services/duplicates.py:80 app/templates/account.html:32
-#: app/templates/browse.html:98 app/templates/item_edit.html:144
+#: app/templates/browse.html:98 app/templates/item_edit.html:158
 msgid "Language"
 msgstr "语言"
 
@@ -99,7 +99,7 @@ msgid "Added"
 msgstr "添加日期"
 
 #: app/browse_columns.py:75 app/services/duplicates.py:88
-#: app/templates/item_edit.html:403 app/templates/scan.html:155
+#: app/templates/item_edit.html:417 app/templates/scan.html:155
 msgid "Platform"
 msgstr "平台"
 
@@ -108,8 +108,8 @@ msgid "ISBN/UPC"
 msgstr "ISBN/UPC"
 
 #: app/browse_columns.py:77 app/templates/fragments/item_tags.html:3
-#: app/templates/fragments/settings/tags.html:6 app/templates/item_edit.html:99
-#: app/templates/item_edit.html:457
+#: app/templates/fragments/settings/tags.html:6
+#: app/templates/item_edit.html:103 app/templates/item_edit.html:471
 msgid "Tags"
 msgstr "标签"
 
@@ -118,7 +118,7 @@ msgid "Choose distinct known media types, without combining single and multiple 
 msgstr "请选择互不重复的已知媒体类型，且不要同时使用单选和多选类型筛选。"
 
 #: app/browse_filters.py:378 app/templates/browse.html:546
-#: app/templates/fragments/periodical_scan_result.html:29
+#: app/templates/fragments/periodical_scan_result.html:30
 #: app/templates/logs.html:31 app/templates/series.html:25
 #: app/templates/trip.html:71
 msgid "Search"
@@ -156,7 +156,7 @@ msgstr "游戏时长"
 #: app/browse_filters.py:401 app/services/duplicates.py:78
 #: app/templates/browse.html:112
 #: app/templates/fragments/disc_format_filter.html:6
-#: app/templates/item_edit.html:414
+#: app/templates/item_edit.html:428
 msgid "Disc format"
 msgstr ""
 
@@ -871,14 +871,14 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:508
+#: app/main.py:513
 msgid "This page was open for someone else. Reload it and try again."
 msgstr ""
 
-#: app/main.py:1423 app/routers/cover_review.py:279
+#: app/main.py:1428 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
-#: app/routers/items.py:903 app/routers/items.py:1257 app/routers/items.py:1390
+#: app/routers/items.py:903 app/routers/items.py:1260 app/routers/items.py:1398
 #: app/routers/items_board_games.py:449 app/routers/items_covers.py:299
 #: app/routers/items_covers.py:347 app/routers/items_covers.py:381
 #: app/routers/items_covers.py:413 app/routers/items_covers.py:462
@@ -1096,7 +1096,7 @@ msgstr ""
 #: app/routers/account.py:305 app/routers/account.py:370
 #: app/routers/account.py:375 app/routers/duplicates.py:65
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
-#: app/routers/items.py:989 app/routers/items.py:1090 app/routers/items.py:1571
+#: app/routers/items.py:989 app/routers/items.py:1090 app/routers/items.py:1579
 #: app/routers/journal.py:161 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
@@ -1364,7 +1364,7 @@ msgstr "用户已删除"
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:215
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:332 app/routers/item_copies.py:183
-#: app/routers/item_copies.py:240 app/routers/items.py:1449
+#: app/routers/item_copies.py:240 app/routers/items.py:1457
 #: app/routers/items_catalog.py:698 app/routers/items_scan_modes.py:107
 #: app/routers/related_media.py:43 app/routers/related_media.py:79
 #: app/routers/related_media.py:103 app/routers/related_media.py:120
@@ -1566,7 +1566,7 @@ msgstr "你只能取消自己的认领。"
 msgid "Title required"
 msgstr "标题为必填项"
 
-#: app/routers/hardcover.py:266 app/templates/fragments/scan_result.html:284
+#: app/routers/hardcover.py:266 app/templates/fragments/scan_result.html:287
 msgid "Added to wishlist"
 msgstr "已加入心愿单"
 
@@ -1824,33 +1824,33 @@ msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中�
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1422
+#: app/routers/items.py:1430
 msgid "Status: Cleared"
 msgstr ""
 
-#: app/routers/items.py:1424
+#: app/routers/items.py:1432
 #, python-format
 msgid "Status: %(status)s"
 msgstr ""
 
-#: app/routers/items.py:1458
+#: app/routers/items.py:1466
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/routers/items.py:1513
+#: app/routers/items.py:1521
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1537
+#: app/routers/items.py:1545
 msgid "Item"
 msgstr ""
 
-#: app/routers/items.py:1541
+#: app/routers/items.py:1549
 #, python-format
 msgid "Moved to Trash: %(title)s"
 msgstr ""
 
-#: app/routers/items.py:1578
+#: app/routers/items.py:1586
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -2231,7 +2231,7 @@ msgid "Copy %(n)s is no longer in the collection"
 msgstr "第 %(n)s 册已不在藏品中"
 
 #: app/routers/items_scan_modes.py:245 app/routers/scan_inventory.py:181
-#: app/templates/item_edit.html:147
+#: app/templates/item_edit.html:161
 msgid "Unknown"
 msgstr "未知"
 
@@ -2284,7 +2284,7 @@ msgstr "全部"
 #: app/routers/journal.py:274 app/services/duplicates.py:92
 #: app/templates/fragments/audit_notes.html:4
 #: app/templates/fragments/item_copy_edit.html:107
-#: app/templates/item_edit.html:196
+#: app/templates/item_edit.html:210
 msgid "Notes"
 msgstr "备注"
 
@@ -2603,48 +2603,48 @@ msgstr "近 12 个月没有读完的书"
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr ""
 
-#: app/routers/periodicals.py:47 app/routers/periodicals.py:169
-#: app/routers/periodicals.py:202
+#: app/routers/periodicals.py:47 app/routers/periodicals.py:181
+#: app/routers/periodicals.py:216
 msgid "A valid periodical barcode is required"
 msgstr ""
 
-#: app/routers/periodicals.py:114
+#: app/routers/periodicals.py:124
 msgid "Not a valid periodical barcode"
 msgstr "不是有效的期刊条码"
 
-#: app/routers/periodicals.py:127
+#: app/routers/periodicals.py:137
 msgid "This periodical issue is already in the collection"
 msgstr "这一期期刊已在藏品中"
 
-#: app/routers/periodicals.py:137
+#: app/routers/periodicals.py:147
 msgid "The ISSN metadata source is rate-limiting requests. The barcode was decoded; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:138
+#: app/routers/periodicals.py:148
 msgid "The ISSN metadata source could not be reached. The barcode was decoded; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:139
+#: app/routers/periodicals.py:149
 msgid "The ISSN metadata source rejected the lookup. The barcode was decoded; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:140
+#: app/routers/periodicals.py:150
 msgid "No publication metadata was returned for this ISSN. Enter the publication title below."
 msgstr ""
 
-#: app/routers/periodicals.py:141
+#: app/routers/periodicals.py:151
 msgid "Publication metadata was unavailable; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:210
+#: app/routers/periodicals.py:224
 msgid "That magazine result is no longer available. Try another result."
 msgstr ""
 
-#: app/routers/periodicals.py:241
+#: app/routers/periodicals.py:255
 msgid "Google Books result selected. Confirm the concrete issue details before adding it."
 msgstr ""
 
-#: app/routers/periodicals.py:267
+#: app/routers/periodicals.py:282
 msgid "A valid periodical barcode and publication title are required"
 msgstr "需要有效的期刊条码和刊名"
 
@@ -3333,7 +3333,7 @@ msgstr ""
 msgid "valuation_history: %(count)s row(s) not merged — local valuation history already exists"
 msgstr ""
 
-#: app/services/archive_plan.py:86 app/services/item_write.py:399
+#: app/services/archive_plan.py:86 app/services/item_write.py:400
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr "无效的可见范围：%(value)r"
@@ -3618,7 +3618,7 @@ msgid "United States"
 msgstr "美国"
 
 #: app/services/audnexus.py:204 app/services/duplicates.py:91
-#: app/templates/item_edit.html:124
+#: app/templates/item_edit.html:138
 msgid "Subtitle"
 msgstr "副标题"
 
@@ -3627,7 +3627,7 @@ msgid "Authors"
 msgstr "作者"
 
 #: app/services/audnexus.py:206 app/services/duplicates.py:85
-#: app/templates/item_edit.html:425
+#: app/templates/item_edit.html:439
 msgid "Narrator"
 msgstr "朗读者"
 
@@ -4508,7 +4508,7 @@ msgstr ""
 msgid "Bgg id"
 msgstr ""
 
-#: app/services/duplicates.py:77 app/templates/item_edit.html:190
+#: app/services/duplicates.py:77 app/templates/item_edit.html:204
 msgid "Description"
 msgstr "简介"
 
@@ -4532,7 +4532,7 @@ msgstr ""
 msgid "Min players"
 msgstr ""
 
-#: app/services/duplicates.py:86 app/templates/item_edit.html:125
+#: app/services/duplicates.py:86 app/templates/item_edit.html:139
 msgid "Original title"
 msgstr "原名"
 
@@ -4628,65 +4628,65 @@ msgstr ""
 msgid "URL must use http:// or https://"
 msgstr ""
 
-#: app/services/item_write.py:299
+#: app/services/item_write.py:300
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr "无效的 ISBN：%(value)s"
 
-#: app/services/item_write.py:316 app/services/reading_imports.py:770
+#: app/services/item_write.py:317 app/services/reading_imports.py:770
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr "未知的媒体类型：%(value)r"
 
-#: app/services/item_write.py:329 app/services/write_targets.py:98
+#: app/services/item_write.py:330 app/services/write_targets.py:98
 #, python-format
 msgid "Location %(value)s not found"
 msgstr ""
 
-#: app/services/item_write.py:346
+#: app/services/item_write.py:347
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr "未知的游戏平台：%(value)r"
 
-#: app/services/item_write.py:357
+#: app/services/item_write.py:358
 #, python-format
 msgid "Unknown disc format: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:367
+#: app/services/item_write.py:368
 #, python-format
 msgid "Unknown digitization state: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:382 app/services/item_write.py:1035
+#: app/services/item_write.py:383 app/services/item_write.py:1036
 #, python-format
 msgid "Invalid reading status: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:421
+#: app/services/item_write.py:422
 msgid "Owned must be 0 or 1"
 msgstr "“已拥有”必须为 0 或 1"
 
-#: app/services/item_write.py:439
+#: app/services/item_write.py:440
 msgid "Wishlisted must be true or false"
 msgstr "“心愿单”必须为 true 或 false"
 
-#: app/services/item_write.py:573 app/services/item_write.py:578
-#: app/services/item_write.py:587
+#: app/services/item_write.py:574 app/services/item_write.py:579
+#: app/services/item_write.py:588
 msgid "An owned item cannot be on the wishlist"
 msgstr "已拥有的条目不能在心愿单中"
 
-#: app/services/item_write.py:966
+#: app/services/item_write.py:967
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s”在回收站中，已占用此 %(field)s。请先从回收站恢复它或将其永久删除，再添加此条目。"
 
-#: app/services/item_write.py:1142
+#: app/services/item_write.py:1143
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s”在回收站中，已占用此 ISBN。请先从回收站恢复它或将其永久删除，再在此使用该 ISBN。"
 
-#: app/services/item_write.py:1159
+#: app/services/item_write.py:1160
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s”在回收站中，已占用此 UPC。请先从回收站恢复它或将其永久删除，再在此使用该 UPC。"
@@ -4906,8 +4906,8 @@ msgstr ""
 msgid "Disc"
 msgstr ""
 
-#: app/services/music_cover_picker.py:91 app/templates/item_edit.html:94
-#: app/templates/item_edit.html:203
+#: app/services/music_cover_picker.py:91 app/templates/item_edit.html:98
+#: app/templates/item_edit.html:217
 msgid "Artwork"
 msgstr "封面"
 
@@ -5476,91 +5476,91 @@ msgstr[0] ""
 msgid "Invalid API key"
 msgstr ""
 
-#: app/services/vision.py:386
+#: app/services/vision.py:390
 msgid "No vision provider configured — set one up in Settings → Integrations"
 msgstr "未配置视觉识别服务——请在「设置 → 集成」中设置"
 
-#: app/services/vision.py:412
+#: app/services/vision.py:416
 msgid "Anthropic API key is not configured"
 msgstr "未配置 Anthropic API 密钥"
 
-#: app/services/vision.py:444
+#: app/services/vision.py:448
 msgid "Anthropic API key was rejected — check it in Settings"
 msgstr "Anthropic API 密钥被拒绝——请在设置中检查"
 
-#: app/services/vision.py:450
+#: app/services/vision.py:454
 #, python-format
 msgid "Anthropic rejected the request (HTTP %(code)s): %(detail)s"
 msgstr "Anthropic 拒绝了请求（HTTP %(code)s）：%(detail)s"
 
-#: app/services/vision.py:451
+#: app/services/vision.py:455
 #, python-format
 msgid "Anthropic API error (HTTP %(code)s) — try again"
 msgstr "Anthropic API 出错（HTTP %(code)s）——请重试"
 
-#: app/services/vision.py:453
+#: app/services/vision.py:457
 msgid "Could not reach the Anthropic API — check your connection"
 msgstr "无法连接 Anthropic API——请检查网络连接"
 
-#: app/services/vision.py:457 app/services/vision.py:472
+#: app/services/vision.py:461 app/services/vision.py:476
 msgid "The Anthropic API returned an unexpected response — try again"
 msgstr ""
 
-#: app/services/vision.py:464
+#: app/services/vision.py:468
 msgid "The model declined to process this image"
 msgstr "模型拒绝处理这张图片"
 
-#: app/services/vision.py:474 app/services/vision.py:538
+#: app/services/vision.py:478 app/services/vision.py:542
 msgid "The model returned an unreadable response — try again"
 msgstr "模型返回了无法解析的响应——请重试"
 
-#: app/services/vision.py:488
+#: app/services/vision.py:492
 msgid "OpenAI API key is not configured"
 msgstr "未配置 OpenAI API 密钥"
 
-#: app/services/vision.py:514
+#: app/services/vision.py:518
 #, python-format
 msgid "Could not reach the OpenAI API at %(url)s"
 msgstr "无法连接位于 %(url)s 的 OpenAI API"
 
-#: app/services/vision.py:516
+#: app/services/vision.py:520
 msgid "OpenAI API key was rejected — check it in Settings"
 msgstr "OpenAI API 密钥被拒绝——请在设置中检查"
 
-#: app/services/vision.py:526
+#: app/services/vision.py:530
 #, python-format
 msgid "OpenAI API rejected the request (HTTP %(code)s): %(detail)s"
 msgstr ""
 
-#: app/services/vision.py:528
+#: app/services/vision.py:532
 #, python-format
 msgid "OpenAI API error (HTTP %(code)s) — try again"
 msgstr ""
 
-#: app/services/vision.py:536
+#: app/services/vision.py:540
 msgid "The OpenAI API returned an unexpected response — try again"
 msgstr "OpenAI API 返回了意外的响应——请重试"
 
-#: app/services/vision.py:559
+#: app/services/vision.py:563
 #, python-format
 msgid "Could not reach Ollama at %(url)s"
 msgstr "无法连接位于 %(url)s 的 Ollama"
 
-#: app/services/vision.py:561
+#: app/services/vision.py:565
 #, python-format
 msgid "Ollama model %(quoted)s not found — pull it with: ollama pull %(model)s"
 msgstr "未找到 Ollama 模型 %(quoted)s——请用以下命令拉取：ollama pull %(model)s"
 
-#: app/services/vision.py:564
+#: app/services/vision.py:568
 #, python-format
 msgid "Ollama error (HTTP %(code)s)"
 msgstr "Ollama 出错（HTTP %(code)s）"
 
-#: app/services/vision.py:572
+#: app/services/vision.py:576
 msgid "Ollama returned an unexpected response — try again"
 msgstr ""
 
-#: app/services/vision.py:574
+#: app/services/vision.py:578
 msgid "The model returned an unreadable response — try a different model"
 msgstr "模型返回了无法解析的响应——请换一个模型"
 
@@ -5709,7 +5709,7 @@ msgstr ""
 #: app/templates/fragments/settings/price_alerts.html:38
 #: app/templates/fragments/settings/release_radar.html:30
 #: app/templates/fragments/settings/romm.html:32 app/templates/home.html:228
-#: app/templates/item_edit.html:441 app/templates/version.html:43
+#: app/templates/item_edit.html:455 app/templates/version.html:43
 msgid "Save"
 msgstr "保存"
 
@@ -6336,11 +6336,11 @@ msgstr "移除标签"
 msgid "Visibility"
 msgstr "可见范围"
 
-#: app/templates/browse.html:150 app/templates/item_edit.html:358
+#: app/templates/browse.html:150 app/templates/item_edit.html:372
 msgid "Everyone in this library"
 msgstr "书库内所有人"
 
-#: app/templates/browse.html:151 app/templates/item_edit.html:359
+#: app/templates/browse.html:151 app/templates/item_edit.html:373
 msgid "Owners and members only"
 msgstr "仅所有者和成员"
 
@@ -6787,7 +6787,7 @@ msgid "and"
 msgstr "和"
 
 #: app/templates/duplicates.html:94
-#: app/templates/fragments/scan_result.html:278
+#: app/templates/fragments/scan_result.html:281
 #: app/templates/fragments/settings/data.html:412
 #: app/templates/fragments/trash_list.html:115
 #: app/templates/fragments/trash_list.html:163
@@ -6975,7 +6975,7 @@ msgstr "备注（可选）"
 #: app/templates/fragments/series_card.html:157
 #: app/templates/fragments/series_card.html:171
 #: app/templates/fragments/series_card.html:210 app/templates/home.html:226
-#: app/templates/intake.html:49 app/templates/item_edit.html:444
+#: app/templates/intake.html:49 app/templates/item_edit.html:458
 #: app/templates/trip.html:96
 msgid "Cancel"
 msgstr "取消"
@@ -7589,238 +7589,242 @@ msgid "That identifier belongs to an item in Trash. Restore that item, or delete
 msgstr "该标识码属于回收站中的某个条目。请先恢复或永久删除该条目，再在此使用。未保存任何内容。"
 
 #: app/templates/item_edit.html:48
+msgid "That ISBN is already assigned to another item of this media type. Nothing was saved."
+msgstr ""
+
+#: app/templates/item_edit.html:52
 msgid "That UPC / EAN is already assigned to another item of this media type. Nothing was saved."
 msgstr "该 UPC / EAN 已被同一媒体类型的另一个条目使用。未保存任何内容。"
 
-#: app/templates/item_edit.html:52
+#: app/templates/item_edit.html:56
 msgid "That media type isn't one Shelf knows — pick one from the list. Nothing was saved."
 msgstr "Shelf 不认识该媒体类型 — 请从列表中选择。未保存任何内容。"
 
-#: app/templates/item_edit.html:56
+#: app/templates/item_edit.html:60
 msgid "That location no longer exists — pick another, or none. Nothing was saved."
 msgstr "该位置已不存在 — 请另选一个，或不选。未保存任何内容。"
 
-#: app/templates/item_edit.html:60
+#: app/templates/item_edit.html:64
 msgid "That game platform isn't in your platform list — pick one, or add it under Settings first. Nothing was saved."
 msgstr "该游戏平台不在你的平台列表中 — 请从列表中选择，或先在设置中添加。未保存任何内容。"
 
-#: app/templates/item_edit.html:64
+#: app/templates/item_edit.html:68
 msgid "That disc format isn't one Shelf knows — pick one from the list. Nothing was saved."
 msgstr ""
 
-#: app/templates/item_edit.html:68
+#: app/templates/item_edit.html:72
 msgid "That status isn't one Shelf recognises. Nothing was saved."
 msgstr "Shelf 无法识别该状态。未保存任何内容。"
 
-#: app/templates/item_edit.html:72
+#: app/templates/item_edit.html:76
 msgid "A rating runs from half a star to five stars. Nothing was saved."
 msgstr "评分范围为半星到五星。未保存任何内容。"
 
-#: app/templates/item_edit.html:76
+#: app/templates/item_edit.html:80
 msgid "Owned must be on or off. Nothing was saved."
 msgstr "“已拥有”只能为开或关。未保存任何内容。"
 
-#: app/templates/item_edit.html:80
+#: app/templates/item_edit.html:84
 msgid "That isn't a visibility Shelf recognises. Nothing was saved."
 msgstr "Shelf 无法识别该可见范围。未保存任何内容。"
 
-#: app/templates/item_edit.html:84
+#: app/templates/item_edit.html:88
 msgid "An item you own can't also be on your wishlist. Nothing was saved."
 msgstr "已拥有的条目不能同时在心愿单中。未保存任何内容。"
 
-#: app/templates/item_edit.html:88
+#: app/templates/item_edit.html:92
 msgid "A number field (year, pages, minutes, series #, value) had something Shelf can't use. Values can't be negative. Nothing was saved."
 msgstr ""
 
-#: app/templates/item_edit.html:92
+#: app/templates/item_edit.html:96
 msgid "Edit sections"
 msgstr "编辑页分区"
 
-#: app/templates/item_edit.html:93 app/templates/item_edit.html:119
+#: app/templates/item_edit.html:97 app/templates/item_edit.html:133
 msgid "General"
 msgstr "常规"
 
-#: app/templates/item_edit.html:96 app/templates/item_edit.html:264
+#: app/templates/item_edit.html:100 app/templates/item_edit.html:278
 msgid "Identifiers"
 msgstr "标识符"
 
-#: app/templates/item_edit.html:98 app/templates/item_edit.html:398
+#: app/templates/item_edit.html:102 app/templates/item_edit.html:412
 msgid "Media Details"
 msgstr "媒体详情"
 
-#: app/templates/item_edit.html:120
+#: app/templates/item_edit.html:134
 msgid "Core catalogue metadata and reading details."
 msgstr "核心目录元数据与阅读信息。"
 
 #: app/templates/fragments/manual_add_form.html:41
-#: app/templates/item_edit.html:129 app/templates/scan.html:120
+#: app/templates/item_edit.html:143 app/templates/scan.html:120
 msgid "Media Type"
 msgstr "媒体类型"
 
-#: app/templates/item_edit.html:163 app/templates/item_edit.html:213
-#: app/templates/item_edit.html:344 app/templates/item_edit.html:406
+#: app/templates/item_edit.html:177 app/templates/item_edit.html:227
+#: app/templates/item_edit.html:358 app/templates/item_edit.html:420
 #: app/templates/scan.html:141 app/templates/scan.html:230
 msgid "None"
 msgstr "无"
 
 #: app/templates/fragments/rating_control.html:16
-#: app/templates/item_edit.html:170
+#: app/templates/item_edit.html:184
 msgid "Your rating"
 msgstr "你的评分"
 
-#: app/templates/item_edit.html:175
+#: app/templates/item_edit.html:189
 msgid "Not rated"
 msgstr "未评分"
 
-#: app/templates/item_edit.html:183
+#: app/templates/item_edit.html:197
 msgid "Date Started"
 msgstr "开始日期"
 
-#: app/templates/item_edit.html:185
+#: app/templates/item_edit.html:199
 msgid "Date Finished"
 msgstr "完成日期"
 
-#: app/templates/item_edit.html:204
+#: app/templates/item_edit.html:218
 msgid "Preview the current cover, upload a replacement, or use a public image URL."
 msgstr "预览当前封面、上传替换图片，或使用公开图片 URL。"
 
 #: app/templates/fragments/cover_search.html:44
-#: app/templates/item_edit.html:210
+#: app/templates/item_edit.html:224
 msgid "Current cover"
 msgstr "当前封面"
 
-#: app/templates/item_edit.html:212
+#: app/templates/item_edit.html:226
 msgid "Cover preview"
 msgstr "封面预览"
 
-#: app/templates/item_edit.html:223
+#: app/templates/item_edit.html:237
 msgid "Drop an image here or click to browse"
 msgstr "将图片拖到此处，或点击选择文件"
 
-#: app/templates/item_edit.html:225
+#: app/templates/item_edit.html:239
 msgid "The replacement is applied when you save the item."
 msgstr "替换图片将在保存条目时生效。"
 
-#: app/templates/item_edit.html:231
+#: app/templates/item_edit.html:245
 msgid "Cover image URL"
 msgstr "封面图片 URL"
 
-#: app/templates/item_edit.html:243
+#: app/templates/item_edit.html:257
 msgid "Use URL"
 msgstr "使用 URL"
 
-#: app/templates/item_edit.html:246
+#: app/templates/item_edit.html:260
 msgid "Public HTTPS image links only. Use URL applies the cover immediately; your other edits are still saved with Save Changes."
 msgstr "仅支持公开的 HTTPS 图片链接。「使用 URL」会立即应用封面；其他修改仍需点击「保存更改」才会保存。"
 
-#: app/templates/item_edit.html:253
+#: app/templates/item_edit.html:267
 msgid "Series membership, position and page count."
 msgstr "所属系列、序号与页数。"
 
-#: app/templates/item_edit.html:257
+#: app/templates/item_edit.html:271
 msgid "Series #"
 msgstr "系列序号"
 
-#: app/templates/item_edit.html:265
+#: app/templates/item_edit.html:279
 msgid "Identifiers printed on this edition."
 msgstr "印在此版本上的标识码。"
 
-#: app/templates/item_edit.html:268
+#: app/templates/item_edit.html:282
 msgid "ISBN"
 msgstr "ISBN"
 
-#: app/templates/item_edit.html:272
+#: app/templates/item_edit.html:286
 msgid "The stored ISBN fails its check digit. It is kept as-is unless you change it here — correcting or clearing it is checked as usual."
 msgstr "已存储的 ISBN 校验位不通过。除非你在此修改，否则将原样保留 — 改正或清空时会照常校验。"
 
-#: app/templates/item_edit.html:277 app/templates/item_edit.html:284
+#: app/templates/item_edit.html:291 app/templates/item_edit.html:298
 msgid "Scan ISBN"
 msgstr "扫码录入 ISBN"
 
-#: app/templates/item_edit.html:285 app/templates/item_edit.html:318
+#: app/templates/item_edit.html:299 app/templates/item_edit.html:332
 msgid "Close scanner"
 msgstr "关闭扫码"
 
-#: app/templates/item_edit.html:301 app/templates/music.html:33
+#: app/templates/item_edit.html:315 app/templates/music.html:33
 msgid "UPC / EAN"
 msgstr "UPC / EAN"
 
-#: app/templates/item_edit.html:301
+#: app/templates/item_edit.html:315
 msgid "UPC-A or EAN-13"
 msgstr "UPC-A 或 EAN-13"
 
-#: app/templates/item_edit.html:305
+#: app/templates/item_edit.html:319
 msgid "The stored UPC / EAN fails its check digit. It is kept as-is unless you change it here — correcting or clearing it is checked as usual."
 msgstr "已存储的 UPC / EAN 校验位不通过。除非你在此修改，否则将原样保留 — 改正或清空时会照常校验。"
 
-#: app/templates/item_edit.html:310 app/templates/item_edit.html:317
+#: app/templates/item_edit.html:324 app/templates/item_edit.html:331
 msgid "Scan UPC / EAN"
 msgstr "扫码录入 UPC / EAN"
 
-#: app/templates/item_edit.html:337
+#: app/templates/item_edit.html:351
 msgid "Ownership, physical location and collection value."
 msgstr "拥有状态、实体位置与藏品价值。"
 
-#: app/templates/item_edit.html:353
+#: app/templates/item_edit.html:367
 msgid "Who can see this item"
 msgstr "谁能看到此条目"
 
-#: app/templates/item_edit.html:361
+#: app/templates/item_edit.html:375
 msgid "Viewers, share links and API tokens do not see an item marked owners and members only."
 msgstr "标记为「仅所有者和成员」的条目，查看者、分享链接和 API 令牌都看不到。"
 
-#: app/templates/item_edit.html:371
+#: app/templates/item_edit.html:385
 msgid "I own this item"
 msgstr "我拥有此条目"
 
-#: app/templates/item_edit.html:382
+#: app/templates/item_edit.html:396
 msgid "On my wishlist"
 msgstr "在我的心愿单中"
 
-#: app/templates/item_edit.html:384
+#: app/templates/item_edit.html:398
 msgid "Uncheck both for a book you read but don't own — reading history stays."
 msgstr "读过但未拥有的书，两项都取消勾选即可 — 阅读记录会保留。"
 
-#: app/templates/item_edit.html:389
+#: app/templates/item_edit.html:403
 #, python-format
 msgid "Value (%(symbol)s)"
 msgstr "价值（%(symbol)s）"
 
-#: app/templates/item_edit.html:392
+#: app/templates/item_edit.html:406
 msgid "Overrides the ISBNdb estimate everywhere it's shown"
 msgstr "在所有显示位置覆盖 ISBNdb 估值"
 
-#: app/templates/item_edit.html:392
+#: app/templates/item_edit.html:406
 #, python-format
 msgid "ISBNdb estimate: %(value)s"
 msgstr "ISBNdb 估值：%(value)s"
 
-#: app/templates/item_edit.html:399
+#: app/templates/item_edit.html:413
 msgid "Fields specific to the selected media type."
 msgstr "所选媒体类型专属的字段。"
 
 #: app/templates/fragments/disc_format_filter.html:14
-#: app/templates/item_edit.html:417
+#: app/templates/item_edit.html:431
 msgid "Unspecified"
 msgstr ""
 
-#: app/templates/item_edit.html:426
+#: app/templates/item_edit.html:440
 msgid "Duration (min)"
 msgstr "时长（分钟）"
 
-#: app/templates/item_edit.html:433
+#: app/templates/item_edit.html:447
 msgid "Min. players"
 msgstr "最少人数"
 
-#: app/templates/item_edit.html:434
+#: app/templates/item_edit.html:448
 msgid "Max. players"
 msgstr "最多人数"
 
-#: app/templates/item_edit.html:435
+#: app/templates/item_edit.html:449
 msgid "Minimum age"
 msgstr "最低年龄"
 
-#: app/templates/item_edit.html:458
+#: app/templates/item_edit.html:472
 msgid "Tags save as you add or remove them."
 msgstr "标签在添加或移除时即自动保存。"
 
@@ -8445,7 +8449,7 @@ msgstr "退出登录"
 msgid "Back to periodicals"
 msgstr "返回期刊"
 
-#: app/templates/fragments/periodical_scan_result.html:47
+#: app/templates/fragments/periodical_scan_result.html:49
 #: app/templates/periodical_publication.html:8
 msgid "Publication"
 msgstr "刊物"
@@ -8789,8 +8793,8 @@ msgstr ""
 msgid "Your choice is saved"
 msgstr ""
 
-#: app/templates/fragments/periodical_scan_result.html:61
-#: app/templates/fragments/periodical_scan_result.html:65
+#: app/templates/fragments/periodical_scan_result.html:63
+#: app/templates/fragments/periodical_scan_result.html:67
 #: app/templates/setup_guide_done.html:12
 msgid "Optional"
 msgstr "可选"
@@ -9764,7 +9768,7 @@ msgid "not in the collection"
 msgstr ""
 
 #: app/templates/fragments/audit_report.html:125
-#: app/templates/fragments/scan_result.html:265
+#: app/templates/fragments/scan_result.html:268
 msgid "Open Trash"
 msgstr "打开回收站"
 
@@ -9884,8 +9888,8 @@ msgstr "没有找到桌游，请换个标题试试。"
 #: app/templates/fragments/book_search_results.html:48
 #: app/templates/fragments/dvd_search_results.html:135
 #: app/templates/fragments/game_search_results.html:45
-#: app/templates/fragments/scan_result.html:114
-#: app/templates/fragments/scan_result.html:341
+#: app/templates/fragments/scan_result.html:117
+#: app/templates/fragments/scan_result.html:344
 msgid "Add it by hand"
 msgstr "手动添加"
 
@@ -10200,13 +10204,13 @@ msgstr ""
 
 #: app/templates/fragments/fill_session_panel.html:44
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:425
+#: app/templates/fragments/scan_result.html:428
 msgid "added"
 msgstr "已添加"
 
 #: app/templates/fragments/fill_session_panel.html:44
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:414
+#: app/templates/fragments/scan_result.html:417
 msgid "moved"
 msgstr "已移动"
 
@@ -10945,47 +10949,47 @@ msgstr "刊物不对或缺失？搜索杂志"
 msgid "Search Google Books by magazine title. Selecting a candidate only fills this card; nothing is added until you confirm below."
 msgstr "按杂志名称搜索 Google Books。选择候选项只会填入此卡片；在下方确认之前不会添加任何内容。"
 
-#: app/templates/fragments/periodical_scan_result.html:27
+#: app/templates/fragments/periodical_scan_result.html:28
 msgid "Magazine title…"
 msgstr "杂志名称…"
 
-#: app/templates/fragments/periodical_scan_result.html:33
+#: app/templates/fragments/periodical_scan_result.html:34
 msgid "Search exact barcode on the web ↗"
 msgstr "在网上搜索精确条码 ↗"
 
-#: app/templates/fragments/periodical_scan_result.html:48
+#: app/templates/fragments/periodical_scan_result.html:50
 msgid "Publication title"
 msgstr "刊名"
 
-#: app/templates/fragments/periodical_scan_result.html:52
+#: app/templates/fragments/periodical_scan_result.html:54
 msgid "Publication ISSN"
 msgstr "刊物 ISSN"
 
-#: app/templates/fragments/periodical_scan_result.html:55
+#: app/templates/fragments/periodical_scan_result.html:57
 msgid "This may differ from the 977-derived hint when a trusted result or the printed masthead proves otherwise."
 msgstr "当可信结果或印刷的刊头另有证明时，这里可能与根据 977 推导出的提示不同。"
 
-#: app/templates/fragments/periodical_scan_result.html:60
+#: app/templates/fragments/periodical_scan_result.html:62
 msgid "Volume"
 msgstr "卷"
 
-#: app/templates/fragments/periodical_scan_result.html:64
+#: app/templates/fragments/periodical_scan_result.html:66
 msgid "Issue number"
 msgstr "期号"
 
-#: app/templates/fragments/periodical_scan_result.html:68
+#: app/templates/fragments/periodical_scan_result.html:70
 msgid "Issue date"
 msgstr "出刊日期"
 
-#: app/templates/fragments/periodical_scan_result.html:74
+#: app/templates/fragments/periodical_scan_result.html:76
 msgid "Cover date / label"
 msgstr "封面日期 / 标注"
 
-#: app/templates/fragments/periodical_scan_result.html:75
+#: app/templates/fragments/periodical_scan_result.html:77
 msgid "September 2026, Summer Special…"
 msgstr "2026 年 9 月、夏季特刊…"
 
-#: app/templates/fragments/periodical_scan_result.html:79
+#: app/templates/fragments/periodical_scan_result.html:81
 msgid "Add confirmed issue"
 msgstr "添加已确认的这一期"
 
@@ -11077,17 +11081,17 @@ msgid "This read's journal entries changed since you asked, so nothing was delet
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:410
+#: app/templates/fragments/scan_result.html:413
 msgid "wishlisted"
 msgstr "已加入心愿单"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:426
+#: app/templates/fragments/scan_result.html:429
 msgid "duplicate"
 msgstr "重复"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:427
+#: app/templates/fragments/scan_result.html:430
 msgid "copy added"
 msgstr "已添加一册"
 
@@ -11096,7 +11100,7 @@ msgid "promoted"
 msgstr "已转为拥有"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:409
+#: app/templates/fragments/scan_result.html:412
 msgid "restored"
 msgstr "已恢复"
 
@@ -11105,27 +11109,27 @@ msgid "checked_out"
 msgstr "已借出"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:413
+#: app/templates/fragments/scan_result.html:416
 msgid "returned"
 msgstr "已归还"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:415
+#: app/templates/fragments/scan_result.html:418
 msgid "confirmed"
 msgstr "已确认"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:416
+#: app/templates/fragments/scan_result.html:419
 msgid "relocated"
 msgstr "已换位置"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:418
+#: app/templates/fragments/scan_result.html:421
 msgid "found"
 msgstr "已找到"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:417
+#: app/templates/fragments/scan_result.html:420
 msgid "elsewhere"
 msgstr "在别处"
 
@@ -11154,12 +11158,12 @@ msgid "in_trash"
 msgstr "在回收站中"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:424
+#: app/templates/fragments/scan_result.html:427
 msgid "no longer here"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:428
+#: app/templates/fragments/scan_result.html:431
 msgid "error"
 msgstr "错误"
 
@@ -11289,15 +11293,27 @@ msgstr ""
 msgid "You are signed out. Sign in in the new tab, then come back to this one and choose Send again."
 msgstr ""
 
+#: app/templates/fragments/scan_queue.html:15
+msgid "This page was opened for another person or library, so these scans were not sent."
+msgstr ""
+
 #: app/templates/fragments/scan_queue.html:16
+msgid "To send them, sign in as that person in that library again and choose Send again. To scan as you are now, reload this page and scan them again. The list is kept in this tab for them."
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:17
+msgid "To send them, sign in as that person in that library again and choose Send again. To scan as you are now, reload this page and scan them again. Reloading loses this list."
+msgstr ""
+
+#: app/templates/fragments/scan_queue.html:21
 msgid "Send again"
 msgstr ""
 
-#: app/templates/fragments/scan_queue.html:18
+#: app/templates/fragments/scan_queue.html:23
 msgid "Discard"
 msgstr ""
 
-#: app/templates/fragments/scan_queue.html:20
+#: app/templates/fragments/scan_queue.html:25
 msgid "Send again uses the settings each was scanned with."
 msgstr ""
 
@@ -11338,190 +11354,194 @@ msgstr "信息不全"
 msgid "Enter exactly five digits."
 msgstr "请输入 5 位数字。"
 
-#: app/templates/fragments/scan_result.html:90
+#: app/templates/fragments/scan_result.html:92
 msgid "5 digits"
 msgstr "5 位数字"
 
-#: app/templates/fragments/scan_result.html:90
+#: app/templates/fragments/scan_result.html:92
 msgid "Five-digit supplement"
 msgstr "5 位附加码"
 
-#: app/templates/fragments/scan_result.html:94
+#: app/templates/fragments/scan_result.html:93
+msgid "Five digits for this book, or a whole barcode (8 characters or more) for the next one"
+msgstr ""
+
+#: app/templates/fragments/scan_result.html:97
 msgid "Look it up"
 msgstr "查询"
 
-#: app/templates/fragments/scan_result.html:107
+#: app/templates/fragments/scan_result.html:110
 msgid "Can't read them? Scan the printed ISBN instead."
 msgstr "看不清？请改扫印刷的 ISBN。"
 
-#: app/templates/fragments/scan_result.html:110
+#: app/templates/fragments/scan_result.html:113
 msgid "Can't read them? Scan the printed ISBN instead, or"
 msgstr "看不清？请改扫印刷的 ISBN，或"
 
-#: app/templates/fragments/scan_result.html:134
+#: app/templates/fragments/scan_result.html:137
 msgid "(cover found on Amazon)"
 msgstr "（封面来自 Amazon）"
 
-#: app/templates/fragments/scan_result.html:170
+#: app/templates/fragments/scan_result.html:173
 #, python-format
 msgid "%(provider)s rejected the configured key &mdash; this may not be a genuine miss. Check it in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations, or add it below."
 msgstr "%(provider)s 拒绝了已配置的密钥 &mdash; 这可能不是真的查不到。请在<a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">设置</a> &rarr; 集成中检查，或在下方手动添加。"
 
-#: app/templates/fragments/scan_result.html:173
+#: app/templates/fragments/scan_result.html:176
 #, python-format
 msgid "%(provider)s is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
 msgstr "%(provider)s 正在限制请求频率 &mdash; 这可能不是真的查不到。请稍后重试，或在下方手动添加。"
 
-#: app/templates/fragments/scan_result.html:175
+#: app/templates/fragments/scan_result.html:178
 msgid "A metadata source is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
 msgstr "某个资料来源正在限制请求频率 &mdash; 这可能不是真的查不到。请稍后重试，或在下方手动添加。"
 
-#: app/templates/fragments/scan_result.html:179
+#: app/templates/fragments/scan_result.html:182
 #, python-format
 msgid "Could not reach %(provider)s &mdash; this may not be a genuine miss. Check connectivity and try again, or add it below."
 msgstr "无法连接 %(provider)s &mdash; 这可能不是真的查不到。请检查网络连接后重试，或在下方手动添加。"
 
-#: app/templates/fragments/scan_result.html:182
+#: app/templates/fragments/scan_result.html:185
 #, python-format
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly, or add it below."
 msgstr "%(provider)s 返回了错误 &mdash; 这可能不是真的查不到。请稍后重试，或在下方手动添加。"
 
-#: app/templates/fragments/scan_result.html:186
+#: app/templates/fragments/scan_result.html:189
 msgid "try again"
 msgstr "重试"
 
-#: app/templates/fragments/scan_result.html:186
-#: app/templates/fragments/scan_result.html:419
+#: app/templates/fragments/scan_result.html:189
+#: app/templates/fragments/scan_result.html:422
 msgid "not found"
 msgstr "未找到"
 
-#: app/templates/fragments/scan_result.html:211
+#: app/templates/fragments/scan_result.html:214
 msgid "Save anyway"
 msgstr "仍然保存"
 
-#: app/templates/fragments/scan_result.html:213
+#: app/templates/fragments/scan_result.html:216
 msgid "as “Unresolved”, to complete later"
 msgstr "存为“待处理”，稍后补全"
 
-#: app/templates/fragments/scan_result.html:255
+#: app/templates/fragments/scan_result.html:258
 msgid "Restored from Trash"
 msgstr "已从回收站恢复"
 
-#: app/templates/fragments/scan_result.html:263
+#: app/templates/fragments/scan_result.html:266
 #, python-format
 msgid "Copy %(n)s is in Trash &mdash; restore it from the Trash page"
 msgstr "第 %(n)s 册在回收站中 &mdash; 请在回收站页面恢复"
 
-#: app/templates/fragments/scan_result.html:267
+#: app/templates/fragments/scan_result.html:270
 #, python-format
 msgid "In Trash since %(date)s &mdash; restore it to lend, move or rate it"
 msgstr "自 %(date)s 起在回收站中 &mdash; 恢复后才能借出、移动或评分"
 
-#: app/templates/fragments/scan_result.html:282
-#: app/templates/fragments/scan_result.html:284
+#: app/templates/fragments/scan_result.html:285
+#: app/templates/fragments/scan_result.html:287
 #, python-format
 msgid "%(type)s via manual"
 msgstr "%(type)s · 手动添加"
 
-#: app/templates/fragments/scan_result.html:282
-#: app/templates/fragments/scan_result.html:284
+#: app/templates/fragments/scan_result.html:285
+#: app/templates/fragments/scan_result.html:287
 #, python-format
 msgid "%(type)s via %(source)s"
 msgstr "%(type)s · 来源：%(source)s"
 
-#: app/templates/fragments/scan_result.html:286
+#: app/templates/fragments/scan_result.html:289
 msgid "Now owned &mdash; was on your wishlist"
 msgstr "现已拥有 &mdash; 原在心愿单中"
 
-#: app/templates/fragments/scan_result.html:293
-#: app/templates/fragments/scan_result.html:305
+#: app/templates/fragments/scan_result.html:296
+#: app/templates/fragments/scan_result.html:308
 msgid "Already in collection"
 msgstr "已在收藏中"
 
-#: app/templates/fragments/scan_result.html:299
+#: app/templates/fragments/scan_result.html:302
 msgid "+ Another copy"
 msgstr "+ 再添加一册"
 
-#: app/templates/fragments/scan_result.html:303
+#: app/templates/fragments/scan_result.html:306
 msgid "On your wishlist"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:303
+#: app/templates/fragments/scan_result.html:306
 msgid "In your collection, not marked owned"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:349
+#: app/templates/fragments/scan_result.html:352
 #: app/templates/fragments/shelf_fill_result.html:14
 #: app/templates/fragments/shelf_fill_unplaced.html:17
 #, python-format
 msgid "Format: %(format)s"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:356
+#: app/templates/fragments/scan_result.html:359
 #, python-format
 msgid "Also in %(libraries)s"
 msgstr "%(libraries)s 中也有"
 
-#: app/templates/fragments/scan_result.html:375
+#: app/templates/fragments/scan_result.html:378
 msgid "Added with title only &mdash; the title names console hardware, so no film or game lookup was attempted. Change the type on the item if that's wrong."
 msgstr "仅以标题添加 &mdash; 标题是游戏机硬件名称，因此没有查询电影或游戏资料。如有误，请在条目中更改类型。"
 
-#: app/templates/fragments/scan_result.html:377
+#: app/templates/fragments/scan_result.html:380
 #, python-format
 msgid "Added with title only. Add an %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
 msgstr "仅以标题添加。请在<a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">设置</a> &rarr; 集成中添加 %(provider)s API 密钥，以获取简介和封面。"
 
-#: app/templates/fragments/scan_result.html:377
+#: app/templates/fragments/scan_result.html:380
 #, python-format
 msgid "Added with title only. Add a %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
 msgstr "仅以标题添加。请在<a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">设置</a> &rarr; 集成中添加 %(provider)s API 密钥，以获取简介和封面。"
 
-#: app/templates/fragments/scan_result.html:379
+#: app/templates/fragments/scan_result.html:382
 #, python-format
 msgid "Added with title only &mdash; %(provider)s rejected the configured key."
 msgstr "仅以标题添加 &mdash; %(provider)s 拒绝了已配置的密钥。"
 
-#: app/templates/fragments/scan_result.html:381
+#: app/templates/fragments/scan_result.html:384
 #, python-format
 msgid "Added with title only &mdash; a metadata provider is rate-limiting us right now. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "仅以标题添加 &mdash; 某个资料来源正在限制请求频率。请在其<a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">编辑页</a>补充详细信息。"
 
-#: app/templates/fragments/scan_result.html:383
+#: app/templates/fragments/scan_result.html:386
 #, python-format
 msgid "Added with title only &mdash; could not reach %(provider)s. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "仅以标题添加 &mdash; 无法连接 %(provider)s。请在其<a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">编辑页</a>补充详细信息。"
 
-#: app/templates/fragments/scan_result.html:385
+#: app/templates/fragments/scan_result.html:388
 #, python-format
 msgid "Added with title only &mdash; %(provider)s returned an error. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "仅以标题添加 &mdash; %(provider)s 返回了错误。请在其<a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">编辑页</a>补充详细信息。"
 
-#: app/templates/fragments/scan_result.html:387
+#: app/templates/fragments/scan_result.html:390
 msgid "Added with title only &mdash; Shelf has no metadata source for this format yet."
 msgstr "仅以标题添加 &mdash; Shelf 暂时没有这种格式的资料来源。"
 
-#: app/templates/fragments/scan_result.html:389
+#: app/templates/fragments/scan_result.html:392
 #, python-format
 msgid "Added with title only &mdash; no %(provider)s match for this barcode."
 msgstr "仅以标题添加 &mdash; %(provider)s 中没有与此条码匹配的结果。"
 
-#: app/templates/fragments/scan_result.html:411
+#: app/templates/fragments/scan_result.html:414
 msgid "owned"
 msgstr "已拥有"
 
-#: app/templates/fragments/scan_result.html:412
+#: app/templates/fragments/scan_result.html:415
 msgid "lent"
 msgstr "已借出"
 
-#: app/templates/fragments/scan_result.html:421
+#: app/templates/fragments/scan_result.html:424
 msgid "already lent"
 msgstr "已借出"
 
-#: app/templates/fragments/scan_result.html:422
+#: app/templates/fragments/scan_result.html:425
 msgid "not lent"
 msgstr "未借出"
 
-#: app/templates/fragments/scan_result.html:423
+#: app/templates/fragments/scan_result.html:426
 msgid "in Trash"
 msgstr "在回收站中"
 

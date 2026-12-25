@@ -814,9 +814,10 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
 
 
 def _whole_title(title: str) -> str:
-    """The title in lower case and trimmed, with each accent in one form (NFC)."""
+    """The title in lower case and trimmed, with each accent in one form (NFC), and
+    with a space after a colon that starts a subtitle (`title_match.spaced_colon`)."""
     import unicodedata
-    return unicodedata.normalize("NFC", title).lower().strip()
+    return title_match.spaced_colon(unicodedata.normalize("NFC", title)).lower().strip()
 
 
 def _main_title(title: str) -> str:
@@ -836,7 +837,8 @@ def _normalize_title(title: str) -> str:
 def _subtitle_key(title: str, subtitle: str | None) -> tuple[str, str]:
     """`title_match.subtitle_keys` of the part `_main_title` drops, and `subtitle`."""
     whole = re.sub(r"^(the|a|an)\s+", "", _whole_title(title))
-    return title_match.subtitle_keys(whole[len(_main_title(title)):], subtitle)
+    main = _main_title(title)
+    return title_match.subtitle_keys(whole[len(main):], subtitle, main)
 
 
 class _TitleIndex(dict):
@@ -963,33 +965,37 @@ def _first_surname(authors: str) -> str | None:
 
 
 def _of_the_same_volume(book: dict, candidates: list, added: list) -> list:
-    """The candidates that may be `book`, by the numbers after the main title
-    (`title_match.same_volume`).
+    """The candidates that may be `book`, by the numbers and the words after the
+    main title (`title_match.same_book`).
 
-    Items that agree stand alone, except one that could be another volume too:
-    "Saga: Part One" when the library stores volumes 1 and 2 of that part. Without
-    an item that agrees, one stays when the numbers cannot tell ("Dune" and "Dune:
-    50th Anniversary Edition"), but only when
-    - the book, all candidates and the items this run `added` name one volume at
-      most, or a bare title could be any of them;
+    An item is taken only if no other known book of the title, a candidate or an
+    item this run `added`, could be meant as well (`title_match.no_other_fits`):
+    "The Lord of the Rings" is not placed when *Fellowship* and *Towers* are known.
+
+    Items that agree stand alone, so the exact title wins over the bare one.
+    Without one, an item stays when it cannot be told ("Dune" and "Dune: House
+    Atreides"), but only when
     - the item has no Hardcover id. Its id would be another book's, because the
       look-up by id came first;
-    - a numbered book brings an id, or nothing would keep the next volume off
-      the same item.
+    - a book that names a number or words brings an id, or nothing would keep the
+      next book off the same item;
+    - its numbers are the book's own, if any item has those: "One Piece: Volume One"
+      is "One Piece: Volume One: Romance Dawn" before it is "One Piece".
     """
     ours = _subtitle_key(book["title"], book.get("subtitle"))
     keys = [_subtitle_key(row["title"], row["subtitle"]) for row in candidates]
-    answers = [title_match.same_volume(ours, key) for key in keys]
+    answers = [title_match.same_book(ours, key) for key in keys]
     known = keys + [_subtitle_key(row["title"], row["subtitle"]) for row in added]
     if True in answers:
         return [row for row, key, answer in zip(candidates, keys, answers)
-                if answer and title_match.not_among_volumes(ours, key, known)]
-    if not title_match.one_volume([ours, *known]):
+                if answer and title_match.no_other_fits(ours, key, known)]
+    named = title_match.subtitle_numbers(ours) or title_match.subtitle_text(ours)
+    if named and not book.get("hardcover_book_id"):
         return []
-    if title_match.subtitle_numbers(ours) and not book.get("hardcover_book_id"):
-        return []
-    return [row for row, answer in zip(candidates, answers)
-            if answer is None and row["hardcover_book_id"] is None]
+    unsure = [(row, key) for row, key, answer in zip(candidates, keys, answers) if answer is None]
+    own_numbers = [(row, key) for row, key in unsure if title_match.same_volume(ours, key)]
+    return [row for row, key in own_numbers or unsure
+            if row["hardcover_book_id"] is None and title_match.no_other_fits(ours, key, known)]
 
 
 def _title_candidates(db, book: dict, title_index: dict) -> tuple[list, list]:
@@ -1005,7 +1011,7 @@ def _title_candidates(db, book: dict, title_index: dict) -> tuple[list, list]:
     linked to a Hardcover book is that other person's, and is left alone. An
     unlinked item comes before a linked one.
 
-    The second list is the items this run added. They only show which volumes
+    The second list is the items this run added. They only show which books
     the title has (`_of_the_same_volume`) and are no match by title.
     """
     # An empty title key or an author with no name cannot tell, so neither matches.
@@ -1054,7 +1060,7 @@ def _find_existing_item(db, book: dict, title_index: dict):
             return existing
 
     # By title and author. The key drops the subtitle, and that is where a
-    # volume may be named.
+    # volume or a book of a series may be named.
     candidates, added = _title_candidates(db, book, title_index)
     if not candidates:
         return None

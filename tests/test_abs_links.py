@@ -1,10 +1,10 @@
 """Tests for ABS cross-linking (_auto_link_items author guard, detail badge)."""
 import pytest
 
-from app.services import audiobookshelf
+from app.services import audiobookshelf, title_match
 from app.services.audiobookshelf import _authors_compatible, _auto_link_items, _normalize_title, auto_link
 from tests.conftest import _insert_item
-from tests.test_title_match import volume_pairs
+from tests.test_title_match import COLONS, NO_SUBTITLE, attached_pairs, book_pairs, repeated_pairs, volume_pairs
 
 
 def _links(db):
@@ -440,3 +440,94 @@ class TestVolumesInTheSubtitle:
         db.commit()
         assert auto_link([audio]) == 0
         assert _links(db) == []
+
+
+RINGS = "The Lord of the Rings"
+FELLOWSHIP, TOWERS = f"{RINGS}: The Fellowship of the Ring", f"{RINGS}: The Two Towers"
+
+
+class TestTwoBooksOfOneSeries:
+    @pytest.mark.parametrize("ours,theirs,one_book,_shared", book_pairs())
+    def test_a_subtitle_tells_two_books_apart(self, db, ours, theirs, one_book, _shared):
+        """Every row that is one book was linked before: those are pins, except the
+        three with a colon and no space."""
+        [book] = _seed(db, "book", ours)
+        [audio] = _seed(db, "audiobook", theirs)
+        assert auto_link([audio]) == int(one_book)
+        assert _linked(db) == ([(book, audio)] if one_book else [])
+
+    @pytest.mark.parametrize("origins", ["audiobook", "book"])
+    def test_each_book_is_linked_to_its_own_audiobook(self, db, origins):
+        ids = {"book": _seed(db, "book", FELLOWSHIP, TOWERS),
+               "audiobook": _seed(db, "audiobook", FELLOWSHIP, TOWERS)}
+        assert auto_link(ids[origins]) == 2
+        assert _linked(db) == list(zip(ids["book"], ids["audiobook"]))
+
+    @pytest.mark.parametrize("bare_type,type_of_books", [("book", "audiobook"), ("audiobook", "book")])
+    @pytest.mark.parametrize("authors", [("A. Kumar", "A. Kumar", "A. Kumar"),
+                                         (None, "A. Kumar", "Anil Kumar")],
+                             ids=["one-author", "no-author"])
+    @pytest.mark.parametrize("origins", ["audiobook", "book"])
+    def test_the_series_name_is_linked_to_neither_of_two_books(
+            self, db, bare_type, type_of_books, authors, origins):
+        """With no author it fits both books, which do not fit each other."""
+        ids = {bare_type: _seed(db, bare_type, RINGS, authors=authors[0]),
+               type_of_books: [*_seed(db, type_of_books, FELLOWSHIP, authors=authors[1]),
+                               *_seed(db, type_of_books, TOWERS, authors=authors[2])]}
+        for _ in range(2):
+            assert auto_link(ids[origins]) == 0
+            assert _links(db) == []
+
+    def test_a_longer_subtitle_is_linked_to_its_own_book(self, db):
+        _first, towers = _seed(db, "book", FELLOWSHIP, TOWERS)
+        [audio] = _seed(db, "audiobook", (TOWERS, "Being the Second Part of The Lord of the Rings"))
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(towers, audio)]
+
+    @pytest.mark.parametrize("ours,theirs,one_book", repeated_pairs())
+    def test_a_stored_subtitle_that_repeats_the_title_says_nothing(
+            self, db, ours, theirs, one_book):
+        [book] = _seed(db, "book", ours)
+        [audio] = _seed(db, "audiobook", theirs)
+        assert auto_link([audio]) == int(one_book)
+        assert _linked(db) == ([(book, audio)] if one_book else [])
+
+    @pytest.mark.parametrize("ours,theirs,one_book", attached_pairs())
+    def test_a_name_written_against_its_edition_or_number_counts(self, db, ours, theirs, one_book):
+        [book] = _seed(db, "book", ours)
+        [audio] = _seed(db, "audiobook", theirs)
+        assert auto_link([audio]) == int(one_book)
+        assert _linked(db) == ([(book, audio)] if one_book else [])
+
+    @pytest.mark.parametrize("swap", [False, True], ids=["low-high", "high-low"])
+    @pytest.mark.parametrize("ours,theirs", [
+        (FELLOWSHIP, TOWERS), ("三体：黒暗森林（新装版）", "三体：死神永生（新装版）")],
+        ids=["words", "attached-edition"])
+    def test_a_wrong_link_stays_until_someone_removes_it(self, db, ours, theirs, swap):
+        [book] = _seed(db, "book", ours)
+        [audio] = _seed(db, "audiobook", theirs)
+        pair = (audio, book) if swap else (book, audio)
+        db.execute("INSERT INTO item_links (item_a_id, item_b_id) VALUES (?, ?)", pair)
+        db.commit()
+        assert auto_link([audio]) == 0
+        assert _linked(db) == [pair]
+        db.execute("DELETE FROM item_links WHERE ((item_a_id = ? AND item_b_id = ?) "
+                   "OR (item_a_id = ? AND item_b_id = ?))", (book, audio, audio, book))
+        db.commit()
+        assert auto_link([audio]) == 0
+        assert _links(db) == []
+
+    def test_a_shared_isbn_links_whatever_the_subtitle(self, db):
+        """A pin."""
+        for media_type, title in (("book", FELLOWSHIP), ("audiobook", TOWERS)):
+            audio = _insert_item(db, title=title, isbn="9780441172719", media_type=media_type,
+                                 authors="A. Kumar")
+        db.commit()
+        assert auto_link([audio]) == 1
+
+    def test_a_chinese_or_japanese_colon_starts_the_subtitle(self):
+        for title, spaced in COLONS:
+            assert _normalize_title(title) == _normalize_title(spaced.split(":")[0]), title
+        for title in NO_SUBTITLE:
+            assert _normalize_title(title) == title_match.title_key(title), title
+        assert _normalize_title("Saga： Volume 1") == "saga"

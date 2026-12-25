@@ -260,10 +260,21 @@ def test_with_reading_as_adds_the_header_only_when_the_page_knows_its_person():
     assert "if (word) out['X-Shelf-Reading-As'] = word;" in helper
 
 
+def test_both_senders_name_the_pages_owner_when_the_page_has_one():
+    """Scan and Shelf Fill carry it on their barcode form; other pages send none."""
+    reader = CSRF_JS[CSRF_JS.index("window.shelfPageOwner = function"):]
+    assert "form[data-scan-owner]" in reader[:reader.index("};")]
+    helper = CSRF_JS[CSRF_JS.index("window.withReadingAs = function"):]
+    assert "if (owner) out['X-Shelf-Page-Owner'] = owner;" in helper[:helper.index("};")]
+    hook = CSRF_JS[CSRF_JS.index("addEventListener('htmx:configRequest'"):]
+    assert "evt.detail.headers['X-Shelf-Page-Owner'] = owner" in hook[:hook.index("\n});")]
+
+
 # (file, the fetch's URL text) — every raw fetch that writes personal state.
 FETCH_SITES = [
     ("static/js/browse.js", "shelfUrl('/api/items/bulk-update')"),
     ("static/js/scan.js", "shelfUrl('/api/scan')"),
+    ("static/js/shelf-fill.js", "scanPath"),
     ("static/js/components-settings.js", "shelfUrl('/api/import/csv')"),
     ("static/js/components-settings.js", "shelfUrl('/api/import/archive/plan')"),
     ("static/js/components-settings.js", "shelfUrl('/api/import/archive/apply')"),

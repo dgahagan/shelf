@@ -61,6 +61,8 @@ Every scan that files an item while the session is open is recorded, together wi
 
 If a scan gets no answer (the connection drops, or Shelf says **Scan failed** or that you are signed out) and you choose **Send again**, or scan the same code again for the same shelf, Shelf recognises it and does not file it twice. After you reload the page, Shelf no longer recognises it: sending it again counts as a new scan, and is recorded in the session that is open then, if there is one.
 
+If someone else signed in, or the library was switched, in another tab, the page files nothing and says **This page is open for another person or library. Nothing was saved.** See [Scans that were not sent](scanning.md#scans-that-were-not-sent).
+
 With a session open, **Filed this session** comes from the server, so everyone in the session sees the same thing:
 
 - the counts: added, moved, and to decide;

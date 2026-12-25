@@ -494,6 +494,7 @@ function scanPage() {
                 try { await this.scanner.pause(); } catch(e) {}
             }
 
+            document.dispatchEvent(new CustomEvent('shelf:camera-scan'));
             // Submit scan via fetch so we can capture the result
             var form = document.querySelector('form[hx-post="' + shelfUrl('/api/scan') + '"]');
             var formData = new FormData(form);
@@ -503,15 +504,12 @@ function scanPage() {
             var outcome = null;
             try {
                 var resp = await fetch(shelfUrl('/api/scan'), { method: 'POST', headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() }), body: formData });
-                // 409: this page was drawn for someone else (managed readers,
-                // diff triage claude-m1). Nothing was written; redraw the page
-                // for the person this browser now reads as.
-                // Not while unsent scans exist only in this page's memory.
-                if (resp.status === 409 && scansOnlyInMemory()) {
-                    this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: t('Sign in as the same person, in the same library, to send these scans.'), isbn: code };
+                // 409: this page was drawn for another person or library.
+                // Nothing was written, and the page stays (app.js, `refuse`).
+                if (resp.status === 409) {
+                    this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: announceDrawnForAnother(), isbn: code };
                     return;
                 }
-                if (resp.status === 409) { window.location.reload(); return; }
                 // fetch follows an expired session's 303 to the sign-in page's
                 // 200, so `redirected` is tested before `ok`.
                 if (resp.redirected || resp.status === 401) {

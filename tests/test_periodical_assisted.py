@@ -1,7 +1,13 @@
+import html
+from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qsl, urlsplit
+
+import pytest
 
 from app.services import item_write, periodical_google, periodicals, provider_result
+from tests.conftest import _create_user, _insert_location, signed_in
 
 
 BARCODE = "977016173700805"
@@ -114,7 +120,7 @@ def test_selecting_candidate_refills_confirmation_without_losing_addon(admin_cli
     assert response.status_code == 200
     assert 'name="raw_barcode" value="' + BARCODE + '"' in response.text
     assert 'name="publication_issn" value="2049-3630"' in response.text
-    assert 'action="/api/periodicals/confirm"' in response.text
+    assert 'action="/api/periodicals/confirm?page_owner=' in response.text
     assert "+ 05" in response.text
     assert "2026-03-01" in response.text
     assert 'name="cover_url" value="https://books.google.com/selected.jpg"' in response.text
@@ -346,3 +352,89 @@ def test_periodical_assist_has_no_always_on_marketplace_link():
     source = SCAN_TEMPLATE.read_text()
     assert "google.com/search" in source
     assert "ebay." not in source.casefold()
+
+
+# --- the card belongs to the page, not to whoever is signed in now ------------
+
+
+class _Forms(HTMLParser):
+    """Every form of a fragment as (its attributes, its input values)."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.forms = []
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form":
+            self.forms.append((attrs, {}))
+        elif tag == "input" and self.forms:
+            self.forms[-1][1][attrs["name"]] = attrs.get("value") or ""
+
+
+def _get(client, url, **fields):
+    parts = urlsplit(url)
+    return client.get(parts.path, params=dict(parse_qsl(parts.query, keep_blank_values=True)) | fields)
+
+
+def _scan_card(client, location):
+    with patch("app.routers.periodicals.periodical_scan.resolve_barcode",
+               new=AsyncMock(return_value=provider_result.no_match("crossref"))):
+        resp = client.post("/api/scan", data={"isbn": BARCODE, "media_type": "auto", "mode": "add",
+                                              "location_id": str(location)})
+    assert 'data-scan-status="periodical_confirm"' in resp.text, resp.text[:300]
+    return resp.text
+
+
+def _search(client, card):
+    attrs, fields = _Forms(card).forms[0]
+    found = provider_result.found("google", [{"google_volume_id": "candidate-1", "title": "Popular Science"}])
+    with patch("app.routers.periodicals.periodical_google.search_issues", new=AsyncMock(return_value=found)):
+        resp = _get(client, attrs["hx-get"], **(fields | {"q": "Popular Science"}))
+    assert resp.status_code == 200
+    return resp.text
+
+
+def _use_result(client, results):
+    [url] = [html.unescape(part.split('"')[0]) for part in results.split('hx-get="')[1:]]
+    selected = provider_result.found("google", {"google_volume_id": "candidate-1", "title": "Popular Science"})
+    with patch("app.routers.periodicals.periodical_google.lookup_issue", new=AsyncMock(return_value=selected)):
+        resp = _get(client, url)
+    assert resp.status_code == 200
+    return resp.text
+
+
+def _confirm(client, card):
+    attrs, fields = _Forms(card).forms[-1]
+    fields = fields | {"publication_title": "Popular Science", "issue_number": "3"}
+    return client.post(attrs["action"], data=fields, follow_redirects=False)
+
+
+@pytest.mark.parametrize("switch", ["before confirm", "before search", "before use result", "never"])
+def test_a_magazine_is_filed_only_by_the_person_its_page_was_drawn_for(client, db, switch):
+    """Somebody else signs in at each point of the way. Every step in between
+    redraws part of the card, and none may put the newcomer's name on it."""
+    first = _create_user("ada", "password123", "Ada", "editor")
+    second = _create_user("bob", "password123", "Bob", "editor")
+    location = _insert_location(db, "Rack")
+    db.commit()
+    signed_in(client, first)
+    card = _scan_card(client, location)
+    if switch == "before search":
+        signed_in(client, second)
+    if switch != "before confirm":
+        results = _search(client, card)
+        if switch == "before use result":
+            signed_in(client, second)
+        card = _use_result(client, results)
+        assert f'name="page_owner" value="1:{first["id"]}:"' in card  # and the next search
+    else:
+        signed_in(client, second)
+    resp = _confirm(client, card)
+    issues = db.execute("SELECT COUNT(*) FROM periodical_issues").fetchone()[0]
+    if switch == "never":
+        assert resp.status_code == 303 and issues == 1
+    else:
+        assert resp.status_code == 409 and issues == 0
+        assert 'data-testid="reading-as-stale"' in resp.text

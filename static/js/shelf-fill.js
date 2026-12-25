@@ -336,6 +336,7 @@ function shelfFillPage() {
             this.scanResult = false;
             try { if (this.scanner) await this.scanner.pause(); } catch (err) {}
 
+            document.dispatchEvent(new CustomEvent('shelf:camera-scan'));
             var form = document.getElementById('shelf-fill-form');
             var formData = new FormData(form);
             formData.set('isbn', code);
@@ -356,9 +357,15 @@ function shelfFillPage() {
             try {
                 var resp = await fetch(scanPath, {
                     method: 'POST',
-                    headers: Object.assign({'X-CSRF-Token': window.csrfToken(), 'X-Shelf-Fill-Seq': nextFillSeq()}, scanHeaders),
+                    headers: window.withReadingAs({'X-CSRF-Token': window.csrfToken(), 'X-Shelf-Fill-Seq': nextFillSeq(), ...scanHeaders}),
                     body: formData
                 });
+                // 409: this page was drawn for another person or library.
+                // Nothing was written, and the page stays (app.js, `refuse`).
+                if (resp.status === 409) {
+                    this.scanResult = {title: announceDrawnForAnother(), label: t('error'), code: code};
+                    return;
+                }
                 // fetch follows an expired session's 303 to the sign-in page's
                 // 200, so `redirected` is tested before `ok`.
                 if (resp.redirected || resp.status === 401) {

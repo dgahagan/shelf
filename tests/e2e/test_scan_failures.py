@@ -243,7 +243,8 @@ def test_a_pick_with_an_expired_session_keeps_its_card(scan_at, where):
     assert pg.url == address
     _assert_no_sign_in_page(pg, where)
     expect(shown).to_have_count(1)
-    expect(pick).to_be_focused()
+    # Not the pick: the next scan would be lost there, and its Enter would press it.
+    expect(pg.locator(where["field"])).to_be_focused()
     assert toasts == [[SIGNED_OUT, "bg-shelf-error"]]
 
 

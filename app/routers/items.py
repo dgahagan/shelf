@@ -1177,6 +1177,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
 
     fields = {}
     pushed_item = None
+    drawn_empty = str(form.get("drawn_empty") or "").split()
     try:
         for key in ("title", "subtitle", "authors", "isbn", "upc", "media_type", "publisher",
                     "publish_year", "page_count", "description", "series_name",
@@ -1185,6 +1186,8 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
                     "platform", "manual_value", "language", "asin",
                     "min_players", "max_players", "min_age", "original_title", "disc_format"):
             val = form.get(key)
+            if val == "" and key in drawn_empty:
+                continue  # empty when drawn and still empty: keep what was filled in since
             if val is not None:
                 if key == "wishlisted":
                     # Independent of `owned` (#125): the form posts it on its
@@ -1256,6 +1259,11 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         if row is None:
             return HTMLResponse(i18n.gettext("Not found"), status_code=404)
         old_series_name = row["series_name"]
+        # A number kept by `drawn_empty` belongs to the stored series. Under another
+        # name it is wrong, so the form's empty number is saved with the name.
+        if (form.get("series_position") == "" and "series_name" in fields
+                and fields["series_name"] != old_series_name):
+            fields["series_position"] = fields["series_label"] = None
 
         # #87: the edit form re-posts every named control on every save,
         # including a stored ISBN/UPC that predates the validator — which
@@ -1339,10 +1347,10 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
             return _refused(e.code, trashed=e.item_id)
         except ItemValueError as e:
             return _refused(e.code)
-        except sqlite3.IntegrityError:
-            # Close the race between the explicit duplicate lookup and write.
-            if "upc" in fields:
-                return _refused("upc_conflict")
+        except sqlite3.IntegrityError as e:
+            # Another live item holds the ISBN, or the UPC this row kept.
+            if item_write.live_conflict(e):
+                return _refused(item_write.live_conflict(e))
             raise
 
         # Hardcover cares about status and the two dates, and about a rating
@@ -1451,7 +1459,7 @@ async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         desc = await synopsis_svc.fetch_description(
             item["isbn"], item["title"], item["authors"], client,
-            hc_token=hc_token, google_api_key=google_api_key)
+            hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"])
 
     if desc and synopsis_svc.store_if_empty(item_id, item, desc):
         return {"ok": True}
@@ -1496,7 +1504,7 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
                             elif item and item["media_type"] in synopsis_svc.SYNOPSIS_MEDIA_TYPES:
                                 desc = await synopsis_svc.fetch_description(
                                     item["isbn"], item["title"], item["authors"], client,
-                                    hc_token=hc_token, google_api_key=google_api_key)
+                                    hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"])
                                 found = bool(desc) and synopsis_svc.store_if_empty(listed["id"], item, desc)
                         except Exception:
                             logger.exception("Synopsis fetch failed for item %d", listed["id"])

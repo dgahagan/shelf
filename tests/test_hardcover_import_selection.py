@@ -16,10 +16,10 @@ from starlette.requests import Request
 
 from app import household
 from app.database import get_db
-from app.services import hardcover, item_write, provider_result, user_settings
+from app.services import hardcover, item_write, provider_result, title_match, user_settings
 from tests.conftest import _create_user, _insert_item, hardcover_bound
 from tests.test_hardcover_push_state import _Fake, _push
-from tests.test_title_match import volume_pairs
+from tests.test_title_match import COLONS, NO_SUBTITLE, attached_pairs, book_pairs, repeated_pairs, volume_pairs
 
 
 async def _stream(db, admin_user, monkeypatch, query):
@@ -505,6 +505,19 @@ def test_the_same_volume_wins_over_one_that_cannot_be_told(reader, db):
     assert _held() == [("Saga", None), ("Saga", 101)]
 
 
+@overwrites
+@pytest.mark.parametrize("bare", ["One Piece", "One Piece: A Novel"])
+@pytest.mark.parametrize("linked", [None, 7], ids=["unlinked", "linked"])
+def test_a_volume_with_more_words_wins_over_the_bare_title(reader, db, linked, bare, overwrite):
+    """The words cannot tell either item, and the numbers can. When volume one is
+    linked already, the book is added: the older bare title does not get it."""
+    _hold(db, bare)
+    _hold(db, "One Piece: Volume One: Romance Dawn", hardcover_book_id=linked)
+    status = _import_title(db, "One Piece: Volume One", AUTHOR, overwrite)
+    assert status == ("added" if linked else "updated")
+    assert _held()[:2] == [(bare, None), ("One Piece: Volume One: Romance Dawn", linked or 12)]
+
+
 def test_two_records_of_an_unnumbered_book_still_share_one_item(reader, db):
     """A pin: an id on the item stops only a match that cannot be told."""
     _hold(db, "Dune", hardcover_book_id=11)
@@ -690,6 +703,193 @@ def test_two_records_of_one_book_do_not_add_a_read_each_time(reader, db):
         assert _import_run(db, *books) == ["updated", "updated"]
     [row] = _rows()
     assert sorted(r[3] for r in _reads(row["id"])) == [701, 702]
+
+
+# --- two books under one series name ----------------------------------------------
+
+RINGS = "The Lord of the Rings"
+# Each book keeps its Hardcover id, whatever the order it is sent in.
+FELLOWSHIP, TOWERS, RETURN = (
+    {"title": f"{RINGS}: {name}", "hardcover_book_id": hc_id} for name, hc_id in (
+        ("The Fellowship of the Ring", 101), ("The Two Towers", 102), ("The Return of the King", 103)))
+RINGS_ORDERS = pytest.mark.parametrize("books", [
+    (FELLOWSHIP, TOWERS, RETURN), (TOWERS, FELLOWSHIP, RETURN), (RETURN, TOWERS, FELLOWSHIP),
+    (FELLOWSHIP, RETURN, TOWERS), (TOWERS, RETURN, FELLOWSHIP), (RETURN, FELLOWSHIP, TOWERS),
+], ids=["123", "213", "321", "132", "231", "312"])
+EACH_ITS_OWN = {(book["title"], book["hardcover_book_id"]) for book in (FELLOWSHIP, TOWERS, RETURN)}
+
+
+@overwrites
+@pytest.mark.parametrize("linked", [False, True], ids=["unlinked", "linked"])
+@pytest.mark.parametrize("ours,theirs,one_book,shares_linked", book_pairs())
+def test_a_subtitle_tells_two_books_apart(
+        reader, db, ours, theirs, one_book, shares_linked, linked, overwrite):
+    """Every row that is one book was one before: those are pins."""
+    _hold(db, *ours, hardcover_book_id=7 if linked else None)
+    db.commit()
+    [before] = _rows()
+    status = _import_title(db, theirs[0], AUTHOR, overwrite, subtitle=theirs[1], publisher="Other")
+    if shares_linked if linked else one_book:
+        assert status == "updated"
+        [row] = _rows()
+        assert row["hardcover_book_id"] == 12
+    else:
+        assert status == "added"
+        first, second = _rows()
+        assert first == before
+        assert (second["title"], second["subtitle"], second["hardcover_book_id"]) == (*theirs, 12)
+
+
+@overwrites
+@pytest.mark.parametrize("ours,theirs,one_book", attached_pairs())
+def test_a_name_written_against_its_edition_or_number_counts(
+        reader, db, ours, theirs, one_book, overwrite):
+    _hold(db, ours)
+    assert _import_title(db, theirs, AUTHOR, overwrite) == ("updated" if one_book else "added")
+    assert _held() == ([(ours, 12)] if one_book else [(ours, None), (theirs, 12)])
+
+
+@overwrites
+@pytest.mark.parametrize("ours,theirs,one_book", repeated_pairs())
+def test_a_stored_subtitle_that_repeats_the_title_says_nothing(
+        reader, db, ours, theirs, one_book, overwrite):
+    _hold(db, *ours)
+    assert _import_title(db, theirs[0], AUTHOR, overwrite, subtitle=theirs[1]) == (
+        "updated" if one_book else "added")
+    assert len(_rows()) == (1 if one_book else 2)
+
+
+def test_a_chinese_or_japanese_colon_starts_the_subtitle():
+    from app.routers.hardcover import _normalize_title
+
+    for title, spaced in COLONS:
+        assert _normalize_title(title) == title_match.title_key(spaced.split(":")[0]), title
+    for title in NO_SUBTITLE:
+        assert _normalize_title(title) == title_match.title_key(title), title
+    # Only the format links read a full-width colon after a Latin letter: a pin.
+    assert _normalize_title("Saga： Volume 1") == "saga volume 1"
+
+
+@overwrites
+@RINGS_ORDERS
+@pytest.mark.parametrize("held", [None, 102], ids=["unlinked", "linked"])
+def test_a_held_book_takes_only_its_own_record(reader, db, held, books, overwrite):
+    _hold(db, TOWERS["title"], hardcover_book_id=held)
+    assert _import_run(db, *books, overwrite=overwrite) == [
+        "updated" if book is TOWERS else "added" for book in books]
+    assert _held()[0] == (TOWERS["title"], 102)
+    assert set(_held()) == EACH_ITS_OWN and len(_held()) == 3
+    done = _undated_rows()
+    assert _import_run(db, *books, overwrite=overwrite) == ["updated"] * 3
+    assert _undated_rows() == done
+
+
+@overwrites
+@RINGS_ORDERS
+def test_the_series_name_alone_takes_one_book_at_most(reader, db, books, overwrite):
+    _hold(db, RINGS)
+    assert _import_run(db, *books, overwrite=overwrite) == ["updated", "added", "added"]
+    first, *others = books
+    assert _held() == [(RINGS, first["hardcover_book_id"]),
+                       *((book["title"], book["hardcover_book_id"]) for book in others)]
+    done = _undated_rows()
+    assert _import_run(db, *books, overwrite=overwrite) == ["updated"] * 3
+    assert _undated_rows() == done
+
+
+@overwrites
+@RINGS_ORDERS
+def test_the_linked_series_name_takes_none(reader, db, books, overwrite):
+    _hold(db, RINGS, hardcover_book_id=7)
+    assert _import_run(db, *books, overwrite=overwrite) == ["added"] * 3
+    assert _held()[0] == (RINGS, 7)
+    assert set(_held()[1:]) == EACH_ITS_OWN and len(_held()) == 4
+    assert _import_run(db, *books, overwrite=overwrite) == ["updated"] * 3
+    assert len(_held()) == 4
+
+
+@RINGS_ORDERS
+def test_an_empty_library_gets_each_book_once(reader, db, books):
+    """A pin."""
+    assert [_import_run(db, *books) for _ in range(2)] == [["added"] * 3, ["updated"] * 3]
+    assert set(_held()) == EACH_ITS_OWN and len(_held()) == 3
+
+
+@overwrites
+def test_the_series_name_is_not_placed_among_two_books(reader, db, overwrite):
+    _hold(db, TOWERS["title"])
+    _hold(db, FELLOWSHIP["title"])
+    assert _import_title(db, RINGS, AUTHOR, overwrite) == "added"
+    assert _held() == [(TOWERS["title"], None), (FELLOWSHIP["title"], None), (RINGS, 12)]
+
+
+@overwrites
+def test_a_book_this_run_added_counts_for_the_series_name(reader, db, overwrite):
+    """The index is older than *Fellowship*, and the bare name would take *Towers*."""
+    _hold(db, TOWERS["title"])
+    bare = {"title": RINGS, "hardcover_book_id": 9}
+    assert _import_run(db, FELLOWSHIP, bare, overwrite=overwrite) == ["added", "added"]
+    assert _held() == [(TOWERS["title"], None), (FELLOWSHIP["title"], 101), (RINGS, 9)]
+
+
+@overwrites
+@pytest.mark.parametrize("bare_first", [False, True])
+def test_the_exact_title_wins_over_the_series_name(reader, db, bare_first, overwrite):
+    """A pin when nothing else is held."""
+    for title in sorted((RINGS, TOWERS["title"]), reverse=not bare_first):
+        _hold(db, title)
+    assert _import_run(db, TOWERS, overwrite=overwrite) == ["updated"]
+    assert dict(_held()) == {RINGS: None, TOWERS["title"]: 102}
+
+
+@overwrites
+def test_a_longer_subtitle_finds_its_book_and_not_the_series_name(reader, db, overwrite):
+    _hold(db, RINGS)
+    _hold(db, TOWERS["title"])
+    being = {**TOWERS, "subtitle": "Being the Second Part of The Lord of the Rings"}
+    assert _import_run(db, FELLOWSHIP, being, overwrite=overwrite) == ["added", "updated"]
+    assert _held() == [(RINGS, None), (TOWERS["title"], 102), (FELLOWSHIP["title"], 101)]
+
+
+@overwrites
+def test_a_book_without_a_hardcover_id_does_not_take_the_series_name(reader, db, overwrite):
+    """It would leave no id behind, and the next book would join it there."""
+    _hold(db, RINGS)
+    first = {**FELLOWSHIP, "hardcover_book_id": None}
+    assert _import_run(db, first, TOWERS, overwrite=overwrite) == ["added", "added"]
+    assert _held() == [(RINGS, None), (FELLOWSHIP["title"], None), (TOWERS["title"], 102)]
+
+
+@RINGS_ORDERS
+@pytest.mark.parametrize("own,other", [(FELLOWSHIP, TOWERS), (TOWERS, FELLOWSHIP)],
+                         ids=["fellowship", "towers"])
+def test_an_item_that_swallowed_books_gets_them_back_as_items(reader, db, own, other, books):
+    """The old import left the other book's id, and its read, on the item. The book
+    whose id it is comes a run later when it is sent before the item's own."""
+    book_ids = {"hardcover_book_id": other["hardcover_book_id"], "hardcover_user_book_id": 52}
+    old = _hold(db, own["title"], description="Mine", rating=8, reading_status="read",
+                date_started="2026-01-02", date_finished="2026-01-05", **book_ids)
+    db.execute("UPDATE user_reads SET hardcover_read_id = 700 WHERE item_id = ?", (old,))
+    db.commit()
+    state = _state(old)
+    sent = [{**book, "hardcover_user_book_id": 52, "reading_status": "read",
+             "reads": [_hc_read(700, "2026-01-02", "2026-01-05")]} if book is other else book
+            for book in books]
+    first, second = (_import_run(db, *sent) for _ in range(2))
+    late = books.index(other) < books.index(own)
+    assert first == ["updated" if book is own or (late and book is other) else "added" for book in books]
+    assert second == ["added" if late and book is other else "updated" for book in books]
+    rows = {row["title"]: row for row in _rows()}
+    assert len(_rows()) == 3
+    assert {(t, r["hardcover_book_id"]) for t, r in rows.items()} == EACH_ITS_OWN
+    kept, found = rows[own["title"]], rows[other["title"]]
+    assert (kept["id"], kept["description"]) == (old, "Mine")
+    assert _state(old) == state == (8, "read", "2026-01-02", "2026-01-05")
+    assert _reads(old) == [("2026-01-02", "2026-01-05", "finished", None)]
+    assert _reads(found["id"]) == [("2026-01-02", "2026-01-05", "finished", 700)]
+    done = _undated_rows(), _reads(old), _reads(found["id"])
+    assert _import_run(db, *sent) == ["updated"] * 3
+    assert (_undated_rows(), _reads(old), _reads(found["id"])) == done
 
 
 # --- whose book it is, and what changed since the run began ------------------------

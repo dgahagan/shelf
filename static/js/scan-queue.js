@@ -38,6 +38,10 @@
         }) && fields.some(function (field) { return field[0] === 'isbn' && field[1] !== ''; });
     }
 
+    // This much text in a card's five-digit field is a barcode, not the five digits.
+    // By length and never by speed: a slow Bluetooth scanner looks like a fast typist.
+    var WHOLE_CODE = 8;
+
     // The stored text is not trusted: whatever is not a scan is dropped. Refused
     // or missing storage means the list lives in memory only.
     function load(key) {
@@ -58,8 +62,7 @@
         var failedBox = form.querySelector('[data-scan-queue-failed]');
         var codeList = form.querySelector('[data-scan-queue-codes]');
         var signedOutLine = form.querySelector('[data-scan-queue-signed-out]');
-        var keptText = form.querySelector('[data-scan-queue-kept]');
-        var notKeptText = form.querySelector('[data-scan-queue-not-kept]');
+        var elsewhereLine = form.querySelector('[data-scan-queue-elsewhere]');
         // One entry for each library, person, reader and page: a scan names a
         // location, which means nothing elsewhere, and someone else on this
         // device must not see it. The form's URL carries the base path.
@@ -67,20 +70,27 @@
         var waiting = [];     // scans not sent yet, oldest first: {fields, headers, started}
         var failed = load(key); // scans that got no answer, listed until sent again or discarded
         var current = null;   // the scan whose request is out
+        var currentXhr = null; // and that request
         var kept = true;      // false once storage has refused the latest write
         var sending = false;  // true while the queue itself submits the form
         var stopped = false;  // the page is going away: send nothing more into it
+        // The two refusals, never both true. Each shows its own block above the list.
         // The latest answer to a scan was the signed-out 401. With the list in
         // memory only, any such answer on the page sets it: the page stays, and
         // the line has the one sign-in link that keeps it.
         var signedOut = false;
-        // How many "signed out" answers the page has had. A scan that went out
-        // before the last of them cannot say that the session is good again.
-        var signOuts = 0;
-        // Set by any answer on the page that says "signed out" or "drawn for
-        // another person"; only "same person" clears it.
-        var askWho = false;
-        var checking = false; // Send again is asking who is signed in
+        // The latest answer was the 409 for a page drawn for another person or
+        // library. Only the server knows who is signed in when a scan arrives, so
+        // Send again just sends, and this is what it may be told.
+        var elsewhere = false;
+        // The last scan on the page came from the camera. The next one will too, so
+        // the barcode field is left alone: focusing it opens a phone's keyboard.
+        var byCamera = false;
+        // How many scans the page has taken into the queue.
+        var taken = 0;
+        // How many refusals the page has had. A scan that went out before the
+        // last of them cannot say that the session is good again.
+        var refusals = 0;
 
         // Headers the page wants on this scan each time it is sent. Shelf Fill puts
         // its request key here, so Send again repeats the scan's own key. They are
@@ -98,29 +108,56 @@
         // user's submit. Codes are never compared: two scans of one barcode are
         // two scans.
         document.addEventListener('submit', function (evt) {
-            if (evt.target !== form || sending) return;
+            if (evt.target !== form) { digitsSubmitted(evt); return; }
+            if (sending) return;
             evt.preventDefault();
             evt.stopPropagation();
-            field.value = field.value.trim();
+            take(field, evt.submitter);
+        }, true);
+
+        // The five digits of a scan card. A barcode scanned into that field is the
+        // next scan, and the older book goes on waiting. Five digits, with or without
+        // spaces round them, are left to htmx. The browser's own check ran before
+        // this, on the text with its spaces, so what is left is checked again.
+        function digitsSubmitted(evt) {
+            var digits = evt.target.matches('.scan-result form')
+                && evt.target.querySelector('input[name="legacy_supplement"]');
+            if (!digits) return;
+            digits.value = digits.value.trim();
+            if (digits.value.length < WHOLE_CODE && digits.checkValidity()) return;
+            evt.preventDefault();
+            evt.stopPropagation();
+            if (digits.value.length < WHOLE_CODE) digits.reportValidity();
+            else if (take(digits)) showToast(t('Taken as a new scan. The older book is still waiting for its five digits.'), 'info');
+        }
+
+        // Put the code in `from` into the queue, with the settings the page has now.
+        // False when there is none or the page refuses it.
+        function take(from, submitter) {
+            from.value = from.value.trim();
             // Many scanners send CR and LF, so a second Enter finds this field empty.
-            if (!field.value) return;
+            if (!from.value) return false;
             // FormData takes the controls tied to the form by form="…" too, and
             // leaves out disabled ones (G90).
-            var fields = Array.from(new FormData(form).entries());
-            var submitter = evt.submitter;
+            var data = new FormData(form);
+            data.set('isbn', from.value);
+            var fields = Array.from(data.entries());
             if (submitter && submitter.name) fields.push([submitter.name, submitter.value]);
             // The page may refuse the scan (no borrower, no shelf). The code then
-            // stays in the field.
+            // stays in its field.
             var allowed = form.dispatchEvent(new CustomEvent('shelf:scan-submit', {
                 cancelable: true, detail: { values: valuesOf(fields) }
             }));
-            if (!allowed) return;
-            field.value = '';
-            field.focus();
+            if (!allowed) return false;
+            from.value = '';
+            field.focus({ preventScroll: from !== field });
+            byCamera = false;
+            taken++;
             waiting.push({ fields: fields, headers: headersFor(fields), started: false });
             pump();
             draw();
-        }, true);
+            return true;
+        }
 
         // --- One scan goes out ---
         function pump() {
@@ -157,28 +194,33 @@
         // htmx's own queue.
         form.addEventListener('htmx:beforeSend', function (evt) {
             if (evt.detail.elt !== form || !current) return;
-            var scan = current, xhr = evt.detail.xhr, before = signOuts;
+            var scan = current, xhr = evt.detail.xhr, before = refusals;
             scan.started = true;
+            currentXhr = xhr;
             xhr.addEventListener('loadend', function () {
-                // The page was drawn for another person. htmx is reloading it,
-                // unless app.js refused that because the list would be lost.
-                if (xhr.getResponseHeader('HX-Refresh') === 'true') {
-                    if (memoryOnly()) askWho = true;
-                    else stopped = true;
-                }
-                // Before settle(), which draws the line. A lost connection says
+                // Before settle(), which draws the blocks. A lost connection says
                 // nothing about the session, and neither does a good answer to a
                 // scan that is older than the last refusal.
-                if (xhr.status === 401 && xhr.getResponseHeader('HX-Redirect')) signedOut = true;
-                else if (xhr.status && signOuts === before) signedOut = false;
-                settle(scan, xhr.status >= 200 && xhr.status < 300 && !!scanReplyCard(xhr.responseText));
+                var out = xhr.status === 401 && !!xhr.getResponseHeader('HX-Redirect');
+                var other = xhr.status === 409 && !!xhr.getResponseHeader('HX-Refresh');
+                if (out || other) {
+                    signedOut = out;
+                    elsewhere = other;
+                } else if (xhr.status && refusals === before) {
+                    signedOut = elsewhere = false;
+                }
+                settle(scan, xhr.status >= 200 && xhr.status < 300 && !!scanReplyCard(xhr.responseText), out || other);
             }, { once: true });
         });
 
         // Answered means a reply with a scan card, whatever the card says.
-        function settle(scan, answered) {
+        // After a refusal the scans behind this one would be refused too, each with
+        // its own message, so they join the list unsent, in order.
+        function settle(scan, answered, refused) {
             current = null;
+            currentXhr = null;
             if (!answered) notSent(scan);
+            if (refused) waiting.splice(0).forEach(notSent);
             pump();
             draw();
         }
@@ -224,21 +266,73 @@
             }));
             failedBox.hidden = !m;
             signedOutLine.hidden = !signedOut;
-            keptText.hidden = !kept;
-            notKeptText.hidden = kept;
-            // app.js and scan.js do not reload a page with this mark.
+            elsewhereLine.hidden = !elsewhere;
+            form.querySelectorAll('[data-scan-queue-kept]').forEach(function (text) { text.hidden = !kept; });
+            form.querySelectorAll('[data-scan-queue-not-kept]').forEach(function (text) { text.hidden = kept; });
+            // app.js does not leave a page with this mark for the sign-in page.
             form.toggleAttribute('data-scan-queue-memory-only', memoryOnly());
         }
 
-        // The camera, a pick and Look up again do not go through the queue.
-        // Nor do the page's other requests, which app.js refuses to follow while
-        // the list is in memory only.
-        document.addEventListener('shelf:signed-out', function () {
-            askWho = true;
-            signOuts++;
-            if (memoryOnly()) { signedOut = true; draw(); }
+        // The camera, a pick and Look up again do not go through the queue. Nor do
+        // the page's other requests. app.js follows a signed-out answer to one of
+        // those unless the list is in memory only, and never follows the other.
+        document.addEventListener('shelf:signed-out', function (evt) {
+            refusals++;
+            elsewhere = false;
+            signedOut = signedOut || memoryOnly();
+            draw();
+            bringIntoView(signedOutLine, evt.detail.xhr);
         });
-        document.addEventListener('shelf:drawn-for-another', function () { askWho = true; });
+        document.addEventListener('shelf:drawn-for-another', function (evt) {
+            refusals++;
+            signedOut = false;
+            elsewhere = evt.detail.unsent = !!(failed.length || current || waiting.length);
+            draw();
+            bringIntoView(elsewhereLine, evt.detail.xhr);
+        });
+
+        // The refused control can be far below the list. The block is brought to the
+        // middle of the window if it is outside it or under the top bar, and the
+        // focus stays. Not for a scan of the queue's own, whose field is just above
+        // the list, nor for a camera scan, which has no htmx request: its overlay
+        // says it all.
+        function bringIntoView(block, xhr) {
+            if (!xhr || xhr === currentXhr) return;
+            var box = block.getBoundingClientRect();
+            if (!box.height) return; // not shown
+            var bar = document.querySelector('[data-top-bar]');
+            var top = bar ? bar.getBoundingClientRect().bottom : 0;
+            if (box.top < top || box.bottom > window.innerHeight) block.scrollIntoView({ block: 'center' });
+        }
+
+        // --- The answer to a scan card (a pick, the five digits, Restore, Add copy) ---
+        // The focus goes to the barcode field when the answer is sent, as at a scan,
+        // so a code scanned while the reply is out, or after it, joins the queue. The
+        // page does not scroll, and the reply moves nothing.
+        // In the capture phase, so the focus has left the pressed button before
+        // app.js disables it (G237).
+        document.addEventListener('shelf:camera-scan', function () { byCamera = true; });
+        document.addEventListener('htmx:beforeRequest', function (evt) {
+            var d = evt.detail;
+            if (byCamera || !d || !d.xhr || !d.requestConfig || !d.target || !d.target.classList) return;
+            if (!d.target.classList.contains('scan-result') || String(d.requestConfig.verb).toLowerCase() === 'get') return;
+            var card = d.target, xhr = d.xhr, before = taken;
+            field.focus({ preventScroll: true });
+            // No card came back, so the old one is still there to be answered. Only
+            // the five digits get the focus again, selected: they can be typed anew,
+            // and a barcode scanned there replaces them and is sent whole. On a button
+            // the next scan would be lost and its Enter would press the button; in the
+            // manual form it would become the title. For those the focus stays here,
+            // and for the digits too once another scan was made.
+            xhr.addEventListener('loadend', function () {
+                if (xhr.status >= 200 && xhr.status < 300 && scanReplyCard(xhr.responseText)) return;
+                if (taken !== before || document.activeElement !== field || field.value) return; // they moved on
+                var digits = card.isConnected && card.querySelector('input[name="legacy_supplement"]');
+                if (!digits) return;
+                digits.focus({ preventScroll: true });
+                digits.select();
+            }, { once: true });
+        }, true);
 
         // Every sign-in link on the page, the camera overlay's too.
         document.addEventListener('click', function (evt) {
@@ -252,28 +346,13 @@
             }
         }, true);
 
-        // Who the server would file a scan for now, read from a new copy of this
-        // page: 'same', 'other', 'signed-out', or 'failed' when it does not say.
-        function whoIsSignedIn() {
-            return fetch(window.location.href, { cache: 'no-store' }).then(function (resp) {
-                if (resp.status === 401
-                    || (resp.redirected && new URL(resp.url).pathname === shelfUrl('/login'))) return 'signed-out';
-                if (!resp.ok) return 'failed';
-                return resp.text().then(function (html) {
-                    var page = new DOMParser().parseFromString(html, 'text/html');
-                    var drawn = Array.from(page.querySelectorAll('form[data-scan-queue]')).find(function (other) {
-                        return other.getAttribute('hx-post') === form.getAttribute('hx-post');
-                    });
-                    if (!drawn) return 'failed';
-                    return drawn.getAttribute('data-scan-owner') === form.getAttribute('data-scan-owner') ? 'same' : 'other';
-                });
-            }).catch(function () { return 'failed'; });
-        }
-
         // Both buttons disappear with the list, and a scanner types into whatever
         // has the focus, so it goes back to the field.
         // The page's own checks are not repeated: they passed when it was scanned.
-        function sendAgain() {
+        // Nor is who is signed in asked first: the server refuses a scan from a page
+        // drawn for somebody else, with no gap between the question and the sending.
+        form.querySelector('[data-scan-queue-resend]').addEventListener('click', function () {
+            field.focus();
             failed.splice(0).forEach(function (scan) {
                 scan.started = false;
                 if (!scan.headers) scan.headers = headersFor(scan.fields);
@@ -281,26 +360,6 @@
             });
             pump();
             draw();
-        }
-        // After a signed-out answer someone else may have signed in in another
-        // tab, and the scans would be filed as theirs. So ask first.
-        form.querySelector('[data-scan-queue-resend]').addEventListener('click', function () {
-            field.focus();
-            if (!askWho) { sendAgain(); return; }
-            if (checking) return;
-            checking = true;
-            whoIsSignedIn().then(function (who) {
-                checking = false;
-                if (!failed.length) return; // discarded meanwhile
-                if (who === 'same') { askWho = false; sendAgain(); }
-                else if (who === 'other') showToast(t('Sign in as the same person, in the same library, to send these scans.'), 'error');
-                else if (who === 'signed-out') {
-                    signedOut = true;
-                    draw();
-                    showToast(t('You are signed out. Sign in and try again.'), 'error');
-                }
-                else showToast(t('Scan failed'), 'error');
-            });
         });
         form.querySelector('[data-scan-queue-discard]').addEventListener('click', function () {
             failed = [];
@@ -324,7 +383,7 @@
             if (kept && !current) failed = load(key);
             stopped = false;
             // The person may have signed in meanwhile; the next scan will tell.
-            signedOut = false;
+            signedOut = elsewhere = false;
             draw();
         });
     }

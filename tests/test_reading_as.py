@@ -16,6 +16,8 @@ committed before the first request (G48); the client fixtures share one
 TestClient (G173).
 """
 
+import re
+
 import pytest
 
 from app import household
@@ -336,6 +338,110 @@ def test_the_switch_and_sign_out_stay_usable_with_any_word(client, world):
     assert resp.status_code == 303 and _deletes(resp)
     resp = client.post("/logout", headers={HEADER: "123"}, follow_redirects=False)
     assert resp.status_code == 303
+
+
+# --- the page's owner: a write from a page drawn for another person or library --
+
+OWNER_HEADER = "X-Shelf-Page-Owner"
+
+
+@pytest.fixture
+def owners(client, world):
+    """The page-owner values: Olive's own, and four that are not hers now."""
+    other = _create_user("otto", "password123", "Otto", "editor")
+    with household.household_scope(None), get_db() as db:
+        db.execute("INSERT INTO households (id, name) VALUES (2, 'Second Shelf')")
+        _add_member(db, world["owner"]["id"], household_id=2, role="owner")
+    me = world["owner"]["id"]
+    return {"own": f"1:{me}:", "person": f"1:{other['id']}:", "library": f"2:{me}:",
+            "reader": f"1:{me}:{world['reader']}", "empty": ""}
+
+
+@pytest.mark.parametrize("who", ["person", "library", "reader", "empty"])
+@pytest.mark.parametrize("htmx", [True, False], ids=["htmx", "fetch"])
+def test_a_write_from_a_page_drawn_for_somebody_else_writes_nothing(client, world, owners, who, htmx):
+    headers = {OWNER_HEADER: owners[who], HEADER: "self"} | ({"HX-Request": "true"} if htmx else {})
+    resp = _status(client, world["item"], headers=headers)
+    assert resp.status_code == 409
+    if htmx:
+        assert resp.headers["HX-Refresh"] == "true" and resp.text == STALE_TEXT
+    else:
+        assert "HX-Refresh" not in resp.headers
+        assert resp.json() == {"ok": False, "error": STALE_TEXT, "message": STALE_TEXT}
+    assert _states(world["item"]) == {world["owner"]["id"]: "read"}
+
+
+def test_each_page_owner_passes_for_its_own_person_library_and_reader(client, world, owners):
+    assert _status(client, world["item"], headers={OWNER_HEADER: owners["own"]}).status_code == 200
+    _reading_as(client, world["reader"])
+    assert _status(client, world["item"], headers={OWNER_HEADER: owners["reader"]}).status_code == 200
+    assert _status(client, world["item"], headers={OWNER_HEADER: owners["own"]}).status_code == 409
+    client.cookies.delete(COOKIE)
+    client.cookies.set("shelf_library", "2")
+    with household.household_scope(2), get_db() as db:
+        item2 = _insert_item(db, title="Sun", isbn="9780000000222", household_id=2)
+    assert _status(client, item2, headers={OWNER_HEADER: owners["library"]}).status_code == 200
+    assert _status(client, item2, headers={OWNER_HEADER: owners["own"]}).status_code == 409
+
+
+def test_a_write_without_a_page_owner_behaves_as_before(client, world, owners):
+    """An older page, another page, or a client of its own."""
+    assert _status(client, world["item"]).status_code == 200
+    assert _states(world["item"]) == {world["owner"]["id"]: "reading"}
+
+
+def test_a_matching_page_owner_does_not_excuse_a_wrong_reading_as_word(client, world, owners):
+    """Both checks must pass, and the owner value replaces no other check."""
+    resp = _status(client, world["item"],
+                   headers={OWNER_HEADER: owners["own"], HEADER: str(world["reader"])})
+    assert resp.status_code == 409
+    resp = _status(client, world["item"], headers={OWNER_HEADER: owners["own"], "X-CSRF-Token": "wrong"})
+    assert resp.status_code == 403
+    assert _states(world["item"]) == {world["owner"]["id"]: "read"}
+
+
+def test_the_page_owner_alone_gets_json_for_a_fetch(client, world, owners):
+    resp = _status(client, world["item"], headers={OWNER_HEADER: owners["person"]})
+    assert resp.status_code == 409 and resp.json()["ok"] is False
+
+
+def test_the_page_owner_query_word_is_compared_too(client, world, owners):
+    def post(value, **kwargs):
+        return client.post(f"/api/items/{world['item']}/reading-status", params={"page_owner": value},
+                           data={"status": "reading"}, follow_redirects=False, **kwargs)
+
+    resp = post(owners["person"])
+    assert resp.status_code == 409 and 'data-testid="reading-as-stale"' in resp.text
+    assert owners["person"] not in resp.text
+    assert post(owners["person"], headers={OWNER_HEADER: owners["own"]}).status_code == 409
+    assert _states(world["item"]) == {world["owner"]["id"]: "read"}
+    assert post(owners["own"]).status_code == 200
+
+
+def test_a_signed_out_write_with_a_page_owner_is_told_to_sign_in(client, world, owners):
+    client.cookies.delete("access_token")
+    headers = {OWNER_HEADER: owners["own"]}
+    resp = _status(client, world["item"], headers=headers | {"HX-Request": "true"})
+    assert resp.status_code == 401 and resp.headers["HX-Redirect"] == "/login"
+    resp = _status(client, world["item"], headers=headers)
+    assert resp.status_code == 303 and resp.headers["location"] == "/login"
+
+
+def test_the_switch_sign_out_and_reads_ignore_the_page_owner(client, world, owners):
+    headers = {OWNER_HEADER: owners["person"]}
+    assert client.get("/scan?page_owner=9:9:", headers=headers).status_code == 200
+    resp = client.post("/reading-as", data={"reader_id": ""}, headers=headers, follow_redirects=False)
+    assert resp.status_code == 303
+    assert client.post("/logout", headers=headers, follow_redirects=False).status_code == 303
+
+
+@pytest.mark.parametrize("page", ["/scan", "/shelf-fill"])
+@pytest.mark.parametrize("as_reader", [False, True], ids=["self", "reader"])
+def test_the_value_a_page_is_drawn_with_is_the_value_the_check_accepts(client, world, page, as_reader):
+    if as_reader:
+        _reading_as(client, world["reader"])
+    [drawn] = re.findall(r'data-scan-owner="([^"]*)"', client.get(page).text)
+    assert _status(client, world["item"], headers={OWNER_HEADER: drawn}).status_code == 200
 
 
 # --- POST /reading-as ---------------------------------------------------------

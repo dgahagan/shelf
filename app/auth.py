@@ -663,6 +663,30 @@ def reading_as_marker_matches(request: Request, reading_as: dict | None) -> bool
     return True
 
 
+# Whom and which library a page was drawn for: `library:person:reader`, the
+# value of `data-scan-owner` on Scan and Shelf Fill, where every write sends it
+# as the header. The magazine card's plain form sends the query word.
+PAGE_OWNER_HEADER = "X-Shelf-Page-Owner"
+PAGE_OWNER_QUERY = "page_owner"
+
+
+def page_owner(user: dict, reading_as: dict | None) -> str:
+    """The page-owner value of the person and library a request resolved to."""
+    return f"{user['household_id']}:{user['id']}:{reading_as['id'] if reading_as else ''}"
+
+
+def page_owner_matches(request: Request, user: dict, reading_as: dict | None) -> bool:
+    """False when a supplied page-owner value is not this request's own.
+
+    Two people who act for themselves both send the reading-as word `self`, so
+    that word cannot tell them apart. Absent values match: other pages, the API
+    and a page opened before an upgrade send none. The value grants nothing."""
+    own = page_owner(user, reading_as)
+    return all(sent is None or sent == own
+               for sent in (request.headers.get(PAGE_OWNER_HEADER),
+                            request.query_params.get(PAGE_OWNER_QUERY)))
+
+
 def reading_as_stale_page(request: Request) -> Response:
     """409 notice page for a navigation drawn for someone else: a plain form
     or a link that carried a `reading_as=` word the request no longer

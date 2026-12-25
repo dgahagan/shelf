@@ -278,9 +278,7 @@ async def search_by_title_author(title: str, author: str | None, client: httpx.A
 def _record_names(found: dict) -> list[str]:
     """The names of a work or an edition: its title, alone and with its subtitle."""
     title, subtitle = text(found.get("title")), text(found.get("subtitle"))
-    if title is None:
-        return []
-    return [title] if subtitle is None else [title, f"{title}: {subtitle}"]
+    return [] if title is None else title_match.names(title, subtitle)
 
 
 def _first_edition(doc: dict) -> dict:
@@ -401,6 +399,9 @@ async def _search(
                 # Every name the answer has, and those of the record its ISBN
                 # came from. `answer_for` reads both.
                 "titles": work_names + edition_names,
+                # Only when the work has a subtitle: which book of a series it is.
+                # An edition's name does not say that of the work.
+                **({"work_title_with_subtitle": work_names[1]} if len(work_names) == 2 else {}),
                 "isbn_titles": (edition_isbns and edition_names) or work_names,
                 "work_key": text(doc.get("key")),
                 "languages": texts(doc.get("language")),

@@ -783,11 +783,11 @@ def _split_title(title: str) -> tuple[str, str]:
     part and the subtitle part that follows (with its mark, or empty)."""
     import re
     import unicodedata
-    # NFKC first, because it makes a full-width colon a subtitle colon. It would
-    # turn a free-standing Japanese voicing mark into a space and a mark, so
-    # that becomes the combining mark before it.
+    # NFKC before the split, because it makes a full-width colon a subtitle colon.
+    # It would turn a free-standing Japanese voicing mark into a space and a mark,
+    # so that becomes the combining mark before it.
     title = (title or "").replace("\u309b", "\u3099").replace("\u309c", "\u309a")
-    title = unicodedata.normalize("NFKC", title).casefold().strip()
+    title = unicodedata.normalize("NFKC", title_match.spaced_colon(title)).casefold().strip()
     title = re.sub(r"^(the|a|an)\s+", "", title)
     main = re.sub(r"\s*[:—–\-]\s.*$", "", title)
     return main, title[len(main):]
@@ -805,7 +805,8 @@ def _normalize_title(title: str) -> str:
 
 def _subtitle_key(title: str, subtitle: str | None) -> tuple[str, str]:
     """`title_match.subtitle_keys` of the part `_normalize_title` drops, and `subtitle`."""
-    return title_match.subtitle_keys(_split_title(title)[1], subtitle)
+    main, dropped = _split_title(title)
+    return title_match.subtitle_keys(dropped, subtitle, main)
 
 
 def _authors_compatible(a: str | None, b: str | None) -> bool:
@@ -824,15 +825,15 @@ def auto_link(origin_ids) -> int:
 
     A candidate is a live row that is not itself an origin and has a
     different ``media_type``. A shared ISBN matches first; otherwise
-    normalized-title equality plus compatible authors, and then the numbers
-    after the main title must not name another volume
-    (`title_match.same_volume`). When those cannot tell, or only one of the two
-    has a volume in its stored subtitle, the link is made only if no item of that
-    title and author, whatever its type and other origins included, is a second
-    volume that the item without a number could be (`title_match.not_among_volumes`):
-    "Mistborn" is linked to neither of two volumes. When the origin is the one
-    with the number, the items that fit the other item's author are looked at too,
-    because an item with no author fits volumes whose authors do not fit each other.
+    normalized-title equality plus compatible authors, and then the numbers and
+    the words after the main title must not name another book
+    (`title_match.same_book`). Nor may another item of that title and author,
+    whatever its type and other origins included, be a second book that the one
+    that says less could be (`title_match.no_other_fits`): "Mistborn" is linked to
+    neither of two volumes, and "The Lord of the Rings" to neither of two books.
+    When the origin is the one that says more, the items that fit the other item's
+    author are looked at too, because an item with no author fits books whose
+    authors do not fit each other.
     Returns the number of links inserted. Opens its own connection, so call it
     only after the caller's write transaction has committed (G112).
     """
@@ -890,13 +891,12 @@ def auto_link(origin_ids) -> int:
                             or not _authors_compatible(origin["authors"], i["authors"])):
                         continue
                     key = theirs[i["id"]]
-                    same = title_match.same_volume(ours, key)
-                    if same is False or not title_match.not_among_volumes(ours, key, by_our_author):
+                    if (title_match.same_book(ours, key) is False
+                            or not title_match.no_other_fits(ours, key, by_our_author)):
                         continue
-                    # The side that has the number, or the stored volume, knows its volume.
-                    knows = title_match.stored_volume if same else title_match.subtitle_numbers
-                    if (knows(ours) and not knows(key)
-                            and not title_match.not_among_volumes(ours, key, fitting(i["authors"]))):
+                    # An item with no author may fit books that do not fit ours.
+                    if (title_match.says_more(ours, key)
+                            and not title_match.no_other_fits(ours, key, fitting(i["authors"]))):
                         continue
                     matches.append(i)
 

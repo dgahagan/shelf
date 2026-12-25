@@ -95,6 +95,7 @@ follow-up writes (tags, scan log, cover path) to commit together, and
 (G16, G18).
 """
 
+import sqlite3
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Iterable, Mapping
@@ -1162,6 +1163,23 @@ def refuse_trash_collision(db, where: str, where_params: list[Any],
                     value=upc, field="upc",
                     item_id=hit["id"], title=hit["title"],
                 )
+
+
+# What SQLite reports for each unique identifier of an item, with the code the
+# edit form shows for it.
+_LIVE_CONFLICTS = {
+    "UNIQUE constraint failed: items.household_id, items.isbn, items.media_type": "isbn_conflict",
+    "UNIQUE constraint failed: items.household_id, items.upc, items.media_type": "upc_conflict",
+}
+
+
+def live_conflict(error: sqlite3.IntegrityError) -> str | None:
+    """The code for a write onto an identifier another **live** item holds, or
+    None for any other fault, which the caller must raise again.
+
+    By the constraint and not by the fields written: `media_type` is in both
+    keys, so a write that names no identifier can still collide (G279)."""
+    return _LIVE_CONFLICTS.get(str(error))
 
 
 def _execute_update(db, fields: Mapping[str, Any], where: str,

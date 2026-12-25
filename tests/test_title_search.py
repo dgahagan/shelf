@@ -222,6 +222,12 @@ class TestOpenLibrarySearchNames:
         assert found["isbn_titles"] == edition
         assert found["isbn"] == self.EDITION_ISBN
         assert found["title"] == "Dune"
+        assert found["work_title_with_subtitle"] == "Dune: A Novel"
+
+    async def test_an_editions_subtitle_is_not_the_works(self):
+        (found,), _ = await self._search(self._doc(
+            editions={"docs": [{"title": "Dune", "subtitle": "House Atreides"}]}))
+        assert "work_title_with_subtitle" not in found
 
     @pytest.mark.parametrize("edition,isbn,titles", [
         ({"title": "Der Wüstenplanet"}, WORK_ISBN, ["Dune", "Der Wüstenplanet"]),

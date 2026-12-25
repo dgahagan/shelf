@@ -666,6 +666,12 @@ class TestBareLegacyUpc:
         )
         assert field is not None
         assert "required" in field.group(0)
+        # A whole barcode scanned here must arrive whole; six and seven
+        # characters are refused by the browser.
+        assert "maxlength" not in field.group(0)
+        assert r'pattern="\s*[0-9]{5}\s*|.{8,}"' in field.group(0)
+        # The browser adds the title to its own "match the requested format".
+        assert 'title="Five digits for this book, or a whole barcode' in field.group(0)
 
     def test_an_unknown_prefix_still_falls_through_to_the_ordinary_upc_path(
         self, admin_client, db, monkeypatch

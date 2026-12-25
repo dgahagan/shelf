@@ -50,7 +50,8 @@ for you to go on. [Shelf Fill](shelf-fill.md) works the same way as this page.
 Sometimes a scan gets no result card: the connection drops, Shelf reports an
 error, or your sign-in has expired. Its code then goes into a list under the
 barcode field, headed by a count such as *1 scan not sent*. Scans behind it
-still go out. A scan that did get a card is never listed, even if the card says
+still go out, unless you are signed out or the page is open for another person
+or library: then they join the list too. A scan that did get a card is never listed, even if the card says
 **Not found** or shows an error.
 
 - **Send again** sends every code in the list, in order, after any scans still
@@ -66,16 +67,27 @@ choose **Send again**. Until the list is sent or discarded, a title search, a
 change of shelf and the other actions on that page do not take you to the sign-in
 page either: they show the same message, and the page and the list stay.
 
-Sign in as the same person, in the same library. If you stay on the page, Shelf
-checks this before Send again sends anything. When someone else is signed in,
-nothing is sent, the codes stay in the list, and Shelf says **Sign in as the same
-person, in the same library, to send these scans.** That person must sign out
-before you can sign in. If you were
-[reading as someone](users-and-roles.md#reading-as), switch to them again too: a new
-sign-in starts as yourself.
+Sign in as the same person, in the same library. If you were
+[reading as someone](users-and-roles.md#reading-as), switch to them again too: a
+new sign-in starts as yourself.
+
+A page belongs to the person and the library it was opened for. If someone else
+signs in on another tab, or you switch library there, this page files nothing
+more: no scan, no camera scan, no pick from a card and no added title. Shelf says
+**This page is open for another person or library. Nothing was saved.** The page
+stays, and a typed scan goes into the list with the ones behind it. You can then:
+
+- sign in as that person in that library again, come back and choose **Send
+  again**; or
+- reload the page and scan the codes again, to file them as you are now. The list
+  is then kept in this tab for the other person. If the browser cannot store the
+  list, reloading loses it, and the page says so.
 
 A camera scan is not put in the list. When you are signed out, its result says so
-and has the same **Sign in** link. Scan that code again after you sign in.
+and has the same **Sign in** link. Scan that code again after you sign in. The same
+goes for a camera scan refused because the page is open for another person or
+library. When no scan on the page is unsent, that message also says **Reload the
+page to go on as you are now.** Do that, then scan the code again.
 
 If the connection dropped, Shelf may have acted on the scan even though you saw
 no answer. Send again is then the same as scanning the item a second time. In
@@ -451,8 +463,16 @@ five-digit supplement follows the lookup path above. Scanning the bare UPC-A
 **without** the supplement stops the scan instead of filing anything: the card
 tells you it is an older book barcode and asks for the five digits printed
 beside it. You **type** those digits — you do not have to rescan, which is what
-makes this work on a scanner that drops the supplement in the first place. An
-entry that is not exactly five digits is refused on the spot.
+makes this work on a scanner that drops the supplement in the first place. Fewer
+than five digits, or six or seven characters, are refused on the spot.
+
+As soon as you send the digits, the barcode field is ready again, so you can scan
+the next book without waiting for the answer. If you scan the next book while the
+card is still asking, that works too: eight characters or more in the five-digit
+field are a new scan. Shelf says **Taken as a new scan. The older book is still
+waiting for its five digits.**, and the card stays open. A
+[copy label](#scanning-a-copy-label) shorter than eight characters does not work
+there: scan it in the barcode field. Five digits always answer the older book.
 
 Your answer is remembered under the **full** 17-digit code, so scanning the bare
 12 digits again asks for the digits again. That is deliberate: the bare code

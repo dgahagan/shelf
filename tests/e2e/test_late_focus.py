@@ -21,9 +21,10 @@ from tests.e2e.conftest import (
 from tests.e2e.test_copy_departures import DESKTOP, _open, _open_form, _seed
 from tests.e2e.test_copy_departures import own_rows as own_rows
 from tests.e2e.test_scan import _render_status_card
-from tests.e2e.test_scan_failures import PAGES
+from tests.e2e.test_scan_failures import PAGES, _on_scan, _toasts
 from tests.e2e.test_scan_failures import scan_at as scan_at, shelf_id as shelf_id, where as where
-from tests.e2e.test_scan_queue import A, B, C, Held, _scan, _shown
+from tests.e2e.test_scan_queue import A, B, C, FILL, PICKER, SCAN, Held, _fail, _scan, _shown
+from tests.e2e.test_scan_queue import other_shelf as other_shelf
 
 pytestmark = pytest.mark.e2e
 
@@ -44,6 +45,20 @@ def _five(code):
     """The card that asks for five more digits, which wants the focus."""
     return {"content_type": "text/html",
             "body": _render_status_card("legacy_incomplete", isbn=code)}
+
+
+def _five_for(where, code):
+    """The same card as the page itself gets it: its answer goes to the page's own
+    scan route."""
+    return {"content_type": "text/html",
+            "body": _render_status_card("legacy_incomplete", isbn=code, scan_action=where["api"])}
+
+
+def _pick_for(where, code):
+    """A card that asks which book it is."""
+    return {"content_type": "text/html",
+            "body": _render_status_card("legacy_ambiguous", isbn=code, scan_action=where["api"], legacy_candidates=[
+                {"isbn13": code, "isbn10": "0000194026", "title": "Dune", "authors": "Frank Herbert"}])}
 
 
 def _html(body):
@@ -199,6 +214,421 @@ def test_a_second_five_digit_card_leaves_the_first_ones_field_alone(scan_at, whe
     expect(first).to_be_focused()
     pg.keyboard.type("345")
     expect(first).to_have_value("12345")
+
+
+# --- The answer to a scan card gives the barcode field the focus ---
+
+PICK = "[data-scan-status=legacy_ambiguous] form button[type=submit]"
+
+
+def _card_waiting(scan_at, where, reply, control):
+    """A page with a card that waits for an answer, and the control that gives it."""
+    pg = scan_at(where)
+    held = Held(pg, where)
+    _scan(pg, where, A)
+    held.wait(1)
+    held.answer(**reply(where, A))
+    expect(pg.locator(control)).to_be_visible()
+    _settled(pg)
+    return pg, held
+
+
+def _answer_card(pg, held, how):
+    """Answer the card with the digits, or a pick by mouse or by keyboard."""
+    n = len(held.routes) + 1
+    if how == "digits":
+        expect(pg.locator(FIVE)).to_be_focused()
+        pg.keyboard.type("12345")
+        pg.keyboard.press("Enter")
+    elif how == "click":
+        pg.locator(PICK).click()
+    else:
+        pg.locator(PICK).focus()
+        pg.keyboard.press("Enter")
+    held.wait(n)
+
+
+ANSWERS = pytest.mark.parametrize("how", ["digits", "click", "enter"])
+
+
+def _waiting_for(scan_at, where, how):
+    return _card_waiting(scan_at, where, *((_five_for, FIVE) if how == "digits" else (_pick_for, PICK)))
+
+
+@ANSWERS
+@pytest.mark.parametrize("width, height", [(390, 844), (1280, 800)], ids=["phone", "desktop"])
+def test_the_next_scan_can_follow_an_answered_card_at_once(scan_at, where, how, width, height):
+    pg, held = _waiting_for(scan_at, where, how)
+    pg.set_viewport_size({"width": width, "height": height})
+    pg.locator(FIVE if how == "digits" else PICK).scroll_into_view_if_needed()
+    before = pg.evaluate("window.scrollY")
+    _answer_card(pg, held, how)
+    expect(pg.locator(where["field"])).to_be_focused()
+    assert abs(pg.evaluate("window.scrollY") - before) <= 1
+    pg.keyboard.type(B)
+    pg.keyboard.press("Enter")
+    held.wait(3)  # sent beside the answer, which is still out
+    held.answer()
+    _shown(pg, where, A)
+    held.answer()
+    _shown(pg, where, B)
+    expect(pg.locator(where["field"])).to_be_focused()
+    pg.keyboard.type(C)
+    pg.keyboard.press("Enter")
+    held.wait(4)
+    assert held.sent()[2:] == [B, C]
+
+
+def test_somebody_who_goes_elsewhere_while_the_answer_is_out_stays_there(scan_at, where):
+    pg, held = _waiting_for(scan_at, where, "digits")
+    _answer_card(pg, held, "digits")
+    pg.focus("#default-tags")
+    held.answer()
+    _shown(pg, where, A)
+    expect(pg.locator("#default-tags")).to_be_focused()
+
+
+FAULTS = pytest.mark.parametrize("fault", ["500", "lost", "401"])
+
+
+@FAULTS
+@pytest.mark.parametrize("how", ["enter", "button"])
+def test_after_a_failed_answer_the_five_digits_have_the_focus_again(scan_at, where, how, fault):
+    pg, held = _waiting_for(scan_at, where, "digits")
+    if fault == "401":
+        pg.context.clear_cookies()
+    _send_answer(pg, held, "digits" if how == "enter" else "look it up")
+    expect(pg.locator(where["field"])).to_be_focused()
+    _fail(pg, held, fault)
+    five = pg.locator(FIVE)
+    expect(five).to_be_focused()
+    assert five.evaluate("el => [el.selectionStart, el.selectionEnd]") == [0, 5]
+    pg.keyboard.type("54321")
+    expect(five).to_have_value("54321")
+
+
+def _manual_for(where, code):
+    """A "not found" card, with the form to add the item by hand."""
+    return {"content_type": "text/html", "body": _render_status_card("not_found", isbn=code)}
+
+
+TITLE = ".scan-result input[name=title]"
+SENDERS = {"pick": (_pick_for, PICK), "pick by enter": (_pick_for, PICK),
+           "look it up": (_five_for, FIVE), "manual form": (_manual_for, TITLE)}
+
+
+def _send_answer(pg, held, how):
+    """Answer the card, and wait until the request is out."""
+    if how == "look it up":
+        n = len(held.routes) + 1
+        pg.locator(FIVE).fill("12345")
+        pg.get_by_role("button", name="Look it up").click()
+        held.wait(n)
+    elif how == "manual form":
+        n = len(held.routes) + 1
+        pg.locator(TITLE).fill("Dune")
+        pg.locator(TITLE).press("Enter")
+        held.wait(n)
+    else:
+        _answer_card(pg, held, {"pick": "click", "pick by enter": "enter"}.get(how, how))
+
+
+def _card_to_answer(scan_at, where, how):
+    pg, held = _card_waiting(scan_at, where, *SENDERS[how])
+    if how == "manual form":
+        pg.route("**/api/items/manual", lambda route: held.routes.append(route))
+    return pg, held
+
+
+def _next_request_is_the_scan(pg, held, where, code):
+    """Type a code with no click first, as a barcode scanner does."""
+    n = len(held.routes) + 1
+    pg.keyboard.type(code)
+    pg.keyboard.press("Enter")
+    held.wait(n)
+    assert held.routes[-1].request.url.endswith(where["api"])
+    assert held.sent()[-1] == code
+    assert held.values("legacy_supplement")[-1] is None
+
+
+@FAULTS
+@pytest.mark.parametrize("how", list(SENDERS))
+def test_a_code_scanned_after_a_failed_answer_is_the_next_request(scan_at, where, how, fault):
+    pg, held = _card_to_answer(scan_at, where, how)
+    if fault == "401":
+        pg.context.clear_cookies()
+    _send_answer(pg, held, how)
+    _fail(pg, held, fault)
+    pg.wait_for_timeout(300)  # time for a focus that must not come
+    expect(pg.locator(FIVE if how == "look it up" else where["field"])).to_be_focused()
+    _next_request_is_the_scan(pg, held, where, B)
+
+
+@pytest.mark.parametrize("how", list(SENDERS))
+def test_a_late_failure_takes_nothing_after_another_scan(scan_at, where, how):
+    """The scan made after the answer has its card before the answer fails."""
+    pg, held = _card_to_answer(scan_at, where, how)
+    _send_answer(pg, held, how)
+    _next_request_is_the_scan(pg, held, where, B)
+    late = held.routes.pop(1)
+    held.answer()
+    _shown(pg, where, B)
+    late.fulfill(status=500, body="")
+    pg.wait_for_timeout(300)  # time for a focus that must not come
+    expect(pg.locator(where["field"])).to_be_focused()
+    _next_request_is_the_scan(pg, held, where, C)
+
+
+def test_a_failed_answer_leaves_a_half_typed_code_alone(scan_at, where):
+    pg, held = _waiting_for(scan_at, where, "digits")
+    _answer_card(pg, held, "digits")
+    pg.keyboard.type("978")
+    _fail(pg, held, "500")
+    pg.wait_for_timeout(300)  # time for a focus that must not come
+    expect(pg.locator(where["field"])).to_be_focused()
+    expect(pg.locator(where["field"])).to_have_value("978")
+
+
+def test_after_a_camera_scan_an_answer_does_not_open_the_keyboard(scan_at, where):
+    """Focusing the barcode field on a phone opens the keyboard over the result."""
+    pg = scan_at(where)
+    held = Held(pg, where)
+    pg.unroute("**" + where["api"])
+    pg.route("**" + where["api"], lambda route: route.fulfill(**_five_for(where, A)))
+    _on_scan(pg, where)
+    pg.unroute("**" + where["api"])
+    pg.route("**" + where["api"], lambda route: held.routes.append(route))
+    overlay = pg.locator('[x-show="scanPaused"]')
+    if where is PAGES["shelf_fill"]:  # Scan closes its camera for this card
+        overlay.get_by_role("button", name="Scan Next").click()
+    expect(overlay).to_be_hidden()
+    five = pg.locator(FIVE)
+    five.fill("12345")
+    five.press("Enter")
+    held.wait(1)
+    expect(pg.locator(where["field"])).not_to_be_focused()
+    held.answer()
+    _shown(pg, where, A)
+    expect(pg.locator(where["field"])).not_to_be_focused()
+
+    _scan(pg, where, B)  # by keyboard or scanner: from here on the field has it again
+    held.wait(2)
+    held.answer(**_five_for(where, B))
+    expect(five).to_be_focused()
+    _settled(pg)
+    _answer_card(pg, held, "digits")
+    expect(pg.locator(where["field"])).to_be_focused()
+
+
+@pytest.mark.parametrize("typed", ["", "978"], ids=["nothing typed", "digits typed"])
+def test_a_card_that_answers_a_pick_takes_the_focus_only_from_an_empty_field(scan_at, where, typed):
+    """The digits were in the barcode field before the pick was pressed, so they do
+    not change while the pick is out."""
+    pg, held = _waiting_for(scan_at, where, "click")
+    pg.locator(where["field"]).fill(typed)
+    _answer_card(pg, held, "click")
+    held.answer(**_five_for(where, A))
+    expect(pg.locator(FIVE)).to_be_visible()
+    _settled(pg)
+    expect(pg.locator(where["field"] if typed else FIVE)).to_be_focused()
+
+
+# --- A whole code in the five-digit field is the next scan ---
+
+EAN, LABEL = "9780000118019", "SHF-000012"
+TAKEN = ["Taken as a new scan. The older book is still waiting for its five digits.", "bg-shelf-accent"]
+
+
+@pytest.mark.parametrize("code", [EAN, LABEL], ids=["ean", "label"])
+def test_a_whole_code_in_the_five_digit_field_is_a_new_scan(scan_at, where, shelf_id, other_shelf, code):
+    """With the settings the page has now, not those of the older book's card."""
+    pg = scan_at(where)
+    picker = PICKER[where["data"]]
+    pg.select_option(picker, str(shelf_id))
+    held = Held(pg, where)
+    _scan(pg, where, A)
+    held.wait(1)
+    held.answer(**_five_for(where, A))
+    expect(pg.locator(FIVE)).to_be_focused()
+    _settled(pg)
+    pg.select_option(picker, other_shelf)
+    pg.evaluate("window.__toasts = []")
+    pg.focus(FIVE)
+    pg.keyboard.type(code)
+    expect(pg.locator(FIVE)).to_have_value(code)  # nothing is cut off
+    pg.keyboard.press("Enter")
+    held.wait(2)
+    assert _toasts(pg) == [TAKEN]
+    assert held.sent() == [A, code]
+    assert held.values("legacy_supplement") == [None, None]
+    assert held.values("location_id") == [str(shelf_id), other_shelf]
+    expect(pg.locator(FIVE)).to_have_value("")
+    expect(pg.locator(where["field"])).to_be_focused()
+    held.answer()
+    _shown(pg, where, code)
+    expect(pg.locator(FIVE)).to_be_visible()
+
+
+@pytest.mark.parametrize("typed, button", [("12345", False), (" 12345 ", False), (" 12345 ", True)],
+                         ids=["plain", "spaces", "spaces and the button"])
+def test_five_digits_are_the_answer(scan_at, where, typed, button):
+    pg, held = _waiting_for(scan_at, where, "digits")
+    pg.keyboard.type(typed)
+    if button:
+        pg.get_by_role("button", name="Look it up").click()
+    else:
+        pg.keyboard.press("Enter")
+    held.wait(2)
+    assert held.values("legacy_supplement") == [None, "12345"]
+    assert held.sent() == [A, A]
+
+
+@pytest.mark.parametrize("typed, left", [
+    ("1234", "1234"), ("1234567", "1234567"), ("COPY-42", "COPY-42"), ("        ", ""), (" 1234   ", "1234"),
+], ids=["four", "seven", "short label", "spaces", "four and spaces"])
+def test_anything_else_in_the_five_digit_field_is_refused_on_the_spot(scan_at, where, typed, left):
+    pg, held = _waiting_for(scan_at, where, "digits")
+    pg.evaluate("window.__toasts = []")
+    pg.keyboard.type(typed)
+    pg.keyboard.press("Enter")
+    held.wait(1)
+    five = pg.locator(FIVE)
+    expect(five).to_have_value(left)
+    expect(five).to_be_focused()
+    assert five.evaluate("el => el.checkValidity()") is False
+    assert pg.evaluate("window.__toasts") == []
+
+
+def test_a_short_copy_label_belongs_in_the_barcode_field(scan_at, where):
+    pg, held = _waiting_for(scan_at, where, "digits")
+    _scan(pg, where, "COPY-42")
+    held.wait(2)
+    assert held.sent() == [A, "COPY-42"]
+
+
+def test_a_whole_code_stays_in_the_field_when_the_page_refuses_it_in_lend(scan_at):
+    """Changing the mode draws the history over the results, so the card is
+    answered after that."""
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    _scan(pg, SCAN, A)
+    held.wait(1)
+    with pg.expect_response(lambda r: "/api/recent-scans" in r.url):
+        pg.get_by_role("button", name="Lend", exact=True).click()
+    expect(pg.locator(f"{SCAN['list']} > *")).to_have_count(0)
+    held.answer(**_five_for(SCAN, A))
+    expect(pg.locator(FIVE)).to_be_visible()
+    _settled(pg)
+    _refused_by_the_page(pg, held, "Select a borrower first")
+
+
+def test_a_whole_code_stays_in_the_field_with_no_shelf(scan_at):
+    pg, held = _waiting_for(scan_at, FILL, "digits")
+    pg.select_option(PICKER[FILL["data"]], "")
+    _refused_by_the_page(pg, held, "Choose a shelf location first")
+
+
+def _refused_by_the_page(pg, held, words):
+    pg.evaluate("window.__toasts = []")
+    pg.locator(FIVE).focus()
+    pg.keyboard.type(EAN)
+    pg.keyboard.press("Enter")
+    assert _toasts(pg) == [[words, "bg-shelf-error"]]
+    expect(pg.locator(FIVE)).to_have_value(EAN)
+    held.wait(1)
+
+
+def test_a_whole_code_replaces_the_digits_of_a_failed_answer(scan_at, where):
+    pg, held = _waiting_for(scan_at, where, "digits")
+    _answer_card(pg, held, "digits")
+    _fail(pg, held, "500")
+    expect(pg.locator(FIVE)).to_be_focused()
+    pg.keyboard.type(EAN)
+    expect(pg.locator(FIVE)).to_have_value(EAN)
+    pg.keyboard.press("Enter")
+    held.wait(3)
+    assert held.sent() == [A, A, EAN]
+    assert held.values("legacy_supplement") == [None, "12345", None]
+
+
+def test_a_code_begun_before_the_card_has_settled_is_not_cut_in_two(scan_at, where):
+    """htmx gives the focus 20 ms after the swap, which can be in the middle of a
+    scanner's code. A long settle delay makes sure of that order."""
+    pg = scan_at(where)
+    pg.evaluate("() => { htmx.config.defaultSettleDelay = 1500; }")
+    held = Held(pg, where)
+    _scan(pg, where, A)
+    held.wait(1)
+    held.answer(**_five_for(where, A))
+    expect(pg.locator(FIVE)).to_be_visible()
+    pg.keyboard.type(B[:4])
+    assert pg.locator(".htmx-added.scan-result").count() == 1, "the card settled too early"
+    _settled(pg)
+    pg.keyboard.type(B[4:])
+    expect(pg.locator(where["field"])).to_have_value(B)
+    expect(pg.locator(FIVE)).to_have_value("")
+
+
+def test_a_run_of_scans_with_one_older_barcode_loses_none(scan_at, where):
+    """Ten codes 60 ms apart; the third needs five digits, and its card takes the
+    focus while the rest are being scanned."""
+    codes = [str(9780000118100 + n) for n in range(10)]
+    pg = scan_at(where)
+    held = Held(pg, where)
+    pg.focus(where["field"])
+
+    def answer_what_is_out():
+        while held.answered < len(held.routes):
+            code = held.sent()[held.answered]
+            held.answer(**(_five_for(where, code) if code == codes[2] else {}))
+
+    for n, code in enumerate(codes):
+        pg.keyboard.type(code)
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(60)
+        if n % 2:
+            answer_what_is_out()
+    for _ in range(200):
+        if len(held.routes) == len(codes) and held.answered == len(codes):
+            break
+        answer_what_is_out()
+        pg.wait_for_timeout(50)
+    held.wait(len(codes))
+    assert held.sent() == codes
+    assert held.values("legacy_supplement") == [None] * len(codes)
+    expect(pg.locator(FIVE)).to_have_count(1)
+
+
+def test_the_code_after_the_five_digit_card_goes_through_its_field_whole(scan_at, where):
+    """The same run, but the card certainly has the focus when the fifth code comes:
+    in the run above it may never get it."""
+    codes = [str(9780000118100 + n) for n in range(10)]
+    pg = scan_at(where)
+    held = Held(pg, where)
+    pg.focus(where["field"])
+    pg.evaluate("window.__toasts = []")
+
+    def scan(some):
+        for code in some:
+            pg.keyboard.type(code)
+            pg.keyboard.press("Enter")
+            pg.wait_for_timeout(60)
+
+    scan(codes[:4])
+    for n in range(3):
+        held.wait(n + 1)
+        held.answer(**(_five_for(where, codes[2]) if n == 2 else {}))
+    expect(pg.locator(FIVE)).to_be_focused()
+    _settled(pg)
+    scan(codes[4:])
+    for n in range(3, len(codes)):
+        held.wait(n + 1)
+        held.answer()
+    _shown(pg, where, codes[-1])
+    assert held.sent() == codes
+    assert held.values("legacy_supplement") == [None] * len(codes)
+    assert [t for t in _toasts(pg) if t == TAKEN] == [TAKEN]
+    expect(pg.locator(FIVE)).to_have_value("")
 
 
 # --- 3. An out-of-band part ---

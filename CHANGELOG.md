@@ -4,6 +4,61 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.160.1] - 2026-12-25
+
+Scans no longer go astray, and books that share a series name stay separate books.
+
+### Fixed
+
+- **Books of one series stay apart when the series name is the title.** *The Lord of the
+  Rings: The Fellowship of the Ring* and *The Lord of the Rings: The Two Towers* were one
+  book for **Import library**, so importing all three books updated one item three times.
+  Shelf now compares the words of the subtitle too. An edition or a kind of book at the
+  end, such as "A Novel" or "Deluxe Edition", does not count.
+
+  If an earlier import put several books into one item, import again: each missing book
+  becomes an item of its own, and the import counts it as added. If one is still missing
+  after that, the next import adds it. Nothing is deleted or split. The old item keeps its
+  title, its details and the ratings and reading dates it was given, so check those.
+
+  An extra item can appear. If Hardcover lists one book twice, once with its subtitle and
+  once without, and both are in your Hardcover library, the second one now gets its own
+  item instead of taking over the first. The same happens when the two subtitles are
+  worded differently, for example in a translation. To have only one, remove one of the
+  two from your Hardcover library and merge its item into the other one in Shelf.
+- **Format links tell those books apart as well.** An Audiobookshelf sync or Audible import
+  linked each book of such a series to the audiobook of every other one. Links that are
+  already there stay. A wrong one that you remove now stays away, unless the two items
+  share an ISBN. A book and its audiobook whose subtitles are worded differently are no
+  longer linked by themselves, so link those by hand.
+- **Photo Intake and Fetch synopsis keep more books of one series apart.** With a long
+  series name and short subtitles, two books seen in two parts of a photo could become one
+  row, and a misread ISBN could bring in the wrong volume. **Fetch synopsis** could store
+  the text of the next book of the series. A subtitle that a catalog sends apart from the
+  title is not always read yet. A synopsis that is already stored stays.
+- **A colon without a space starts a subtitle in Chinese, Japanese and Korean titles.**
+  "三体：第1巻" now matches "三体: 第一巻" in **Import library** and in the format links.
+- **Scan the next book right after you answer a card.** After you typed the five
+  digits of an older book, or picked a book from a card on Scan or Shelf Fill, a scan
+  made straight away could go nowhere. The barcode field now gets the focus as soon as
+  you answer. If the answer fails, the next scan still goes out whole. After failed
+  digits, their field has the focus again with the digits selected.
+- **A barcode scanned into the five-digit field is no longer cut off.** It counts as a
+  new scan, and the older book goes on waiting for its five digits. A scanner that
+  starts in the instant such a card appears no longer has its code cut in two.
+- **Scans are never filed for the wrong person or library.** If someone else signed
+  in, or the library was switched, in another tab, an open Scan or Shelf Fill page went
+  on filing scans there. Shelf now refuses them, keeps the page, lists the typed scans
+  that were not sent and says what to do. This also covers the camera, picks from a
+  card, added titles and magazines.
+- **An open edit form no longer empties what Shelf fetched meanwhile.** If you opened
+  the full edit form before **Fetch Missing Series** or another lookup filled an empty
+  field, saving the form cleared it again. Shelf now keeps the fetched value unless you
+  typed one yourself. A fetched number stays only with the series it came with.
+- **The Sign in link comes into view.** When a title search or another action further
+  down the page was refused because you were signed out, the link beside your unsent
+  scans could be off the screen. The page now scrolls to it.
+
 ## [0.160.0] - 2026-12-25
 
 Shelf now has a light theme, written by [@GpsM2](https://github.com/GpsM2), and the last
@@ -10438,6 +10493,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.160.1]: https://github.com/dgahagan/shelf/releases/tag/v0.160.1
 [0.160.0]: https://github.com/dgahagan/shelf/releases/tag/v0.160.0
 [0.159.0]: https://github.com/dgahagan/shelf/releases/tag/v0.159.0
 [0.158.0]: https://github.com/dgahagan/shelf/releases/tag/v0.158.0

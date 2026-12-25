@@ -33,7 +33,7 @@ import httpx
 from app import i18n
 from app.config import MAX_TILES_PER_REQUEST
 from app.services import isbn as isbn_svc
-from app.services.title_match import key_numbers, keys_match, title_key
+from app.services.title_match import key_numbers, keys_match, subtitles_differ, title_key
 from app.services.url_origin import display
 
 logger = logging.getLogger(__name__)
@@ -298,7 +298,9 @@ def merge_tile_books(book_lists: list[list[dict]]) -> list[dict]:
     numbers must be the same, in the same order, and a number on one side only
     is a difference: a volume listed twice is a row to delete, a volume merged
     into another is lost. An empty key never merges, and in Chinese, Japanese
-    and Korean only equal keys do.
+    and Korean only equal keys do. When both titles have a subtitle, the two must
+    also be alike by themselves (`title_match.subtitles_differ`): a long series
+    name would hide that "Fire" is not "Ice".
 
     This is separate from — and upstream of — the already-in-inventory
     check performed at confirm time.
@@ -320,7 +322,9 @@ def merge_tile_books(book_lists: list[list[dict]]) -> list[dict]:
                 new_isbn, seen_isbn = book.get("isbn"), merged[i].get("isbn")
                 if new_isbn and seen_isbn and new_isbn != seen_isbn:
                     continue
-                if key_nums == numbers[i] and keys_match(key, existing_key, MERGE_SIMILARITY):
+                if (key_nums == numbers[i] and keys_match(key, existing_key, MERGE_SIMILARITY)
+                        and not subtitles_differ(
+                            book["title"], merged[i]["title"], MERGE_SIMILARITY)):
                     dupe_at = i
                     break
             if dupe_at is None:

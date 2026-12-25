@@ -15,16 +15,27 @@ window.shelfReadingAs = function() {
     if (!meta) return null;
     return meta.getAttribute('content') || 'self';
 };
-// `headers` with X-Shelf-Reading-As added when the page knows its person.
+// The library, the person and the reader that Scan or Shelf Fill was drawn for,
+// from its barcode form. Every write from those two pages carries it as
+// X-Shelf-Page-Owner: somebody else may have signed in in another tab, and two
+// people who act for themselves both send the word `self`. Empty on other pages.
+window.shelfPageOwner = function() {
+    const form = document.querySelector('form[data-scan-owner]');
+    return form ? form.getAttribute('data-scan-owner') : '';
+};
+// `headers` with X-Shelf-Reading-As added when the page knows its person, and
+// X-Shelf-Page-Owner when it knows its owner.
 // Raw fetch() callers that write personal state wrap their headers in it.
 window.withReadingAs = function(headers) {
     const out = Object.assign({}, headers || {});
     const word = window.shelfReadingAs();
     if (word) out['X-Shelf-Reading-As'] = word;
+    const owner = window.shelfPageOwner();
+    if (owner) out['X-Shelf-Page-Owner'] = owner;
     return out;
 };
 // Attach CSRF token to every HTMX state-mutating request (double-submit cookie),
-// and the reading-as word beside it.
+// and the reading-as word and the page's owner beside it.
 document.addEventListener('htmx:configRequest', function(evt) {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(evt.detail.verb.toUpperCase())) {
         const match = document.cookie.split('; ').find(r => r.startsWith('csrf_token='));
@@ -34,6 +45,10 @@ document.addEventListener('htmx:configRequest', function(evt) {
         const word = window.shelfReadingAs();
         if (word) {
             evt.detail.headers['X-Shelf-Reading-As'] = word;
+        }
+        const owner = window.shelfPageOwner();
+        if (owner) {
+            evt.detail.headers['X-Shelf-Page-Owner'] = owner;
         }
     }
 });

@@ -146,7 +146,7 @@ Volume 1*, and *Saga: Vol. 1* does. A title that goes on with a volume number in
 digits or roman numerals does not match the title alone either, so *Saga: Volume
 2* is added beside *Saga*. Another number that only one of the two has, such as
 a year or an edition (*Dune: 50th Anniversary Edition*), does not stop a match
-with *Dune*, unless your items show that the title has several volumes or the
+with *Dune*, unless your items show that the title belongs to several books or the
 item is linked to Hardcover already. When the titles have the same number and the
 subtitle fields name two volumes, the books stay apart: *Saga: Part 1* with
 *Volume 1* is not the one with *Volume 2*.
@@ -159,12 +159,26 @@ only one of the two titles has a number and it is such a word, the match is kept
 as for a year: *The Eye of the World: Book One of The Wheel of Time* still
 matches *The Eye of the World*.
 
-An import before this rule may have put two volumes into one item. The next
-**Import library** that brings both adds the missing one as an item of its own,
-or the one after it does, so import again if a volume is still missing. The new
-item gets that volume's reads from Hardcover. If several people in the library
-use Hardcover, each of them runs the import for their own reads. The old item
-keeps everything it was given, so check its details, rating and reading dates.
+The words of a subtitle keep two books apart as well: *The Lord of the Rings: The
+Two Towers* never matches *The Lord of the Rings: The Fellowship of the Ring*. An
+edition or a kind of book at the end, such as *A Novel* or *Deluxe Edition*, does
+not count. If only one of the two has a subtitle, or one subtitle is part of the
+other, the book matches an item that is not linked to Hardcover yet, unless your
+items show that the title belongs to several books. A subtitle worded differently,
+for example in a translation, adds a second item. So can a book that Hardcover
+lists twice, once with its subtitle and once without, if both are in your
+Hardcover library. To have only one item, remove one of the two on Hardcover and
+[merge its item](items.md#duplicates-and-merging) into the other one in Shelf.
+
+In a Chinese, Japanese or Korean title a colon starts a subtitle with or without a
+space after it: *三体：第1巻* is the first volume of *三体*.
+
+An import before these rules may have put two volumes or two books of a series into
+one item. The next **Import library** that brings them adds each missing one as an
+item of its own, or the import after it does, so import again if one is still
+missing. The new item gets that book's reads from Hardcover. If several people in
+the library use Hardcover, each of them runs the import for their own reads. The old
+item keeps everything it was given, so check its details, rating and reading dates.
 
 ## Audiobookshelf
 

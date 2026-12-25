@@ -93,11 +93,22 @@ function scansOnlyInMemory() {
     return !!document.querySelector('form[data-scan-queue-memory-only]');
 }
 
+// Two refusals that scan-queue.js listens for. `xhr` is the htmx request that was
+// refused; a camera scan has none.
 // The server answered a scan, a pick or a camera scan with "signed out", or any
-// request while unsent scans exist only in memory. scan-queue.js listens, and asks
-// who is signed in before it sends again.
-function announceSignedOut() {
-    document.dispatchEvent(new CustomEvent('shelf:signed-out'));
+// request while unsent scans exist only in memory.
+function announceSignedOut(xhr) {
+    document.dispatchEvent(new CustomEvent('shelf:signed-out', { detail: { xhr: xhr } }));
+}
+// The server refused a write because Scan or Shelf Fill was drawn for another
+// person or library. Returns the message. scan-queue.js sets `unsent` while a scan
+// is not answered or not sent: a reload can lose it, and the list has advice of its
+// own, so the message then says nothing about reloading.
+function announceDrawnForAnother(xhr) {
+    var detail = { xhr: xhr, unsent: false };
+    document.dispatchEvent(new CustomEvent('shelf:drawn-for-another', { detail: detail }));
+    return detail.unsent ? t('This page is open for another person or library. Nothing was saved.')
+        : t('This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now.');
 }
 
 // Is this htmx request a scan, or the follow-up of a scan card (a pick, the
@@ -402,10 +413,13 @@ document.body.addEventListener('showToast', function(e) {
 // - Remembered by XHR, so that each answer is judged by its own request (G252).
 // - A scan is sent by scan-queue.js, which emptied the barcode field when the scan
 //   was made. A scan that had to wait goes out later, with the next code perhaps
-//   half typed already, so any text in that field counts.
+//   half typed already, so any text in that field counts. The same holds when the
+//   answer to a scan card is sent, which puts the focus in that field.
 // - Decided at the swap, not when htmx settles 20 ms later. By then htmx may have
 //   given the focus back to a new element with the old id, and the two cases look
-//   alike. Somebody who moves in those 20 ms can still lose the focus.
+//   alike. Somebody who types in those 20 ms has moved on too: a barcode scanner
+//   can start then, and its code would be cut in two. Somebody who only moves the
+//   focus in those 20 ms can still lose it.
 (function() {
     var sent = new WeakMap(); // XHR -> the element with the focus, and its text
     var late = new WeakMap(); // XHR -> the [autofocus] elements on the page before its swap
@@ -417,8 +431,10 @@ document.body.addEventListener('showToast', function(e) {
         var xhr = xhrOf(evt);
         if (!xhr) return;
         var form = evt.detail.elt;
-        if (form && form.matches && form.matches('form[data-scan-queue]')) {
-            sent.set(xhr, { el: form.querySelector('input[name="isbn"]'), text: '' });
+        var barcode = document.querySelector('form[data-scan-queue] input[name="isbn"]');
+        if ((form && form.matches && form.matches('form[data-scan-queue]')) ||
+                (barcode && document.activeElement === barcode && isScanRequest(evt.detail))) {
+            sent.set(xhr, { el: barcode, text: '' });
         } else {
             sent.set(xhr, { el: document.activeElement, text: textOf(document.activeElement) });
         }
@@ -443,6 +459,12 @@ document.body.addEventListener('showToast', function(e) {
         // Another answer's part that has not settled yet keeps its own.
         document.querySelectorAll('.htmx-added[autofocus], .htmx-added [autofocus]').forEach(function(el) {
             if (!others.has(el)) el.removeAttribute('autofocus');
+        });
+    });
+    document.addEventListener('input', function() {
+        // htmx takes .htmx-added off in the step that gives the focus.
+        document.querySelectorAll('.htmx-added[autofocus], .htmx-added [autofocus]').forEach(function(el) {
+            el.removeAttribute('autofocus');
         });
     });
 })();
@@ -554,11 +576,15 @@ document.body.addEventListener('showToast', function(e) {
 // - An expired session answers 401 with HX-Redirect. htmx follows that header
 //   before htmx:beforeSwap, so it is refused at htmx:beforeOnLoad. A 401 without
 //   the header is left to clear-scan-input, which words it: one toast, not two.
-// - A page drawn for another person gets a 409 with HX-Refresh. The reload would
-//   lose unsent scans kept only in memory, so it is refused while there are any.
-//   scan-queue.js is told, and asks who is signed in before it sends again.
-// - While there are such scans, both answers are refused for every request on the
-//   page, not only for a scan.
+//   While unsent scans exist only in memory, it is refused for every request on
+//   the page, not only for a scan.
+// - A page drawn for another person or library gets a 409 with HX-Refresh. Scan and
+//   Shelf Fill never follow it, whatever sent the request: after a reload the page
+//   belongs to somebody else, and the code just scanned is out of sight with
+//   nothing to explain it. Other pages reload.
+// - Both are refused by a listener on the sender itself, added at beforeSend. A
+//   swap can remove the sender while its request is out (a title search takes the
+//   place of a result whose Add is out), and then its events do not reach <body>.
 // - Any other reply without a card is refused at htmx:beforeSwap.
 //   preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
 //   marks the request successful (G237).
@@ -574,22 +600,30 @@ document.body.addEventListener('showToast', function(e) {
     }
     document.body.addEventListener('htmx:beforeSend', function(evt) {
         var d = evt.detail;
-        if (d && d.xhr && (isScanRequest(d) || isLookUpAgain(d))) scans.add(d.xhr);
+        if (!d || !d.xhr) return;
+        var xhr = d.xhr, sender = d.elt;
+        if (isScanRequest(d) || isLookUpAgain(d)) scans.add(xhr);
+        if (!sender || !document.querySelector('form[data-scan-queue]')) return;
+        function onAnswer(answer) {
+            if (answer.detail.xhr === xhr) refuse(answer, xhr);
+        }
+        sender.addEventListener('htmx:beforeOnLoad', onAnswer);
+        xhr.addEventListener('loadend', function() {
+            sender.removeEventListener('htmx:beforeOnLoad', onAnswer);
+        }, {once: true});
     });
-    document.body.addEventListener('htmx:beforeOnLoad', function(evt) {
-        var xhr = evt.detail && evt.detail.xhr;
-        if (!xhr || !(scans.has(xhr) || scansOnlyInMemory())) return;
-        if (xhr.status === 409 && xhr.getResponseHeader('HX-Refresh') && scansOnlyInMemory()) {
+    function refuse(evt, xhr) {
+        if (xhr.status === 409 && xhr.getResponseHeader('HX-Refresh')) {
             evt.preventDefault();
-            document.dispatchEvent(new CustomEvent('shelf:drawn-for-another'));
-            showToast(t('Sign in as the same person, in the same library, to send these scans.'), 'error');
+            showToast(announceDrawnForAnother(xhr), 'error');
             return;
         }
+        if (!(scans.has(xhr) || scansOnlyInMemory())) return;
         if (xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
         evt.preventDefault();
-        announceSignedOut();
+        announceSignedOut(xhr);
         showToast(t('You are signed out. Sign in and try again.'), 'error');
-    });
+    }
     document.body.addEventListener('htmx:beforeSwap', function(evt) {
         var d = evt.detail;
         if (!d || !d.xhr || !scans.has(d.xhr) || !d.shouldSwap) return;
@@ -635,9 +669,10 @@ document.body.addEventListener('showToast', function(e) {
 //   with no match), so the button gets its focus back as after a failure.
 // - Scan and Shelf Fill are the exception: their submit buttons carry
 //   data-busy-keep-enabled, so the next scan can be made while one is out.
-//   scan-queue.js puts focus in the barcode field at each submit, because a
-//   barcode scanner types into whatever has focus. Nothing moves it after the
-//   reply.
+//   scan-queue.js puts focus in the barcode field at each submit, and when the
+//   answer to a scan card is sent, because a barcode scanner types into whatever
+//   has focus. A reply moves it only if no card came back for the five digits of
+//   an older book: they have it again, from there and not from here.
 (function() {
     var owned = new WeakMap();
 

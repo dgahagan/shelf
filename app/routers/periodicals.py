@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.row_ids import RowId, StoredInt
 from app import i18n
-from app.auth import read_cookie, require_role
+from app.auth import page_owner as request_page_owner, read_cookie, require_role
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
@@ -46,6 +46,16 @@ def _scan_context(raw_barcode: str):
     if serial is None:
         raise ValueError(i18n.gettext("A valid periodical barcode is required"))
     return serial
+
+
+def _card_owner(request: Request, sent: str | None = None) -> str:
+    """Whom the page holding this card was drawn for.
+
+    The confirm form is a plain form, so it names the page's owner in its action
+    (`AuthMiddleware` checks it). Search and **Use result** are GETs and redraw
+    the card: they hand on the first card's value (`sent`), because somebody else
+    may have signed in since and their own value would pass the check."""
+    return sent if sent is not None else request_page_owner(request.state.user, request.state.reading_as)
 
 
 def _assist_message(message: str, *, raw_barcode: str | None = None) -> HTMLResponse:
@@ -150,6 +160,7 @@ async def render_scan_candidate(
             "mode": mode if mode in {"add", "wishlist"} else "add",
             "notice": notice,
             "csrf_token": read_cookie(request, "csrf_token", ""),
+            "page_owner": _card_owner(request),
         },
     )
 
@@ -161,6 +172,7 @@ async def assisted_periodical_search(
     raw_barcode: str = Query(..., max_length=32),
     location_id: StoredInt | None = Query(None),
     mode: str = Query("add"),
+    page_owner: str | None = Query(None),
     _=Depends(require_role("editor")),
 ):
     try:
@@ -182,6 +194,7 @@ async def assisted_periodical_search(
             "location_id": location_id,
             "mode": mode if mode in {"add", "wishlist"} else "add",
             "query": q.strip(),
+            "page_owner": _card_owner(request, page_owner),
             "search_outcome": result.outcome,
         },
     )
@@ -194,6 +207,7 @@ async def assisted_periodical_select(
     raw_barcode: str = Query(..., max_length=32),
     location_id: StoredInt | None = Query(None),
     mode: str = Query("add"),
+    page_owner: str | None = Query(None),
     _=Depends(require_role("editor")),
 ):
     try:
@@ -240,6 +254,7 @@ async def assisted_periodical_select(
             "mode": mode if mode in {"add", "wishlist"} else "add",
             "notice": i18n.gettext("Google Books result selected. Confirm the concrete issue details before adding it."),
             "csrf_token": read_cookie(request, "csrf_token", ""),
+            "page_owner": _card_owner(request, page_owner),
         },
     )
 

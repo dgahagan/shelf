@@ -8500,8 +8500,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   `xhr.status`, never from `detail.successful`.
 - **Why:** disabling a button drops its focus to `<body>` at once, so a later
   read always says "not focused". On Scan and Shelf Fill `scan-queue.js` puts
-  focus in the barcode field when a scan is submitted, and nothing moves it when
-  the reply lands (until 2026-12-22 `clear-scan-input` did). That is deliberate:
+  focus in the barcode field when a scan is submitted and when a scan card is
+  answered, and a reply with a card does not move it. After a failed answer only the
+  five-digit field gets it back, never a button: a scan's Enter would press it (until 2026-12-22 `clear-scan-input` did). That is deliberate:
   a barcode scanner types into whatever has focus. htmx leaves `detail.successful` unset when a listener
   cancels the swap. And a control removed during its request gets
   `htmx:afterRequest` itself; `<body>` never hears it.
@@ -8862,22 +8863,25 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Status:** enforced by the fixture; that test reads all of `app/` and pins the
   three blind spots.
 
-## G293 — When a page can repeat a write it holds in memory after somebody signs in
+## G293 — When an open page can write after somebody else signs in
 
-- **Rule:** before the repeat, ask the server who the page would now write for,
-  and keep the unsent work when the answer is somebody else. Do not reload the
-  page while the work exists only in its memory.
-- **Why:** tabs share the sign-in cookie. An open page then sends its old fields
-  under the new person's session, and two people who act for themselves both
-  send `self`, so the reading-as check passes. A key in `sessionStorage` helps
-  only when the page is loaded again.
-- **Evidence:** plan review of `unsent-scans-say-why`, codex-R1, 2026-12-24:
-  Send again on Scan and Shelf Fill (`static/js/scan-queue.js`, `askWho`). The
-  first version asked only after a queued scan had said "signed out", so a camera
-  scan or a pick left it unasked: arm it from every path that gets that answer.
-  A new scan typed on that page is still filed for whoever is signed in.
-- **Verify:** `grep -c "askWho" static/js/scan-queue.js` prints more than 0.
-- **Status:** documented.
+- **Rule:** let the server decide who a write is for. Send the owner the page was
+  drawn for with every write (`X-Shelf-Page-Owner`: library, user, reader) and
+  refuse a mismatch before the route runs. On the page, keep the unsent work and say
+  why; do not reload while it is out of sight or only in memory. Follow every GET that
+  can replace a form carrying the owner, and hand the first value on: a redraw must
+  not put in the owner of the moment.
+- **Why:** tabs share the sign-in cookie, so an open page sends its old fields under
+  the new person's session. Two people who act for themselves both send `self`, so the
+  reading-as check passes. A question the page asks first covers only the path that
+  asks it, and the answer can be old when the write arrives.
+- **Evidence:** until 2026-12-25 only Send again asked first (`askWho` in
+  `static/js/scan-queue.js`, plan review of `unsent-scans-say-why`, codex-R1); a new
+  scan, a pick and the camera were filed for whoever was signed in. The magazine card's
+  search redraws its form (plan review of `scans-that-go-astray`, codex-R1, R5).
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k nothing_is_filed`
+- **Status:** pinned for Scan and Shelf Fill. Other pages send only the reading-as
+  marker.
 
 ## G294 — When you call a camera barcode library, or change `scanner-engine.js`
 
@@ -9351,7 +9355,9 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   because it follows the 303 to `/login`. Check that the reply holds what you
   asked for before you insert it. htmx gets **401 with `HX-Redirect`** instead
   (G117), and leaves the page before `htmx:beforeSwap`. A control that must stay
-  on the page cancels at `htmx:beforeOnLoad`. `detail.elt` can be absent on a test's
+  on the page cancels at `htmx:beforeOnLoad`, on a listener added to the sender at
+  `beforeSend` and removed at `loadend`: a swap may take the sender off the page
+  while its request is out, and then its events never reach `<body>`. `detail.elt` can be absent on a test's
   synthetic event.
 - **Why:** htmx sets `detail.elt` again for each event, and at `beforeSwap` it is
   the swap target. Two answers can overlap, so the first card in the list may
@@ -9862,7 +9868,8 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 
 ## G306 — When answers to several requests set one message about the session
 
-- **Rule:** order them by when the requests went out. Count the refusals, note the
+- **Rule:** order them by when the requests went out. Count the refusals of every
+  kind together (signed out, and open for another person or library), note the
   count when a request is sent, and let its good answer clear the message only if
   the count has not moved since.
 - **Why:** the answer that arrives last is not the newest fact. A good answer to a
@@ -10008,3 +10015,34 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   msgid does not see it, because no filled entry was lost.
 - **Verify:** `python -m pytest tests/test_messages_items.py -q -k whole_in_every_language`
 - **Status:** pinned for that line only.
+
+## G320 — When a matcher's "yes" becomes "cannot tell"
+
+- **Rule:** find what the old "yes" won against. Where a caller lets "yes" stand
+  alone and picks among the rest, a pair that moves to "cannot tell" starts to
+  compete with items it used to beat. Run the old and the new choice over the same
+  random sets of three to five items, and read every item only the new one takes.
+- **Why:** a table of pairs has two books in it, so it cannot show this. All pairs
+  were right when "One Piece: Volume One" went to an older bare "One Piece",
+  although "One Piece: Volume One: Romance Dawn" was there too.
+- **Evidence:** 2026-12-25, `routers/hardcover._of_the_same_volume`, when the words
+  of a subtitle were added to its numbers: 80 pairs and every run agreed with the
+  plan, and 60,000 random sets showed it.
+- **Verify:** `python -m pytest tests/test_hardcover_import_selection.py -q -k with_more_words_wins`
+- **Status:** pinned for Import library by that test. The format links have no
+  such choice: each pair is judged alone.
+
+## G321 — When a word rule drops a number or an edition
+
+- **Rule:** drop only the number or the edition, and keep what is written against
+  it. Test each closed list with a name in front of its entry and no space, in
+  Japanese or Chinese.
+- **Why:** `title_key` removes brackets and does not put a space there, and Chinese
+  and Japanese use none. So "黒暗森林（新装版）" is one word that ends in an edition,
+  and "1月物語" one word that starts with a number. A rule that drops such a word
+  drops the name, and two books with the same edition become one.
+- **Evidence:** 2026-12-25, `title_match._text_words` at `0a9cdddf`: every pair with
+  a space was right. In 30,000 random sets of Japanese titles, Import library took
+  an item with another name about 4,100 times, and none after the fix.
+- **Verify:** `python -m pytest tests/test_title_match.py tests/test_hardcover_import_selection.py tests/test_abs_links.py -q -k "that_name_a_book or written_against"`
+- **Status:** pinned for the rule, Import library and the format links.

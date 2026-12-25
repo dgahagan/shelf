@@ -15,6 +15,7 @@ from app.config import (
 )
 import app.config as config
 from app.services import tiling
+from tests.test_title_scripts import LOST_SUBTITLES
 
 ANTHROPIC = {"vision_provider": "anthropic"}
 
@@ -237,6 +238,16 @@ class TestEvalScorer:
         assert len(result["correct"]) == 3
         assert result["hallucinated"] == ["The Great Gatsby"]
         assert len(result["missed"]) == len(truth) - 3
+
+    @pytest.mark.parametrize("a,b", LOST_SUBTITLES)
+    def test_another_book_of_the_series_is_not_a_correct_answer(self, eval_mod, a, b):
+        assert eval_mod.score([{"title": a}], [{"title": b}]) == {
+            "correct": [], "missed": [b], "hallucinated": [a]}
+
+    @pytest.mark.parametrize("book", [{}, {"title": None}])
+    def test_a_book_with_no_title_is_no_answer(self, eval_mod, book):
+        assert eval_mod.score([book], [{"title": "Dune"}]) == {
+            "correct": [], "missed": ["Dune"], "hallucinated": [""]}
 
     def test_another_volume_is_not_a_correct_answer(self, eval_mod):
         result = eval_mod.score([{"title": "The Walking Dead Volume 2"}],

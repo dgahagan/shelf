@@ -49,8 +49,9 @@ its home.
   series and position, platform (games), [disc format](#disc-formats) (films),
   synopsis. **Fetch synopsis** pulls
   a description from Open Library, Google Books or Hardcover if one wasn't
-  captured on add. It never replaces one you typed, even if you save yours
-  while the search is running.
+  captured on add. When it searches by title, it does not use the text of a book
+  of the same series with another subtitle, if the answer has it in the title. It
+  never replaces one you typed, even if you save yours while the search is running.
 
   **Series #** keeps what you type: `44a`, `3.10` and `3.6-8` stay exactly
   as written. It must start with a number, which Shelf uses to find gaps
@@ -403,7 +404,11 @@ Trash restores it with its old details rather than adding a fresh record.
 **Your rating** has a field beside the status: *Not rated*, or ½ to 5 in
 half-stars. Choosing *Not rated* clears it. The form saves the rating only if
 you changed it there, so a form left open while you rate the item from its
-stars, in another tab, does not undo that rating when you save it.
+stars, in another tab, does not undo that rating when you save it. The same goes
+for a field that was empty when you opened the form: if Shelf has filled it in
+since, for example with **Fetch Missing Series**, and you left it empty, saving
+keeps what Shelf found. A series name and its number belong together: if you
+enter another series and leave the number empty, no number is saved.
 
 The **Identifiers** section has a **Scan ISBN** button. It opens the same
 camera scanner the Scan tab uses, with the same per-device decoder, and is the

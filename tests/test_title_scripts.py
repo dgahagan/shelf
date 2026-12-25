@@ -73,6 +73,20 @@ VOLUMES_IN_WORDS = [
     ("三体: 卷一", "三体: 卷二"),
 ]
 
+NORTH = "The Complete Illustrated Chronicles of the Northern Kingdom"
+HITCHHIKER = "The Hitchhiker's Guide to the Galaxy Radio Scripts"
+COVENANT = "The Chronicles of Thomas Covenant the Unbeliever"
+# Two books of one series that a near match of the whole titles takes for one.
+LOST_SUBTITLES = [
+    ("The Walking Dead: Rise of the Governor", "The Walking Dead: The Fall of the Governor"),
+    ("The Lord of the Rings: The Two Towers, Illustrated Edition",
+     "The Lord of the Rings: The Return of the King (Illustrated Edition)"),
+    ("The Hunger Games Official Companion: Mockingjay", "The Hunger Games Official Companion: Fire"),
+    (f"{COVENANT}: The Illearth War", f"{COVENANT}: The Power That Preserves"),
+    (f"{HITCHHIKER}: Primary Phase", f"{HITCHHIKER}: Tertiary Phase"),
+    (f"{NORTH}: Fire", f"{NORTH}: Ice"),
+]
+
 DIFFERENT = [
     # Another title
     ("Война и мир", "Идиот"),
@@ -200,6 +214,63 @@ def test_a_long_title_does_not_outvote_the_volume(check, a, b):
     assert not check(LONG + b, LONG + a)
 
 
+def _in_a_series(title):
+    """`title` with a ": subtitle"; one that has none gets a series name."""
+    return title if ": " in title else f"Series: {title}"
+
+
+class TestAnotherOfTheSeries:
+    @pytest.mark.parametrize("start", ["", LONG], ids=["plain", "long"])
+    @pytest.mark.parametrize("a, b", VOLUMES_IN_WORDS)
+    def test_every_volume_is_refused_with_and_without_an_author(self, start, a, b):
+        """G302, through the guard itself: with an author no other rule reads the title."""
+        a, b = start + _in_a_series(a), start + _in_a_series(b)
+        for ours, found in ((a, b), (b, a)):
+            assert title_match.another_of_the_series(ours, found)
+            for author in ("A. Kumar", None):
+                assert not synopsis._result_ok(author, ours, {"title": found, "authors": author})
+                assert synopsis._result_ok(author, ours, {"title": ours, "authors": author})
+
+    @pytest.mark.parametrize("a, b", LOST_SUBTITLES)
+    def test_two_books(self, a, b):
+        assert title_match.another_of_the_series(a, b)
+        assert title_match.another_of_the_series(b, a)
+
+    @pytest.mark.parametrize("a, b", [
+        ("Dune", "Dune: House Atreides"),
+        ("Dune: A Novel", "Dune: Deluxe Edition"),
+        ("Emma: The Two Towers", "Dune: House Atreides"),
+        ("The Hobbit: There and Back Again", "Hobbit: There and Back Agaln"),
+        ("Quiet: The Power of Introverts", "Quiet: The Power of Introverts in a Noisy World"),
+        ("???: Fire", "!!!: Ice"),
+    ], ids=["bare", "editions", "another-title", "mistyped", "longer", "no-title"])
+    def test_no_such_two(self, a, b):
+        assert not title_match.another_of_the_series(a, b)
+        assert not title_match.another_of_the_series(b, a)
+
+    @pytest.mark.parametrize("a, b", [("Saga: Fire", "Saga: Firestorm"),
+                                      ("三体：黒暗森林", "三体：黒暗森林外伝")])
+    def test_a_subtitle_that_starts_with_the_other(self, a, b):
+        """Two books here. The tiles and the ISBN check take it for a cut-off reading."""
+        assert title_match.another_of_the_series(a, b)
+        assert title_match.another_of_the_series(b, a)
+        assert not title_match.subtitles_differ(a, b, title_match.SIMILARITY)
+
+    def test_a_chinese_or_japanese_colon_starts_the_subtitle(self):
+        assert title_match.another_of_the_series("三体：黒暗森林", "三体: 死神永生")
+        assert not title_match.another_of_the_series("三体：黒暗森林", "三体: 黒暗森林")
+
+
+@pytest.mark.parametrize("a, b", [pair for pair in VOLUMES_IN_WORDS if ": " in pair[0]])
+def test_a_volume_behind_a_colon_on_one_side_is_read(a, b):
+    """G302: `titles_agree` drops the subtitle on the side that has one, and the
+    volume with it."""
+    for ours, theirs in ((a, b), (b, a)):
+        plain = f"{NORTH} {ours.replace(': ', ' ')}"
+        assert not title_match.titles_agree(plain, f"{NORTH} {theirs}")
+        assert not title_match.titles_agree(f"{NORTH} {theirs}", plain)
+
+
 class TestTitleKey:
     @pytest.mark.parametrize("title, key", [
         ("The Hobbit", "the hobbit"),
@@ -297,6 +368,34 @@ class TestTileMerge:
     def test_a_volume_in_words_and_in_digits_is_one_row(self):
         assert _merge("Saga: Volume One", "Saga: Volume 1")
         assert _merge("Saga: Volume 1", "Saga: Volume One")
+
+    @pytest.mark.parametrize("a, b", LOST_SUBTITLES)
+    def test_two_books_of_one_series_are_two_rows(self, a, b):
+        """A long series name outvotes a short subtitle, or a long decoration does."""
+        assert not _merge(a, b)
+        assert not _merge(b, a)
+        # Without the colon there is no subtitle to compare: this is why they merged.
+        assert _merge(a.replace(":", ""), b.replace(":", ""))
+
+    @pytest.mark.parametrize("a, b", [
+        ("The Lord of the Rings: The Two Towers", "The Lord of the Rings: The Two Tovers"),
+        ("The Hobbit: There and Back Again", "The Hobbit: There and Back Agaln"),
+        ("The Hobbit: There and Back Again", "The Hobbit: There and Back"),
+        ("The Hunger Games Official Companion: Mockingjay",
+         "The Hunger Games Official Companion: Mockngjay"),
+        ("Postwar: A History of Europe Since 1945", "Postwar: A Hstory of Europe Since 1945"),
+        ("A Series of Unfortunate Events: The Bad Beginning",
+         "A Series of Unfortunate Evnts: The Bad Beginning"),
+        ("Warriors The Prophecies Begin: Fire and Ice", "Warriors The Prophecies Begin: Fire and lce"),
+    ])
+    def test_a_misread_or_cut_off_subtitle_stays_one_row(self, a, b):
+        """A pin."""
+        assert _merge(a, b)
+        assert _merge(b, a)
+
+    def test_a_misread_letter_in_a_short_subtitle_makes_a_second_row(self):
+        """The cost: "Fine" may be a misread "Fire" or another book."""
+        assert not _merge(f"{NORTH}: Fire", f"{NORTH}: Fine")
 
     def test_a_third_copy_is_compared_with_the_copy_that_was_kept(self):
         merged = vision.merge_tile_books([

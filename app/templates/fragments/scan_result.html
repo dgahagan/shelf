@@ -84,10 +84,13 @@
         {%- endif %}
         {# `required` and not `pattern` alone: pattern does not reject an empty
            value, so without it "Look it up" on an untouched field posts and the
-           same card comes back with nothing to say (diff-review codex B2). #}
-        <input type="text" name="legacy_supplement" inputmode="numeric" pattern="[0-9]{5}" maxlength="5"
+           same card comes back with nothing to say (diff-review codex B2).
+           No maxlength: it would cut a barcode scanned here to its first five
+           digits. Eight characters or more are the next scan (scan-queue.js). #}
+        <input type="text" name="legacy_supplement" inputmode="numeric" pattern="\s*[0-9]{5}\s*|.{8,}"
                required
                autocomplete="off" autofocus placeholder="{{ _('5 digits') }}" aria-label="{{ _('Five-digit supplement') }}"
+               title="{{ _('Five digits for this book, or a whole barcode (8 characters or more) for the next one') }}"
                class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:border-shelf-accent focus:outline-hidden">
         <button type="submit"
                 class="shrink-0 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity">

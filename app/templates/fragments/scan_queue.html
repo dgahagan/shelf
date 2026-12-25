@@ -11,6 +11,11 @@
         <p data-scan-queue-not-kept hidden>{{ _('You are signed out. Sign in in the new tab, then come back to this one and choose Send again.') }}</p>
         <a href="{{ base_path }}/login" data-scan-sign-in data-testid="scan-queue-sign-in" class="inline-flex items-center min-h-11 font-medium underline">{{ _('Sign in') }}</a>
     </div>
+    <div data-scan-queue-elsewhere data-testid="scan-queue-elsewhere" hidden class="mb-3 text-sm text-shelf-text space-y-2">
+        <p>{{ _('This page was opened for another person or library, so these scans were not sent.') }}</p>
+        <p data-scan-queue-kept>{{ _('To send them, sign in as that person in that library again and choose Send again. To scan as you are now, reload this page and scan them again. The list is kept in this tab for them.') }}</p>
+        <p data-scan-queue-not-kept hidden>{{ _('To send them, sign in as that person in that library again and choose Send again. To scan as you are now, reload this page and scan them again. Reloading loses this list.') }}</p>
+    </div>
     <div class="flex flex-wrap gap-2">
         <button type="button" data-scan-queue-resend data-testid="scan-queue-resend"
                 class="px-4 py-2.5 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors">{{ _('Send again') }}</button>

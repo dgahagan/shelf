@@ -1523,6 +1523,20 @@ class TestConfirmWithIsbn:
         assert route.called is True                   # book row still gets the weak path
         assert "discarding" in caplog.text
 
+    @pytest.mark.parametrize("found", [": #2", ": Volume 2, Part 1"])
+    @respx.mock
+    def test_the_isbn_of_another_volume_is_dropped(self, admin_client, db, monkeypatch, found):
+        """The catalogue names the volume behind its colon, and the photo in the title."""
+        series = "The Complete Illustrated Chronicles of the Northern Kingdom, Saga"
+        _patch_lookup(monkeypatch, result=(
+            {**FULL_META, "title": series + found}, "openlibrary", {}, False))
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": []}))
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": f"{series} Volume 1", "isbn": ISBN13}]})
+        assert resp.json()["added"][0]["matched"] is False
+        row = db.execute("SELECT title, isbn, isbn10 FROM items").fetchone()
+        assert tuple(row) == (f"{series} Volume 1", None, None)
+
     @respx.mock
     def test_a_russian_book_keeps_its_printed_isbn_and_the_full_lookup(
             self, admin_client, db, monkeypatch):

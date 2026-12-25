@@ -224,7 +224,10 @@ out, sign in again or switch library, and usually until you close the
 browser. It applies to every tab of that browser. A tab you left open for
 yourself reloads when you come back to it, so it shows the right person. If
 you save from a page drawn for the other person anyway, Shelf writes nothing.
-Most pages, and the Scan page, simply reload to show the right person; a few,
+Most pages simply reload to show the right person. Scan and Shelf Fill stay as
+they are and say *This page is open for another person or library. Nothing was
+saved.*, so that no code you scanned is lost
+([Scans that were not sent](scanning.md#scans-that-were-not-sent)). A few pages,
 such as a bulk change on Browse, say *This page was open for someone else.
 Reload it and try again.* Saving the full item edit form, or downloading a
 portable archive from a Settings page drawn for the other person, opens a page

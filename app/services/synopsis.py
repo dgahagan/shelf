@@ -108,20 +108,39 @@ def _title_close_enough(query_title: str, found_title: str | None) -> bool:
     return hits / len(found_words) >= 0.7
 
 
-def _result_ok(authors: str | None, query_title: str, res: dict) -> bool:
+def _result_ok(authors: str | None, query_title: str, res: dict,
+               subtitle: str | None = None) -> bool:
     """Accept a search result: author match when we have an author,
-    strict title overlap when we don't."""
+    strict title overlap when we don't.
+
+    Another book of the same series (`title_match.another_of_the_series`) is refused
+    first, whatever its author. `subtitle` is the item's stored one. Each side is
+    read with and without its separate subtitle (`title_match.names`), and any two
+    names may refuse.
+
+    Without an author, an answer called exactly "title: subtitle" is the item too.
+    """
+    ours = title_match.names(query_title, subtitle)
+    found = [name for name in (res.get("title"), res.get("work_title_with_subtitle")) if name]
+    if any(title_match.another_of_the_series(a, b) for a in ours for b in found):
+        return False
     if authors:
         return authors_svc.matches(authors, res.get("authors"))
+    whole = title_match.fold_title(ours[-1]) if len(ours) == 2 else ""
+    if whole and any(title_match.fold_title(name) == whole for name in found):
+        return True
     return _title_close_enough(query_title, res.get("title"))
 
 
 async def fetch_description(isbn: str | None, title: str | None, authors: str | None,
                             client: httpx.AsyncClient, hc_token: str | None = None,
-                            google_api_key: str | None = None) -> str | None:
+                            google_api_key: str | None = None,
+                            subtitle: str | None = None) -> str | None:
     """Find a description via Google Books (ISBN), then Hardcover (when a
     token is configured), then Open Library work search, then Google Books
     title/author search. Returns None if nothing credible is found.
+    `subtitle`, the item's stored one, only refuses answers (`_result_ok`): no
+    search asks for it, and the ISBN answer is not checked.
 
     Hardcover sits early in the chain because Google Books' anonymous quota
     is per-IP and exhausts under bulk backfills, and Open Library work
@@ -140,7 +159,7 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
         try:
             query = f"{search_title} {first_author}" if first_author else search_title
             for res in await hardcover.search_books(query, client, token=hc_token):
-                if _result_ok(authors, search_title, res) and res.get("description"):
+                if _result_ok(authors, search_title, res, subtitle) and res.get("description"):
                     return res["description"]
         except httpx.HTTPError:
             logger.debug("Hardcover synopsis search failed for %r", title)
@@ -148,7 +167,7 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
     try:
         results = await openlibrary.search_by_title_author(search_title, first_author, client)
         for res in results:
-            if not _result_ok(authors, search_title, res):
+            if not _result_ok(authors, search_title, res, subtitle):
                 continue
             work_key = res.get("work_key")
             if not work_key:
@@ -164,7 +183,7 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
             search_title, first_author, client, api_key=google_api_key
         )
         for res in results:
-            if _result_ok(authors, search_title, res) and res.get("description"):
+            if _result_ok(authors, search_title, res, subtitle) and res.get("description"):
                 return res["description"]
     except httpx.HTTPError:
         logger.debug("Google Books synopsis search failed for %r", title)
@@ -172,7 +191,7 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
     return None
 
 
-_READ = ("SELECT isbn, title, authors, media_type, description "
+_READ = ("SELECT isbn, title, subtitle, authors, media_type, description "
          "FROM items_live WHERE id = ?")
 
 
@@ -199,7 +218,7 @@ def store_if_empty(item_id: int, seen, text: str) -> bool:
             return False
         if now["description"]:
             return True
-        if any(now[c] != seen[c] for c in ("isbn", "title", "authors", "media_type")):
+        if any(now[c] != seen[c] for c in ("isbn", "title", "subtitle", "authors", "media_type")):
             return False  # the text belongs to the old values
         item_write.update_item_fields(db, item_id, {"description": text})
     return True

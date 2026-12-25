@@ -15,7 +15,7 @@ Usage:
     python scripts/eval_intake.py --live
 
 Output: titles correct / missed / hallucinated, using the title key, number
-rule and similarity the tile merge uses (services/title_match.py, vision.py).
+rule, similarity and subtitle rule the tile merge uses (services/title_match.py, vision.py).
 """
 
 import argparse
@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.services.title_match import key_numbers, keys_match, title_key  # noqa: E402
+from app.services.title_match import key_numbers, keys_match, subtitles_differ, title_key  # noqa: E402
 from app.services.vision import MERGE_SIMILARITY  # noqa: E402
 
 FIXTURE_DIR = ROOT / "tests" / "fixtures" / "intake"
@@ -40,18 +40,20 @@ def score(detected: list[dict], truth: list[dict]) -> dict:
     remaining = {i: title_key(b["title"]) for i, b in enumerate(truth)}
     correct, hallucinated = [], []
     for book in detected:
-        key = title_key(book.get("title") or "")
+        title = book.get("title") or ""
+        key = title_key(title)
         match = None
         for i, truth_key in remaining.items():
-            if key_numbers(key) == key_numbers(truth_key) and keys_match(
-                    key, truth_key, MERGE_SIMILARITY):
+            if (key_numbers(key) == key_numbers(truth_key)
+                    and keys_match(key, truth_key, MERGE_SIMILARITY)
+                    and not subtitles_differ(title, truth[i]["title"], MERGE_SIMILARITY)):
                 match = i
                 break
         if match is not None:
-            correct.append({"detected": book["title"], "truth": truth[match]["title"]})
+            correct.append({"detected": title, "truth": truth[match]["title"]})
             del remaining[match]
         else:
-            hallucinated.append(book["title"])
+            hallucinated.append(title)
     missed = [truth[i]["title"] for i in remaining]
     return {"correct": correct, "missed": missed, "hallucinated": hallucinated}
 

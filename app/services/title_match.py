@@ -17,7 +17,8 @@ Two properties are fixed by the design and must not be relaxed:
   would; a false accept inserts the wrong book.
 - **Titles only.** Subtitles are not consulted as a separate field and authors
   are never compared here — author matching lives in `app.services.authors`
-  (G22).
+  (G22). A subtitle inside both titles must agree by itself (`subtitles_differ`),
+  or a long series name would outvote it.
 
 `game_title_agrees` is the **UPC game-scan** guard. It compares whole titles,
 with no prefix or similarity rule: a candidate agrees only when its key equals
@@ -45,9 +46,21 @@ it compares titles: the Hardcover import and the format links. It looks only at
 the numbers after the main title, and it can answer "cannot tell". A number
 written as a word counts only beside a word for a volume ("Book Two"); see
 `key_numbers`.
+
+`same_book` asks `same_volume` first, for the same two callers, and then compares
+the **words** of the subtitle, which keep two books of one series apart when the
+main title is the name of the series ("The Lord of the Rings: The Two Towers").
+Small words do not count, and an edition or a kind of book at the end ("A Novel")
+does not either. When one side has all the words of the other, it cannot tell, and
+`no_other_fits` says whether another known book of that title could be meant.
+
+`another_of_the_series` puts the same question to two whole titles, for Fetch
+synopsis, and `subtitles_differ` to two titles that may be misread or cut off, for
+the photo tiles and for `titles_agree`. A title without a subtitle passes both.
 """
 
 import difflib
+import functools
 import re
 import unicodedata
 
@@ -369,12 +382,24 @@ def _volume_numbers(key: str) -> tuple[str, ...]:
     return tuple(numbers)
 
 
-def subtitle_keys(dropped: str, stored: str | None) -> tuple[str, str]:
+_LEADING_ARTICLE = re.compile("^(?:the|a|an) ")
+
+
+def subtitle_keys(dropped: str, stored: str | None, main: str = "") -> tuple[str, str]:
     """What `same_volume` compares: the `title_key` of the part of the title the
-    caller dropped, and that of the item's stored subtitle."""
-    return title_key(dropped), title_key(stored or "")
+    caller dropped, and that of the item's stored subtitle.
+
+    A caller that has a stored subtitle also gives `main`, what is left of the title.
+    A subtitle that only repeats it ("Animal Farm", with or without an English
+    article) says nothing and counts as none.
+    """
+    subtitle = title_key(stored or "")
+    if _LEADING_ARTICLE.sub("", subtitle) == _LEADING_ARTICLE.sub("", title_key(main)):
+        subtitle = ""
+    return title_key(dropped), subtitle
 
 
+@functools.lru_cache(maxsize=4096)
 def subtitle_numbers(keys: tuple[str, str]) -> tuple[str, ...]:
     """The numbers of the dropped part, or of the stored subtitle if it has none.
 
@@ -385,6 +410,7 @@ def subtitle_numbers(keys: tuple[str, str]) -> tuple[str, ...]:
     return tuple(key_numbers(dropped) or key_numbers(stored))
 
 
+@functools.lru_cache(maxsize=4096)
 def stored_volume(keys: tuple[str, str]) -> tuple[str, ...]:
     """The volume the stored subtitle names, or () if it names none."""
     return _volume_numbers(keys[1])
@@ -441,6 +467,196 @@ def not_among_volumes(a: tuple[str, str], b: tuple[str, str], known) -> bool:
     return one_volume([a, b, *known])
 
 
+# --- the words of a subtitle --------------------------------------------------------
+# Every word below is written as `title_key` writes it, as in the number tables.
+# Small words tell no two books apart, wherever they stand.
+_SMALL_WORDS = frozenset(
+    "a an the of and in to for from by with on at "                              # English
+    "der die das den dem des ein eine einer eines und von vom im zu zum zur fur "  # German
+    "le la les un une du de et en "                                              # French
+    "il lo gli i uno una di e del della "                                        # Italian
+    "el los las y "                                                              # Spanish
+    "het een van "                                                               # Dutch
+    "w z "                                                                       # Polish
+    "и в на".split())                                                            # Russian
+# Words for an edition or a kind of book. They count unless they end the subtitle:
+# "The Roman Empire" is not "The Greek Empire". A word for a box ("Boxed Set",
+# "Trilogy") is not here, because a box is not one of its books.
+_DECORATION = frozenset(
+    "novel novella memoir thriller edition editions unabridged abridged illustrated annotated "
+    "revised updated expanded complete deluxe special collectors limited anniversary paperback "
+    "hardcover international bestselling bestseller "
+    "roman kriminalroman krimi ausgabe auflage ungekurzt ungekurzte taschenbuch "  # German
+    "recit integrale poche "                                                     # French
+    "romanzo edizione "                                                          # Italian
+    "editie uitgave "                                                            # Dutch
+    "powiesc wydanie "                                                           # Polish
+    "роман издание".split())                                                     # Russian
+_DECORATION_ENDINGS = ("ausgabe", "auflage")  # "Jubiläumsausgabe"
+# An edition in Chinese or Japanese. The name of the book may stand before it with no
+# space ("黒暗森林（新装版）"), so only the edition itself is taken off a word. A
+# language is not here: "ウィキペディア日本語版" is a name.
+_HAN_EDITION = re.compile(
+    "(?:新装|完全|愛蔵|愛藏|爱藏|決定|决定|改訂|修订|修訂|典藏|珍藏|新|文庫|限定|特装|豪華|豪华"
+    "|普及|記念|紀念|纪念|増補|增補|增补|增訂|增订|精装|精裝"
+    f"|第(?:{_HAN_NUMBER}|[0-9]+))?版$|珍藏本$")
+# The number a word starts with, alone ("1", "2nd", "3e") or before a name ("1月物語").
+_LEADING_NUMBER = re.compile("^[0-9]+(?:(?:st|nd|rd|th|e|er|ste|de)$)?")
+# A volume in Chinese or Japanese, which may stand in a word with no space around it.
+_HAN_VOLUME = re.compile(
+    f"第(?:{_HAN_NUMBER}|[0-9]+)[巻卷冊册部集編编篇]|[0-9]+[巻卷冊册]"
+    f"|^[巻卷](?:{_HAN_NUMBER}|[0-9]+)$|^[上中下][巻卷冊册集]?$|^[上下前後后][編编篇]$")
+
+
+def _text_words(key: str) -> frozenset[str]:
+    """The words of one `title_key` that name a book.
+
+    Left out are the numbers and a volume word beside one, which `same_volume`
+    judges, the small words, and an edition or a kind of book at the end. Text that
+    is written against one of these, with no space, stays.
+    """
+    words = [word for word in (_HAN_VOLUME.sub("", word) for word in key.split()) if word]
+    rest = [_LEADING_NUMBER.sub("", word) for word in words]
+    number = [bool(word in _ROMAN or not rest[at] or _word_number(words, at))
+              for at, word in enumerate(words)]
+    kept = [rest[at] for at, word in enumerate(words)
+            if not number[at]
+            and not (word in _VOLUME_NOUNS and any(number[max(at - 1, 0):at + 2]))]
+    while kept:
+        word = kept.pop()
+        if (word in _DECORATION or word in _SMALL_WORDS
+                or word.endswith(_DECORATION_ENDINGS)):
+            continue
+        if name := _HAN_EDITION.sub("", word):
+            kept.append(name)
+            break
+    return frozenset(kept) - _SMALL_WORDS
+
+
+@functools.lru_cache(maxsize=4096)
+def subtitle_text(keys: tuple[str, str]) -> frozenset[str]:
+    """The words that name the book in the dropped part and in the stored subtitle.
+
+    Both are read, so that neither hides the other: "Star Wars: Thrawn" may have
+    "Alliances" or "Treason" stored.
+    """
+    return _text_words(keys[0]) | _text_words(keys[1])
+
+
+def same_book(a: tuple[str, str], b: tuple[str, str]) -> bool | None:
+    """Whether two books are one, by the numbers and then the words after the main
+    title, from the `subtitle_keys` of each.
+
+    The caller has already found that they have the same main title.
+
+    - What `same_volume` says, when both have the same words or neither has any.
+    - False: it says False, or each has a word the other lacks ("The Two Towers"
+      and "The Return of the King").
+    - None, cannot tell: one has all the words of the other and more. A side with
+      no words is always this case: "Dune" may be "Dune: House Atreides".
+    """
+    volume = same_volume(a, b)
+    if volume is False:
+        return False
+    ours, theirs = subtitle_text(a), subtitle_text(b)
+    if ours == theirs:
+        return volume
+    return None if ours < theirs or theirs < ours else False
+
+
+def says_more(a: tuple[str, str], b: tuple[str, str]) -> bool:
+    """For two books `same_book` does not keep apart: whether `a` names a number, a
+    stored volume or words that `b` does not."""
+    return bool((subtitle_numbers(a) and not subtitle_numbers(b))
+                or (stored_volume(a) and not stored_volume(b))
+                or subtitle_text(a) > subtitle_text(b))
+
+
+def no_other_fits(a: tuple[str, str], b: tuple[str, str], known) -> bool:
+    """For two books `same_book` does not keep apart: whether `known`, the other
+    books of that title, leave no second book that the one with fewer words could be.
+
+    `not_among_volumes` must agree first. Then a known book refuses the pair when it
+    has all the words of the smaller side, but is not part of the larger side and
+    does not contain it: "The Lord of the Rings" is not placed when *Fellowship* and
+    *Towers* are both known. When the two have the same numbers, only the known books
+    with those numbers count.
+    """
+    if not not_among_volumes(a, b, known):
+        return False
+    if subtitle_numbers(a) == subtitle_numbers(b):
+        known = [keys for keys in known if subtitle_numbers(keys) == subtitle_numbers(a)]
+    less, more = sorted((subtitle_text(a), subtitle_text(b)), key=len)
+    return all(text <= more or more <= text or not less <= text
+               for text in map(subtitle_text, known))
+
+
+# A colon after a character of `_CJK` or after half-width katakana, with any space
+# that follows it. Before "Re:Zero", "12:30" and "3:10 to Yuma" stands no such character.
+_CJK_COLON = re.compile(f"(?<={_CJK.pattern[:-1]}\uff66-\uff9f])[:\uff1a]\\s*(?=\\S)")
+
+
+def spaced_colon(title: str) -> str:
+    """`title` with ": " for a colon, full or half width, that follows a Chinese,
+    Japanese or Korean character. It starts a subtitle there without a space
+    ("三体：第1巻"). A colon at the end stays."""
+    return _CJK_COLON.sub(": ", title)
+
+
+def _split_subtitle(title: str) -> tuple[str, str]:
+    """The main title and the subtitle, split at the first ": " (`spaced_colon`)."""
+    title = spaced_colon(title)
+    match = _SUBTITLE.match(title)
+    return (match[1], title[match.end(1) + 1:]) if match else (title, "")
+
+
+def names(title: str, subtitle: str | None) -> list[str]:
+    """What a record is called: its title, alone and with its separate subtitle.
+
+    Only the title, when it ends with that subtitle already ("Saga: Volume 1" with
+    "Volume 1"), or when its own subtitle has the same numbers and words ("Volume
+    One"): joined again, the numbers would stand there twice.
+    """
+    if not subtitle:
+        return [title]
+    own, stored = title_key(_split_subtitle(title)[1]), title_key(subtitle)
+    if f" {title_key(title)}".endswith(f" {stored}") or (
+            own and key_numbers(own) == key_numbers(stored)
+            and _text_words(own) == _text_words(stored)):
+        return [title]
+    return [title, f"{title}: {subtitle}"]
+
+
+def another_of_the_series(a: str, b: str) -> bool:
+    """Whether two titles have one main title and go on as two books.
+
+    Both must have a subtitle. The volumes differ (`same_volume`), or the words do
+    (`same_book`) and the subtitles are not nearly equal, so a mistyped title is
+    still its own book. One that starts with the other is not nearly equal
+    ("Fire", "Firestorm"): no title here was cut off by a photo.
+    """
+    (main_a, sub_a), (main_b, sub_b) = _split_subtitle(a), _split_subtitle(b)
+    if not (sub_a and sub_b) or not fold_title(main_a) or fold_title(main_a) != fold_title(main_b):
+        return False
+    ours, theirs = subtitle_keys(sub_a, None), subtitle_keys(sub_b, None)
+    return same_volume(ours, theirs) is False or (
+        same_book(ours, theirs) is False
+        and not keys_match(title_key(sub_a), title_key(sub_b), SIMILARITY))
+
+
+def subtitles_differ(a: str, b: str, threshold: float) -> bool:
+    """Whether two titles both have a subtitle and the two are not alike.
+
+    Alike are subtitles with the same words (`same_book`), one that is the start of
+    the other, as a cut-off reading is, and two that `keys_match` accepts. Numbers
+    are not compared: each caller has its own rule for them.
+    """
+    a, b = title_key(_split_subtitle(a)[1]), title_key(_split_subtitle(b)[1])
+    if not a or not b or _text_words(a) == _text_words(b):
+        return False
+    return not (a.startswith(b) or b.startswith(a) or keys_match(a, b, threshold))
+
+
 def keys_match(a: str, b: str, threshold: float) -> bool:
     """True when two `title_key`s are equal, or nearly equal in an alphabet.
 
@@ -465,12 +681,27 @@ def keys_match(a: str, b: str, threshold: float) -> bool:
         for x, y in zip(a.split(), b.split()))
 
 
+def _volumes_of_title(title: str) -> tuple[str, ...]:
+    """The `_volume_numbers` of a whole title, or else of its decoration: behind a
+    long title, a number that stands alone ("Saga: #2") starts only that part."""
+    return (_volume_numbers(title_key(title))
+            or _volume_numbers(title_key(title[len(_strip_decoration(title)):])))
+
+
 def titles_agree(row_title: str, catalog_title: str | None) -> bool:
     """True when the catalogue title plausibly names the book on the row.
 
     Decoration is ignored only when **exactly one** side carries it: two
     decorated titles are compared whole, because two titles that agree only
     on a shared prefix are two books in one series and must reject.
+
+    Two checks read the whole titles, decoration included, because a long shared
+    prefix outvotes the end. The volume numbers must be the same in the same order
+    (`_volumes_of_title`): "Saga Volume 1" is neither "Saga: Volume 2" nor "Saga:
+    Volume 2, Part 1". One side may go on with more ("Fahrenheit 451 (Book 2 of the
+    Classics)") or name none, and other numbers do not count ("1984 (50th
+    Anniversary Edition)"). Two subtitles must not differ
+    (`subtitles_differ`).
     """
     try:
         if not isinstance(row_title, str) or not isinstance(catalog_title, str):
@@ -486,6 +717,11 @@ def titles_agree(row_title: str, catalog_title: str | None) -> bool:
         a, b = title_key(row), title_key(catalog)
         a_nums, b_nums = key_numbers(a), key_numbers(b)
         if a != b and a_nums and b_nums and a_nums != b_nums:
+            return False
+        ours, theirs = _volumes_of_title(row_title), _volumes_of_title(catalog_title)
+        if any(x != y for x, y in zip(ours, theirs)):
+            return False
+        if subtitles_differ(row_title, catalog_title, SIMILARITY):
             return False
         return keys_match(a, b, SIMILARITY)
     except Exception:  # pragma: no cover - fail closed on anything unexpected

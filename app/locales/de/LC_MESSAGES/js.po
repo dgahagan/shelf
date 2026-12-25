@@ -18,53 +18,56 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: static/js/app.js:131 static/js/app.js:280 static/js/app.js:315
+#: static/js/app.js:110
+msgid "This page is open for another person or library. Nothing was saved."
+msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gespeichert."
+
+#: static/js/app.js:111
+msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
+msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gespeichert. Lade die Seite neu, um mit der jetzigen Person und Bibliothek weiterzumachen."
+
+#: static/js/app.js:142 static/js/app.js:291 static/js/app.js:326
 #: static/js/browse.js:38
 msgid "Done"
 msgstr "Erledigt"
 
-#: static/js/app.js:204
+#: static/js/app.js:215
 msgid "Copy this link:"
 msgstr "Diesen Link kopieren:"
 
-#: static/js/app.js:236
+#: static/js/app.js:247
 msgid "Number pad"
 msgstr "Zahlenblock"
 
-#: static/js/app.js:236
+#: static/js/app.js:247
 msgid "Full keyboard"
 msgstr "Vollständige Tastatur"
 
-#: static/js/app.js:472 static/js/browse.js:831
+#: static/js/app.js:494 static/js/browse.js:831
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
 
-#: static/js/app.js:475
+#: static/js/app.js:497
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Das überschreitet das Limit von {size} MB"
 
-#: static/js/app.js:478
+#: static/js/app.js:500
 msgid "You no longer have access here. Shelf refused this request. Reload the page to see why."
 msgstr "Du hast hier keinen Zugriff mehr. Shelf hat diese Anfrage abgelehnt. Lade die Seite neu, um den Grund zu sehen."
 
-#: static/js/app.js:539
+#: static/js/app.js:561
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:585 static/js/scan-queue.js:296 static/js/scan.js:511
-msgid "Sign in as the same person, in the same library, to send these scans."
-msgstr "Melde dich als dieselbe Person und in derselben Bibliothek an, um diese Scans zu senden."
-
-#: static/js/app.js:591 static/js/browse.js:825 static/js/scan-queue.js:300
-#: static/js/scan.js:519 static/js/shelf-fill.js:366
+#: static/js/app.js:625 static/js/browse.js:825 static/js/scan.js:517
+#: static/js/shelf-fill.js:373
 msgid "You are signed out. Sign in and try again."
 msgstr "Du bist abgemeldet. Melde dich an und versuch es erneut."
 
-#: static/js/app.js:599 static/js/app.js:946 static/js/scan-queue.js:138
-#: static/js/scan-queue.js:302 static/js/scan.js:583
-#: static/js/shelf-fill.js:431
+#: static/js/app.js:633 static/js/app.js:981 static/js/scan-queue.js:175
+#: static/js/scan.js:581 static/js/shelf-fill.js:438
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
@@ -378,8 +381,9 @@ msgid "covers"
 msgstr "Cover"
 
 #: static/js/components-settings.js:47 static/js/components-settings.js:637
-#: static/js/scan.js:511 static/js/scan.js:519 static/js/scan.js:583
-#: static/js/shelf-fill.js:366 static/js/shelf-fill.js:431
+#: static/js/scan.js:510 static/js/scan.js:517 static/js/scan.js:581
+#: static/js/shelf-fill.js:366 static/js/shelf-fill.js:373
+#: static/js/shelf-fill.js:438
 msgid "error"
 msgstr "Fehler"
 
@@ -1097,20 +1101,24 @@ msgstr "RomM-Abgleich startet …"
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr "Angelegt: {created}, aktualisiert: {updated}, übersprungen: {skipped}"
 
-#: static/js/scan-queue.js:215
+#: static/js/scan-queue.js:131
+msgid "Taken as a new scan. The older book is still waiting for its five digits."
+msgstr "Als neuer Scan übernommen. Das ältere Buch wartet noch auf seine fünf Ziffern."
+
+#: static/js/scan-queue.js:257
 msgid "1 scan waiting"
 msgstr "1 Scan wartet"
 
-#: static/js/scan-queue.js:215
+#: static/js/scan-queue.js:257
 #, python-brace-format
 msgid "{count} scans waiting"
 msgstr "{count} Scans warten"
 
-#: static/js/scan-queue.js:216
+#: static/js/scan-queue.js:258
 msgid "1 scan not sent"
 msgstr "1 Scan nicht gesendet"
 
-#: static/js/scan-queue.js:216
+#: static/js/scan-queue.js:258
 #, python-brace-format
 msgid "{count} scans not sent"
 msgstr "{count} Scans nicht gesendet"
@@ -1327,27 +1335,27 @@ msgstr "Wähle zuerst einen Ort aus"
 msgid "no location"
 msgstr "kein Ort"
 
-#: static/js/scan.js:559
+#: static/js/scan.js:557
 msgid "Choose the matching game below"
 msgstr "Wähle unten das passende Spiel"
 
-#: static/js/scan.js:560
+#: static/js/scan.js:558
 msgid "Choose the matching release below"
 msgstr "Wähle unten die passende Veröffentlichung"
 
-#: static/js/scan.js:561
+#: static/js/scan.js:559
 msgid "Choose the matching title below"
 msgstr "Wähle unten den passenden Titel"
 
-#: static/js/scan.js:562
+#: static/js/scan.js:560
 msgid "Choose the matching book below"
 msgstr "Wähle unten das passende Buch"
 
-#: static/js/scan.js:562
+#: static/js/scan.js:560
 msgid "Type the five digits below"
 msgstr "Gib unten die fünf Ziffern ein"
 
-#: static/js/scan.js:571
+#: static/js/scan.js:569
 msgid "done"
 msgstr "erledigt"
 

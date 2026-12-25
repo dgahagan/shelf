@@ -71,9 +71,10 @@ again.
 
    When the photo was split into tiles, a book seen in two of them is listed
    once, whatever script its title is in. Volumes with different numbers are
-   listed separately, also when the number is a word (*Book One*, *Book Two*).
-   If one tile hides the number of a volume, that volume can be listed twice,
-   so delete the extra row.
+   listed separately, also when the number is a word (*Book One*, *Book Two*),
+   and so are books of one series with different subtitles after a colon.
+   If one tile hides the number of a volume, or a short subtitle is misread, that
+   book can be listed twice, so delete the extra row.
 4. **Confirm.** A row with a valid ISBN goes through the full ISBN lookup —
    the same cascade as scanning a barcode, so publisher, language, series
    and description come with it. If that ISBN turns out to name another book,

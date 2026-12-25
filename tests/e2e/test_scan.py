@@ -1496,6 +1496,7 @@ _STATUS_CASES = {
         },
         raw_barcode="9771059102003",
         csrf_token="test-token",
+        page_owner="1:7:",
         location_id=None,
         notice="",
         mode="add",
@@ -2384,7 +2385,7 @@ def test_look_it_up_refuses_an_empty_supplement_without_posting(
 ):
     """diff-review codex B2: the five-digit field carries `required`.
 
-    `pattern="[0-9]{5}"` does not reject an *empty* value, so before this the
+    `pattern` does not reject an *empty* value, so before this the
     submit button posted an untouched field and the identical card came back
     with nothing to say — a click that looks like a no-op. The browser must
     refuse it instead, which means no second request leaves the page.

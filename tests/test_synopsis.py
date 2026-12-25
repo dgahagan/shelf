@@ -301,6 +301,164 @@ class TestTitlesInEveryScript:
         assert await self._fetch(title, authors, found) == stored
 
 
+# ── Another book of the same series ─────────────────────────────────────────
+
+RINGS = "The Lord of the Rings"
+TOLKIEN = "J. R. R. Tolkien"
+FELLOWSHIP, TOWERS = "The Fellowship of the Ring", "The Two Towers"
+with_and_without_author = pytest.mark.parametrize("authors", [TOLKIEN, None], ids=["author", "no-author"])
+
+
+class TestAnotherBookOfTheSeries:
+    """`books` are what one provider answers, in order: (title, subtitle, description)."""
+
+    @staticmethod
+    def _answer(provider, books):
+        gb = ol = {}
+        if provider == "google":
+            gb = {"items": [{"volumeInfo": {
+                "title": f"{title}: {sub}" if sub else title, "authors": [TOLKIEN],
+                **({"description": text} if text else {})}} for title, sub, text in books]}
+        elif provider == "openlibrary":
+            ol = {"docs": [{"key": f"/works/OL{n}W", "title": title, "author_name": [TOLKIEN],
+                            **({"subtitle": sub} if sub else {})}
+                           for n, (title, sub, _text) in enumerate(books)]}
+        respx.get(GB_URL).mock(return_value=httpx.Response(200, json=gb))
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json=ol))
+        works = [respx.get(f"https://openlibrary.org/works/OL{n}W.json").mock(
+            return_value=httpx.Response(200, json={"description": text} if text else {}))
+            for n, (*_names, text) in enumerate(books)]
+        hits = [{"document": {"id": str(n), "title": f"{title}: {sub}" if sub else title,
+                              "author_names": [TOLKIEN], "description": text}}
+                for n, (title, sub, text) in enumerate(books)] if provider == "hardcover" else []
+        respx.post("https://api.hardcover.app/v1/graphql").mock(return_value=httpx.Response(
+            200, json={"data": {"search": {"results": {"hits": hits}}}}))
+        return works
+
+    async def _fetch(self, provider, books, title, authors, subtitle=None):
+        self.works = self._answer(provider, books)
+        async with httpx.AsyncClient() as client:
+            return await synopsis.fetch_description(
+                None, title, authors, client, hc_token="hc-test-token", subtitle=subtitle)
+
+    @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
+    @pytest.mark.parametrize("title,subtitle", [(f"{RINGS}: {FELLOWSHIP}", None), (RINGS, FELLOWSHIP)],
+                             ids=["in-the-title", "stored"])
+    @with_and_without_author
+    @respx.mock
+    async def test_its_text_is_not_used(self, provider, title, subtitle, authors):
+        books = [(RINGS, FELLOWSHIP, None), (RINGS, TOWERS, "About Towers.")]
+        assert await self._fetch(provider, books, title, authors, subtitle) is None
+
+    @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
+    @pytest.mark.parametrize("title,subtitle", [(f"{RINGS}: {FELLOWSHIP}", None), (RINGS, FELLOWSHIP)],
+                             ids=["in-the-title", "stored"])
+    @with_and_without_author
+    @respx.mock
+    async def test_the_search_goes_on_to_the_right_book(self, provider, title, subtitle, authors):
+        books = [(RINGS, TOWERS, "About Towers."), (RINGS, FELLOWSHIP, "About Fellowship.")]
+        assert await self._fetch(provider, books, title, authors, subtitle) == "About Fellowship."
+        if provider == "openlibrary":
+            assert [work.called for work in self.works] == [False, True]
+
+    @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
+    @with_and_without_author
+    @respx.mock
+    async def test_the_search_goes_on_to_a_bare_answer(self, provider, authors):
+        books = [(RINGS, TOWERS, "About Towers."), (RINGS, None, "About Fellowship.")]
+        assert await self._fetch(
+            provider, books, RINGS, authors, FELLOWSHIP) == "About Fellowship."
+
+    @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
+    @pytest.mark.parametrize("title,own,other", [
+        ("Saga", "Fire", "Firestorm"), ("Saga", "Firestorm", "Fire"),
+        ("三体", "黒暗森林", "黒暗森林外伝")], ids=["longer", "shorter", "japanese"])
+    @pytest.mark.parametrize("stored", [False, True], ids=["in-the-title", "stored"])
+    @with_and_without_author
+    @respx.mock
+    async def test_a_subtitle_that_starts_with_the_other_is_another_book(
+            self, provider, title, own, other, stored, authors):
+        books = [(title, other, "The other."), (title, own, "Its own.")]
+        name, subtitle = (title, own) if stored else (f"{title}: {own}", None)
+        assert await self._fetch(provider, books, name, authors, subtitle) == "Its own."
+
+    @pytest.mark.parametrize("provider,both_fields", [
+        ("hardcover", False), ("openlibrary", False), ("google", False), ("openlibrary", True)])
+    @pytest.mark.parametrize("title,subtitle", [
+        ("Game Engine Black Book: Wolfenstein 3D", "Wolfenstein 3D"),
+        ("Saga: Volume 1", "Volume One"), ("Saga: Volume 1", "VOLUME 1!"),
+        ("三体：第1巻", "第一巻"), ("Animal Farm", "Animal Farm")])
+    @with_and_without_author
+    @respx.mock
+    async def test_a_subtitle_that_stands_in_the_title_too(
+            self, provider, both_fields, title, subtitle, authors):
+        """The item's own title is the answer. Open Library may hold the subtitle twice too."""
+        books = [(title, subtitle if both_fields else None, "Its own.")]
+        assert await self._fetch(provider, books, title, authors, subtitle) == "Its own."
+        assert await self._fetch(provider, books, title, authors) == "Its own."
+
+    @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
+    @with_and_without_author
+    @respx.mock
+    async def test_a_doubled_subtitle_still_refuses_the_next_volume(self, provider, authors):
+        books = [("Saga", "Volume 2", "The other."), ("Saga", "Volume 1", "Its own.")]
+        assert await self._fetch(
+            provider, books, "Saga: Volume 1", authors, "Volume 1") == "Its own."
+
+    @pytest.mark.parametrize("provider", ["hardcover", "google"])
+    @respx.mock
+    async def test_a_book_called_like_the_stored_subtitle_is_not_the_item(self, provider):
+        """A pin: without an author the whole name must be equal, not most words of it."""
+        books = [("A Novel", None, "Wrong."), ("Dune: A Novel Companion", None, "Wrong.")]
+        assert await self._fetch(provider, books, "Dune", None, "A Novel") is None
+
+    @pytest.mark.parametrize("provider", ["hardcover", "openlibrary", "google"])
+    @pytest.mark.parametrize("title,subtitle,found,found_subtitle", [
+        (f"{RINGS}: {FELLOWSHIP}", None, RINGS, None),
+        (RINGS, FELLOWSHIP, RINGS, None),
+        ("Dune", "A Novel", "Dune", None),
+        (f"{RINGS}: {FELLOWSHIP}", None, f"{RINGS}: The Fellowship of the Rlng", None),
+    ], ids=["bare-answer", "bare-answer-stored", "a-novel", "mistyped"])
+    @respx.mock
+    async def test_a_bare_or_a_mistyped_title_still_gives_the_text(
+            self, provider, title, subtitle, found, found_subtitle):
+        """A pin."""
+        books = [(found, found_subtitle, "The text.")]
+        assert await self._fetch(provider, books, title, TOLKIEN, subtitle) == "The text."
+
+    @respx.mock
+    async def test_an_editions_subtitle_refuses_no_work(self):
+        """A pin: the edition Open Library ranks first may be another book's."""
+        self._answer("openlibrary", [(RINGS, None, "The text.")])
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [{
+            "key": "/works/OL0W", "title": RINGS, "author_name": [TOLKIEN],
+            "editions": {"docs": [{"title": RINGS, "subtitle": TOWERS}]}}]}))
+        async with httpx.AsyncClient() as client:
+            assert await synopsis.fetch_description(
+                None, f"{RINGS}: {FELLOWSHIP}", TOLKIEN, client) == "The text."
+
+    @pytest.mark.parametrize("how", ["button", "backfill"])
+    @respx.mock
+    def test_the_stored_subtitle_reaches_the_check(self, how, admin_client, db):
+        item_id = _insert_item(db, title=RINGS, subtitle=FELLOWSHIP, isbn=None, authors=TOLKIEN)
+        db.commit()
+        self._answer("openlibrary", [(RINGS, TOWERS, "About Towers."),
+                                     (RINGS, FELLOWSHIP, "About Fellowship.")])
+        if how == "button":
+            assert admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json() == {"ok": True}
+        else:
+            assert _backfill(admin_client)[-1]["success"] == 1
+        assert _row(db, item_id)[0] == "About Fellowship."
+
+    @respx.mock
+    def test_the_button_stores_no_text_of_a_longer_subtitle(self, admin_client, db):
+        item_id = _insert_item(db, title="Saga: Fire", isbn=None, authors=TOLKIEN)
+        db.commit()
+        self._answer("openlibrary", [("Saga", "Firestorm", "Wrong."), ("Saga", "Fire", "Its own.")])
+        assert admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json() == {"ok": True}
+        assert _row(db, item_id)[0] == "Its own."
+
+
 class TestStripHtml:
     def test_cleans_api_rich_text(self):
         # Import inside the test: app.main import needs the isolated-DB fixture
@@ -386,6 +544,7 @@ OLD = "2001-01-01 00:00:00"
 MEANWHILE = {
     "typed": ("UPDATE items SET description = 'Mine' WHERE id = ?", True),
     "retitled": ("UPDATE items SET title = 'Emma' WHERE id = ?", False),
+    "other-subtitle": ("UPDATE items SET subtitle = 'House Atreides' WHERE id = ?", False),
     "other-author": ("UPDATE items SET authors = 'J. Austen' WHERE id = ?", False),
     "other-isbn": ("UPDATE items SET isbn = '9780306406157' WHERE id = ?", False),
     "other-type": ("UPDATE items SET media_type = 'ebook' WHERE id = ?", False),

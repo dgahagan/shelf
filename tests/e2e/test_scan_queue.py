@@ -355,18 +355,21 @@ def test_a_reply_leaves_the_field_and_the_focus_alone(scan_at, where):
     expect(pg.locator("#default-tags")).to_be_focused()
 
 
-def test_no_waiting_scan_is_sent_into_a_reload(scan_at, where):
-    """The page was drawn for another person: the server says 409, and htmx
-    reloads. A scan sent then would be refused too, or lose its answer."""
+def test_a_scan_refused_for_another_person_holds_back_the_one_behind_it(
+        scan_at, where, live_server, second_user):
+    """The page was drawn for the first person. A reload would put the code out of
+    sight, and the scan behind it would be refused too, with a message of its own."""
     pg = scan_at(where)
+    _somebody_else(pg, live_server["url"], second_user)
     held = Held(pg, where)
     _scan(pg, where, A)
     _scan(pg, where, B)
     held.wait(1)
-    with pg.expect_navigation():
-        held.answer(status=409, headers={"HX-Refresh": "true"}, body="stale")
-    pg.wait_for_load_state("networkidle")
+    _fail(pg, held, "409")
+    _listed(pg, A, B)
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
     held.wait(1)
+    assert pg.evaluate("window.__samePage") is True
 
 
 def test_a_page_brought_back_from_the_cache_sends_only_new_scans(scan_at, where):
@@ -434,15 +437,12 @@ def _fail(pg, held, how):
 @pytest.mark.parametrize("how, words", [
     ("500", "Scan failed"),
     ("429", "Too many requests — try again in 7 s"),
-    ("401", SIGNED_OUT),
     ("lost", LOST),
     ("no_card", "Scan failed"),
-], ids=["500", "429", "401", "lost", "no_card"])
+], ids=["500", "429", "lost", "no_card"])
 def test_a_failed_scan_is_listed_and_the_next_one_goes(scan_at, where, how, words):
     pg = scan_at(where)
     held = Held(pg, where)
-    if how == "401":
-        pg.context.clear_cookies()
     _scan(pg, where, A)
     _scan(pg, where, B)
     held.wait(1)
@@ -455,6 +455,20 @@ def test_a_failed_scan_is_listed_and_the_next_one_goes(scan_at, where, how, word
     _shown(pg, where, B)
     assert held.sent() == [A, B]
     _listed(pg, A)
+
+
+def test_signed_out_the_scan_behind_is_listed_unsent(scan_at, where):
+    pg = scan_at(where)
+    held = Held(pg, where)
+    pg.context.clear_cookies()
+    _scan(pg, where, A)
+    _scan(pg, where, B)
+    held.wait(1)
+    _fail(pg, held, "401")
+    _listed(pg, A, B)
+    _status(pg, "2 scans not sent")
+    assert _toasts(pg) == [[SIGNED_OUT, "bg-shelf-error"]]
+    held.wait(1)
 
 
 def test_a_scan_that_never_starts_is_listed(scan_at, where):
@@ -667,8 +681,8 @@ def test_the_list_fits_the_card_at_every_width(scan_at, where):
     _assert_box_fits(pg)
 
 
-def _assert_box_fits(pg):
-    for width in (390, 640, 1280):
+def _assert_box_fits(pg, widths=(390, 640, 1280)):
+    for width in widths:
         pg.set_viewport_size({"width": width, "height": 900})
         got = pg.get_by_test_id("scan-queue-failed").evaluate("""el => {
             const box = el.getBoundingClientRect(), form = el.closest('form').getBoundingClientRect();
@@ -922,7 +936,9 @@ def test_a_corrupt_entry_is_dropped(scan_at, where, text, kept):
 
 KEPT = "You are signed out. Sign in, then open this page again and choose Send again. Your scans are kept."
 NOT_KEPT = "You are signed out. Sign in in the new tab, then come back to this one and choose Send again."
-SAME_PERSON = "Sign in as the same person, in the same library, to send these scans."
+OTHER = "This page is open for another person or library. Nothing was saved."
+# With no unsent scan on the page. Beside one, a reload can lose it.
+OTHER_RELOAD = OTHER + " Reload the page to go on as you are now."
 # Room for the reading-as reload's own marker, but not for the list.
 _MARKER_ONLY = """
 const setItem = Storage.prototype.setItem;
@@ -935,6 +951,11 @@ Storage.prototype.setItem = function (key, value) {
 
 def _line(pg):
     return pg.get_by_test_id("scan-queue-signed-out")
+
+
+def _elsewhere(pg):
+    """The block for scans refused because the page is another person's."""
+    return pg.get_by_test_id("scan-queue-elsewhere")
 
 
 def _signed_out_scan(pg, held, where, code):
@@ -979,6 +1000,12 @@ def _sign_in_again(pg, base, creds):
     _fill_sign_in(tab, base, creds)
     assert_page_clean(tab)
     tab.close()
+
+
+def _somebody_else(pg, base, creds):
+    """Another person signs in in a tab beside this page, which stays as it is."""
+    _sign_in_again(pg, base, creds)
+    pg.evaluate("window.__samePage = true; window.__toasts = []")
 
 
 def _send_again(pg):
@@ -1070,41 +1097,39 @@ def test_without_storage_the_link_opens_a_new_tab(scan_at, where, live_server, s
     _listed(pg)
 
 
-def test_send_again_waits_for_the_same_person(scan_at, where, live_server, setup_admin, second_user):
+def test_send_again_delivers_only_for_the_same_person(scan_at, where, live_server, setup_admin, second_user):
+    """Nothing asks first: each time the server judges who is signed in now."""
     pg = scan_at(where)
     _without_storage(pg, _WRITES_REFUSED)
     held = Held(pg, where)
     _signed_out_scan(pg, held, where, A)
 
-    def refused(words):
+    def refused(how, words, block):
+        n = len(held.routes) + 1
         _send_again(pg)
-        assert _toasts(pg) == [[words, "bg-shelf-error"]]
-        held.wait(1)
+        expect(pg.locator(where["field"])).to_be_focused()
+        held.wait(n)
+        _fail(pg, held, how)
         _listed(pg, A)
-        expect(_line(pg)).to_be_visible()
+        assert _toasts(pg) == [[words, "bg-shelf-error"]]
+        expect(_line(pg)).to_be_visible(visible=block == "signed out")
+        expect(_elsewhere(pg)).to_be_visible(visible=block == "elsewhere")
         expect(pg.locator(where["field"])).to_be_focused()
 
-    refused(SIGNED_OUT)
+    refused("401", SIGNED_OUT, "signed out")
     _sign_in_beside(pg, live_server["url"], second_user)
-    refused(SAME_PERSON)
-    pg.context.clear_cookies()  # the second person signs out
-    _sign_in_beside(pg, live_server["url"], setup_admin)
-    page_url = live_server["url"] + where["path"]
-    pg.route(page_url, lambda route: route.abort("failed"))
-    refused("Scan failed")
-    pg.unroute(page_url)
-    pg.route(page_url, lambda route: route.fulfill(content_type="text/html", body="<p>Something else</p>"))
-    refused("Scan failed")
-    pg.unroute(page_url)
+    refused("409", OTHER, "elsewhere")
+    _sign_in_again(pg, live_server["url"], setup_admin)
+    refused("500", "Scan failed", None)
     _send_again(pg)
-    held.wait(2)
+    held.wait(5)
     held.answer()
     _shown(pg, where, A)
     _listed(pg)
 
 
-def test_someone_elses_scan_does_not_end_the_check(scan_at, where, live_server, setup_admin, second_user):
-    """An answered scan hides the line, but does not say who sent it."""
+def test_someone_elses_scan_is_refused_and_listed_too(scan_at, where, live_server, setup_admin, second_user):
+    """The page cannot know who holds the scanner, so the new scan joins the list."""
     pg = scan_at(where)
     _without_storage(pg, _WRITES_REFUSED)
     held = Held(pg, where)
@@ -1112,34 +1137,35 @@ def test_someone_elses_scan_does_not_end_the_check(scan_at, where, live_server, 
     _sign_in_beside(pg, live_server["url"], second_user)
     _scan(pg, where, B)
     held.wait(2)
-    held.answer()
-    _shown(pg, where, B)
+    _fail(pg, held, "409")
+    _listed(pg, A, B)
     expect(_line(pg)).to_be_hidden()
     pg.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")
     _send_again(pg)
-    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
-    held.wait(2)
-    _listed(pg, A)
-    # Once the same person has answered, Send again does not ask any more.
+    held.wait(3)
+    _fail(pg, held, "409")
+    _listed(pg, A, B)
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
     _sign_in_again(pg, live_server["url"], setup_admin)
-    asked = []
-    pg.on("request", lambda r: asked.append(r.url) if r.url == live_server["url"] + where["path"] else None)
-    for n in (3, 4):
-        _send_again(pg)
+    _send_again(pg)
+    for n, code in ((4, A), (5, B)):
         held.wait(n)
-        _fail(pg, held, "500")
-        _listed(pg, A)
-    assert len(asked) == 1
+        held.answer()
+        _shown(pg, where, code)
+    _listed(pg)
 
 
 def _refuses_the_second_person(pg, held, sent):
+    """Send again files nothing for them: the server refuses the one request."""
     _send_again(pg)
-    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
-    held.wait(sent)
+    held.wait(sent + 1)
+    _fail(pg, held, "409")
     _listed(pg, A)
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+    held.wait(sent + 1)
 
 
-def test_send_again_asks_after_a_signed_out_camera_scan(scan_at, where, live_server, second_user):
+def test_send_again_is_refused_after_a_signed_out_camera_scan(scan_at, where, live_server, second_user):
     """The listed scan failed for another reason; only the camera saw the 401."""
     pg = scan_at(where)
     _without_storage(pg, _WRITES_REFUSED)
@@ -1157,7 +1183,7 @@ def test_send_again_asks_after_a_signed_out_camera_scan(scan_at, where, live_ser
     _refuses_the_second_person(pg, held, 1)
 
 
-def test_send_again_asks_after_a_signed_out_pick(scan_at, where, live_server, second_user):
+def test_send_again_is_refused_after_a_signed_out_pick(scan_at, where, live_server, second_user):
     card = template_env().get_template("fragments/scan_result.html").render(
         status="legacy_ambiguous", isbn=B, mode="add", media_type="book", scan_action=where["api"],
         legacy_candidates=[{"isbn13": B, "isbn10": "0000194026", "title": "Dune", "authors": "Frank Herbert"}])
@@ -1180,20 +1206,18 @@ def test_send_again_asks_after_a_signed_out_pick(scan_at, where, live_server, se
     _refuses_the_second_person(pg, held, 3)
 
 
-def test_two_clicks_on_send_again_ask_once(scan_at, where, live_server, setup_admin):
+def test_two_clicks_on_send_again_send_each_scan_once(scan_at, where, live_server, setup_admin):
     pg = scan_at(where)
     _without_storage(pg, _WRITES_REFUSED)
     held = Held(pg, where)
     _signed_out_scan(pg, held, where, A)
     _sign_in_beside(pg, live_server["url"], setup_admin)
-    asked = []
-    pg.route(live_server["url"] + where["path"], lambda route: asked.append(route))
-    _send_again(pg)
-    _send_again(pg)
-    pg.wait_for_timeout(300)
-    assert len(asked) == 1
-    asked[0].continue_()
+    pg.get_by_test_id("scan-queue-resend").evaluate("el => { el.click(); el.click(); }")
     held.wait(2)
+    held.answer()
+    _shown(pg, where, A)
+    held.wait(2)
+    _listed(pg)
 
 
 @pytest.fixture
@@ -1242,14 +1266,22 @@ def test_a_list_in_memory_survives_the_reader_check(scan_at, where, live_server,
     pg.wait_for_timeout(500)
     assert pg.evaluate("window.__samePage") is True
     _send_again(pg)
-    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
-    held.wait(1)
+    held.wait(2)
+    _fail(pg, held, "409")
     _listed(pg, A)
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
     if script is _MARKER_ONLY:
         # With nothing left to lose, the page is drawn again as before.
         pg.get_by_test_id("scan-queue-discard").click()
         with pg.expect_navigation():
             pg.evaluate(back)
+
+
+def _pick_shelf(pg, where):
+    """Shelf Fill needs a shelf; a reload may have dropped it."""
+    if where is FILL and not pg.locator("#shelf-fill-location").input_value():
+        pg.select_option("#shelf-fill-location", index=1)
+        expect(pg.locator(".htmx-added")).to_have_count(0)
 
 
 def _drawn_for_a_reader(pg, base, creds, reader, script=None):
@@ -1265,7 +1297,7 @@ def _drawn_for_a_reader(pg, base, creds, reader, script=None):
 
 def test_a_scan_refused_for_another_reader_joins_a_list_in_memory(
         scan_at, where, live_server, setup_admin, reader):
-    """A 409 asks for a reload, which would lose the list."""
+    """The server's 409 asks for a reload, which would lose the list."""
     pg = scan_at(where)
     _drawn_for_a_reader(pg, live_server["url"], setup_admin, reader, _WRITES_REFUSED)
     held = Held(pg, where)
@@ -1273,39 +1305,48 @@ def test_a_scan_refused_for_another_reader_joins_a_list_in_memory(
     held.wait(1)
     with pg.expect_response(lambda r: r.request.method == "POST" and r.status == 409):
         _fail(pg, held, "409")
-    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
     _listed(pg, A)
-    _send_again(pg)
-    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
-    held.wait(1)
-    _listed(pg, A)
+    _refuses_the_second_person(pg, held, 1)
     assert pg.evaluate("window.__samePage") is True
 
 
+def _overlay(pg):
+    return pg.locator('[x-show="scanPaused"]')
+
+
 def test_a_camera_scan_refused_for_another_reader_keeps_a_list_in_memory(
-        scan_at, live_server, setup_admin, reader):
-    pg = scan_at(SCAN)
+        scan_at, where, live_server, setup_admin, reader):
+    pg = scan_at(where)
     _drawn_for_a_reader(pg, live_server["url"], setup_admin, reader, _WRITES_REFUSED)
-    held = Held(pg, SCAN)
-    _fail_one(pg, held, SCAN, A)
-    pg.unroute("**" + SCAN["api"])
-    _on_scan(pg, SCAN)
-    expect(pg.locator('[x-show="scanPaused"]').get_by_test_id("overlay-title")).to_have_text(SAME_PERSON)
+    held = Held(pg, where)
+    _pick_shelf(pg, where)
+    _fail_one(pg, held, where, A)
+    pg.unroute("**" + where["api"])
+    _on_scan(pg, where)
+    expect(_overlay(pg).get_by_text(OTHER, exact=True)).to_be_visible()
+    expect(pg.get_by_test_id("overlay-sign-in")).to_be_hidden()
     _listed(pg, A)
+    expect(_elsewhere(pg)).to_be_visible()
     assert pg.evaluate("window.__samePage") is True
 
 
 @pytest.mark.parametrize("camera", [False, True], ids=["typed", "camera"])
-def test_a_scan_refused_for_another_reader_reloads_when_the_list_is_stored(
-        scan_at, live_server, setup_admin, reader, camera):
-    pg = scan_at(SCAN)
+def test_a_scan_refused_for_another_reader_keeps_the_page_with_storage_too(
+        scan_at, where, live_server, setup_admin, reader, camera):
+    pg = scan_at(where)
     _drawn_for_a_reader(pg, live_server["url"], setup_admin, reader)
-    with pg.expect_navigation():
-        if camera:
-            pg.evaluate("Alpine.$data(document.querySelector('[x-data=\"scanPage\"]')).onScan('9780000118001')")
-        else:
-            _scan(pg, SCAN, A)
-    pg.wait_for_load_state("networkidle")
+    _pick_shelf(pg, where)
+    if camera:
+        _on_scan(pg, where)
+        expect(_overlay(pg).get_by_text(OTHER_RELOAD, exact=True)).to_be_visible()
+        _listed(pg)  # the camera has no list
+    else:
+        _scan(pg, where, A)
+        assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+        _listed(pg, A)
+        assert _stored(pg) == {_key(pg, where): [A]}
+    assert pg.evaluate("window.__samePage") is True
 
 
 def test_the_overlays_link_opens_a_new_tab_too(scan_at):
@@ -1434,26 +1475,27 @@ def test_a_form_refused_for_another_reader_keeps_a_list_in_memory(
     held = Held(pg, FILL)
     _fail_one(pg, held, FILL, A)
     _refused_elsewhere(pg, _start_session, other_shelf, 409)
-    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
     assert pg.evaluate("window.__samePage") is True
     _listed(pg, A)
     expect(_line(pg)).to_be_hidden()  # somebody is signed in
-    _send_again(pg)
-    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
-    held.wait(1)
-    _listed(pg, A)
+    expect(_elsewhere(pg)).to_be_visible()
+    _refuses_the_second_person(pg, held, 1)
 
 
-def test_a_form_refused_for_another_reader_reloads_when_the_list_is_stored(
+def test_a_form_refused_for_another_reader_keeps_the_page_with_storage_too(
         scan_at, live_server, setup_admin, reader, other_shelf):
-    """The new page is the other person's, so the list waits for its own reader."""
+    """And the list is there after a reload, for its own reader only."""
     pg = scan_at(FILL)
     base = live_server["url"]
     _drawn_for_a_reader(pg, base, setup_admin, reader)
     held = Held(pg, FILL)
     _fail_one(pg, held, FILL, A)
-    with pg.expect_navigation():
-        _start_session(pg, other_shelf)
+    _refused_elsewhere(pg, _start_session, other_shelf, 409)
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+    assert pg.evaluate("window.__samePage") is True
+    _listed(pg, A)
+    pg.reload()
     pg.wait_for_load_state("networkidle")
     _listed(pg)
     pg.context.add_cookies([{"name": "shelf_reading_as", "value": str(reader), "url": base}])
@@ -1491,18 +1533,456 @@ def test_a_late_answer_does_not_take_the_sign_in_line_away(
     expect(_line(pg)).to_be_hidden()  # this scan went out after the refusal
 
 
-def test_send_again_shows_the_sign_in_line_when_it_learns_of_the_sign_out(scan_at):
-    """The refusal it follows came from another person's page, so no line was
-    drawn then."""
+def test_send_again_shows_the_sign_in_line_when_it_learns_of_the_sign_out(
+        scan_at, live_server, second_user):
+    """The refusal before it was another person's, so the other block was up."""
     pg = scan_at(FILL)
     _without_storage(pg, _WRITES_REFUSED)
     held = Held(pg, FILL)
-    _fail_one(pg, held, FILL, A)
-    pg.evaluate("document.dispatchEvent(new CustomEvent('shelf:drawn-for-another'))")
-    pg.context.clear_cookies()
+    _somebody_else(pg, live_server["url"], second_user)
+    _scan(pg, FILL, A)
+    held.wait(1)
+    _fail(pg, held, "409")
+    expect(_elsewhere(pg)).to_be_visible()
     expect(_line(pg)).to_be_hidden()
+    pg.context.clear_cookies()
     _send_again(pg)
+    held.wait(2)
+    _fail(pg, held, "401")
     expect(_line(pg)).to_be_visible()
+    expect(_elsewhere(pg)).to_be_hidden()
     assert _toasts(pg) == [[SIGNED_OUT, "bg-shelf-error"]]
     _listed(pg, A)
+
+
+# --- Another person or another library, with the real server ---
+
+OPENED = "This page was opened for another person or library, so these scans were not sent."
+BACK = ("To send them, sign in as that person in that library again and choose Send again. "
+        "To scan as you are now, reload this page and scan them again. ")
+
+
+def _filed(live_server):
+    """How many items and copies there are, in every library."""
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        return [conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ("items", "item_copies")]
+    finally:
+        conn.close()
+
+
+@pytest.fixture
+def second_library(live_server, setup_admin):
+    """Another library of the admin's. The test files nothing in it."""
+    db_path = live_server["data_dir"] / "shelf.db"
+    conn = scoped_connect(db_path)
+    try:
+        library = conn.execute("INSERT INTO households (name) VALUES ('Scan Queue Library') RETURNING id").fetchone()[0]
+        conn.execute("INSERT INTO household_members (household_id, user_id, role) "
+                     "SELECT ?, id, 'owner' FROM users WHERE username = ?", (library, setup_admin["username"]))
+        conn.commit()
+    finally:
+        conn.close()
+    yield library
+    conn = scoped_connect(db_path)
+    try:
+        conn.execute("DELETE FROM household_members WHERE household_id = ?", (library,))
+        conn.execute("DELETE FROM households WHERE id = ?", (library,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _switch_library(pg, base, library):
+    """Through the account menu, in a tab beside this page."""
+    tab = attach_page_guard(pg.context.new_page())
+    tab.goto(f"{base}/")
+    tab.get_by_test_id("account-menu-button").click()
+    button = tab.locator(f'[data-testid="account-menu-switch"][data-library-id="{library}"]')
+    with tab.expect_navigation():
+        button.click()
+    assert_page_clean(tab)
+    tab.close()
+    pg.evaluate("window.__samePage = true; window.__toasts = []")
+
+
+def _choice(where, status, code):
+    """A scan card that waits for an answer."""
+    return template_env().get_template("fragments/scan_result.html").render(
+        status=status, isbn=code, mode="add", media_type="book", scan_action=where["api"],
+        legacy_candidates=[{"isbn13": code, "isbn10": "0000194026", "title": "Dune", "authors": "Frank Herbert"}])
+
+
+def _with_card(pg, held, where, status, code):
+    """Bring a card that waits for an answer onto the page."""
+    n = len(held.routes) + 1
+    _scan(pg, where, code)
+    held.wait(n)
+    held.answer(content_type="text/html", body=_choice(where, status, code))
+    card = pg.locator(f"{where['list']} [data-scan-status={status}]")
+    expect(card).to_be_visible()
+    expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound its form (G189)
+    return card
+
+
+SENDERS = ["send_again", "scan", "camera", "pick", "five_digits"]
+
+
+def _refused_as_somebody_else(pg, held, where, sender, card):
+    """Send something from the first person's page; the server refuses it."""
+    n = len(held.routes) + 1
+    listed = [A]
+    if sender == "camera":
+        pg.unroute("**" + where["api"])
+        _on_scan(pg, where)
+        pg.route("**" + where["api"], lambda route: held.routes.append(route))
+        overlay = _overlay(pg)
+        expect(overlay.get_by_text(OTHER, exact=True)).to_be_visible()
+        expect(overlay.get_by_test_id("overlay-sign-in")).to_be_hidden()
+        overlay.get_by_role("button", name="Scan Next").click()
+        assert pg.evaluate("window.__toasts") == []
+    else:
+        if sender == "send_again":
+            pg.get_by_test_id("scan-queue-resend").click()
+        elif sender == "scan":
+            _scan(pg, where, B)
+            listed = [A, B]
+        elif sender == "pick":
+            card.locator("form button[type=submit]").first.click()
+        else:
+            card.locator("input[name=legacy_supplement]").fill("12345")
+            card.locator("input[name=legacy_supplement]").press("Enter")
+        held.wait(n)
+        _fail(pg, held, "409")
+        assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+        held.wait(n)
+    _listed(pg, *listed)
+    expect(_elsewhere(pg)).to_be_visible()
+    expect(_line(pg)).to_be_hidden()
+    assert pg.evaluate("window.__samePage") is True
+    if card:
+        expect(card).to_be_visible()
+    return listed
+
+
+def _delivers(pg, held, where, codes):
+    """Send again, as the person and in the library of the page."""
+    n = len(held.routes)
+    _send_again(pg)
+    for i, code in enumerate(codes, 1):
+        held.wait(n + i)
+        held.answer()
+        _shown(pg, where, code)
+    _listed(pg)
+    expect(_elsewhere(pg)).to_be_hidden()
+
+
+def _page_with_a_failed_scan(scan_at, where, sender):
+    pg = scan_at(where)
+    held = Held(pg, where)
+    card = None
+    if sender in ("pick", "five_digits"):
+        status = "legacy_ambiguous" if sender == "pick" else "legacy_incomplete"
+        card = _with_card(pg, held, where, status, C)
+    _fail_one(pg, held, where, A)
+    return pg, held, card
+
+
+@pytest.mark.parametrize("sender", SENDERS)
+def test_nothing_is_filed_for_somebody_who_signed_in_elsewhere(
+        scan_at, where, live_server, setup_admin, second_user, sender):
+    """The listed scan failed for another reason, so the page had no warning."""
+    base = live_server["url"]
+    pg, held, card = _page_with_a_failed_scan(scan_at, where, sender)
+    before = _filed(live_server)
+    _somebody_else(pg, base, second_user)
+    listed = _refused_as_somebody_else(pg, held, where, sender, card)
+    assert _filed(live_server) == before
+    _sign_in_again(pg, base, setup_admin)
+    _delivers(pg, held, where, listed)
+
+
+@pytest.mark.parametrize("sender", SENDERS)
+def test_nothing_is_filed_in_a_library_chosen_elsewhere(
+        scan_at, where, live_server, second_library, sender):
+    """The same person, who changed the library in another tab."""
+    base = live_server["url"]
+    pg, held, card = _page_with_a_failed_scan(scan_at, where, sender)
+    before = _filed(live_server)
+    _switch_library(pg, base, second_library)
+    listed = _refused_as_somebody_else(pg, held, where, sender, card)
+    assert _filed(live_server) == before
+    _switch_library(pg, base, 1)
+    _delivers(pg, held, where, listed)
+
+
+@pytest.mark.parametrize("how, words", [("409", OTHER), ("401", SIGNED_OUT)], ids=["elsewhere", "signed_out"])
+def test_a_refused_list_is_one_request_and_one_message(
+        scan_at, where, live_server, second_user, how, words):
+    pg = scan_at(where)
+    held = Held(pg, where)
+    for n, code in enumerate((A, B, C), 1):
+        _scan(pg, where, code)
+        held.wait(n)
+        _fail(pg, held, "500")
+    _listed(pg, A, B, C)
+    if how == "409":
+        _somebody_else(pg, live_server["url"], second_user)
+    else:
+        pg.context.clear_cookies()
+    _send_again(pg)
+    held.wait(4)
+    _fail(pg, held, how)
+    _listed(pg, A, B, C)
+    assert _toasts(pg) == [[words, "bg-shelf-error"]]
+    held.wait(4)
+    assert held.sent() == [A, B, C, A]
+
+
+@pytest.mark.parametrize("script, last", [
+    (None, "The list is kept in this tab for them."),
+    (_WRITES_REFUSED, "Reloading loses this list."),
+], ids=["stored", "in_memory"])
+def test_the_block_for_another_persons_page_follows_the_answers(
+        scan_at, where, live_server, setup_admin, second_user, script, last):
+    pg = scan_at(where)
+    if script:
+        _without_storage(pg, script)
+    held = Held(pg, where)
+    _somebody_else(pg, live_server["url"], second_user)
+    _scan(pg, where, A)
     held.wait(1)
+    _fail(pg, held, "409")
+    expect(_elsewhere(pg).locator("p:visible")).to_have_text([OPENED, BACK + last])
+    expect(_line(pg)).to_be_hidden()
+
+    _scan(pg, where, B)
+    held.wait(2)
+    _fail(pg, held, "lost")  # says nothing about who is signed in
+    _listed(pg, A, B)
+    expect(_elsewhere(pg)).to_be_visible()
+
+    _sign_in_again(pg, live_server["url"], setup_admin)
+    _scan(pg, where, C)
+    held.wait(3)
+    held.answer()
+    _shown(pg, where, C)
+    _listed(pg, A, B)
+    expect(_elsewhere(pg)).to_be_hidden()
+
+
+def test_a_late_answer_does_not_take_the_other_block_away(
+        scan_at, live_server, second_user, other_shelf):
+    """The second scan went out before the refusal of the session form."""
+    pg = scan_at(FILL)
+    held = Held(pg, FILL)
+    _fail_one(pg, held, FILL, A)
+    _scan(pg, FILL, B)
+    held.wait(2)
+    _somebody_else(pg, live_server["url"], second_user)
+    _refused_elsewhere(pg, _start_session, other_shelf, 409)
+    expect(_elsewhere(pg)).to_be_visible()
+    held.answer()
+    _shown(pg, FILL, B)
+    _listed(pg, A)
+    expect(_elsewhere(pg)).to_be_visible()
+
+
+def test_the_box_fits_the_card_with_the_other_block_in_german(scan_at, where, live_server, second_user):
+    pg = scan_at(where)
+    pg.context.set_extra_http_headers({"Accept-Language": "de"})
+    pg.reload()
+    pg.wait_for_load_state("networkidle")
+    held = Held(pg, where)
+    _somebody_else(pg, live_server["url"], second_user)
+    _scan(pg, where, A)
+    held.wait(1)
+    _fail(pg, held, "409")
+    expect(_elsewhere(pg)).to_contain_text("Diese Seite wurde für eine andere Person oder Bibliothek geöffnet")
+    _assert_box_fits(pg, (320, 390, 640, 1280))
+
+
+# --- A refused form on a page with nothing unsent ---
+
+
+def _title_results(pg):
+    """Answer the title search with one game, and return its Add button."""
+    html = template_env().get_template("fragments/game_search_results.html").render(
+        results=[{"title": "Picker Quest", "igdb_id": 77}], platform="ps4")
+    pg.route("**/api/title-search**", lambda route: route.fulfill(content_type="text/html", body=html))
+    pg.locator("#title-search-input").press_sequentially("picker")
+    add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
+    expect(add).to_be_visible()
+    expect(pg.locator(".htmx-added")).to_have_count(0)
+    return add
+
+
+def _title_add(pg, shelf):
+    _title_results(pg).click()
+
+
+@pytest.mark.parametrize("where, act", [(SCAN, _title_add), (FILL, _start_session)],
+                         ids=["title_add", "session_form"])
+def test_a_refused_form_keeps_the_page_with_nothing_unsent(
+        scan_at, live_server, second_user, other_shelf, where, act):
+    pg = scan_at(where)
+    before = _filed(live_server)
+    _somebody_else(pg, live_server["url"], second_user)
+    _refused_elsewhere(pg, act, other_shelf, 409)
+    assert _toasts(pg) == [[OTHER_RELOAD, "bg-shelf-error"]]
+    assert pg.evaluate("window.__samePage") is True
+    _listed(pg)
+    expect(_elsewhere(pg)).to_be_hidden()
+    assert _filed(live_server) == before
+
+
+def test_a_refused_pick_with_nothing_unsent_says_to_reload(scan_at, where, live_server, second_user):
+    pg = scan_at(where)
+    held = Held(pg, where)
+    card = _with_card(pg, held, where, "legacy_ambiguous", A)
+    _somebody_else(pg, live_server["url"], second_user)
+    card.locator("form button[type=submit]").first.click()
+    held.wait(2)
+    _fail(pg, held, "409")
+    assert _toasts(pg) == [[OTHER_RELOAD, "bg-shelf-error"]]
+    _listed(pg)
+
+
+def test_no_reload_is_advised_while_a_scan_is_still_out(scan_at, live_server, second_user):
+    """It is not in the list yet, but a reload would lose it all the same."""
+    pg = scan_at(SCAN)
+    _without_storage(pg, _WRITES_REFUSED)
+    held = Held(pg, SCAN)
+    add = _title_results(pg)
+    _somebody_else(pg, live_server["url"], second_user)
+    _scan(pg, SCAN, A)
+    held.wait(1)
+    with pg.expect_response(lambda r: r.status == 409):
+        add.click()
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+    _listed(pg)
+
+
+def test_a_refused_add_whose_result_was_replaced_keeps_the_page(scan_at, live_server, second_user):
+    """A second search takes the first result's form off the page while its Add is
+    out. The events of a form that has left the page do not reach <body>."""
+    pg = scan_at(SCAN)
+    _without_storage(pg, _WRITES_REFUSED)
+    held = Held(pg, SCAN)
+    _fail_one(pg, held, SCAN, A)
+    adds = []
+    pg.route("**/api/games/add", lambda route: adds.append(route))
+    add = _title_results(pg)
+    old = pg.locator("#title-search-results form").element_handle()
+    _somebody_else(pg, live_server["url"], second_user)
+    add.click()
+    for _ in range(100):
+        if adds:
+            break
+        pg.wait_for_timeout(50)
+    with pg.expect_response(lambda r: "/api/title-search" in r.url and "two" in r.url):
+        pg.locator("#title-search-input").press_sequentially(" two")
+    for _ in range(100):
+        if not old.evaluate("el => el.isConnected"):
+            break
+        pg.wait_for_timeout(50)
+    assert not old.evaluate("el => el.isConnected")
+    adds[0].continue_()
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+    assert pg.evaluate("window.__samePage") is True
+    _listed(pg, A)
+    expect(_elsewhere(pg)).to_be_visible()
+
+
+# --- The block comes into view ---
+
+
+def _box(locator):
+    return locator.evaluate("el => { const b = el.getBoundingClientRect(); return [b.top, b.bottom, b.height]; }")
+
+
+def _bar_bottom(pg):
+    return pg.locator("[data-top-bar]").evaluate("el => el.getBoundingClientRect().bottom")
+
+
+def _assert_in_view(pg, locator):
+    expect(locator).to_be_visible()
+    top, bottom, height = _box(locator)
+    assert height > 0
+    assert _bar_bottom(pg) <= top and bottom <= pg.evaluate("window.innerHeight"), (top, bottom)
+
+
+def _scrolled_away(pg, locator):
+    """Scroll until the list is above the window, and prove it."""
+    pg.evaluate("document.body.style.paddingBottom = '3000px'")
+    list_box = pg.get_by_test_id("scan-queue-failed")
+    height = _box(list_box)[2]
+    assert height > 0  # a hidden box has an empty rectangle, which proves nothing
+    locator.evaluate("(el, top) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - top)",
+                     _bar_bottom(pg) + 20)
+    assert _box(list_box)[1] <= _bar_bottom(pg), _box(list_box)
+
+
+WIDTHS = pytest.mark.parametrize("width, height", [(320, 700), (390, 844), (1280, 800)],
+                                 ids=["320", "390", "1280"])
+
+
+@WIDTHS
+def test_the_sign_in_link_comes_into_view_after_a_refused_search(scan_at, width, height):
+    pg = scan_at(SCAN)
+    _without_storage(pg, _WRITES_REFUSED)
+    pg.set_viewport_size({"width": width, "height": height})
+    held = Held(pg, SCAN)
+    _fail_one(pg, held, SCAN, A)
+    box = pg.locator("#title-search-input")
+    box.focus()
+    _scrolled_away(pg, box)
+    pg.context.clear_cookies()
+    _refused_elsewhere(pg, _search_by_title, None, 401)
+    link = pg.get_by_test_id("scan-queue-sign-in")
+    _assert_in_view(pg, link)
+    expect(box).to_be_focused()
+
+    # A block that is in view stays where it is.
+    pg.evaluate("window.scrollBy(0, 40)")
+    _assert_in_view(pg, _line(pg))
+    before = _box(link)
+    pg.evaluate("window.__toasts = []")
+    with pg.expect_response(lambda r: r.status == 401):
+        pg.evaluate("htmx.trigger('#title-search-input', 'input')")
+    assert len(_toasts(pg)) == 1
+    assert _box(link) == before
+
+
+@WIDTHS
+def test_the_other_block_comes_into_view_after_a_refused_add(
+        scan_at, live_server, second_user, width, height):
+    pg = scan_at(SCAN)
+    _without_storage(pg, _WRITES_REFUSED)
+    pg.set_viewport_size({"width": width, "height": height})
+    held = Held(pg, SCAN)
+    _fail_one(pg, held, SCAN, A)
+    add = _title_results(pg)
+    _somebody_else(pg, live_server["url"], second_user)
+    _scrolled_away(pg, add)
+    with pg.expect_response(lambda r: r.status == 409):
+        add.click()
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+    _assert_in_view(pg, _elsewhere(pg))
+
+
+def test_a_refused_camera_scan_does_not_scroll_the_page(scan_at, live_server, second_user):
+    """The overlay covers the page, and says why."""
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    _fail_one(pg, held, SCAN, A)
+    _somebody_else(pg, live_server["url"], second_user)
+    search = pg.locator("#title-search-input")
+    _scrolled_away(pg, search)
+    before = _box(search)
+    pg.unroute("**" + SCAN["api"])
+    _on_scan(pg, SCAN)
+    expect(_overlay(pg).get_by_text(OTHER, exact=True)).to_be_visible()
+    expect(_elsewhere(pg)).to_be_visible()
+    # The block above makes the page longer, and the browser keeps what is on screen.
+    assert _box(search) == before

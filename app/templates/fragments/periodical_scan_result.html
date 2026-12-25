@@ -24,6 +24,7 @@
             <input type="hidden" name="raw_barcode" value="{{ raw_barcode }}">
             <input type="hidden" name="location_id" value="{{ location_id or '' }}">
             <input type="hidden" name="mode" value="{{ mode }}">
+            <input type="hidden" name="page_owner" value="{{ page_owner }}">
             <input name="q" type="search" maxlength="120" placeholder="{{ _('Magazine title…') }}"
                    class="min-w-0 flex-1 bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
             <button type="submit" class="px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm">{{ _('Search') }}</button>
@@ -34,7 +35,8 @@
         </div>
     </details>
 
-    <form method="post" action="{{ base_path }}/api/periodicals/confirm" class="space-y-3">
+    {# A plain form sends no header, so the action names whom the page was drawn for. #}
+    <form method="post" action="{{ base_path }}/api/periodicals/confirm?page_owner={{ page_owner|urlencode }}" class="space-y-3">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
         <input type="hidden" name="raw_barcode" value="{{ raw_barcode }}">
         <input type="hidden" name="publisher" value="{{ candidate.publisher or '' }}">

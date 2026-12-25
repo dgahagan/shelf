@@ -511,9 +511,17 @@ and a library switch clear the cookie too.
   before. `POST /reading-as` and `/logout` are exempt. `static/js/app.js`
   also compares the meta tag with the cookie on `pageshow` and
   `visibilitychange` and reloads once when they differ, so a tab left open
-  for the other person redraws before it is used. Scan and Shelf Fill do not
-  reload while unsent scans exist only in the page's memory (see the scan queue
-  under Frontend).
+  for the other person redraws before it is used. That redraw does not happen
+  on Scan and Shelf Fill while unsent scans exist only in the page's memory (see
+  the scan queue under Frontend).
+- **On Scan and Shelf Fill the library and the account count too.** Two people
+  who act for themselves send the same reading-as marker, so these two pages also
+  send `X-Shelf-Page-Owner` with every write: library, user and reader, the value
+  of `data-scan-owner` on their barcode form. The magazine card's confirm form
+  sends it as a `page_owner=` query word. `auth.page_owner_matches` compares it in
+  the same place and the answer is the same `409`. It can only refuse: no value
+  behaves as before, and a right one grants nothing. These two pages never follow
+  the `HX-Refresh`. They stay and say why, so no code disappears.
 - **The page says who.** The template wrapper adds `reading_as` and a lazy
   `readers_nav` (built like `borrow_nav`: one query, only when a template
   reads it) listing `guardians.guarded_by` for the signed-in person in the
@@ -570,7 +578,7 @@ with the cookie set.
 | stays the guardian's | who the **Finished by** line is shown to | `ACTOR_SQL` in `finished_by_live` |
 | stays the guardian's | the role every gate checks, and the role that decides `sees_private` | `request.state.user`; the actor's membership |
 | refused while reading as | `POST /api/hardcover/push/{item_id}`, `GET /api/hardcover/export/stream`, `GET /api/hardcover/import/stream`, `POST /api/import/archive` | `auth.require_self` |
-| refused while reading as | a write whose `X-Shelf-Reading-As` marker names someone else | `AuthMiddleware`, `409` |
+| refused while reading as | a write whose `X-Shelf-Reading-As` or `X-Shelf-Page-Owner` marker names someone else | `AuthMiddleware`, `409` |
 
 **History stays private.** An owner who is not a guardian cannot set the
 cookie (`POST /reading-as` answers `404`), and the Readers card lists names
@@ -1500,8 +1508,8 @@ any of them. The archive has one exception: it never carries
   except in Import library, for the item it matched or added:
   `reading.release_hardcover_read_ids` first clears that link on the user's
   reads of other live items in the household, because an earlier import had
-  put two volumes in one item. The old read keeps its dates. The scheduled
-  sync leaves such a link alone.
+  put two volumes or two books of a series in one item. The old read keeps
+  its dates. The scheduled sync leaves such a link alone.
   Fill, never overwrite: no present date is replaced. A Hardcover finish
   of precision 2 or 3 is stored as `YYYY-MM` or `YYYY`, which `finishes.py`
   reads by prefix (`names_month`, `names_year`), so it counts in its month
@@ -2835,25 +2843,49 @@ household's scope and after that household's libraries are written, so a
 type that shares its ISBN, or else its normalized title and first author.
 The title is compared by `title_match.title_key`, after a leading English
 article and the subtitle are dropped, and a title that normalises to nothing
-never title-matches. `title_match.same_volume` then compares the numbers of the
+never title-matches. A colon right after a Chinese, Japanese or Korean character
+starts a subtitle without a space after it too (`title_match.spaced_colon`).
+`title_match.same_book` then compares what follows the main title: the numbers
+first, and then the words.
+
+For the numbers it asks `same_volume`, which compares those of the
 dropped part or, when that has none, of the stored subtitle. When these are equal,
 the volumes that both stored subtitles name must be equal too: "Saga: Part One"
 with "Volume 1" is not the one with "Volume 2". `key_numbers`
 reads them: digits, roman numerals up to xii, a number word up to twelve beside a
 volume word ("Book One", "Erster Band"), and in Chinese and Japanese 第一巻 and
-marks such as 上 and 下. On `True` (the same numbers, or none) the two are linked.
-On `False` (other numbers or volumes, or one title goes on with a volume number in
-digits or roman numerals) they are not. On `None` (one side alone has a number, which
-may be a year, an edition or a volume in words) they are linked only when all items
-with that title and a compatible author, the origin included, name one volume at
-most, by title and by stored subtitle. A `True` where one side alone stores a volume
-is checked the same way, among the items with the same numbers
-(`title_match.not_among_volumes`). When the origin has the number, the same must hold
-for the authors that fit the other item: one with no author fits two volumes whose
-authors are spelled differently. Import library asks the same function
-(`routers/hardcover._of_the_same_volume`). It takes an item on `None` only when
-the book, the items with that title and author, and those this run added name
-one volume at most, that item has no Hardcover id, and a numbered book brings one.
+marks such as 上 and 下. Its answer is `False` for other numbers or volumes, or when
+one title goes on with a volume number in digits or roman numerals. It is `None`
+when one side alone has a number, which may be a year, an edition or a volume in words.
+
+The words are those of the dropped part and of the stored subtitle together
+(`subtitle_text`), so that neither hides the other. A stored subtitle that only
+repeats the main title counts as none (`subtitle_keys`). Numbers, a volume word beside one
+and small words ("the", "und") are left out, and so is an edition or a kind of book at
+the end ("A Novel", "Deluxe Edition"). A box ("Boxed Set") is not one of its books, so
+its words stay. Equal words keep the answer of the numbers. If one side has all the
+words of the other and more, the answer is `None`, and if each has a word the other
+lacks, it is `False`: two books. So a subtitle in another wording or language makes two
+books of one, which costs an item or a link and never loses a book.
+
+On `False` the two are not linked. Otherwise they are linked only when no other item
+with that title and a compatible author, the origin included, is a second book that the
+one that says less could be (`title_match.no_other_fits`). For the numbers that is
+`not_among_volumes`: on `None` those items name one volume at most, by title and by
+stored subtitle, and when both have the same numbers and one side alone stores a volume,
+this holds among the items with the same numbers. For the words, no item may have all
+words of the shorter side and one that the longer side lacks, unless it has all the
+words of the longer side too. When the origin is the one that says more (`says_more`),
+the same must hold for the authors that fit the other item: one with no author fits two
+books whose authors are spelled differently.
+
+Import library asks the same functions (`routers/hardcover._of_the_same_volume`). Items
+that answer `True` stand alone, and `no_other_fits` is asked for them too. Without one,
+it takes an item on `None` only when no other item with that title and author, or one
+this run added, fits as well, that item has no Hardcover id, and a book that names a
+number or words brings one. Items with the book's own numbers come before the others
+there: "One Piece: Volume One" is not placed on a bare "One Piece" beside "One Piece:
+Volume One: Romance Dawn".
 `auto_link` keeps each title's keys for the length of one
 call, because it compares every origin with every item.
 
@@ -3495,11 +3527,20 @@ set to overwrite replaces covers on purpose.
 
 **A fetched synopsis follows the same idea** (`services/synopsis.py`), for the
 item page's button and for the bulk fill. `synopsis.read` gives what the lookup
-searches by, and `synopsis.store_if_empty` reads the item again under the write
-lock. It writes only when the item is live, has no synopsis, and has the same
-`isbn`, `title`, `authors` and `media_type`. An item that got a synopsis meanwhile
-counts as found and keeps it. The bulk fill reads each item just before its
-lookup, so one filled earlier in the run is not searched for.
+searches by and checks answers with, and `synopsis.store_if_empty` reads the item
+again under the write lock. It writes only when the item is live, has no synopsis,
+and has the same `isbn`, `title`, `subtitle`, `authors` and `media_type`. An item
+that got a synopsis meanwhile counts as found and keeps it. The bulk fill reads each
+item just before its lookup, so one filled earlier in the run is not searched for.
+
+The text found by ISBN comes first and is not checked. An answer of a title search
+is refused when it is another book of the same series
+(`title_match.another_of_the_series`), whatever its author, and the search goes on.
+Both sides must have a subtitle for that. The item's stored subtitle counts, and so
+does the separate one of an Open Library work, but not that of its edition, nor the
+one Google Books sends apart from the title. For an item with no author, an answer
+called exactly *title: stored subtitle* is accepted. A stored subtitle that stands
+at the end of the title already is not joined to it again (`title_match.names`).
 
 Misses are retried by a background **cover queue**
 (`services/cover_queue.py`). For an **audiobook with an ASIN**,
@@ -3853,7 +3894,10 @@ accepts the keys. That is a near match in an alphabet, to absorb a misread
 letter, and only equality in Chinese, Japanese and Korean, where one character
 can be the whole difference between two volumes. Two different number words at
 the same place are never taken for a misread letter, so "Ready Player One" and
-"Ready Player Two" stay two rows. An empty key never matches. The
+"Ready Player Two" stay two rows. When both titles have a subtitle after a colon,
+the two must also be alike by themselves (`title_match.subtitles_differ`): the same
+words, one the start of the other as in a cut-off reading, or a near match. A long
+series name would outvote a short subtitle otherwise. An empty key never matches. The
 rule prefers an extra row to a lost one: the user can delete a row, but never
 sees a book that was merged away. When several tiles go in one request, the
 model is also asked to merge duplicates, before this rule runs.
@@ -4399,9 +4443,16 @@ ring only for a keyboard user, because the browser decides that. A success is
 left alone: the swap or the handler decides where focus goes. **The Scan and
 Shelf Fill barcode forms are the exception.** Their buttons are never disabled,
 and the scan queue puts focus in the barcode field when a scan is submitted,
-because a barcode scanner types into whatever has focus. Nothing moves focus when
-the reply lands: the next code may be half typed, or the user may be in another
-field. The one thing that may take it is a card with `autofocus`, by the next
+because a barcode scanner types into whatever has focus. The same happens when the
+answer to a scan card is sent: a pick, the five digits, **Restore** or **Add
+copy**. It does not scroll the page. After a camera scan it does not happen,
+because it would open a phone's keyboard; the next typed scan ends that. Nothing
+moves focus when a card comes back: the next code may be half typed, or the user
+may be in another field. If no card comes back for the five digits, their field
+gets the focus again with the digits selected, unless the user has moved on or
+made another scan. After any other failed answer the focus stays in the barcode
+field: on a button or in the manual form the next code would be lost. The one
+other thing that may take the focus is a card with `autofocus`, by the next
 rule.
 
 **An answer may take the focus only if the user has not moved on since the
@@ -4421,11 +4472,12 @@ The state is kept by the request's `xhr`, so with two requests out each answer i
 judged by its own. There are two special cases. A queued scan (below) is sent
 after its field was emptied, perhaps with the next code half typed already, so
 any text in the barcode field counts as moving on, even if it was there when the
-request went out. And if the answer replaced the element the user had moved to,
+request went out. The same holds for the answer to a scan card. And if the answer replaced the element the user had moved to,
 nobody has the focus after the swap, so the new control still gets it. The
 decision is made at the swap because htmx may put the focus back on a new element
 with the old id before it settles, 20 ms later, and the two cases then look the
-same. A user who moves in those 20 ms can still lose the focus.
+same. Typing in those 20 ms also counts as moving on, or a scanner's code would be
+cut in two. A user who only moves the focus in those 20 ms can still lose it.
 
 **A client-side queue owns sending on Scan and Shelf Fill.**
 `static/js/scan-queue.js` serves each `form[data-scan-queue]`. It stops the
@@ -4440,37 +4492,43 @@ queue. A scan is answered when a 2xx reply holds a scan card; any other is liste
 as not sent until the user sends it again or discards it. Unanswered scans are
 mirrored to `sessionStorage`, keyed by library, user, reader and form URL. After
 a load they are listed and never sent on their own. The camera path does not use
-the queue.
+the queue. The five-digit field of an older book's card feeds the queue as well:
+eight characters or more there are the next scan, with the page's settings of that
+moment, and the card goes on waiting. The rule is length, not typing speed.
 
-Two flags in the queue follow the session:
+Two flags in the queue follow the session. Each shows its own block above the
+buttons, and at most one is true:
 
-- `signedOut` is true while the latest answer to a queued scan was the 401 with
-  `HX-Redirect`. With the list only in memory, that 401 to any other request on
-  the page sets it too. So does Send again when it finds nobody signed in. A lost
-  connection does not change it. Any other answer clears it, but only to a scan
-  that went out after the last signed-out answer on the page (`signOuts` counts
-  them): an older one says nothing about the session now. A return from the
-  browser's page cache clears it too. It shows the line with the **Sign in** link
-  above the buttons.
-- `askWho` is set by two events on `document`. `shelf:signed-out` is raised by
-  any signed-out answer to a queued scan, a camera scan, a pick or Look up
-  again. `shelf:drawn-for-another` is raised when `app.js` refuses a 409 with
-  `HX-Refresh`, the answer to a page drawn for another person. With the list only
-  in memory, any htmx request on the page can raise either one. Only a "same
-  person" answer clears the flag. While it is set, Send again first reads the
-  page again with a plain GET and compares
-  `data-scan-owner` (library, user, reader). A different owner, a sign-in page or
-  no usable answer sends nothing and keeps the list. It outlives `signedOut`
-  because an answered scan does not say who is signed in now.
+- `signedOut`, after the 401 with `HX-Redirect`: the line with the **Sign in**
+  link.
+- `elsewhere`, after the 409 with `HX-Refresh`: the page was opened for another
+  person or library, and what to do about it.
+
+A refused queued scan sets its flag and stops the queue: the scans behind it join
+the list unsent, because each would be refused too. Send again sends without
+asking first, since the server refuses what does not belong to it. Two events on
+`document` set the flags for requests outside the queue, such as a camera scan or
+a pick: `shelf:signed-out` and `shelf:drawn-for-another`. The first counts only
+while the list is in memory only, the second only while there are scans to lose.
+The message for the second also advises a reload, but only when the page has no
+scan to lose. If the refused request was an htmx one other than the current scan, the block is
+scrolled into view when it is outside the window or under the top bar. The focus
+stays.
+
+A lost connection changes neither flag. Any other answer to a queued scan clears
+both, but only if the scan went out after the last refusal on the page
+(`refusals` counts them): an older one says nothing about the session now. A
+return from the browser's page cache clears them too.
 
 When the browser refuses `sessionStorage`, the list exists only in the page. The
 queue then marks its form `data-scan-queue-memory-only` while a scan is unsent.
 With the mark, every sign-in link on the page opens a new tab, and `app.js`
-refuses at `htmx:beforeOnLoad` the two answers that would leave the page: the 401
-with `HX-Redirect` and the 409 with `HX-Refresh`. It does so for every htmx
-request on the page, such as a title search or a change of shelf. Two more
-reloads for a page drawn for another person do not happen: `checkReadingAs()`
-and the camera's 409 on Scan. The refused request writes nothing either way.
+refuses the 401 with `HX-Redirect` for every htmx request on the page, such as a
+title search or a change of shelf, not only for a scan. `checkReadingAs()` does
+not reload the page either. The 409 with `HX-Refresh` needs no mark: `app.js`
+never follows it on these two pages. Both are refused at `htmx:beforeOnLoad` by a
+listener on the element that sent the request, because a swap may have taken that
+element off the page, and its events then never reach `<body>`.
 
 **`GET /api/tags` is the one source for every tag datalist** on the add
 surfaces (Scan, Shelf Fill, Photo Intake). `static/js/tag-suggest.js` — a
@@ -5268,7 +5326,10 @@ paths: a book found by its printed ISBN is asked for again under the title in
 the photo, and then under the catalogue's title, which is the one stored. That
 last question ignores an item under another ISBN, a title with other numbers and
 a title that lacks the photo's `": subtitle"`,
-because `titles_agree` also accepts a bare series title for one of its books.
+because `titles_agree` also accepts a bare series title for one of its books. It
+refuses two different subtitles inside the titles, and a volume number behind the
+colon that the other title contradicts. It reads the catalogue's title only: a volume
+that the catalogue keeps in its separate subtitle field is not seen.
 `_save_item(db=…)` then inserts in the same transaction. An `IntegrityError` is
 classified only after that transaction has rolled back; inside it, the row's own
 partial write would look like a rival's. Each pre-check runs in its own short

@@ -352,8 +352,8 @@ def _proxy_refused_response(request: Request, path: str, refusal: str, name: str
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         from app.auth import (
-            READING_AS_HEADER, clear_reading_as_cookie, get_current_user,
-            get_user_count, identify, read_cookie, reading_as_marker_matches,
+            PAGE_OWNER_HEADER, READING_AS_HEADER, clear_reading_as_cookie, get_current_user,
+            get_user_count, identify, page_owner_matches, read_cookie, reading_as_marker_matches,
             reading_as_stale_page, set_auth_cookie, set_csrf_cookie,
             should_refresh_token,
         )
@@ -496,19 +496,24 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # id, as a header or a `reading_as=` query word; a write whose word
         # is not the person this request resolved to is refused before the
         # route runs, so a tab left open across a switch writes nothing.
-        # No word behaves as before. The query string only, never the body (G9).
+        # Scan and Shelf Fill also send the library and the signed-in person
+        # they were drawn for (`X-Shelf-Page-Owner`, or `page_owner=`): somebody
+        # else may have signed in in another tab. Neither value grants anything;
+        # a false one can only cause a refusal, and an absent one behaves as
+        # before. The query string only, never the body (G9).
         if (user and request.method in _CSRF_METHODS
                 and path not in _READING_AS_EXEMPT
-                and not reading_as_marker_matches(request, request.state.reading_as)):
+                and not (reading_as_marker_matches(request, request.state.reading_as)
+                         and page_owner_matches(request, user, request.state.reading_as))):
             # Answered in the caller's shape (diff triage claude-m1, claude-m2):
-            # htmx gets text and redraws the page; a raw fetch() sends the
-            # header and reads JSON; a plain form (the query word alone) is
+            # htmx gets text and redraws the page; a raw fetch() sends a
+            # header and reads JSON; a plain form (a query word alone) is
             # a navigation, so it gets a notice page that does not say
             # "reload", since a reload would send the POST again.
             msg = i18n.gettext("This page was open for someone else. Reload it and try again.")
             if request.headers.get("HX-Request"):
                 response = PlainTextResponse(msg, status_code=409, headers={"HX-Refresh": "true"})
-            elif request.headers.get(READING_AS_HEADER) is not None:
+            elif any(request.headers.get(h) is not None for h in (READING_AS_HEADER, PAGE_OWNER_HEADER)):
                 response = JSONResponse({"ok": False, "error": msg, "message": msg}, status_code=409)
             else:
                 response = reading_as_stale_page(request)
