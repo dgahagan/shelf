@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import sqlite3
 
 import httpx
@@ -15,11 +16,13 @@ from app.auth import require_role
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
-from app.services import covers, discogs, discogs_selection, music_catalog, music_match, musicbrainz
+from app.services import cover_fill, covers, discogs, discogs_selection, music_catalog, music_match, musicbrainz
 from app.services import upc as upc_svc
 from app.services import item_add, item_write
 from app.services.item_write import insert_item, update_item_fields
 from app.services.write_targets import ItemValueError, UnknownLocationError, validated_location_id
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -86,27 +89,29 @@ def _music_types_sql() -> tuple[str, tuple[str, ...]]:
 
 
 async def _apply_release_artwork(item_id: int, release_id: str) -> None:
-    """Fill a missing cover from Cover Art Archive without overwriting one."""
-    with get_db() as db:
-        row = db.execute(
-            "SELECT cover_path FROM items_live WHERE id = ?", (item_id,)
-        ).fetchone()
-    if not row or row["cover_path"]:
-        return
+    """Fill a missing cover from Cover Art Archive without overwriting one.
 
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        art = await musicbrainz.cover_art(release_id, client)
-        candidates = art.payload if art.found else []
-        front = next((c for c in candidates if c.get("front")), None)
-        chosen = front or (candidates[0] if candidates else None)
-        if not chosen:
+    The release is already filed, so a covers folder that cannot be read or
+    written costs the artwork and nothing else.
+    """
+    try:
+        seen = cover_fill.read(item_id)
+        if not seen or seen["cover_path"]:
             return
-        cover_path = await covers._download_to_item(
-            item_id, chosen.get("cover_url") or chosen["url"], client)
 
-    if cover_path:
-        with get_db() as db:
-            update_item_fields(db, item_id, {"cover_path": cover_path})
+        staged = covers.Staged()
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+            art = await musicbrainz.cover_art(release_id, client)
+            candidates = art.payload if art.found else []
+            front = next((c for c in candidates if c.get("front")), None)
+            chosen = front or (candidates[0] if candidates else None)
+            if not chosen:
+                return
+            await covers._download_to_item(
+                item_id, chosen.get("cover_url") or chosen["url"], client, into=staged)
+        cover_fill.attach(seen, staged.content, same=("media_type",), touch=True)
+    except OSError:
+        logger.warning("Could not store the artwork of item %s", item_id, exc_info=True)
 
 
 async def _apply_bound_release_artwork(item_id: int, release_id: str) -> None:

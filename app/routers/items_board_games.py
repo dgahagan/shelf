@@ -34,7 +34,7 @@ from app import config as app_config
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import bgg, bgg_tags, covers, fill_sessions, gameupc, item_write, provider_result, restore_report, scan_outcome
+from app.services import bgg, bgg_tags, cover_fill, covers, fill_sessions, gameupc, item_write, provider_result, restore_report, scan_outcome
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, insert_item
@@ -415,6 +415,35 @@ def _refresh_reply(message: str, ok: bool, item_id: int):
     return resp
 
 
+def _cover_reading(item_id: int) -> dict | None:
+    """`cover_fill.read`, or None when the covers folder cannot be read: the
+    details from BGG are still worth having without the image."""
+    try:
+        return cover_fill.read(item_id)
+    except OSError:
+        logger.warning("Could not read the cover of item %s", item_id, exc_info=True)
+        return None
+
+
+async def _fill_cover(item_id: int, before: dict | None, url: str, client: httpx.AsyncClient) -> None:
+    """Add BGG's image to a game that has no cover.
+
+    `before` is the reading from before the lookup, which found the image too:
+    a cover saved or "no cover" said during it is an answer. The item is read
+    again because the update may have given it its `bgg_id`.
+    """
+    seen = _cover_reading(item_id)
+    if not before or not seen or seen["cover_path"] or any(
+            seen[name] != before[name] for name in ("file", "cover_review_dismissed")):
+        return
+    staged = covers.Staged()
+    await covers._download_to_item(item_id, url, client, into=staged)
+    try:
+        cover_fill.attach(seen, staged.content, same=("bgg_id", "media_type"), touch=False)
+    except OSError:
+        logger.warning("Could not store the cover of item %s", item_id, exc_info=True)
+
+
 @router.post("/board-games/{item_id}/refresh")
 async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
     """Fill a board game in from BGG: empty fields and a missing cover.
@@ -423,17 +452,21 @@ async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
     exact title, and only when exactly one BGG game carries it; anything
     looser could pull in the wrong game's data, and Find cover remains for
     choosing by eye.
+
+    What an editor saves during the lookup wins: the empty fields are chosen
+    from the item as it is under the write lock, and nothing is written when
+    it is no longer that game.
     """
+    query = (f"SELECT id, title, media_type, {', '.join(_REFRESH_FIELDS)} "
+             "FROM items_live WHERE id = ?")
     with get_db() as db:
-        item = db.execute(
-            f"SELECT id, title, media_type, cover_path, {', '.join(_REFRESH_FIELDS)} "
-            "FROM items_live WHERE id = ?", (item_id,),
-        ).fetchone()
+        item = db.execute(query, (item_id,)).fetchone()
     if not item or item["media_type"] != MEDIA_TYPE:
         return HTMLResponse("Not found", status_code=404)
     bgg_token, _key = _credentials()
     if not bgg_token:
         return _refresh_reply(i18n.gettext("Add a BoardGameGeek token in Settings first"), False, item_id)
+    before = _cover_reading(item_id)
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         if item["bgg_id"]:
@@ -457,19 +490,26 @@ async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
 
         local = bgg.localize(meta, i18n.library_locale())
         new = _item_fields(local)
-        fields = {key: new[key] for key in _REFRESH_FIELDS
-                  if new.get(key) not in (None, "") and item[key] in (None, "")}
-        if (meta.get("title") and item["title"].strip().casefold() == meta["title"].strip().casefold()
-                and local["title"] != meta["title"]):
-            fields["title"] = local["title"]
         with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")  # G18: choose the empty fields under the lock
+            now = db.execute(query, (item_id,)).fetchone()
+            if not now or now["media_type"] != MEDIA_TYPE or now["bgg_id"] != item["bgg_id"]:
+                return HTMLResponse("Not found", status_code=404)
+            # Without an id the game was found by its title, so a new title
+            # makes the whole match another game's.
+            if not item["bgg_id"] and now["title"].strip().casefold() != item["title"].strip().casefold():
+                return HTMLResponse("Not found", status_code=404)
+            fields = {key: new[key] for key in _REFRESH_FIELDS
+                      if new.get(key) not in (None, "") and now[key] in (None, "")}
+            # A title corrected to BGG's name during the lookup is the user's.
+            if (meta.get("title") and now["title"] == item["title"]
+                    and now["title"].strip().casefold() == meta["title"].strip().casefold()
+                    and local["title"] != meta["title"]):
+                fields["title"] = local["title"]
             if fields:
                 item_write.update_item_fields(db, item_id, fields)
 
         cover_url = local.get("cover_url") or local.get("thumbnail_url")
-        if not item["cover_path"] and cover_url:
-            cover_path = await covers._download_to_item(item_id, cover_url, client)
-            if cover_path:
-                with get_db() as db:
-                    covers.set_item_cover(db, item_id, cover_path, touch=False)
+        if cover_url:
+            await _fill_cover(item_id, before, cover_url, client)
     return _refresh_reply(i18n.gettext("Updated from BoardGameGeek"), True, item_id)

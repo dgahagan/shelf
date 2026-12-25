@@ -113,7 +113,7 @@ async def test_release_artwork_downloads_the_cover_derivative_not_the_original(d
             "url": "https://coverartarchive.org/release/x/1.jpg",
             "cover_url": "https://coverartarchive.org/release/x/1-1200.jpg", "front": True}])
 
-    async def _download(iid, url, client):
+    async def _download(iid, url, client, *, into):
         asked.append(url)
         return None
 

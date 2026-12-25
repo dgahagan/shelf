@@ -3,7 +3,8 @@
    `series_host`: 'list' (default) or 'page'. Expects `s`, `user`,
    `has_hardcover`, `radar_on` from the host; derives `can_edit` and `radar`
    itself because the page host does not set them. The page host also passes
-   `stored`: the labelled Hardcover list, or None when none is stored.
+   `stored`: the labelled Hardcover list, or None when none is stored, and
+   `up_next`: `up_next.control` for `s.next_volume`, or None without one.
    `s.book_family` gates the Hardcover check and the watch toggle (#263), and
    Fetch synopsis (#270). A watched non-book series keeps its toggle so the
    watch can be stopped. #}
@@ -22,6 +23,12 @@
          data-hc-checked-at="{{ s.hc_checked_at or '' }}"
          data-watched="{{ '1' if s.watched else '' }}"
          data-watch-state="{{ s.watch_state }}"
+         {%- if s.next_volume and not s.next_volume.current %}
+         data-next-position="{{ s.next_volume['item'].series_position }}"
+         {%- endif %}
+         {%- if s.next_volume and not s.next_volume.books %}
+         data-next-other="1"
+         {%- endif %}
          {#- Single-quoted on purpose: tojson escapes ' < > &, so the JSON
              cannot leave the attribute. seriesCard.init() seeds result from it. #}
          {%- if has_stored %}
@@ -110,6 +117,27 @@
                 {% endif %}
             </div>
         </div>
+
+        {# The viewer's own next volume (`series_list.card_volume`), in a block under
+           the header row: inside that wrapping row a long title pushed the menu
+           down. The page host adds the Up Next button; its id is one per page, so
+           the list shows the link alone. The control ends in `mb-6`, and `-mb-3`
+           leaves half of it as the gap, so the wrapper renders only around a
+           button. seriesCard hides the block once an add may have changed it. #}
+        {% if s.next_volume %}
+        {% set item = s.next_volume['item'] %}
+        <div x-show="!nextStale">
+            <p class="text-sm mt-1.5 wrap-anywhere" data-testid="series-next-volume">
+                <span class="text-shelf-muted">{{ _('You are on:') if s.next_volume.current else _('Next for you:') }}</span>
+                <a href="{{ base_path }}/item/{{ item.id }}?from=series" class="text-shelf-accent2 hover:underline">#{{ item|series_number }} {{ item.title }}</a>
+                {%- if not item.owned %} <span class="text-xs text-shelf-muted">({{ _('Wishlist') if item.wishlisted else _('Not owned') }})</span>{% endif %}
+                {%- if s.next_volume.missing %} <span class="text-xs text-shelf-warning" data-testid="series-next-missing">{{ _('#%(n)s is missing', n=s.next_volume.missing) }}</span>{% endif %}
+            </p>
+            {% if on_page and up_next.offered %}
+            <div class="mt-2 -mb-3">{% include "fragments/up_next_root.html" %}</div>
+            {% endif %}
+        </div>
+        {% endif %}
 
         {% if can_edit %}
         <!-- Rename / merge -->

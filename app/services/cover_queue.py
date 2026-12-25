@@ -31,6 +31,7 @@ import httpx
 from app.config import HTTP_TIMEOUT
 from app import household
 from app.database import get_db
+from app.services import covers
 from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,9 @@ class Job:
     # The scan path's own cover inputs, carried so that moving the download
     # to the worker does not change *which* sources are tried.
     hints: dict | None = field(default=None)
+    # What the item was when the job was queued (`_expected`). A retry keeps
+    # it: read again, an answer given meanwhile would look like the start.
+    expected: dict | None = field(default=None)
     # time.monotonic() deadline for job-level retry backoff.
     not_before: float = 0.0
 
@@ -96,6 +100,48 @@ def reset() -> None:
     _worker_task = None
 
 
+_KNOWN_COLUMNS = "id, isbn, asin, media_type, cover_review_dismissed"
+
+
+def _expected(row, hints: dict | None) -> dict | None:
+    """What a job keeps of the item as it was when it was queued.
+
+    Always the cover file and the "no cover" answer: a person who gives either
+    while the job waits, or during an attempt that is then retried, has
+    answered. With an image hint also what the hint was found for; without
+    one, a corrected ISBN is simply the one that is looked up.
+    """
+    if row is None:
+        return None
+    names = ["cover_review_dismissed"]
+    if hints and any(hints.get(k) for k in ("cover_url", "cover_id", "hardcover_cover_url")):
+        names += ["isbn", "asin", "media_type"]
+    expected = {name: row[name] for name in names}
+    try:
+        expected["file"] = covers.file_version(row["id"])
+    except OSError:
+        # The scan or import that queues the job must not fail for this.
+        logger.debug("Could not read the cover file of item %s", row["id"], exc_info=True)
+    return expected
+
+
+def _queue_jobs(item_ids: list[int], rows, hints: dict | None = None) -> int:
+    """Queue `item_ids` under the caller's household; `rows` is their reading."""
+    household_id = _household()
+    known = {row["id"]: row for row in rows}
+    for item_id in item_ids:
+        _get_queue().put_nowait(Job(item_id=item_id, household_id=household_id, hints=hints,
+                                    expected=_expected(known.get(item_id), hints)))
+    return len(item_ids)
+
+
+def _household() -> int:
+    household_id = household.current_household.get()
+    if household_id is None:
+        raise household.HouseholdScopeMissing("cover job queued with no household scope")
+    return household_id
+
+
 def enqueue(item_id: int, hints: dict | None = None) -> None:
     """Queue one item for cover enrichment.
 
@@ -107,18 +153,30 @@ def enqueue(item_id: int, hints: dict | None = None) -> None:
     Captures the caller's household scope, and refuses to queue without one:
     a job with no household would resolve its item through a view that reads
     nothing.
+
+    It reads the item on its own connection, so call it after the block that
+    wrote the item has closed (G112).
     """
-    household_id = household.current_household.get()
-    if household_id is None:
-        raise household.HouseholdScopeMissing("cover job queued with no household scope")
-    _get_queue().put_nowait(Job(item_id=item_id, household_id=household_id, hints=hints))
+    _household()
+    with get_db() as db:
+        rows = db.execute(f"SELECT {_KNOWN_COLUMNS} FROM items_live WHERE id = ?", (item_id,)).fetchall()
+    _queue_jobs([item_id], rows, hints)
 
 
 def enqueue_many(item_ids: list[int]) -> int:
-    """Queue several items. Returns how many were queued."""
-    for item_id in item_ids:
-        enqueue(item_id)
-    return len(item_ids)
+    """Queue several items, read in one connection (G264). Returns how many
+    were queued. As `enqueue`, call it outside any `get_db()` block."""
+    if not item_ids:
+        return 0
+    _household()
+    rows = []
+    with get_db() as db:
+        for start in range(0, len(item_ids), FILTER_CHUNK_SIZE):
+            chunk = item_ids[start:start + FILTER_CHUNK_SIZE]
+            rows += db.execute(
+                f"SELECT {_KNOWN_COLUMNS} FROM items_live WHERE id IN ({', '.join('?' for _ in chunk)})",
+                chunk).fetchall()
+    return _queue_jobs(item_ids, rows)
 
 
 def stats() -> dict:
@@ -220,8 +278,9 @@ async def process_one(client: httpx.AsyncClient) -> bool:
         from app.routers import items_common
 
         with household.household_scope(job.household_id):
+            known = {"expected": job.expected} if job.expected else {}
             cover_path = await items_common.resolve_missing_cover(
-                job.item_id, client, hints=job.hints
+                job.item_id, client, hints=job.hints, **known
             )
         return cover_path is not None
     except Exception:
@@ -282,15 +341,17 @@ def requeue_recent_missing(window_hours: int = REQUEUE_WINDOW_HOURS) -> int:
     # Once per household, each inside its own scope, so every job carries the
     # household its item belongs to (Households 1a).
     for hid in household_ids:
-        with household.household_scope(hid), get_db() as db:
-            rows = db.execute(
-                f"SELECT id FROM items_live WHERE cover_path IS NULL "
-                f"AND cover_review_dismissed = 0 "
-                f"AND media_type IN ({placeholders}) "
-                f"AND created_at >= datetime('now', ?)",
-                (*COVER_REQUEUE_MEDIA_TYPES, f"-{window_hours} hours"),
-            ).fetchall()
-            queued += enqueue_many([row["id"] for row in rows])
+        with household.household_scope(hid):
+            with get_db() as db:
+                rows = db.execute(
+                    f"SELECT {_KNOWN_COLUMNS} FROM items_live WHERE cover_path IS NULL "
+                    f"AND cover_review_dismissed = 0 "
+                    f"AND media_type IN ({placeholders}) "
+                    f"AND created_at >= datetime('now', ?)",
+                    (*COVER_REQUEUE_MEDIA_TYPES, f"-{window_hours} hours"),
+                ).fetchall()
+            # From the rows that chose them, not read a second time.
+            queued += _queue_jobs([row["id"] for row in rows], rows)
     return queued
 
 

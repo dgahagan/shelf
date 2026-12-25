@@ -85,7 +85,7 @@ def add_stubs(monkeypatch):
         calls.append(versions)
         return provider_result.found("bgg", _meta() if versions else _meta([]))
 
-    async def _download(item_id, url, client):
+    async def _download(item_id, url, client, *, into=None):
         calls.append(url)
         return f"data/covers/{item_id}.jpg"
 

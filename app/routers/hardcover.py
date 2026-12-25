@@ -17,7 +17,7 @@ from app.features import require_feature
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.json_body import json_object
-from app.services import hardcover, covers, lists, publish_year, restore_report, title_match, user_settings
+from app.services import hardcover, cover_fill, covers, lists, publish_year, restore_report, title_match, user_settings
 from app.services import isbn as isbn_svc
 from app.services import rating as rating_svc
 from app.services import item_write
@@ -578,13 +578,15 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
             title_index = _build_title_index()
 
             # Phase 1: Process metadata (fast — no network calls)
-            cover_jobs = []  # (item_id, isbn, cover_url) tuples for phase 2
+            cover_jobs = []  # `_cover_job` dicts for phase 2
             for i, book in enumerate(books, 1):
                 _require_reader_live(user_id)  # stop before the next book
                 title = book["title"]
                 try:
                     result, cover_job = _import_single_book_metadata(
                         book, overwrite, title_index, user_id=user_id, hc_id=hc_id)
+                    if cover_job and not overwrite:
+                        cover_job = _with_reading(cover_job)
                     stats[result] += 1
                     if cover_job:
                         cover_jobs.append(cover_job)
@@ -617,12 +619,27 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                 done_covers = 0
                 async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
                     for batch_start in range(0, len(cover_jobs), batch_size):
+                        _require_reader_live(user_id)  # stop before the next requests
                         batch = cover_jobs[batch_start:batch_start + batch_size]
-                        tasks = [_download_cover_with_fallback(job, client) for job in batch]
+                        tasks = [_download_cover_with_fallback(job, client, overwrite=overwrite) for job in batch]
                         results = await asyncio.gather(*tasks, return_exceptions=True)
                         for job, result in zip(batch, results):
                             done_covers += 1
-                            if isinstance(result, str) and result:
+                            if isinstance(result, sqlite3.Error):
+                                raise result
+                            if isinstance(result, Exception):
+                                logger.warning("Could not fetch the cover of item %s",
+                                               job["item_id"], exc_info=result)
+                            elif isinstance(result, tuple):
+                                seen, content = result
+                                try:
+                                    cover_fill.attach(
+                                        seen, content, same=_COVER_FOUND_BY, touch=False,
+                                        check=lambda db: live_user.require_live_user(db, user_id))
+                                except OSError:  # never wider: `UserGone` ends the run
+                                    logger.warning("Could not store the cover of item %s",
+                                                   job["item_id"], exc_info=True)
+                            elif isinstance(result, str) and result:
                                 with get_db() as db:
                                     live_user.require_live_user(db, user_id)
                                     covers.set_item_cover(db, job["item_id"], result, touch=False)
@@ -688,11 +705,45 @@ def _build_title_index() -> dict:
     return index
 
 
-async def _download_cover_with_fallback(job: dict, client: httpx.AsyncClient) -> str | None:
-    """Download cover using full pipeline: Hardcover URL -> Open Library -> Amazon."""
+# What a cover found for a Hardcover book depends on; the id because a later
+# book of the run can match the same item and leave its own there.
+_COVER_FOUND_BY = ("hardcover_book_id", "media_type")
+
+
+def _with_reading(job: dict) -> dict | None:
+    """`job` with the item as it is now, in "seen". None when there is no item,
+    or no covers folder to read: that costs the cover, not the book."""
+    try:
+        seen = cover_fill.read(job["item_id"])
+    except OSError:
+        logger.warning("Could not read the cover of item %s", job["item_id"], exc_info=True)
+        return None
+    return {**job, "seen": seen} if seen else None
+
+
+async def _download_cover_with_fallback(job: dict, client: httpx.AsyncClient, *,
+                                        overwrite: bool) -> str | tuple[dict, bytes | None] | None:
+    """Download cover using full pipeline: Hardcover URL -> Open Library -> Amazon.
+
+    With `overwrite` the reader asked for their covers to be replaced: the file
+    is written here and its path returned. Without it, returns the item's
+    reading and the image for `cover_fill.attach`, or None. An item that has a
+    cover by now, or that changed since the job was made (`_with_reading`),
+    costs no request: a large import waits minutes for its last covers.
+    """
     item_id = job["item_id"]
     isbn = job.get("isbn")
     hc_url = job.get("cover_url")
+
+    if not overwrite:
+        seen = cover_fill.read(item_id)
+        if not seen or seen["cover_path"] or any(
+                seen[name] != job["seen"][name] for name in ("file", "cover_review_dismissed", *_COVER_FOUND_BY)):
+            return None
+        staged = covers.Staged()
+        found = await covers.download_cover(item_id, isbn, None, None, client,
+                                            hardcover_cover_url=hc_url, into=staged)
+        return (seen, staged.content) if found else None
 
     # Use the full cover pipeline with all fallback sources
     cover_path = await covers.download_cover(

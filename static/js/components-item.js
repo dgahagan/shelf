@@ -43,8 +43,17 @@ document.addEventListener('alpine:init', function () {
             // one card of many on /series (G91): every page-only behaviour
             // below is gated on it.
             onPage: false,
+            // The next-volume line and its Up Next button are server-rendered.
+            // An add that may change them hides them until the next load
+            // (addToWishlist). nextPosition is the number in a "Next for you"
+            // line, null for "You are on"; nextOther is true when the line
+            // names a film or a game.
+            nextPosition: null, nextOther: false, nextStale: false,
             init() {
                 rootEl = this.$el;
+                var next = rootEl.dataset.nextPosition;
+                this.nextPosition = next === undefined ? null : Number(next);
+                this.nextOther = rootEl.dataset.nextOther === '1';
                 this.onPage = rootEl.dataset.seriesHost === 'page';
                 // The page embeds the stored, server-labelled Hardcover list so
                 // it can show what is missing with no click. Only the page
@@ -357,6 +366,16 @@ document.addEventListener('alpine:init', function () {
                                 self.result.missing = Math.max(0, self.result.missing - 1);
                                 self.result.wishlisted = (self.result.wishlisted || 0) + 1;
                                 self.hcMissing = self.result.missing;
+                            }
+                            // Only a new row answers restored: false. Any other
+                            // row has a number and a status of its own. A new
+                            // one is a book, and books come before films and
+                            // games. Whole numbers are compared because "3.10"
+                            // arrives here as 3.1 and yet comes after 3.9.
+                            if (d.restored !== false || self.nextOther ||
+                                    (self.nextPosition !== null && b.series_position !== null &&
+                                     Math.floor(b.series_position) <= Math.floor(self.nextPosition))) {
+                                self.nextStale = true;
                             }
                             showToast(d.restored ? t('Restored from Trash') : t('Added to wishlist'));
                         } else {

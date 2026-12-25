@@ -18,7 +18,7 @@ from app.services.reading_imports import (
     normalize_storygraph,
     split_series_title,
 )
-from tests.conftest import _assert_ownership_partition, personal_state
+from tests.conftest import COVER_BYTES, _assert_ownership_partition, cover_download, personal_state
 
 # Realistic export headers
 GOODREADS_HEADER = (
@@ -704,7 +704,7 @@ class TestCoverEnrichment:
         db.execute("COMMIT")  # make visible to the task's own connections
 
         with patch("app.routers.items.covers.download_cover",
-                   new=AsyncMock(return_value=f"covers/{item_id}.jpg")) as dl:
+                   new=cover_download(f"covers/{item_id}.jpg")) as dl:
             await items_common.resolve_missing_cover(item_id, None)
             dl.assert_awaited_once()
 
@@ -743,7 +743,7 @@ class TestCoverEnrichment:
         with patch("app.services.openlibrary.search_by_title_author",
                    new=AsyncMock(return_value=search_result)), \
              patch("app.routers.items.covers.download_cover",
-                   new=AsyncMock(return_value=f"covers/{item_id}.jpg")) as dl:
+                   new=cover_download(f"covers/{item_id}.jpg")) as dl:
             await items_common.resolve_missing_cover(item_id, None)
             dl.assert_awaited_once()
             assert dl.await_args.args[2] == "https://covers.example/1.jpg"
@@ -773,7 +773,7 @@ class TestCoverEnrichment:
         with patch("app.services.openlibrary.search_by_title_author",
                    new=AsyncMock(return_value=search_result)), \
              patch("app.routers.items.covers.download_cover",
-                   new=AsyncMock(return_value=f"covers/{item_id}.jpg")) as dl:
+                   new=cover_download(f"covers/{item_id}.jpg")) as dl:
             await items_common.resolve_missing_cover(item_id, None)
             dl.assert_awaited_once()
             assert dl.await_args.args[2] == "https://covers.example/1.jpg"
@@ -826,8 +826,11 @@ class TestCoverEnrichment:
                           "isbn": "9780141439518", "cover_url": "https://covers.example/pp.jpg",
                           "publish_year": None, "publisher": None, "page_count": None}]
 
-        async def dl_side_effect(item_id_, isbn, cover_url, cover_id, client, **kw):
-            return f"covers/{item_id_}.jpg" if cover_url else None  # ISBN chain fails
+        async def dl_side_effect(item_id_, isbn, cover_url, cover_id, client, *, into, **kw):
+            if not cover_url:
+                return None  # ISBN chain fails
+            into.content = COVER_BYTES
+            return f"covers/{item_id_}.jpg"
 
         with patch("app.services.openlibrary.search_by_title_author",
                    new=AsyncMock(return_value=search_result)), \
@@ -861,7 +864,7 @@ class TestCoverEnrichment:
         with patch("app.services.openlibrary.search_by_title_author",
                    new=AsyncMock(return_value=search_result)), \
              patch("app.routers.items.covers.download_cover",
-                   new=AsyncMock(return_value=f"covers/{item_id}.jpg")):
+                   new=cover_download(f"covers/{item_id}.jpg")):
             await items_common.resolve_missing_cover(item_id, None)
 
         from app.database import get_db
@@ -891,9 +894,12 @@ class TestTheTitleSearchMustNameTheBook:
         db.commit()
         downloads = []
 
-        async def _download(item_id, isbn, cover_url, cover_id, client, **kwargs):
+        async def _download(item_id, isbn, cover_url, cover_id, client, *, into, **kwargs):
             downloads.append((isbn, cover_url))
-            return f"covers/{item_id}.jpg" if cover_url else None
+            if not cover_url:
+                return None
+            into.content = COVER_BYTES
+            return f"covers/{item_id}.jpg"
 
         monkeypatch.setattr(items_common.covers, "download_cover", _download)
         monkeypatch.setattr(items_common.openlibrary, "search_by_title_author",

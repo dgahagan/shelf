@@ -19,8 +19,7 @@ from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.crypto import decrypt_value, encrypt_value, get_encryption_key
 from app.database import get_db
-from app.services import covers, komga_books, komga_libraries, komga_records, stored_credential
-from app.services.item_write import update_item_fields
+from app.services import cover_fill, covers, komga_books, komga_libraries, komga_records, stored_credential
 
 logger = logging.getLogger(__name__)
 
@@ -183,9 +182,8 @@ async def _ingest_cover(
     item_id: int,
     komga_id: str,
 ) -> bool:
-    with get_db() as db:
-        row = db.execute("SELECT cover_path FROM items_live WHERE id = ?", (item_id,)).fetchone()
-    if row is None or row["cover_path"]:
+    seen = cover_fill.read(item_id)
+    if seen is None or seen["cover_path"]:
         return False
     try:
         response = await client.get(
@@ -196,12 +194,8 @@ async def _ingest_cover(
         return False
     if response.status_code != 200 or len(response.content) > covers.MAX_COVER_SIZE:
         return False
-    path = covers.save_uploaded_cover(item_id, response.content)
-    if not path:
-        return False
-    with get_db() as db:
-        update_item_fields(db, item_id, {"cover_path": path})
-    return True
+    return cover_fill.attach(seen, response.content, same=("media_type",), touch=True,
+                             min_size=covers.MIN_COVER_SIZE) is not None
 
 
 async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:

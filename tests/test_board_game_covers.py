@@ -6,7 +6,7 @@ from app import i18n
 from app.routers import items_board_games
 from app.services import bgg, covers, provider_result
 from app.services import tags as tags_svc
-from tests.conftest import _insert_item
+from tests.conftest import COVER_BYTES, _insert_item
 from tests.test_board_games import _catan_meta
 
 VERSIONS_XML = """<items>
@@ -132,9 +132,10 @@ class TestCoverPicker:
 def refresh_stubs(monkeypatch, bgg_calls):
     downloads = []
 
-    async def _download(item_id, url, client):
+    async def _download(item_id, url, client, *, into):
         downloads.append(url)
-        return f"data/covers/{item_id}.jpg"
+        into.content = COVER_BYTES
+        return f"covers/{item_id}.jpg"
 
     monkeypatch.setattr(covers, "_download_to_item", _download)
     monkeypatch.setattr(items_board_games, "_credentials", lambda: ("t", None))
@@ -159,7 +160,7 @@ class TestUpdateFromBgg:
         assert row["title"] == "Siedler"                       # never overwritten
         assert (row["min_players"], row["max_players"]) == (3, 6)
         assert row["duration_mins"] == 120 and row["publisher"] == "KOSMOS"
-        assert row["cover_path"] == f"data/covers/{item_id}.jpg"
+        assert row["cover_path"] == f"covers/{item_id}.jpg"
 
     def test_a_tag_the_user_removed_stays_removed(self, editor_client, db, refresh_stubs, monkeypatch):
         # Filed with Economic and Puzzle; the user took Puzzle off. Update

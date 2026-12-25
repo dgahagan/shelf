@@ -535,7 +535,7 @@ with the cookie set.
 |---|---|---|
 | follows the reader | reading status, dates and rating (item page, Browse, the quick-rate scan mode), reads (add, edit, delete), journal entries (including Home's **Update**), Up Next, the reading goal (`reading_goal.<library>.<year>` is the reader's row) | the personal columns of `items_live`, `user_reads_live`, `reading_entries_live` and `user_up_next_live`, keyed on `SCOPE_USER_SQL`; the goal through `reading_goals`, which reads and writes `household.scope_user()`'s setting |
 | follows the reader | whether shared reads count (`count_shared_reads`) | `shared_reads`, which reads the read's own user and writes `household.scope_user()`'s setting |
-| follows the reader | Home, Stats, the wrap-up, the Journal page and the Up Next page show the reader's reading and none of the guardian's | the same views |
+| follows the reader | Home, Stats, the wrap-up, the Journal page, the Up Next page and the next-volume line on the Series pages show the reader's reading and none of the guardian's | the same views |
 | follows the reader | a CSV import's reading fields; a portable-archive export (the reader's reads and journal, none of the guardian's) and a plan/apply import (onto the reader, refused for a different person) | `items_csv`, `archive_export` and `archive_apply` read the scope user (`SCOPE_USER_SQL`, `household.scope_user()`) |
 | stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
 | stays the guardian's | who **Record a finish** offers and may record for; the reads go to the people ticked, and the history drawn afterwards is the reader's | `household.actor()` in `finish_together` |
@@ -3329,15 +3329,50 @@ preview and the Audiobookshelf sync — reads through `outbound.fetch_capped`,
 which stops the read once the body passes the cap instead of buffering it
 first. When it follows redirects, the cap applies to the last body only. `covers.publication_lock` serialises the final file swap across threads
 and processes, so a writer that passes `store_cover` its `commit` (the music
-artwork choice) can put the old file back when the commit fails without
+artwork choice and `cover_fill.attach`) can put the old file back when the commit fails without
 undoing a newer upload. A caller holds the database write lock before it takes
 this one, never the reverse. A merge passes its `commit` too
 (`item_merge.copy_cover`). Every `cover_path` write goes through `covers.set_item_cover`, except
-the remove route and four that use `update_item_fields`: a merge, the music
-artwork choice, and the Komga and RomM syncs. Its required `touch` says whether the write stamps
+the remove route and two that use `update_item_fields`: a merge and the edit
+form's upload. Its required `touch` says whether the write stamps
 `updated_at` — a user's cover verb does, a sync or add flow does not — and
 Cover Review's queue order depends on that. (`tests/test_cover_single_writer.py`
-and `tests/test_item_write.py` pin both funnels.) Misses are retried by a background **cover queue**
+and `tests/test_item_write.py` pin both funnels.)
+
+**An automatic cover is only ever added to an item that still has none, and
+only when what it was found by is still true** (`services/cover_fill.py`). A
+job reads the item (`cover_fill.read`), keeps the image in memory
+(`covers.Staged`, the `into` of a download), and hands both to
+`cover_fill.attach`. That reads the item again under the write lock, and drops
+the image unless the item is live, has no cover, and has the same cover file
+and the same "no cover" answer as before. The file counts as well as the
+column because the picker writes the file first. These must also be unchanged:
+
+| The image was found by | Must be unchanged |
+|---|---|
+| a hint, the ISBN, the ASIN, LibraryThing | `isbn`, `asin`, `media_type` |
+| the title search | the same three, `title` and `authors` |
+| the Audiobookshelf record | `abs_id` |
+| the Hardcover book | `hardcover_book_id`, `media_type` |
+| the BGG game | `bgg_id`, `media_type` |
+| the Komga book, the RomM game, the music release | `media_type` |
+
+So a small title edit after a scan does not cost a cover found by its ISBN. An
+ISBN found by the title search follows the same rule (`cover_fill.store_isbn`).
+A dropped image is logged at INFO and not searched for again.
+
+A job that waits carries the item as it was when it was chosen; read later, an
+answer given meanwhile would look like the start. Every queued job carries the
+cover file and the "no cover" answer, also into a retry, and with an image hint
+the ISBN, ASIN and type the hint was found for as well. Each cover of a
+Hardcover import that does not overwrite carries its first reading. When a
+carried value changed, the job is dropped with no request.
+
+Two kinds of writer stay outside the rule: a person's own choice, where the last one wins, and the
+request that adds the item and downloads its cover itself. A Hardcover import
+set to overwrite replaces covers on purpose.
+
+Misses are retried by a background **cover queue**
 (`services/cover_queue.py`). For an **audiobook with an ASIN**,
 `resolve_missing_cover` asks Audnexus for the Audible edition's cover after
 any caller hint and **before** the ISBN chain, so the queue, the startup
@@ -4697,7 +4732,9 @@ to at least one BGG game goes this way; everything else carries on to UPC Item
 DB as before. Both hosts are paced through `outbound.py`. The cover picker
 asks BGG for the game's printings (`versions=1`) and offers each edition's box,
 the viewer's language first; **Update from BGG** fills only empty fields and a
-missing cover, never a value already on the item.
+missing cover, never a value already on the item. It chooses the empty fields
+under the write lock, so a value saved during the lookup counts. A game with no
+BGG id is found by its title, so a new title during the lookup drops the match.
 
 BGG's categories ("Puzzle", "Party Game", …) and a handful of mechanics a
 player picks a game by ("Cooperative", "Trick-taking", …) are filed as

@@ -22,7 +22,7 @@ from app.auth import require_role
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import audnexus, covers, cover_queue, manual_cover, music_cover_picker, scan_outcome
+from app.services import audnexus, cover_fill, covers, cover_queue, manual_cover, music_cover_picker, scan_outcome
 
 logger = logging.getLogger(__name__)
 
@@ -78,14 +78,21 @@ async def retry_cover(item_id: RowId, _=Depends(require_role("editor"))):
         return {"ok": False, "message": i18n.gettext("No ISBN")}
     if item["cover_path"]:
         return {"ok": True, "cover_path": item["cover_path"]}
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        if item["media_type"] in BOOK_MEDIA_TYPES:
-            cover_path = await items_common.resolve_missing_cover(item_id, client)
-        else:
-            cover_path = await covers.download_cover(item_id, item["isbn"], None, None, client)
-            if cover_path:
-                with get_db() as db:
-                    covers.set_item_cover(db, item_id, cover_path, touch=True)
+    cover_path = None
+    try:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+            if item["media_type"] in BOOK_MEDIA_TYPES:
+                cover_path = await items_common.resolve_missing_cover(item_id, client)
+            elif (seen := cover_fill.read(item_id)) and not seen["cover_path"]:
+                staged = covers.Staged()
+                if await covers.download_cover(item_id, seen["isbn"], None, None, client, into=staged):
+                    cover_path = cover_fill.attach(seen, staged.content, same=cover_fill.BY_EDITION, touch=True)
+    except OSError:
+        logger.warning("Could not store the cover of item %s", item_id, exc_info=True)
+    if not cover_path:  # one saved during the retry is the answer too
+        with get_db() as db:
+            now = db.execute("SELECT cover_path FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        cover_path = now["cover_path"] if now else None
     if cover_path:
         return {"ok": True, "cover_path": cover_path}
     return {"ok": False, "message": i18n.gettext("No cover found")}

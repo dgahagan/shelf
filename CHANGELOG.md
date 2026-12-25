@@ -4,6 +4,32 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.157.0] - 2026-12-25
+
+### Added
+
+- **Your next volume in each series.** Once you have started a series, its card
+  and its own page say which volume is next for you, or which one you are on. When
+  the next number is not in your library, Shelf says so. The series' own page also
+  has the **Add to Up Next** button. It follows your own reading status, so each
+  member sees their own. See
+  [Your next volume](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#your-next-volume).
+  Asked for in [#316](https://github.com/dgahagan/shelf/issues/316). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#320](https://github.com/dgahagan/shelf/pull/320).
+
+### Fixed
+
+- **What you save while Shelf looks for a cover is kept.** An automatic search, a sync or
+  a Hardcover import could replace a cover, or an ISBN, that you saved while it was still
+  running. It could also add the ISBN and cover of the old title after you corrected the
+  title, or a cover to an item you had just moved to Trash or marked as having none. Now
+  it only fills in what is still missing. A Hardcover import set to overwrite still
+  replaces covers.
+- **Update from BGG keeps what you type while it loads.** A publisher, title or cover saved
+  during the update was replaced by BoardGameGeek's. A game with no BGG id that you rename
+  during the update is left alone; before, it got the details of the old title.
+
 ## [0.156.0] - 2026-12-24
 
 ### Changed
@@ -10244,6 +10270,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.157.0]: https://github.com/dgahagan/shelf/releases/tag/v0.157.0
 [0.156.0]: https://github.com/dgahagan/shelf/releases/tag/v0.156.0
 [0.155.3]: https://github.com/dgahagan/shelf/releases/tag/v0.155.3
 [0.155.2]: https://github.com/dgahagan/shelf/releases/tag/v0.155.2

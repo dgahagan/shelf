@@ -160,6 +160,34 @@ def test_up_next_lands_on_the_reader(client, world):
                      (world["blank"],)) == [(world["reader"],)]
 
 
+def test_the_next_volume_in_a_series_is_the_readers(client, world):
+    """Olive has finished two volumes and Mia one, so each is at another place."""
+    reader, owner = world["reader"], world["owner"]["id"]
+    with get_db() as db:
+        one, two, three = (
+            _insert_item(db, title=f"Saga {n}", isbn=f"97800000004{n}0", series_name="Saga", series_position=n,
+                         **({"reading_status": "read", "state_user": owner} if n < 3 else {}))
+            for n in (1, 2, 3))
+
+    def line(page):
+        return page.split('data-testid="series-next-volume"')[1].split("</p>")[0]
+
+    assert "#3 Saga 3" in line(client.get("/series/Saga").text)
+    _reading_as(client, reader)
+    assert client.post(f"/api/items/{one}/reading-status", data={"status": "read"}).status_code == 200
+    assert "#2 Saga 2" in line(client.get("/series").text)
+    page = client.get("/series/Saga").text
+    assert "#2 Saga 2" in line(page) and "Saga 3" not in line(page)
+
+    address = re.search(r'id="up-next-toggle".*?hx-post="([^"]+)"', page, re.S)[1]
+    assert address == f"/api/items/{two}/up-next"
+    assert client.post(address, data={"queued": "1"}).status_code == 200
+    assert _physical("SELECT user_id, item_id FROM user_up_next") == [(reader, two)]
+
+    _back_to_me(client)
+    assert "#3 Saga 3" in line(client.get("/series/Saga").text)
+
+
 def test_the_reading_goal_is_the_readers(client, world):
     _reading_as(client, world["reader"])
     resp = client.post("/api/stats/reading-goal",

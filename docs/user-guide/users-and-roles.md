@@ -185,6 +185,8 @@ entry, change the Up Next list or the reading goal, and it is the reader's.
 **Record a finish** is the exception: it offers the same people as before, and
 records for whoever is ticked.
 Home, Stats, the wrap-up, the Journal page and Up Next show the reader's.
+The [next volume](series.md#your-next-volume) on each series card and page follows the
+reader's progress. Adding it to Up Next puts it on the reader's list.
 
 While you read as someone, a banner at the top of every page in Shelf's
 normal layout says *Reading as* and their name, with **Back to me**. Click

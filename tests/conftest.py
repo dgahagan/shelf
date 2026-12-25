@@ -704,6 +704,29 @@ def _insert_item(db, title="Test Book", isbn="9780000000026", media_type="book",
     return cursor.lastrowid
 
 
+COVER_BYTES = b"\xff\xd8\xff\xe0" + b"\x03" * 3000
+
+
+def cover_download(*results):
+    """A stand-in for a cover download (`covers.download_cover` and the like).
+
+    Answers each result in turn, a path or None, and the last one again after
+    that. With a path it also fills the caller's `into`, as the real download
+    does: a path without an image stores no cover.
+    """
+    from unittest.mock import AsyncMock
+
+    left = list(results)
+
+    async def answer(*args, into=None, **kwargs):
+        result = left.pop(0) if len(left) > 1 else left[0]
+        if result and into is not None:
+            into.content = COVER_BYTES
+        return result
+
+    return AsyncMock(side_effect=answer)
+
+
 def _write_state(db, user_id, item_id, values):
     """Upsert `values` (a dict of personal columns) into one user's state row."""
     cols = list(values)

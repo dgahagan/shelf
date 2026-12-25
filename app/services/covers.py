@@ -48,25 +48,38 @@ _REDIRECT_HOP_DOMAINS = {"archive.org"}
 _MAX_COVER_REDIRECTS = 5
 
 
-async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, cover_id: int | None, client: httpx.AsyncClient, hardcover_cover_url: str | None = None) -> str | None:
-    """Download a cover image and return the relative path, or None on failure."""
+class Staged:
+    """The image a download found, kept in memory until its caller may store it.
+
+    Pass one as `into` to a download, then hand `content` to
+    `cover_fill.attach`, which checks the item again before it stores.
+    """
+
+    content: bytes | None = None
+
+
+async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, cover_id: int | None, client: httpx.AsyncClient, hardcover_cover_url: str | None = None, *, into: "Staged | None" = None) -> str | None:
+    """Download a cover image and return the relative path, or None on failure.
+
+    With `into`, the image is kept there and nothing is written (`Staged`).
+    """
     name = f"{item_id}.jpg"
 
     # Try Open Library cover by cover ID first (best quality)
     if cover_id:
         url = f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-        if await _download(url, name, client):
+        if await _download(url, name, client, into=into):
             return f"covers/{item_id}.jpg"
 
     # Try Open Library cover by ISBN
     if isbn:
         url = f"https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg"
-        if await _download(url, name, client):
+        if await _download(url, name, client, into=into):
             return f"covers/{item_id}.jpg"
 
     # Try Hardcover cover image
     if hardcover_cover_url and is_allowed_cover_url(hardcover_cover_url):
-        if await _download(hardcover_cover_url, name, client):
+        if await _download(hardcover_cover_url, name, client, into=into):
             return f"covers/{item_id}.jpg"
 
     # Try the DNB/MVB cover service for German-group ISBNs (probe 2026-08-20:
@@ -74,7 +87,7 @@ async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, 
     # non-German ISBNs never pay the extra call
     if isbn and isbn.startswith("9783"):
         url = f"https://portal.dnb.de/opac/mvb/cover?isbn={isbn}"
-        if await _download(url, name, client):
+        if await _download(url, name, client, into=into):
             return f"covers/{item_id}.jpg"
 
     # Try Amazon product image (reliable for most books, but only for 978-prefix ISBNs)
@@ -82,12 +95,12 @@ async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, 
         isbn10 = _isbn13_to_isbn10_for_amazon(isbn)
         if isbn10 != isbn:  # only if conversion succeeded
             url = f"https://images-na.ssl-images-amazon.com/images/P/{isbn10}.01._SCLZZZZZZZ_SX500_.jpg"
-            if await _download(url, name, client):
+            if await _download(url, name, client, into=into):
                 return f"covers/{item_id}.jpg"
 
     # Try provided cover URL (e.g., from Google Books)
     if cover_url and is_allowed_cover_url(cover_url):
-        if await _download(cover_url, name, client):
+        if await _download(cover_url, name, client, into=into):
             return f"covers/{item_id}.jpg"
 
     # Last resort for Portuguese-group ISBNs: the National Library's own scan
@@ -97,7 +110,7 @@ async def download_cover(item_id: int, isbn: str | None, cover_url: str | None, 
     # place.
     if isbn and national.provider_for(isbn) is porbase:
         url = await porbase.cover_url(isbn, client)
-        if url and await _download(url, name, client):
+        if url and await _download(url, name, client, into=into):
             return f"covers/{item_id}.jpg"
 
     return None
@@ -120,15 +133,21 @@ def _looks_like_image(content: bytes) -> bool:
     return any(content.startswith(sig) for sig in _IMAGE_SIGNATURES)
 
 
+def acceptable_image(content: bytes, *, min_size: int) -> bool:
+    """True if `content` may be stored as a cover: its size and its magic bytes.
+
+    The one test, for a body that is written and for one kept in memory.
+    """
+    return min_size <= len(content) <= MAX_COVER_SIZE and _looks_like_image(content)
+
+
 def validate_uploaded_cover(content: bytes) -> bool:
     """True if `content` is an acceptable cover upload (size and image magic).
 
     Pure: no mkdir, no write. Safe to call before a route knows whether it
     will go on to save.
     """
-    if len(content) < MIN_COVER_SIZE or len(content) > MAX_COVER_SIZE:
-        return False
-    return _looks_like_image(content)
+    return acceptable_image(content, min_size=MIN_COVER_SIZE)
 
 
 # The only file names a cover may have: an item's cover, or a scan preview
@@ -187,7 +206,7 @@ def store_cover(name: str, content: bytes, *, min_size: int = MIN_COVER_SIZE,
     if not _COVER_NAME.fullmatch(name):
         logger.debug("Cover write refused: bad name %r", name)
         return None
-    if len(content) < min_size or len(content) > MAX_COVER_SIZE or not _looks_like_image(content):
+    if not acceptable_image(content, min_size=min_size):
         logger.debug("Cover write refused for %s: size=%d bytes or not an image", name, len(content))
         return None
     COVERS_DIR.mkdir(parents=True, exist_ok=True)
@@ -248,6 +267,20 @@ def cover_file(cover_path: str):
         return None
     path = COVERS_DIR / name
     return path if path.is_file() else None
+
+
+def file_version(item_id: int) -> tuple[int, int, int] | None:
+    """What tells one cover file of an item from the next, or None with no file.
+
+    Inode, modification time and size: a person's cover can be on disk before
+    `cover_path` names it. Only a missing file is None; a folder that cannot be
+    read raises.
+    """
+    try:
+        st = os.stat(COVERS_DIR / f"{item_id}.jpg")
+    except FileNotFoundError:
+        return None
+    return st.st_ino, st.st_mtime_ns, st.st_size
 
 
 def promote_preview(isbn13: str, item_id: int) -> str | None:
@@ -716,11 +749,15 @@ def _is_allowed_redirect_hop(url: str) -> bool:
         return False
 
 
-async def _download_to_item(item_id: int, url: str, client: httpx.AsyncClient) -> str | None:
-    """Download a URL as the cover for an item. Returns relative path or None."""
+async def _download_to_item(item_id: int, url: str, client: httpx.AsyncClient, *,
+                            into: Staged | None = None) -> str | None:
+    """Download a URL as the cover for an item. Returns relative path or None.
+
+    With `into`, the image is kept there and nothing is written (`Staged`).
+    """
     if not is_allowed_cover_url(url):
         return None
-    if await _download(url, f"{item_id}.jpg", client):
+    if await _download(url, f"{item_id}.jpg", client, into=into):
         return f"covers/{item_id}.jpg"
     return None
 
@@ -737,13 +774,15 @@ async def _download(
     *,
     min_size: int = _DOWNLOAD_MIN_SIZE,
     retry_timeouts: bool = True,
+    into: Staged | None = None,
 ) -> bool:
     """Download an image URL as `COVERS_DIR/<name>`. Returns True on success.
 
     The body is read with a running cap (`outbound.fetch_capped`), so nothing
     past `MAX_COVER_SIZE` is buffered, and written through `store_cover`,
     which refuses a non-image (an allow-listed host's HTML error page) and
-    writes atomically.
+    writes atomically. With `into`, an acceptable image goes there instead and
+    nothing is written, not even the folder.
 
     Redirects are followed here, not by httpx, so that each address is
     checked before it is requested (G11).
@@ -778,6 +817,12 @@ async def _download(
         if content is None:
             logger.debug("Cover download rejected for %s: over %d bytes", url, MAX_COVER_SIZE)
             return False
+        if into is not None:
+            if not acceptable_image(content, min_size=min_size):
+                logger.debug("Cover download rejected for %s: size=%d bytes or not an image", url, len(content))
+                return False
+            into.content = content
+            return True
         return store_cover(name, content, min_size=min_size) is not None
     except Exception:
         logger.debug("Cover download error for %s", url, exc_info=True)

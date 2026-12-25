@@ -128,109 +128,109 @@ msgstr "Keine Einträge wurden in den Papierkorb verschoben."
 msgid "This page did not load fully — reload it."
 msgstr "Diese Seite wurde nicht vollständig geladen – lade sie neu."
 
-#: static/js/components-item.js:90
+#: static/js/components-item.js:99
 #, python-brace-format
 msgid "{count} missing"
 msgstr "{count} fehlen"
 
-#: static/js/components-item.js:93
+#: static/js/components-item.js:102
 #, python-brace-format
 msgid "checked {date}"
 msgstr "geprüft am {date}"
 
-#: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1250
+#: static/js/components-item.js:105 static/js/components-item.js:109
+#: static/js/components-item.js:181 static/js/components-settings.js:1250
 #: static/js/komga-settings.js:44 static/js/location-order.js:196
 #: static/js/romm-settings.js:40
 msgid "Saving…"
 msgstr "Wird gespeichert …"
 
-#: static/js/components-item.js:97
+#: static/js/components-item.js:106
 msgid "Unmark complete"
 msgstr "Nicht mehr als vollständig markieren"
 
-#: static/js/components-item.js:97
+#: static/js/components-item.js:106
 msgid "Mark complete"
 msgstr "Als vollständig markieren"
 
-#: static/js/components-item.js:101
+#: static/js/components-item.js:110
 msgid "Watching"
 msgstr "Wird beobachtet"
 
-#: static/js/components-item.js:101
+#: static/js/components-item.js:110
 msgid "Watch for new volumes"
 msgstr "Auf neue Bände beobachten"
 
-#: static/js/components-item.js:119 static/js/components-item.js:125
-#: static/js/components-item.js:142 static/js/components-item.js:148
-#: static/js/components-item.js:363 static/js/components-item.js:366
-#: static/js/components-item.js:399 static/js/components-item.js:402
-#: static/js/components-item.js:497
+#: static/js/components-item.js:128 static/js/components-item.js:134
+#: static/js/components-item.js:151 static/js/components-item.js:157
+#: static/js/components-item.js:382 static/js/components-item.js:385
+#: static/js/components-item.js:418 static/js/components-item.js:421
+#: static/js/components-item.js:516
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: static/js/components-item.js:121
+#: static/js/components-item.js:130
 msgid "Watching for new volumes"
 msgstr "Wird auf neue Bände beobachtet"
 
-#: static/js/components-item.js:121
+#: static/js/components-item.js:130
 msgid "Stopped watching"
 msgstr "Nicht mehr beobachtet"
 
-#: static/js/components-item.js:143
+#: static/js/components-item.js:152
 msgid "Marked complete"
 msgstr "Als vollständig markiert"
 
-#: static/js/components-item.js:143
+#: static/js/components-item.js:152
 msgid "Completeness cleared"
 msgstr "Vollständigkeit zurückgesetzt"
 
-#: static/js/components-item.js:173
+#: static/js/components-item.js:182
 #, python-brace-format
 msgid "Merge into {name}"
 msgstr "Mit {name} zusammenführen"
 
-#: static/js/components-item.js:173
+#: static/js/components-item.js:182
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: static/js/components-item.js:190 static/js/components-item.js:206
+#: static/js/components-item.js:199 static/js/components-item.js:215
 msgid "Rename failed"
 msgstr "Umbenennen fehlgeschlagen"
 
-#: static/js/components-item.js:194
+#: static/js/components-item.js:203
 #, python-brace-format
 msgid "Merged {books} into {name}"
 msgstr "{books} mit {name} zusammengeführt"
 
-#: static/js/components-item.js:195
+#: static/js/components-item.js:204
 #, python-brace-format
 msgid "Series renamed to {name}"
 msgstr "Reihe umbenannt in {name}"
 
-#: static/js/components-item.js:233 static/js/components-item.js:244
+#: static/js/components-item.js:242 static/js/components-item.js:253
 msgid "Remove failed"
 msgstr "Entfernen fehlgeschlagen"
 
-#: static/js/components-item.js:236
+#: static/js/components-item.js:245
 #, python-brace-format
 msgid "Removed {books} from the series"
 msgstr "{books} aus der Reihe entfernt"
 
-#: static/js/components-item.js:247
+#: static/js/components-item.js:256
 msgid "1 book"
 msgstr "1 Buch"
 
-#: static/js/components-item.js:247
+#: static/js/components-item.js:256
 #, python-brace-format
 msgid "{count} books"
 msgstr "{count} Bücher"
 
-#: static/js/components-item.js:276
+#: static/js/components-item.js:285
 msgid "Synopsis saved"
 msgstr "Zusammenfassung gespeichert"
 
-#: static/js/components-item.js:278 static/js/components-item.js:281
+#: static/js/components-item.js:287 static/js/components-item.js:290
 #: static/js/components-settings.js:286 static/js/components-settings.js:287
 #: static/js/components-settings.js:297 static/js/komga-settings.js:55
 #: static/js/komga-settings.js:131 static/js/romm-settings.js:45
@@ -238,37 +238,37 @@ msgstr "Zusammenfassung gespeichert"
 msgid "Save failed"
 msgstr "Speichern fehlgeschlagen"
 
-#: static/js/components-item.js:295
+#: static/js/components-item.js:304
 msgid "Synopsis fetched from Hardcover"
 msgstr "Zusammenfassung von Hardcover geladen"
 
-#: static/js/components-item.js:303
+#: static/js/components-item.js:312
 msgid "No synopsis found"
 msgstr "Keine Zusammenfassung gefunden"
 
-#: static/js/components-item.js:306
+#: static/js/components-item.js:315
 msgid "Fetch failed"
 msgstr "Laden fehlgeschlagen"
 
-#: static/js/components-item.js:336
+#: static/js/components-item.js:345
 msgid "Check failed"
 msgstr "Prüfen fehlgeschlagen"
 
-#: static/js/components-item.js:361 static/js/components-item.js:395
-#: static/js/components-item.js:496
+#: static/js/components-item.js:380 static/js/components-item.js:414
+#: static/js/components-item.js:515
 msgid "Restored from Trash"
 msgstr "Aus dem Papierkorb wiederhergestellt"
 
-#: static/js/components-item.js:361 static/js/components-item.js:395
-#: static/js/components-item.js:496
+#: static/js/components-item.js:380 static/js/components-item.js:414
+#: static/js/components-item.js:515
 msgid "Added to wishlist"
 msgstr "Auf die Wunschliste gesetzt"
 
-#: static/js/components-item.js:472
+#: static/js/components-item.js:491
 msgid "Synced to Hardcover"
 msgstr "Mit Hardcover abgeglichen"
 
-#: static/js/components-item.js:473 static/js/components-settings.js:167
+#: static/js/components-item.js:492 static/js/components-settings.js:167
 #: static/js/components-settings.js:362 static/js/components-settings.js:446
 #: static/js/components-settings.js:488 static/js/components-settings.js:510
 #: static/js/components-settings.js:532 static/js/components.js:222
@@ -277,16 +277,16 @@ msgstr "Mit Hardcover abgeglichen"
 msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
 
-#: static/js/components-item.js:597 static/js/intake.js:417
+#: static/js/components-item.js:616 static/js/intake.js:417
 msgid "Author(s)"
 msgstr "Autor(en)"
 
-#: static/js/components-item.js:604
+#: static/js/components-item.js:623
 #, python-brace-format
 msgid "Copied fields from {title} — edit anything below before adding."
 msgstr "Felder aus {title} übernommen – ändere unten, was nötig ist, bevor du den Eintrag hinzufügst."
 
-#: static/js/components-item.js:653 static/js/components-item.js:657
+#: static/js/components-item.js:672 static/js/components-item.js:676
 msgid "Could not copy from that item."
 msgstr "Von diesem Eintrag konnte nichts übernommen werden."
 

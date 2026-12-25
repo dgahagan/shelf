@@ -4,7 +4,8 @@ The **Series** page (under **Explore** in the nav) groups your library by series
 each volume's position and a cover strip. Each series also has
 [its own page](#a-series-own-page), which lists the books you own, have on
 your wishlist, or are missing. It is the fastest way to answer
-"which Discworld am I missing?"
+"which Discworld am I missing?" Once you have started a series, it also says
+[which volume is next for you](#your-next-volume).
 
 Series names match when they differ only in the case of the letters A–Z or
 in spaces at either end. So `Dune Saga` and ` dune saga ` are one series.
@@ -27,6 +28,9 @@ shortcut goes too.
   `2.5` or `3.10` fill no whole position.
 - **Complete** — mark a series finished so it stops nagging about gaps; the
   badge shows on the card.
+- **Next for you** or **You are on** — the volume to read next, or the one you are
+  reading, once you have started the series. See
+  [Your next volume](#your-next-volume).
 - **Synopsis** — write one inline, or **Fetch from Hardcover**. The fetch
   is offered for a book series only.
 - **Unassigned** — a block at the bottom for items with no series at all
@@ -35,6 +39,43 @@ shortcut goes too.
   series whose name contains what you typed, in any case. **Complete** and
   **Incomplete** then narrow the results further. The **Unassigned** block
   is hidden while a search is active. **Clear** shows every series again.
+
+## Your next volume
+
+Once you have finished, paused or are reading a volume, the card and the series'
+own page say where you are:
+
+- **You are on: #2** — the volume you are reading. If you are reading several,
+  it is the furthest one. If you are reading none, it is a volume you paused,
+  until you finish a later one or the same one in another format.
+- **Next for you: #3** — the first volume after the furthest one you have
+  reached. A volume you skipped earlier on is not suggested. One you marked
+  **Did not finish** is passed over. For a film that status is called
+  **Stopped watching**, and for a game **Dropped**.
+- **#3 is missing** — the next number is not in your library, so the volume
+  shown comes after a hole.
+
+When the volume shown is not on your shelf, **(Wishlist)** or **(Not owned)**
+follows its title. When you have the same number twice, a copy you own is named
+before one on your wishlist.
+
+On the series' own page, **Add to Up Next** puts the volume shown in
+[your Up Next list](home.md#your-up-next-list). The button is not there while
+the volume is in progress.
+
+Books, films, video games and board games are counted separately, so a film never
+follows a novel. Audiobooks, ebooks, comics and manga count as books. The line
+has room for one volume: Shelf looks at your books first, then films, video games
+and board games. Music and magazines have no reading status, so they are never
+suggested.
+
+This follows your own reading status, so each member sees their own next volume.
+A private volume you cannot see reads as missing. Volumes without a number are
+left out. When you have read everything up to the last volume in your library,
+nothing is shown.
+
+When you press **+ Wishlist** and the new volume may change the line, the line goes
+away. The right volume shows the next time the page loads.
 
 ## With Hardcover connected
 
@@ -62,7 +103,9 @@ your own affiliate tags.
 
 Each series has its own page. To open it, click the series name on an item
 page, or the series name on a card on the Series page. **All series** takes
-you back. The page has the same covers and actions as the series' card.
+you back. The page has the same covers and actions as the series' card. It also
+has the **Add to Up Next** button for [your next volume](#your-next-volume), which
+the card does not have.
 
 After a completeness check, the page lists every book in Hardcover's list
 for the series. Each book has a label: **Owned**, **On wishlist** or

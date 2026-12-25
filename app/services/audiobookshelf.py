@@ -11,7 +11,7 @@ import httpx
 from app import config, household, i18n
 from app.database import get_db
 from app.row_ids import SQLITE_INT_MAX
-from app.services import covers, integration_url, outbound, publish_year, title_match
+from app.services import cover_fill, covers, integration_url, outbound, publish_year, title_match
 from app.services import provider_fields
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
@@ -601,11 +601,15 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
 
                         # A cover is downloaded only for an item without one. ABS
                         # gives no cover version, so downloading for a changed item
-                        # could destroy a cover the user chose.
+                        # could destroy a cover the user chose. One saved during the
+                        # download is kept for the same reason (`cover_fill`).
                         if not outcome.fetch_cover:
                             continue
                         try:
-                            # Capped while streaming and validated by store_cover. No
+                            seen = cover_fill.read(outcome.item_id)
+                            if not seen or seen["cover_path"]:
+                                continue
+                            # Capped while streaming and validated by `attach`. No
                             # allowlist: the ABS host is admin-configured and LAN is
                             # normal (G12). One attempt, as before (retries=0).
                             cover_resp, body = await outbound.fetch_capped(
@@ -616,16 +620,8 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                                 headers=headers,
                                 params={"width": 400},
                             )
-                            stored = None
-                            if cover_resp.status_code == 200 and body is not None:
-                                stored = covers.store_cover(
-                                    f"{outcome.item_id}.jpg", body, min_size=covers._DOWNLOAD_MIN_SIZE
-                                )
-                            if stored:
-                                with get_db() as db:
-                                    covers.set_item_cover(
-                                        db, outcome.item_id, f"covers/{outcome.item_id}.jpg",
-                                        touch=False)
+                            if cover_resp.status_code == 200:
+                                cover_fill.attach(seen, body, same=("abs_id",), touch=False)
                         except Exception:
                             logger.debug("Failed to download cover for ABS item %s", abs_id, exc_info=True)
 

@@ -61,7 +61,7 @@ msgid "Value"
 msgstr "Wert"
 
 #: app/browse_columns.py:69 app/features.py:186 app/nav.py:51
-#: app/services/audnexus.py:210 app/templates/browse.html:82
+#: app/services/audnexus.py:211 app/templates/browse.html:82
 #: app/templates/fragments/manual_add_form.html:157 app/templates/home.html:132
 #: app/templates/item_edit.html:95 app/templates/item_edit.html:252
 #: app/templates/item_edit.html:256 app/templates/location_order.html:42
@@ -70,13 +70,13 @@ msgstr "Wert"
 msgid "Series"
 msgstr "Reihe"
 
-#: app/browse_columns.py:70 app/services/audnexus.py:206
+#: app/browse_columns.py:70 app/services/audnexus.py:207
 #: app/templates/fragments/manual_add_form.html:98
 #: app/templates/item_edit.html:139
 msgid "Publisher"
 msgstr "Verlag"
 
-#: app/browse_columns.py:71 app/services/audnexus.py:207
+#: app/browse_columns.py:71 app/services/audnexus.py:208
 #: app/templates/fragments/manual_add_form.html:101
 #: app/templates/fragments/music_match.html:29 app/templates/item_edit.html:140
 msgid "Year"
@@ -209,7 +209,7 @@ msgid "Manga"
 msgstr "Manga"
 
 #: app/config.py:27 app/routers/items_catalog.py:225
-#: app/routers/items_common.py:807
+#: app/routers/items_common.py:789
 msgid "Video Game"
 msgstr "Videospiel"
 
@@ -843,9 +843,9 @@ msgstr "Diese Seite war für jemand anderen geöffnet. Lade sie neu und versuche
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/items.py:917 app/routers/items.py:1271 app/routers/items.py:1404
-#: app/routers/items_covers.py:292 app/routers/items_covers.py:340
-#: app/routers/items_covers.py:374 app/routers/items_covers.py:406
-#: app/routers/items_covers.py:455 app/routers/items_rating.py:60
+#: app/routers/items_covers.py:299 app/routers/items_covers.py:347
+#: app/routers/items_covers.py:381 app/routers/items_covers.py:413
+#: app/routers/items_covers.py:462 app/routers/items_rating.py:60
 #: app/routers/items_rating.py:73 app/routers/items_reads.py:93
 #: app/routers/items_reads.py:140 app/routers/items_reads.py:167
 #: app/routers/items_reads.py:182 app/routers/items_reads.py:187
@@ -1487,11 +1487,11 @@ msgstr "Export fehlgeschlagen – prüfe die Server-Protokolle"
 msgid "Choose at least one status to import."
 msgstr "Wähle mindestens einen Status für den Import."
 
-#: app/routers/hardcover.py:602
+#: app/routers/hardcover.py:604
 msgid "Your Hardcover account changed during the import. The books already imported are kept. Start the import again."
 msgstr "Dein Hardcover-Konto wurde während des Imports geändert. Die bereits importierten Bücher bleiben erhalten. Starte den Import erneut."
 
-#: app/routers/hardcover.py:641
+#: app/routers/hardcover.py:658
 msgid "Import failed — check server logs"
 msgstr "Import fehlgeschlagen – prüfe die Server-Protokolle"
 
@@ -1585,7 +1585,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
 #: app/routers/items.py:587 app/routers/items_board_games.py:302
-#: app/routers/items_common.py:689 app/routers/items_film_scan.py:181
+#: app/routers/items_common.py:671 app/routers/items_film_scan.py:181
 #: app/routers/items_music_scan.py:196
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
@@ -1660,24 +1660,24 @@ msgstr "Client-ID und Client-Secret sind beide erforderlich"
 msgid "No title for this game"
 msgstr "Kein Titel für dieses Spiel"
 
-#: app/routers/items_board_games.py:380 app/routers/items_board_games.py:456
+#: app/routers/items_board_games.py:380 app/routers/items_board_games.py:489
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr "Spieldaten konnten nicht von BoardGameGeek geladen werden"
 
-#: app/routers/items_board_games.py:436
+#: app/routers/items_board_games.py:468
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr "Hinterlege zuerst in den Einstellungen ein BoardGameGeek-Token"
 
-#: app/routers/items_board_games.py:450
+#: app/routers/items_board_games.py:483
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr "Bei BoardGameGeek gibt es kein eindeutiges Spiel namens „%(title)s“ – nutze „Cover suchen“ oder korrigiere den Titel"
 
-#: app/routers/items_board_games.py:454
+#: app/routers/items_board_games.py:487
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr "BoardGameGeek war nicht erreichbar – prüfe die Verbindung und versuch es noch einmal."
 
-#: app/routers/items_board_games.py:475
+#: app/routers/items_board_games.py:515
 msgid "Updated from BoardGameGeek"
 msgstr "Von BoardGameGeek aktualisiert"
 
@@ -1738,15 +1738,15 @@ msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "%(count)s Feld von Audible ergänzt: %(fields)s."
 msgstr[1] "%(count)s Felder von Audible ergänzt: %(fields)s."
 
-#: app/routers/items_common.py:525
+#: app/routers/items_common.py:507
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Datensuche fehlgeschlagen – prüfe die Verbindung"
 
-#: app/routers/items_common.py:836
+#: app/routers/items_common.py:818
 msgid "Set the disc format on its own, not with another field."
 msgstr "Setze das Disc-Format allein, nicht zusammen mit einem anderen Feld."
 
-#: app/routers/items_common.py:852
+#: app/routers/items_common.py:834
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "Keiner der gewählten Einträge ist eine DVD oder Blu-ray, daher wurde kein Disc-Format gesetzt."
 
@@ -1755,35 +1755,35 @@ msgstr "Keiner der gewählten Einträge ist eine DVD oder Blu-ray, daher wurde k
 msgid "No ISBN"
 msgstr "Keine ISBN"
 
-#: app/routers/items_covers.py:91
+#: app/routers/items_covers.py:98
 msgid "No cover found"
 msgstr "Kein Cover gefunden"
 
-#: app/routers/items_covers.py:107
+#: app/routers/items_covers.py:114
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
 msgstr "Die Cover-Suche für Brettspiele braucht ein BoardGameGeek-Token – trage es unter Einstellungen → Dienste ein."
 
-#: app/routers/items_covers.py:125
+#: app/routers/items_covers.py:132
 msgid "Use Find cover on the item page to see artwork for the saved release."
 msgstr "Nutze auf der Eintragsseite „Cover suchen“, um die Bilder der gespeicherten Veröffentlichung zu sehen."
 
-#: app/routers/items_covers.py:192
+#: app/routers/items_covers.py:199
 msgid "This artwork choice has expired or the item has changed. Open Find cover again."
 msgstr "Diese Bildauswahl ist abgelaufen oder der Eintrag hat sich geändert. Öffne „Cover suchen“ erneut."
 
-#: app/routers/items_covers.py:203
+#: app/routers/items_covers.py:210
 msgid "No valid MusicBrainz release is saved for this item."
 msgstr "Für diesen Eintrag ist keine gültige MusicBrainz-Veröffentlichung gespeichert."
 
-#: app/routers/items_covers.py:211
+#: app/routers/items_covers.py:218
 msgid "No artwork found for this release."
 msgstr "Für diese Veröffentlichung wurde kein Bild gefunden."
 
-#: app/routers/items_covers.py:213
+#: app/routers/items_covers.py:220
 msgid "The Cover Art Archive is unavailable. Try again later."
 msgstr "Das Cover Art Archive ist nicht verfügbar. Versuch es später noch mal."
 
-#: app/routers/items_covers.py:563
+#: app/routers/items_covers.py:570
 msgid "Cover retry failed — check server logs"
 msgstr "Erneuter Coverabruf fehlgeschlagen – prüfe die Server-Protokolle"
 
@@ -1805,7 +1805,7 @@ msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: 
 msgstr "Die Datei ist kein UTF-8-Text. Exportiere sie als UTF-8 neu (in einer Tabellen-App: Speichern unter → CSV UTF-8) und lade sie erneut hoch."
 
 #: app/routers/items_music_scan.py:396 app/routers/items_music_scan.py:400
-#: app/routers/music.py:488
+#: app/routers/music.py:493
 msgid "Could not fetch this release from MusicBrainz"
 msgstr "Diese Veröffentlichung konnte nicht von MusicBrainz abgerufen werden"
 
@@ -2103,100 +2103,100 @@ msgstr "Ungültige Reihenfolge der Exemplare"
 msgid "Invalid sort order"
 msgstr "Ungültige Sortierung"
 
-#: app/routers/music.py:65 app/routers/music.py:484
+#: app/routers/music.py:68 app/routers/music.py:489
 msgid "MusicBrainz is rate-limiting requests. Try again shortly."
 msgstr "MusicBrainz begrenzt gerade die Anfragen. Versuche es gleich noch einmal."
 
-#: app/routers/music.py:66 app/routers/music.py:494
+#: app/routers/music.py:69 app/routers/music.py:499
 msgid "MusicBrainz could not be reached."
 msgstr "MusicBrainz war nicht erreichbar."
 
-#: app/routers/music.py:67
+#: app/routers/music.py:70
 msgid "MusicBrainz rejected the request."
 msgstr "MusicBrainz hat die Anfrage abgelehnt."
 
-#: app/routers/music.py:68 app/routers/music.py:486
+#: app/routers/music.py:71 app/routers/music.py:491
 msgid "No matching releases were found."
 msgstr "Keine passenden Veröffentlichungen gefunden."
 
-#: app/routers/music.py:69
+#: app/routers/music.py:72
 msgid "MusicBrainz search failed."
 msgstr "Die Suche bei MusicBrainz ist fehlgeschlagen."
 
-#: app/routers/music.py:180 app/templates/music.html:68
+#: app/routers/music.py:185 app/templates/music.html:68
 msgid "Choose format"
 msgstr "Format wählen"
 
-#: app/routers/music.py:279
+#: app/routers/music.py:284
 msgid "This release is already in another library on this server."
 msgstr "Diese Veröffentlichung ist auf diesem Server schon in einer anderen Bibliothek."
 
-#: app/routers/music.py:287
+#: app/routers/music.py:292
 msgid "This release is already in a library or in Trash."
 msgstr "Diese Veröffentlichung ist bereits in einer Bibliothek oder im Papierkorb."
 
-#: app/routers/music.py:332
+#: app/routers/music.py:337
 msgid "Choose a music format before adding this release"
 msgstr "Wähle ein Musikformat, bevor du diese Veröffentlichung hinzufügst"
 
-#: app/routers/music.py:363
+#: app/routers/music.py:368
 msgid "Selected location no longer exists"
 msgstr "Der gewählte Ort existiert nicht mehr"
 
-#: app/routers/music.py:416 app/routers/music.py:655
+#: app/routers/music.py:421 app/routers/music.py:660
 msgid "Editor role required"
 msgstr "Bearbeitungsrecht erforderlich"
 
-#: app/routers/music.py:419 app/routers/music.py:647 app/routers/music.py:726
-#: app/routers/music.py:763
+#: app/routers/music.py:424 app/routers/music.py:652 app/routers/music.py:731
+#: app/routers/music.py:768
 msgid "Music release not found"
 msgstr "Musik-Veröffentlichung nicht gefunden"
 
-#: app/routers/music.py:422
+#: app/routers/music.py:427
 msgid "This item already has a MusicBrainz release."
 msgstr "Dieser Eintrag ist bereits mit einer MusicBrainz-Veröffentlichung verknüpft."
 
-#: app/routers/music.py:437
+#: app/routers/music.py:442
 msgid "The release format does not match this item."
 msgstr "Das Format der Veröffentlichung passt nicht zu diesem Eintrag."
 
-#: app/routers/music.py:468
+#: app/routers/music.py:473
 msgid "Choose a release or enter a search term."
 msgstr "Wähle eine Veröffentlichung aus oder gib einen Suchbegriff ein."
 
-#: app/routers/music.py:497
+#: app/routers/music.py:502
 msgid "This release has no complete track listing on MusicBrainz, so it cannot be matched."
 msgstr "Für diese Veröffentlichung fehlt auf MusicBrainz eine vollständige Titelliste. Sie kann daher nicht zugeordnet werden."
 
-#: app/routers/music.py:500 app/routers/music.py:516
+#: app/routers/music.py:505 app/routers/music.py:521
 msgid "MusicBrainz returned invalid release details."
 msgstr "MusicBrainz hat ungültige Angaben zur Veröffentlichung geliefert."
 
-#: app/routers/music.py:521
+#: app/routers/music.py:526
 msgid "This review is no longer valid. Review the release again."
 msgstr "Diese Vorschau ist nicht mehr gültig. Prüfe die Veröffentlichung erneut."
 
-#: app/routers/music.py:550 app/routers/music.py:610
+#: app/routers/music.py:555 app/routers/music.py:615
 msgid "The release could not be saved. No changes were made."
 msgstr "Die Veröffentlichung konnte nicht gespeichert werden. Es wurde nichts geändert."
 
-#: app/routers/music.py:584
+#: app/routers/music.py:589
 msgid "This item has no MusicBrainz release to refresh."
 msgstr "Dieser Eintrag hat keine MusicBrainz-Veröffentlichung, die aktualisiert werden kann."
 
-#: app/routers/music.py:589
+#: app/routers/music.py:594
 msgid "MusicBrainz has no release with this id."
 msgstr "MusicBrainz hat keine Veröffentlichung mit dieser ID."
 
-#: app/routers/music.py:728
+#: app/routers/music.py:733
 msgid "Discogs is not configured"
 msgstr "Discogs ist nicht eingerichtet"
 
-#: app/routers/music.py:733 app/routers/music.py:735
+#: app/routers/music.py:738 app/routers/music.py:740
 msgid "Invalid Discogs release id"
 msgstr "Ungültige Discogs-Veröffentlichungs-ID"
 
-#: app/routers/music.py:744
+#: app/routers/music.py:749
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs hat keine konkrete Veröffentlichung zurückgegeben"
 
@@ -2422,69 +2422,69 @@ msgstr "war in %(old)s, geändert zu %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "War in %(old)s, geändert zu %(new)s"
 
-#: app/routers/series.py:186 app/routers/series.py:489
-#: app/routers/series.py:549 app/routers/series.py:662
-#: app/routers/series.py:771 app/routers/series.py:808
+#: app/routers/series.py:190 app/routers/series.py:493
+#: app/routers/series.py:553 app/routers/series.py:666
+#: app/routers/series.py:775 app/routers/series.py:812
 msgid "Series name required"
 msgstr "Name der Reihe erforderlich"
 
-#: app/routers/series.py:191 app/routers/series.py:813
+#: app/routers/series.py:195 app/routers/series.py:817
 msgid "Hardcover integration not configured"
 msgstr "Hardcover-Anbindung nicht eingerichtet"
 
-#: app/routers/series.py:214
+#: app/routers/series.py:218
 msgid "Only a series with a book in it can be checked on Hardcover."
 msgstr "Nur eine Reihe mit mindestens einem Buch kann bei Hardcover geprüft werden."
 
-#: app/routers/series.py:219
+#: app/routers/series.py:223
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Reihe auf Hardcover nicht gefunden (oder Abfrage fehlgeschlagen)"
 
-#: app/routers/series.py:553
+#: app/routers/series.py:557
 msgid "complete must be '0' or '1'"
 msgstr "complete muss '0' oder '1' sein"
 
-#: app/routers/series.py:565 app/routers/series.py:682
-#: app/routers/series.py:780
+#: app/routers/series.py:569 app/routers/series.py:686
+#: app/routers/series.py:784
 msgid "Series not found"
 msgstr "Reihe nicht gefunden"
 
-#: app/routers/series.py:615
+#: app/routers/series.py:619
 msgid "Only a series with a book in it can be watched."
 msgstr "Nur eine Reihe mit mindestens einem Buch kann beobachtet werden."
 
-#: app/routers/series.py:635
+#: app/routers/series.py:639
 #, python-format
 msgid "Watching %(name)s"
 msgstr "%(name)s wird beobachtet"
 
-#: app/routers/series.py:635
+#: app/routers/series.py:639
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "%(name)s wird nicht mehr beobachtet"
 
-#: app/routers/series.py:664
+#: app/routers/series.py:668
 msgid "New series name required"
 msgstr "Neuer Name der Reihe erforderlich"
 
-#: app/routers/series.py:667
+#: app/routers/series.py:671
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Name der Reihe zu lang (max. %(max)s Zeichen)"
 
-#: app/routers/series.py:672
+#: app/routers/series.py:676
 msgid "That is already the series name"
 msgstr "So heißt die Reihe schon"
 
-#: app/routers/series.py:820
+#: app/routers/series.py:824
 msgid "Only a series with a book in it can be fetched from Hardcover."
 msgstr "Nur eine Reihe mit mindestens einem Buch kann von Hardcover abgerufen werden."
 
-#: app/routers/series.py:829
+#: app/routers/series.py:833
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover hat keine Zusammenfassung für diese Reihe – füge unten eine hinzu"
 
-#: app/routers/series.py:842
+#: app/routers/series.py:846
 msgid "This series no longer exists."
 msgstr "Diese Reihe existiert nicht mehr."
 
@@ -2717,7 +2717,7 @@ msgstr "Ungültiger Anfrageinhalt"
 msgid "URL and token are required"
 msgstr "URL und Token sind erforderlich"
 
-#: app/routers/sync.py:67 app/services/romm_sync.py:153
+#: app/routers/sync.py:67 app/services/romm_sync.py:152
 msgid "The saved token is only used with the saved address. Enter the token to test a different one."
 msgstr "Das gespeicherte Token wird nur mit der gespeicherten Adresse verwendet. Gib das Token ein, um eine andere Adresse zu testen."
 
@@ -3082,27 +3082,27 @@ msgstr "Vereinigtes Königreich"
 msgid "United States"
 msgstr "Vereinigte Staaten"
 
-#: app/services/audnexus.py:203 app/templates/item_edit.html:124
+#: app/services/audnexus.py:204 app/templates/item_edit.html:124
 msgid "Subtitle"
 msgstr "Untertitel"
 
-#: app/services/audnexus.py:204
+#: app/services/audnexus.py:205
 msgid "Authors"
 msgstr "Autoren"
 
-#: app/services/audnexus.py:205 app/templates/item_edit.html:425
+#: app/services/audnexus.py:206 app/templates/item_edit.html:425
 msgid "Narrator"
 msgstr "Sprecher"
 
-#: app/services/audnexus.py:208
+#: app/services/audnexus.py:209
 msgid "Duration"
 msgstr "Dauer"
 
-#: app/services/audnexus.py:209 app/templates/item_detail.html:152
+#: app/services/audnexus.py:210 app/templates/item_detail.html:152
 msgid "Synopsis"
 msgstr "Inhalt"
 
-#: app/services/audnexus.py:211
+#: app/services/audnexus.py:212
 msgid "Series number"
 msgstr "Nummer in der Reihe"
 
@@ -3993,11 +3993,11 @@ msgstr "Dem Komga-Kandidaten fehlen ID, Bibliothek oder Titel"
 msgid "Refreshing this Komga holding would give it an ISBN an item in Trash already holds"
 msgstr "Beim Aktualisieren dieses Komga-Bestands bekäme er eine ISBN, die ein Eintrag im Papierkorb schon hat"
 
-#: app/services/komga_sync.py:119
+#: app/services/komga_sync.py:118
 msgid "Changing the address needs the API key again. Enter it, or tick \"Remove saved API key\". Nothing was saved."
 msgstr "Wenn du die Adresse änderst, wird der API-Schlüssel erneut benötigt. Gib ihn ein oder aktiviere „Gespeicherten API-Schlüssel entfernen“. Es wurde nichts gespeichert."
 
-#: app/services/komga_sync.py:163
+#: app/services/komga_sync.py:162
 msgid "The saved API key is only used with the saved address. Enter the API key to test a different one."
 msgstr "Der gespeicherte API-Schlüssel wird nur mit der gespeicherten Adresse verwendet. Gib den API-Schlüssel ein, um eine andere Adresse zu testen."
 
@@ -4368,7 +4368,7 @@ msgstr "RomM-Seitenwechsel kam nicht voran"
 msgid "RomM ROM id is required"
 msgstr "RomM-ROM-ID erforderlich"
 
-#: app/services/romm_sync.py:115
+#: app/services/romm_sync.py:114
 #: app/templates/fragments/settings/abs_refusal.html:7
 msgid "Changing the address needs the token again. Enter it, or tick \"Remove saved token\". Nothing was saved."
 msgstr "Wenn du die Adresse änderst, wird das Token erneut benötigt. Gib es ein oder aktiviere „Gespeichertes Token entfernen“. Es wurde nichts gespeichert."
@@ -4687,7 +4687,7 @@ msgstr "Der Laden-Modus ist die einzige Seite, die offline funktioniert. Öffne 
 #: app/templates/fragments/reading_goal.html:61
 #: app/templates/fragments/reading_status.html:127
 #: app/templates/fragments/saved_searches.html:94
-#: app/templates/fragments/series_card.html:178
+#: app/templates/fragments/series_card.html:206
 #: app/templates/fragments/settings/buy_links.html:51
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:113
@@ -5438,7 +5438,7 @@ msgstr "Unterorte einbeziehen"
 
 #: app/templates/browse.html:368
 #: app/templates/fragments/filter_counts_oob.html:35
-#: app/templates/fragments/series_card.html:239 app/templates/home.html:75
+#: app/templates/fragments/series_card.html:267 app/templates/home.html:75
 #: app/templates/music_item.html:32 app/templates/stats.html:16
 msgid "Owned"
 msgstr "Im Besitz"
@@ -5448,7 +5448,8 @@ msgstr "Im Besitz"
 #: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
-#: app/templates/fragments/series_card.html:205
+#: app/templates/fragments/series_card.html:133
+#: app/templates/fragments/series_card.html:233
 #: app/templates/fragments/settings/data.html:300
 #: app/templates/fragments/settings/data.html:334 app/templates/home.html:8
 #: app/templates/home.html:79 app/templates/item_detail.html:66
@@ -5957,9 +5958,9 @@ msgstr "Notiz (optional)"
 #: app/templates/fragments/item_copy_departure.html:72
 #: app/templates/fragments/item_copy_edit.html:118
 #: app/templates/fragments/music_match.html:39
-#: app/templates/fragments/series_card.html:129
-#: app/templates/fragments/series_card.html:143
-#: app/templates/fragments/series_card.html:182 app/templates/home.html:226
+#: app/templates/fragments/series_card.html:157
+#: app/templates/fragments/series_card.html:171
+#: app/templates/fragments/series_card.html:210 app/templates/home.html:226
 #: app/templates/intake.html:49 app/templates/item_edit.html:444
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -6249,17 +6250,17 @@ msgstr "am %(date)s: %(price)s"
 msgid "Buy:"
 msgstr "Kaufen:"
 
-#: app/templates/fragments/series_card.html:263
+#: app/templates/fragments/series_card.html:291
 #: app/templates/item_detail.html:71
 msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
 msgstr "Partner-Links mit deinen eigenen Tags (Einstellungen &rarr; Bibliothek &rarr; Kauflinks)."
 
-#: app/templates/fragments/series_card.html:264
+#: app/templates/fragments/series_card.html:292
 #: app/templates/item_detail.html:71
 msgid "Open Library links support the Internet Archive."
 msgstr "Open-Library-Links unterstützen das Internet Archive."
 
-#: app/templates/fragments/series_card.html:265
+#: app/templates/fragments/series_card.html:293
 #: app/templates/item_detail.html:71
 msgid "Bookshop.org supports independent bookstores."
 msgstr "Bookshop.org unterstützt unabhängige Buchhandlungen."
@@ -6362,7 +6363,7 @@ msgstr "Weiterlesen"
 msgid "Show less"
 msgstr "Weniger anzeigen"
 
-#: app/templates/fragments/series_card.html:75
+#: app/templates/fragments/series_card.html:82
 #: app/templates/item_detail.html:168
 msgid "Fetch synopsis"
 msgstr "Inhaltsangabe laden"
@@ -7690,7 +7691,7 @@ msgstr "Noch keine Reihen"
 msgid "Items gain a series when metadata lookup finds one, or when you set it manually while editing."
 msgstr "Einträge bekommen eine Reihe, wenn die Datensuche eine findet oder wenn du sie beim Bearbeiten selbst setzt."
 
-#: app/templates/fragments/series_card.html:45 app/templates/series.html:52
+#: app/templates/fragments/series_card.html:52 app/templates/series.html:52
 msgid "Complete"
 msgstr "Vollständig"
 
@@ -8168,7 +8169,7 @@ msgstr "Das heißt nicht, dass nichts kommt: Hardcover listet einen Band viellei
 msgid "announced — date TBA"
 msgstr "angekündigt – Datum offen"
 
-#: app/templates/fragments/series_card.html:253 app/templates/upcoming.html:43
+#: app/templates/fragments/series_card.html:281 app/templates/upcoming.html:43
 msgid "+ Wishlist"
 msgstr "+ Wunschliste"
 
@@ -8534,6 +8535,7 @@ msgid "This item"
 msgstr "Dieser Eintrag"
 
 #: app/templates/fragments/also_available_as.html:26
+#: app/templates/fragments/series_card.html:133
 msgid "Not owned"
 msgstr "Nicht im Besitz"
 
@@ -8649,7 +8651,7 @@ msgid "Missing so far"
 msgstr "Fehlt bisher"
 
 #: app/templates/fragments/audit_report.html:103
-#: app/templates/fragments/series_card.html:241
+#: app/templates/fragments/series_card.html:269
 msgid "Missing"
 msgstr "Fehlt"
 
@@ -10421,146 +10423,159 @@ msgstr "%(provider)s war nicht erreichbar &mdash; prüfe die Verbindung und vers
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly."
 msgstr "%(provider)s hat einen Fehler gemeldet &mdash; vielleicht ist das kein echter Fehltreffer. Versuche es gleich noch einmal."
 
-#: app/templates/fragments/series_card.html:51
+#: app/templates/fragments/series_card.html:58
 #, python-format
 msgid "%(n)s owned"
 msgstr "%(n)s im Besitz"
 
-#: app/templates/fragments/series_card.html:51
+#: app/templates/fragments/series_card.html:58
 #, python-format
 msgid "%(n)s wishlisted"
 msgstr "%(n)s auf der Wunschliste"
 
-#: app/templates/fragments/series_card.html:53
+#: app/templates/fragments/series_card.html:60
 msgid "possibly missing"
 msgstr "fehlen vielleicht"
 
-#: app/templates/fragments/series_card.html:55
+#: app/templates/fragments/series_card.html:62
 #, python-format
 msgid "+%(n)s more"
 msgstr "+%(n)s weitere"
 
-#: app/templates/fragments/series_card.html:59
+#: app/templates/fragments/series_card.html:66
 msgid "Not found on Hardcover"
 msgstr "Bei Hardcover nicht gefunden"
 
-#: app/templates/fragments/series_card.html:66
-#: app/templates/fragments/series_card.html:68
+#: app/templates/fragments/series_card.html:73
+#: app/templates/fragments/series_card.html:75
 msgctxt "series watch"
 msgid "Watching"
 msgstr "Wird beobachtet"
 
-#: app/templates/fragments/series_card.html:66
+#: app/templates/fragments/series_card.html:73
 msgid "Watch for new volumes"
 msgstr "Auf neue Bände beobachten"
 
-#: app/templates/fragments/series_card.html:76
+#: app/templates/fragments/series_card.html:83
 msgid "Fetching…"
 msgstr "Wird geladen …"
 
-#: app/templates/fragments/series_card.html:84
+#: app/templates/fragments/series_card.html:91
 msgid "Refresh"
 msgstr "Aktualisieren"
 
-#: app/templates/fragments/series_card.html:84
+#: app/templates/fragments/series_card.html:91
 msgid "Check completeness"
 msgstr "Vollständigkeit prüfen"
 
-#: app/templates/fragments/series_card.html:85
+#: app/templates/fragments/series_card.html:92
 msgid "Checking…"
 msgstr "Wird geprüft …"
 
-#: app/templates/fragments/series_card.html:91
+#: app/templates/fragments/series_card.html:98
 msgid "Series actions"
 msgstr "Aktionen für die Reihe"
 
-#: app/templates/fragments/series_card.html:104
+#: app/templates/fragments/series_card.html:111
 msgid "Rename series…"
 msgstr "Reihe umbenennen …"
 
-#: app/templates/fragments/series_card.html:107
+#: app/templates/fragments/series_card.html:114
 msgid "Remove all books…"
 msgstr "Alle Bücher entfernen …"
 
-#: app/templates/fragments/series_card.html:117
+#: app/templates/fragments/series_card.html:131
+msgid "You are on:"
+msgstr "Du bist bei:"
+
+#: app/templates/fragments/series_card.html:131
+msgid "Next for you:"
+msgstr "Als Nächstes für dich:"
+
+#: app/templates/fragments/series_card.html:134
+#, python-format
+msgid "#%(n)s is missing"
+msgstr "#%(n)s fehlt"
+
+#: app/templates/fragments/series_card.html:145
 msgid "Rename this series. Typing the name of another series merges the two."
 msgstr "Benenne diese Reihe um. Gibst du den Namen einer anderen Reihe ein, werden beide zusammengeführt."
 
-#: app/templates/fragments/series_card.html:118
+#: app/templates/fragments/series_card.html:146
 msgid "Series name"
 msgstr "Name der Reihe"
 
-#: app/templates/fragments/series_card.html:122
+#: app/templates/fragments/series_card.html:150
 msgid "Both series' books will be combined under"
 msgstr "Die Bücher beider Reihen werden zusammengefasst unter"
 
-#: app/templates/fragments/series_card.html:122
+#: app/templates/fragments/series_card.html:150
 msgid ", keeping their positions as-is."
 msgstr ", ihre Bandnummern bleiben wie sie sind."
 
-#: app/templates/fragments/series_card.html:137
+#: app/templates/fragments/series_card.html:165
 msgid "Remove all books from this series?"
 msgstr "Alle Bücher aus dieser Reihe entfernen?"
 
-#: app/templates/fragments/series_card.html:139
+#: app/templates/fragments/series_card.html:167
 #, python-format
 msgid "will no longer belong to &ldquo;%(name)s&rdquo;. The books stay in your library."
 msgstr "gehören nicht mehr zu &bdquo;%(name)s&ldquo;. Die Bücher bleiben in deiner Bibliothek."
 
-#: app/templates/fragments/series_card.html:147
+#: app/templates/fragments/series_card.html:175
 msgid "Remove books"
 msgstr "Bücher entfernen"
 
-#: app/templates/fragments/series_card.html:148
+#: app/templates/fragments/series_card.html:176
 msgid "Removing…"
 msgstr "Wird entfernt …"
 
-#: app/templates/fragments/series_card.html:164
+#: app/templates/fragments/series_card.html:192
 msgid "Edit synopsis"
 msgstr "Zusammenfassung bearbeiten"
 
-#: app/templates/fragments/series_card.html:165
+#: app/templates/fragments/series_card.html:193
 msgid "+ Add synopsis"
 msgstr "+ Zusammenfassung hinzufügen"
 
-#: app/templates/fragments/series_card.html:171
+#: app/templates/fragments/series_card.html:199
 msgid "What is this series about?"
 msgstr "Worum geht es in dieser Reihe?"
 
-#: app/templates/fragments/series_card.html:179
+#: app/templates/fragments/series_card.html:207
 #: app/templates/fragments/settings/integrations.html:228
 msgid "Saving…"
 msgstr "Wird gespeichert …"
 
-#: app/templates/fragments/series_card.html:219
+#: app/templates/fragments/series_card.html:247
 msgid "Hardcover lists"
 msgstr "Hardcover listet"
 
-#: app/templates/fragments/series_card.html:219
+#: app/templates/fragments/series_card.html:247
 msgid "volumes —"
 msgstr "Bände —"
 
-#: app/templates/fragments/series_card.html:220
+#: app/templates/fragments/series_card.html:248
 msgid "you have them all!"
 msgstr "du hast alle!"
 
-#: app/templates/fragments/series_card.html:221
+#: app/templates/fragments/series_card.html:249
 msgid "none missing;"
 msgstr "keiner fehlt;"
 
-#: app/templates/fragments/series_card.html:221
+#: app/templates/fragments/series_card.html:249
 msgid "on your wishlist."
 msgstr "auf deiner Wunschliste."
 
-#: app/templates/fragments/series_card.html:222
+#: app/templates/fragments/series_card.html:250
 msgid "missing:"
 msgstr "fehlen:"
 
-#: app/templates/fragments/series_card.html:240
+#: app/templates/fragments/series_card.html:268
 msgid "On wishlist"
 msgstr "Auf der Wunschliste"
 
-#: app/templates/fragments/series_card.html:255
+#: app/templates/fragments/series_card.html:283
 msgid "Wishlisted"
 msgstr "Auf der Wunschliste"
 

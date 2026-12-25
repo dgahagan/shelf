@@ -192,7 +192,11 @@ async def search_covers(isbn, token, client, google_key=None) -> provider_result
     return provider_result.combine(outcomes, provider="librarything")
 
 
-async def download_cover(item_id, isbn, token, client, google_key=None):
+async def download_cover(item_id, isbn, token, client, google_key=None, *, into=None):
+    """The first related edition's cover: `(path, candidate)`, or `(None, None)`.
+
+    `into` is a `covers.Staged`: the image is kept there and not written.
+    """
     from app.services import covers
     try:
         async with asyncio.timeout(BUDGET):
@@ -200,7 +204,7 @@ async def download_cover(item_id, isbn, token, client, google_key=None):
                 if not result.found:
                     continue
                 candidate = result.payload
-                path = await covers._download_to_item(item_id, candidate["url"], client)
+                path = await covers._download_to_item(item_id, candidate["url"], client, into=into)
                 if path:
                     return path, candidate
     except TimeoutError:

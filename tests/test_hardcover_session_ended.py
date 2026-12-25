@@ -7,6 +7,7 @@ inside a service stub, after the route's `require_role` gate (G210).
 from unittest.mock import AsyncMock
 
 from app.services import hardcover as hc
+from tests.conftest import COVER_BYTES, _insert_item
 from tests.test_hardcover_account_integrity import (
     _Hardcover, _book, _events, _linked_item, _with_token)
 
@@ -76,21 +77,26 @@ def test_an_import_checks_the_reader_before_its_cover_phase_writes(
     """codex-R3: the reader leaves after the last book is stored, during the
     cover downloads; no cover is written and the run does not end `done`."""
     from app.database import get_db
+    from app.services import cover_fill
     uid = admin_user["id"]
     _with_token(uid)
+    # A live item and its full reading: only the reader check refuses it.
+    with get_db() as db:
+        item_id = _insert_item(db, title="HC 11")
     _stub_import(monkeypatch, uid, [_book(11, 101)], delete_in=None)
     written = []
     monkeypatch.setattr("app.services.covers.set_item_cover",
                         lambda *a, **k: written.append(a))
 
-    async def cover(job, client):
+    async def cover(job, client, *, overwrite):
+        seen = cover_fill.read(job["item_id"])
         _delete_user(uid)
-        return "/covers/x.jpg"
+        return seen, COVER_BYTES
 
     monkeypatch.setattr("app.routers.hardcover._download_cover_with_fallback", cover)
     monkeypatch.setattr("app.routers.hardcover._import_single_book_metadata",
                         lambda book, overwrite, idx, *, user_id, hc_id:
-                        ("added", {"item_id": 1, "isbn": None, "cover_url": "u"}))
+                        ("added", {"item_id": item_id, "isbn": None, "cover_url": "u"}))
     events = _events(admin_client.get("/api/hardcover/import/stream"))
     _assert_ended(events)
     assert written == []

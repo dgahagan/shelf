@@ -265,12 +265,14 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
         # safe for any future producer (G29).
         background.spawn(items_common._enrich_import_covers(eligible))
     if enrich_covers and cover_hints and not os.environ.get("SHELF_DISABLE_COVER_ENRICH"):
-        for hid, url in cover_hints:  # paced by outbound's per-host interval
-            cover_queue.enqueue(hid, {"cover_url": url, "skip_title_search": True})
+        with get_db():  # idle: `enqueue` opens its own connection for each row (G264)
+            for hid, url in cover_hints:  # paced by outbound's per-host interval
+                cover_queue.enqueue(hid, {"cover_url": url, "skip_title_search": True})
         covers_queued += len(cover_hints)
     if enrich_covers and asin_rows and not os.environ.get("SHELF_DISABLE_COVER_ENRICH"):
-        for aid in asin_rows:
-            cover_queue.enqueue(aid, {"skip_title_search": True})
+        with get_db():  # idle, as above
+            for aid in asin_rows:
+                cover_queue.enqueue(aid, {"skip_title_search": True})
         covers_queued += len(asin_rows)
     # After the block has committed: auto_link opens its own connection (G112).
     # Only Audible-format rows need linking to their print editions.

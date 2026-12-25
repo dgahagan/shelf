@@ -131,109 +131,109 @@ msgstr ""
 msgid "This page did not load fully — reload it."
 msgstr ""
 
-#: static/js/components-item.js:90
+#: static/js/components-item.js:99
 #, python-brace-format
 msgid "{count} missing"
 msgstr "缺少 {count} 卷"
 
-#: static/js/components-item.js:93
+#: static/js/components-item.js:102
 #, python-brace-format
 msgid "checked {date}"
 msgstr "检查于 {date}"
 
-#: static/js/components-item.js:96 static/js/components-item.js:100
-#: static/js/components-item.js:172 static/js/components-settings.js:1250
+#: static/js/components-item.js:105 static/js/components-item.js:109
+#: static/js/components-item.js:181 static/js/components-settings.js:1250
 #: static/js/komga-settings.js:44 static/js/location-order.js:196
 #: static/js/romm-settings.js:40
 msgid "Saving…"
 msgstr "正在保存…"
 
-#: static/js/components-item.js:97
+#: static/js/components-item.js:106
 msgid "Unmark complete"
 msgstr "取消已集齐标记"
 
-#: static/js/components-item.js:97
+#: static/js/components-item.js:106
 msgid "Mark complete"
 msgstr "标记为已集齐"
 
-#: static/js/components-item.js:101
+#: static/js/components-item.js:110
 msgid "Watching"
 msgstr "已关注"
 
-#: static/js/components-item.js:101
+#: static/js/components-item.js:110
 msgid "Watch for new volumes"
 msgstr "关注新卷"
 
-#: static/js/components-item.js:119 static/js/components-item.js:125
-#: static/js/components-item.js:142 static/js/components-item.js:148
-#: static/js/components-item.js:363 static/js/components-item.js:366
-#: static/js/components-item.js:399 static/js/components-item.js:402
-#: static/js/components-item.js:497
+#: static/js/components-item.js:128 static/js/components-item.js:134
+#: static/js/components-item.js:151 static/js/components-item.js:157
+#: static/js/components-item.js:382 static/js/components-item.js:385
+#: static/js/components-item.js:418 static/js/components-item.js:421
+#: static/js/components-item.js:516
 msgid "Failed"
 msgstr "失败"
 
-#: static/js/components-item.js:121
+#: static/js/components-item.js:130
 msgid "Watching for new volumes"
 msgstr "已关注新卷"
 
-#: static/js/components-item.js:121
+#: static/js/components-item.js:130
 msgid "Stopped watching"
 msgstr "已取消关注"
 
-#: static/js/components-item.js:143
+#: static/js/components-item.js:152
 msgid "Marked complete"
 msgstr "已标记为集齐"
 
-#: static/js/components-item.js:143
+#: static/js/components-item.js:152
 msgid "Completeness cleared"
 msgstr "已清除集齐标记"
 
-#: static/js/components-item.js:173
+#: static/js/components-item.js:182
 #, python-brace-format
 msgid "Merge into {name}"
 msgstr "合并到 {name}"
 
-#: static/js/components-item.js:173
+#: static/js/components-item.js:182
 msgid "Rename"
 msgstr "重命名"
 
-#: static/js/components-item.js:190 static/js/components-item.js:206
+#: static/js/components-item.js:199 static/js/components-item.js:215
 msgid "Rename failed"
 msgstr "重命名失败"
 
-#: static/js/components-item.js:194
+#: static/js/components-item.js:203
 #, python-brace-format
 msgid "Merged {books} into {name}"
 msgstr "已将 {books} 合并到 {name}"
 
-#: static/js/components-item.js:195
+#: static/js/components-item.js:204
 #, python-brace-format
 msgid "Series renamed to {name}"
 msgstr "系列已重命名为 {name}"
 
-#: static/js/components-item.js:233 static/js/components-item.js:244
+#: static/js/components-item.js:242 static/js/components-item.js:253
 msgid "Remove failed"
 msgstr "移除失败"
 
-#: static/js/components-item.js:236
+#: static/js/components-item.js:245
 #, python-brace-format
 msgid "Removed {books} from the series"
 msgstr "已将 {books} 移出该系列"
 
-#: static/js/components-item.js:247
+#: static/js/components-item.js:256
 msgid "1 book"
 msgstr "1 本书"
 
-#: static/js/components-item.js:247
+#: static/js/components-item.js:256
 #, python-brace-format
 msgid "{count} books"
 msgstr "{count} 本书"
 
-#: static/js/components-item.js:276
+#: static/js/components-item.js:285
 msgid "Synopsis saved"
 msgstr "简介已保存"
 
-#: static/js/components-item.js:278 static/js/components-item.js:281
+#: static/js/components-item.js:287 static/js/components-item.js:290
 #: static/js/components-settings.js:286 static/js/components-settings.js:287
 #: static/js/components-settings.js:297 static/js/komga-settings.js:55
 #: static/js/komga-settings.js:131 static/js/romm-settings.js:45
@@ -241,37 +241,37 @@ msgstr "简介已保存"
 msgid "Save failed"
 msgstr "保存失败"
 
-#: static/js/components-item.js:295
+#: static/js/components-item.js:304
 msgid "Synopsis fetched from Hardcover"
 msgstr "已从 Hardcover 获取简介"
 
-#: static/js/components-item.js:303
+#: static/js/components-item.js:312
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: static/js/components-item.js:306
+#: static/js/components-item.js:315
 msgid "Fetch failed"
 msgstr "获取失败"
 
-#: static/js/components-item.js:336
+#: static/js/components-item.js:345
 msgid "Check failed"
 msgstr "检查失败"
 
-#: static/js/components-item.js:361 static/js/components-item.js:395
-#: static/js/components-item.js:496
+#: static/js/components-item.js:380 static/js/components-item.js:414
+#: static/js/components-item.js:515
 msgid "Restored from Trash"
 msgstr "已从回收站恢复"
 
-#: static/js/components-item.js:361 static/js/components-item.js:395
-#: static/js/components-item.js:496
+#: static/js/components-item.js:380 static/js/components-item.js:414
+#: static/js/components-item.js:515
 msgid "Added to wishlist"
 msgstr "已加入心愿单"
 
-#: static/js/components-item.js:472
+#: static/js/components-item.js:491
 msgid "Synced to Hardcover"
 msgstr "已同步到 Hardcover"
 
-#: static/js/components-item.js:473 static/js/components-settings.js:167
+#: static/js/components-item.js:492 static/js/components-settings.js:167
 #: static/js/components-settings.js:362 static/js/components-settings.js:446
 #: static/js/components-settings.js:488 static/js/components-settings.js:510
 #: static/js/components-settings.js:532 static/js/components.js:222
@@ -280,16 +280,16 @@ msgstr "已同步到 Hardcover"
 msgid "Connection failed"
 msgstr "连接失败"
 
-#: static/js/components-item.js:597 static/js/intake.js:417
+#: static/js/components-item.js:616 static/js/intake.js:417
 msgid "Author(s)"
 msgstr "作者"
 
-#: static/js/components-item.js:604
+#: static/js/components-item.js:623
 #, python-brace-format
 msgid "Copied fields from {title} — edit anything below before adding."
 msgstr ""
 
-#: static/js/components-item.js:653 static/js/components-item.js:657
+#: static/js/components-item.js:672 static/js/components-item.js:676
 msgid "Could not copy from that item."
 msgstr "无法从该条目复制。"
 

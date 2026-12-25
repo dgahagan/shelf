@@ -469,7 +469,7 @@ app/
                    platforms, archive, settings, auth_routes, pages
   services/        external clients + domain logic: openlibrary, hardcover, googlebooks,
                    dnb/sbn/national + bib_normalize, igdb, tmdb, isbndb, upc, covers +
-                   cover_queue, vision + tiling, audiobookshelf, archive,
+                   cover_queue + cover_fill, vision + tiling, audiobookshelf, archive,
                    reading_imports, notify, outbound
   templates/       Jinja2 pages + fragments/ for HTMX swaps
 static/            vendored JS/CSS, Alpine components, service worker, Tailwind output

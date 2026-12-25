@@ -252,7 +252,8 @@ its home.
   not while the item is in progress. Adding an item does not change its
   status, so a book you have read can wait there for a re-read. Once it is in
   the list, the button reads **Remove from Up Next**, and **Added to Up Next**
-  beside it opens the list. The list holds 20 items. When it is full, Shelf
+  beside it opens the list. [Its series' page](series.md#your-next-volume) has the
+  same button when the item is the volume named there. The list holds 20 items. When it is full, Shelf
   says so and adds nothing until you remove one.
 
   **Starting, finishing or stopping an item takes it off your list.** That is
@@ -454,6 +455,9 @@ cover-less items — but **only book-shaped ones** (books, comics, manga). It
 deliberately never touches a DVD, a game, a CD or a record: the automatic
 chain's fallback is a book-catalogue title search, and turning it loose on a
 disc once wrote a novel's cover and ISBN onto it.
+
+An automatic search only fills in what is missing. A cover, ISBN or title you
+save while it runs is kept.
 
 For a book with an ISBN, **Find cover** checks that exact edition in Google
 Books and Open Library first. When Open Library knows the edition, the picker

@@ -29,12 +29,13 @@ from app import background, household, i18n
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
-from app.services import cover_queue
+from app.services import cover_fill, cover_queue
 from app.services import authors as authors_svc
 from app.services import cross_library, scan_outcome, title_lookup, title_match, upcitemdb
 from app.services import upc as upc_svc
 from app.services import isbn as isbn_svc
-from app.services.item_write import ItemValueError, insert_item, update_item_fields, update_items_fields
+from app.services.item_write import ItemValueError, insert_item, update_items_fields
+from app.services.item_write import update_item_fields as update_item_fields  # the two cover pickers call it here
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
 from app.services import fill_sessions, lists, restore_report
 
@@ -208,7 +209,7 @@ async def _search_isbn_for_item(title: str, authors: str | None, client) -> tupl
     return None, None
 
 async def resolve_missing_cover(
-    item_id: int, client: httpx.AsyncClient, hints: dict | None = None
+    item_id: int, client: httpx.AsyncClient, hints: dict | None = None, *, expected: dict | None = None
 ) -> str | None:
     """Find and store a cover for one item that has none.
 
@@ -234,92 +235,73 @@ async def resolve_missing_cover(
     provider images on non-book media: if that hinted image fails, the generic
     Open Library title/author recovery path must not guess a book cover.
 
-    Returns the stored cover path, or None if nothing was found. Items that
-    already have a cover are left alone.
+    What a person saves meanwhile wins (`cover_fill`). The recovered ISBN is
+    stored only when title, authors, ISBN, type and source are unchanged. The
+    cover is stored only when the item is live, still has no cover, and still
+    has what the cover was found by: ISBN, ASIN and type, and for the title
+    search also title and authors. `expected` is what a queued job knew of the
+    item; the job is dropped when the item no longer has those values.
+
+    Returns the stored cover path, or None if nothing was found or stored.
+    Items that already have a cover are left alone.
     """
-    with get_db() as db:
-        row = db.execute(
-            "SELECT title, authors, isbn, asin, cover_path, media_type, source FROM items_live WHERE id = ?",
-            (item_id,),
-        ).fetchone()
-    if not row or row["cover_path"]:
+    seen = cover_fill.read(item_id)
+    if not seen or seen["cover_path"]:
+        return None
+    if expected and any(seen[name] != value for name, value in expected.items()):
+        logger.info("Cover job for item %s was dropped: the item changed while it waited", item_id)
         return None
 
-    cover_path = None
+    # The job's own ISBN, not one it recovers below: `seen` takes that one, and
+    # LibraryThing must not spend its lookups on it.
+    isbn, media_type = seen["isbn"], seen["media_type"]
+    staged = covers.Staged()  # one image, written by `attach` alone
+    same = cover_fill.BY_EDITION
+    found = None
     edition = None
     if hints:
-        cover_path = await covers.download_cover(
+        found = await covers.download_cover(
             item_id,
-            row["isbn"],
+            isbn,
             hints.get("cover_url"),
             hints.get("cover_id"),
             client,
             hardcover_cover_url=hints.get("hardcover_cover_url"),
+            into=staged,
         )
-    if not cover_path and row["asin"] and row["media_type"] == "audiobook":
-        cover_path = await audnexus.cover_for_item(item_id, row["asin"], client)
-    if not cover_path and not hints and row["isbn"]:
-        cover_path = await covers.download_cover(
-            item_id, row["isbn"], None, None, client)
+    if not found and seen["asin"] and media_type == "audiobook":
+        found = await audnexus.cover_for_item(item_id, seen["asin"], client, into=staged)
+    if not found and not hints and isbn:
+        found = await covers.download_cover(item_id, isbn, None, None, client, into=staged)
 
-    if not cover_path and hints and hints.get("skip_title_search"):
-        return None
-
-    if not cover_path:
-        found_isbn, cover_url = await _search_isbn_for_item(
-            row["title"], row["authors"], client)
-        if row["source"] == "photo_intake":
+    if not found:
+        # The callers choose book types before they wait, and an item can be
+        # retyped meanwhile: a disc must never get a novel's cover (G29).
+        if (hints and hints.get("skip_title_search")) or media_type not in cover_queue.COVER_REQUEUE_MEDIA_TYPES:
+            return None
+        found_isbn, cover_url = await _search_isbn_for_item(seen["title"], seen["authors"], client)
+        if seen["source"] == "photo_intake" or (
+                found_isbn and not isbn and not cover_fill.store_isbn(seen, found_isbn)):
             found_isbn = None
-        if found_isbn and not row["isbn"]:
-            # A provider's ISBN: pre-cleaned, dropped on failure (#54). The
-            # `taken` check stays — UNIQUE(isbn, media_type) would raise.
-            pair = isbn_svc.canonical_isbn_pair(found_isbn)
-            if pair is None:
-                logger.info("Recovered ISBN %r for item %s is not a valid ISBN — not stored",
-                            found_isbn, item_id)
-            else:
-                skipped_in_trash = False
-                with get_db() as db:
-                    taken = db.execute("SELECT id FROM items_live WHERE isbn = ? AND id != ?",
-                                       (pair[0], item_id)).fetchone()
-                    if not taken:
-                        try:
-                            update_item_fields(db, item_id, {"isbn": pair[0]})
-                        except item_write.IdentifierInTrash:
-                            # A trashed row holds the slot. Same outcome as
-                            # `taken` above: skip the rewrite and carry on
-                            # with the cover work, which is what this
-                            # function is actually for.
-                            skipped_in_trash = True
-                if skipped_in_trash:
-                    # Logged outside the `with` block — a log handler opening
-                    # its own connection would wait on the write lock (G3).
-                    logger.info(
-                        "Recovered ISBN %r for item %s is held by an item in "
-                        "Trash — not stored", pair[0], item_id)
         if cover_url:
-            cover_path = await covers.download_cover(
-                item_id, None, cover_url, None, client)
-        elif found_isbn and not row["isbn"]:
-            cover_path = await covers.download_cover(
-                item_id, found_isbn, None, None, client)
+            found = await covers.download_cover(item_id, None, cover_url, None, client, into=staged)
+        elif found_isbn and not isbn:
+            found = await covers.download_cover(item_id, found_isbn, None, None, client, into=staged)
+        if found:
+            same = cover_fill.BY_TITLE
 
     from app.services import librarything
-    if not cover_path and row["media_type"] in librarything.BOOK_TYPES and row["isbn"]:
+    if not found and media_type in librarything.BOOK_TYPES and isbn:
         with get_db() as db:
             token = get_setting(db, "librarything_token")
             google_key = get_setting(db, "google_books_api_key")
         if token:
-            cover_path, edition = await librarything.download_cover(
-                item_id, row["isbn"], token, client, google_key)
+            found, edition = await librarything.download_cover(
+                item_id, isbn, token, client, google_key, into=staged)
 
-    if cover_path:
-        with get_db() as db:
-            covers.set_item_cover(db, item_id, cover_path, touch=True)
-            if edition:
-                update_item_fields(db, item_id, {"cover_edition_isbn": edition["edition_isbn"],
-                                                 "cover_edition_language": edition["edition_language"]})
-    return cover_path
+    if not found:
+        return None
+    return cover_fill.attach(seen, staged.content, same=same, touch=True, edition=edition)
 
 def schedule_hardcover_push(item, *, rating_changed: bool = False) -> None:
     """Fire-and-forget: push the reader's state for `item` to their Hardcover account.

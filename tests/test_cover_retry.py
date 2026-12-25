@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.routers import items_common
-from tests.conftest import _insert_item
+from tests.conftest import _insert_item, cover_download
 
 
 @pytest.fixture
@@ -27,40 +27,40 @@ class TestResolveMissingCover:
     @pytest.mark.asyncio
     async def test_isbn_chain_wins_and_is_stored(self, db, no_network):
         dl, search = no_network
-        dl.return_value = "covers/7.jpg"
+        dl.side_effect = cover_download("covers/7.jpg").side_effect
         item_id = _insert_item(db, title="Dune", isbn="9780441172719")
         db.commit()
 
-        assert await items_common.resolve_missing_cover(item_id, None) == "covers/7.jpg"
+        assert await items_common.resolve_missing_cover(item_id, None) == f"covers/{item_id}.jpg"
         assert not search.called, "title search should not run when the ISBN chain works"
         row = db.execute("SELECT cover_path FROM items WHERE id = ?", (item_id,)).fetchone()
-        assert row["cover_path"] == "covers/7.jpg"
+        assert row["cover_path"] == f"covers/{item_id}.jpg"
 
     @pytest.mark.asyncio
     async def test_falls_back_to_title_search_when_isbn_chain_fails(self, db, no_network):
         """The Feynman/Solaris case: an ISBN that has no art anywhere."""
         dl, search = no_network
         search.return_value = (None, "https://covers.example/9274698.jpg")
-        dl.side_effect = [None, "covers/8.jpg"]  # ISBN chain misses, URL download lands
+        dl.side_effect = cover_download(None, "covers/8.jpg").side_effect  # ISBN chain misses, URL download lands
         item_id = _insert_item(db, title="Solaris", authors="Stanislaw Lem",
                                isbn="9780425033807")
         db.commit()
 
-        assert await items_common.resolve_missing_cover(item_id, None) == "covers/8.jpg"
+        assert await items_common.resolve_missing_cover(item_id, None) == f"covers/{item_id}.jpg"
         assert search.called
 
     @pytest.mark.asyncio
     async def test_recovers_isbn_for_an_item_that_has_none(self, db, no_network):
         dl, search = no_network
         search.return_value = ("9780553256499", None)
-        dl.return_value = "covers/9.jpg"
+        dl.side_effect = cover_download("covers/9.jpg").side_effect
         item_id = _insert_item(db, title="Surely You're Joking", isbn=None)
         db.commit()
 
-        assert await items_common.resolve_missing_cover(item_id, None) == "covers/9.jpg"
+        assert await items_common.resolve_missing_cover(item_id, None) == f"covers/{item_id}.jpg"
         row = db.execute("SELECT isbn, cover_path FROM items WHERE id = ?", (item_id,)).fetchone()
         assert row["isbn"] == "9780553256499", "recovered ISBN should be stored"
-        assert row["cover_path"] == "covers/9.jpg"
+        assert row["cover_path"] == f"covers/{item_id}.jpg"
 
     @pytest.mark.asyncio
     async def test_does_not_steal_an_isbn_another_item_holds(self, db, no_network):

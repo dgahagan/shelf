@@ -108,11 +108,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.156.0](https://github.com/dgahagan/shelf/releases/tag/v0.156.0) | **The German pages are translated.** Settings, Shelf Fill, borrow requests, the reading journal and the archive are now in German too, thanks to GpsM2. |
 | [0.155.3](https://github.com/dgahagan/shelf/releases/tag/v0.155.3) | **Many small faults on the pages, and in adding and importing.** Arrange has a second Save button, the log is readable on a phone, and one odd answer from a book service no longer loses the book. |
 | [0.155.2](https://github.com/dgahagan/shelf/releases/tag/v0.155.2) | **Selecting on a phone works tap after tap, and Photo Intake files the right book.** The bulk bar no longer covers the next card, and a photo no longer takes another book's details or adds a second copy. |
 | [0.155.0](https://github.com/dgahagan/shelf/releases/tag/v0.155.0) | **Shelf can tell you when a newer version exists.** Off until a server admin turns it on. Once a day it asks GitHub for the newest version, and shows a card on Home when there is one. |
 | [0.154.2](https://github.com/dgahagan/shelf/releases/tag/v0.154.2) | **Every Copy button works over plain HTTP, and more of Shelf follows your language.** Searches no longer show late results, and the log refreshes without losing your place. |
-| [0.154.0](https://github.com/dgahagan/shelf/releases/tag/v0.154.0) | **Shelf shows its version, and what changed in it.** Settings names the version, and one page lists the release notes, with everything since your last update marked New. |
 ---
 
 ## Suggesting something

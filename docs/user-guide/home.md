@@ -30,18 +30,18 @@ Home stores nothing of its own. The page is built from the catalogue, loans, cov
 
 Your **Up Next** list is what you mean to read, watch or play next, in the order you choose. Want to read is the whole pile; Up Next is the short list you take from it. The two are separate. Adding an item to Up Next does not change its status, and marking an item want to read does not add it to Up Next.
 
-Add an item from its own page with [**Add to Up Next**](items.md#whats-on-the-page). It goes to the end of the list. The list holds 20 items.
+Add an item from its own page with [**Add to Up Next**](items.md#whats-on-the-page). When it is the volume named on [its series' page](series.md#your-next-volume), you can add it there too. It goes to the end of the list. The list holds 20 items.
 
 There are two ways to open the list:
 
 - **Arrange**, beside the **Up next** heading on Home. The strip is hidden while the list is empty;
-- **Added to Up Next**, on the page of an item that is in the list.
+- **Added to Up Next**, on a queued item's page or on its series page when that item is the volume shown.
 
 Each item in the list has four buttons:
 
 - **Move up** and **Move down** move it one place. If the item has moved since the list was drawn (in another tab, say), the press changes nothing and shows the list as it is now; press again to move it;
 - **To top** makes it first;
-- **Remove** takes it off the list. Nothing else about the item changes, and you can add it again from its page.
+- **Remove** takes it off the list. Nothing else about the item changes, and you can add it again.
 
 Items also leave the list on their own. When you start, finish or stop one, it is no longer next, so Shelf takes it off. Pausing it or marking it want to read does not. See [Items → Add to Up Next](items.md#whats-on-the-page).
 
