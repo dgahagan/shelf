@@ -125,6 +125,8 @@ def drop_pct(previous: float | None, current: float | None) -> float | None:
 # year of lookups, this 3 to 5, and it runs on page loads. The percent is
 # `drop_pct`, in its order.
 # Params: days modifier, id bound, threshold.
+# `+p.id` keeps the planner off the rowid: SQLite 3.45 (Ubuntu 24.04) would walk
+# every lookup ever made instead of the item index.
 _RECENT_DROPS_SQL = """
 SELECT d.id, d.item_id, i.title, d.previous,
        (SELECT n.price FROM price_history n
@@ -138,7 +140,7 @@ FROM (SELECT p.id, p.item_id, p.price, p.observed_at,
       FROM price_history p
       WHERE p.item_id IN (SELECT li.item_id FROM list_items li
                           WHERE li.list_id = (SELECT id FROM lists WHERE slug = 'wishlist'))
-        AND p.observed_at > datetime('now', ?) AND p.id > ? AND p.price IS NOT NULL) d
+        AND p.observed_at > datetime('now', ?) AND +p.id > ? AND p.price IS NOT NULL) d
 JOIN items_live i ON i.id = d.item_id
 WHERE d.previous > 0 AND (d.previous - d.price) * 100 / d.previous >= ?
   AND NOT EXISTS (SELECT 1 FROM price_history r
