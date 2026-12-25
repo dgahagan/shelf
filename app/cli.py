@@ -1,12 +1,12 @@
 """Operator CLI. Run inside the container, e.g.:
 
-    docker compose exec shelf python -m app.cli reset-password admin
+    docker exec -it shelf python -m app.cli reset-password <username>
 """
 import argparse
 import getpass
 import sys
 
-from app.auth import hash_password
+from app.auth import PASSWORD_MIN, hash_password
 from app.database import get_db
 
 
@@ -25,8 +25,8 @@ def cmd_reset_password(args: argparse.Namespace) -> int:
             return 1
 
         pw1 = getpass.getpass(f"New password for '{args.username}': ")
-        if not pw1:
-            print("error: password cannot be empty", file=sys.stderr)
+        if len(pw1) < PASSWORD_MIN:
+            print(f"error: password must be at least {PASSWORD_MIN} characters", file=sys.stderr)
             return 1
         pw2 = getpass.getpass("Confirm: ")
         if pw1 != pw2:

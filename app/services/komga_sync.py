@@ -19,8 +19,7 @@ from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.crypto import decrypt_value, encrypt_value, get_encryption_key
 from app.database import get_db
-from app.services import covers, komga_books, komga_libraries, komga_records, stored_credential
-from app.services.item_write import update_item_fields
+from app.services import cover_fill, covers, komga_books, komga_libraries, komga_records, stored_credential
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +35,11 @@ def clean_url(value: str | None) -> str:
         parsed = urlsplit(text)
         parsed.port  # raises on a bad port
     except ValueError:
-        raise komga_libraries.KomgaError("Komga URL is invalid") from None
+        raise komga_libraries.KomgaError(i18n.gettext("Komga URL is invalid")) from None
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise komga_libraries.KomgaError("Komga URL must use http:// or https://")
+        raise komga_libraries.KomgaError(i18n.gettext("Komga URL must use http:// or https://"))
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise komga_libraries.KomgaError("Komga URL is invalid")
+        raise komga_libraries.KomgaError(i18n.gettext("Komga URL is invalid"))
     return text
 
 
@@ -130,14 +129,14 @@ def save_library_selection(rows: list[dict[str, Any]]) -> None:
     seen: set[str] = set()
     for row in rows:
         if not isinstance(row, dict):
-            raise komga_libraries.KomgaError("Invalid Komga library selection")
+            raise komga_libraries.KomgaError(i18n.gettext("Invalid Komga library selection"))
         library_id = str(row.get("id") or "").strip()
         kind = str(row.get("kind") or "").strip().casefold()
         included = row.get("included")
         if not library_id or library_id in seen or kind not in komga_libraries.LIBRARY_KINDS:
-            raise komga_libraries.KomgaError("Invalid Komga library selection")
+            raise komga_libraries.KomgaError(i18n.gettext("Invalid Komga library selection"))
         if not isinstance(included, bool):
-            raise komga_libraries.KomgaError("Invalid Komga library selection")
+            raise komga_libraries.KomgaError(i18n.gettext("Invalid Komga library selection"))
         seen.add(library_id)
         kinds[library_id] = kind
         if not included:
@@ -156,7 +155,7 @@ async def discover_libraries(
     server = sent or clean_url(config["url"])
     key = typed or str(config["api_key"] or "").strip()
     if not server or not key:
-        raise komga_libraries.KomgaError("Komga URL and API key are required")
+        raise komga_libraries.KomgaError(i18n.gettext("Komga URL and API key are required"))
     if not typed:
         if not stored_credential.may_use_stored(sent, config["url"]):
             raise komga_libraries.KomgaError(i18n.gettext(
@@ -183,9 +182,8 @@ async def _ingest_cover(
     item_id: int,
     komga_id: str,
 ) -> bool:
-    with get_db() as db:
-        row = db.execute("SELECT cover_path FROM items_live WHERE id = ?", (item_id,)).fetchone()
-    if row is None or row["cover_path"]:
+    seen = cover_fill.read(item_id)
+    if seen is None or seen["cover_path"]:
         return False
     try:
         response = await client.get(
@@ -196,12 +194,8 @@ async def _ingest_cover(
         return False
     if response.status_code != 200 or len(response.content) > covers.MAX_COVER_SIZE:
         return False
-    path = covers.save_uploaded_cover(item_id, response.content)
-    if not path:
-        return False
-    with get_db() as db:
-        update_item_fields(db, item_id, {"cover_path": path})
-    return True
+    return cover_fill.attach(seen, response.content, same=("media_type",), touch=True,
+                             min_size=covers.MIN_COVER_SIZE) is not None
 
 
 async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
@@ -210,7 +204,7 @@ async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
     server = clean_url(config["url"])
     key = str(config["api_key"] or "").strip()
     if not server or not key:
-        raise komga_libraries.KomgaError("Komga URL and API key are required")
+        raise komga_libraries.KomgaError(i18n.gettext("Komga URL and API key are required"))
 
     stats = {"created": 0, "adopted": 0, "updated": 0, "skipped": 0,
              "in_trash": 0, "errors": 0}
@@ -240,7 +234,7 @@ async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
         for _library, candidates in batches:
             for candidate in candidates:
                 current += 1
-                title = str(candidate.get("title") or "Komga item")
+                title = str(candidate.get("title") or i18n.gettext("Komga item"))
                 try:
                     with get_db() as db:
                         result = komga_records.persist_candidate(db, candidate)

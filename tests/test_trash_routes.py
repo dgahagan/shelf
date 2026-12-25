@@ -12,7 +12,7 @@ import pytest
 
 from app.services import item_copies, item_write, trash
 from app.services.item_write import insert_item
-from tests.conftest import _insert_borrower, _insert_location
+from tests.conftest import _insert_borrower, _insert_foreign_location, _insert_location
 
 
 def _item(db, title="Trash Route", **fields):
@@ -165,6 +165,26 @@ class TestRestoreCopy:
         assert db.execute(
             "SELECT is_primary FROM copies_live WHERE id = ?", (secondary,)
         ).fetchone()["is_primary"] == 1
+
+    @pytest.mark.parametrize("others", [0, 1])
+    def test_a_copy_at_another_librarys_location_comes_back(self, editor_client, db, others):
+        """Alone it becomes the primary, with no location. Beside another copy
+        it is a secondary and keeps what is stored."""
+        item_id, copies = _item_with_copies(db, "Theirs Back", n=1 + others)
+        copy = copies[-1]
+        item_copies.trash_copy(db, copy)
+        theirs = _insert_foreign_location(db)
+        db.execute("UPDATE item_copies SET location_id = ?, position_order = 5 WHERE id = ?",
+                   (theirs, copy))
+        db.commit()
+        seam = _physical_item(db, item_id)["location_id"]
+
+        assert editor_client.post(f"/api/trash/copies/{copy}/restore").status_code == 200
+
+        row = db.execute("SELECT * FROM copies_live WHERE id = ?", (copy,)).fetchone()
+        assert (row["is_primary"], row["location_id"], row["position_order"]) == (
+            (0, theirs, 5) if others else (1, None, None))
+        assert _physical_item(db, item_id)["location_id"] == (seam if others else None)
 
     def test_copy_of_a_trashed_item_is_refused_and_nothing_written(self, editor_client, db):
         item_id, (_primary, secondary) = _item_with_copies(db, "Item Gone")

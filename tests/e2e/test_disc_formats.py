@@ -19,6 +19,7 @@ from tests.e2e.conftest import (
     assert_page_quiet,
     attach_page_guard,
     insert_item,
+    open_bulk_actions,
 )
 from tests.e2e.test_browse_stale_filters import _chips
 
@@ -128,6 +129,7 @@ def _pick_rows(page, *item_ids):
     page.locator("button:has(span[x-text='selectModeLabel'])").click()
     for item_id in item_ids:
         page.locator(f"tr[data-item-id='{item_id}']").click()
+    open_bulk_actions(page)
     expect(page.get_by_test_id("bulk-disc-format")).to_be_visible()
 
 
@@ -145,7 +147,7 @@ def test_bulk_sets_and_clears_the_disc_format_of_the_films_only(live_server, aut
 
     # The toast is stored before the reload and shown by the page that comes back.
     toast = page.locator("#toast-container")
-    expect(toast).to_contain_text("Updated 1 items", timeout=10_000)
+    expect(toast).to_have_text("Updated 1 item", timeout=10_000)
     assert _stored(data, film) == "bluray,uhd"
     assert _stored(data, book) is None
 
@@ -154,7 +156,7 @@ def test_bulk_sets_and_clears_the_disc_format_of_the_films_only(live_server, aut
     _pick_rows(page, film, book)
     with page.expect_response(lambda r: r.url.endswith("/api/items/bulk-update")):
         page.get_by_test_id("bulk-disc-format-clear").click()
-    expect(toast).to_contain_text("Updated 1 items", timeout=10_000)
+    expect(toast).to_have_text("Updated 1 item", timeout=10_000)
     assert _stored(data, film) is None
     assert_page_quiet(page)
 

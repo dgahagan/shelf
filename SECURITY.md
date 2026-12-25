@@ -19,8 +19,8 @@ Only the latest release (and `main`) receive security fixes.
 Shelf is designed to run on a private home network, but it's hardened as if
 it weren't:
 
-- Strict Content-Security-Policy — no `unsafe-inline`, no `unsafe-eval`, no
-  CDNs (all assets vendored)
+- Strict Content-Security-Policy — scripts only from Shelf itself: no inline
+  scripts, no `eval`, no CDNs (all assets vendored). Inline styles are allowed
 - CSRF protection on all mutating requests
 - bcrypt password hashing; JWT sessions in HTTP-only cookies, marked `Secure`
   whenever the browser reached Shelf over HTTPS (directly, or through a proxy
@@ -54,6 +54,9 @@ it weren't:
   URL at all: the HTTP client's per-request line is silenced, and a failed
   notification names only the target's scheme and host. Any URL that does reach
   a log has its userinfo stripped and its credential-named query values blanked
+- The optional update check is off by default. While it is on, Shelf sends one
+  request a day to GitHub, and one for each **Check now**. It names Shelf, but
+  carries no installed version, no token and nothing about the library
 - Optional passphrase-encrypted (AES) backup downloads
 - HTTPS by default (self-signed certs generated on first run)
 - Container runs as a non-root user

@@ -48,6 +48,9 @@ JPEG = b"\xff\xd8\xff\xe0" + b"\x01" * 3000
 HIDDEN = "Vesperine"
 #: Text only the household item carries.
 SHOWN = "Lanternlight"
+#: When both were added. Fixed, because the default is UTC now and the wrap-up
+#: picks its month from the local date: on a month-end evening they differ.
+ADDED = "2026-06-15 12:00:00"
 
 SEERS = ("owner", "member")
 BLIND = ("viewer", "token")
@@ -82,11 +85,11 @@ def world(client, db):
     set_feature_enabled(db, "valuation", True)
     shown = _insert_item(db, title=f"{SHOWN} Atlas", isbn="9780000000101", owned=1,
                          authors=f"Ada {SHOWN}", series_name="Brightwater", series_position=1,
-                         estimated_value=10.0)
+                         estimated_value=10.0, created_at=ADDED)
     hidden = _insert_item(db, title=f"{HIDDEN} Cipher", isbn="9780000000202", owned=1,
                           visibility="private", authors=f"Quill {HIDDEN}",
                           series_name="Brightwater", series_position=2, estimated_value=5000.0,
-                          hardcover_book_id=777,
+                          hardcover_book_id=777, created_at=ADDED,
                           id=4242)  # a number no other text on a page repeats
     trashed = _insert_item(db, title="Trashed Private", isbn="9780000000303", visibility="private", id=4343,
                            deleted_at="2026-12-01T00:00:00")
@@ -140,7 +143,7 @@ SURFACES = [
     ("/series", True),
     ("/series/Brightwater", True),
     ("/stats", True),
-    ("/stats/wrapup", True),
+    ("/stats/wrapup?period=2026-06", True),
     ("/api/store/data", True),
     ("/api/export/csv", True),
 ]

@@ -6,16 +6,21 @@ on:
   workflow_dispatch:
     inputs:
       tag_override:
-        description: 'Optional image tag override (e.g. "beta", "test")'
-        required: false
+        description: 'Image tag for this manual build (e.g. "beta", "test")'
+        required: true
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write       # OIDC token Sigstore signs the provenance attestation with
       attestations: write   # store the attestation on this repository
+    env:
+      # The tag this run publishes, empty for a manual run from a branch. Set
+      # once, here: both builds stamp the image with it and the check reads it.
+      SHELF_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,17 +43,15 @@ jobs:
         id: meta
         with:
           images: dangahagan/shelf
+          # A release tag push also gets "latest": "auto" adds it for a stable
+          # version and not for a prerelease. A manual run does not add it.
+          flavor: |
+            latest=${{ github.event_name == 'push' && 'auto' || 'false' }}
           tags: |
             # For "v1.2.3" → "1.2.3"
             type=semver,pattern={{version}}
             # For "v1.2.3" → "1.2"
             type=semver,pattern={{major}}.{{minor}}
-            # For "v1.2.3-beta.1" → tag includes the prerelease
-            type=semver,pattern={{version}}
-            # Tag "beta" on any prerelease tag containing "beta"
-            type=raw,value=beta,enable=${{ contains(github.ref, 'beta') }}
-            # Tag "latest" only on stable (non-prerelease) tags
-            type=raw,value=latest,enable=${{ !contains(github.ref, '-') }}
             # Manual dispatch override
             type=raw,value=${{ inputs.tag_override }},enable=${{ inputs.tag_override != '' }}
 
@@ -58,6 +61,7 @@ jobs:
           context: .
           load: true
           tags: dangahagan/shelf:scan
+          build-args: SHELF_RELEASE=${{ env.SHELF_RELEASE }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -92,6 +96,13 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/trufflehog.log"
           grep -q '"bytes": [1-9]' "$RUNNER_TEMP/trufflehog.log" || { echo "::error::The secret scan read 0 bytes of the image"; exit 1; }
 
+      - name: Check the image's version and that it starts
+        # Before the login below, so the image never runs while the Docker Hub
+        # token is on disk. A tag that does not match the changelog's top release
+        # heading publishes nothing. That includes every pre-release tag
+        # (v1.2.3-beta.1): the changelog has no heading of that form.
+        run: scripts/check_image.sh dangahagan/shelf:scan "$SHELF_RELEASE"
+
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -105,6 +116,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: SHELF_RELEASE=${{ env.SHELF_RELEASE }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

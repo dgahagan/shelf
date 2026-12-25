@@ -17,6 +17,9 @@ import sqlite3
 
 import pytest
 
+from app import household
+from app.database import get_db
+from app.routers import items_common
 from app.services import item_write
 from app.services.item_write import (
     IdentifierInTrash,
@@ -26,6 +29,8 @@ from app.services.item_write import (
     was_restored,
 )
 from app.services.isbn import canonical_isbn_pair
+from tests.conftest import _insert_item
+from tests.test_intake import _install_lock_probe
 
 # Every literal here goes through `canonical_isbn_pair` in the test that uses
 # it, per G71 — a checksum-invalid literal in a plan is not a checked value.
@@ -128,6 +133,89 @@ class TestRestoreOnTheIsbnSlot:
         with pytest.raises(sqlite3.IntegrityError):
             insert_item(db, title="Rival", source="test",
                         isbn=ISBN_A, media_type="book")
+
+
+class TestARowStoredUnderItsIsbn10:
+    """An old row can hold the ISBN-10 as text. It is the same book. The
+    funnel makes the ISBN canonical, so these rows are seeded directly."""
+
+    ISBN10 = canonical_isbn_pair(ISBN_A)[1]
+
+    def _old_row(self, db, **fields):
+        item_id = _insert_item(db, **{"title": "Stored", "isbn": self.ISBN10, **fields})
+        db.execute("UPDATE items SET deleted_at = '2026-01-02 03:04:05' WHERE id = ?", (item_id,))
+        db.commit()
+        return item_id
+
+    def test_an_add_restores_it_and_keeps_the_stored_number(self, db):
+        old = self._old_row(db)
+        again = insert_item(db, title="Provider", source="scan", isbn=ISBN_A)
+        assert (again, was_restored(again), _count(db)) == (old, True, 1)
+        row = _row(db, old, "title", "isbn", "deleted_at")
+        assert tuple(row) == ("Stored", self.ISBN10, None)
+
+    def test_a_machine_is_refused_and_no_lock_stays_behind(self, db):
+        old = self._old_row(db)
+        with pytest.raises(IdentifierInTrash) as exc:
+            insert_item(db, title="Sync", source="abs", isbn=ISBN_A, restore_trashed=False)
+        assert (exc.value.item_id, exc.value.field) == (old, "isbn")
+        assert not db.in_transaction
+        assert _count(db) == 1 and _live(db, old) is None
+
+    def test_a_live_isbn_13_still_fails_the_insert(self, db):
+        old = self._old_row(db)
+        _insert_item(db, title="Live", isbn=ISBN_A)
+        with pytest.raises(sqlite3.IntegrityError):
+            insert_item(db, title="Rival", source="test", isbn=ISBN_A)
+        assert _live(db, old) is None and _count(db) == 2
+
+    def test_a_private_live_isbn_13_still_fails_the_insert(self, db):
+        """The unique key sees a private item that the view hides (G107)."""
+        old = self._old_row(db)
+        other = db.execute("INSERT INTO users (username, password, display_name, role) "
+                           "VALUES ('other', 'x', 'other', 'editor')").lastrowid
+        _insert_item(db, title="Private", isbn=ISBN_A, visibility="private")
+        db.commit()
+        with household.user_scope(other), get_db() as theirs:
+            assert theirs.execute("SELECT 1 FROM items_live").fetchone() is None
+            with pytest.raises(sqlite3.IntegrityError):
+                insert_item(theirs, title="Rival", source="test", isbn=ISBN_A)
+            theirs.rollback()
+        assert _live(db, old) is None
+
+    def test_a_979_number_has_no_second_isbn_look(self, db):
+        """978 is the control: the same count sees its two extra reads."""
+        def isbn_reads(isbn):
+            seen = []
+            db.set_trace_callback(seen.append)
+            insert_item(db, title="New", source="test", isbn=isbn)
+            db.set_trace_callback(None)
+            return sum("FROM items WHERE isbn" in sql for sql in seen)
+
+        assert canonical_isbn_pair("9791032305690") == ("9791032305690", None)
+        assert isbn_reads("9791032305690") == 1
+        assert isbn_reads(ISBN_B) == 3
+
+    @pytest.mark.parametrize("fields", [
+        {"household_id": 2}, {"media_type": "audiobook"}], ids=["another-library", "another-type"])
+    def test_another_librarys_or_types_row_is_left_alone(self, db, fields):
+        if "household_id" in fields:
+            db.execute("INSERT INTO households (id, name) VALUES (2, 'Other')")
+        old = self._old_row(db, **fields)
+        new = insert_item(db, title="New", source="test", isbn=ISBN_A)
+        assert new != old and not was_restored(new)
+        assert _row(db, old, "deleted_at")["deleted_at"]
+
+    def test_the_live_check_reads_under_the_write_lock(self, db, monkeypatch):
+        """G18: no unique key guards the restore, so a rival could file the
+        ISBN-13 between the check and the restore."""
+        old = self._old_row(db)
+        probed = []
+        _install_lock_probe(monkeypatch, items_common,
+                            lambda sql: sql.startswith("SELECT 1 FROM items WHERE isbn"), probed)
+        item_id = items_common._save_item({"title": "Scanned"}, ISBN_A, "book", None, "scan", {})
+        assert item_id == old
+        assert len(probed) == 1 and probed[0].startswith("locked"), probed
 
 
 class TestRestoreOnTheUpcSlot:

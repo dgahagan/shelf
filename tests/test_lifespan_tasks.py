@@ -1,7 +1,7 @@
 """The app's lifespan owns its background tasks: each one is cancelled and
 finished before shutdown returns, and one that died is logged by name.
 
-The five periodic loops are patched on `app.main`, which looks them up at call
+The six periodic loops are patched on `app.main`, which looks them up at call
 time. `cover_queue` is imported inside `lifespan`, so its `start` is patched on
 the module that defines it. `app.main` is never imported at module level.
 """
@@ -21,6 +21,7 @@ PERIODIC = {
     "_periodic_loan_reminders": "loan_reminders",
     "_periodic_price_alerts": "price_alerts",
     "_periodic_release_radar": "release_radar",
+    "_periodic_update_check": "update_check",
 }
 
 
@@ -30,7 +31,7 @@ async def _forever():
 
 @pytest.fixture
 def main(monkeypatch):
-    """`app.main` with five loops that only wait, and the cover worker off."""
+    """`app.main` with six loops that only wait, and the cover worker off."""
     from app import main
 
     monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")
@@ -119,7 +120,7 @@ async def test_a_task_that_died_is_logged_with_its_name_and_traceback(main, monk
         async with main.lifespan(main.app):
             await asyncio.sleep(0)
     errors = _errors(caplog)
-    assert len(errors) == 1  # the four cancelled beside it are not failures
+    assert len(errors) == 1  # the five cancelled beside it are not failures
     assert "loan_reminders" in errors[0].getMessage()
     assert errors[0].exc_info[1] is boom
     assert "in dies" in "".join(traceback.format_exception(*errors[0].exc_info))
@@ -130,7 +131,7 @@ async def test_a_cancelled_task_is_not_logged(main, caplog):
         async with main.lifespan(main.app):
             await asyncio.sleep(0)
             tasks = started()
-        assert len(tasks) == 5 and all(t.cancelled() for t in tasks)
+        assert len(tasks) == 6 and all(t.cancelled() for t in tasks)
     assert _errors(caplog) == []
 
 

@@ -5,10 +5,17 @@ pages are Collector tools. Refusals the user can correct answer 200 with an
 inline error (htmx never swaps a 4xx body); a not-found answers 404 with an
 `HX-Trigger` toast.
 """
+import html as html_lib
 import json
+import re
 
+import pytest
+
+from app import i18n
 from app.services import audits, item_copies
-from tests.conftest import _insert_item, _insert_location
+from app.services import locations as locations_svc
+from app.services.item_write import trash_item
+from tests.conftest import _insert_borrower, _insert_item, _insert_location
 from tests.test_features_gate import NAV, assert_disabled_page, off
 
 
@@ -215,7 +222,6 @@ class TestPages:
         assert "&lt;img" in resp.text
 
     def test_a_deleted_location_audit_is_labelled(self, editor_client, db):
-        from app.services import locations as locations_svc
         here = _insert_location(db, "Hall Closet")
         audit = _audit(db, here)
         locations_svc.delete_location(db, here)
@@ -225,6 +231,206 @@ class TestPages:
 
     def test_unknown_report_is_404(self, editor_client):
         assert editor_client.get("/audits/4242").status_code == 404
+
+
+@pytest.fixture
+def marked(monkeypatch):
+    """Every catalog puts a mark before each phrase, so one that never passes
+    through a catalog is the one without it. `plurals` holds each plural asked
+    for: (singular, plural, number)."""
+    plurals = []
+
+    class Stub:
+        def gettext(self, message):
+            return "¤" + message
+
+        def pgettext(self, context, message):
+            return "¤" + message
+
+        def ngettext(self, singular, plural, n):
+            plurals.append((singular, plural, n))
+            return "¤" + (singular if n == 1 else plural)
+
+    monkeypatch.setattr(i18n, "_catalog", lambda domain, lang: Stub())
+    return plurals
+
+
+def _report_text(client, audit):
+    """The report's words, without the page around it or its tags."""
+    page = client.get(f"/audits/{audit}")
+    assert page.status_code == 200
+    report = page.text.split('id="audit-report"', 1)[1].split("</main>", 1)[0]
+    return html_lib.unescape(re.sub(r"<[^>]*>", "", report))
+
+
+def _full_audit(db):
+    """An audit of Hall with an entry in all six sections."""
+    here = _insert_location(db, "Hall")
+    there = _insert_location(db, "Den")
+    audit = _audit(db, here)
+
+    def item(title, isbn, place=here):
+        return _insert_item(db, title=title, isbn=isbn, location_id=place)
+
+    def entry(item_id, result, raw="x", copy_id=None):
+        audits.add_entry(db, audit, item_id=item_id, copy_id=copy_id, location_id=here,
+                         raw_code=raw, result=result)
+
+    twins = item("Twins", "9780000300101")
+    _copy(db, twins, 1, here)
+    _copy(db, twins, 2, here)
+    entry(twins, "confirmed")
+    single = item("Single", "9780000300102")
+    _copy(db, single, 1, here)
+    entry(single, "confirmed")
+    entry(item("", "9780000300103"), "confirmed")
+    entry(item("Mover", "9780000300104"), "relocated")
+    wanderer = item("Wanderer", "9780000300105", there)
+    _copy(db, wanderer, 1, there)
+    _copy(db, wanderer, 2, None)
+    entry(wanderer, "elsewhere")
+    lent = item("Lent", "9780000300106")
+    _copy(db, lent, 1, here)
+    db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)",
+               (lent, _insert_borrower(db)))
+    item("Copyless", "9780000300107")
+    entry(None, "not_owned", raw="0000000000111")
+    entry(None, "not_owned", raw="0000000000222")
+    entry(None, "not_owned", raw="0000000000222")
+    binned = item("Binned", "9780000300108")
+    trash_item(db, binned)
+    entry(binned, "in_trash")
+    gone = item("Gone", "9780000300109", there)
+    _copy(db, gone, 1, there)
+    left = _copy(db, gone, 2, there)
+    entry(gone, "copy_left", copy_id=left)
+    db.commit()
+    return audit
+
+
+# `make check-i18n` does not see "Found", "Missing", "Unexpected", "(in Trash)",
+# the "so far" forms or "Copy N at no location": only these tests hold them.
+_HEADINGS = ("Found", "Moved here", "Seen here, filed elsewhere", "Out on loan", "Missing",
+             "Unexpected")
+_EMPTY = ("Nothing confirmed yet.", "Nothing moved here.",
+          "Nothing seen here that is filed elsewhere.", "Nothing expected here is out on loan.",
+          "Nothing missing.", "Nothing unexpected scanned.")
+_LINES = ("(2 copies)", "(2 scans)", "Untitled", "Copy 1 at Den", "Copy 2 at no location",
+          "no copy record", "(in Trash)", "(no longer here)", "not in the collection")
+
+
+def _headings(text):
+    """Every `Heading (count)` line: the text before the count."""
+    return re.findall(r"^\s*(\S[^\n]*?) \(\d+\)\s*$", text, re.M)
+
+
+class TestTheReportInAnotherLanguage:
+    @pytest.mark.parametrize("finished", [False, True])
+    def test_a_full_report_has_no_unmarked_phrase(self, editor_client, db, marked, finished):
+        audit = _full_audit(db)
+        if finished:
+            audits.finish_session(db, audit)
+            db.commit()
+
+        text = _report_text(editor_client, audit)
+
+        suffix = "" if finished else " so far"
+        assert _headings(text) == [f"¤{heading}{suffix}" for heading in _HEADINGS]
+        for phrase in _LINES:
+            assert phrase in text, phrase
+            assert text.count(phrase) == text.count(f"¤{phrase}"), phrase
+        assert not any(phrase in text for phrase in _EMPTY)
+
+    @pytest.mark.parametrize("finished", [False, True])
+    def test_an_empty_report_has_no_unmarked_phrase(self, editor_client, db, marked, finished):
+        audit = _audit(db, _insert_location(db, "Hall"))
+        if finished:
+            audits.finish_session(db, audit)
+        db.commit()
+
+        text = _report_text(editor_client, audit)
+
+        suffix = "" if finished else " so far"
+        assert _headings(text) == [f"¤{heading}{suffix}" for heading in _HEADINGS]
+        for phrase in _EMPTY:
+            assert text.count(phrase) == text.count(f"¤{phrase}") == 1, phrase
+
+    def test_a_deleted_location_expects_nothing(self, editor_client, db, marked):
+        here = _insert_location(db, "Hall")
+        audit = _audit(db, here)
+        locations_svc.delete_location(db, here)
+        db.commit()
+
+        text = _report_text(editor_client, audit)
+
+        assert "¤Nothing is expected here." in text
+        assert "Nothing missing." not in text
+
+    def test_each_count_uses_its_own_plural(self, editor_client, db, marked):
+        audit = _full_audit(db)
+        marked.clear()
+
+        text = _report_text(editor_client, audit)
+
+        assert ("(%(num)s copy)", "(%(num)s copies)", 2) in marked
+        assert ("(%(num)s scan)", "(%(num)s scans)", 2) in marked
+        # A count of one is not shown at all.
+        assert "(1 cop" not in text and "(1 scan" not in text
+        assert not [call for call in marked if call[0].startswith("(") and call[2] == 1]
+
+    def test_the_english_report_is_unchanged(self, editor_client, db):
+        audit = _full_audit(db)
+        text = _report_text(editor_client, audit)
+        assert _headings(text) == [f"{heading} so far" for heading in _HEADINGS]
+        assert "Copy 1 at Den, Copy 2 at no location" in text
+        for phrase in _LINES:
+            assert phrase in text, phrase
+
+        audits.finish_session(db, audit)
+        db.commit()
+        assert _headings(_report_text(editor_client, audit)) == list(_HEADINGS)
+
+    def test_a_location_name_with_markup_is_escaped_in_the_line(self, editor_client, db):
+        audit = _full_audit(db)
+        db.execute("UPDATE locations SET name = '<b>Den</b>' WHERE name = 'Den'")
+        db.commit()
+        page = editor_client.get(f"/audits/{audit}").text
+        assert "<b>Den" not in page
+        assert "Copy 1 at &lt;b&gt;Den&lt;/b&gt;" in page
+
+
+class TestWholeLibraryLabel:
+    def _shown(self, client, audit):
+        """The audit's label in the list, the report, the strip and the Join button."""
+        def between(page, start):
+            return html_lib.unescape(page.split(start, 1)[1].split("<", 1)[0]).strip()
+
+        listed = client.get("/audits").text.split(f'href="/audits/{audit}"', 1)[1]
+        return {
+            "list": between(listed, '<span class="font-medium">'),
+            "report": between(client.get(f"/audits/{audit}").text, 'data-testid="audit-heading">'),
+            "strip": between(client.get(f"/api/audits/summary?audit_id={audit}").text,
+                             'data-testid="audit-strip-title">'),
+            "join": between(client.get("/api/audits/summary").text.split(
+                f'data-testid="audit-join-{audit}"', 1)[1], ">"),
+        }
+
+    def test_it_is_stored_in_english_and_shown_translated(self, editor_client, db, marked):
+        audit = _audit(db)
+        db.commit()
+        assert self._shown(editor_client, audit) == {
+            "list": "¤Whole library", "report": "¤Audit: ¤Whole library",
+            "strip": "¤Auditing ¤Whole library", "join": "¤Join ¤Whole library",
+        }
+        assert db.execute("SELECT location_name FROM audit_sessions").fetchone()[0] == "Whole library"
+
+    def test_a_location_of_that_name_is_shown_as_typed(self, editor_client, db, marked):
+        audit = _audit(db, _insert_location(db, "Whole library"))
+        db.commit()
+        assert self._shown(editor_client, audit) == {
+            "list": "Whole library", "report": "¤Audit: Whole library",
+            "strip": "¤Auditing Whole library", "join": "¤Join Whole library",
+        }
 
 
 def _first_endpoint(method, path):

@@ -91,7 +91,7 @@
             {% for row in by_type %}
             <div>
                 <div class="flex justify-between text-sm mb-1">
-                    <span>{{ media_types.get(row.media_type, row.media_type) }}</span>
+                    <span>{{ _(media_types[row.media_type]) if row.media_type in media_types else row.media_type }}</span>
                     <span class="text-shelf-muted">{{ row.c }}</span>
                 </div>
                 <div class="w-full bg-shelf-bg rounded-full h-2">
@@ -113,7 +113,7 @@
             {% for row in by_location %}
             <div>
                 <div class="flex justify-between text-sm mb-1">
-                    <span>{{ row.name }}</span>
+                    <span>{{ row.name if row.name is not none else pgettext('location', 'Unassigned') }}</span>
                     <span class="text-shelf-muted">{{ row.c }}</span>
                 </div>
                 <div class="w-full bg-shelf-bg rounded-full h-2">
@@ -142,7 +142,7 @@
             {% endif %}
             <div class="min-w-0 flex-1">
                 <p class="text-sm font-medium truncate">{{ item.title }}</p>
-                <p class="text-xs text-shelf-muted truncate">{{ item.authors or '' }} · {{ media_types.get(item.media_type, item.media_type) }}</p>
+                <p class="text-xs text-shelf-muted truncate">{{ item.authors or '' }} · {{ _(media_types[item.media_type]) if item.media_type in media_types else item.media_type }}</p>
             </div>
             <span class="text-xs text-shelf-muted whitespace-nowrap">{{ item.created_at[:10] }}</span>
         </a>

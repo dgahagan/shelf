@@ -148,10 +148,11 @@ def test_a_long_token_list_keeps_revoke_reachable(live_server, authed_page, setu
 
 
 def test_copy_without_a_clipboard_selects_the_token(live_server, authed_page):
-    """Off a secure context navigator.clipboard is absent: fall back to selecting."""
+    """With no clipboard and a refused copy command, the token is left selected."""
     page = authed_page
     name = "no-clipboard"
-    page.context.add_init_script("delete Navigator.prototype.clipboard;")
+    page.context.add_init_script(
+        "delete Navigator.prototype.clipboard; Document.prototype.execCommand = () => false;")
     try:
         pane = _open_tokens_pane(page, live_server["url"])
         assert page.evaluate("navigator.clipboard === undefined")

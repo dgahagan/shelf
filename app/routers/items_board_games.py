@@ -20,6 +20,7 @@ Like every item router, this module calls `items_common` through the module
 object so tests can patch it.
 """
 
+import html
 import logging
 import sqlite3
 
@@ -27,14 +28,13 @@ import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
-from app.row_ids import RowId
+from app.row_ids import FormInt, RowId, StoredInt
 from app import i18n
 from app.auth import require_role
-from app import config as app_config
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import bgg, bgg_tags, covers, fill_sessions, gameupc, item_write, provider_result, restore_report, scan_outcome
+from app.services import bgg, bgg_tags, cover_fill, covers, fill_sessions, gameupc, item_write, provider_result, restore_report, scan_outcome
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, insert_item
@@ -147,7 +147,7 @@ async def _file_game(
                 existing = _find_duplicate(db, upc_key, meta.get("bgg_id"))
                 if existing is None:
                     raise
-        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"])
+        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
         if fill_entry is not None and mode != "wishlist" and not value_error and (not existing or promoted):
             fill_sessions.record_for_request(
                 db, request, barcode=log_key, item_id=existing["id"] if existing else item_id,
@@ -192,7 +192,7 @@ async def _file_game(
         },
     )
     if toast:  # G62: a /api/scan response never sets HX-Trigger; the card is the toast's input
-        resp.headers["HX-Trigger"] = items_common._toast_header(f"Added: {title[:50]}")
+        resp.headers["HX-Trigger"] = items_common._added_toast(title, status, mode)
     return reply(resp)
 
 
@@ -319,16 +319,14 @@ async def search_board_games(
         return HTMLResponse("")
     bgg_token, _key = _credentials()
     if not bgg_token:
-        return HTMLResponse(
-            '<p class="text-sm text-shelf-error">BoardGameGeek token not configured. '
-            'Add it in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
-        )
+        return items_common._needs_settings(
+            i18n.gettext("BoardGameGeek token not configured. Add it in %(settings)s."))
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await bgg.search_games(query, bgg_token, client, limit=10)
     return templates.TemplateResponse(
         request, "fragments/board_game_search_results.html",
         {"results": result.payload if result.found else [], "upc": "", "query": query,
-         "location_id": "", "mode": "add", "from_scan": False,
+         "location_id": "", "from_scan": False,
          "search_status": None if result.found else scan_outcome.not_found_status(result),
          "search_provider": "BGG"},
     )
@@ -337,9 +335,9 @@ async def search_board_games(
 @router.post("/board-games/add")
 async def add_board_game(
     request: Request,
-    bgg_id: int = Form(...),
+    bgg_id: FormInt,
     upc: str = Form(""),
-    location_id: int | None = Form(None),
+    location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     tags: str = Form(""),
     reading_status: str = Form(""),
@@ -372,7 +370,8 @@ async def add_board_game(
                 meta = next((c for c in found.payload["candidates"] if c["bgg_id"] == bgg_id), None)
                 source = "gameupc"
         else:
-            return HTMLResponse('<p class="text-sm text-shelf-error">BoardGameGeek token not configured.</p>')
+            return HTMLResponse('<p class="text-sm text-shelf-error">'
+                                + html.escape(i18n.gettext("BoardGameGeek token not configured.")) + "</p>")
     if meta is None:
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
@@ -415,6 +414,42 @@ def _refresh_reply(message: str, ok: bool, item_id: int):
     return resp
 
 
+def _cover_reading(item_id: int) -> dict | None:
+    """`cover_fill.read`, or None when the covers folder cannot be read: the
+    details from BGG are still worth having without the image."""
+    try:
+        return cover_fill.read(item_id)
+    except OSError:
+        logger.warning("Could not read the cover of item %s", item_id, exc_info=True)
+        return None
+
+
+async def _fill_cover(item_id: int, before: dict | None, url: str, client: httpx.AsyncClient) -> None:
+    """Add BGG's image to a game that has no cover.
+
+    `before` is the reading from before the lookup, which found the image too:
+    a cover saved or "no cover" said during it is an answer. The item is read
+    again because the update may have given it its `bgg_id`.
+    """
+    seen = _cover_reading(item_id)
+    if not before or not seen or seen["cover_path"] or any(
+            seen[name] != before[name] for name in ("file", "cover_review_dismissed")):
+        return
+    staged = covers.Staged()
+    await covers._download_to_item(item_id, url, client, into=staged)
+    try:
+        cover_fill.attach(seen, staged.content, same=("bgg_id", "media_type"), touch=False)
+    except OSError:
+        logger.warning("Could not store the cover of item %s", item_id, exc_info=True)
+
+
+def _refresh_gone() -> HTMLResponse:
+    """The 404 of an item that is no longer this game. The button swaps nothing,
+    so only the toast reaches the reader (G145)."""
+    text = i18n.gettext("Not found")
+    return HTMLResponse(text, status_code=404, headers={"HX-Trigger": items_common._toast_header(text, "error")})
+
+
 @router.post("/board-games/{item_id}/refresh")
 async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
     """Fill a board game in from BGG: empty fields and a missing cover.
@@ -423,17 +458,21 @@ async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
     exact title, and only when exactly one BGG game carries it; anything
     looser could pull in the wrong game's data, and Find cover remains for
     choosing by eye.
+
+    What an editor saves during the lookup wins: the empty fields are chosen
+    from the item as it is under the write lock, and nothing is written when
+    it is no longer that game.
     """
+    query = (f"SELECT id, title, media_type, {', '.join(_REFRESH_FIELDS)} "
+             "FROM items_live WHERE id = ?")
     with get_db() as db:
-        item = db.execute(
-            f"SELECT id, title, media_type, cover_path, {', '.join(_REFRESH_FIELDS)} "
-            "FROM items_live WHERE id = ?", (item_id,),
-        ).fetchone()
+        item = db.execute(query, (item_id,)).fetchone()
     if not item or item["media_type"] != MEDIA_TYPE:
-        return HTMLResponse("Not found", status_code=404)
+        return _refresh_gone()
     bgg_token, _key = _credentials()
     if not bgg_token:
         return _refresh_reply(i18n.gettext("Add a BoardGameGeek token in Settings first"), False, item_id)
+    before = _cover_reading(item_id)
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         if item["bgg_id"]:
@@ -457,19 +496,26 @@ async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
 
         local = bgg.localize(meta, i18n.library_locale())
         new = _item_fields(local)
-        fields = {key: new[key] for key in _REFRESH_FIELDS
-                  if new.get(key) not in (None, "") and item[key] in (None, "")}
-        if (meta.get("title") and item["title"].strip().casefold() == meta["title"].strip().casefold()
-                and local["title"] != meta["title"]):
-            fields["title"] = local["title"]
         with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")  # G18: choose the empty fields under the lock
+            now = db.execute(query, (item_id,)).fetchone()
+            if not now or now["media_type"] != MEDIA_TYPE or now["bgg_id"] != item["bgg_id"]:
+                return _refresh_gone()
+            # Without an id the game was found by its title, so a new title
+            # makes the whole match another game's.
+            if not item["bgg_id"] and now["title"].strip().casefold() != item["title"].strip().casefold():
+                return _refresh_gone()
+            fields = {key: new[key] for key in _REFRESH_FIELDS
+                      if new.get(key) not in (None, "") and now[key] in (None, "")}
+            # A title corrected to BGG's name during the lookup is the user's.
+            if (meta.get("title") and now["title"] == item["title"]
+                    and now["title"].strip().casefold() == meta["title"].strip().casefold()
+                    and local["title"] != meta["title"]):
+                fields["title"] = local["title"]
             if fields:
                 item_write.update_item_fields(db, item_id, fields)
 
         cover_url = local.get("cover_url") or local.get("thumbnail_url")
-        if not item["cover_path"] and cover_url:
-            cover_path = await covers._download_to_item(item_id, cover_url, client)
-            if cover_path:
-                with get_db() as db:
-                    covers.set_item_cover(db, item_id, cover_path, touch=False)
+        if cover_url:
+            await _fill_cover(item_id, before, cover_url, client)
     return _refresh_reply(i18n.gettext("Updated from BoardGameGeek"), True, item_id)

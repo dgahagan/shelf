@@ -3,36 +3,49 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.row_ids import RowId
-from app import household, i18n, live_user
+from app.row_ids import FormInt, RowId
+from app import household, i18n, live_user, numbers
 from app.auth import require_role
 from app.database import get_db, get_setting
 from app.features import require_feature
+from app.services import local_day
 
 router = APIRouter(prefix="/api")
 
 DEFAULT_OVERDUE_DAYS = 28
+MAX_OVERDUE_DAYS = 36500
 
 # A loan is overdue when its explicit due date has passed, or — for loans
 # with no due date (e.g. created via the Lend scan mode) — when it has been
 # out longer than the configured fallback window. One ? param: fallback days.
-OVERDUE_CONDITION = (
-    "c.checked_in IS NULL AND ("
-    "  (c.due_date IS NOT NULL AND c.due_date < date('now'))"
-    "  OR (c.due_date IS NULL AND julianday('now') - julianday(c.checked_out) > ?)"
-    ")"
-)
+# A due date is a local day, so it is compared with the local day; the time out
+# is between two UTC moments and needs no zone.
+def _overdue_sql(day: str, moment: str) -> str:
+    return (
+        "c.checked_in IS NULL AND ("
+        f"  (c.due_date IS NOT NULL AND c.due_date < {day})"
+        f"  OR (c.due_date IS NULL AND {moment} - julianday(c.checked_out) > ?)"
+        ")"
+    )
+
+
+OVERDUE_CONDITION = _overdue_sql(local_day.TODAY, "julianday('now')")
+
+# The same rule asked for a given UTC moment, for loans still out now. Three
+# ? params: the moment, the moment again, fallback days.
+OVERDUE_AT_CONDITION = _overdue_sql("date(?, 'localtime')", "julianday(?)")
 
 
 def get_overdue_days(db) -> int:
-    """Fallback overdue window in days; 0 disables the no-due-date fallback."""
-    raw = get_setting(db, "lending_overdue_days")
-    try:
-        days = int(raw) if raw else DEFAULT_OVERDUE_DAYS
-    except ValueError:
-        days = DEFAULT_OVERDUE_DAYS
-    # 0 = disabled: make the fallback unreachable rather than branching SQL
-    return days if days > 0 else 10**9
+    """Fallback overdue window in days; 0 disables the no-due-date fallback.
+
+    So does a stored value the Settings form would refuse.
+    """
+    raw = (get_setting(db, "lending_overdue_days") or "").strip()
+    if not raw:
+        return DEFAULT_OVERDUE_DAYS
+    # Disabled: make the fallback unreachable rather than branching SQL
+    return numbers.whole(raw, 0, MAX_OVERDUE_DAYS) or 10**9
 
 
 def get_overdue_loans(db) -> list[dict]:
@@ -176,8 +189,8 @@ async def delete_borrower(
 async def checkout_item(
     request: Request,
     item_id: RowId,
-    borrower_id: int = Form(...),
-    due_days: int = Form(14),
+    borrower_id: FormInt,
+    due_days: FormInt = 14,
     notes: str = Form(""),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("lending")),

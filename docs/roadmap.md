@@ -81,9 +81,10 @@ Library, and thinner otherwise.
 - **A translated interface.** In progress. It is on by default, and the French,
   German, Italian and Simplified Chinese catalogs have landed. Each user can pick a
   language or follow the browser; `SHELF_DEFAULT_LANGUAGE` sets the language
-  for everyone else. Some text is still English: about two fifths of it in
-  French, and in the others mostly a few messages and, in German and Chinese,
-  the provider cards in Settings. Translating happens
+  for everyone else. The German pages are translated. Notifications and the server log are still
+  English. About half of the text is still English in
+  French, about a third in Italian and about a quarter in Simplified Chinese.
+  Translating happens
   in the browser on [Weblate](https://hosted.weblate.org/engage/shelf-library/),
   with no git needed. More languages are welcome.
 
@@ -106,11 +107,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
-| [0.146.0](https://github.com/dgahagan/shelf/releases/tag/v0.146.0) | **Record that a copy left.** Say that a copy was donated, sold, given as a gift, replaced or lost, and when. It moves to a **No longer here** list and stops being counted, scanning its old label says what happened to it, and you can correct it or put it back. |
-| [0.145.0](https://github.com/dgahagan/shelf/releases/tag/v0.145.0) | **Number pad for typed barcodes.** On a phone, the barcode field on Scan and Shelf Fill opens the number pad, with a button to switch to letters for an ISBN-10 ending in X or a copy label. Shelf remembers the choice on that device. |
-| [0.144.0](https://github.com/dgahagan/shelf/releases/tag/v0.144.0) | **Surprise me on Browse.** One button opens an item picked at random from everything your current search and filters match, not only what is loaded on screen. Back returns to the same list. |
-| [0.143.0](https://github.com/dgahagan/shelf/releases/tag/v0.143.0) | **Help me choose.** Answer three questions about what you own and want to do, and Shelf suggests which features to turn on, why, and what each needs. You can change any of them before you save, and it ends with one first thing to do. Also more of Shelf in Dutch. |
-| [0.142.0](https://github.com/dgahagan/shelf/releases/tag/v0.142.0) | **Record which discs and tapes you have digitized.** Mark an owned DVD, CD, record or cassette as digitized, checked or skipped, with a note, one at a time or many at once. Browse then lists what is left, by location. Shelf does not connect to your media server. |
+| [0.159.0](https://github.com/dgahagan/shelf/releases/tag/v0.159.0) | **Choose books for a trip, and fetch the series of older books.** The trip list suggests unread books and keeps one packing list; it is off until you turn it on. Fetch Missing Series asks Hardcover about the books you already have. Both thanks to GpsM2. |
+| [0.158.0](https://github.com/dgahagan/shelf/releases/tag/v0.158.0) | **A bell for what needs you, and who has finished a book.** The bell lists borrow requests, price drops, new volumes and updates. Finished by is off until you turn it on, thanks to GpsM2. Many small faults in adding and importing are gone. |
+| [0.157.0](https://github.com/dgahagan/shelf/releases/tag/v0.157.0) | **Your next volume in each series.** A started series says which volume is next for you, or that it is missing, thanks to GpsM2. What you save while Shelf looks for a cover is kept. |
+| [0.156.0](https://github.com/dgahagan/shelf/releases/tag/v0.156.0) | **The German pages are translated.** Settings, Shelf Fill, borrow requests, the reading journal and the archive are now in German too, thanks to GpsM2. |
+| [0.155.3](https://github.com/dgahagan/shelf/releases/tag/v0.155.3) | **Many small faults on the pages, and in adding and importing.** Arrange has a second Save button, the log is readable on a phone, and one odd answer from a book service no longer loses the book. |
 ---
 
 ## Suggesting something

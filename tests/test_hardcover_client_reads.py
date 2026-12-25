@@ -141,6 +141,79 @@ class TestGetUserBooksReads:
         assert (await hc.get_user_books("t", 1))[0]["reads"] == []
 
 
+def _edition(id, isbn_13=None, isbn_10=None):
+    return {"id": id, "isbn_13": isbn_13, "isbn_10": isbn_10, "pages": id * 100,
+            "publisher": {"name": f"Press {id}"}, "image": {"url": f"https://hc.test/{id}.jpg"}}
+
+
+class TestWhichEdition:
+    """The edition a book's ISBN and details come from."""
+
+    TEN, THIRTEEN = "0441013597", "9780441013593"
+    OTHER_TEN, OTHER_THIRTEEN = "0140449132", "9780140449136"
+    BAD_TEN = "0441013590"
+
+    async def _read(self, monkeypatch, *editions, chosen=None):
+        """`(isbn, isbn10)` and the id of the edition the details came from."""
+        _Sent(monkeypatch, _book(edition_id=chosen, book={
+            "id": 3, "title": "T", "cached_image": "https://hc.test/book.jpg",
+            "editions": list(editions)}))
+        [book] = await hc.get_user_books("t", 1)
+        details = (book["page_count"], book["publisher"], book["cover_url"])
+        source = next((e["id"] for e in editions if details == (
+            e["pages"], e["publisher"]["name"], e["image"]["url"])), None)
+        assert source is not None or details == (None, None, "https://hc.test/book.jpg")
+        assert book["hardcover_edition_id"] == (source or chosen)
+        return book["isbn"], book["isbn10"], source
+
+    @pytest.mark.parametrize("chosen", [None, 99], ids=["none chosen", "chosen not in the reply"])
+    async def test_an_isbn10_alone_gives_its_isbn13_and_its_details(self, monkeypatch, chosen):
+        got = await self._read(monkeypatch, _edition(1), _edition(2, isbn_10=self.TEN),
+                               _edition(3, isbn_10=self.OTHER_TEN), chosen=chosen)
+        assert got == (self.THIRTEEN, self.TEN, 2)
+
+    async def test_an_edition_with_an_isbn13_wins_wherever_it_is_listed(self, monkeypatch):
+        got = await self._read(monkeypatch, _edition(1, isbn_10=self.TEN),
+                               _edition(2, isbn_13=self.OTHER_THIRTEEN))
+        assert got == (self.OTHER_THIRTEEN, None, 2)
+
+    async def test_a_bad_isbn10_is_passed_over_for_a_good_one(self, monkeypatch):
+        got = await self._read(monkeypatch, _edition(1, isbn_10=self.BAD_TEN),
+                               _edition(2, isbn_10=self.TEN))
+        assert got == (self.THIRTEEN, self.TEN, 2)
+
+    async def test_only_a_bad_isbn10_gives_none(self, monkeypatch):
+        got = await self._read(monkeypatch, _edition(1, isbn_10=self.BAD_TEN))
+        assert got == (None, None, None)
+
+    async def test_a_chosen_edition_with_only_an_isbn10_gives_its_isbn13(self, monkeypatch):
+        got = await self._read(monkeypatch, _edition(1, isbn_13=self.OTHER_THIRTEEN),
+                               _edition(2, isbn_10=self.TEN), chosen=2)
+        assert got == (self.THIRTEEN, self.TEN, 2)
+
+    async def test_a_chosen_editions_bad_isbn10_stays_raw(self, monkeypatch):
+        """So the import can log the number it did not store."""
+        got = await self._read(monkeypatch, _edition(1, isbn_13=self.OTHER_THIRTEEN),
+                               _edition(2, isbn_10=self.BAD_TEN), chosen=2)
+        assert got == (None, self.BAD_TEN, 2)
+
+    async def test_a_chosen_edition_with_no_number_takes_none_from_another(self, monkeypatch):
+        got = await self._read(monkeypatch, _edition(1, isbn_10=self.TEN), _edition(2), chosen=2)
+        assert got == (None, None, 2)
+
+    async def test_an_isbn13_edition_is_read_as_it_came(self, monkeypatch):
+        got = await self._read(monkeypatch, _edition(1, isbn_13="9780441013590",
+                                                     isbn_10=self.OTHER_TEN))
+        assert got == ("9780441013590", self.OTHER_TEN, 1)
+
+    @pytest.mark.parametrize("misplaced", ["9780140449136", "9791090636071"])
+    async def test_a_13_digit_number_in_the_isbn10_field_is_passed_over(
+            self, monkeypatch, misplaced):
+        got = await self._read(monkeypatch, _edition(1, isbn_10=misplaced),
+                               _edition(2, isbn_10=self.TEN))
+        assert got == (self.THIRTEEN, self.TEN, 2)
+
+
 class TestLatestRead:
     async def test_returns_the_newest_read(self, monkeypatch):
         sent = _Sent(monkeypatch, {"user_books_by_pk": {"user_book_reads": [

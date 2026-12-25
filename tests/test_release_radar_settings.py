@@ -65,7 +65,7 @@ class TestBlock:
              '"new": 0, "reminded": 0, "sent": false}')
         block = _block(admin_client.get("/settings").text)
         assert ("Last run: 2026-09-21 14:13 UTC — 4 checked, 1 not found on Hardcover, "
-                "1 failed (no response from Hardcover), stopped: Hardcover refused the token") in block
+                "1 failed (no usable answer from Hardcover), stopped: Hardcover refused the token") in block
 
     def test_notify_link_shows_without_a_notify_url(self, admin_client):
         block = _block(admin_client.get("/settings").text)

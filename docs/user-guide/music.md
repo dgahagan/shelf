@@ -15,7 +15,17 @@ Open **Explore → Music** from the navigation bar. Search MusicBrainz by any co
 
 Shelf searches MusicBrainz **releases**, not only release groups, so different pressings can retain their own country, date, label, catalogue number, packaging and medium format.
 
-Choose the matching result, confirm the Shelf format and optional physical location, then add it.
+Choose the matching result, confirm the Shelf format and optional physical location, then add it. If Shelf refuses to add it, the Music page shows the reason and adds nothing; your browser's **Back** returns to your search and runs it again.
+
+If you already have the release, Shelf opens that item instead of adding a second one:
+
+- **On your wishlist:** it becomes owned, comes off the wishlist and goes on the location you chose. With no location chosen, it keeps the one saved with the wish.
+- **In Trash:** it is restored. If you did not own it, it also becomes owned, on the location you chose.
+- **Already owned:** nothing changes.
+
+The item's page shows **Owned** beside the format when you own it.
+
+MusicBrainz sometimes merges two entries for the same release into one. If you add the old entry and already have the one that replaced it, Shelf opens the item you have.
 
 You can also scan the barcode on the **Scan** tab. Shelf looks the barcode up on MusicBrainz and files the exact release. When several pressings share the barcode, the scan card asks you to choose one. Scanning works with the Music feature turned off. See [Scanning → Media types](scanning.md#media-types).
 
@@ -47,9 +57,17 @@ The review lists each catalogue field MusicBrainz would change: title, artist, l
 
 A release can be matched only when MusicBrainz has its complete track list. If a disc on the release has no tracks entered, Shelf says so and does not match it. A release that another item already holds cannot be matched a second time.
 
+A refused match leaves you on the release's page, with the reason above the release, and changes nothing.
+
 ## Refresh metadata
 
 Members and owners can refresh an exact release from its Music page. Provider-owned release and track metadata is replaced from MusicBrainz while Shelf's catalogue identity remains the same. Refresh never changes the item's own title, artist, label or year, so a field you kept when you matched the item stays as you left it.
+
+If MusicBrainz has merged the release into another one, the item takes the release that replaced it. When another item already holds that release, the refresh is refused with *This release is already in a library or in Trash*, and nothing changes.
+
+A refused refresh leaves you on the release's page, with the reason above the release, and changes nothing. MusicBrainz may be busy or out of reach, or it may no longer have the release.
+
+A release belongs to a music item. If you change a CD to a book, and then add the same release again, Shelf files it as a new item and leaves the book as it is.
 
 ## Physical copies
 
@@ -59,6 +77,6 @@ Release metadata does not store condition, acquisition details or provenance. Th
 
 Discogs is optional exact-pressing enrichment for a Music item. Add a personal access token under **Settings → Integrations → Discogs**, then open a Music item and use the Discogs panel to search concrete releases by title, artist, barcode or catalogue number.
 
-Choosing **Use this pressing** validates the concrete Discogs Release and remembers only that Release ID in Shelf. MusicBrainz remains the canonical release identity, and choosing or clearing a Discogs pressing does not replace the MusicBrainz release.
+Choosing **Use this pressing** validates the concrete Discogs Release and remembers only that Release ID in Shelf. MusicBrainz remains the canonical release identity, and choosing or clearing a Discogs pressing does not replace the MusicBrainz release. If Shelf refuses the choice, the reason shows on the release's page and nothing changes.
 
 Shelf does not permanently copy the Discogs API response into its release metadata. The panel can load fresh Discogs details on demand and links back to the selected release with attribution. Discogs artwork is not imported, and condition, acquisition details and provenance continue to belong to Shelf's physical-copy records rather than to the Discogs selection.

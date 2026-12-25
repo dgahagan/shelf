@@ -12,6 +12,8 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
+from app import household
+from app.database import get_db
 from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
 
 pytestmark = pytest.mark.e2e
@@ -79,15 +81,11 @@ def test_two_copy_item_shows_add_and_per_row_edit_controls(live_server, authed_p
         isbn="9780000116001", location_id=office,
     )
 
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         primary_id = insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                                          "location_id": office, "is_primary": 1})
         secondary_id = insert_copy(conn, {"item_id": item_id, "copy_number": 2,
                                            "location_id": loft, "is_primary": 0})
-        conn.commit()
-    finally:
-        conn.close()
 
     authed_page.goto(f"{live_server['url']}/item/{item_id}")
     authed_page.wait_for_load_state("networkidle")
@@ -149,7 +147,7 @@ def test_copy_notes_assign_save_cancel_and_clear(live_server, authed_page, width
     page.get_by_test_id(f"edit-copy-{second}").click()
     expect(page.get_by_label("Notes", exact=True)).to_have_value(typed)
     page.get_by_label("Notes", exact=True).fill("Discard this draft")
-    with page.expect_response(lambda r: r.url.endswith(f"/items/{item_id}/copies")):
+    with page.expect_response(lambda r: r.url.split("?")[0].endswith(f"/items/{item_id}/copies")):
         page.get_by_test_id("cancel-copy").click()
     assert _copy_row(data_dir, second)["notes"] == typed
 
@@ -179,13 +177,9 @@ def test_add_copy_creates_secondary_and_leaves_primary_and_seam_unchanged(
         isbn="9780000116002", location_id=original,
     )
 
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         primary_id = insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                                          "location_id": original, "is_primary": 1})
-        conn.commit()
-    finally:
-        conn.close()
 
     authed_page.goto(f"{live_server['url']}/item/{item_id}")
     authed_page.wait_for_load_state("networkidle")
@@ -234,8 +228,7 @@ def test_edit_copy_condition_and_price_through_panel(live_server, authed_page):
         isbn="9780000116003", location_id=office,
     )
 
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         primary_id = insert_copy(conn, {
             "item_id": item_id, "copy_number": 1, "location_id": office,
             "is_primary": 1, "condition": "Untouched Primary Condition",
@@ -244,9 +237,6 @@ def test_edit_copy_condition_and_price_through_panel(live_server, authed_page):
             "item_id": item_id, "copy_number": 2, "location_id": loft,
             "is_primary": 0, "condition": "Original Condition",
         })
-        conn.commit()
-    finally:
-        conn.close()
 
     authed_page.goto(f"{live_server['url']}/item/{item_id}")
     authed_page.wait_for_load_state("networkidle")
@@ -298,13 +288,9 @@ def test_removing_primary_promotes_lowest_numbered_survivor(live_server, authed_
         data_dir, title="Promotion Decoy Book", media_type="book",
         isbn="9780000116009", location_id=decoy_loc,
     )
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         insert_copy(conn, {"item_id": decoy_item_id, "copy_number": 1,
                             "location_id": decoy_loc, "is_primary": 1})
-        conn.commit()
-    finally:
-        conn.close()
 
     primary_loc = _insert_location(data_dir, "Promotion Primary Loc")
     survivor_loc = _insert_location(data_dir, "Promotion Survivor Loc")
@@ -321,8 +307,7 @@ def test_removing_primary_promotes_lowest_numbered_survivor(live_server, authed_
     # With only two copies the survivor is the same row under any ordering,
     # so this pin would pass against a promotion that picked by id — which is
     # exactly what the G31 mutation run found.
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         primary_id = insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                                          "location_id": primary_loc, "is_primary": 1})
         first_inserted = insert_copy(conn, {"item_id": item_id, "copy_number": 5,
@@ -331,9 +316,6 @@ def test_removing_primary_promotes_lowest_numbered_survivor(live_server, authed_
                                           "location_id": survivor_loc, "is_primary": 0})
         last_inserted = insert_copy(conn, {"item_id": item_id, "copy_number": 8,
                                             "location_id": also_loc, "is_primary": 0})
-        conn.commit()
-    finally:
-        conn.close()
 
     assert first_inserted < survivor_id < last_inserted, (
         "the lowest-numbered survivor must sit between the others by id, or "
@@ -397,13 +379,9 @@ def test_removing_last_copy_nulls_seam_and_leaves_item_standing(live_server, aut
         isbn="9780000116005", location_id=only_loc,
     )
 
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         only_id = insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                                       "location_id": only_loc, "is_primary": 1})
-        conn.commit()
-    finally:
-        conn.close()
 
     authed_page.goto(f"{live_server['url']}/item/{item_id}")
     authed_page.wait_for_load_state("networkidle")
@@ -461,22 +439,18 @@ def test_viewer_sees_copies_block_with_no_controls(live_server, browser, authed_
         data_dir, title="Viewer Copies Book", media_type="book",
         isbn="9780000116006", location_id=office,
     )
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         primary_id = insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                                          "location_id": office, "is_primary": 1})
         secondary_id = insert_copy(conn, {"item_id": item_id, "copy_number": 2,
                                            "location_id": loft, "is_primary": 0})
-        conn.commit()
-    finally:
-        conn.close()
 
     # Create a real Viewer through the same admin UI a household would use —
     # same shape as test_lending.py's viewer smoke test.
     authed_page.goto(f"{base}/settings")
     authed_page.get_by_role("button", name="Users").click()
-    authed_page.fill('input[placeholder="Username"]', username)
-    authed_page.fill('input[placeholder="Password (min 8 chars)"]', password)
+    authed_page.get_by_test_id("new-user-form").get_by_label("Username", exact=True).fill(username)
+    authed_page.get_by_test_id("new-user-form").get_by_label("Password (min 8 chars)", exact=True).fill(password)
     authed_page.locator('select[x-model="newRole"]').select_option("viewer")
     authed_page.get_by_role("button", name="Add User").click()
     expect(authed_page.locator("span.text-shelf-success")).to_contain_text("created")

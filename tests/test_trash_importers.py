@@ -21,7 +21,7 @@ import io
 
 from app.services import isbn as isbn_svc
 from app.services.item_write import trash_item
-from tests.conftest import _insert_item
+from tests.conftest import _insert_item, _insert_location
 
 ISBN13, ISBN10 = isbn_svc.canonical_isbn_pair("9780441013593")
 
@@ -453,7 +453,7 @@ class TestTheUpdatePathRefusesAndLeavesNothingBehind:
 # record, in both modes, asserted on the plan AND on the database after apply
 # (G85: never on the report alone).
 
-from app.services.archive import apply_plan, plan_archive
+from app.services.archive import apply_plan, build_archive, plan_archive
 
 UPC = "012569803121"
 
@@ -516,6 +516,26 @@ class TestTheRestoreVerdict:
         assert _live(db, twin)
 
     @MODES
+    @pytest.mark.parametrize("deleted", [False, True], ids=["live-record", "deleted-record"])
+    def test_a_trashed_twin_under_its_isbn_10(self, db, tmp_path, mode, deleted):
+        """An old row stored as the ISBN-10, under another title: the plan and
+        the insert funnel both know it for the same book (G85)."""
+        twin = _insert_item(db, title="Stored Spelling", isbn=ISBN10)
+        trash_item(db, twin, at="2026-01-02 03:04:05")
+        db.execute("COMMIT")
+        record = _rec(isbn=ISBN13, **({"deleted_at": "2026-05-05 05:05:05"} if deleted else {}))
+
+        plan, report = _plan_apply(db, _archive(tmp_path, {"items": [record]}), mode)
+
+        assert (plan["items"][0]["verdict"], plan["items"][0]["basis"]) == (
+            "skip" if deleted else "restore", "isbn")
+        assert (report["restored"], report["skipped"], report["imported"], report["trashed"],
+                report["drifted"], report["errors"]) == (
+            int(not deleted), int(deleted), 0, 0, 0, [])
+        assert [tuple(r) for r in db.execute("SELECT id, isbn, deleted_at FROM items")] == [
+            (twin, ISBN10, "2026-01-02 03:04:05" if deleted else None)]
+
+    @MODES
     def test_a_trashed_title_author_twin_is_restored_not_duplicated(
         self, db, tmp_path, mode
     ):
@@ -572,6 +592,62 @@ class TestTheRestoreVerdict:
         ).fetchone()["n"] == 0
 
 
+class TestARefusedIsbnInTrash:
+    """A trashed item whose stored ISBN the validator refuses is still the
+    record's twin when the title, the author and that text agree."""
+
+    BAD = "9780441013590"
+
+    def _trashed(self, db, **fields):
+        item = _insert_item(db, **{"title": "Restorable", "authors": "A. Author",
+                                   "isbn": self.BAD, **fields})
+        trash_item(db, item, at="2026-01-02 03:04:05")
+        db.execute("COMMIT")
+        return item
+
+    @MODES
+    def test_a_live_record_restores_it(self, db, tmp_path, mode):
+        twin = self._trashed(db)
+        plan, report = _plan_apply(
+            db, _archive(tmp_path, {"items": [_rec(isbn=self.BAD)]}), mode)
+        assert (plan["items"][0]["verdict"], plan["items"][0]["basis"]) == (
+            "restore", "title_authors")
+        assert (report["restored"], report["imported"], report["drifted"]) == (1, 0, 0)
+        assert [tuple(r) for r in db.execute("SELECT id, isbn, deleted_at FROM items")] == [
+            (twin, self.BAD, None)]
+
+    @MODES
+    def test_a_deleted_record_leaves_it_alone(self, db, tmp_path, mode):
+        twin = self._trashed(db)
+        plan, report = _plan_apply(db, _archive(tmp_path, {"items": [
+            _rec(isbn=self.BAD, deleted_at="2026-05-05 05:05:05")]}), mode)
+        assert plan["items"][0]["verdict"] == "skip"
+        assert (report["skipped"], report["trashed"], report["drifted"]) == (1, 0, 0)
+        assert [tuple(r) for r in db.execute("SELECT id, deleted_at FROM items")] == [
+            (twin, "2026-01-02 03:04:05")]
+
+    @pytest.mark.parametrize("exact_first", [True, False])
+    def test_the_exact_text_is_restored_before_a_twin_with_no_isbn(
+            self, db, tmp_path, exact_first):
+        texts = [self.BAD, None] if exact_first else [None, self.BAD]
+        twins = {text: self._trashed(db, isbn=text) for text in texts}
+        _plan, report = _plan_apply(
+            db, _archive(tmp_path, {"items": [_rec(isbn=self.BAD)]}))
+        assert report["restored"] == 1
+        assert _live(db, twins[self.BAD]) and not _live(db, twins[None])
+
+    @MODES
+    def test_a_live_item_with_no_isbn_beats_a_trashed_exact_match(self, db, tmp_path, mode):
+        trashed = self._trashed(db)
+        live = _insert_item(db, title="Restorable", authors="A. Author", isbn=None)
+        db.execute("COMMIT")
+        plan, report = _plan_apply(
+            db, _archive(tmp_path, {"items": [_rec(isbn=self.BAD)]}), mode)
+        assert plan["items"][0]["verdict"] == mode
+        assert (report["restored"], report["imported"]) == (0, 0)
+        assert _live(db, live) and not _live(db, trashed)
+
+
 class TestDeletedRecordsClassify:
     """The deleted-incoming half of the rule table, as the plan states it.
     What apply then does with a deleted create is T5's."""
@@ -602,6 +678,54 @@ class TestDeletedRecordsClassify:
 
         assert plan["items"][0]["verdict"] == mode
         assert _live(db, live)
+
+    @MODES
+    @pytest.mark.parametrize("live_first", [True, False], ids=["live-first", "trashed-first"])
+    @pytest.mark.parametrize("stored", ["9780441013590", None], ids=["refused-isbn", "no-isbn"])
+    def test_the_librarys_own_archive_keeps_a_live_item_and_its_trashed_twin_apart(
+            self, db, stored, live_first, mode):
+        """The deleted record is the item in Trash, so it writes nothing to the
+        live item that shares its title: no publisher, no ownership, no copy."""
+        shelf = _insert_location(db, "S")
+        same = {"title": "Restorable", "authors": "A. Author", "location_id": shelf}
+        live = dict(same, isbn=None, publisher="Live", owned=0)
+        gone = dict(same, isbn=stored, publisher="Deleted", owned=1)
+        ids = [_insert_item(db, **f) for f in ([live, gone] if live_first else [gone, live])]
+        live_id, gone_id = ids if live_first else ids[::-1]
+        trash_item(db, gone_id, at="2026-01-02 03:04:05")
+        db.execute("COMMIT")
+
+        plan, report = _plan_apply(db, build_archive(db), mode)
+
+        assert {r["ref"]: r["verdict"] for r in plan["items"]} == {
+            live_id: mode, gone_id: "skip"}
+        # Live matches only, as for a restore.
+        assert plan["summary"]["by_basis"] == {"isbn": 0, "upc": 0, "title_authors": 1}
+        updated = int(mode == "update")
+        assert (report["updated"], report["skipped"], report["drifted"]) == (
+            updated, 2 - updated, 0)
+        assert (report["restored"], report["trashed"], report["errors"]) == (0, 0, [])
+        rows = {r["id"]: tuple(r)[1:] for r in db.execute(
+            "SELECT id, isbn, publisher, owned, deleted_at FROM items")}
+        assert rows == {live_id: (None, "Live", 0, None),
+                        gone_id: (stored, "Deleted", 1, "2026-01-02 03:04:05")}
+        assert db.execute("SELECT COUNT(*) FROM item_copies").fetchone()[0] == 0
+
+    @pytest.mark.parametrize("key", [{"isbn": ISBN13}, {"upc": UPC}], ids=["isbn", "upc"])
+    def test_an_exact_live_match_ignores_a_trashed_title_twin(self, db, tmp_path, key):
+        """A valid ISBN or a barcode names the live item itself."""
+        same = {"title": "Restorable", "authors": "A. Author"}
+        gone = _insert_item(db, **same, isbn=None)
+        trash_item(db, gone)
+        live = _insert_item(db, **{**same, "isbn": None, **key})
+        db.execute("COMMIT")
+
+        plan, report = _plan_apply(db, _archive(tmp_path, {"items": [
+            _rec(**key, publisher="New", deleted_at="2026-05-05 05:05:05")]}), "update")
+
+        assert plan["items"][0]["verdict"] == "update" and report["updated"] == 1
+        assert db.execute("SELECT publisher FROM items WHERE id = ?", (live,)).fetchone()[0] == "New"
+        assert _live(db, live) and not _live(db, gone)
 
     def test_deleted_with_no_twin_plans_a_create_into_trash(self, db, tmp_path):
         plan, _report = _plan_apply(db, _archive(tmp_path, {"items": [

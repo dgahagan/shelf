@@ -27,7 +27,7 @@ from app.database import get_db
 class TestABSURLValidation:
     def test_allows_private_lan_address(self):
         from app.routers.sync import _validate_abs_url
-        assert _validate_abs_url("http://192.168.1.50:13378") is None
+        assert _validate_abs_url("http://192.168.1.20:13378") is None
 
     def test_allows_localhost(self):
         from app.routers.sync import _validate_abs_url
@@ -662,12 +662,6 @@ class TestClientIPIsTheSocketPeer:
 
 class TestRestoreSecretKeyPreserved:
     def test_restore_preserves_key_and_bumps_token_version(self, admin_client, monkeypatch):
-        import app.config as config
-        # routers.settings binds these at import time; align them with the
-        # per-test tmp paths patched into app.config by the _isolated_db fixture
-        monkeypatch.setattr("app.routers.settings.DATA_DIR", config.DATA_DIR)
-        monkeypatch.setattr("app.routers.settings.DATABASE_PATH", config.DATABASE_PATH)
-
         from app.database import get_db
         import app.auth as auth_mod
         from app.auth import get_secret_key
@@ -708,14 +702,11 @@ class TestRestoreSecretKeyPreserved:
         assert secret_row is None
 
 class TestRestoreOutranksEveryPriorSession:
-    def _restore_after_live_bump(self, admin_client, admin_user, monkeypatch, live_tv):
+    def _restore_after_live_bump(self, admin_client, admin_user, live_tv):
         """Back up at tv 1, move the live admin to live_tv (a password change), then restore
         with a session minted at live_tv. Returns that session's token."""
-        import app.config as config
         from app.auth import create_token
         from app.database import get_db
-        monkeypatch.setattr("app.routers.settings.DATA_DIR", config.DATA_DIR)
-        monkeypatch.setattr("app.routers.settings.DATABASE_PATH", config.DATABASE_PATH)
 
         backup = admin_client.get("/api/settings/backup")
         assert backup.status_code == 200
@@ -732,27 +723,24 @@ class TestRestoreOutranksEveryPriorSession:
         assert resp.json()["ok"] is True, resp.json()
         return token
 
-    def test_restored_versions_exceed_the_pre_restore_max(self, admin_client, admin_user, monkeypatch):
+    def test_restored_versions_exceed_the_pre_restore_max(self, admin_client, admin_user):
         from app.database import get_db
-        self._restore_after_live_bump(admin_client, admin_user, monkeypatch, live_tv=5)
+        self._restore_after_live_bump(admin_client, admin_user, live_tv=5)
         with get_db() as db:
             versions = [r[0] for r in db.execute("SELECT token_version FROM users")]
         assert versions and all(v > 5 for v in versions), versions
 
-    def test_a_session_minted_before_restore_is_refused(self, admin_client, admin_user, monkeypatch):
-        self._restore_after_live_bump(admin_client, admin_user, monkeypatch, live_tv=2)
+    def test_a_session_minted_before_restore_is_refused(self, admin_client, admin_user):
+        self._restore_after_live_bump(admin_client, admin_user, live_tv=2)
         resp = admin_client.get("/browse", follow_redirects=False)
         assert resp.status_code == 303
         assert resp.headers["location"] == "/login"
 
-    def test_a_deleted_users_ended_session_stays_refused(self, admin_client, admin_user, monkeypatch):
+    def test_a_deleted_users_ended_session_stays_refused(self, admin_client, admin_user):
         """A user deleted after the backup can hold a version above every live row;
         restoring them must still outrank their old sessions."""
-        import app.config as config
         from app.auth import create_token, hash_password
         from app.database import get_db
-        monkeypatch.setattr("app.routers.settings.DATA_DIR", config.DATA_DIR)
-        monkeypatch.setattr("app.routers.settings.DATABASE_PATH", config.DATABASE_PATH)
 
         with get_db() as db:
             db.execute(
@@ -801,13 +789,7 @@ class TestRestoreRejectsRiskySchema:
         conn.close()
         return p.read_bytes()
 
-    def _align_paths(self, monkeypatch):
-        import app.config as config
-        monkeypatch.setattr("app.routers.settings.DATA_DIR", config.DATA_DIR)
-        monkeypatch.setattr("app.routers.settings.DATABASE_PATH", config.DATABASE_PATH)
-
-    def test_rejects_views(self, admin_client, tmp_path, monkeypatch):
-        self._align_paths(monkeypatch)
+    def test_rejects_views(self, admin_client, tmp_path):
         content = self._get_backup_with(
             admin_client, tmp_path, "CREATE VIEW sneaky AS SELECT 1"
         )
@@ -819,9 +801,8 @@ class TestRestoreRejectsRiskySchema:
         assert data["ok"] is False
         assert "views" in data["message"]
 
-    def test_rejects_virtual_tables(self, admin_client, tmp_path, monkeypatch):
+    def test_rejects_virtual_tables(self, admin_client, tmp_path):
         import sqlite3 as sq
-        self._align_paths(monkeypatch)
         try:
             content = self._get_backup_with(
                 admin_client, tmp_path,

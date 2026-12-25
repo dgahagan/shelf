@@ -4,7 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 
 from app import household
-from app.services import archive_format, archive_plan, reading
+from app.services import archive_format, archive_messages, archive_plan, reading
 
 
 def _archived_reads(library: dict) -> list:
@@ -32,7 +32,7 @@ def _one_read(run: ImportRun, archive_id):  # noqa: F821 — ImportRun lives in 
     except archive_format.ArchiveSavepointError:
         raise  # the machinery failed: abort the import, never report it per row
     except Exception as e:
-        run.errors.append(f"reads for archive item {archive_id}: {e}")
+        run.errors.append(archive_messages.reads(archive_id, e))
 
 
 def _merge_reads(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives in archive_apply, which this module must not import
@@ -66,7 +66,7 @@ def _merge_reads(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives in a
         except archive_format.ArchiveSavepointError:
             raise  # the machinery failed: abort the import, never report it per row
         except Exception as e:
-            run.errors.append(f"reads for archive item {archive_id}: {e}")
+            run.errors.append(archive_messages.reads(archive_id, e))
 
 
 def _merge_checkouts(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives in archive_apply, which this module must not import
@@ -82,7 +82,7 @@ def _merge_checkouts(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives 
             with run.savepoint("archive_history"):
                 borrower_id = run.get_borrower_id(row.get("borrower"))
                 if borrower_id is None:
-                    run.errors.append(f"Checkout for archive item {row.get('item_id')}: missing borrower name")
+                    run.errors.append(archive_messages.checkout(row.get("item_id"), archive_messages.missing_borrower()))
                     continue
                 # `checkouts` has no household column: the loan belongs to its
                 # item's. Confirm both ends are this household's, in this
@@ -93,7 +93,7 @@ def _merge_checkouts(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives 
                 ).fetchone() or not db.execute(
                     "SELECT 1 FROM borrowers_live WHERE id = ?", (borrower_id,)
                 ).fetchone():
-                    run.errors.append(f"Checkout for archive item {row.get('item_id')}: not in this library")
+                    run.errors.append(archive_messages.checkout(row.get("item_id"), archive_messages.not_in_this_library()))
                     continue
                 db.execute(
                     "INSERT INTO checkouts (item_id, borrower_id, checked_out, due_date, "
@@ -108,7 +108,7 @@ def _merge_checkouts(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives 
         except archive_format.ArchiveSavepointError:
             raise  # the machinery failed: abort the import, never report it per row
         except Exception as e:
-            run.errors.append(f"Checkout for archive item {row.get('item_id')}: {e}")
+            run.errors.append(archive_messages.checkout(row.get("item_id"), e))
 
 
 def _merge_valuation_history(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives in archive_apply, which this module must not import
@@ -138,9 +138,6 @@ def _merge_valuation_history(run: ImportRun) -> None:  # noqa: F821 — ImportRu
             except archive_format.ArchiveSavepointError:
                 raise
             except Exception as e:
-                run.errors.append(f"valuation_history: not merged — {e}")
+                run.errors.append(archive_messages.valuation_failed(e))
         else:
-            run.errors.append(
-                f"valuation_history: {len(vh_rows)} row(s) not merged — "
-                "local valuation history already exists"
-            )
+            run.errors.append(archive_messages.valuation_kept(len(vh_rows)))

@@ -21,7 +21,7 @@ from app.database import (
     init_db,
 )
 from app.routers import items_common
-from app.services import provider_result
+from app.services import item_copies, provider_result
 from tests.conftest import (
     replay_entry,
     _insert_item,
@@ -1865,6 +1865,112 @@ def _rendered_form(client, item_id):
     checked = "checked" in attrs and "disabled" not in attrs
     fields["wishlisted"] = "1" if checked else "0"
     return fields, html
+
+
+def _shelf_state(item_id):
+    """(owned, location_id, shelves of every physical copy) of one item."""
+    with get_db() as check_db:
+        row = check_db.execute(
+            "SELECT owned, location_id FROM items WHERE id = ?", (item_id,)).fetchone()
+        shelves = [r["location_id"] for r in check_db.execute(
+            "SELECT location_id FROM item_copies WHERE item_id = ? ORDER BY copy_number",
+            (item_id,))]
+    return row["owned"], row["location_id"], shelves
+
+
+class TestEditFormShelfAndOwnership:
+    """The form posts the shelf and `owned` on every save. A save may only
+    create a copy when it marks the item owned or changes an owned item's shelf."""
+
+    def _save(self, client, item_id, **changes):
+        fields, _ = _rendered_form(client, item_id)
+        assert "location_id" in fields and "owned" in fields
+        fields.update(changes)
+        resp = client.post(f"/api/items/{item_id}", data=fields, follow_redirects=False)
+        assert resp.status_code == 303 and "error=" not in resp.headers["location"]
+        return fields
+
+    @pytest.mark.parametrize("owned", [0, 1])
+    def test_an_unchanged_save_creates_no_copy(self, editor_client, db, owned):
+        shelf = _insert_location(db, "Shelf A")
+        item_id = _insert_item(db, title="Placed", owned=owned, location_id=shelf)
+        db.commit()
+        posted = self._save(editor_client, item_id)
+        assert (posted["location_id"], posted["owned"]) == (str(shelf), str(owned))
+        assert _shelf_state(item_id) == (owned, shelf, [])
+
+    def test_a_new_shelf_on_an_unowned_item_creates_no_copy(self, editor_client, db):
+        a, b = _insert_location(db, "Shelf A"), _insert_location(db, "Shelf B")
+        item_id = _insert_item(db, title="Wished", owned=0, wishlisted=True, location_id=a)
+        db.commit()
+        self._save(editor_client, item_id, location_id=str(b))
+        assert _shelf_state(item_id) == (0, b, [])
+
+    def test_a_new_shelf_on_an_owned_item_creates_its_copy(self, editor_client, db):
+        a, b = _insert_location(db, "Shelf A"), _insert_location(db, "Shelf B")
+        item_id = _insert_item(db, title="Owned", owned=1, location_id=a)
+        db.commit()
+        self._save(editor_client, item_id, location_id=str(b))
+        assert _shelf_state(item_id) == (1, b, [b])
+
+    def test_marking_it_owned_creates_one_copy_at_its_shelf(self, editor_client, db):
+        shelf = _insert_location(db, "Shelf A")
+        item_id = _insert_item(db, title="Bought", owned=0, wishlisted=True, location_id=shelf)
+        db.commit()
+        self._save(editor_client, item_id, owned="1", wishlisted="0")
+        assert _shelf_state(item_id) == (1, shelf, [shelf])
+        self._save(editor_client, item_id)
+        assert _shelf_state(item_id) == (1, shelf, [shelf])
+
+    def test_an_unchanged_shelf_still_repairs_a_copy_that_disagrees(self, editor_client, db):
+        a, b = _insert_location(db, "Shelf A"), _insert_location(db, "Shelf B")
+        item_id = _insert_item(db, title="Adrift", owned=1, location_id=a)
+        item_copies.insert_copy(db, {
+            "item_id": item_id, "copy_number": 1, "location_id": b, "is_primary": 1})
+        db.commit()
+        self._save(editor_client, item_id)
+        assert _shelf_state(item_id) == (1, a, [a])
+
+
+class TestBulkEditShelfAndOwnership:
+    def _bulk(self, client, item_ids, **updates):
+        body = client.post(
+            "/api/items/bulk-update", json={"item_ids": item_ids, "updates": updates}).json()
+        assert body == {"ok": True, "updated": len(item_ids)}
+
+    def test_a_shelf_change_on_an_unowned_item_creates_no_copy(self, admin_client, db):
+        a, b = _insert_location(db, "Shelf A"), _insert_location(db, "Shelf B")
+        wished = _insert_item(db, title="Wished", isbn=None, owned=0, location_id=a)
+        owned = _insert_item(db, title="Owned", isbn=None, owned=1, location_id=a)
+        db.commit()
+        self._bulk(admin_client, [wished, owned], location_id=b)
+        assert _shelf_state(wished) == (0, b, [])
+        assert _shelf_state(owned) == (1, b, [b])
+
+    def test_marking_a_mixed_selection_owned(self, admin_client, db):
+        shelf = _insert_location(db, "Shelf A")
+        wished = _insert_item(db, title="Wished", isbn=None, owned=0, wishlisted=True,
+                              location_id=shelf)
+        owned = _insert_item(db, title="Owned", isbn=None, owned=1, location_id=shelf)
+        db.commit()
+        self._bulk(admin_client, [wished, owned], owned=1)
+        assert _shelf_state(wished) == (1, shelf, [shelf])
+        assert _shelf_state(owned) == (1, shelf, [])
+
+    def test_the_unowned_items_are_read_under_the_write_lock(self, admin_client, db, monkeypatch):
+        """G18: a rival cannot change `owned` between that read and the write."""
+        from app.routers import items as items_router
+        from tests.test_intake import _install_lock_probe
+
+        item_id = _insert_item(db, title="Wished", owned=0)
+        db.commit()
+        probe_results = []
+        _install_lock_probe(
+            monkeypatch, items_router,
+            lambda sql: "FROM items_live" in sql and "owned = 0" in sql, probe_results)
+        self._bulk(admin_client, [item_id], owned=1)
+        assert probe_results, "the read never ran, so the probe did not fire"
+        assert all(r.startswith("locked") for r in probe_results), probe_results
 
 
 class TestEditFormValueFunnel:

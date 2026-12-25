@@ -40,25 +40,35 @@ function isbnCamera() {
         accepted: false,
         status: t('Point the camera at a 978 or 979 ISBN barcode.'),
 
+        // After a wait: is this still the page's camera, and still open?
+        ownsCamera(scanner) {
+            return this.scanner === scanner && this.cameraActive;
+        },
+
         async startCamera() {
             if (this.cameraActive) return;
             this.cameraActive = true;
             this.accepted = false;
             this.status = t('Starting camera…');
+            var scanner = this.scanner;
             try {
-                await this.$nextTick();
                 this.scanner = window.createBarcodeScanner({
                     html5ElId: 'edit-isbn-camera-reader',
                     videoEl: 'edit-isbn-zxing-video',
                     html5Config: { fps: 10, qrbox: { width: 280, height: 100 }, aspectRatio: 1.5 },
                     onDecode: (decodedText) => this.acceptDecoded(decodedText)
                 });
-                this.isZxingFallback = this.scanner.engine === 'zxing';
+                // Read back, because Alpine hands out a proxy that never equals the
+                // object it wraps.
+                scanner = this.scanner;
+                this.isZxingFallback = scanner.engine === 'zxing';
                 await this.$nextTick();
-                await this.scanner.start();
+                if (!this.ownsCamera(scanner)) return;
+                var live = await scanner.start();
+                if (!live || !this.ownsCamera(scanner)) return;
                 this.status = t('Point the camera at a 978 or 979 ISBN barcode.');
             } catch (err) {
-                if (this.scanner) await this.scanner.stop();
+                if (!this.ownsCamera(scanner)) return;
                 this.scanner = false;
                 this.cameraActive = false;
                 this.isZxingFallback = false;
@@ -71,10 +81,13 @@ function isbnCamera() {
         },
 
         async stopCamera() {
-            if (this.scanner) await this.scanner.stop();
+            // The page's own state first, so nothing after the wait can undo a
+            // camera opened meanwhile.
+            var scanner = this.scanner;
             this.scanner = false;
             this.cameraActive = false;
             this.isZxingFallback = false;
+            if (scanner) await scanner.stop();
         },
 
         acceptDecoded(decodedText) {
@@ -127,25 +140,35 @@ function upcCamera() {
         accepted: false,
         status: t('Point the camera at a UPC-A or EAN-13 retail barcode.'),
 
+        // After a wait: is this still the page's camera, and still open?
+        ownsCamera(scanner) {
+            return this.scanner === scanner && this.cameraActive;
+        },
+
         async startCamera() {
             if (this.cameraActive) return;
             this.cameraActive = true;
             this.accepted = false;
             this.status = t('Starting camera…');
+            var scanner = this.scanner;
             try {
-                await this.$nextTick();
                 this.scanner = window.createBarcodeScanner({
                     html5ElId: 'edit-upc-camera-reader',
                     videoEl: 'edit-upc-zxing-video',
                     html5Config: { fps: 10, qrbox: { width: 280, height: 100 }, aspectRatio: 1.5 },
                     onDecode: (decodedText) => this.acceptDecoded(decodedText)
                 });
-                this.isZxingFallback = this.scanner.engine === 'zxing';
+                // Read back, because Alpine hands out a proxy that never equals the
+                // object it wraps.
+                scanner = this.scanner;
+                this.isZxingFallback = scanner.engine === 'zxing';
                 await this.$nextTick();
-                await this.scanner.start();
+                if (!this.ownsCamera(scanner)) return;
+                var live = await scanner.start();
+                if (!live || !this.ownsCamera(scanner)) return;
                 this.status = t('Point the camera at a UPC-A or EAN-13 retail barcode.');
             } catch (err) {
-                if (this.scanner) await this.scanner.stop();
+                if (!this.ownsCamera(scanner)) return;
                 this.scanner = false;
                 this.cameraActive = false;
                 this.isZxingFallback = false;
@@ -158,10 +181,13 @@ function upcCamera() {
         },
 
         async stopCamera() {
-            if (this.scanner) await this.scanner.stop();
+            // The page's own state first, so nothing after the wait can undo a
+            // camera opened meanwhile.
+            var scanner = this.scanner;
             this.scanner = false;
             this.cameraActive = false;
             this.isZxingFallback = false;
+            if (scanner) await scanner.stop();
         },
 
         acceptDecoded(decodedText) {

@@ -138,14 +138,43 @@ where you change them afterwards.
 Each location can have an explicit order for the physical copies stored directly
 there. Choose **Arrange** on the [location's page](#the-page-of-a-location), or
 beside its name in **Settings → Library → Locations**. Members and owners can
-drag copies into their real left-to-right (or top-to-bottom) order and save it.
-Viewers can look at the order but not change it.
+put the copies in their real left-to-right (or top-to-bottom) order. Viewers
+can look at the order but not change it.
+
+To move a copy, drag it, or press **Move up** or **Move down** on its row. The
+buttons work by keyboard and by touch, and each press moves the copy one place.
+
+Your moves are not kept until you press **Save order**. The button stands above
+and below the list; both do the same, and the message shows beside both. If you
+reload the page before you save, your moves are lost. If you change the order
+while a save or an automatic sort is still running, the page says that an
+earlier order was saved. Press **Save order** again to keep the order you now
+see.
+
+When a save fails, the message says what to do:
+
+- *No reply from Shelf, so this may not have been saved. Check your connection
+  and try again.* Your order stays on the page. Press **Save order** again.
+- *You are signed out, so nothing was saved. Sign in in another tab, then try
+  again here.* Your order stays on the page here too. Do not reload it: sign in
+  in another tab, then press **Save order** again.
+- *A copy was added here or taken away since you opened this page, so nothing was
+  saved. Reload the page and set the order again.* The page does not show the
+  copies that are here now, so this order cannot be saved. The reload drops your
+  moves.
+
+The **#** number beside a copy is its saved position, so it does not change
+until the new order is saved. A copy that has never had a position shows no
+number.
 
 Shelf can also auto-order that location by title, creator, series position,
 release date/year or periodical issue. Series position uses the same natural
 order as the Series page: 3.9 before 3.10, 44 before 44a. When optional Periodicals or Music
 metadata is installed, the richer issue/release dates are used automatically;
 otherwise the core catalogue fields provide the fallback order.
+
+An automatic sort is saved as soon as you press it. It replaces any moves you
+have not saved.
 
 Ordering is copy-specific, so two copies of the same title can sit next to each
 other and retain distinct positions.

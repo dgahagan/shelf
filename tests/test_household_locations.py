@@ -9,7 +9,7 @@ import pytest
 
 from app import household
 from app.database import get_db
-from app.services import item_write
+from app.services import item_copies, item_write
 from app.services import locations as location_svc
 from tests.conftest import _create_user, _insert_item
 
@@ -100,11 +100,115 @@ def test_location_reorder_refuses_a_foreign_location(h2_client, two_locs):
     assert h2_client.post(f"/api/locations/{two}/order", json={"copy_ids": []}).status_code == 200
 
 
-def test_copy_routes_refuse_a_foreign_location(h2_client, db, two_locs):
+_MISSING = 987654
+_TOO_LONG = int("9" * 30)
+
+
+@pytest.fixture
+def h2_copy(db, two_locs):
+    """An owned household-2 item with one copy at household 2's location."""
     one, two = two_locs
     item = _insert_item(db, title="Theirs", isbn="9789000400018", household_id=2)
-    db.execute("INSERT INTO item_copies (item_id, copy_number, is_primary) VALUES (?, 1, 1)", (item,))
+    db.execute("UPDATE items SET owned = 1, location_id = ? WHERE id = ?", (two, item))
+    copy = db.execute(
+        "INSERT INTO item_copies (item_id, copy_number, is_primary, location_id) "
+        "VALUES (?, 1, 1, ?)", (item, two)).lastrowid
     db.commit()
+    return item, copy
+
+
+def _copy_rows(item):
+    with household.household_scope(None), get_db() as conn:
+        copies = [tuple(r) for r in conn.execute(
+            "SELECT * FROM item_copies WHERE item_id = ? ORDER BY id", (item,))]
+        seam = conn.execute("SELECT location_id FROM items WHERE id = ?", (item,)).fetchone()[0]
+    return copies, seam
+
+
+@pytest.mark.parametrize("route", ["add", "edit", "another"])
+def test_copy_routes_refuse_a_foreign_location(h2_client, two_locs, h2_copy, route):
+    """The reply for another library's location is the reply for a missing one."""
+    one, _ = two_locs
+    item, copy = h2_copy
+    url = {"add": f"/api/items/{item}/copies",
+           "edit": f"/api/items/{item}/copies/{copy}",
+           "another": f"/api/items/{item}/scan-copy"}[route]
+    before = _copy_rows(item)
+
+    replies = []
+    for location in (one, _MISSING, _TOO_LONG):
+        r = h2_client.post(url, data={"location_id": str(location), "code": "x"})
+        assert _copy_rows(item) == before
+        assert r.status_code < 500
+        replies.append((r.status_code,
+                        r.text.replace(f"Location {location} ", "Location N "),
+                        r.headers.get("HX-Trigger", "").replace(f"Location {location} ", "Location N ")))
+
+    # A number past what SQLite holds may be refused by the framework instead.
+    assert replies[0] == replies[1]
+    status, text, _toast = replies[0]
+    if route == "another":
+        assert "Could not add that copy." in text
+    else:
+        assert (status, text) == (400, "Location N not found")
+
+
+def test_the_copy_funnel_refuses_a_location_outside_the_library(two_locs, h2_copy):
+    one, two = two_locs
+    item, copy = h2_copy
+    before = _copy_rows(item)
+    with household.household_scope(2), get_db() as conn:
+        for bad in (one, _MISSING, _TOO_LONG):
+            with pytest.raises(item_write.UnknownLocationError):
+                item_copies.insert_copy(conn, {"item_id": item, "copy_number": 2, "location_id": bad})
+            with pytest.raises(item_write.UnknownLocationError):
+                item_copies.update_copy(conn, copy, {"location_id": bad})
+    assert _copy_rows(item) == before
+
+
+def test_own_and_no_location_still_file_a_copy(two_locs, h2_copy):
+    _, two = two_locs
+    item, _ = h2_copy
+    with household.household_scope(2), get_db() as conn:
+        for number, (given, stored) in enumerate([(two, two), (None, None), (0, None)], start=2):
+            new = item_copies.insert_copy(
+                conn, {"item_id": item, "copy_number": number, "location_id": given})
+            assert conn.execute("SELECT location_id FROM item_copies WHERE id = ?",
+                                (new,)).fetchone()[0] == stored
+            item_copies.update_copy(conn, new, {"location_id": two})
+            item_copies.update_copy(conn, new, {"location_id": given})
+            assert conn.execute("SELECT location_id FROM item_copies WHERE id = ?",
+                                (new,)).fetchone()[0] == stored
+
+
+def test_zero_keeps_the_shelf_position_of_a_copy_with_no_location(h2_copy):
+    """0 means no location, so saving it on an unplaced copy is not a move."""
+    item, copy = h2_copy
+    with household.household_scope(2), get_db() as conn:
+        item_copies.update_copy(conn, copy, {"location_id": None, "position_order": 7})
+        item_copies.update_copy(conn, copy, {"location_id": 0})
+        assert conn.execute("SELECT position_order FROM item_copies WHERE id = ?",
+                            (copy,)).fetchone()[0] == 7
+
+
+def test_saving_a_copy_clears_a_foreign_location_already_stored(h2_client, db, two_locs, h2_copy):
+    """The edit form cannot name the foreign location, so it posts a blank."""
+    one, _ = two_locs
+    item, copy = h2_copy
+    db.execute("UPDATE item_copies SET location_id = ? WHERE id = ?", (one, copy))
+    db.commit()
+    r = h2_client.post(f"/api/items/{item}/copies/{copy}",
+                       data={"location_id": "", "condition": "Good"})
+    assert r.status_code == 200
+    with household.household_scope(2), get_db() as conn:
+        row = conn.execute("SELECT location_id, condition FROM item_copies WHERE id = ?",
+                           (copy,)).fetchone()
+    assert tuple(row) == (None, "Good")
+
+
+def test_item_updates_refuse_a_foreign_location(two_locs, h2_copy):
+    one, _ = two_locs
+    item, _ = h2_copy
     with household.household_scope(2), get_db() as conn:
         with pytest.raises(item_write.UnknownLocationError):
             item_write.update_item_fields(conn, item, {"location_id": one})

@@ -25,6 +25,7 @@ function browsePage() {
         visibleCols: {},
         columnsOpen: false,
         savedOpen: false,
+        bulkOpen: false,
         filtersOpen: false,
         // Bound (x-model) to BOTH the mobile and desktop search inputs, which
         // share name="q". Keeping them in lockstep is what stops hx-include
@@ -75,6 +76,8 @@ function browsePage() {
                 // this does not run today. It stops a future reply body from
                 // rewriting the address and dropping an explicit sort (G247).
                 if (event.detail.target && event.detail.target.id === 'browse-random') return;
+                // Nor does the header's notice bell.
+                if (event.detail.target && event.detail.target.id === 'notice-bell-list') return;
                 // htmx does not re-process the filter selects swapped in via
                 // hx-swap-oob — their change triggers die with the replaced
                 // node, so every dropdown change after the first would
@@ -130,6 +133,9 @@ function browsePage() {
             this._keyHandler = (e) => this.handleKey(e);
             document.addEventListener('keydown', this._keyHandler);
             this.watchGridForHtmx();
+            // Every way to empty the selection ends here. Without the reset, the
+            // next first tap would open the panel by itself, over the next card.
+            this.$watch('selectedIds', (ids) => { if (!ids.length) this.bulkOpen = false; });
         },
 
         // The controls cancel each other's searches (hx-sync on each one), so
@@ -187,6 +193,9 @@ function browsePage() {
         },
 
         handleKey(e) {
+            // app.js listens first, and cancels the press that closes the keyboard
+            // help. That press belongs to the help alone, not to what lies under it.
+            if (e.key === 'Escape' && e.defaultPrevented) return;
             // First, so it also works from the panel's text fields, and so one
             // press never closes the panel and leaves Select mode too.
             if (e.key === 'Escape' && this.savedOpen) {
@@ -204,6 +213,13 @@ function browsePage() {
             // Leave Ctrl/Cmd/Alt combos to the browser (find-in-page, etc.); Escape still works.
             if (e.key !== 'Escape' && (e.ctrlKey || e.metaKey || e.altKey)) return;
             if (e.key === 'Escape') {
+                // Only where Actions is on screen: in a wide window bulkOpen has no effect.
+                if (this.bulkOpen && this.$refs.bulkActions.getClientRects().length) {
+                    this.bulkOpen = false;
+                    this.$refs.bulkActions.focus();
+                    e.preventDefault();
+                    return;
+                }
                 if (this.selectMode) { this.selectMode = false; this.selectedIds = []; e.preventDefault(); }
             } else if (e.key === 'e') {
                 this.selectMode = !this.selectMode;
@@ -654,7 +670,7 @@ function browsePage() {
                     // The reload would wipe a toast shown now; init() shows it after.
                     try {
                         sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                            message: t('Updated {count} items').replace('{count}', data.updated), type: 'success'
+                            message: (data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), type: 'success'
                         }));
                     } catch (e) {}
                     this.selectedIds = [];
@@ -730,7 +746,7 @@ function browsePage() {
                     // this one after the page comes back.
                     try {
                         sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                            message: t('Updated {count} items').replace('{count}', data.updated), type: 'success'
+                            message: (data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), type: 'success'
                         }));
                     } catch (e) {}
                     this.selectedIds = [];
@@ -785,7 +801,8 @@ function browsePage() {
         // the items that did not move stay selected for a retry.
         async bulkDelete() {
             if (this.bulkBusy || !this.selectedIds.length) return;
-            if (!confirm(t('Move {count} items to Trash?').replace('{count}', this.selectedIds.length))) return;
+            const n = this.selectedIds.length;
+            if (!confirm((n === 1 ? t('Move {count} item to Trash?') : t('Move {count} items to Trash?')).replace('{count}', n))) return;
             // A copy, taken before the first await (G2): toggling a card
             // changes selectedIds in place while the run is out.
             var ids = this.selectedIds.slice();
@@ -824,7 +841,7 @@ function browsePage() {
                 // The reload would wipe a toast shown now; init() shows this one.
                 try {
                     sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                        message: t('Moved {count} items to Trash').replace('{count}', moved), type: 'success'
+                        message: (moved === 1 ? t('Moved {count} item to Trash') : t('Moved {count} items to Trash')).replace('{count}', moved), type: 'success'
                     }));
                 } catch (e) {}
                 this.selectedIds = [];

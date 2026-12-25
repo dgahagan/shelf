@@ -155,8 +155,8 @@ class TestRestoreEncrypted:
 
 
 class TestRestoreMigratesLegacyBackup:
-    """Restore is the second production caller of init_db()
-    (app/routers/settings.py) and migrates a *live, serving* app.
+    """Restore is the second production caller of prepare_database()
+    (app/services/db_restore.py): it migrates the backup before the copy.
 
     Existing restore coverage uploads backups taken from the already-current
     fixture database, so it cannot see a migration failure at all. This

@@ -9,7 +9,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import insert_item
+from tests.e2e.conftest import insert_item, open_bulk_actions
 
 pytestmark = pytest.mark.e2e
 
@@ -268,6 +268,7 @@ def test_bulk_language_group_stays_in_viewport(live_server, authed_page, width, 
     # Not found by the English "Select": the label is translated.
     authed_page.locator("button:has(span[x-text='selectModeLabel'])").click()
     row.click()
+    open_bulk_actions(authed_page)
     group = authed_page.locator("[data-testid='bulk-language']")
     expect(group).to_be_visible()
     authed_page.locator("#bulk-language-select").select_option("zh-Hant")

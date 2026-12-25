@@ -15,11 +15,11 @@
                 {% if game.platform_names %} &middot; {{ game.platform_names|join(', ') }}{% endif %}
             </p>
             {% if game.series_name %}
-            <p class="text-xs text-shelf-muted/70">{{ game.series_name }}</p>
+            <p class="text-xs text-shelf-muted">{{ game.series_name }}</p>
             {% endif %}
         </div>
         <form hx-post="{{ base_path }}/api/games/add" hx-target="#scan-results" hx-swap="afterbegin"
-              data-after-request="clear-title-search">
+              hx-include="#scan-mode" data-after-request="clear-title-search">
             <input type="hidden" name="igdb_id" value="{{ game.igdb_id }}">
             <input type="hidden" name="platform" class="game-platform-sync" value="{{ platform }}">
             <input type="hidden" name="location_id" class="game-loc-sync"

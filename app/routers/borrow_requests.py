@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.background import BackgroundTask
 
-from app.row_ids import RowId
+from app.row_ids import FormInt, RowId
 from app import i18n
 from app.auth import require_role
 from app.database import get_db
@@ -92,7 +92,7 @@ async def request_item(
 @router.post("/borrow-requests/{request_id}/approve")
 async def approve_request(
     request_id: RowId,
-    due_days: int = Form(14),
+    due_days: FormInt = 14,
     user=Depends(require_role("editor")),
     _=Depends(require_feature("lending")),
 ):

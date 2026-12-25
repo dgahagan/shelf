@@ -11,6 +11,8 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
+from app import household
+from app.database import get_db
 from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
 
 pytestmark = pytest.mark.e2e
@@ -34,17 +36,13 @@ def _seed_item_with_copy(data_dir, title, isbn, location_id, barcode):
 
     item_id = insert_item(data_dir, title=title, media_type="book", isbn=isbn,
                           location_id=location_id)
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                            "location_id": location_id, "is_primary": 1,
                            "copy_barcode": barcode})
-        conn.commit()
         row = conn.execute(
             "SELECT id FROM item_copies WHERE item_id = ?", (item_id,)).fetchone()
         return item_id, row[0]
-    finally:
-        conn.close()
 
 
 def _seed(data_dir, tag):
@@ -221,3 +219,196 @@ def test_whole_library_strip_follows_the_location_selector(live_server, authed_p
     with pg.expect_navigation(url=re.compile(rf"/audits/{audit_id}$"), timeout=10_000):
         pg.get_by_test_id("audit-finish").click()
     assert_page_clean(pg)
+
+
+_LONG_PLACES = ("Living room shelf by the window", "Box 12 in the attic behind the stairs")
+
+
+@pytest.fixture(scope="module")
+def full_report(live_server, setup_admin):
+    """A finished audit with a line in every section, all with long names.
+
+    It is written to the database, not scanned: the page test needs each kind
+    of line at once. Every row it makes is removed after the module (G253)."""
+    n = uuid.uuid4().hex[:6].upper()
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    conn.execute("PRAGMA foreign_keys = ON")
+
+    def add(table, **values):
+        return conn.execute(
+            f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})",
+            list(values.values())).lastrowid
+
+    here = add("locations", name=f"Den {n}")
+    away = [add("locations", name=f"{place} {n}") for place in _LONG_PLACES]
+    items = []
+
+    def item(title, *places, **more):
+        item_id = add("items", title=f"{title} {n}", authors="Ann Author, Bee Coauthor",
+                      media_type="book", source="test", **more)
+        items.append(item_id)
+        return item_id, [
+            add("item_copies", item_id=item_id, copy_number=i, location_id=place,
+                is_primary=int(i == 1))
+            for i, place in enumerate(places, 1)]
+
+    found = item("Found Book With A Fairly Long Title", here)
+    moved = item("Moved Book With A Fairly Long Title", here)
+    elsewhere = item("The Left Hand of Darkness and Other Stories", *away)
+    loan = item("Lent Book With A Fairly Long Title", here)
+    item("Missing Book With A Fairly Long Title", here)
+    trashed = item("Trashed Book With A Fairly Long Title", deleted_at="2026-01-01 00:00:00")
+    borrower = add("borrowers", name=f"Audit Borrower {n}")
+    add("checkouts", item_id=loan[0], borrower_id=borrower)
+    audit = add("audit_sessions", scope="location", location_id=here,
+                location_name=f"Den {n}", finished_at="2026-01-02 00:00:00")
+
+    def entry(code, result, item_id=None, copy_id=None):
+        return add("audit_entries", session_id=audit, item_id=item_id, copy_id=copy_id,
+                   location_id=here, raw_code=code, result=result,
+                   copy_specific=int(copy_id is not None))
+
+    entry("9780000004101", "confirmed", found[0], found[1][0])
+    entry("9780000004102", "relocated", moved[0], moved[1][0])
+    entry("9780000004103", "elsewhere", elsewhere[0])
+    entry("9780000004104", "not_owned")
+    entry("9780000004105", "in_trash", trashed[0])
+    conn.commit()
+    try:
+        yield {"n": n, "audit": audit, "here": here, "away": away,
+               "elsewhere": elsewhere[0], "copies": elsewhere[1], "conn": conn}
+    finally:
+        conn.rollback()
+        conn.execute("DELETE FROM audit_sessions WHERE id = ?", (audit,))
+        conn.execute("DELETE FROM checkouts WHERE borrower_id = ?", (borrower,))
+        conn.execute("DELETE FROM borrowers WHERE id = ?", (borrower,))
+        conn.executemany("DELETE FROM items WHERE id = ?", [(i,) for i in items])
+        conn.executemany("DELETE FROM locations WHERE id = ?", [(i,) for i in (here, *away)])
+        conn.commit()
+        conn.close()
+
+
+_REPORT_LAYOUT = """() => {
+    const cut = e => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1;
+    const words = e => e.textContent.replace(/\\s+/g, ' ').trim();
+    const page = document.documentElement;
+    return {
+        page: [page.scrollWidth, page.clientWidth],
+        rows: Array.from(document.querySelectorAll('#audit-report [data-audit-row]')).map(row => {
+            const [title, detail] = row.querySelectorAll('p');
+            const text = [title, detail].map(e => e.getBoundingClientRect());
+            const actions = row.querySelector('[data-audit-actions]')?.getBoundingClientRect();
+            const section = row.closest('[data-audit-section]');
+            const card = section.getBoundingClientRect();
+            return {
+                section: section.dataset.auditSection,
+                title: words(title),
+                detail: words(detail),
+                width: text[0].width,
+                actions: !actions ? null : actions.top >= text[1].bottom ? 'below'
+                    : actions.left >= text[1].right && actions.top < text[1].bottom ? 'beside' : 'mixed',
+                cut: [cut(title), cut(detail)],
+                buttons: Array.from(row.querySelectorAll('button, a[data-testid]')).map(b => {
+                    const box = b.getBoundingClientRect();
+                    return {id: b.dataset.testid, cut: cut(b),
+                            inside: box.width > 0 && box.left >= card.left && box.right <= card.right};
+                }),
+            };
+        }),
+    };
+}"""
+
+
+# What the report says in words, per language: a copy, a copy at a place, a code
+# nobody owns, a code in Trash.
+_REPORT_WORDS = {
+    "en": ("Copy {}", "Copy {} at {}", "not in the collection", "(in Trash)"),
+    "de": ("Exemplar {}", "Exemplar {} in {}", "nicht in der Sammlung", "(im Papierkorb)"),
+}
+
+
+def _report_rows(n, lang):
+    """(section, title, detail) of all seven rows of `full_report`, in full."""
+    copy, copy_at, not_owned, in_trash = _REPORT_WORDS[lang]
+    by, one = "Ann Author, Bee Coauthor", copy.format(1)
+    places = ", ".join(copy_at.format(i, f"{place} {n}") for i, place in enumerate(_LONG_PLACES, 1))
+    return [
+        ("found", f"Found Book With A Fairly Long Title {n}", f"{by} · {one}"),
+        ("moved", f"Moved Book With A Fairly Long Title {n}", f"{by} · {one} · 9780000004102"),
+        ("elsewhere", f"The Left Hand of Darkness and Other Stories {n}",
+         f"{by} · 9780000004103 · {places}"),
+        ("loan", f"Lent Book With A Fairly Long Title {n}", f"{by} · {one}"),
+        ("missing", f"Missing Book With A Fairly Long Title {n}", f"{by} · {one}"),
+        ("unexpected", "9780000004104", f"· 9780000004104 · {not_owned}"),
+        ("unexpected", "9780000004105", f"· 9780000004105 · {in_trash}"),
+    ]
+
+
+@pytest.mark.parametrize("locale, lang", [("en-US", "en"), ("de-DE", "de")], ids=["en", "de"])
+def test_nothing_in_a_report_is_cut_at_any_width(
+        live_server, browser, setup_admin, full_report, locale, lang):
+    ctx = browser.new_context(locale=locale)
+    pg = attach_page_guard(ctx.new_page())
+    try:
+        pg.goto(f"{live_server['url']}/login")
+        pg.fill("input[name=username]", setup_admin["username"])
+        pg.fill("input[name=password]", setup_admin["password"])
+        pg.click("button[type=submit]")
+        pg.wait_for_url(f"{live_server['url']}/", timeout=10_000)
+        pg.goto(f"{live_server['url']}/audits/{full_report['audit']}")
+        expect(pg.locator("html")).to_have_attribute("lang", lang)
+        # The words first: a shortened title fits any width (G284).
+        said = [(row["section"], row["title"], row["detail"]) for row in pg.evaluate(_REPORT_LAYOUT)["rows"]]
+        assert said == _report_rows(full_report["n"], lang)
+
+        faults = []
+        for width in (320, 390, 640, 768, 1024, 1280):
+            pg.set_viewport_size({"width": width, "height": 800})
+            seen = pg.evaluate(_REPORT_LAYOUT)
+            if seen["page"][0] > seen["page"][1]:
+                faults.append(f"{width}: the page scrolls sideways {seen['page']}")
+            for row in seen["rows"]:
+                if any(row["cut"]):
+                    faults.append(f"{width}: {row['section']} cut (title, detail) {row['cut']}")
+                if row["width"] < 200:
+                    faults.append(f"{width}: the {row['section']} title has {row['width']:.0f}px")
+                # Buttons that name a place are always below the text, the short
+                # ones only on a phone.
+                if row["buttons"]:
+                    place = "below" if row["section"] == "elsewhere" or width < 640 else "beside"
+                    if row["actions"] != place:
+                        faults.append(f"{width}: {row['section']} buttons {row['actions']}, not {place}")
+                faults += [f"{width}: {b}" for b in row["buttons"] if b["cut"] or not b["inside"]]
+            # Both copies, Mark missing, Add and Open Trash.
+            assert sum(len(row["buttons"]) for row in seen["rows"]) == 5, seen["rows"]
+        assert not faults, "\n".join(faults)
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("pressed", [0, 1], ids=["first", "second"])
+def test_it_was_this_one_moves_its_own_copy_on_a_phone(
+        live_server, authed_page, full_report, pressed):
+    conn, copies, away = full_report["conn"], full_report["copies"], full_report["away"]
+    pg = authed_page
+    pg.set_viewport_size({"width": 320, "height": 800})
+    try:
+        pg.goto(f"{live_server['url']}/audits/{full_report['audit']}")
+        with pg.expect_response(lambda r: r.url.endswith("/resolve") and r.ok):
+            pg.get_by_test_id(f"audit-resolve-{copies[pressed]}").click()
+        expect(_section(pg, "elsewhere")).to_have_attribute("data-audit-count", "0")
+        places = [conn.execute("SELECT location_id FROM item_copies WHERE id = ?",
+                               (copy,)).fetchone()[0] for copy in copies]
+        expected = list(away)
+        expected[pressed] = full_report["here"]
+        assert places == expected
+        assert_page_clean(pg)
+    finally:
+        # As it was, for the next case.
+        conn.execute("DELETE FROM audit_entries WHERE session_id = ? AND item_id = ? "
+                     "AND result = 'relocated'", (full_report["audit"], full_report["elsewhere"]))
+        conn.executemany("UPDATE item_copies SET location_id = ? WHERE id = ?",
+                         list(zip(away, copies)))
+        conn.execute("UPDATE items SET location_id = NULL WHERE id = ?", (full_report["elsewhere"],))
+        conn.commit()

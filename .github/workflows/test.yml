@@ -47,6 +47,7 @@ jobs:
   restamp:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     outputs:
@@ -144,6 +145,9 @@ jobs:
     # build would show this gate green because it never ran.
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
+    # About 1.8 times the longest run seen in December 2026. A limit that is
+    # too tight stops a release for no reason.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -209,6 +213,7 @@ jobs:
   generated-output:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       # fetch-depth: 2 — the default of 1 leaves the merge ref without its
       # first parent, and the comparison would then fail for a reason that
@@ -243,6 +248,7 @@ jobs:
     # gate must still run on every pull request.
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -290,15 +296,18 @@ jobs:
     # See the `test` job: a skipped `needs` skips the dependent job, and this
     # gate must still run on every pull request.
     if: ${{ !failure() && !cancelled() }}
-    # Three consecutive slices of the serial suite, about 17 minutes each
-    # against 52 for the whole. More would not end the run sooner: the `test`
-    # job takes 26. tests/test_e2e_shard.py checks that the list and the /3
-    # below agree, so no slice can go missing.
+    # Three consecutive slices of the serial suite, about 21 minutes each (28
+    # at the longest) against 52 for the whole. More would not end the run
+    # sooner: the `test` job takes about 22 (42 at the longest).
+    # tests/test_e2e_shard.py checks that the list and the /3 below agree, so
+    # no slice can go missing.
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
     runs-on: ubuntu-24.04
+    # About 1.8 times the longest run seen in December 2026.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -10,6 +10,8 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
+from app import household
+from app.database import get_db
 from tests.e2e.conftest import assert_page_clean, insert_item
 
 pytestmark = pytest.mark.e2e
@@ -34,13 +36,9 @@ def _insert_location(data_dir, name):
 def _add_copy(data_dir, item_id, location_id):
     from app.services.item_copies import insert_copy
 
-    conn = _db(data_dir)
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                            "location_id": location_id, "is_primary": 1})
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def _open_checkout(data_dir, item_id, borrower):
@@ -148,6 +146,94 @@ def test_merge_highlights_fill_and_keeps_both_copies(live_server, authed_page, s
         assert_page_clean(pg)
     finally:
         _cleanup(data_dir, (first, second), (loc_a, loc_b))
+
+
+def test_choosing_the_other_card_moves_the_marks(live_server, authed_page):
+    """A barcode is copied; notes are added when the kept record has its own."""
+    data_dir = live_server["data_dir"]
+    token = uuid.uuid4().hex[:8]
+    title = f"Dupe {token}"
+    # Last digits from the token, so another test's record cannot join the group.
+    stem = f"979{int(token, 16) % 10**9:09d}"
+    check = -sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(stem)) % 10
+    isbn = f"{stem}{check}"
+    first = insert_item(data_dir, title=title, media_type="book", isbn=None, upc=isbn,
+                        notes=f"First {token}")
+    second = insert_item(data_dir, title=title, media_type="book", isbn=isbn,
+                         notes=f"Second {token}")
+    # The space is what lets two records of one type hold one barcode.
+    third = insert_item(data_dir, title=title, media_type="book", isbn=None, upc=f" {isbn}")
+    pg = authed_page
+    try:
+        pg.goto(f"{live_server['url']}/duplicates")
+        group = _group(pg, first, second, third)
+        expect(group).to_have_count(1)
+
+        def card(item_id):
+            return group.locator(f'[data-dup-member="{item_id}"]')
+
+        def marks(item_id):
+            """The marked fields of a card, each with the words the user sees."""
+            return card(item_id).locator("dd[data-fill-active]").evaluate_all(
+                "els => Object.fromEntries(els.map(el => [el.dataset.field,"
+                " [...el.querySelectorAll('span')].filter(s => s.offsetParent)"
+                ".map(s => s.textContent).join('|')]))")
+
+        copied, added = "— will be copied", "— will be added to the notes"
+        assert marks(first) == {}
+        assert marks(second) == {"isbn": copied, "notes": added}
+        assert marks(third) == {}
+
+        card(second).locator("input[data-dup-keep]").check()
+        assert marks(first) == {"upc": copied, "notes": added}
+        assert marks(second) == {}
+
+        # With no notes of its own, the first ones are copied and the next added.
+        card(third).locator("input[data-dup-keep]").check()
+        assert marks(first) == {"notes": copied}
+        assert marks(second) == {"isbn": copied, "notes": added}
+        assert_page_clean(pg)
+    finally:
+        _cleanup(data_dir, (first, second, third))
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_long_unbroken_notes_stay_inside_their_card(live_server, authed_page, width):
+    data_dir = live_server["data_dir"]
+    title = f"Dupe {uuid.uuid4().hex[:8]}"
+    first = insert_item(data_dir, title=title, media_type="book", isbn=None, notes="Mine")
+    second = insert_item(data_dir, title=title, media_type="book", isbn=None,
+                         notes="n" * 2000)
+    pg = authed_page
+    pg.set_viewport_size({"width": width, "height": 844})
+    try:
+        pg.goto(f"{live_server['url']}/duplicates")
+        card = _group(pg, first, second).locator(f'[data-dup-member="{second}"]')
+        expect(card.locator("[data-add-marker]")).to_be_visible()
+        assert pg.evaluate("document.documentElement.scrollWidth") <= width
+        assert card.evaluate("el => el.scrollWidth <= el.clientWidth")
+        assert_page_clean(pg)
+    finally:
+        _cleanup(data_dir, (first, second))
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_joined_notes_keep_their_blank_line_on_the_item_page(live_server, authed_page, width):
+    """A merge joins two notes with a blank line. Without the line breaks the
+    item page shows them as one run-on paragraph."""
+    data_dir = live_server["data_dir"]
+    item = insert_item(data_dir, title=f"Dupe {uuid.uuid4().hex[:8]}", media_type="book",
+                       isbn=None, notes="Signed.\n\nLent once. " + "n" * 400)
+    pg = authed_page
+    pg.set_viewport_size({"width": width, "height": 844})
+    try:
+        pg.goto(f"{live_server['url']}/item/{item}")
+        notes = pg.get_by_test_id("item-notes")
+        assert notes.inner_text().startswith("Signed.\n\nLent once.")
+        assert pg.evaluate("document.documentElement.scrollWidth") <= width
+        assert_page_clean(pg)
+    finally:
+        _cleanup(data_dir, item_ids=(item,))
 
 
 def test_refusal_is_shown_verbatim(live_server, authed_page):

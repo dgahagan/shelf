@@ -16,7 +16,7 @@ import re
 from unittest.mock import AsyncMock
 
 from app.services import item_write, media_groups, provider_result
-from tests.conftest import _insert_item, _insert_location
+from tests.conftest import _insert_item, _insert_location, cover_download
 
 VINYL_COVER = "covers/cover-shape-vinyl.jpg"
 BOOK_COVER = "covers/cover-shape-book.jpg"
@@ -479,13 +479,10 @@ def test_upc_scan_add_carries_shape_for_a_cd(editor_client, db, monkeypatch):
             "url": "https://coverartarchive.org/release/x/front.jpg", "front": True,
         }])
 
-    async def _download(item_id, url, client):
-        return VINYL_COVER
-
     monkeypatch.setattr(musicbrainz, "search_by_barcode", _search)
     monkeypatch.setattr(musicbrainz, "lookup_release", _lookup)
     monkeypatch.setattr(musicbrainz, "cover_art", _cover_art)
-    monkeypatch.setattr(music.covers, "_download_to_item", _download)
+    monkeypatch.setattr(music.covers, "_download_to_item", cover_download(VINYL_COVER))
     monkeypatch.setattr(music.music_catalog, "save_release", lambda db, item_id, release: None)
 
     resp = editor_client.post(
@@ -494,10 +491,10 @@ def test_upc_scan_add_carries_shape_for_a_cd(editor_client, db, monkeypatch):
     assert resp.status_code == 200
     assert 'data-scan-status="added"' in resp.text
     assert 'data-cover-shape="square"' in resp.text
-    row = db.execute("SELECT media_type, cover_path FROM items WHERE title = ?",
+    row = db.execute("SELECT id, media_type, cover_path FROM items WHERE title = ?",
                       ("Cover Shape Test Album",)).fetchone()
     assert row["media_type"] == "vinyl"
-    assert row["cover_path"] == VINYL_COVER
+    assert row["cover_path"] == f"covers/{row['id']}.jpg"
 
 
 def test_manual_add_carries_shape_for_an_uploaded_vinyl_cover(admin_client, db):

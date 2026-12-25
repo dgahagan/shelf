@@ -63,3 +63,24 @@ def test_reset_password_refuses_an_unknown_username(prompts, capsys):
     assert cli.main(["reset-password", "nobody"]) == 1
     assert prompts == []
     assert "no user with username 'nobody'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("typed", ["", "1234567"])
+def test_reset_password_refuses_a_short_password_before_it_asks_again(typed, monkeypatch, capsys):
+    user = _create_user("someone", "password123", "Someone", "editor")
+    before = _row(user["id"])
+    asked = []
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": asked.append(prompt) or typed)
+
+    assert cli.main(["reset-password", "someone"]) == 1
+
+    assert len(asked) == 1
+    assert capsys.readouterr().err == "error: password must be at least 8 characters\n"
+    assert _row(user["id"]) == before
+
+
+def test_reset_password_takes_eight_characters(monkeypatch):
+    user = _create_user("someone", "password123", "Someone", "editor")
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": "12345678")
+    assert cli.main(["reset-password", "someone"]) == 0
+    assert verify_password("12345678", _row(user["id"])[1])

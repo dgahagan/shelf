@@ -296,11 +296,11 @@ def test_an_unknown_entry_a_trashed_item_and_another_households_item_are_404(
 
 
 @pytest.mark.parametrize("item_id", [str(2 ** 63), str(-(2 ** 63) - 1)])
-def test_an_item_id_sqlite_cannot_hold_is_404_not_500(client, people, items, item_id):
-    """codex-R12: the form id is bounded as a path id is."""
+def test_an_item_id_sqlite_cannot_hold_is_422_not_500(client, people, items, item_id):
+    """The form id is bounded as a path id is; a form number out of range is a 422."""
     signed_in(client, people["viewer"])
     resp = client.post("/api/journal/entries", data={"item_id": item_id, "body": "x"})
-    assert resp.status_code == 404
+    assert resp.status_code == 422
     assert _entries() == []
 
 

@@ -166,8 +166,8 @@ their claims. See [Wishlist & Store Mode → Gift ideas](wishlist-and-store-mode
 
 A **reader** has a reading history in this library but no sign-in, such as a
 child you read to. Its **guardians**, owners or members of the library,
-record its reading by *reading as* it, and they are the only people who see
-that reading. See [Users & roles → Readers](users-and-roles.md#readers) for
+record its reading by *reading as* it, or with **Record a finish** on a
+book's page, and they are the only people who see that reading. See [Users & roles → Readers](users-and-roles.md#readers) for
 the whole of it.
 
 The **Readers** card lists each reader of the library with the names of its
@@ -272,6 +272,11 @@ sign out, and they can open an invite link. This applies to a server admin
 too: a server admin who is in no library sees this page until an owner invites
 them back.
 
+A page that was already open when the membership ended stays on the screen. When
+you next rate, scan or save something there, it says *You no longer have access
+here. Shelf refused this request. Reload the page to see why.* After a reload you
+see the message above.
+
 ## What stays server-wide
 
 Some things are shared by every library on the server, and only a server admin
@@ -302,7 +307,8 @@ Your **reading status, start and finish dates, rating, reading history,
 [saved searches](browse-and-search.md#saved-searches)** are your own. Marking a book read or rating it
 changes it for you only; each other member keeps their own status and rating
 for the same book, and nobody else ever sees your journal, your
-Up Next list or your saved searches. You have one Up Next list and one set of
+Up Next list or your saved searches. Nobody sees what you have finished either,
+unless you [choose to share it](#share-what-you-have-finished). You have one Up Next list and one set of
 saved searches in each library you belong to. Your Hardcover account, your
 Audiobookshelf key and your notification URL are yours too, set on your
 [Account page](users-and-roles.md#the-account-page).
@@ -311,6 +317,43 @@ A [reader](#readers) has the same reading state as its own, and only its
 guardians see it, by reading as the reader. While they do, everything that is
 not reading stays theirs. See
 [Users & roles → Reading as](users-and-roles.md#reading-as).
+
+### Share what you have finished
+
+You can choose to let a library see which of its items you have finished. On your
+[Account page](users-and-roles.md#the-account-page), tick the library under
+**Share what you have finished**. The item page then says "Finished by" with
+your name, next to anyone else who chose to share. As an owner or member
+you see your own name there too.
+
+- It is off until you turn it on, for each library on its own. Nobody can turn
+  it on for you, server admins included.
+- **Your name follows your status.** It shows on every item in that library
+  whose status is **Read**, **Watched** or **Played** for you. Change the status
+  to anything else and your name is gone from that item, also while you read a
+  book again. Finish it again and your name is back.
+- **It covers the past.** Your name also appears on items you finished before you
+  ticked the box, and on finishes that an import or a scheduled Hardcover sync
+  brings in.
+- **If you used Shelf before version 0.103.0, check your statuses first.** That
+  upgrade gave every member a copy of the library's statuses, so an item can be
+  Read for you that you never marked yourself.
+- Only that library's owners and members see the names, and people who join it
+  later see them too. Viewers can share, but do not see names. Share links and
+  API tokens never show them.
+- Your rating, dates, journal and Up Next list stay private, and so does an
+  item you are still reading or gave up on. But somebody who looks at an item
+  often can guess when you finished it. Only not sharing prevents that.
+- Untick the box and your name is gone from every item in that library. A page
+  that is already open keeps it until it is loaded again.
+- Leaving a library turns it off there. If you join again, it starts off.
+- Restoring a database backup turns it off for everyone, in every library.
+  Whoever wants it ticks the box again.
+- A [reader](#readers) without a sign-in has no such switch, so a child's name
+  never appears.
+
+A missing name says nothing: that person may not have finished the item, or may
+not share it.
 
 **Tags, the wishlist** and the rest of the catalog belong to the library:
 every member sees the same ones. A

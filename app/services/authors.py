@@ -22,7 +22,7 @@ from dataclasses import dataclass
 # Latin letters written with a stroke or bar rather than a combining accent.
 # NFKD decomposes é into e + U+0301, but ł is an indivisible code point, so
 # these have to be folded by hand or Polish/Nordic/Croatian names never match.
-_STROKED = str.maketrans({
+STROKED = str.maketrans({
     "ł": "l", "Ł": "L",
     "ø": "o", "Ø": "O",
     "đ": "d", "Đ": "D",
@@ -47,7 +47,7 @@ def normalize(name: str) -> list[str]:
     and could never match or be identified. Latin input tokenizes exactly
     as before this change.
     """
-    decomposed = unicodedata.normalize("NFKD", name.translate(_STROKED))
+    decomposed = unicodedata.normalize("NFKD", name.translate(STROKED))
     stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
     return re.sub(r"[\W_]+", " ", stripped.casefold()).split()
 

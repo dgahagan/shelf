@@ -201,8 +201,9 @@ def purge_item(db, item_id: int) -> bool:
     """Delete one **trashed** item for good, and return whether it went.
 
     The permanent delete Trash exists to put off. It is one of the three
-    functions allowed to remove an `items` row (the others are `merge_items`
-    and `_retire_kids_book`; `tests/test_item_write.py` pins the set).
+    functions allowed to remove an `items` row (the others are
+    `item_merge.merge_into` and `_retire_kids_book`; `tests/test_item_write.py`
+    pins the set).
 
     A live row is refused (`False`) — only Trash can be emptied. `scan_log`
     is the one child with no `ON DELETE` clause, so its link is nulled first;

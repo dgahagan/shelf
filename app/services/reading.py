@@ -60,8 +60,10 @@ are inserted, an unfinished read that is not current as a `dnf` read with no
 end. It never runs the status hook: the caller then writes the summary from
 `remote_projection` inside `writing_back`, so the summary projects one of the
 merged reads and the hook makes none. The push links the summary's read to
-the Hardcover read it wrote (`link_hardcover_read`), and a rebind forgets
-every link (`clear_hardcover_read_ids`). `idx_user_reads_hardcover` allows
+the Hardcover read it wrote (`link_hardcover_read`), Import library moves a
+link that another item holds to the item it matched or added for the read's
+entry (`release_hardcover_read_ids`), and a rebind forgets every link
+(`clear_hardcover_read_ids`). `idx_user_reads_hardcover` allows
 one read per Hardcover read id per user; every write of an id predicts it
 first.
 
@@ -70,6 +72,12 @@ closes the open read, and stores the finish's identity in `abs_finish_id`.
 `idx_user_reads_abs_finish` allows one read per identity per user, and
 `finish_held` predicts it. As with the pull, the caller then writes the
 summary (`summary_after_finish`) inside `writing_back`.
+
+**A finish recorded for several people** goes through `record_finish` too, once
+per person. `session_key` names the submission that made the read:
+`idx_user_reads_session` allows one read per key per user, and `session_held`
+predicts it. `shared` is 1 when the book was read together, and only on a
+`finished` read: nothing sets it on an open or a `dnf` one (G211).
 
 Every function here takes the caller's `db` and opens no connection of its
 own (G112). None takes the write lock: the funnel's `_personal_user` has
@@ -173,16 +181,19 @@ LOCAL_NOW = "datetime('now', 'localtime')"
 
 def _insert_read(db, user_id: int, item_id: int, started_at, ended_at, outcome,
                  hardcover_read_id: int | None = None,
-                 abs_finish_id: str | None = None) -> int:
+                 abs_finish_id: str | None = None,
+                 session_key: str | None = None, shared: bool = False) -> int:
     """Insert one read and return its id. `hardcover_read_id` is set only by
     `merge_remote_reads`, after it has predicted `idx_user_reads_hardcover`;
-    `abs_finish_id` only by `record_finish`, whose caller has predicted
-    `idx_user_reads_abs_finish` through `finish_held`."""
+    `abs_finish_id`, `session_key` and `shared` only by `record_finish`, whose
+    caller has predicted `idx_user_reads_abs_finish` through `finish_held` and
+    `idx_user_reads_session` through `session_held`."""
     return db.execute(
         "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, "
-        "hardcover_read_id, abs_finish_id, created_at) "
-        f"VALUES (?, ?, ?, ?, ?, ?, ?, {LOCAL_NOW}) RETURNING id",
-        (user_id, item_id, started_at, ended_at, outcome, hardcover_read_id, abs_finish_id),
+        "hardcover_read_id, abs_finish_id, session_key, shared, created_at) "
+        f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, {LOCAL_NOW}) RETURNING id",
+        (user_id, item_id, started_at, ended_at, outcome, hardcover_read_id, abs_finish_id,
+         session_key, int(shared)),
     ).fetchone()[0]
 
 
@@ -452,17 +463,18 @@ def history(db, item_id: int) -> dict:
     Returns `{"reads": [...], "finished": n, "years": [...]}`:
 
     - `reads` is every read, newest first by `LATEST_ORDER`, each as
-      `{id, outcome, started_at, ended_at, entries}` with `outcome` None
-      while open and `entries` its journal entry count (the delete button's
-      confirm names it);
-    - `finished` counts the `finished` reads only. A DNF is listed, not
-      counted, and neither is an open read;
+      `{id, outcome, started_at, ended_at, shared, entries}` with `outcome`
+      None while open, `shared` 1 when it was read together, and `entries` its
+      journal entry count (the delete button's confirm names it);
+    - `finished` counts the `finished` reads only, shared ones included. A DNF
+      is listed, not counted, and neither is an open read;
     - `years` are the distinct years in which a finished read ended,
       ascending. A finished read with no end date names no year.
 
-    The fragment is rendered by both `pages.item_detail` and
-    `items.set_reading_status`, and **both must pass this**: wiring only one
-    renderer leaves the history silently empty after an htmx status toggle.
+    The fragment has three renderers, `pages.item_detail`,
+    `items.set_reading_status` and `items_reads._render`, and **each must pass
+    this and `finish_together.panel`**: one that does not leaves the history or
+    the panel silently missing after its swap.
 
     Reads `user_reads_live`, so only the scope user's reads of a visible,
     untrashed item; a connection with no user reads none. No LIMIT: the
@@ -470,7 +482,7 @@ def history(db, item_id: int) -> dict:
     human's reading.
     """
     rows = db.execute(
-        "SELECT r.id, r.outcome, r.started_at, r.ended_at, "
+        "SELECT r.id, r.outcome, r.started_at, r.ended_at, r.shared, "
         "(SELECT COUNT(*) FROM reading_entries_live e WHERE e.read_id = r.id) AS entries "
         f"FROM user_reads_live r WHERE r.item_id = ? ORDER BY {LATEST_ORDER}",
         (item_id,),
@@ -545,7 +557,8 @@ ARCHIVED_OUTCOMES = (None, "finished", "dnf")
 
 
 def _archived_read(row: Mapping) -> tuple:
-    """One archive read row as `(started_at, ended_at, outcome, created_at)`.
+    """One archive read row as `(started_at, ended_at, outcome, created_at,
+    shared)`.
 
     Raises ValueError for an outcome that is not one of `ARCHIVED_OUTCOMES`,
     a date that is neither text nor absent, an end date on an open read, or
@@ -553,6 +566,8 @@ def _archived_read(row: Mapping) -> tuple:
     `[]` both mean none, G87).
     A blank date is absent. A `created_at` that is not text is dropped, so
     the row takes the database's local time, as an absent one does (codex-R4).
+    `shared` is 1 only for a finished read marked `1` or `true`; any other
+    value is 0, not an error.
     """
     outcome = row.get("outcome")
     if outcome not in ARCHIVED_OUTCOMES:
@@ -570,7 +585,8 @@ def _archived_read(row: Mapping) -> tuple:
     created = row.get("created_at")
     if not isinstance(created, str) or not created.strip():
         created = None
-    return (*dates, outcome, created)
+    shared = int(outcome == "finished" and row.get("shared") in (1, True))
+    return (*dates, outcome, created, shared)
 
 
 def replace_closed_reads(db, user_id: int, item_id: int, rows: list, guard) -> None:
@@ -603,11 +619,12 @@ def replace_closed_reads(db, user_id: int, item_id: int, rows: list, guard) -> N
             _drop_open_read(db, read["id"])
     for row in rows:
         with guard():
-            started, ended, outcome, created = _archived_read(row)
+            started, ended, outcome, created, shared = _archived_read(row)
             read_id = db.execute(
                 "INSERT INTO user_reads (user_id, item_id, started_at, ended_at, outcome, "
-                f"created_at) VALUES (?, ?, ?, ?, ?, COALESCE(?, {LOCAL_NOW})) RETURNING id",
-                (user_id, item_id, started, ended, outcome, created),
+                f"created_at, shared) VALUES (?, ?, ?, ?, ?, COALESCE(?, {LOCAL_NOW}), ?) "
+                "RETURNING id",
+                (user_id, item_id, started, ended, outcome, created, shared),
             ).fetchone()[0]
             journal.attach_archived(db, read_id, row.get("entries"), guard)
     fit_to_summary(db, user_id, item_id)
@@ -1039,18 +1056,19 @@ def remote_projection(db, user_id: int, item_id: int, status: str | None) -> dic
 
 def summary_read_link(db, user_id: int, item_id: int) -> dict | None:
     """The summary's read (`_summary_read`) as `{"id", "started_at",
-    "ended_at", "hardcover_read_id"}`, or None when no read projects the
-    summary. For the push, which sends the finish onto that read's
-    Hardcover read."""
+    "ended_at", "hardcover_read_id", "shared"}`, or None when no read
+    projects the summary. For the push, which sends the finish onto that
+    read's Hardcover read, and sends none for a shared read."""
     read = _summary_read(db, user_id, item_id, _summary(db, user_id, item_id))
     if read is None:
         return None
     linked = db.execute(
-        "SELECT hardcover_read_id FROM user_reads WHERE id = ? AND user_id = ?",
+        "SELECT hardcover_read_id, shared FROM user_reads WHERE id = ? AND user_id = ?",
         (read["id"], user_id),
     ).fetchone()
     return {"id": read["id"], "started_at": read["started_at"], "ended_at": read["ended_at"],
-            "hardcover_read_id": linked["hardcover_read_id"]}
+            "hardcover_read_id": linked["hardcover_read_id"],
+            "shared": bool(linked["shared"])}
 
 
 def link_hardcover_read(db, user_id: int, read_id: int, hardcover_read_id: int) -> bool:
@@ -1069,6 +1087,26 @@ def link_hardcover_read(db, user_id: int, read_id: int, hardcover_read_id: int) 
     ).rowcount > 0
 
 
+def release_hardcover_read_ids(db, user_id: int, item_id: int, remote) -> int:
+    """Forget the links of the user's reads to the `remote` reads where another
+    live item of the household holds them, before `item_id`, the item that
+    Import library matched or added for their entry, takes them in. A Hardcover
+    read belongs to one entry, so a link elsewhere is left from an import that
+    put two books in one item, and a push of that item would write to the wrong
+    entry.
+
+    Only the links go: the reads keep their dates, outcomes and journal. The
+    links on `item_id` itself stay: two records of one book share an item, and
+    an unfinished read that lost its link would be inserted again at every
+    import. Returns the rows cleared."""
+    return sum(db.execute(
+        "UPDATE user_reads SET hardcover_read_id = NULL "
+        "WHERE user_id = ? AND hardcover_read_id = ? "
+        "AND item_id IN (SELECT id FROM items_live WHERE id != ?)",
+        (user_id, read["id"], item_id),
+    ).rowcount for read in _remote_reads(remote))
+
+
 def clear_hardcover_read_ids(db, user_id: int) -> int:
     """Forget every Hardcover read link of the user, in every household: a
     rebind to another account (`item_write.clear_hardcover_user_book_ids`)
@@ -1080,12 +1118,13 @@ def clear_hardcover_read_ids(db, user_id: int) -> int:
     ).rowcount
 
 
-# --- Audiobookshelf finishes -------------------------------------------------
+# --- Recorded finishes -------------------------------------------------------
 #
 # The reader's own import of finished listens (`app/services/abs_finished.py`),
-# which decides what a finish means and writes the summary. The caller holds
-# `BEGIN IMMEDIATE` in the item's library and the reader's scope, has gated the
-# item on `items_live`, and classified the finish under that lock (G18).
+# and a finish recorded for several people at once. The caller decides what a
+# finish means and writes the summary. It holds `BEGIN IMMEDIATE` in the item's
+# library and the reader's scope, has gated the item on `items_live`, and made
+# its decision under that lock (G18).
 
 def finish_held(db, user_id: int, finish_id: str) -> bool:
     """Whether any read of the user holds this finish's identity, on any item
@@ -1095,6 +1134,26 @@ def finish_held(db, user_id: int, finish_id: str) -> bool:
         "SELECT 1 FROM user_reads WHERE user_id = ? AND abs_finish_id = ?",
         (user_id, finish_id),
     ).fetchone() is not None
+
+
+def session_held(db, user_id: int, session_key: str) -> bool:
+    """Whether any read of the user holds this submission's key, on any item
+    and in any library. Physical, because it predicts
+    `idx_user_reads_session`, which a trashed item's read still holds (G107)."""
+    return db.execute(
+        "SELECT 1 FROM user_reads WHERE user_id = ? AND session_key = ?",
+        (user_id, session_key),
+    ).fetchone() is not None
+
+
+def open_read_by(db, user_id: int, item_id: int, day: str) -> int | None:
+    """The id of the user's open read of the item, the one a finish on `day`
+    closes. None when there is none, or when it started after `day`: that
+    finish belongs to an earlier read, and the open one goes on."""
+    read = next(iter(_open_reads(db, user_id, item_id)), None)
+    if read is None or start_after_end(read["started_at"], day):
+        return None
+    return read["id"]
 
 
 def finish_candidates(db, item_id: int) -> list[dict]:
@@ -1110,23 +1169,32 @@ def finish_candidates(db, item_id: int) -> list[dict]:
 
 
 def record_finish(db, user_id: int, item_id: int, started: str | None, ended: str,
-                  finish_id: str, *, closing: int | None = None) -> int:
+                  finish_id: str | None, *, closing: int | None = None,
+                  session_key: str | None = None, shared: bool = False) -> int:
     """Record one finish as a `finished` read and return the read's id.
 
     Without `closing`, a new read. With it, the user's open read `closing` is
     closed as finished: its start is filled only when blank, and its journal
-    entries and Hardcover link stay. Raises LookupError when `closing` is not
-    the user's open read of the item. Re-checks the user first (G209).
+    entries and Hardcover link stay, and `finish_id`, `session_key` and
+    `shared` are written only when given. Raises LookupError when `closing` is
+    not the user's open read of the item. Re-checks the user first (G209).
     """
     live_user.require_live_user(db, user_id)
     if closing is None:
         return _insert_read(db, user_id, item_id, started, ended, "finished",
-                            abs_finish_id=finish_id)
+                            abs_finish_id=finish_id, session_key=session_key, shared=shared)
     read = next((r for r in _open_reads(db, user_id, item_id) if r["id"] == closing), None)
     if read is None:
         raise LookupError(f"read {closing} is not open")
+    given = {}
+    if finish_id is not None:
+        given["abs_finish_id"] = finish_id
+    if session_key is not None:
+        given["session_key"] = session_key
+    if shared:
+        given["shared"] = 1
     _set_read(db, closing, outcome="finished", started_at=read["started_at"] or started,
-              ended_at=ended, abs_finish_id=finish_id)
+              ended_at=ended, **given)
     return closing
 
 

@@ -88,7 +88,7 @@
         <input type="text" name="legacy_supplement" inputmode="numeric" pattern="[0-9]{5}" maxlength="5"
                required
                autocomplete="off" autofocus placeholder="{{ _('5 digits') }}" aria-label="{{ _('Five-digit supplement') }}"
-               class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text placeholder-shelf-muted focus:border-shelf-accent focus:outline-hidden">
+               class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:border-shelf-accent focus:outline-hidden">
         <button type="submit"
                 class="shrink-0 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity">
             {{ _('Look it up') }}
@@ -279,9 +279,9 @@
             </button>
         </form>
         {% elif status == 'added' %}
-        <p class="text-xs text-shelf-muted">{{ _('%(type)s via %(source)s', type=media_type_label, source=source) }}</p>
+        <p class="text-xs text-shelf-muted">{{ _('%(type)s via manual', type=media_type_label) if source == 'manual' else _('%(type)s via %(source)s', type=media_type_label, source=source) }}</p>
         {% elif status == 'wishlisted' %}
-        <p class="text-xs text-shelf-muted">{{ _('Added to wishlist') }} &middot; {{ _('%(type)s via %(source)s', type=media_type_label, source=source) }}</p>
+        <p class="text-xs text-shelf-muted">{{ _('Added to wishlist') }} &middot; {{ _('%(type)s via manual', type=media_type_label) if source == 'manual' else _('%(type)s via %(source)s', type=media_type_label, source=source) }}</p>
         {% elif status == 'promoted' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Now owned &mdash; was on your wishlist') }}</p>
         {% elif status == 'duplicate' %}

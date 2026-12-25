@@ -11,13 +11,15 @@ intercepted in the browser, row 1 is seeded as a title+authors duplicate so
 confirm skips it before any lookup, and row 2 is set to a non-book media
 type (no book search) with a checksum-invalid ISBN (no cascade).
 """
+import json
 import sqlite3
 import time
 
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import APP_DIR, insert_item, wait_for_video_ready
+from tests.e2e.conftest import APP_DIR, _wait_held, insert_item, wait_for_video_ready
+from tests.e2e.test_busy_controls import _hold
 
 pytestmark = pytest.mark.e2e
 
@@ -888,6 +890,273 @@ def test_replacing_the_photo_during_analysis_keeps_the_new_photos_rows(
         "() => Array.from(document.querySelectorAll("
         "'[data-testid=intake-row] input[placeholder=Title]')).map(i => i.value).join('|')")
     expect(page.locator("text=Reading your photo")).to_be_hidden()
+
+
+# --- the end of an add belongs to the photo it started from ------------------
+
+PHOTO_BUTTONS = ("intake-take-photo", "intake-choose-photo",
+                 "intake-retake", "intake-choose-another")
+PHOTO_A_ADDED = {
+    "ok": True,
+    "added": [{"id": 424243, "title": "Photo 1 book", "matched": False}],
+    "skipped": [],
+}
+
+
+def _read_photo_a(live_server, page):
+    """Read the fixture photo into one row. The nth photo read gives the row
+    "Photo n book"."""
+    calls = []
+
+    def analyze(route):
+        calls.append(1)
+        route.fulfill(json={"ok": True, "books": [
+            {"title": f"Photo {len(calls)} book", "authors": None,
+             "isbn": None, "source": "read"}]})
+
+    page.route("**/api/intake/analyze", analyze)
+    page.goto(f"{live_server['url']}/intake")
+    page.wait_for_load_state("networkidle")
+    page.locator("[data-testid=intake-choose-input]").set_input_files(str(FIXTURE_PHOTO))
+    # Low resolution, so all four photo buttons are on the page.
+    expect(page.locator("[data-testid=intake-low-res]")).to_be_visible()
+    page.locator("button", has_text="Read Photo").click()
+    expect(page.locator("[data-testid=intake-row]")).to_have_count(1)
+
+
+def _deliver_photo_b(page):
+    """Photo B arrives as from a picker that was open before Add was pressed:
+    straight into the hidden input, past the disabled buttons."""
+    with page.expect_response("**/api/intake/plan") as resp:
+        page.locator("[data-testid=intake-choose-input]").set_input_files(
+            {"name": "b.png", "mimeType": "image/png",
+             "buffer": _png_bytes(2000, 1500)})
+    assert resp.value.json()["needs_choice"] is True, "B must reach the tiling card"
+    expect(page.locator("[data-testid=intake-model-preview]")).to_be_visible()
+
+
+def _add_button(page):
+    return page.locator("button[\\@click='confirm()']")
+
+
+def _error_line(page):
+    return page.locator("p[x-text=error]")
+
+
+def _done_panel(page):
+    return page.get_by_role("heading", name="Done", exact=True)
+
+
+def _toast(page, text):
+    """The toast whose whole text is `text`: "Added 1 item" also starts the
+    toast that counts skipped rows."""
+    return page.locator("#toast-container").get_by_text(text, exact=True)
+
+
+def _expect_photo_b_untouched(page):
+    """Photo A's outcome has been told; none of it is on photo B's page.
+
+    Alpine reveals an `x-show` element a frame after the state changes, so a
+    "hidden" check made straight after the toast passes on a page that is
+    about to show it (G31). Let the page paint first.
+    """
+    expect(page.locator("[data-testid=intake-send-as-is]")).to_be_enabled()
+    page.evaluate("""() => new Promise(done => requestAnimationFrame(
+        () => requestAnimationFrame(() => setTimeout(done, 50))))""")
+    expect(_done_panel(page)).to_be_hidden()
+    expect(_error_line(page)).to_be_hidden()
+    expect(page.locator("[data-testid=intake-model-preview]")).to_be_visible()
+
+
+def test_every_photo_control_is_off_during_an_add(live_server, intake_page):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    add = _add_button(page)
+    read = page.locator("button", has_text="Read Photo")
+    add.click()
+    _wait_held(page, held)
+
+    for tid in PHOTO_BUTTONS:
+        expect(page.locator(f"[data-testid={tid}]")).to_be_disabled()
+    expect(read).to_be_disabled()
+    expect(add).to_be_disabled()
+
+    held[0].fulfill(json=PHOTO_A_ADDED)
+    expect(_done_panel(page)).to_be_visible()
+    for tid in PHOTO_BUTTONS:
+        expect(page.locator(f"[data-testid={tid}]")).to_be_enabled()
+    expect(read).to_be_enabled()
+    # The rows are gone, and Add with them.
+    expect(add).to_be_hidden()
+
+
+def test_viewfinder_can_only_be_cancelled_during_an_add(live_server, intake_page):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    page.locator("[data-testid=intake-take-photo]").click()
+    # A running camera, not one still starting: Cancel has a stream to close.
+    wait_for_video_ready(page, "#intake-video")
+    capture = page.locator("[data-testid=intake-capture-btn]")
+    cancel = page.locator("[data-testid=intake-capture-cancel]")
+    expect(capture).to_be_enabled()
+
+    _add_button(page).click()
+    _wait_held(page, held)
+    expect(capture).to_be_disabled()
+    expect(cancel).to_be_enabled()
+    cancel.click()
+    expect(page.locator("[data-testid=intake-viewfinder]")).to_be_hidden()
+    assert page.evaluate(
+        "document.getElementById('intake-video').srcObject === null"), \
+        "cancelling the viewfinder left the stream attached"
+
+    held[0].fulfill(json=PHOTO_A_ADDED)
+    expect(_done_panel(page)).to_be_visible()
+
+
+def test_photo_b_survives_the_end_of_photo_as_add(live_server, intake_page):
+    page = intake_page
+    held, bodies = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    _add_button(page).click()
+    _wait_held(page, held)
+    _deliver_photo_b(page)
+    for tid in ("intake-send-as-is", "intake-send-tiled"):
+        expect(page.locator(f"[data-testid={tid}]")).to_be_disabled()
+
+    held[0].fulfill(json=PHOTO_A_ADDED)
+    expect(_toast(page, "Added 1 item")).to_be_visible()
+    _expect_photo_b_untouched(page)
+
+    # B is still a working photo: read it, edit the row, add it.
+    page.locator("[data-testid=intake-send-as-is]").click()
+    rows = page.locator("[data-testid=intake-row]")
+    expect(rows).to_have_count(1)
+    title = rows.locator("input[placeholder=Title]")
+    expect(title).to_have_value("Photo 2 book")
+    expect(page.locator('img[alt="Shelf photo preview"]')).to_be_visible()
+    title.fill("Photo 2 edited")
+    _add_button(page).click()
+    _wait_held(page, held, 2)
+    assert [b["title"] for b in json.loads(bodies[1])["books"]] == ["Photo 2 edited"]
+    held[1].fulfill(json=CONFIRM_OK)
+    expect(_done_panel(page)).to_be_visible()
+    assert len(held) == 2
+
+
+@pytest.mark.parametrize("outcome", ["refused", "aborted"])
+def test_photo_as_failed_add_is_told_without_touching_photo_b(
+        live_server, intake_page, outcome):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    _add_button(page).click()
+    _wait_held(page, held)
+    _deliver_photo_b(page)
+
+    if outcome == "refused":
+        held[0].fulfill(json={"ok": False, "message": "Photo A was refused"})
+        reason = "Photo A was refused"
+    else:
+        held[0].abort()
+        reason = ""  # the browser words this one
+    expect(page.locator("#toast-container")).to_contain_text(f"Add failed: {reason}")
+    _expect_photo_b_untouched(page)
+
+
+ADD_NOT_ANSWERED = (
+    "Add failed: the server did not answer as expected. Some books may have been added, "
+    "so check your library before you try again.")
+ANALYSIS_NOT_ANSWERED = "Analysis failed: the server did not answer as expected. Try again."
+
+# A proxy's error page, a sign-in page, and JSON that is no object.
+NOT_AN_ANSWER = pytest.mark.parametrize("reply", [
+    {"status": 500, "content_type": "text/html", "body": "<html>Bad gateway</html>"},
+    {"status": 200, "content_type": "text/html", "body": "<html>Sign in</html>"},
+    {"status": 200, "content_type": "application/json", "body": "null"},
+], ids=["html-500", "html-200", "json-null"])
+
+
+@NOT_AN_ANSWER
+def test_an_add_without_a_proper_answer_keeps_the_rows(live_server, intake_page, reply):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    add = _add_button(page)
+    add.click()
+    _wait_held(page, held)
+    held[0].fulfill(**reply)
+
+    expect(_error_line(page)).to_have_text(ADD_NOT_ANSWERED)
+    expect(page.locator("[data-testid=intake-row]")).to_have_count(1)
+    expect(add).to_be_enabled()
+
+    add.click()
+    _wait_held(page, held, 2)
+    held[1].fulfill(json=CONFIRM_OK)
+    expect(_done_panel(page)).to_be_visible()
+    expect(_error_line(page)).to_be_hidden()
+
+
+@NOT_AN_ANSWER
+def test_photo_as_unanswered_add_is_told_without_touching_photo_b(
+        live_server, intake_page, reply):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    _add_button(page).click()
+    _wait_held(page, held)
+    _deliver_photo_b(page)
+
+    held[0].fulfill(**reply)
+    expect(_toast(page, ADD_NOT_ANSWERED)).to_be_visible()
+    _expect_photo_b_untouched(page)
+
+
+@NOT_AN_ANSWER
+def test_an_analysis_without_a_proper_answer_can_be_tried_again(
+        live_server, intake_page, reply):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/analyze")
+    page.goto(f"{live_server['url']}/intake")
+    page.wait_for_load_state("networkidle")
+    page.locator("[data-testid=intake-choose-input]").set_input_files(str(FIXTURE_PHOTO))
+    read = page.locator("button", has_text="Read Photo")
+    expect(read).to_be_enabled()
+    read.click()
+    _wait_held(page, held)
+    held[0].fulfill(**reply)
+
+    expect(_error_line(page)).to_have_text(ANALYSIS_NOT_ANSWERED)
+    expect(read).to_be_enabled()
+
+    read.click()
+    _wait_held(page, held, 2)
+    held[1].fulfill(json=ANALYZE_RESPONSE)
+    expect(page.locator("[data-testid=intake-row]").first).to_be_visible()
+
+
+@pytest.mark.parametrize("skipped,told", [
+    (["One", "Two"], "Added 1 item, skipped 2"), ([], "Added 1 item"),
+], ids=["skipped", "none-skipped"])
+@pytest.mark.parametrize("replaced", [False, True], ids=["current", "replaced"])
+def test_the_toast_after_an_add_counts_skipped_rows(
+        live_server, intake_page, replaced, skipped, told):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    _add_button(page).click()
+    _wait_held(page, held)
+    if replaced:
+        _deliver_photo_b(page)
+
+    held[0].fulfill(json={**PHOTO_A_ADDED, "skipped": [
+        {"title": title, "reason": "already in library"} for title in skipped]})
+    expect(_toast(page, told)).to_be_visible()
+    if replaced:
+        _expect_photo_b_untouched(page)
 
 
 # ---------------------------------------------------------------------------

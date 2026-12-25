@@ -3,12 +3,18 @@ import base64
 import sqlite3
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from app import household
 from app.config import READING_STATUSES
+from app.database import get_db
+from app.services.lists import WISHLISTED_SQL
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
+    _boot_server,
     _run_setup_wizard,
     assert_page_clean,
     attach_page_guard,
@@ -113,21 +119,16 @@ def test_latest_scan_mode_history_wins(live_server, authed_page):
 
 
 def test_scan_mode_switching(live_server, authed_page):
-    """Clicking a mode button updates the heading text."""
+    """Each mode button changes the heading and the mode a scan is sent with."""
     authed_page.goto(f"{live_server['url']}/scan")
     authed_page.wait_for_load_state("networkidle")
 
-    # Mode buttons are rendered by Alpine.js — wait for at least two to appear
-    mode_buttons = authed_page.locator("button:has-text('Lookup'), button:has-text('Add'), button:has-text('Wishlist')")
-    mode_buttons.first.wait_for(state="visible", timeout=5_000)
-    assert mode_buttons.count() >= 2, f"Expected >=2 mode buttons, got {mode_buttons.count()}"
-
-    # Click the second mode button and verify the page didn't crash
-    with authed_page.expect_response(
-        lambda r: "/api/recent-scans" in r.url and r.ok
-    ):
-        mode_buttons.nth(1).click()
-    assert authed_page.locator("body").is_visible()
+    for label, heading, mode in (("Wishlist", "Add to Wishlist", "wishlist"),
+                                 ("Lookup", "Lookup", "lookup"),
+                                 ("Add", "Add Items", "add")):
+        _choose_mode(authed_page, label)
+        expect(authed_page.locator("h1")).to_have_text(heading)
+        expect(authed_page.locator("#scan-mode")).to_have_value(mode)
 
 
 def test_manual_add_copy_from_picker(live_server, authed_page):
@@ -1002,7 +1003,7 @@ def test_camera_overlay_reads_the_right_fields_through_a_real_scan_with_a_notice
 
         overlay = pg.locator('[x-show="scanPaused"]')
         expect(overlay).to_be_visible()
-        expect(overlay.locator("p.text-white")).to_have_text("Goodfellas")
+        expect(overlay.get_by_test_id("overlay-title")).to_have_text("Goodfellas")
         expect(overlay.locator("p.text-shelf-muted.text-sm.mb-2")).to_have_text(
             "Martin Scorsese"
         )
@@ -1823,15 +1824,11 @@ def test_inventory_on_a_multi_copy_item_at_a_shelf_holding_none_reports_and_writ
     )
 
     from app.services.item_copies import insert_copy
-    conn = sqlite3.connect(str(data_dir / "shelf.db"))
-    try:
+    with household.household_scope(1), get_db(data_dir / "shelf.db") as conn:
         insert_copy(conn, {"item_id": item_id, "copy_number": 1,
                             "location_id": office, "is_primary": 1})
         insert_copy(conn, {"item_id": item_id, "copy_number": 2,
                             "location_id": loft, "is_primary": 0})
-        conn.commit()
-    finally:
-        conn.close()
 
     _open_scan_in_mode(authed_page, live_server, "Inventory")
     authed_page.select_option("#location", str(hall))
@@ -2164,8 +2161,8 @@ def test_the_panel_and_the_cards_do_not_reach_into_each_other(
 
     # Two not_found cards, from the same offline-deterministic non-match —
     # 999999999120 is a `upc_stub` key answering the recorded 400 (#123).
-    # A barcode of this test's own: 999999999999 is *added* as "Goodfellas"
-    # by the camera-overlay test above, so reusing it makes this pass or fail
+    # A barcode of this test's own: 999999999999 is filed as "Copied Movie"
+    # by test_manual_add_copy_from_picker, so reusing it makes this pass or fail
     # on suite order — the second scan would return a duplicate card, which
     # carries no manual form and no copy picker at all.
     barcode = "999999999120"
@@ -2823,8 +2820,8 @@ def test_the_shelf_fill_submit_button_sends_one_scan_and_resets_the_field(
 def test_shelf_fill_clears_and_focuses_the_field_after_an_enter_scan(
     browser, live_server, setup_admin, context_kwargs, label
 ):
-    """The field state after an Enter-submitted scan matches the button's: the
-    clear-scan-input handler finds the field by name, not by Scan's id."""
+    """The field state after an Enter-submitted scan matches the button's:
+    scan-queue.js finds the field by name, not by Scan's id."""
     data_dir = live_server["data_dir"]
     loc_id = _insert_location(data_dir, f"Enter Shelf {label}")
     isbn = {"desktop": "9780000194077", "mobile": "9780000194084"}[label]
@@ -3025,3 +3022,607 @@ def test_the_scan_submit_button_fits_its_card_on_a_phone(
         assert_page_clean(pg)
     finally:
         ctx.close()
+
+
+def test_a_title_result_is_added_with_the_pickers_as_they_are_now(browser, upc_stub):
+    """The shelf and platform can change after the results are on screen.
+
+    Each result form holds its own copy of both. Copied only when the results
+    arrived, the add bought the wish on the platform picked before, on the
+    shelf picked before. IGDB is answered by `igdb_app`; the rest is real.
+    """
+    with _boot_server(
+        {"IGDB_CLIENT_ID": "id", "IGDB_CLIENT_SECRET": "secret"},
+        clear_env=("SHELF_I18N",), upc_stub_url=upc_stub["url"],
+        target="tests.e2e.igdb_app:app",
+    ) as server:
+        data_dir = server["data_dir"]
+        credentials = _run_setup_wizard(browser, server["url"])
+        old_shelf = _insert_location(data_dir, "Old Shelf")
+        new_shelf = _insert_location(data_dir, "New Shelf")
+        wishes = {
+            platform: insert_item(data_dir, title="Picker Quest", media_type="video_game",
+                                  platform=platform, owned=0, wishlisted=True)
+            for platform in ("switch", "ps5", None)
+        }
+
+        def owned_and_shelf():
+            conn = sqlite3.connect(str(data_dir / "shelf.db"))
+            try:
+                return {p: conn.execute("SELECT owned, location_id FROM items WHERE id = ?",
+                                        (item_id,)).fetchone() for p, item_id in wishes.items()}
+            finally:
+                conn.close()
+
+        ctx = browser.new_context()
+        try:
+            pg = _login_page(server, ctx, credentials)
+            pg.goto(f"{server['url']}/scan")
+            pg.wait_for_load_state("networkidle")
+            pg.select_option("#media-type", "video_game")
+            add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
+
+            def add_after_changing_to(platform, shelf):
+                pg.select_option("#platform", "switch")
+                pg.select_option("#location", str(old_shelf))
+                pg.locator("#title-search-input").press_sequentially("picker")
+                expect(add).to_be_visible()
+                expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)
+                pg.select_option("#platform", platform)
+                pg.select_option("#location", shelf)
+                with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+                    add.click()
+                expect(pg.locator("#scan-results .scan-result").first).to_have_attribute(
+                    "data-scan-status", "promoted")
+                expect(add).to_have_count(0)  # the results are cleared after an add
+
+            add_after_changing_to("ps5", str(new_shelf))
+            assert owned_and_shelf() == {"switch": (0, None), "ps5": (1, new_shelf), None: (0, None)}
+
+            # None is a choice too: no platform, and no shelf.
+            add_after_changing_to("", "")
+            assert owned_and_shelf() == {"switch": (0, None), "ps5": (1, new_shelf), None: (1, None)}
+            assert_page_clean(pg)
+        finally:
+            ctx.close()
+
+
+@pytest.fixture(scope="module")
+def title_search_server(browser, upc_stub):
+    """A server whose IGDB title search always finds "Picker Quest"; (server, credentials)."""
+    with _boot_server(
+        {"IGDB_CLIENT_ID": "id", "IGDB_CLIENT_SECRET": "secret"},
+        clear_env=("SHELF_I18N",), upc_stub_url=upc_stub["url"],
+        target="tests.e2e.igdb_app:app",
+    ) as server:
+        yield server, _run_setup_wizard(browser, server["url"])
+
+
+def _choose_mode(pg, label):
+    """Press a scan mode's button and wait for that mode's recent scans."""
+    with pg.expect_response(lambda r: "/api/recent-scans" in r.url and r.ok):
+        pg.get_by_role("button", name=label, exact=True).click()
+
+
+def _game_and_wish(server, platform):
+    """(owned, on the wishlist) of each game on `platform`."""
+    conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+    try:
+        return conn.execute(
+            f"SELECT i.owned, {WISHLISTED_SQL} FROM items i WHERE i.platform = ?",
+            (platform,)).fetchall()
+    finally:
+        conn.close()
+
+
+def test_a_title_result_added_in_wishlist_mode_is_a_wish(browser, title_search_server):
+    server, credentials = title_search_server
+    ctx = browser.new_context()
+    try:
+        pg = _login_page(server, ctx, credentials)
+        pg.goto(f"{server['url']}/scan")
+        pg.wait_for_load_state("networkidle")
+        _choose_mode(pg, "Wishlist")
+        pg.select_option("#media-type", "video_game")
+        pg.select_option("#platform", "switch")
+        add = pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
+        pg.locator("#title-search-input").press_sequentially("picker")
+        expect(add).to_be_visible()
+        expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)
+        with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+            add.click()
+
+        expect(pg.locator("#scan-results .scan-result").first).to_have_attribute(
+            "data-scan-status", "wishlisted")
+        expect(pg.locator("#toast-container")).to_contain_text("Added to wishlist: Picker Quest")
+        assert _game_and_wish(server, "switch") == [(0, 1)]
+
+        # The recent list shows one mode's scans, and the page reopens in this one.
+        with pg.expect_response(lambda r: "/api/recent-scans?mode=wishlist" in r.url and r.ok):
+            pg.reload()
+        expect(pg.locator("#scan-results")).to_contain_text("Picker Quest")
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+@pytest.fixture
+def title_search_page(browser, title_search_server):
+    """Scan, in Add mode, set to search for PS4 games."""
+    server, credentials = title_search_server
+    ctx = browser.new_context()
+    try:
+        pg = _login_page(server, ctx, credentials)
+        pg.goto(f"{server['url']}/scan")
+        pg.wait_for_load_state("networkidle")
+        pg.select_option("#media-type", "video_game")
+        pg.select_option("#platform", "ps4")
+        yield pg
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def _title_add(pg):
+    return pg.locator("#title-search-results").get_by_role("button", name="Add", exact=True)
+
+
+def _hold(pg, pattern):
+    """Hold every request to `pattern`; return the list they are added to."""
+    held = []
+    pg.route(pattern, lambda route: held.append(route))  # a bound method is refused
+    return held
+
+
+def _wait_for_requests(pg, held, count=1):
+    for _ in range(100):
+        if len(held) >= count:
+            break
+        pg.wait_for_timeout(50)  # not time.sleep: it would block the route (G246)
+    assert len(held) == count
+
+
+def _release(route):
+    """Let a held request go on, one that the page has cancelled included."""
+    try:
+        route.continue_()
+    except PlaywrightError:
+        pass
+
+
+def _search_title(pg, text="picker"):
+    """Type a title and wait until the Add button of its result works."""
+    pg.locator("#title-search-input").press_sequentially(text)
+    expect(_title_add(pg)).to_be_visible()
+    expect(pg.locator(".htmx-added")).to_have_count(0)  # htmx has bound the form (G189)
+
+
+def _expect_no_title_search(pg):
+    pg.wait_for_timeout(500)  # time for a late answer to land
+    expect(pg.locator("#title-search-results")).to_be_empty()
+    box = pg.locator("#title-search-input")
+    expect(box).to_have_value("")
+    expect(box).not_to_have_attribute("aria-busy", "true")
+
+
+def test_a_late_title_search_does_not_land_after_a_type_change(title_search_page):
+    pg = title_search_page
+    held = _hold(pg, "**/api/title-search*")
+    pg.locator("#title-search-input").press_sequentially("picker")
+    _wait_for_requests(pg, held)
+
+    pg.select_option("#media-type", "book")
+    _release(held[0])
+    _expect_no_title_search(pg)
+
+    pg.unroute("**/api/title-search*")
+    pg.select_option("#media-type", "video_game")
+    _search_title(pg)
+
+
+def test_the_same_title_pasted_after_a_mode_change_is_searched_again(title_search_page):
+    pg = title_search_page
+    _search_title(pg)
+    box = pg.locator("#title-search-input")
+    box.press("Control+a")
+    box.press("Control+c")
+    _choose_mode(pg, "Wishlist")
+    _expect_no_title_search(pg)
+
+    box.press("Control+v")
+    expect(box).to_have_value("picker")
+    expect(_title_add(pg)).to_be_visible()
+
+
+def test_the_same_letter_typed_after_a_type_change_is_searched_again(title_search_page):
+    pg = title_search_page
+    _search_title(pg, "x")
+    pg.select_option("#media-type", "book")
+    _expect_no_title_search(pg)
+    pg.select_option("#media-type", "video_game")
+    _search_title(pg, "x")
+
+
+def test_a_late_title_search_does_not_land_after_an_add(title_search_page):
+    pg = title_search_page
+    _search_title(pg)
+    held = _hold(pg, "**/api/title-search*")
+    pg.locator("#title-search-input").press_sequentially(" two")
+    _wait_for_requests(pg, held)
+
+    with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+        _title_add(pg).click()
+    expect(pg.locator("#scan-results .scan-result").first).to_contain_text("Picker Quest")
+    _release(held[0])
+    _expect_no_title_search(pg)
+
+    pg.unroute("**/api/title-search*")
+    _search_title(pg)
+
+
+def test_an_add_clears_a_search_that_replaced_its_result(title_search_page):
+    pg = title_search_page
+    pg.select_option("#platform", "pc")
+    _search_title(pg)
+    form = pg.locator("#title-search-results form").element_handle()
+    held = _hold(pg, "**/api/games/add")
+    _title_add(pg).click()
+    _wait_for_requests(pg, held)
+
+    with pg.expect_response(lambda r: "/api/title-search" in r.url and "two" in r.url and r.ok):
+        pg.locator("#title-search-input").press_sequentially(" two")
+    for _ in range(100):
+        if not form.evaluate("el => el.isConnected"):
+            break
+        pg.wait_for_timeout(50)
+    assert not form.evaluate("el => el.isConnected")
+    expect(_title_add(pg)).to_be_visible()
+
+    held[0].continue_()
+    expect(pg.locator("#scan-results .scan-result").first).to_contain_text("Picker Quest")
+    _expect_no_title_search(pg)
+    _search_title(pg)
+
+
+def test_a_title_search_waiting_its_turn_is_sent_empty(title_search_page):
+    """htmx sends the search it queued as soon as the one before it is cancelled."""
+    pg = title_search_page
+    held = _hold(pg, "**/api/title-search*")
+    # Each pause in the typing is one search: the first is sent, the second waits.
+    box = pg.locator("#title-search-input")
+    box.press_sequentially("picker")
+    _wait_for_requests(pg, held)
+    box.press_sequentially(" two")
+    pg.wait_for_timeout(700)
+    assert len(held) == 1
+
+    pg.select_option("#media-type", "book")
+    _wait_for_requests(pg, held, 2)
+    assert parse_qs(urlsplit(held[1].request.url).query, keep_blank_values=True)["q"] == [""]
+    for route in held:
+        _release(route)
+    _expect_no_title_search(pg)
+
+    pg.unroute("**/api/title-search*")
+    pg.select_option("#media-type", "video_game")
+    _search_title(pg)
+
+
+def test_a_late_title_search_does_not_land_after_a_mode_change(title_search_page, title_search_server):
+    pg = title_search_page
+    pg.select_option("#platform", "ps5")
+    held = _hold(pg, "**/api/title-search*")
+    pg.locator("#title-search-input").press_sequentially("picker")
+    _wait_for_requests(pg, held)
+
+    _choose_mode(pg, "Wishlist")
+    _release(held[0])
+    _expect_no_title_search(pg)
+
+    # A search made in the new mode files its result there.
+    pg.unroute("**/api/title-search*")
+    _search_title(pg)
+    with pg.expect_response(lambda r: "/api/games/add" in r.url and r.ok):
+        _title_add(pg).click()
+    expect(pg.locator("#scan-results .scan-result").first).to_have_attribute(
+        "data-scan-status", "wishlisted")
+    assert _game_and_wish(title_search_server[0], "ps5") == [(0, 1)]
+
+
+# --- "Copy from an existing item": an older answer never replaces a newer one ---
+
+
+@pytest.fixture
+def copy_from_page(live_server, authed_page):
+    """The manual panel, with every "Copy from" request held; (page, panel, held)."""
+    authed_page.goto(f"{live_server['url']}/scan?add=manual")
+    authed_page.wait_for_load_state("networkidle")
+    panel = authed_page.locator('[data-manual-host="panel"]')
+    expect(panel).to_be_visible()
+    held = {}
+
+    def hold(route):
+        url = urlsplit(route.request.url)
+        held[parse_qs(url.query)["q"][0] if url.query else url.path.split("/")[-2]] = route
+
+    authed_page.route("**/api/items/suggest*", hold)
+    authed_page.route("**/api/items/*/copy-template", hold)
+    return authed_page, panel, held
+
+
+def _wait_until_held(pg, held, key):
+    for _ in range(100):
+        if key in held:
+            return
+        pg.wait_for_timeout(50)
+    raise AssertionError(f"no request for {key!r}; held {sorted(held)}")
+
+
+def _answer(pg, route, body):
+    """Answer a held request and let the page act on it and paint (G286)."""
+    with pg.expect_response(lambda r: r.request.url == route.request.url):
+        route.fulfill(json=body)
+    pg.wait_for_timeout(200)
+    pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+def _type_copy_from(pg, panel, held, text, query):
+    panel.locator('input[placeholder^="Copy from"]').press_sequentially(text)
+    _wait_until_held(pg, held, query)
+
+
+def _suggestions(panel):
+    return panel.locator("button:visible").filter(has_text="Result")
+
+
+def test_an_older_copy_from_answer_does_not_replace_a_newer_one(copy_from_page):
+    pg, panel, held = copy_from_page
+    _type_copy_from(pg, panel, held, "du", "du")
+    _type_copy_from(pg, panel, held, "nes", "dunes")
+
+    _answer(pg, held["dunes"], [{"id": 2, "title": "Result for dunes", "authors": ""}])
+    _answer(pg, held["du"], [{"id": 1, "title": "Result for du", "authors": ""}])
+    expect(_suggestions(panel)).to_have_text(["Result for dunes"])
+
+
+def test_a_late_copy_from_answer_does_not_reopen_the_list_after_a_pick(copy_from_page):
+    pg, panel, held = copy_from_page
+    _type_copy_from(pg, panel, held, "du", "du")
+    _answer(pg, held["du"], [{"id": 1, "title": "Result for du", "authors": ""}])
+    _type_copy_from(pg, panel, held, "nes", "dunes")
+
+    _suggestions(panel).click()
+    expect(_suggestions(panel)).to_have_count(0)
+    _answer(pg, held["dunes"], [{"id": 2, "title": "Result for dunes", "authors": ""}])
+    expect(_suggestions(panel)).to_have_count(0)
+
+
+def test_an_older_copy_from_pick_does_not_replace_a_newer_one(copy_from_page):
+    pg, panel, held = copy_from_page
+    _type_copy_from(pg, panel, held, "du", "du")
+    _answer(pg, held["du"], [{"id": 1, "title": "Result one", "authors": ""}])
+    _suggestions(panel).click()
+    _wait_until_held(pg, held, "1")
+    _type_copy_from(pg, panel, held, "nes", "nes")
+    _answer(pg, held["nes"], [{"id": 2, "title": "Result two", "authors": ""}])
+    _suggestions(panel).click()
+    _wait_until_held(pg, held, "2")
+
+    _answer(pg, held["2"], {"publisher": "Second Press"})
+    _answer(pg, held["1"], {"publisher": "First Press"})
+    expect(panel.locator("input[name=publisher]")).to_have_value("Second Press")
+    expect(panel.get_by_text("Copied fields from")).to_contain_text("Result two")
+
+
+TWO_FRAMES = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+
+
+def _pick_held(pg, panel, held, query, source_id):
+    """Pick a suggestion, so its template request is out and held."""
+    _type_copy_from(pg, panel, held, query, query)
+    _answer(pg, held[query], [{"id": source_id, "title": f"Result {source_id}", "authors": ""}])
+    _suggestions(panel).click()
+    _wait_until_held(pg, held, str(source_id))
+
+
+def _template(**fields):
+    """What the route answers: every copyable field, empty ones as null."""
+    return {**dict.fromkeys(("authors", "publisher", "publish_year", "media_type",
+                             "platform", "series_name", "location_id")), **fields}
+
+
+KEPT_NOTE = "Fields you changed while it loaded were kept."
+
+
+def _add_and_read_back(pg, panel, data_dir, title):
+    panel.locator("input[name=title]").fill(title)
+    with pg.expect_response(lambda r: "/api/items/manual" in r.url and r.ok):
+        panel.get_by_role("button", name="Add to Collection").click()
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    conn.row_factory = sqlite3.Row
+    try:
+        return dict(conn.execute("SELECT * FROM items WHERE title = ?", (title,)).fetchone())
+    finally:
+        conn.close()
+
+
+def test_copy_from_keeps_what_was_typed_or_emptied_after_the_pick(copy_from_page, live_server):
+    pg, panel, held = copy_from_page
+    panel.locator("input[name=series_name]").fill("Old Saga")
+    _pick_held(pg, panel, held, "typed", 11)
+    panel.locator("input[name=publisher]").fill("My Press")
+    panel.locator("input[name=series_name]").fill("")
+
+    _answer(pg, held["11"], _template(authors="Copied Author", publisher="Copied Press",
+                                      publish_year=1999, series_name="Copied Saga", media_type="book"))
+    expect(panel.locator("input[name=authors]")).to_have_value("Copied Author")
+    expect(panel.locator("input[name=publish_year]")).to_have_value("1999")
+    expect(panel.locator("input[name=publisher]")).to_have_value("My Press")
+    expect(panel.locator("input[name=series_name]")).to_have_value("")
+    expect(panel.get_by_text("Copied fields from")).to_contain_text("Result 11")
+    expect(panel.get_by_text(KEPT_NOTE)).to_be_visible()
+
+    row = _add_and_read_back(pg, panel, live_server["data_dir"], "Copy From Typed After The Pick")
+    assert (row["publisher"], row["authors"], row["publish_year"]) == ("My Press", "Copied Author", 1999)
+    assert not row["series_name"]
+
+
+@pytest.mark.parametrize("change", ["type", "platform", "add-by-hand"])
+def test_copy_from_keeps_type_and_platform_together(copy_from_page, change):
+    """One changed after the pick holds back both: a copied platform on a type
+    the person chose would be a pair nobody asked for."""
+    pg, panel, held = copy_from_page
+    kind = panel.locator("select[name=media_type]")
+    platform = panel.locator("select[name=platform]")
+    kind.select_option("video_game")
+    platform.select_option("ps5")
+    _pick_held(pg, panel, held, "pair", 12)
+    if change == "type":
+        kind.select_option("dvd")
+    elif change == "platform":
+        platform.select_option("nes")
+    else:
+        pg.evaluate("""() => {
+            const b = document.createElement('button');
+            b.setAttribute('data-manual-add', '');
+            b.dataset.manualAddType = 'dvd';
+            b.dataset.manualAddTitle = 'By hand';
+            document.body.appendChild(b);
+            b.click();
+        }""")
+    want = ("video_game", "nes") if change == "platform" else ("dvd", "ps5")
+    expect(kind).to_have_value(want[0])
+
+    _answer(pg, held["12"], _template(authors="Copied Author", media_type="video_game", platform="snes"))
+    expect(panel.locator("input[name=authors]")).to_have_value("Copied Author")
+    expect(kind).to_have_value(want[0])
+    expect(platform).to_have_value(want[1])
+    expect(panel.get_by_text(KEPT_NOTE)).to_be_visible()
+
+
+def test_a_second_copy_from_pick_starts_again(copy_from_page):
+    pg, panel, held = copy_from_page
+    publisher = panel.locator("input[name=publisher]")
+    note = panel.get_by_text(KEPT_NOTE)
+    _pick_held(pg, panel, held, "first", 13)
+    publisher.fill("Typed In Between")
+    _answer(pg, held["13"], _template(publisher="First Press", media_type="book"))
+    expect(note).to_be_visible()
+
+    _pick_held(pg, panel, held, "second", 14)
+    expect(note).to_be_hidden()
+    _pick_held(pg, panel, held, "third", 15)
+    _answer(pg, held["15"], _template(publisher="Third Press", media_type="book"))
+    _answer(pg, held["14"], _template(publisher="Second Press", authors="Late", media_type="book"))
+    expect(publisher).to_have_value("Third Press")
+    expect(panel.locator("input[name=authors]")).to_have_value("")
+    expect(panel.get_by_text("Copied fields from")).to_contain_text("Result 15")
+    expect(note).to_be_hidden()
+
+
+def _pick_titled(pg, panel, held, query, source_id, title):
+    _type_copy_from(pg, panel, held, query, query)
+    _answer(pg, held[query], [{"id": source_id, "title": title, "authors": ""}])
+    panel.locator("template + button", has_text=title).click()
+    _wait_until_held(pg, held, str(source_id))
+
+
+@pytest.mark.parametrize("fails", [True, False], ids=["then-fails", "then-works"])
+def test_copy_from_says_nothing_of_the_first_item_once_a_second_is_picked(copy_from_page, fails):
+    pg, panel, held = copy_from_page
+    line, error = panel.get_by_text("Copied fields from"), panel.get_by_text("Could not copy from that item.")
+    _pick_held(pg, panel, held, "one", 21)
+    _answer(pg, held["21"], _template(authors="First Author", media_type="book"))
+    expect(line).to_be_visible()
+
+    _pick_held(pg, panel, held, "two", 22)
+    pg.evaluate(TWO_FRAMES)
+    expect(line).to_be_hidden()
+    expect(error).to_be_hidden()
+    if fails:
+        _answer(pg, held["22"], {"error": "gone"})
+        expect(error).to_be_visible()
+        expect(line).to_be_hidden()
+    else:
+        _answer(pg, held["22"], _template(authors="Second Author", media_type="book"))
+        expect(line).to_contain_text("Copied fields from Result 22 — edit anything below before adding.")
+        expect(line).to_be_visible()
+        expect(error).to_be_hidden()
+
+
+def test_copy_from_shows_a_title_as_it_was_typed(copy_from_page):
+    """`$&` and `{title}` mean something to `replace` and to the phrase (G206)."""
+    pg, panel, held = copy_from_page
+    title = "Cash $& $' {title} <b>Carry</b>"
+    _pick_titled(pg, panel, held, "cash", 23, title)
+    _answer(pg, held["23"], _template(authors="Author", media_type="book"))
+    expect(panel.get_by_text("Copied fields from")).to_contain_text(
+        f"Copied fields from {title} — edit anything below before adding.")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_a_long_title_in_the_copy_from_line_does_not_widen_the_page(copy_from_page, width):
+    """G195. The list above cuts nothing either, so measure once it has closed."""
+    pg, panel, held = copy_from_page
+    pg.set_viewport_size({"width": width, "height": 844})
+    title = "W" * 500
+    _pick_titled(pg, panel, held, "wide", 24, title)
+    _answer(pg, held["24"], _template(authors="Author", media_type="book"))
+    line = panel.get_by_text("Copied fields from")
+    expect(line).to_contain_text(title)
+    assert line.evaluate("el => el.scrollWidth - el.clientWidth") <= 0
+    assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+
+
+def test_copy_from_a_game_without_a_platform_empties_the_platform(copy_from_page, live_server):
+    pg, panel, held = copy_from_page
+    platform = panel.locator("select[name=platform]")
+    _pick_held(pg, panel, held, "with", 16)
+    _answer(pg, held["16"], _template(media_type="video_game", platform="snes"))
+    expect(platform).to_have_value("snes")
+    _pick_held(pg, panel, held, "without", 17)
+    _answer(pg, held["17"], _template(media_type="video_game"))
+    expect(platform).to_have_value("")
+    expect(panel.get_by_text(KEPT_NOTE)).to_be_hidden()
+    row = _add_and_read_back(pg, panel, live_server["data_dir"], "Copy From No Platform")
+    assert row["media_type"] == "video_game" and not row["platform"]
+
+
+def test_copy_from_fills_an_untouched_form(copy_from_page):
+    pg, panel, held = copy_from_page
+    panel.locator("input[name=authors]").fill("Typed before the pick")
+    panel.locator("input[name=publisher]").fill("Kept: the source has none")
+    _pick_held(pg, panel, held, "plain", 18)
+    _answer(pg, held["18"], _template(authors="Copied Author", publish_year=2001,
+                                      media_type="video_game", platform="nes"))
+    expect(panel.locator("input[name=authors]")).to_have_value("Copied Author")
+    expect(panel.locator("input[name=publish_year]")).to_have_value("2001")
+    expect(panel.locator("input[name=publisher]")).to_have_value("Kept: the source has none")
+    expect(panel.locator("select[name=media_type]")).to_have_value("video_game")
+    expect(panel.locator("select[name=platform]")).to_have_value("nes")
+    expect(panel.locator("select[name=platform]")).to_be_visible()
+    expect(panel.get_by_text("Copied fields from")).to_be_visible()
+    expect(panel.get_by_text(KEPT_NOTE)).to_be_hidden()
+
+
+def test_copy_from_on_a_scan_card_keeps_a_platform_chosen_after_the_pick(copy_from_page):
+    pg, _, held = copy_from_page
+    pg.select_option("#media-type", "video_game")
+    # A `upc_stub` key with the recorded 400. Nothing files it, so it stays unknown.
+    pg.fill("#isbn-input", "999999999120")
+    pg.press("#isbn-input", "Enter")
+    card = pg.locator('.scan-result[data-scan-status="not_found"]').first
+    expect(card).to_be_visible(timeout=20_000)
+    _pick_held(pg, card, held, "card", 19)
+    card.locator("select[name=platform]").select_option("nes")
+    _answer(pg, held["19"], _template(authors="Copied Author", media_type="book", platform="snes"))
+    expect(card.locator("input[name=authors]")).to_have_value("Copied Author")
+    expect(card.locator("select[name=platform]")).to_have_value("nes")
+    expect(card.locator("input[name=media_type]")).to_have_value("video_game")
+    expect(card.get_by_text(KEPT_NOTE)).to_be_visible()
+
+    _pick_held(pg, card, held, "again", 20)
+    _answer(pg, held["20"], _template(media_type="book", platform="snes"))
+    expect(card.locator("select[name=platform]")).to_have_value("snes")
+    expect(card.locator("input[name=media_type]")).to_have_value("video_game")
+    expect(card.get_by_text(KEPT_NOTE)).to_be_hidden()

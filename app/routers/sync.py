@@ -299,7 +299,7 @@ async def sync_audiobookshelf_stream(request: Request):
 
     if not abs_url_val or not abs_token_val:
         async def error_stream():
-            yield f"data: {json.dumps({'type': 'error', 'message': 'URL and token required'})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': i18n.gettext('URL and token required')})}\n\n"
         return StreamingResponse(error_stream(), media_type="text/event-stream")
 
     url_err = _validate_abs_url(abs_url_val)

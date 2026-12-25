@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from app import i18n
 from app.database import get_db, get_setting
 from app.services import isbn, isbndb, lists, notify
 
@@ -45,12 +46,12 @@ def get_nightly_cap(db) -> int:
 
 def _failure_reason(status) -> str:
     if status in KEY_REFUSED_STATUSES:
-        return "ISBNdb refused the API key"
+        return i18n.gettext("ISBNdb refused the API key")
     if status == 429:
-        return "ISBNdb rate limit"
+        return i18n.gettext("ISBNdb rate limit")
     if status is None:
-        return "no response from ISBNdb"
-    return f"ISBNdb answered HTTP {status}"
+        return i18n.gettext("no response from ISBNdb")
+    return i18n.gettext("ISBNdb answered HTTP %(code)s") % {"code": status}
 
 
 def describe_last_run(stamp: str | None, summary: str | None) -> str:
@@ -61,12 +62,13 @@ def describe_last_run(stamp: str | None, summary: str | None) -> str:
     try:
         when = datetime.fromtimestamp(float(stamp), timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     except (TypeError, ValueError, OverflowError, OSError):
-        return "Never"
+        return i18n.pgettext("last run", "Never")
     try:
         info = json.loads(summary)
-        text = f"{when} — {int(info['looked_up'])} checked"
+        text = i18n.gettext("%(when)s — %(count)s checked") % {"when": when, "count": int(info["looked_up"])}
         if int(info["failed"]):
-            text += f", {int(info['failed'])} failed ({_failure_reason(info.get('status'))})"
+            text += i18n.gettext(", %(count)s failed (%(why)s)") % {
+                "count": int(info["failed"]), "why": _failure_reason(info.get("status"))}
         return text
     except (TypeError, ValueError, KeyError):
         return when
@@ -117,6 +119,54 @@ def drop_pct(previous: float | None, current: float | None) -> float | None:
     if previous is None or current is None or previous <= 0:
         return None
     return (previous - current) * 100 / previous
+
+
+# The drops of the last days, newest first; an item can appear more than once.
+# It starts from the wishlist and walks idx_price_history_item for each item,
+# for the lookup before a drop too. Starting from price_history cost 61 ms on a
+# year of lookups, this 3 to 5, and it runs on page loads. The percent is
+# `drop_pct`, in its order.
+# Params: days modifier, id bound, threshold.
+# `+p.id` keeps the planner off the rowid: SQLite 3.45 (Ubuntu 24.04) would walk
+# every lookup ever made instead of the item index.
+_RECENT_DROPS_SQL = """
+SELECT d.id, d.item_id, i.title, d.previous,
+       (SELECT n.price FROM price_history n
+         WHERE n.item_id = d.item_id AND n.price IS NOT NULL
+         ORDER BY n.observed_at DESC, n.id DESC LIMIT 1) AS price
+FROM (SELECT p.id, p.item_id, p.price, p.observed_at,
+             (SELECT q.price FROM price_history q
+               WHERE q.item_id = p.item_id AND q.observed_at <= p.observed_at
+                 AND q.id < p.id AND q.price IS NOT NULL
+               ORDER BY q.observed_at DESC, q.id DESC LIMIT 1) AS previous
+      FROM price_history p
+      WHERE p.item_id IN (SELECT li.item_id FROM list_items li
+                          WHERE li.list_id = (SELECT id FROM lists WHERE slug = 'wishlist'))
+        AND p.observed_at > datetime('now', ?) AND +p.id > ? AND p.price IS NOT NULL) d
+JOIN items_live i ON i.id = d.item_id
+WHERE d.previous > 0 AND (d.previous - d.price) * 100 / d.previous >= ?
+  AND NOT EXISTS (SELECT 1 FROM price_history r
+                  WHERE r.item_id = d.item_id AND r.observed_at >= d.observed_at
+                    AND r.id > d.id AND r.price > d.price)
+ORDER BY d.id DESC
+"""
+
+
+def recent_drops(db, *, days: int = 14, after_id: int = 0) -> list[dict]:
+    """Wishlisted items whose price fell in the last `days` days and stayed
+    down, newest first, at most one row per item.
+
+    Each is `{"id", "item_id", "title", "previous", "price"}`: `id` is the
+    lookup that found the drop, `previous` the price before it, and `price`
+    the item's latest one. Only lookups with an id above `after_id` count.
+    """
+    rows = db.execute(
+        _RECENT_DROPS_SQL, (f"-{int(days)} days", after_id, get_threshold_pct(db))
+    ).fetchall()
+    by_item: dict[int, dict] = {}
+    for row in rows:
+        by_item.setdefault(row["item_id"], dict(row))
+    return list(by_item.values())
 
 
 def build_digest(drops: list[dict], library: str | None = None) -> tuple[str, str]:

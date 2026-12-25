@@ -74,7 +74,7 @@
                                 hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/guardians/{{ g.id }}/remove"
                                 hx-confirm="{{ _('Stop %(guardian)s being a guardian of %(reader)s?', guardian=g.name, reader=r.name) }}"
                                 hx-target="#sharing-readers" hx-swap="innerHTML" hx-sync="#sharing-readers:replace"
-                                class="px-2 py-0.5 border border-shelf-border rounded-sm text-xs text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Remove') }}</button>
+                                class="px-2 py-0.5 border border-shelf-border rounded-sm text-xs text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">{{ _('Remove') }}</button>
                         {% endif %}
                     </li>
                     {% endfor %}
@@ -94,7 +94,7 @@
                         hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/delete"
                         hx-confirm="{{ _('Delete %(name)s and everything recorded for them? This cannot be undone.', name=r.name) }}"
                         hx-target="#sharing-readers" hx-swap="innerHTML" hx-sync="#sharing-readers:replace"
-                        class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Delete') }}</button>
+                        class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">{{ _('Delete') }}</button>
                 {% endif %}
             </div>
         </div>
@@ -108,7 +108,7 @@
                    value="{% if error == 'bad_name' and error_for == r.id %}{{ typed or '' }}{% else %}{{ r.name }}{% endif %}"
                    class="flex-1 min-w-40 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm" data-testid="reader-rename-input">
             <button type="submit" data-testid="reader-rename"
-                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Rename') }}</button>
+                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">{{ _('Rename') }}</button>
         </form>
         {% endif %}
 
@@ -124,13 +124,13 @@
                 {% endfor %}
             </select>
             <button type="submit" data-testid="reader-add-guardian"
-                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Add guardian') }}</button>
+                    class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">{{ _('Add guardian') }}</button>
         </form>
         {% endif %}
 
         {% if mine %}
         <details class="text-sm" data-testid="reader-promote-details"{% if error in ('bad_username', 'username_taken', 'short_password') and error_for == r.id %} open{% endif %}>
-            <summary class="cursor-pointer text-shelf-muted hover:text-white wrap-anywhere">{{ _('Give %(name)s their own sign-in', name=r.name) }}</summary>
+            <summary class="cursor-pointer text-shelf-muted hover:text-shelf-strong wrap-anywhere">{{ _('Give %(name)s their own sign-in', name=r.name) }}</summary>
             <p class="mt-2 text-xs text-shelf-muted">{{ _('Promoting a reader makes them a full account with a viewer role. Everything recorded for them stays. Guardians stop being guardians.') }}</p>
             <form hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/promote" hx-target="#sharing-readers" hx-swap="innerHTML"
                   hx-sync="#sharing-readers:replace" novalidate
@@ -146,7 +146,7 @@
                        placeholder="{{ _('Password') }}"
                        class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm" data-testid="reader-promote-password">
                 <button type="submit" data-testid="reader-promote"
-                        class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">{{ _('Promote') }}</button>
+                        class="px-3 py-1.5 border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">{{ _('Promote') }}</button>
             </form>
         </details>
         {% endif %}

@@ -4,6 +4,7 @@ import pytest
 
 from app.services import item_copies
 from app.services.item_write import insert_item, update_item_fields, update_items_fields
+from tests.conftest import _insert_foreign_location
 
 
 def _location(db, name="Living Room"):
@@ -623,8 +624,8 @@ class TestRemoveCopy:
         assert row["location_id"] is None
 
     def test_removing_the_last_copy_does_not_invent_a_replacement(self, db):
-        """`sync_primary_location` creates a primary when given a location and
-        finding none — so a seam write made at the wrong moment would put back
+        """`sync_primary_location` creates a primary for an owned item when given a
+        location and finding none — so a seam write made at the wrong moment would put back
         the row that was just removed."""
         living = _location(db)
         item_id = _item(db, location_id=living)
@@ -655,3 +656,181 @@ class TestRemoveCopy:
 
         assert len(item_copies.copies_for_item(db, mine)) == 1
         assert _item_row(db, mine)["location_id"] == living
+
+
+class TestACopyAtAnotherLibrarysLocation:
+    """A location this library does not have counts as no location. Before
+    0.154.1 a secondary copy could be saved with one, and such rows remain."""
+
+    LEFT = {"on": "2026-12-20", "reason": "donated", "note": None}
+
+    def _file_at(self, db, copy_id, location_id):
+        db.execute("UPDATE item_copies SET location_id = ?, position_order = 5 WHERE id = ?",
+                   (location_id, copy_id))
+
+    def _pair(self, db, survivor_at):
+        living = _location(db)
+        item_id = _item(db, location_id=living)
+        first = item_copies.add_copy(db, item_id, {"location_id": living})
+        second = item_copies.add_copy(db, item_id)
+        self._file_at(db, second, survivor_at)
+        return item_id, first, second
+
+    def _remove(self, db, how, copy_id):
+        if how == "trash":
+            return item_copies.trash_copy(db, copy_id)
+        return item_copies.depart_copy(db, copy_id, **self.LEFT)
+
+    def _bring_back(self, db, how, copy_id):
+        return (item_copies.restore_copy if how == "trash" else item_copies.return_copy)(db, copy_id)
+
+    @pytest.mark.parametrize("how", ["trash", "depart"])
+    def test_the_survivor_is_promoted_with_no_location(self, db, how):
+        item_id, first, second = self._pair(db, _insert_foreign_location(db))
+
+        result = self._remove(db, how, first)
+
+        assert result["promoted_copy_id"] == second and result["remaining"] == 1
+        copy = _copy(db, second)
+        assert (copy["is_primary"], copy["location_id"], copy["position_order"]) == (1, None, None)
+        assert _item_row(db, item_id)["location_id"] is None
+
+    @pytest.mark.parametrize("how", ["trash", "depart"])
+    def test_a_survivor_at_our_own_location_still_passes_it_on(self, db, how):
+        loft = _location(db, "Loft")
+        item_id, first, second = self._pair(db, loft)
+
+        self._remove(db, how, first)
+
+        copy = _copy(db, second)
+        assert (copy["is_primary"], copy["location_id"], copy["position_order"]) == (1, loft, 5)
+        assert _item_row(db, item_id)["location_id"] == loft
+
+    @pytest.mark.parametrize("how", ["trash", "depart"])
+    def test_the_only_copy_comes_back_with_no_location(self, db, how):
+        item_id = _item(db)
+        only = item_copies.add_copy(db, item_id)
+        self._remove(db, how, only)
+        self._file_at(db, only, _insert_foreign_location(db))
+
+        result = self._bring_back(db, how, only)
+
+        assert result["is_primary"] is True and result["remaining"] == 1
+        copy = _copy(db, only)
+        assert (copy["is_primary"], copy["location_id"], copy["position_order"]) == (1, None, None)
+        assert _item_row(db, item_id)["location_id"] is None
+
+    @pytest.mark.parametrize("how", ["trash", "depart"])
+    def test_a_secondary_comes_back_as_it_was(self, db, how):
+        theirs = _insert_foreign_location(db)
+        item_id, first, second = self._pair(db, None)
+        self._remove(db, how, second)
+        self._file_at(db, second, theirs)
+        living = _item_row(db, item_id)["location_id"]
+
+        result = self._bring_back(db, how, second)
+
+        assert result["is_primary"] is False
+        copy = _copy(db, second)
+        assert (copy["is_primary"], copy["location_id"], copy["position_order"]) == (0, theirs, 5)
+        assert _item_row(db, item_id)["location_id"] == living
+
+
+def _all_copies(db, item_id):
+    """Every physical copy of one item as (number, shelf, primary)."""
+    return [tuple(r) for r in db.execute(
+        "SELECT copy_number, location_id, is_primary FROM item_copies "
+        "WHERE item_id = ? ORDER BY copy_number", (item_id,))]
+
+
+class TestACopyNeedsAnOwnedItem:
+    """A location creates the first copy of an owned item only, and an item
+    that becomes owned gets its first copy at the shelf it already names."""
+
+    def test_an_unowned_insert_records_the_shelf_and_no_copy(self, db):
+        living = _location(db)
+        item_id = insert_item(db, title="Wished", owned=0, wishlisted=True,
+                              location_id=living)
+        assert _all_copies(db, item_id) == []
+        assert _item_row(db, item_id)["location_id"] == living
+
+    def test_an_unowned_items_shelf_change_creates_no_copy(self, db):
+        living, loft = _location(db), _location(db, "Loft")
+        one = _item(db, owned=0, location_id=living)
+        two = _item(db, owned=0, location_id=living)
+
+        update_item_fields(db, one, {"location_id": loft})
+        update_items_fields(db, [two], {"location_id": loft})
+
+        for item_id in (one, two):
+            assert _all_copies(db, item_id) == []
+            assert _item_row(db, item_id)["location_id"] == loft
+
+    def test_an_unowned_items_existing_copy_still_moves(self, db):
+        living, loft = _location(db), _location(db, "Loft")
+        item_id = _item(db, owned=0, location_id=living)
+        item_copies.add_copy(db, item_id, {"location_id": living})
+
+        update_item_fields(db, item_id, {"location_id": loft})
+        assert _all_copies(db, item_id) == [(1, loft, 1)]
+
+        update_item_fields(db, item_id, {"owned": 1})
+        assert _all_copies(db, item_id) == [(1, loft, 1)]
+
+    @pytest.mark.parametrize("owned", [1, True, "1"])
+    def test_becoming_owned_creates_the_copy_at_the_stored_shelf(self, db, owned):
+        living = _location(db)
+        item_id = _item(db, owned=0, location_id=living, wishlisted=True)
+
+        update_item_fields(db, item_id, {"owned": owned})
+
+        assert _all_copies(db, item_id) == [(1, living, 1)]
+
+    def test_one_write_of_owned_and_a_shelf_creates_one_copy_there(self, db):
+        living, loft = _location(db), _location(db, "Loft")
+        item_id = _item(db, owned=0, location_id=living)
+
+        update_item_fields(db, item_id, {"owned": 1, "location_id": loft})
+
+        assert _all_copies(db, item_id) == [(1, loft, 1)]
+
+    def test_becoming_owned_with_no_shelf_creates_no_copy(self, db):
+        item_id = _item(db, owned=0)
+        update_item_fields(db, item_id, {"owned": 1})
+        assert _all_copies(db, item_id) == []
+
+    def test_owned_written_again_creates_no_copy(self, db):
+        """An owned, located item with no copies is a real state. Only the
+        change to owned is evidence of an object."""
+        living = _location(db)
+        item_id = _item(db, owned=1, location_id=living)
+
+        update_item_fields(db, item_id, {"owned": 1})
+        update_items_fields(db, [item_id], {"owned": 1})
+
+        assert _all_copies(db, item_id) == []
+
+    def test_a_bulk_write_gives_a_copy_only_to_what_became_owned(self, db):
+        living, loft = _location(db), _location(db, "Loft")
+        became = _item(db, "Became", owned=0, location_id=living)
+        elsewhere = _item(db, "Elsewhere", owned=0, location_id=loft)
+        unplaced = _item(db, "Unplaced", owned=0)
+        already = _item(db, "Already", owned=1, location_id=living)
+        has_copy = _item(db, "Has copy", owned=0, location_id=living)
+        # On another shelf than its item names: the write must not move it.
+        item_copies.insert_copy(db, {"item_id": has_copy, "copy_number": 1,
+                                     "location_id": loft, "is_primary": 1})
+
+        update_items_fields(
+            db, [became, elsewhere, unplaced, already, has_copy], {"owned": 1})
+
+        assert _all_copies(db, became) == [(1, living, 1)]
+        assert _all_copies(db, elsewhere) == [(1, loft, 1)]
+        assert _all_copies(db, unplaced) == []
+        assert _all_copies(db, already) == []
+        assert _all_copies(db, has_copy) == [(1, loft, 1)]
+
+    def test_an_item_that_is_gone_still_raises(self, db):
+        living = _location(db)
+        with pytest.raises(ValueError, match="Item not found"):
+            item_copies.sync_primary_location(db, 9999, living)

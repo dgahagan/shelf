@@ -1,7 +1,7 @@
 <div class="relative" x-data="accountMenu" @click.outside="close()" @keydown.escape.window="closeAll()" @focusout="leave($event)">
     <button type="button" @click="toggle()"
             data-testid="account-menu-button" aria-label="{{ _('Account menu') }}" aria-haspopup="menu" :aria-expanded="open"
-            class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+            class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
         <span class="w-8 h-8 rounded-full bg-shelf-hover border border-shelf-border flex items-center justify-center text-shelf-accent2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
         </span>
@@ -30,7 +30,7 @@
             {% for lib in households %}{% if not household or lib.id != household.id %}
             <form method="POST" action="{{ base_path }}/api/libraries/{{ lib.id }}/switch">
                 <button type="submit" role="menuitem" data-testid="account-menu-switch" data-library-id="{{ lib.id }}"
-                        class="w-full flex items-center justify-between gap-3 px-4 py-2 text-left text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+                        class="w-full flex items-center justify-between gap-3 px-4 py-2 text-left text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
                     <span class="truncate min-w-0">{{ lib.name }}</span>
                     <span class="shrink-0 text-xs">{{ _(lib.role_label) }}</span>
                 </button>
@@ -55,7 +55,7 @@
                 <input type="hidden" name="reader_id" value="{{ reader.id }}">
                 <button type="submit" role="menuitem" data-testid="reading-as-option" data-reader-id="{{ reader.id }}"
                         {% if active_reader and active_reader.id == reader.id %}aria-current="true"{% endif %}
-                        class="w-full flex items-center justify-between gap-3 px-4 py-2 text-left text-sm {% if active_reader and active_reader.id == reader.id %}text-white bg-shelf-hover{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+                        class="w-full flex items-center justify-between gap-3 px-4 py-2 text-left text-sm {% if active_reader and active_reader.id == reader.id %}text-shelf-strong bg-shelf-hover{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                     <span class="min-w-0 wrap-anywhere">{{ reader.name }}</span>
                     {% if active_reader and active_reader.id == reader.id %}<span class="shrink-0 text-xs">{{ _('Active') }}</span>{% endif %}
                 </button>
@@ -66,7 +66,7 @@
             <form method="POST" action="{{ base_path }}/reading-as">
                 <input type="hidden" name="reader_id" value="">
                 <button type="submit" role="menuitem" data-testid="reading-as-menu-back"
-                        class="w-full flex items-center gap-3 px-4 py-2 text-left text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+                        class="w-full flex items-center gap-3 px-4 py-2 text-left text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
                     {{ _('Back to me') }}
                 </button>
             </form>
@@ -76,7 +76,7 @@
 
         <div class="py-1">
             <a href="{{ base_path }}/account" data-testid="account-menu-profile" role="menuitem"
-               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/account' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/account' %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A9.969 9.969 0 0112 15c2.61 0 4.986 1.002 6.765 2.643M15 11a3 3 0 11-6 0 3 3 0 016 0zM12 21a9 9 0 100-18 9 9 0 000 18z"/></svg>
                 <span>
                     <span class="block font-medium text-shelf-text">{{ _('Account') }}</span>
@@ -84,7 +84,7 @@
                 </span>
             </a>
             <a href="{{ base_path }}/libraries" data-testid="account-menu-libraries" role="menuitem"
-               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/libraries' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/libraries' %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"/></svg>
                 <span>{{ _('Libraries') }}</span>
             </a>
@@ -93,7 +93,7 @@
                hand-built environment (G92). #}
             {% if borrow_nav is defined and borrow_nav and borrow_nav.borrowing %}
             <a href="{{ base_path }}/borrowing" data-testid="account-menu-borrowing" role="menuitem"
-               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/borrowing' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/borrowing' %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                 <span>{{ _('Borrowing') }}</span>
             </a>
@@ -102,21 +102,21 @@
                Sharing page above stays the owner's. #}
             {% if household and household.role in ('owner', 'member') %}
             <a href="{{ base_path }}/library/readers" data-testid="account-menu-readers" role="menuitem"
-               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/library/readers' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/library/readers' %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                 <span>{{ _('Readers') }}</span>
             </a>
             {% endif %}
             {% if household and household.role == 'owner' %}
             <a href="{{ base_path }}/library/sharing" data-testid="account-menu-sharing" role="menuitem"
-               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/library/sharing' %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == '/library/sharing' %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                 <span>{{ _('Sharing') }}</span>
             </a>
             {% endif %}
             <button type="button" id="account-menu-shortcuts" @click="close()"
                     data-testid="account-menu-shortcuts" role="menuitem" aria-controls="shortcut-modal"
-                    class="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+                    class="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
                 <span aria-hidden="true" class="w-4 h-4 shrink-0 text-center font-semibold">?</span>
                 <span>{{ _('Keyboard Shortcuts') }}</span>
             </button>
@@ -135,7 +135,7 @@
             <p class="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider text-shelf-muted">{{ _(heading) }}</p>
             {% for tab in tabs %}
             <a href="{{ base_path }}{{ tab.path }}" data-testid="account-menu-{{ tab.key }}" data-nav-tab="{{ tab.key }}" data-nav-menu-tab="{{ tab.key }}" role="menuitem"
-               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == tab.path %}bg-shelf-hover text-white{% else %}text-shelf-muted hover:text-white hover:bg-shelf-hover{% endif %} transition-colors">
+               class="flex items-center gap-3 px-4 py-2.5 text-sm {% if request.url.path == tab.path %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                 {% if tab.key == 'settings' %}
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                 {% elif tab.key == 'trash' %}
@@ -161,7 +161,7 @@
 
         <form method="POST" action="{{ base_path }}/logout" class="border-t border-shelf-border">
             <button type="submit" data-testid="account-menu-logout" role="menuitem"
-                    class="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+                    class="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                 <span>{{ _('Sign out') }}</span>
             </button>

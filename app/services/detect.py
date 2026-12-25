@@ -1,7 +1,8 @@
 """Media-type detection for a freshly scanned item.
 
 Pure functions only — no I/O, no `httpx`, no DB, no imports from
-`app.routers`. `app.config` is fine to import; it is pure data.
+`app.routers`. `app.config` is fine to import; it is pure data. So is
+`app.i18n`: the reason is a sentence for the reader who scans.
 
 Four tiers, tried in order, each one only allowed to act on evidence it
 actually has:
@@ -62,6 +63,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from app import i18n
 from app.config import BOOK_MEDIA_TYPES, MEDIA_TYPES, canonical_media_type
 
 # How detection reached its verdict. Callers branch on what the answer is
@@ -234,6 +236,16 @@ def _contains_marker(text: str, marker: str) -> bool:
     return re.search(pattern, text.lower()) is not None
 
 
+def _reason(sentence: str, name: str) -> str:
+    """A translated `sentence` with its one name put in."""
+    return sentence % {"name": name}
+
+
+def _type_name(media_type: str) -> str:
+    label = MEDIA_TYPES[media_type]
+    return i18n.gettext(label)
+
+
 def _match_title_markers(title: str) -> Detection | None:
     """Tier 2. A `Detection`, or None if the title says nothing.
 
@@ -256,25 +268,20 @@ def _match_title_markers(title: str) -> Detection | None:
         return None
     for marker in _PLATFORM_MARKERS:
         if _contains_marker(title, marker):
-            return Detection("video_game", (
-                f"Title names the {marker} platform — filed as Video Game."
-            ), "detected")
+            return Detection("video_game", _reason(
+                i18n.gettext("Title names the %(name)s platform — filed as Video Game."), marker), "detected")
     for marker in _FORMAT_MARKERS:
         if _contains_marker(title, marker):
-            return Detection("dvd", (
-                f"Title carries a '{marker}' format tag — filed as DVD / Blu-ray."
-            ), "detected")
+            return Detection("dvd", _reason(
+                i18n.gettext("Title carries a '%(name)s' format tag — filed as DVD / Blu-ray."), marker), "detected")
     for marker in _MEDIUM_MARKERS:
         if _contains_marker(title, marker):
-            return Detection("video_game", (
-                f"Title carries a '{marker}' software-medium tag — "
-                f"filed as Video Game."
-            ), "detected")
+            return Detection("video_game", _reason(
+                i18n.gettext("Title carries a '%(name)s' software-medium tag — filed as Video Game."), marker), "detected")
     for marker in _AUDIO_MARKERS:
         if _contains_marker(title, marker):
-            return Detection("cd", (
-                f"Title carries a '{marker}' audio tag — filed as CD."
-            ), "detected")
+            return Detection("cd", _reason(
+                i18n.gettext("Title carries a '%(name)s' audio tag — filed as CD."), marker), "detected")
     return None
 
 
@@ -348,15 +355,12 @@ def detect_media_type(
     # is not evidence about the barcode; it is discarded here too).
     if barcode_type == "isbn":
         if hint in _BOOK_FAMILY_HINTS:
-            return Detection(hint, (
-                f"Hint '{MEDIA_TYPES[hint]}' confirmed by ISBN barcode."
-            ), "detected")
+            return Detection(hint, _reason(
+                i18n.gettext("Hint '%(name)s' confirmed by ISBN barcode."), _type_name(hint)), "detected")
         if hint is not None:
-            return Detection("book", (
-                f"ISBN barcodes are books — overriding the "
-                f"'{MEDIA_TYPES[hint]}' hint to Book."
-            ), "detected")
-        return Detection("book", "ISBN barcode — filed as Book.", "detected")
+            return Detection("book", _reason(
+                i18n.gettext("ISBN barcodes are books — overriding the '%(name)s' hint to Book."), _type_name(hint)), "detected")
+        return Detection("book", i18n.gettext("ISBN barcode — filed as Book."), "detected")
 
     # Tier 2: title markers.
     if title:
@@ -368,14 +372,11 @@ def detect_media_type(
     # a shelf (see the two helpers' docstrings, and the prohibitions above
     # `_PLATFORM_MARKERS`). Reached only when tier 2 found nothing.
     if category and _category_decides_video_game(category):
-        return Detection("video_game", (
-            f"Category '{category}' names video game software — filed as "
-            f"Video Game."
-        ), "detected")
+        return Detection("video_game", _reason(
+            i18n.gettext("Category '%(name)s' names video game software — filed as Video Game."), category), "detected")
     if category and _category_decides_cd(category):
-        return Detection("cd", (
-            f"Category '{category}' names music CDs — filed as CD."
-        ), "detected")
+        return Detection("cd", _reason(
+            i18n.gettext("Category '%(name)s' names music CDs — filed as CD."), category), "detected")
 
     # Tier 4, first: Shelf recognised the item, and recognised it as
     # something it has no media type for. That is a weaker answer than a
@@ -385,7 +386,7 @@ def detect_media_type(
     # choice asserts what the item is, not that a film search on a title
     # containing "Console" will match.
     if title and _is_hardware_title(title):
-        return Detection("dvd", (
+        return Detection("dvd", i18n.gettext(
             "Title names console hardware, not a film or a game — filed as "
             "DVD / Blu-ray. Change it on the item if that's wrong."
         ), "hardware")
@@ -413,17 +414,17 @@ def detect_media_type(
     # now the book family, which is exactly `_BOOK_FAMILY_HINTS`, and those
     # are wrong on a non-ISBN barcode for a different reason (tier 1's).
     if hint is not None and hint not in _BOOK_FAMILY_HINTS:
-        return Detection(hint, (
-            f"Nothing in the barcode or the product record said otherwise — "
-            f"kept your '{MEDIA_TYPES[hint]}' choice."
-        ), "hinted")
+        return Detection(hint, _reason(i18n.gettext(
+            "Nothing in the barcode or the product record said otherwise — "
+            "kept your '%(name)s' choice."
+        ), _type_name(hint)), "hinted")
 
     if barcode_type == "upc":
-        return Detection("dvd", (
+        return Detection("dvd", i18n.gettext(
             "UPC barcode carried no usable title or category signal — filed "
             "as DVD / Blu-ray. Change it on the item if that's wrong."
         ), "none")
-    return Detection("dvd", (
+    return Detection("dvd", i18n.gettext(
         "Couldn't tell from the barcode — filed as DVD / Blu-ray. Change it "
         "on the item if that's wrong."
     ), "none")

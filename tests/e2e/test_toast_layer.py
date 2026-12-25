@@ -457,9 +457,18 @@ def test_a_browser_without_popovers_still_shows_toasts(live_server, setup_admin,
 
 def test_a_click_goes_through_a_toast_to_the_control_under_it(
         live_server, setup_admin, sign_in):
-    """On a phone a long toast covers the help button in the other corner."""
+    """On a phone a long toast covers what stands in the other corner. The button
+    is the test's own: Shelf shows none there on a touch screen."""
     page = sign_in(live_server, setup_admin, _PHONE)
-    button = page.locator("#shortcut-help-trigger").bounding_box()
+    page.evaluate("""() => {
+        const b = document.createElement('button');
+        b.id = 'under-the-toast';
+        b.style.cssText = 'position:fixed;left:16px;bottom:16px;width:32px;height:32px;z-index:40';
+        b.addEventListener('click', () => { b.dataset.pressed = 'yes'; });
+        document.body.appendChild(b);
+    }""")
+    under = page.locator("#under-the-toast")
+    button = under.bounding_box()
     x, y = button["x"] + button["width"] / 2, button["y"] + button["height"] / 2
     toast = _raise(page, "A long notice that fills the width of a phone. " * 3)
     box = toast.bounding_box()
@@ -467,7 +476,7 @@ def test_a_click_goes_through_a_toast_to_the_control_under_it(
     assert box["y"] <= y <= box["y"] + box["height"], (box, button)
     # The raw mouse: a locator's click would wait until the toast had gone.
     page.mouse.click(x, y)
-    expect(page.locator("#shortcut-modal")).to_be_visible(timeout=1_000)
+    expect(under).to_have_attribute("data-pressed", "yes", timeout=1_000)
     assert toast.is_visible(), "the toast went before the click, so nothing was under it"
     assert page.locator("#toast-container").evaluate("e => getComputedStyle(e).pointerEvents") == "none"
     assert_page_clean(page)

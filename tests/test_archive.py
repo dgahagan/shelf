@@ -14,6 +14,7 @@ from datetime import date, timedelta
 import pytest
 
 from app import config
+from app import version
 from app.database import get_db
 from app.services import archive_export
 from app.services import archive_format
@@ -161,7 +162,8 @@ class TestBuildArchive:
         # Manifest shape
         assert manifest["format"] == "shelf-archive"
         assert manifest["version"] == archive_svc.FORMAT_VERSION
-        assert manifest["app_version"] is None
+        assert manifest["app_version"] == version.current().label
+        assert re.fullmatch(r"\d+\.\d+\.\d+\+source", manifest["app_version"])
         assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", manifest["exported_at"])
         assert manifest["counts"]["items"] == 1
         assert manifest["counts"]["covers"] == 1
@@ -366,6 +368,23 @@ class TestBuildArchive:
         monkeypatch.setattr(archive_export, "_copies_by_item", spy)
         build_archive(db)
         assert len(calls) == 1
+
+
+class TestTheVersionThatWroteIt:
+    @pytest.mark.parametrize("build, expected", [
+        (version.Build("9.8.7", True, ()), "9.8.7"),
+        (version.Build("9.8.7", False, ()), "9.8.7+source"),
+        (version.Build(None, False, ()), None),
+    ])
+    def test_the_manifest_names_it_and_the_archive_still_imports(
+        self, db, monkeypatch, build, expected
+    ):
+        monkeypatch.setattr(version, "_build", build)
+        path = build_archive(db)
+        manifest = json.loads(zipfile.ZipFile(path).read("manifest.json"))
+        assert manifest["app_version"] == expected
+        with read_archive(path) as archive:
+            assert archive.manifest["app_version"] == expected
 
 
 class TestBuildArchiveCarriesTrash:
@@ -1111,6 +1130,7 @@ class TestMergeSkipModeNonEmptyLibrary:
 
         assert report == {
             "imported": 0, "restored": 0, "trashed": 0, "updated": 0, "skipped": 1, "errors": [],
+            "set_aside": [], "set_aside_count": 0,
             "covers_installed": 0, "format": "shelf-archive",
         }
         row = db.execute("SELECT title, notes, cover_path FROM items WHERE id = ?", (existing_id,)).fetchone()
@@ -1307,6 +1327,7 @@ class TestMergeReportCounts:
         assert report == {
             "imported": 1, "restored": 0, "trashed": 0, "updated": 0, "skipped": 1,
             "errors": ["Archive item 3: missing title"],
+            "set_aside": [], "set_aside_count": 0,
             "covers_installed": 0, "format": "shelf-archive",
         }
 
@@ -1485,7 +1506,7 @@ class TestPlanPurity:
 
 class TestPlanVerdicts:
     def test_isbn_match_skip_mode(self, db, tmp_path):
-        _insert_item(db, title="Dune", isbn="9780441013593")
+        item_id = _insert_item(db, title="Dune", isbn="9780441013593")
         db.execute("COMMIT")
         library = {"items": [{"id": 1, "title": "Dune", "isbn": "9780441013593",
                               "media_type": "book"}]}
@@ -1493,7 +1514,7 @@ class TestPlanVerdicts:
         assert plan["mode"] == "skip"
         assert plan["items"] == [{"ref": 1, "title": "Dune", "verdict": "skip",
                                   "basis": "isbn", "cover": "none", "deleted": False,
-                                  "pos": 0}]
+                                  "pos": 0, "twin": item_id, "aside": None}]
         assert plan["summary"]["by_basis"] == {"isbn": 1, "upc": 0, "title_authors": 0}
 
     def test_isbn_match_update_mode(self, db, tmp_path):
@@ -1554,6 +1575,80 @@ class TestPlanVerdicts:
             assert s["create"] == 1
             assert s[verdict] == 2
             assert s["by_basis"] == {"isbn": 1, "upc": 0, "title_authors": 1}
+
+
+class TestUpdateKeepsThePhotoIntakeSource:
+    """The cover job reads `source` to keep a refused printed ISBN off a
+    photographed book, so Archive Update must not write another one over it."""
+
+    REFUSED = "9780441172719"
+
+    def _update(self, db, tmp_path, incoming, **record):
+        library = {"items": [{"id": 1, "title": "Dune", "authors": "Frank Herbert",
+                              "media_type": "book", **incoming, **record}]}
+        plan, report = _plan_and_apply(db, _zip_for(tmp_path, library), mode="update")
+        db.commit()
+        assert [(r["verdict"], r["basis"]) for r in plan["items"]] == [("update", "title_authors")]
+        return report
+
+    @pytest.mark.parametrize("incoming", [{"source": "manual"}, {}], ids=["manual", "omitted"])
+    async def test_a_refused_isbn_stays_out_after_two_updates(
+            self, incoming, db, tmp_path, monkeypatch):
+        from app.routers import items_common
+
+        item_id = _insert_item(db, title="Dune", authors="Frank Herbert", isbn=None,
+                               source="photo_intake")
+        db.commit()
+        for publisher in ("Ace", "Chilton"):
+            self._update(db, tmp_path, incoming, publisher=publisher)
+            row = db.execute("SELECT source, publisher FROM items WHERE id = ?",
+                             (item_id,)).fetchone()
+            assert tuple(row) == ("photo_intake", publisher)
+
+        downloads = []
+
+        async def _search(title, author, client, *, lang="en"):
+            return [{"title": "Dune", "authors": "Frank Herbert", "isbn": self.REFUSED,
+                     "cover_url": None}]
+
+        async def _download(item_id, isbn, cover_url, cover_id, client, **kwargs):
+            downloads.append(isbn)
+
+        monkeypatch.setattr(items_common.openlibrary, "search_by_title_author", _search)
+        monkeypatch.setattr(items_common.covers, "download_cover", _download)
+        await items_common.resolve_missing_cover(item_id, None)
+
+        row = db.execute("SELECT isbn, isbn10 FROM items WHERE id = ?", (item_id,)).fetchone()
+        assert tuple(row) == (None, None)
+        assert downloads == []
+
+    @pytest.mark.parametrize("media,extra", [("book", {}), ("dvd", {"disc_format": "4k"})])
+    def test_both_returns_withhold_it_and_only_for_a_photo(self, media, extra):
+        """An ordinary book returns early, a disc does not. The write and the
+        second-import projection both ask this one function (G269)."""
+        from app.services.archive_match import withheld_columns
+
+        def withheld(source):
+            row = {"isbn": None, "upc": None, "disc_format": None, "digitization": None,
+                   "digitization_note": None, "source": source}
+            record = {"isbn": None, "upc": None, "media_type": media, "source": "manual", **extra}
+            return withheld_columns(row, record, {"source": "manual", **extra}, 1)
+
+        assert "source" in withheld("photo_intake")
+        assert "source" not in withheld("csv")
+
+    def test_the_second_import_projection_knows_the_source(self):
+        from app.services import archive_pairs, title_pairs
+
+        item = title_pairs.Item(1, title_pairs.says({"source": "photo_intake"}))
+        assert archive_pairs._stored(item)["source"] == "photo_intake"
+
+    def test_another_source_is_still_updated(self, db, tmp_path):
+        item_id = _insert_item(db, title="Dune", authors="Frank Herbert", isbn=None, source="csv")
+        db.commit()
+        self._update(db, tmp_path, {"source": "manual"})
+        assert db.execute("SELECT source FROM items WHERE id = ?",
+                          (item_id,)).fetchone()["source"] == "manual"
 
 
 class TestPlanCoverActions:
@@ -1679,8 +1774,8 @@ class TestPlanDuplicateDedupeKeys:
         assert plan["summary"]["create"] == 2
         assert plan["summary"]["skip"] == 0
 
-    def test_duplicate_key_items_both_match_a_pre_existing_row(self, db, tmp_path):
-        """The bound is 'created by this import', not 'dedupe is off'."""
+    def test_one_pre_existing_row_is_one_of_the_two(self, db, tmp_path):
+        """Two records and one item: the second item is missing here."""
         _insert_item(db, title="Automate the Boring Stuff", authors="Al Sweigart",
                      isbn=None, media_type="ebook")
         db.execute("COMMIT")
@@ -1691,7 +1786,7 @@ class TestPlanDuplicateDedupeKeys:
              "media_type": "ebook"},
         ]}
         plan = _plan(db, tmp_path, library)
-        assert [r["verdict"] for r in plan["items"]] == ["skip", "skip"]
+        assert [r["verdict"] for r in plan["items"]] == ["skip", "create"]
 
 
 class TestPlanSummary:
@@ -1817,7 +1912,7 @@ class TestApplyPlanReportShape:
         _plan, report = _plan_and_apply(db, _zip_for(tmp_path, library))
         assert report == {
             "imported": 1, "restored": 0, "trashed": 0, "updated": 0, "skipped": 0, "errors": [],
-            "error_count": 0,
+            "error_count": 0, "set_aside": [], "set_aside_count": 0,
             "covers_installed": 0, "format": "shelf-archive",
             "covers_replaced": 0, "drifted": 0,
             "deselected": {"creates": 0, "updates": 0, "covers": 0,
@@ -2332,6 +2427,54 @@ class TestPlanEndpoint:
         assert apply_resp.json()["error"] == "Preview expired — upload the archive again."
 
 
+class TestUnreadableJsonInAnArchive:
+    """Python's parser raises RecursionError for deep nesting and a plain
+    ValueError for a number of more than 4,300 digits."""
+
+    @pytest.fixture(params=["nested", "long-number"])
+    def unreadable(self, request):
+        return {"nested": "[" * 100_000, "long-number": '{"n": ' + "9" * 5000 + "}"}[request.param]
+
+    @pytest.fixture(params=["manifest.json", "library.json"])
+    def member(self, request):
+        return request.param
+
+    @staticmethod
+    def _with(zip_bytes, member, text):
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as src, zipfile.ZipFile(out, "w") as dst:
+            for name in src.namelist():
+                dst.writestr(name, text if name == member else src.read(name))
+        return out.getvalue()
+
+    @pytest.mark.parametrize("path", ["/api/import/archive", "/api/import/archive/plan"])
+    def test_an_upload_is_refused(self, admin_client, db, path, member, unreadable):
+        _seed_full_library(db)
+        good = admin_client.get("/api/export/archive").content
+        before = _library_snapshot(db)
+
+        resp = admin_client.post(
+            path, files={"file": ("a.zip", io.BytesIO(self._with(good, member, unreadable)),
+                                  "application/zip")}, data={"mode": "update"})
+
+        assert resp.json()["error"] == f"{member} inside the archive is not valid JSON."
+        assert _library_snapshot(db) == before
+        assert _staged_files() == []
+
+    def test_apply_refuses_it_too(self, admin_client, db, member, unreadable):
+        _seed_full_library(db)
+        good = admin_client.get("/api/export/archive").content
+        before = _library_snapshot(db)
+        upload_id = TestApplyEndpoint()._plan_via_endpoint(admin_client, good, mode="update")
+        (_staging_dir() / f"{upload_id}.zip").write_bytes(self._with(good, member, unreadable))
+
+        resp = admin_client.post("/api/import/archive/apply",
+                                 data={"upload_id": upload_id, "mode": "update"})
+
+        assert resp.json()["error"] == f"{member} inside the archive is not valid JSON."
+        assert _library_snapshot(db) == before
+
+
 class TestApplyEndpoint:
     def _plan_via_endpoint(self, admin_client, zip_bytes, mode="skip"):
         resp = admin_client.post(
@@ -2644,6 +2787,102 @@ class TestPlanAndApplyAgreeOnABadIsbn:
         assert row["isbn"] is None
         assert row["publisher"] == "Ace"
         assert any("B00EXAMPLE" in e for e in report["errors"])
+
+
+class TestARefusedIsbnMatchesItsOwnItem:
+    """An item can hold ISBN text the validator refuses. Its archive record
+    matches it by title and that text; a match by the text alone, or by the
+    title beside different text, is no match."""
+
+    BAD, OTHER_BAD = "9780441013590", "9780441013591"
+
+    def _record(self, **fields):
+        return {"title": "Dune", "authors": "Frank Herbert", "media_type": "book", **fields}
+
+    def _seed(self, db, **fields):
+        item = _insert_item(db, **{**self._record(isbn=None), **fields})
+        db.execute("COMMIT")
+        return item
+
+    def _run(self, db, tmp_path, *records, mode="update"):
+        library = {"items": [{"id": n, **r} for n, r in enumerate(records, 1)]}
+        plan, report = _plan_and_apply(db, _zip_for(tmp_path, library), mode=mode)
+        assert report["drifted"] == 0, report
+        return [(r["verdict"], r["basis"]) for r in plan["items"]], report
+
+    @staticmethod
+    def _column(db, column):
+        return [r[0] for r in db.execute(f"SELECT {column} FROM items ORDER BY id")]
+
+    @pytest.mark.parametrize("stored", [BAD, f" {BAD} "], ids=["plain", "padded"])
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    def test_the_librarys_own_archive_creates_and_loses_nothing(self, db, mode, stored):
+        self._seed(db, isbn=stored, isbn10="0441013590")
+        plan, report = _plan_and_apply(db, build_archive(db), mode=mode)
+        assert [(r["verdict"], r["basis"]) for r in plan["items"]] == [(mode, "title_authors")]
+        assert plan["summary"]["create"] == 0
+        assert (report["imported"], report["drifted"], report["errors"]) == (0, 0, [])
+        assert report["updated" if mode == "update" else "skipped"] == 1
+        assert [tuple(r) for r in db.execute("SELECT isbn, isbn10 FROM items")] == [
+            (stored, "0441013590")]
+
+    def test_an_empty_library_gets_the_book_and_a_report(self, db):
+        self._seed(db, isbn=self.BAD)
+        path = build_archive(db)
+        _wipe_library(db)
+        plan, report = _plan_and_apply(db, path)
+        assert plan["summary"]["create"] == report["imported"] == 1
+        assert self._column(db, "isbn") == [None]
+        assert len(report["errors"]) == 1 and self.BAD in report["errors"][0]
+
+    @pytest.mark.parametrize("refused_first", [True, False])
+    def test_twins_each_match_themselves(self, db, tmp_path, refused_first):
+        texts = [self.BAD, None] if refused_first else [None, self.BAD]
+        for text in texts:
+            self._seed(db, isbn=text, publisher="Old")
+        # The refused record comes first, so a wrong match cannot be put right
+        # by the record after it.
+        verdicts, report = self._run(
+            db, tmp_path,
+            self._record(isbn=self.BAD, publisher="Refused"),
+            self._record(isbn=None, publisher="None"))
+        assert verdicts == [("update", "title_authors")] * 2
+        assert report["updated"] == 2 and report["errors"] == [], report
+        assert self._column(db, "isbn") == texts
+        assert self._column(db, "publisher") == ["Refused" if t else "None" for t in texts]
+
+    def test_other_refused_text_on_the_same_title_is_another_book(self, db, tmp_path):
+        self._seed(db, isbn=self.BAD)
+        verdicts, report = self._run(db, tmp_path, self._record(isbn=self.OTHER_BAD))
+        assert verdicts == [("create", None)] and report["imported"] == 1
+
+    @pytest.mark.parametrize("field", [{"title": "Dune Messiah"}, {"authors": "Someone Else"},
+                                       {"media_type": "audiobook"}],
+                             ids=["title", "authors", "media-type"])
+    def test_the_text_alone_is_no_match(self, db, tmp_path, field):
+        self._seed(db, isbn=self.BAD)
+        verdicts, _report = self._run(db, tmp_path, self._record(isbn=self.BAD, **field))
+        assert verdicts == [("create", None)]
+
+    def test_a_barcode_match_that_holds_the_text_loses_nothing(self, db, tmp_path):
+        self._seed(db, isbn=self.BAD, title="Renamed", upc="0012569803121")
+        verdicts, report = self._run(
+            db, tmp_path, self._record(isbn=self.BAD, upc="0012569803121"))
+        assert verdicts == [("update", "upc")]
+        assert report["errors"] == [] and self._column(db, "isbn") == [self.BAD]
+
+    def test_a_barcode_match_that_holds_other_text_is_reported(self, db, tmp_path):
+        self._seed(db, isbn=self.OTHER_BAD, upc="0012569803121")
+        _verdicts, report = self._run(
+            db, tmp_path, self._record(isbn=self.BAD, upc="0012569803121"))
+        assert len(report["errors"]) == 1 and self.BAD in report["errors"][0]
+        assert self._column(db, "isbn") == [self.OTHER_BAD]
+
+    def test_two_records_with_two_refused_texts_make_two_books(self, db, tmp_path):
+        _verdicts, report = self._run(
+            db, tmp_path, self._record(isbn=self.BAD), self._record(isbn=self.OTHER_BAD))
+        assert report["imported"] == 2 and len(report["errors"]) == 2
+        assert self._column(db, "isbn") == [None, None]
 
 
 class TestArchiveAsin:
@@ -3002,6 +3241,33 @@ class TestArchiveCopiesImport:
             "WHERE i.title = 'Wanted'"
         ).fetchone()
         assert seam["location"] == "Wishlist Shelf"
+
+    @pytest.mark.parametrize("owned,copies,expected", [
+        (0, None, []),
+        (0, [], []),
+        (1, None, [(1, 1, None, None)]),
+        (1, [], []),
+        (0, [{"copy_number": 3, "location": "Shelf A", "is_primary": 1,
+              "position_order": 2, "copy_barcode": "ASSET-009"}],
+         [(3, 1, 2, "ASSET-009")]),
+    ], ids=["unowned-no-key", "unowned-empty", "owned-no-key", "owned-empty", "unowned-array"])
+    def test_a_located_item_gets_the_copies_its_archive_implies(
+        self, db, tmp_path, owned, copies, expected
+    ):
+        """No `copies` key means one copy for an owned item and none for an
+        unowned one. A stated array is taken as it is, whoever owns the item."""
+        item = {"id": 1, "title": "Located", "media_type": "book", "owned": owned,
+                "source": "manual", "location": "Shelf A"}
+        if copies is not None:
+            item["copies"] = copies
+        report = self._import(db, self._archive(tmp_path, [item]))
+
+        assert (report["imported"], report["errors"]) == (1, [])
+        rows = self._copies(db, "Located")
+        assert [(r["copy_number"], r["is_primary"], r["position_order"], r["copy_barcode"])
+                for r in rows] == expected
+        assert all(r["location"] == "Shelf A" for r in rows)
+        assert _seam_of(db, "Located") == (owned, "Shelf A")
 
     def test_a_located_zero_copy_item_survives_its_own_round_trip(self, db, tmp_path):
         """The export half of B3: what `_build_items` writes for a located
@@ -4453,6 +4719,57 @@ class TestArchiveCarriesReads:
         assert report["trashed"] == 1 and report["errors"] == []
         assert _reads_of(db, _only_item(db, "Binned")) == [
             ("2022-01-01", "2022-02-02", "finished", "2022-02-02 12:00:00")]
+
+
+class TestArchiveCarriesTheSharedMark:
+    def test_a_shared_read_round_trips_and_only_it_carries_the_key(self, reader, db):
+        item = _insert_item(db, title="Together", isbn="9780000000125")
+        for ended, shared, key in (("2024-01-01", 1, "k" * 22), ("2024-02-02", 0, "m" * 22)):
+            db.execute(
+                "INSERT INTO user_reads (user_id, item_id, ended_at, outcome, shared, session_key) "
+                "VALUES (?, ?, ?, 'finished', ?, ?)", (reader["id"], item, ended, shared, key))
+        db.execute("COMMIT")
+
+        path = build_archive(db)
+        with zipfile.ZipFile(path) as zf:
+            reads = json.loads(zf.read("library.json"))["reads"]
+        assert [r.get("shared", "absent") for r in reads] == [1, "absent"]
+        assert not any("session_key" in r for r in reads)
+
+        _wipe_library(db)
+        with read_archive(path) as ar:
+            report = merge_archive(db, ar, mode="skip")
+        db.execute("COMMIT")
+        path.unlink()
+
+        assert report["errors"] == []
+        assert [tuple(r) for r in db.execute(
+            "SELECT ended_at, shared, session_key FROM user_reads WHERE item_id = ? ORDER BY id",
+            (_only_item(db, "Together"),))] == [("2024-01-01", 1, None), ("2024-02-02", 0, None)]
+
+    @pytest.mark.parametrize("outcome, mark, expected", [
+        ("finished", {"shared": 1}, 1),
+        ("finished", {"shared": True}, 1),
+        ("finished", {}, 0),
+        ("finished", {"shared": "1"}, 0),
+        ("finished", {"shared": 2}, 0),
+        ("finished", {"shared": [1]}, 0),
+        ("dnf", {"shared": 1}, 0),
+        (None, {"shared": 1}, 0),
+    ])
+    def test_only_a_finished_read_marked_1_or_true_imports_as_shared(
+            self, reader, db, tmp_path, outcome, mark, expected):
+        # An open read is kept only under a `reading` summary.
+        summary = {"reading_status": "reading"} if outcome is None else {}
+        report = _apply(db, tmp_path, {
+            "items": [{"id": 1, "title": "Marked", "isbn": "9780000000125", "media_type": "book",
+                       **summary}],
+            "reads": [{"item_id": 1, "outcome": outcome, **mark}],
+        })
+        assert report["errors"] == []
+        assert [tuple(r) for r in db.execute(
+            "SELECT outcome, shared FROM user_reads WHERE item_id = ?",
+            (_only_item(db, "Marked"),))] == [(outcome, expected)]
 
 
 _COPY_ROWS = (

@@ -178,7 +178,7 @@ class TestWatchAll:
         resp = self._post(editor_client)
         assert resp.status_code == 200 and resp.content == b""
         assert "HX-Refresh" not in resp.headers
-        assert _toast(resp)["message"] == "All 1 complete series are already watched"
+        assert _toast(resp)["message"] == "1 complete series is already watched"
         assert _watched(db) == ["Complete"]
 
     def test_nothing_checked_says_to_check_completeness(self, editor_client, db):
@@ -199,7 +199,7 @@ class TestWatchAll:
         db.commit()
         resp = self._post(editor_client)
         assert "HX-Refresh" not in resp.headers
-        assert _toast(resp)["message"] == "All 1 complete series are already watched"
+        assert _toast(resp)["message"] == "1 complete series is already watched"
         assert _watched(db) == ["Dune Saga"]
 
     def test_padded_and_clean_meta_count_as_one_series(self, editor_client, db):
@@ -212,7 +212,7 @@ class TestWatchAll:
         assert _toast(self._post(editor_client))["message"] == "Watching 1 more series"
         assert _watched(db) == ["Dune Saga"]
         assert _toast(self._post(editor_client))["message"] == (
-            "All 1 complete series are already watched")
+            "1 complete series is already watched")
 
     def test_route_order_reaches_the_watch_all_handler(self, client):
         from starlette.routing import Match
