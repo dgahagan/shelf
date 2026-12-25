@@ -563,7 +563,8 @@ async def search_books(query_str: str, client: httpx.AsyncClient, token: str | N
         # Series
         series = doc.get("featured_series")
         if isinstance(series, dict):
-            series_name, series_position = text(series.get("name")), number(series.get("position"))
+            series_name = text(record(series.get("series")).get("name"))
+            series_position = number(series.get("position"))
         else:
             series_name, series_position = first_text(doc.get("series_names")), None
 

@@ -4,6 +4,16 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **A book added from the Hardcover search keeps the name of its series.** The search
+  read the name from the wrong place in Hardcover's answer. So the results showed none,
+  and a book you added from them got the volume number alone. For a book you added
+  before, that has an ISBN, **Fetch Missing Series** (Settings → Data → Maintenance)
+  fills in the name.
+
 ## [0.160.3] - 2026-12-25
 
 The last known faults on the scan page are gone, and more pages say why a press failed.
