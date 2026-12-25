@@ -1,0 +1,3 @@
+{#- Who wrote it, and which volume it is: the volumes of a series may share one
+    title. Expects `row`. -#}
+{{ row.authors or '' }}{% if row.series_name %}{% if row.authors %} · {% endif %}{{ row.series_name }}{% if row.series_position is not none %} #{{ row|series_number }}{% endif %}{% endif -%}

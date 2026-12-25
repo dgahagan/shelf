@@ -28,8 +28,9 @@ Hardcover, the **Discover** tab (recommendations), and the **release radar**
 each reader:
 
 - **The metadata token**, on the Hardcover card in Settings → Integrations
-  (server admin). It serves book lookups, series checks, synopses, Discover
-  and the release radar, for every library.
+  (server admin). It serves book lookups, series checks, the
+  [lookup of missing series](series.md#books-you-added-before-connecting-hardcover),
+  synopses, Discover and the release radar, for every library.
 - **Your own token**, on your
   [Account page](users-and-roles.md#the-account-page) → **Hardcover**. Your
   reading-status sync, **Push to Hardcover**, **Import library** and
@@ -140,14 +141,23 @@ matched. A linked one belongs to the other author, and the book is added as a ne
 item. An item that is not linked comes before one that is.
 
 Numbers after the title keep the volumes of a series apart, whether they are in
-the title or in the item's subtitle field: *Saga: Volume 2* never matches
-*Saga: Volume 1*, and *Saga: Vol. 1* does. A title that goes on with a volume
-number does not match the title alone either, so *Saga: Volume 2* is added
-beside *Saga*. Another number that only one of the two has, such as a year or
-an edition (*Dune: 50th Anniversary Edition*), does not stop a match with *Dune*,
-unless your items show that the title has several volumes or the item is linked
-to Hardcover already. Numbers written as words are not read, so *Book One* and
-*Book Two* after the same title still match each other.
+the title or in the item's subtitle field: *Saga: Volume 2* never matches *Saga:
+Volume 1*, and *Saga: Vol. 1* does. A title that goes on with a volume number in
+digits or roman numerals does not match the title alone either, so *Saga: Volume
+2* is added beside *Saga*. Another number that only one of the two has, such as
+a year or an edition (*Dune: 50th Anniversary Edition*), does not stop a match
+with *Dune*, unless your items show that the title has several volumes or the
+item is linked to Hardcover already. When the titles have the same number and the
+subtitle fields name two volumes, the books stay apart: *Saga: Part 1* with
+*Volume 1* is not the one with *Volume 2*.
+
+A number written as a word counts too when it stands beside a word such as
+*Volume*, *Book* or *Part*, up to twelve: *Book One* and *Book Two* stay apart,
+and *Book One* matches *Book 1*. This works in English, German, French, Italian,
+Dutch, Polish and Russian, and for 第一巻, 上 and 下 in Japanese and Chinese. If
+only one of the two titles has a number and it is such a word, the match is kept
+as for a year: *The Eye of the World: Book One of The Wheel of Time* still
+matches *The Eye of the World*.
 
 An import before this rule may have put two volumes into one item. The next
 **Import library** that brings both adds the missing one as an item of its own,

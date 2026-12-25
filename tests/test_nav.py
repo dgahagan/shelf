@@ -1,6 +1,7 @@
 """Nav tab registry, visibility resolution, and settings-cache invalidation."""
 
 import json
+import re
 
 import pytest
 
@@ -39,10 +40,10 @@ VIEWER = {"id": 3, "username": "viewer", "role": "viewer"}
 
 # --- Registry shape ---------------------------------------------------------
 
-def test_registry_covers_the_nineteen_tabs():
+def test_registry_covers_the_twenty_tabs():
     assert [t["key"] for t in NAV_TABS] == [
         "browse", "scan", "series", "music", "periodicals", "stats", "journal", "intake",
-        "shelf-fill", "store", "gifts", "discover", "trash", "labels", "audits",
+        "shelf-fill", "trip", "store", "gifts", "discover", "trash", "labels", "audits",
         "borrow_requests", "duplicates", "settings", "logs",
     ]
     for tab in NAV_TABS:
@@ -485,7 +486,7 @@ def test_hamburger_closes_a_group_before_a_plain_tab(admin_client, db):
     _apply_profile("everything")
     seq = _hamburger_sequence(admin_client.get("/browse").text)
     assert seq == ["browse", "scan", "|", "#explore", "series", "music", "periodicals",
-                   "stats", "journal", "|", "#tools", "intake", "shelf-fill", "|", "store", "discover"]
+                   "stats", "journal", "|", "#tools", "intake", "shelf-fill", "trip", "|", "store", "discover"]
 
 
 def test_hamburger_divider_after_a_group_before_a_singleton_tab(admin_client, db):
@@ -662,6 +663,27 @@ def test_a_manually_hidden_unavailable_tab_is_unchecked_and_hinted(admin_client,
     row = _row(admin_client.get("/settings").text, "discover")
     assert not _is_checked(row)
     assert _has_hint(row)
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+def test_the_trip_list_has_no_navigation_row_while_it_is_off(admin_client, db, hidden):
+    """A person who never turns it on sees it in Features only. Saving the form
+    without the row must not hide the tab for good (nor bring back one that was
+    hidden by hand)."""
+    _set(db, "nav_hidden_tabs", json.dumps(["trip"] if hidden else []))
+    assert _is_checked(_row(admin_client.get("/settings").text, "trip")) is not hidden
+    _set_feature("trip", False)
+    html = admin_client.get("/settings").text
+    form = html[html.index('action="/api/settings/nav"'):]
+    form = form[:form.index("</form>")]
+    assert 'data-nav-setting-row="trip"' not in form and "Trip list" not in form
+    assert 'data-nav-setting-row="shelf-fill"' in form
+    sent = [re.search(r'name="([^"]*)"', tag).group(1) for tag in re.findall(r"<input[^>]*>", form)
+            if 'type="hidden"' in tag or "checked" in tag]
+    assert ("trip" in sent) is not hidden
+    assert _post_nav(admin_client, sent).status_code == 303
+    _set_feature("trip", True)
+    assert ("trip" in _keys(ADMIN)) is not hidden
 
 
 def test_saving_the_form_while_a_tab_is_auto_hidden_keeps_the_preference(admin_client, db):
@@ -979,6 +1001,7 @@ def test_viewer_has_no_tools_entry_at_all(db):
 
 
 def test_without_vision_tools_is_shelf_fill_as_a_plain_tab(db):
+    _set_feature("trip", False)
     row = _row_shape(ADMIN)
     assert ("tab", "shelf-fill") in row
     assert not [e for e in row if e == ("group", "tools")]
@@ -986,6 +1009,7 @@ def test_without_vision_tools_is_shelf_fill_as_a_plain_tab(db):
 
 def test_disabled_shelf_fill_leaves_intake_as_a_plain_tab(db):
     _set(db, "vision_provider", "ollama")
+    _set_feature("trip", False)
     assert ("group", "tools") in _row_shape(ADMIN)
     _set_feature("shelf_fill", False)
     row = _row_shape(ADMIN)

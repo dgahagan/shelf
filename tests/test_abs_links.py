@@ -252,6 +252,8 @@ class TestTitlesInEveryScript:
 
 
 GRAPHIC = "Mistborn: The Graphic Edition, Volume {}"
+# A title that names a part, in words and in digits, over a stored volume.
+PARTS = ("Saga: Part One", "Saga: The Graphic Edition, Part 1")
 
 
 def _seed(db, media_type, *titles, authors="A. Kumar"):
@@ -290,11 +292,25 @@ class TestVolumesInTheSubtitle:
         assert auto_link(audios) == 2
         assert _linked(db) == list(zip(books, audios))
 
+    def test_each_volume_in_words_is_linked_to_its_own(self, db):
+        books = _seed(db, "book", "Saga: Volume One", "Saga: Volume Two")
+        audios = _seed(db, "audiobook", "Saga: Vol. One", "Saga: Vol. 2")
+        assert auto_link(audios) == 2
+        assert _linked(db) == list(zip(books, audios))
+
+    def test_a_bare_title_is_linked_to_the_only_volume_in_words(self, db):
+        """A pin: with a second volume it is linked to neither, see below."""
+        [book] = _seed(db, "book", "Saga")
+        [audio] = _seed(db, "audiobook", "Saga: Volume One")
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(book, audio)]
+
     @pytest.mark.parametrize("bare,volumes", [
         ("Saga", ["Saga: Volume 1", "Saga: Volume 2"]),
+        ("Saga", ["Saga: Volume One", "Saga: Volume Two"]),
         ("Saga", [("Saga", "Volume 1"), ("Saga", "Volume 2")]),
         ("Mistborn", [GRAPHIC.format(1), GRAPHIC.format(2)]),
-    ], ids=["volume-first", "stored-subtitle", "late-number"])
+    ], ids=["volume-first", "in-words", "stored-subtitle", "late-number"])
     @pytest.mark.parametrize("bare_type,type_of_volumes", [("book", "audiobook"), ("audiobook", "book")])
     def test_a_bare_title_is_linked_to_neither_of_two_volumes(
             self, db, bare, volumes, bare_type, type_of_volumes):
@@ -339,6 +355,53 @@ class TestVolumesInTheSubtitle:
         [book] = _seed(db, "book", "Saga", authors=None)
         _seed(db, "book", ("Emma", "Volume 2"), authors="Anil Kumar")
         [audio] = _seed(db, "audiobook", ("Saga", "Volume 1"))
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(book, audio)]
+
+    @pytest.mark.parametrize("part", PARTS, ids=["words", "digits"])
+    @pytest.mark.parametrize("bare", ["Saga", "part"])
+    @pytest.mark.parametrize("authors", [("A. Kumar", "A. Kumar", "A. Kumar"),
+                                         (None, "A. Kumar", "Anil Kumar")],
+                             ids=["one-author", "no-author"])
+    @pytest.mark.parametrize("bare_type,type_of_volumes", [("book", "audiobook"), ("audiobook", "book")])
+    def test_a_title_without_the_stored_volume_is_linked_to_neither(
+            self, db, part, bare, authors, bare_type, type_of_volumes):
+        ids = {bare_type: _seed(db, bare_type, part if bare == "part" else bare, authors=authors[0]),
+               type_of_volumes: [
+                   *_seed(db, type_of_volumes, (part, "Volume 1"), authors=authors[1]),
+                   *_seed(db, type_of_volumes, (part, "Volume 2"), authors=authors[2])]}
+        for _ in range(2):
+            assert auto_link(ids["audiobook"]) == 0
+            assert _links(db) == []
+
+    @pytest.mark.parametrize("part", PARTS, ids=["words", "digits"])
+    def test_a_shared_part_hides_no_stored_volume(self, db, part):
+        """Each volume finds its own, and a wrong link stays removed."""
+        books = _seed(db, "book", (part, "Volume 1"), (part, "Volume 2"))
+        audios = _seed(db, "audiobook", (part, "Vol. One"), (part, "Vol. 2"))
+        assert auto_link(audios) == 2
+        assert _linked(db) == list(zip(books, audios))
+        wrong = (books[0], audios[1])
+        db.execute("INSERT INTO item_links (item_a_id, item_b_id) VALUES (?, ?)", wrong)
+        db.execute("DELETE FROM item_links WHERE item_a_id = ? AND item_b_id = ?", wrong)
+        db.commit()
+        assert auto_link(audios) == 0
+        assert _linked(db) == list(zip(books, audios))
+
+    @pytest.mark.parametrize("part", PARTS, ids=["words", "digits"])
+    @pytest.mark.parametrize("bare", ["Saga", "part"])
+    def test_a_title_without_the_stored_volume_is_linked_to_the_only_one(self, db, part, bare):
+        """A pin."""
+        [book] = _seed(db, "book", part if bare == "part" else bare, authors=None)
+        _seed(db, "book", ("Emma: Part One", "Volume 2"), authors="Anil Kumar")
+        [audio] = _seed(db, "audiobook", (part, "Volume 1"))
+        assert auto_link([audio]) == 1
+        assert _linked(db) == [(book, audio)]
+
+    def test_the_series_place_of_another_volume_does_not_count(self, db):
+        """A pin: the title says which volume it is, whatever volume 2 has stored."""
+        book, _second = _seed(db, "book", "Saga: Volume 1", ("Saga: Volume 2", "Book 2 of the Saga"))
+        [audio] = _seed(db, "audiobook", ("Saga: Volume 1", "Book 1 of the Saga"))
         assert auto_link([audio]) == 1
         assert _linked(db) == [(book, audio)]
 

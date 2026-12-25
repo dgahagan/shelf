@@ -825,12 +825,13 @@ def auto_link(origin_ids) -> int:
     different ``media_type``. A shared ISBN matches first; otherwise
     normalized-title equality plus compatible authors, and then the numbers
     after the main title must not name another volume
-    (`title_match.same_volume`). When those cannot tell, the link is made only
-    if the origin and every item of that title and author, whatever its type
-    and other origins included, hold one set of numbers: "Mistborn" is linked
-    to neither of two volumes. When the origin is the one with the number, the
-    items that fit the other item's author must hold one set too, because an
-    item with no author fits volumes whose authors do not fit each other.
+    (`title_match.same_volume`). When those cannot tell, or only one of the two
+    has a volume in its stored subtitle, the link is made only if no item of that
+    title and author, whatever its type and other origins included, is a second
+    volume that the item without a number could be (`title_match.not_among_volumes`):
+    "Mistborn" is linked to neither of two volumes. When the origin is the one
+    with the number, the items that fit the other item's author are looked at too,
+    because an item with no author fits volumes whose authors do not fit each other.
     Returns the number of links inserted. Opens its own connection, so call it
     only after the caller's write transaction has committed (G112).
     """
@@ -877,22 +878,26 @@ def auto_link(origin_ids) -> int:
                 ours = subtitle_of(origin["title"], origin["subtitle"])
                 theirs = {i["id"]: subtitle_of(i["title"], i["subtitle"]) for i in same_title}
 
-                def one_volume(authors) -> bool:
-                    """Whether the origin and the items that fit `authors` hold one set."""
-                    keys = [theirs[i["id"]] for i in same_title
+                def fitting(authors) -> list:
+                    """The keys of the items that fit `authors`."""
+                    return [theirs[i["id"]] for i in same_title
                             if _authors_compatible(authors, i["authors"])]
-                    return len({title_match.subtitle_numbers(k) for k in (ours, *keys)} - {()}) == 1
 
-                clear = one_volume(origin["authors"])
-                numbered = bool(title_match.subtitle_numbers(ours))
+                by_our_author = fitting(origin["authors"])
                 for i in same_title:
                     if (i["id"] in origin_set or i["media_type"] == origin["media_type"]
                             or not _authors_compatible(origin["authors"], i["authors"])):
                         continue
-                    same = title_match.same_volume(ours, theirs[i["id"]])
-                    if same or (same is None and clear
-                                and (not numbered or one_volume(i["authors"]))):
-                        matches.append(i)
+                    key = theirs[i["id"]]
+                    same = title_match.same_volume(ours, key)
+                    if same is False or not title_match.not_among_volumes(ours, key, by_our_author):
+                        continue
+                    # The side that has the number, or the stored volume, knows its volume.
+                    knows = title_match.stored_volume if same else title_match.subtitle_numbers
+                    if (knows(ours) and not knows(key)
+                            and not title_match.not_among_volumes(ours, key, fitting(i["authors"]))):
+                        continue
+                    matches.append(i)
 
             for match in matches:
                 match_id = match["id"] if isinstance(match, dict) else match[0]

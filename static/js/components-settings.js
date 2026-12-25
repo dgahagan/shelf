@@ -593,6 +593,63 @@ document.addEventListener('alpine:init', function () {
         };
     });
 
+    // settings.html — Maintenance card: series lookup
+    Alpine.data('seriesBackfillPanel', function () {
+        return {
+            running: false, current: 0, total: 0, lastTitle: '', log: [], showLog: false,
+            message: '', failed: false, found: 0, source: null,
+            get progress() { return this.current + ' / ' + this.total; },
+            get logToggle() {
+                if (this.showLog) return t('Hide details');
+                var n = this.log.length;
+                return n === 1 ? t('Show details (1 item)') : t('Show details ({count} items)').replace('{count}', n);
+            },
+            // The server sends English codes; an unknown one shows as it came.
+            word(status) {
+                return {'found': t('found'), 'no series': t('no series'),
+                        'skipped': t('skipped'), 'error': t('error')}[status] || status;
+            },
+            finish(message, failed) {
+                // Read before Stop is hidden: hiding it drops the focus.
+                var hadFocus = document.activeElement === this.$refs.stop;
+                this.source.close();
+                this.message = message; this.failed = failed; this.running = false;
+                if (hadFocus) this.focusStart();
+            },
+            // After the update: until then the first button is still disabled.
+            focusStart() { this.$nextTick(() => this.$refs.start.focus()); },
+            stop() {
+                this.finish(t('Stopped. Books with a new series: {found}.').replace('{found}', this.found), false);
+                this.focusStart();  // some browsers do not focus a clicked button
+            },
+            start() {
+                this.running = true; this.current = 0; this.total = 0; this.lastTitle = ''; this.found = 0;
+                this.log = []; this.showLog = false; this.message = ''; this.failed = false;
+                var self = this;
+                this.source = new EventSource(shelfUrl('/api/hardcover/series-backfill/stream?household_id='
+                    + encodeURIComponent(this.$root.dataset.householdId)));
+                this.source.onmessage = function (e) {
+                    var d = JSON.parse(e.data);
+                    if (d.type === 'progress') {
+                        self.current = d.current; self.total = d.total; self.lastTitle = d.title;
+                        if (d.status === 'found') self.found += 1;
+                        self.log.push({i: d.current, t: d.title, s: self.word(d.status), found: d.status === 'found'});
+                    } else if (d.type === 'done') {
+                        var text = (d.total === 1 ? t('Series added to {found} of 1 book.')
+                            : t('Series added to {found} of {total} books.'))
+                            .replace('{found}', d.success).replace('{total}', d.total);
+                        if (d.failed) text += ' ' + (d.failed === 1 ? t('1 could not be checked.')
+                            : t('{count} could not be checked.').replace('{count}', d.failed));
+                        self.finish(text, false);
+                    } else if (d.type === 'error') {
+                        self.finish(d.message, true);
+                    }
+                };
+                this.source.onerror = function () { self.finish(t('Connection lost'), true); };
+            }
+        };
+    });
+
     // settings.html — CSV import card
     Alpine.data('csvImportPanel', function () {
         return {

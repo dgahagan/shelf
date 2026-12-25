@@ -7,7 +7,7 @@ cannot normalize them away.
 
 import pytest
 
-from app.services import title_match, vision
+from app.services import synopsis, title_match, vision
 from app.services.title_match import key_numbers, keys_match, title_key
 
 
@@ -30,6 +30,48 @@ CHECKS = {
     "game_title_agrees": lambda a, b: title_match.game_title_agrees(a, b, None),
     "merge_tile_books": _merge,
 }
+
+# Two volumes whose numbers are words, or the marks of Chinese and Japanese.
+VOLUMES_IN_WORDS = [
+    ("Mistborn: Book One", "Mistborn: Book Two"),
+    ("Saga: Volume One", "Saga: Volume Two"),
+    ("Saga: Volume One", "Saga: Volume 2"),
+    ("Dune: Part One", "Dune: Part Two"),
+    ("The Bad Beginning: Book the First", "The Bad Beginning: Book the Second"),
+    ("Mistborn: The Graphic Edition, Volume One", "Mistborn: The Graphic Edition, Volume Two"),
+    ("Dickens: The First Volume", "Dickens: The Second Volume"),
+    ("Capital: Volume One Part Two", "Capital: Volume Two Part One"),
+    ("The Walking Dead Compendium Volume One", "The Walking Dead Compendium Volume Two"),
+    ("Collected Stories Volume One", "Collected Stories Volume Two"),
+    ("My First Book of Animals", "My Second Book of Animals"),
+    ("Der Zauberberg: Erster Band", "Der Zauberberg: Zweiter Band"),
+    ("Krieg und Frieden: Band eins", "Krieg und Frieden: Band zwei"),
+    ("Eragon: Das erste Buch", "Eragon: Das zweite Buch"),
+    ("Les Misérables: Tome premier", "Les Misérables: Tome deuxième"),
+    ("Les Misérables: Tome un", "Les Misérables: Tome deux"),
+    ("Les Misérables: Première partie", "Les Misérables: Seconde partie"),
+    ("I promessi sposi: Volume primo", "I promessi sposi: Volume secondo"),
+    ("I promessi sposi: Parte prima", "I promessi sposi: Parte seconda"),
+    ("De ontdekking van de hemel: Deel een", "De ontdekking van de hemel: Deel twee"),
+    ("De ontdekking van de hemel: Eerste deel", "De ontdekking van de hemel: Tweede deel"),
+    ("Chłopi: Tom pierwszy", "Chłopi: Tom drugi"),
+    ("Chłopi: Część pierwsza", "Chłopi: Część druga"),
+    ("Мёртвые души: Том первый", "Мёртвые души: Том второй"),
+    ("Мёртвые души. Том первый", "Мёртвые души. Том второй"),
+    ("Война и мир. Книга первая", "Война и мир. Книга вторая"),
+    ("Тихий Дон: Книга третья", "Тихий Дон: Книга четвёртая"),
+    ("Обломов: Часть первая", "Обломов: Часть вторая"),
+    ("三体: 第一巻", "三体: 第二巻"),
+    ("三体: 第十一卷", "三体: 第十二卷"),
+    ("カラマーゾフの兄弟: 上", "カラマーゾフの兄弟: 下"),
+    ("カラマーゾフの兄弟: 上巻", "カラマーゾフの兄弟: 下巻"),
+    ("ロード・オブ・ザ・リング 前編", "ロード・オブ・ザ・リング 後編"),
+    ("デスノート ザ・ラスト・ネーム 前編", "デスノート ザ・ラスト・ネーム 後編"),
+    ("平凡的世界: 上册", "平凡的世界: 下册"),
+    ("三体: 第二部 上巻", "三体: 第二部 下巻"),
+    ("三体: 巻一", "三体: 巻二"),
+    ("三体: 卷一", "三体: 卷二"),
+]
 
 DIFFERENT = [
     # Another title
@@ -87,6 +129,7 @@ DIFFERENT = [
     ("???", "???"),
     ("★", "★"),
     ("???", "!!!"),
+    *VOLUMES_IN_WORDS,
 ]
 
 SAME = [
@@ -141,6 +184,20 @@ class TestEveryCheck:
     def test_one_title_written_two_ways_matches(self, check, a, b):
         assert CHECKS[check](a, b)
         assert CHECKS[check](b, a)
+
+
+LONG = "A Long Story of the River and the City in Winter, "
+
+
+@pytest.mark.parametrize("check", [
+    title_match.titles_agree, _merge, synopsis._title_close_enough,
+], ids=["titles_agree", "merge_tile_books", "synopsis"])
+@pytest.mark.parametrize("a, b", VOLUMES_IN_WORDS)
+def test_a_long_title_does_not_outvote_the_volume(check, a, b):
+    """G302: these checks accept a near match or count shared words."""
+    assert check(LONG + a, LONG + a)
+    assert not check(LONG + a, LONG + b)
+    assert not check(LONG + b, LONG + a)
 
 
 class TestTitleKey:
@@ -220,6 +277,8 @@ class TestTileMerge:
         ("Собрание сочинений том\u0661", "Собрание сочинений том\u0662"),
         ("Collected Stories \uff11", "Collected Stories \uff12"),
         ("進撃の巨人\uff11\uff12", "進撃の巨人\uff11\uff13"),
+        # Two number words, with no volume word beside them
+        ("Ready Player One", "Ready Player Two"),
     ])
     def test_volumes_stay_apart(self, a, b):
         assert not _merge(a, b)
@@ -229,10 +288,15 @@ class TestTileMerge:
         ("Surely You're Joking", "Surely You're Jokinq"),
         ("Мастер и Маргарита", "Мастер и Маргорита"),
         ("Collected Stories 2", "Colected Stories 02"),
+        ("Surely You're Joking, Book One", "Surely You're Jokinq, Book One"),
     ])
     def test_a_misread_letter_still_merges(self, a, b):
         assert _merge(a, b)
         assert _merge(b, a)
+
+    def test_a_volume_in_words_and_in_digits_is_one_row(self):
+        assert _merge("Saga: Volume One", "Saga: Volume 1")
+        assert _merge("Saga: Volume 1", "Saga: Volume One")
 
     def test_a_third_copy_is_compared_with_the_copy_that_was_kept(self):
         merged = vision.merge_tile_books([

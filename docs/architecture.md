@@ -179,7 +179,7 @@ nothing.
    empty `200` with `Refresh: 0` to the same path, which the browser re-requests
    same-origin with the cookie; `/login` itself included. Never on `/api/`:
    the GET event streams there (Hardcover export and import, synopsis
-   backfill, cover bulk retry, Komga / RomM / Audiobookshelf sync, valuation)
+   backfill, series lookup, cover bulk retry, Komga / RomM / Audiobookshelf sync, valuation)
    do real work, and the CSRF stage refuses a foreign `/api/` request of every
    method.
    Auth also sets the request's **UI locale** (`app/i18n.py`): the user's
@@ -560,7 +560,7 @@ with the cookie set.
 |---|---|---|
 | follows the reader | reading status, dates and rating (item page, Browse, the quick-rate scan mode), reads (add, edit, delete), journal entries (including Home's **Update**), Up Next, the reading goal (`reading_goal.<library>.<year>` is the reader's row) | the personal columns of `items_live`, `user_reads_live`, `reading_entries_live` and `user_up_next_live`, keyed on `SCOPE_USER_SQL`; the goal through `reading_goals`, which reads and writes `household.scope_user()`'s setting |
 | follows the reader | whether shared reads count (`count_shared_reads`) | `shared_reads`, which reads the read's own user and writes `household.scope_user()`'s setting |
-| follows the reader | Home, Stats, the wrap-up, the Journal page, the Up Next page and the next-volume line on the Series pages show the reader's reading and none of the guardian's | the same views |
+| follows the reader | Home, Stats, the wrap-up, the Journal page, the Up Next page, the next-volume line on the Series pages and the Trip list's suggestions show the reader's reading and none of the guardian's | the same views |
 | follows the reader | a CSV import's reading fields; a portable-archive export (the reader's reads and journal, none of the guardian's) and a plan/apply import (onto the reader, refused for a different person) | `items_csv`, `archive_export` and `archive_apply` read the scope user (`SCOPE_USER_SQL`, `household.scope_user()`) |
 | stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
 | stays the guardian's | who **Record a finish** offers and may record for; the reads go to the people ticked, and the history drawn afterwards is the reader's | `household.actor()` in `finish_together` |
@@ -821,6 +821,29 @@ because dropping it would widen the list. Its counts are not queried while the
 feature is off and the filter unused. Migration 135 starts it off where
 Valuation is off, like migration 44. The rules for the two values are
 under *Frontend*, after disc formats.
+
+**Trip list** (`trip`, Everything profile) owns one module,
+`app/routers/trip.py`, whose four routes are editor then feature. The library's
+packing list is the table `trip_items`: a row means that the item is on the
+list, and `packed` that it is in the bag. It is a fact of the library, so it
+names no person and no reason. Only `app/services/trip.py` writes it, and no
+column of `items` changes. Reads join `items_live`, so a trashed item is hidden
+and comes back with its box; **Clear** alone reads no item and takes those rows
+too, so an old trip never returns from Trash. The archive, the CSV export and
+API v1 leave the list out. The suggestions are the scope user's: their
+`reading_status` through `items_live`, and `series_list.next_volume`, the
+Series page's own rule. What can go in the bag is decided in SQL when the
+suggestions are read, and again under the write lock when they are added.
+The search and the boxes are one GET form: a search carries the ticks in the
+address (`item_ids`), and `trip.chosen` draws them first, still ticked. No script
+or storage keeps them.
+A press names the state it wants (`packed`, `listed`, `removed`, `back`), so a
+repeat after a lost reply is harmless, and `packed` never inserts: a book that
+somebody else took off stays off. The box is a button with `role="checkbox"`
+that draws the stored value, never an `<input>`, which would tick itself. Clear
+carries no item id, so its form names the library it was drawn for and
+`membership.is_current_member_library` checks it (`GOTCHAS.md` G226). A
+migration starts the feature off on every upgrade of an install that has a user.
 
 **Release radar** (`release_radar`, profile Everything) is the watched-series
 feature and depends on **Hardcover**: every one of its routes declares
@@ -1519,7 +1542,9 @@ any of them. The archive has one exception: it never carries
   closed read already has the summary's dates, it rewrites no read, so a
   merge of two histories keeps both reads' dates. The archive import ends
   with the same call. The merge also moves each user's Up Next row
-  (`up_next.reparent`, after the status fold; below).
+  (`up_next.reparent`, after the status fold; below), and the library's
+  packing-list row (`trip.reparent`: listed if either item was, packed if
+  either was).
 - **An Audiobookshelf finish is imported beside the Hardcover reads, by the
   reader and after a preview.** `routers/account_abs.py` has two routes, the
   preview and the import (viewer, then the `abs_sync` feature).
@@ -1910,7 +1935,9 @@ state*), `saved_searches` (one user's named Browse queries in one library: a
 direct tenant table with `household_id`, `user_id` `ON DELETE CASCADE`, `name`,
 `query` and `created_at`, `UNIQUE (user_id, household_id, name)` with names
 compared without case; read only through `saved_searches_live` — see
-*Frontend*), `user_item_state` (one user's `reading_status`, `date_started`,
+*Frontend*), `trip_items` (one library's packing list: `item_id` the primary
+key, `ON DELETE CASCADE`, `household_id` and `packed`; read through
+`trip_items_live` — see **Trip list** under the features), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
@@ -2255,7 +2282,7 @@ before its first write, and the preview names the platform; `skip` and
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
 `game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
-periodical tables, `borrow_requests` and `saved_searches` travel only in a
+periodical tables, `borrow_requests`, `saved_searches` and `trip_items` travel only in a
 database backup (`GOTCHAS.md` G147). A saved search could not be copied as it
 is: its query names locations and authors by this server's ids.
 The manifest's optional `library` key, the exporting library's name, ships
@@ -2806,17 +2833,24 @@ type that shares its ISBN, or else its normalized title and first author.
 The title is compared by `title_match.title_key`, after a leading English
 article and the subtitle are dropped, and a title that normalises to nothing
 never title-matches. `title_match.same_volume` then compares the numbers of the
-dropped part or, when that has none, of the stored subtitle. On `True` (the
-same numbers, or none) the two are linked. On `False` (other numbers, or one
-title goes on with a volume number) they are not. On `None` (one side alone has
-a number, which may be a year or an edition) they are linked only when all
-items with that title and a compatible author, the origin included, hold one
-set of numbers. When the origin has the number, the same must hold for the
-authors that fit the other item: one with no author fits two volumes whose
+dropped part or, when that has none, of the stored subtitle. When these are equal,
+the volumes that both stored subtitles name must be equal too: "Saga: Part One"
+with "Volume 1" is not the one with "Volume 2". `key_numbers`
+reads them: digits, roman numerals up to xii, a number word up to twelve beside a
+volume word ("Book One", "Erster Band"), and in Chinese and Japanese 第一巻 and
+marks such as 上 and 下. On `True` (the same numbers, or none) the two are linked.
+On `False` (other numbers or volumes, or one title goes on with a volume number in
+digits or roman numerals) they are not. On `None` (one side alone has a number, which
+may be a year, an edition or a volume in words) they are linked only when all items
+with that title and a compatible author, the origin included, name one volume at
+most, by title and by stored subtitle. A `True` where one side alone stores a volume
+is checked the same way, among the items with the same numbers
+(`title_match.not_among_volumes`). When the origin has the number, the same must hold
+for the authors that fit the other item: one with no author fits two volumes whose
 authors are spelled differently. Import library asks the same function
 (`routers/hardcover._of_the_same_volume`). It takes an item on `None` only when
-the book, the items with that title and author, and those this run added hold
-one set of numbers, that item has no Hardcover id, and a numbered book brings one.
+the book, the items with that title and author, and those this run added name
+one volume at most, that item has no Hardcover id, and a numbered book brings one.
 `auto_link` keeps each title's keys for the length of one
 call, because it compares every origin with every item.
 
@@ -3757,7 +3791,11 @@ before every hop. `fetch` and `fetch_capped` do that for a caller that passes
 `follow_redirects=True`, and the whole chain is then one attempt: a transient
 failure on any hop starts it again from the first address. `api.audnex.us` runs at 1 req/s (it reports 300 per minute;
 its self-hosted README documents 100). The daily release-radar pass rides the same
-`api.hardcover.app` interval as every other Hardcover call. Retries honour a server's `Retry-After` up to a fixed ceiling
+`api.hardcover.app` interval as every other Hardcover call. So does the lookup of
+missing series (`routers/hardcover.py`): it allows one run for each library, and
+holds which libraries are running and where a run stopped in memory, which is
+enough because Shelf is one server process. A start names the library its page was
+drawn for, and is refused when another one is active. Retries honour a server's `Retry-After` up to a fixed ceiling
 (`RETRY_AFTER_MAX`, 30s); a stated wait beyond that ends the attempt and
 returns the response at once, on the reasoning that a server asking for an
 hour is reporting a spent quota rather than a blip — a 403 from Open Library
@@ -3810,7 +3848,9 @@ authors and ISBNs do not conflict, their numbers are the same in the same order
 (`key_numbers`; a number on one side only is a difference), and `keys_match`
 accepts the keys. That is a near match in an alphabet, to absorb a misread
 letter, and only equality in Chinese, Japanese and Korean, where one character
-can be the whole difference between two volumes. An empty key never matches. The
+can be the whole difference between two volumes. Two different number words at
+the same place are never taken for a misread letter, so "Ready Player One" and
+"Ready Player Two" stay two rows. An empty key never matches. The
 rule prefers an extra row to a lost one: the user can delete a row, but never
 sees a book that was merged away. When several tiles go in one request, the
 model is also asked to merge duplicates, before this rule runs.
@@ -4841,6 +4881,7 @@ merged-away item's claim, and when the keeper already holds one the other's
 claim is left to the cascade (`UNIQUE (item_id)`, one claim per item).
 Up Next rows move through `up_next.reparent`, after the reading states are
 folded, because it reads the folded status (see *Households → Personal state*).
+The packing-list row moves through `trip.reparent`.
 `romm_records`, `komga_records`, `periodical_issues` and the `music_*` tables
 are deliberately left to the cascade — each keys a single item by design.
 

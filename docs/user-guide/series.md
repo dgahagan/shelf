@@ -99,6 +99,31 @@ When [buy links](wishlist-and-store-mode.md#buy-links) are set up, each
 missing volume also carries Bookshop.org and Amazon search links that use
 your own affiliate tags.
 
+### Books you added before connecting Hardcover
+
+A scan asks Hardcover for the series once, at that moment. Books you added
+earlier, or imported, keep an empty series. The library's owner can fill them
+in: Settings → **Data** → **Maintenance** → **Fetch Missing Series**. It looks
+up each book that has an ISBN and no series. A series or number you entered
+stays as it is, and a book Hardcover doesn't know, or lists in no series, is
+left alone.
+
+- **It is slow.** 1,000 books take about half an hour. Keep the page open until
+  the lookup ends. What it found is saved as it goes.
+- **Stop** ends it early. The next lookup goes on after the last book that got
+  an answer, then takes the earlier ones. After a restart of the server it
+  begins at the first book again.
+- It also ends by itself when Hardcover refuses the token, asks Shelf to slow
+  down, or does not answer five times in a row. Start it again later.
+- The details list says **skipped** for a book you changed while the lookup ran,
+  such as one you gave a series yourself. Your change stays.
+- Each library runs one lookup at a time. If you switched libraries in another
+  tab, reload Settings first.
+- A book you took out of a series can get it back, because Shelf cannot tell it
+  from a book that never had one.
+- If such a book still has its old number, the number stays, also beside the
+  new series name. You can correct it on the item page.
+
 ## A series' own page
 
 Each series has its own page. To open it, click the series name on an item
@@ -191,7 +216,8 @@ page, open the **⋮** menu:
   The box reads **Merge into** when the name you type matches an existing
   series by the rule at the top of this page.
 - **Remove all books** (disband) — clears the series from every item in it
-  (items stay).
+  (items stay). **Fetch Missing Series** can
+  [fill these books again](#books-you-added-before-connecting-hardcover).
 - Per-item position and name are edited on the item page or in bulk from
   Browse (**Set series**).
 

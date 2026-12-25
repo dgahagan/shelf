@@ -644,3 +644,23 @@ def test_a_refused_save_leaves_the_update_check(admin_client):
     data = {"shown": "spaceship", "updates": "1", "updates_was": "0"}
     assert _post(admin_client, **data).status_code == 400
     assert _check_rows() == {}
+
+
+# --- The trip list, off after an upgrade ---
+
+
+def test_the_trip_task_opens_unticked_while_the_feature_is_off(admin_client):
+    assert "trip" in _checked(_get(admin_client), "guide-want-")
+    off("trip")
+    page = _get(admin_client)
+    assert "trip" not in _checked(page, "guide-want-")
+    assert "Choose books for a trip and pack them" in page
+
+
+def test_a_page_from_before_the_upgrade_leaves_the_trip_list_off(admin_client):
+    off("trip")
+    before = [key for key in FEATURES if key != "trip"]
+    assert _post(admin_client, shown=before, on=before).status_code == 303
+    assert not feature_enabled("trip")
+    assert _post(admin_client, shown=["trip"], on=["trip"]).status_code == 303
+    assert feature_enabled("trip")

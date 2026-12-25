@@ -1191,7 +1191,8 @@ def test_the_lookups_author_counts_under_the_catalogues_title_too(
     ("Magic Tree House: Dinosaurs Before Dark", "Magic Tree House", OTHER_ISBN),
     ("One Piece 3", "One Piece", None),
     ("Foundation: Book Two", "Foundation", None),
-], ids=["another-isbn", "another-number", "a-subtitle"])
+    ("Foundation (Book Two)", "Foundation", None),
+], ids=["another-isbn", "another-number", "a-subtitle", "a-volume-in-words"])
 def test_another_book_held_under_the_catalogues_title_does_not_stop_the_add(
         read, catalogue, stored, state, editor_client, db, monkeypatch, shelves):
     """`titles_agree` accepts a series title for one of its books."""

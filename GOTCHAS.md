@@ -9883,3 +9883,64 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   after a reload.
 - **Status:** enforced for the sharing switch by
   `tests/e2e/test_account_page.py::test_the_box_waits_for_its_script`.
+
+## G308 — When a progress stream can skip a write after a successful lookup
+
+- **Rule:** give an answer that cannot be applied to the current row its own
+  status, apart from an answer that holds nothing. Assert the status shown
+  together with the final database state.
+- **Why:** a correct fill-only guard refuses the stale write while the loop still
+  sends its default "no series". A test that reads only the database passes.
+- **Evidence:** `660b2a34`, 2026-12-25, the lookup of missing series. A book that
+  got a series by hand during its lookup stood as "no series" in the details.
+- **Verify:** in `backfill_series_stream` (`app/routers/hardcover.py`), remove the
+  line that sets `status = "skipped"`, then run
+  `python -m pytest tests/test_series_backfill.py -q -k "entered_before or changed_during"`:
+  four tests fail.
+- **Status:** pinned for the series lookup by those tests.
+
+## G309 — When a matcher starts to read a number it did not read before
+
+- **Rule:** check what the new number now hides. Where a key is "the numbers of
+  this field, or else of that one", a number found in the first field stops the
+  second from being read. Pair the fields in the tests, and give the callers that
+  ask "is there a second volume?" the same evidence as the matcher.
+- **Why:** reading "Part One" as 1 made "Saga: Part One" with the subtitles
+  "Volume 1" and "Volume 2" one volume, though every test of one field was green.
+  Import library then never added volume 2, and a removed format link came back.
+- **Evidence:** 2026-12-25, at `65464025`, in `title_match.subtitle_numbers`.
+- **Verify:** `python -m pytest tests/test_hardcover_import_selection.py tests/test_abs_links.py -q -k "stored_volume or of_a_part or part_alone"`
+- **Status:** pinned for Import library and the format links.
+
+## G310 — When search is the only way past a limit
+
+- **Rule:** let the search read every field that tells two rows apart on screen,
+  the volume number included. Test it with one row more than the limit, all with
+  the same title, author and series, and look for the last one.
+- **Why:** a list that says "Showing 50 of 312. Search to find the others." keeps
+  its promise only if a narrower search exists. The volumes of a long series often
+  share title, author and series, so no words could reach the later ones.
+- **Evidence:** the trip list at `4c0d08ff`, 2026-12-25: with 51 volumes named
+  alike, volume 51 could not be put on the list. Fixed in `3c14c94c`.
+- **Verify:** in `_FOUND` (`app/services/trip.py`), remove the line with
+  `series_position`, then run
+  `python -m pytest tests/test_trip.py -q -k by_its_number`: it fails.
+- **Status:** pinned for the trip list by that test. Books that are alike in the
+  number too, or have none, still share the limit.
+
+## G311 — When independent rows each send a shared total out of band
+
+- **Rule:** do not take the last answer to arrive for the newest. Decide whether
+  the total may lag, write that down, and let nothing that matters depend on it.
+  To see it, hold three answers and release them in reverse.
+- **Why:** each total was right when it was read. Released in reverse, the oldest
+  is drawn last and stays until the next press or a reload. With two answers it is
+  one behind, which looks like a rounding fault; with more it is further off.
+- **Evidence:** 2026-12-25, the trip list: three ticks, all shown and saved, beside
+  "1 of 3 packed". Accepted there: the boxes are what a person packs by, and each
+  one shows its own stored state.
+- **Verify:** `grep -n "hx-swap-oob" app/templates/fragments/trip_progress.html`
+  still finds the count, and no script reads `#trip-progress`:
+  `grep -rn "trip-progress" static/js` finds nothing.
+- **Status:** documented. Accepted for the trip list; revisit when somebody
+  reports a wrong count.

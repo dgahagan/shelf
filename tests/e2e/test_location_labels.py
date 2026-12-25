@@ -169,6 +169,7 @@ def test_the_saved_address_is_what_the_printed_code_holds(server_factory, browse
     typed = "https://shelf.example:8443"
 
     pg.goto(f"{base}/settings")
+    pg.wait_for_load_state("networkidle")  # leaving during the first loads logs an error
     field = pg.locator("#public_address")
     expect(field).to_have_value(server["origin"])
     expect(pg.get_by_test_id("public-address-hint")).to_be_visible()
@@ -178,6 +179,7 @@ def test_the_saved_address_is_what_the_printed_code_holds(server_factory, browse
     with pg.expect_navigation():
         pg.locator('form[action$="/api/settings/public-address"] button[type=submit]').click()
     assert stored_address(server) == typed
+    pg.wait_for_load_state("networkidle")
 
     pg.goto(f"{base}/location/{ids['box']}")
     pg.get_by_test_id("location-print-label").click()
@@ -194,11 +196,13 @@ def test_settings_offers_the_browsers_address_and_stores_it_only_on_save(
         server_factory, browser):
     base, ctx, pg, _, server, _ = _boot(server_factory, browser, address=None)
     pg.goto(f"{base}/settings")
+    pg.wait_for_load_state("networkidle")  # leaving during the first loads logs an error
     field = pg.locator("#public_address")
     hint = pg.get_by_test_id("public-address-hint")
     expect(field).to_have_value(server["origin"])
     expect(hint).to_be_visible()
     pg.reload()
+    pg.wait_for_load_state("networkidle")
     expect(field).to_have_value(server["origin"])
     assert stored_address(server) in (None, "")
 

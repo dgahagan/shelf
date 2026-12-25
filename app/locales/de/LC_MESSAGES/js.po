@@ -127,7 +127,7 @@ msgstr "In den Papierkorb verschoben: {count}. Nicht verschoben und noch ausgew�
 msgid "No items were moved to Trash."
 msgstr "Keine Einträge wurden in den Papierkorb verschoben."
 
-#: static/js/component-load-guard.js:166
+#: static/js/component-load-guard.js:167
 msgid "This page did not load fully — reload it."
 msgstr "Diese Seite wurde nicht vollständig geladen – lade sie neu."
 
@@ -142,7 +142,7 @@ msgid "checked {date}"
 msgstr "geprüft am {date}"
 
 #: static/js/components-item.js:105 static/js/components-item.js:109
-#: static/js/components-item.js:181 static/js/components-settings.js:1253
+#: static/js/components-item.js:181 static/js/components-settings.js:1310
 #: static/js/komga-settings.js:44 static/js/location-order.js:196
 #: static/js/romm-settings.js:40
 msgid "Saving…"
@@ -319,11 +319,13 @@ msgstr "Anfrage fehlgeschlagen"
 
 #: static/js/components-settings.js:138 static/js/components-settings.js:325
 #: static/js/components-settings.js:432 static/js/components-settings.js:549
+#: static/js/components-settings.js:603
 msgid "Hide details"
 msgstr "Details ausblenden"
 
 #: static/js/components-settings.js:138 static/js/components-settings.js:325
 #: static/js/components-settings.js:432 static/js/components-settings.js:549
+#: static/js/components-settings.js:605
 #, python-brace-format
 msgid "Show details ({count} items)"
 msgstr "Details anzeigen ({count} Einträge)"
@@ -343,6 +345,7 @@ msgstr "Gib URL und Token ein, um abzugleichen"
 #: static/js/components-settings.js:191 static/js/components-settings.js:390
 #: static/js/components-settings.js:418 static/js/components-settings.js:468
 #: static/js/components-settings.js:572 static/js/components-settings.js:591
+#: static/js/components-settings.js:648
 msgid "Connection lost"
 msgstr "Verbindung verloren"
 
@@ -382,317 +385,363 @@ msgstr "Sammlung bewerten"
 msgid "Enter API key to valuate"
 msgstr "Gib einen API-Schlüssel ein, um zu bewerten"
 
-#: static/js/components-settings.js:605 static/js/components-settings.js:706
+#: static/js/components-settings.js:605
+msgid "Show details (1 item)"
+msgstr "Details anzeigen (1 Eintrag)"
+
+#: static/js/components-settings.js:609
+msgid "found"
+msgstr "gefunden"
+
+#: static/js/components-settings.js:609
+msgid "no series"
+msgstr "keine Reihe"
+
+#: static/js/components-settings.js:610
+msgid "skipped"
+msgstr "übersprungen"
+
+#: static/js/components-settings.js:610 static/js/scan.js:511
+#: static/js/scan.js:519 static/js/scan.js:583 static/js/shelf-fill.js:366
+#: static/js/shelf-fill.js:431
+msgid "error"
+msgstr "Fehler"
+
+#: static/js/components-settings.js:622
+#, python-brace-format
+msgid "Stopped. Books with a new series: {found}."
+msgstr "Angehalten. Bücher mit neuer Reihe: {found}."
+
+#: static/js/components-settings.js:638
+#, python-brace-format
+msgid "Series added to {found} of 1 book."
+msgstr "Reihe bei {found} von 1 Buch ergänzt."
+
+#: static/js/components-settings.js:639
+#, python-brace-format
+msgid "Series added to {found} of {total} books."
+msgstr "Reihe bei {found} von {total} Büchern ergänzt."
+
+#: static/js/components-settings.js:641
+msgid "1 could not be checked."
+msgstr "1 konnte nicht geprüft werden."
+
+#: static/js/components-settings.js:642
+#, python-brace-format
+msgid "{count} could not be checked."
+msgstr "{count} konnten nicht geprüft werden."
+
+#: static/js/components-settings.js:662 static/js/components-settings.js:763
 msgid "Import failed"
 msgstr "Import fehlgeschlagen"
 
-#: static/js/components-settings.js:674
+#: static/js/components-settings.js:731
 msgid "Preview failed"
 msgstr "Vorschau fehlgeschlagen"
 
-#: static/js/components-settings.js:747
+#: static/js/components-settings.js:804
 #, python-brace-format
 msgid "Import {count} item"
 msgstr "{count} Eintrag importieren"
 
-#: static/js/components-settings.js:747
+#: static/js/components-settings.js:804
 #, python-brace-format
 msgid "Import {count} items"
 msgstr "{count} Einträge importieren"
 
-#: static/js/components-settings.js:762
+#: static/js/components-settings.js:819
 #, python-brace-format
 msgid "{count} new item"
 msgstr "{count} neuer Eintrag"
 
-#: static/js/components-settings.js:762
+#: static/js/components-settings.js:819
 #, python-brace-format
 msgid "{count} new items"
 msgstr "{count} neue Einträge"
 
-#: static/js/components-settings.js:763
+#: static/js/components-settings.js:820
 #, python-brace-format
 msgid "{count} restored from Trash"
 msgstr "{count} aus dem Papierkorb wiederhergestellt"
 
-#: static/js/components-settings.js:778
+#: static/js/components-settings.js:835
 #, python-brace-format
 msgid "{count} new"
 msgstr "{count} neu"
 
-#: static/js/components-settings.js:779
+#: static/js/components-settings.js:836
 #, python-brace-format
 msgid "{count} into Trash"
 msgstr "{count} in den Papierkorb"
 
-#: static/js/components-settings.js:781
+#: static/js/components-settings.js:838
 #, python-brace-format
 msgid "{count} already in your library (skipped)"
 msgstr "{count} schon in deiner Bibliothek (übersprungen)"
 
-#: static/js/components-settings.js:782
+#: static/js/components-settings.js:839
 #, python-brace-format
 msgid "{count} to update"
 msgstr "{count} zu aktualisieren"
 
-#: static/js/components-settings.js:783
+#: static/js/components-settings.js:840
 #, python-brace-format
 msgid "{count} to restore from Trash"
 msgstr "{count} aus dem Papierkorb wiederherzustellen"
 
-#: static/js/components-settings.js:784
+#: static/js/components-settings.js:841
 #, python-brace-format
 msgid "{count} not imported"
 msgstr "{count} nicht importiert"
 
-#: static/js/components-settings.js:792
+#: static/js/components-settings.js:849
 #, python-brace-format
 msgid "{count} matched by title/author"
 msgstr "{count} über Titel/Autor zugeordnet"
 
-#: static/js/components-settings.js:793
+#: static/js/components-settings.js:850
 #, python-brace-format
 msgid "{count} by ISBN"
 msgstr "{count} über ISBN"
 
-#: static/js/components-settings.js:794
+#: static/js/components-settings.js:851
 #, python-brace-format
 msgid "{count} by UPC"
 msgstr "{count} über UPC"
 
-#: static/js/components-settings.js:803
+#: static/js/components-settings.js:860
 #, python-brace-format
 msgid "{count} cover"
 msgstr "{count} Cover"
 
-#: static/js/components-settings.js:803
+#: static/js/components-settings.js:860
 #, python-brace-format
 msgid "{count} covers"
 msgstr "{count} Cover"
 
-#: static/js/components-settings.js:804
+#: static/js/components-settings.js:861
 #, python-brace-format
 msgid "{count} new series"
 msgstr "{count} neue Reihe(n)"
 
-#: static/js/components-settings.js:805
+#: static/js/components-settings.js:862
 #, python-brace-format
 msgid "{count} new location"
 msgstr "{count} neuer Ort"
 
-#: static/js/components-settings.js:805
+#: static/js/components-settings.js:862
 #, python-brace-format
 msgid "{count} new locations"
 msgstr "{count} neue Orte"
 
-#: static/js/components-settings.js:806
+#: static/js/components-settings.js:863
 #, python-brace-format
 msgid "{count} new tag"
 msgstr "{count} neues Schlagwort"
 
-#: static/js/components-settings.js:806
+#: static/js/components-settings.js:863
 #, python-brace-format
 msgid "{count} new tags"
 msgstr "{count} neue Schlagwörter"
 
-#: static/js/components-settings.js:807
+#: static/js/components-settings.js:864
 #, python-brace-format
 msgid "{count} new borrower"
 msgstr "{count} neue ausleihende Person"
 
-#: static/js/components-settings.js:807
+#: static/js/components-settings.js:864
 #, python-brace-format
 msgid "{count} new borrowers"
 msgstr "{count} neue ausleihende Personen"
 
-#: static/js/components-settings.js:808
+#: static/js/components-settings.js:865
 #, python-brace-format
 msgid "{count} read"
 msgstr "{count} Lektüre"
 
-#: static/js/components-settings.js:808
+#: static/js/components-settings.js:865
 #, python-brace-format
 msgid "{count} reads"
 msgstr "{count} Lektüren"
 
-#: static/js/components-settings.js:809
+#: static/js/components-settings.js:866
 #, python-brace-format
 msgid "{count} loan"
 msgstr "{count} Ausleihe"
 
-#: static/js/components-settings.js:809
+#: static/js/components-settings.js:866
 #, python-brace-format
 msgid "{count} loans"
 msgstr "{count} Ausleihen"
 
-#: static/js/components-settings.js:810
+#: static/js/components-settings.js:867
 #, python-brace-format
 msgid "Plus {list}."
 msgstr "Dazu {list}."
 
-#: static/js/components-settings.js:828
+#: static/js/components-settings.js:885
 #, python-brace-format
 msgid "These games are skipped because this server lacks their platform — a server admin must add it: {list}."
 msgstr "Diese Spiele werden übersprungen, weil diesem Server ihre Plattform fehlt – ein Server-Admin muss sie hinzufügen: {list}."
 
-#: static/js/components-settings.js:831
+#: static/js/components-settings.js:888
 #, python-brace-format
 msgid "New game platforms: {list}."
 msgstr "Neue Spieleplattformen: {list}."
 
-#: static/js/components-settings.js:839
+#: static/js/components-settings.js:896
 #, python-brace-format
 msgid "Replace {count} existing cover"
 msgstr "{count} vorhandenes Cover ersetzen"
 
-#: static/js/components-settings.js:839
+#: static/js/components-settings.js:896
 #, python-brace-format
 msgid "Replace {count} existing covers"
 msgstr "{count} vorhandene Cover ersetzen"
 
-#: static/js/components-settings.js:839
+#: static/js/components-settings.js:896
 msgid "Replace existing covers"
 msgstr "Vorhandene Cover ersetzen"
 
-#: static/js/components-settings.js:848
+#: static/js/components-settings.js:905
 #, python-brace-format
 msgid "{count} valuation-history row (not mergeable — this library already has valuation history)"
 msgstr "{count} Wertverlauf-Zeile (nicht zusammenführbar – diese Bibliothek hat schon einen Wertverlauf)"
 
-#: static/js/components-settings.js:849
+#: static/js/components-settings.js:906
 #, python-brace-format
 msgid "{count} valuation-history rows (not mergeable — this library already has valuation history)"
 msgstr "{count} Wertverlauf-Zeilen (nicht zusammenführbar – diese Bibliothek hat schon einen Wertverlauf)"
 
-#: static/js/components-settings.js:851
+#: static/js/components-settings.js:908
 #, python-brace-format
 msgid "{count} valuation-history row"
 msgstr "{count} Wertverlauf-Zeile"
 
-#: static/js/components-settings.js:851
+#: static/js/components-settings.js:908
 #, python-brace-format
 msgid "{count} valuation-history rows"
 msgstr "{count} Wertverlauf-Zeilen"
 
-#: static/js/components-settings.js:858
+#: static/js/components-settings.js:915
 #, python-brace-format
 msgid "{count} new item not imported (deselected)"
 msgstr "{count} neuer Eintrag nicht importiert (abgewählt)"
 
-#: static/js/components-settings.js:858
+#: static/js/components-settings.js:915
 #, python-brace-format
 msgid "{count} new items not imported (deselected)"
 msgstr "{count} neue Einträge nicht importiert (abgewählt)"
 
-#: static/js/components-settings.js:859
+#: static/js/components-settings.js:916
 #, python-brace-format
 msgid "{count} item not updated (deselected)"
 msgstr "{count} Eintrag nicht aktualisiert (abgewählt)"
 
-#: static/js/components-settings.js:859
+#: static/js/components-settings.js:916
 #, python-brace-format
 msgid "{count} items not updated (deselected)"
 msgstr "{count} Einträge nicht aktualisiert (abgewählt)"
 
-#: static/js/components-settings.js:860
+#: static/js/components-settings.js:917
 #, python-brace-format
 msgid "{count} cover not installed (deselected)"
 msgstr "{count} Cover nicht installiert (abgewählt)"
 
-#: static/js/components-settings.js:860
+#: static/js/components-settings.js:917
 #, python-brace-format
 msgid "{count} covers not installed (deselected)"
 msgstr "{count} Cover nicht installiert (abgewählt)"
 
-#: static/js/components-settings.js:861
+#: static/js/components-settings.js:918
 #, python-brace-format
 msgid "{count} read not imported (deselected)"
 msgstr "{count} Lektüre nicht importiert (abgewählt)"
 
-#: static/js/components-settings.js:861
+#: static/js/components-settings.js:918
 #, python-brace-format
 msgid "{count} reads not imported (deselected)"
 msgstr "{count} Lektüren nicht importiert (abgewählt)"
 
-#: static/js/components-settings.js:862
+#: static/js/components-settings.js:919
 #, python-brace-format
 msgid "Loans: {count} row not imported (deselected)"
 msgstr "Ausleihen: {count} Zeile nicht importiert (abgewählt)"
 
-#: static/js/components-settings.js:862
+#: static/js/components-settings.js:919
 #, python-brace-format
 msgid "Loans: {count} rows not imported (deselected)"
 msgstr "Ausleihen: {count} Zeilen nicht importiert (abgewählt)"
 
-#: static/js/components-settings.js:863
+#: static/js/components-settings.js:920
 #, python-brace-format
 msgid "Valuation history: {count} row not imported (deselected)"
 msgstr "Wertverlauf: {count} Zeile nicht importiert (abgewählt)"
 
-#: static/js/components-settings.js:863
+#: static/js/components-settings.js:920
 #, python-brace-format
 msgid "Valuation history: {count} rows not imported (deselected)"
 msgstr "Wertverlauf: {count} Zeilen nicht importiert (abgewählt)"
 
-#: static/js/components-settings.js:869
+#: static/js/components-settings.js:926
 #, python-brace-format
 msgid "{count} item changed between the preview and the import, and was left alone."
 msgstr "{count} Eintrag hat sich zwischen Vorschau und Import geändert und wurde nicht angerührt."
 
-#: static/js/components-settings.js:870
+#: static/js/components-settings.js:927
 #, python-brace-format
 msgid "{count} items changed between the preview and the import, and were left alone."
 msgstr "{count} Einträge haben sich zwischen Vorschau und Import geändert und wurden nicht angerührt."
 
-#: static/js/components-settings.js:905
+#: static/js/components-settings.js:962
 msgid "Restore failed"
 msgstr "Wiederherstellung fehlgeschlagen"
 
-#: static/js/components-settings.js:972
+#: static/js/components-settings.js:1029
 msgid "Enter new password (min 8 characters):"
 msgstr "Neues Passwort eingeben (mind. 8 Zeichen):"
 
-#: static/js/components-settings.js:980
+#: static/js/components-settings.js:1037
 #, python-brace-format
 msgid "Delete user {name}?"
 msgstr "Nutzer {name} löschen?"
 
-#: static/js/components-settings.js:1005
+#: static/js/components-settings.js:1062
 #, python-brace-format
 msgid "Owner invite link for {name}. Copy it now: it is not shown again."
 msgstr "Einladungslink für die Verwaltung von {name}. Kopiere ihn jetzt: Er wird nicht noch einmal angezeigt."
 
-#: static/js/components-settings.js:1041 static/js/components-settings.js:1057
+#: static/js/components-settings.js:1098 static/js/components-settings.js:1114
 msgid "Library not found"
 msgstr "Bibliothek nicht gefunden"
 
-#: static/js/components-settings.js:1052
+#: static/js/components-settings.js:1109
 #, python-brace-format
 msgid "Delete the library {name}? This cannot be undone."
 msgstr "Bibliothek {name} löschen? Das lässt sich nicht rückgängig machen."
 
-#: static/js/components-settings.js:1085
+#: static/js/components-settings.js:1142
 msgid "Never"
 msgstr "Nie"
 
-#: static/js/components-settings.js:1097
+#: static/js/components-settings.js:1154
 msgid "Copied"
 msgstr "Kopiert"
 
-#: static/js/components-settings.js:1097
+#: static/js/components-settings.js:1154
 msgid "Copy"
 msgstr "Kopieren"
 
-#: static/js/components-settings.js:1120 static/js/components-settings.js:1159
+#: static/js/components-settings.js:1177 static/js/components-settings.js:1216
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr "Token {name} widerrufen?"
 
-#: static/js/components-settings.js:1274
+#: static/js/components-settings.js:1331
 msgid "Could not refresh feature settings"
 msgstr "Die Funktionseinstellungen konnten nicht neu geladen werden"
 
-#: static/js/components-settings.js:1290
+#: static/js/components-settings.js:1347
 msgid "Could not save feature settings"
 msgstr "Die Funktionseinstellungen konnten nicht gespeichert werden"
 
@@ -1174,11 +1223,6 @@ msgstr "Wähle zuerst einen Ort aus"
 #: static/js/scan.js:350 static/js/scan.js:354
 msgid "no location"
 msgstr "kein Ort"
-
-#: static/js/scan.js:511 static/js/scan.js:519 static/js/scan.js:583
-#: static/js/shelf-fill.js:366 static/js/shelf-fill.js:431
-msgid "error"
-msgstr "Fehler"
 
 #: static/js/scan.js:559
 msgid "Choose the matching game below"

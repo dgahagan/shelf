@@ -378,6 +378,100 @@ def test_a_book_this_run_added_is_no_match_for_the_next(reader, db):
     assert _import_run(db, "Dune", "Dune: A Novel") == ["added", "added"]
 
 
+@overwrites
+@pytest.mark.parametrize("order", [("One", "Two", "Three"), ("Three", "Two", "One")])
+def test_a_bare_title_takes_one_volume_in_words(reader, db, order, overwrite):
+    _hold(db, "Saga")
+    volumes = [f"Saga: Volume {n}" for n in order]
+    assert _import_run(db, *volumes, overwrite=overwrite) == ["updated", "added", "added"]
+    assert _held() == [("Saga", 101), (volumes[1], 102), (volumes[2], 103)]
+
+
+@overwrites
+@pytest.mark.parametrize("sent,done", [
+    (("Saga: Volume 1", "Saga: Volume Two"), ["updated", "added"]),
+    (("Saga: Volume Two", "Saga: Volume 1"), ["added", "updated"]),
+], ids=["1-then-two", "two-then-1"])
+def test_a_volume_in_words_takes_only_its_own_number(reader, db, sent, done, overwrite):
+    _hold(db, "Saga: Volume One")
+    assert _import_run(db, *sent, overwrite=overwrite) == done
+    ids = {title: 101 + n for n, title in enumerate(sent)}
+    assert _held() == [("Saga: Volume One", ids["Saga: Volume 1"]),
+                       ("Saga: Volume Two", ids["Saga: Volume Two"])]
+
+
+# A title that names a part, in words and in digits, over a stored volume.
+PARTS = pytest.mark.parametrize("part", ["Saga: Part One", "Saga: The Graphic Edition, Part 1"],
+                                ids=["words", "digits"])
+
+
+def _volume(part, n):
+    return {"title": part, "subtitle": f"Volume {n}"}
+
+
+@overwrites
+@PARTS
+def test_a_shared_part_hides_no_stored_volume(reader, db, part, overwrite):
+    _hold(db, part, "Volume 1")
+    sent = {**_volume(part, 2), "hardcover_book_id": 902}
+    assert [_import_run(db, sent, overwrite=overwrite) for _ in range(2)] == [["added"], ["updated"]]
+    assert [(r["subtitle"], r["hardcover_book_id"]) for r in _rows()] == [
+        ("Volume 1", None), ("Volume 2", 902)]
+
+
+@overwrites
+@PARTS
+@pytest.mark.parametrize("order", [(1, 2), (2, 1)])
+def test_a_bare_title_takes_one_stored_volume_of_a_part(reader, db, part, order, overwrite):
+    _hold(db, "Saga")
+    books = [_volume(part, n) for n in order]
+    assert _import_run(db, *books, overwrite=overwrite) == ["updated", "added"]
+    assert _held() == [("Saga", 101), (part, 102)]
+
+
+@overwrites
+@PARTS
+@pytest.mark.parametrize("bare", ["Saga", "part"])
+def test_no_volume_of_a_part_takes_a_title_without_one(reader, db, part, bare, overwrite):
+    """Neither the bare title nor the part alone says which of the two it is."""
+    for n in (1, 2):
+        _hold(db, part, f"Volume {n}")
+    db.commit()
+    before = _rows()
+    assert _import_run(db, part if bare == "part" else bare, overwrite=overwrite) == ["added"]
+    assert _rows()[:2] == before
+
+
+@overwrites
+@PARTS
+@pytest.mark.parametrize("bare", ["Saga", "part"])
+def test_a_stored_volume_this_run_added_counts_for_the_next_book(reader, db, part, bare, overwrite):
+    """Volume 1 is held; volume 2, another record of it and the bare title come in."""
+    _hold(db, part, "Volume 1")
+    db.commit()
+    [before] = _rows()
+    books = [_volume(part, 2), _volume(part, 2), part if bare == "part" else bare]
+    assert _import_run(db, *books, overwrite=overwrite) == ["added"] * 3
+    assert _rows()[0] == before
+
+
+@PARTS
+def test_a_part_alone_is_not_taken_by_another_volume(reader, db, part):
+    """Volume 2 is held, so the part without a volume may be either."""
+    _hold(db, part)
+    _hold(db, part, "Volume 2")
+    assert _import_run(db, _volume(part, 1), _volume(part, 2)) == ["added", "updated"]
+    assert [r["hardcover_book_id"] for r in _rows()] == [None, 102, 101]
+
+
+def test_the_series_place_of_another_volume_does_not_count(reader, db):
+    """A pin: the title says which volume it is, whatever volume 2 has stored."""
+    _hold(db, "Saga: Volume 2", "Book 2 of the Saga")
+    _hold(db, "Saga: Volume 1")
+    assert _import_run(db, {"title": "Saga: Volume 1", "subtitle": "Book 1 of the Saga"}) == ["updated"]
+    assert _held() == [("Saga: Volume 2", None), ("Saga: Volume 1", 101)]
+
+
 def test_a_volume_without_a_hardcover_id_still_finds_its_own_item(reader, db):
     """A pin: only the match that cannot be told is refused."""
     _hold(db, "Saga: Volume 1")
@@ -492,6 +586,16 @@ def test_a_merged_volume_gets_its_own_item_and_its_read(reader, db, first, then,
     done = _undated_rows(), _reads(old), _reads(two["id"])
     assert _import_run(db, then, first) == ["updated", "updated"]
     assert (_undated_rows(), _reads(old), _reads(two["id"])) == done
+
+
+@ORDERS
+def test_merged_volumes_in_words_get_their_own_items(reader, db, first, then, runs):
+    """The digits test above covers the reads and their dates."""
+    _hold(db, "Saga: Volume One", hardcover_book_id=9002)
+    in_words = {9001: "Saga: Volume One", 9002: "Saga: Volume Two"}
+    books = [{**book, "title": in_words[book["hardcover_book_id"]]} for book in (first, then)]
+    assert [_import_run(db, *books) for _ in range(2)] == runs
+    assert _held() == [("Saga: Volume One", 9001), ("Saga: Volume Two", 9002)]
 
 
 def test_a_push_of_the_old_item_leaves_the_other_volumes_read_alone(reader, db, monkeypatch):

@@ -35,7 +35,7 @@ in Settings → **Features** keeps its setting across an upgrade. A feature new
 in a release usually starts on; the exceptions are named in its release's
 section below and in
 [Configuration → Features](configuration.md#features) — for example, API
-tokens start off on every upgrade.
+tokens and Trip list start off on every upgrade.
 
 Watch the first start after an upgrade:
 
@@ -56,6 +56,22 @@ the newest version, and a card on Home says when there is one. See
 [Settings → Updates](user-guide/settings.md#updates). The image can appear some
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
+
+### After upgrading to 0.159.0
+
+**Trip list starts off.** It is a new optional page that suggests books for a trip
+and keeps the packing list. Nothing of it shows until a server admin turns it on
+under Settings → **Features**. A new install with the Everything profile has it on.
+See [Trip list](user-guide/trip-list.md).
+
+**An install that showed the Everything profile now shows Custom**, because one
+feature is off. Nothing else changed. Turn on **Trip list**, or apply
+**Everything** again, and it shows Everything.
+
+**Two migrations run on first start.** One adds an empty table, `trip_items`, for
+the packing list. The other sets the new switch to off. No item changes.
+
+**The packing list is in a database backup, not in a portable archive.**
 
 ### After upgrading to 0.158.0
 
@@ -1136,7 +1152,7 @@ Everything is in the `data/` directory:
 
 | Path | Contains | Needed to restore? |
 |---|---|---|
-| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, readers and their guardians, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, encrypted credentials (each person's own Hardcover token, Audiobookshelf key and notification URL included) | Yes |
+| `shelf.db` (+ `-wal`, `-shm`) | Every library's catalog, users and their library memberships, readers and their guardians, settings, loans, gift claims, every person's reading status, reads, journal entries, reading goals, Up Next lists and saved searches, every library's packing list, encrypted credentials (each person's own Hardcover token, Audiobookshelf key and notification URL included) | Yes |
 | `covers/` | Cover images | Optional — covers re-fetch, but "Retry missing covers" on a big library takes a while |
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
@@ -1364,6 +1380,8 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
 - **Reading goals** — set this year's again on Stats after a move.
 - **Up Next lists** (`user_up_next`) — add the items again from their pages
   after a move.
+- **The packing list** (`trip_items`) — it is for one trip. Choose the books
+  again on the [Trip list](user-guide/trip-list.md) page.
 - **Saved searches** (`saved_searches`) — they name this server's locations
   and authors by number, and those numbers can mean something else on another
   server. Save them again after a move.

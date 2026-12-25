@@ -60,6 +60,7 @@
         tmdbPanel: 'components-settings.js',
         igdbPanel: 'components-settings.js',
         maintenancePanel: 'components-settings.js',
+        seriesBackfillPanel: 'components-settings.js',
         csvImportPanel: 'components-settings.js',
         archivePanel: 'components-settings.js',
         sharePanel: 'components-settings.js',

@@ -300,6 +300,13 @@ class TestSingleWritePath:
         assert "app/services/saved_searches.py" in writers, writers
         assert set(writers) == {"app/services/saved_searches.py"}, writers
 
+    def test_only_trip_writes_trip_items(self):
+        """The trip list: `app/services/trip.py` is the one writer of
+        `trip_items`. No migration writes rows, so there is no second allowed
+        file. `UPDATE OR <conflict>` counts too: the merge uses it."""
+        writers = _writers_of("trip_items")
+        assert set(writers) == {"app/services/trip.py"}, writers
+
     def test_the_writer_scan_sees_a_split_literal_and_skips_a_comment(self, tmp_path):
         """The scan the pins above share (G53, G88)."""
         source = tmp_path / "rival.py"

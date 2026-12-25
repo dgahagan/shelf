@@ -1201,6 +1201,23 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (146, "Add household_members finished sharing",
      "ALTER TABLE household_members ADD COLUMN share_finished "
      "INTEGER NOT NULL DEFAULT 0"),
+    # The packing list of each library (app/services/trip.py, its one writer).
+    # A row means "on the list", so an item is on one list at most. A stock
+    # tenant view (_DIRECT_TENANT_TABLES) reads it. household_id has no foreign
+    # key, as in 127: delete_household sweeps the rows. A numbered entry *and*
+    # an identical MIGRATION_TABLES copy (G1).
+    (147, "Add the trip list", """CREATE TABLE IF NOT EXISTS trip_items (
+    item_id      INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    household_id INTEGER NOT NULL,
+    packed       INTEGER NOT NULL DEFAULT 0 CHECK (packed IN (0, 1))
+)"""),
+    # Off on every upgrade, whatever the profile: the shape of 53, not of 135.
+    # An install with a user is an upgrade; a new one gets its row from the
+    # profile chosen at setup (G135).
+    (148, "Start the trip list off on upgrade",
+     """INSERT OR IGNORE INTO settings (key, value)
+        SELECT 'feature.trip', '0'
+        WHERE EXISTS (SELECT 1 FROM users)"""),
 )
 
 MIGRATION_TABLES = """
@@ -1307,6 +1324,14 @@ CREATE TABLE IF NOT EXISTS user_up_next (
     PRIMARY KEY (user_id, item_id)
 );
 CREATE INDEX IF NOT EXISTS idx_user_up_next_item ON user_up_next(item_id);
+
+-- The trip list. Also created by migration 147 for upgrades. One packing list
+-- per library; a row means "on the list". Read through trip_items_live.
+CREATE TABLE IF NOT EXISTS trip_items (
+    item_id      INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    household_id INTEGER NOT NULL,
+    packed       INTEGER NOT NULL DEFAULT 0 CHECK (packed IN (0, 1))
+);
 
 CREATE TABLE IF NOT EXISTS user_settings (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2668,7 +2693,7 @@ _DIRECT_TENANT_TABLES = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
     "periodical_publications", "borrow_requests", "fill_sessions",
-    "fill_entries", "reader_guardians",
+    "fill_entries", "reader_guardians", "trip_items",
 )
 
 

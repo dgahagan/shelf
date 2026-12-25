@@ -17,7 +17,9 @@ Relationships are manual-first. Shelf adds only **Format** links by itself, and 
 
 For the title check, titles are compared in any script, without a leading *The*, *A* or *An* and without the subtitle, and accents on Latin and Greek letters do not matter. A title with no letter or digit matches nothing.
 
-Numbers after the title must agree too, in the title or in the item's subtitle field, so *Saga: Volume 1* is not linked to *Saga: Volume 2*. A title that goes on with a volume number is not linked to the title alone (*Saga*). Another number that only one of the two has, such as a year or an edition, does not stop a link, unless your items show that the title has several volumes. Numbers written as words (*Book Two*) are not read.
+Numbers after the title must agree too, in the title or in the item's subtitle field, so *Saga: Volume 1* is not linked to *Saga: Volume 2*. A title that goes on with a volume number in digits or roman numerals is not linked to the title alone (*Saga*). Another number that only one of the two has, such as a year or an edition, does not stop a link, unless your items show that the title has several volumes. When the titles have the same number and the subtitle fields name two volumes, the items are not linked: *Saga: Part 1* with *Volume 1* is not the one with *Volume 2*.
+
+A number written as a word counts too when it stands beside a word such as *Volume*, *Book* or *Part*, up to twelve: *Book One* and *Book Two* stay apart, and *Book One* matches *Book 1*. This works in English, German, French, Italian, Dutch, Polish and Russian, and for 第一巻, 上 and 下 in Japanese and Chinese. If only one of the two titles has a number and it is such a word, it is treated like a year.
 
 If you remove a wrong link, it stays removed when the titles or these numbers differ in that check and the items share no ISBN. Otherwise the next sync or import adds it again. A sync or import never removes a link, so a wrong one that is already there stays until you remove it. The [item page guide](user-guide/items.md) shows where links appear.
 

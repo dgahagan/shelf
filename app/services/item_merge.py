@@ -44,7 +44,7 @@ from dataclasses import dataclass
 
 from app import household
 from app.services import (borrow_requests, covers, fill_sessions, gifts, item_copies, item_write,
-                          lists, reading, series_names, up_next)
+                          lists, reading, series_names, trip, up_next)
 from app.services.isbn import canonical_isbn_pair
 
 FILL = "fill"          # take the other row's value when the kept row has none
@@ -456,6 +456,10 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     ``user_reads`` rows move with it (``reading.reparent``). So does each
     reader's place in their Up Next queue (``up_next.reparent``).
 
+    The library's packing list follows too, with its packed box
+    (``trip.reparent``): the kept item is listed if either was, and packed if
+    either was.
+
     ``borrow_requests`` are moved, pending and decided alike
     (``_reparent_requests``). A pending request is a person waiting on an
     answer; losing it to the cascade would leave them waiting with nobody
@@ -484,6 +488,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     _reparent_copies(db, keep_id, other_id)
     lists.reparent(db, keep_id, other_id)
     gifts.reparent(db, keep_id, other_id)
+    trip.reparent(db, keep_id, other_id)
 
 
 def _seed_first_copy(db, item) -> None:

@@ -25,7 +25,7 @@ form lists what each choice turns on:
   journal, Store Mode, Gift ideas, Music, Periodicals and Shelf Fill.
 - **Everything** — all of Standard, plus Sharing, Valuation, Price alerts,
   Buy links, Photo Intake, Release radar,
-  [Digitization](items.md#digitization), Collector tools, API tokens, and the
+  [Trip list](trip-list.md), [Digitization](items.md#digitization), Collector tools, API tokens, and the
   Hardcover, Audiobookshelf, Komga and RomM integrations.
 
 Not sure? Keep **Standard**. This is only a starting point, and Shelf can help
@@ -82,7 +82,7 @@ appear until you turn it on under Settings → Features.
 
 The desktop bar keeps **Browse**, **Scan**, **Store** and **Discover** as tabs
 and gathers the rest into two menus: **Explore** (Series, Music, Periodicals,
-Stats) and **Tools** (Photo Intake, Shelf Fill). Click a menu's name to open
+Stats) and **Tools** (Photo Intake, Shelf Fill, Trip list). Click a menu's name to open
 it; Escape, a click elsewhere, or tabbing out of it closes it. A menu with only one page available
 — Tools without a vision provider, for instance — shows that page as a plain
 tab instead, and a menu with none does not appear. On a phone the bar folds
@@ -98,6 +98,7 @@ Shelf opens on **Home** — a read-only overview of your collection. Click
 | **Scan** | The workhorse: camera or hardware scanner, eight modes, title search, and Add by hand for anything no lookup can find. [Scanning](scanning.md) |
 | **Browse** | Your catalog — grid or list, filters, search, bulk edit. [Browse & search](browse-and-search.md) |
 | **Shelf Fill** (under Tools) | Keep one shelf selected and scan items onto it (members and owners). [Shelf Fill](shelf-fill.md) |
+| **Trip list** (under Tools) | Suggests books for a trip and keeps the packing list (members and owners). [Trip list](trip-list.md) |
 | **Series** (under Explore) | Library grouped by series with gap detection. [Series](series.md) |
 | **Music** (under Explore) | Your releases, and MusicBrainz search to add more. [Music](music.md) |
 | **Periodicals** (under Explore) | Magazine publications and their issues. [Periodicals](periodicals.md) |

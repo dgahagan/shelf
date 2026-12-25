@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.responses import StreamingResponse
 
 from app.row_ids import RowId, fits_sqlite_int
-from app import i18n, numbers
+from app import household, i18n, numbers
 from app.auth import require_role, require_self, require_server_admin
 from app.features import require_feature
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
@@ -373,6 +373,134 @@ def _store_pushed_ids(item_id: int, result: dict, user_id: int, hc_id: int) -> N
         if hardcover.ids_still_bound(db, user_id, hc_id):
             updates["hardcover_user_book_id"] = result.get("hardcover_user_book_id")
         item_write.update_item_fields(db, item_id, updates)
+
+
+#: Libraries whose series lookup is running now. Shelf is one server process.
+_series_running: set[int] = set()
+#: Per library, the last book an unfinished run got an answer for: the next run starts after it.
+_series_resume: dict[int, int] = {}
+#: Failures in a row that end a run.
+_SERIES_FAILURES = 5
+
+
+def _fill_series(item_id: int, isbn: str, found: dict) -> bool:
+    """Store a looked-up series on an item that still has none.
+
+    `isbn` is the number that was looked up. A run can take an hour, so the row
+    is read again under the write lock (G18). It is left alone when its ISBN
+    changed, it is no longer a book, it went to Trash, or a series was typed in
+    meanwhile; a number typed in before stays too. Returns whether anything
+    was stored.
+    """
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT series_position, media_type FROM items_live "
+            "WHERE id = ? AND isbn = ? AND TRIM(COALESCE(series_name, '')) = ''",
+            (item_id, isbn),
+        ).fetchone()
+        if not row or row["media_type"] not in BOOK_MEDIA_TYPES:
+            return False
+        updates = {"series_name": found["series_name"]}
+        if row["series_position"] is None:
+            updates["series_position"] = found.get("series_position")
+        update_item_fields(db, item_id, updates)
+    return True
+
+
+@router.get("/series-backfill/stream")
+async def backfill_series_stream(request: Request, _=Depends(require_role("admin")),
+                                 __=Depends(require_feature("hardcover"))):
+    """SSE endpoint: look up series name and number for books that have none.
+
+    A scan asks Hardcover for the series only at that moment, so books added
+    before the token was saved, or by CSV import, never get one. By ISBN only:
+    a title search could put a book in the wrong series.
+
+    One run for each library at a time. A run that ends early is picked up by
+    the next one after the last book that got an answer.
+
+    `household_id` names the library the page was drawn for. The active library
+    is one cookie for all tabs, so an old page could otherwise fill another
+    library's books (G226). It is only compared, never used to choose books.
+    """
+    def frame(**msg):
+        return f"data: {json.dumps(msg)}\n\n"
+
+    library = household.current_household.get()
+    if request.query_params.get("household_id") != str(library):
+        # 200 and one frame: an EventSource cannot read a 4xx (G125).
+        switched = i18n.gettext("The active library has changed. Reload Settings to start the series lookup.")
+        return StreamingResponse(iter([frame(type="error", message=switched)]),
+                                 media_type="text/event-stream")
+    placeholders = ",".join("?" * len(BOOK_MEDIA_TYPES))
+    with get_db() as db:
+        token = get_setting(db, "hardcover_token")
+        items = db.execute(
+            f"SELECT id, isbn, title FROM items_live "
+            f"WHERE TRIM(COALESCE(series_name, '')) = '' AND COALESCE(isbn, '') != '' "
+            f"AND media_type IN ({placeholders}) ORDER BY id",
+            tuple(BOOK_MEDIA_TYPES),
+        ).fetchall()
+    # Read here: the stream runs after the request's language is gone.
+    stopped = {
+        "no_credential": i18n.gettext("Shelf has no Hardcover token. A server admin can save one under Settings → Integrations."),
+        "rejected": i18n.gettext("Hardcover refused the token. A server admin can check it under Settings → Integrations."),
+        "rate_limited": i18n.gettext("Hardcover asked Shelf to slow down. Try again later; what was found is saved."),
+    }
+    gave_up = {
+        "transport_failed": i18n.gettext("Hardcover did not answer five times in a row. Try again later; what was found is saved."),
+        "raised": i18n.gettext("Series lookup failed — check server logs"),
+    }
+    already_running = i18n.gettext("A series lookup is already running in this library.")
+
+    async def event_stream():
+        if not token:
+            yield frame(type="error", message=stopped["no_credential"])
+            return
+        if library in _series_running:
+            yield frame(type="error", message=already_running)
+            return
+        _series_running.add(library)  # nothing awaits between the check and this
+        try:
+            last = _series_resume.get(library, 0)
+            queue = [i for i in items if i["id"] > last] + [i for i in items if i["id"] <= last]
+            success = failed = in_a_row = 0
+            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+                for n, item in enumerate(queue, 1):
+                    status = "no series"
+                    try:
+                        result = await hardcover.lookup_by_isbn(item["isbn"], client, token=token)
+                        outcome = result.outcome
+                        if result.found and result.payload.get("series_name"):
+                            status = "skipped"  # the book changed during the run (G308)
+                            if _fill_series(item["id"], item["isbn"], result.payload):
+                                success += 1
+                                status = "found"
+                    except Exception:
+                        logger.exception("Series lookup failed for item %d", item["id"])
+                        outcome = "raised"
+                    if outcome in stopped:
+                        yield frame(type="error", message=stopped[outcome])
+                        return
+                    if outcome in gave_up:
+                        failed += 1
+                        in_a_row += 1
+                        status = "error"
+                    else:
+                        in_a_row = 0
+                        _series_resume[library] = item["id"]
+                    yield frame(type="progress", current=n, total=len(queue),
+                                title=item["title"] or item["isbn"], status=status)
+                    if in_a_row == _SERIES_FAILURES:
+                        yield frame(type="error", message=gave_up[outcome])
+                        return
+            _series_resume.pop(library, None)
+            yield frame(type="done", success=success, failed=failed, total=len(queue))
+        finally:
+            _series_running.discard(library)
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
 @router.get("/export/stream")
@@ -827,10 +955,12 @@ def _of_the_same_volume(book: dict, candidates: list, added: list) -> list:
     """The candidates that may be `book`, by the numbers after the main title
     (`title_match.same_volume`).
 
-    Items that agree stand alone. Without one, an item stays when the numbers
-    cannot tell ("Dune" and "Dune: 50th Anniversary Edition"), but only when
-    - the book, all candidates and the items this run `added` hold one set of
-      numbers at most, or a bare title could be any of the volumes;
+    Items that agree stand alone, except one that could be another volume too:
+    "Saga: Part One" when the library stores volumes 1 and 2 of that part. Without
+    an item that agrees, one stays when the numbers cannot tell ("Dune" and "Dune:
+    50th Anniversary Edition"), but only when
+    - the book, all candidates and the items this run `added` name one volume at
+      most, or a bare title could be any of them;
     - the item has no Hardcover id. Its id would be another book's, because the
       look-up by id came first;
     - a numbered book brings an id, or nothing would keep the next volume off
@@ -839,11 +969,11 @@ def _of_the_same_volume(book: dict, candidates: list, added: list) -> list:
     ours = _subtitle_key(book["title"], book.get("subtitle"))
     keys = [_subtitle_key(row["title"], row["subtitle"]) for row in candidates]
     answers = [title_match.same_volume(ours, key) for key in keys]
+    known = keys + [_subtitle_key(row["title"], row["subtitle"]) for row in added]
     if True in answers:
-        return [row for row, answer in zip(candidates, answers) if answer]
-    keys += [_subtitle_key(row["title"], row["subtitle"]) for row in added]
-    numbers = {title_match.subtitle_numbers(key) for key in (ours, *keys)} - {()}
-    if len(numbers) > 1:
+        return [row for row, key, answer in zip(candidates, keys, answers)
+                if answer and title_match.not_among_volumes(ours, key, known)]
+    if not title_match.one_volume([ours, *known]):
         return []
     if title_match.subtitle_numbers(ours) and not book.get("hardcover_book_id"):
         return []

@@ -6,6 +6,7 @@ every request the browser makes outside the prefix and every in-prefix 404.
 The contract: after each walk, both lists are empty.
 """
 import sqlite3
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -576,6 +577,51 @@ def test_a_vision_save_loads_settings_under_the_prefix(server, browser):
     with pg.expect_navigation(url=f"{server['url']}/settings"):
         form.get_by_role("button", name="Save").click()
     expect(form.locator("#ollama_ingest_long_edge")).to_have_value("896")
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_the_trip_list_under_the_prefix(server, browser):
+    """Both redirects are followed, and no press leaves the prefix."""
+    book = insert_item(server["data_dir"], title="Prefix Trip", media_type="book",
+                       isbn="9780000700001", owned=1)
+    ctx = browser.new_context(locale="en-US")
+    try:
+        pg = _login(ctx, server)
+        pg.goto(f"{server['url']}/trip")
+        pg.get_by_test_id("trip-plan").click()
+        pg.get_by_test_id(f"trip-pick-{book}").check()
+        pg.get_by_test_id("trip-add").click()
+        pg.wait_for_url(f"{server['url']}/trip")
+        box = pg.get_by_test_id(f"trip-pack-{book}")
+        with pg.expect_response(f"{server['url']}/api/trip/{book}"):
+            box.click()
+        expect(box).to_be_checked()
+        asked = []
+
+        def accept(dialog):
+            asked.append(dialog.message)
+            dialog.accept()
+        pg.once("dialog", accept)
+        with pg.expect_navigation(url=f"{server['url']}/trip"):
+            pg.get_by_test_id("trip-clear").click()
+        assert asked == ["Clear the packing list for everyone in this library?"]
+        expect(pg.get_by_test_id("trip-empty")).to_be_visible()
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+def test_the_series_lookup_streams_under_the_prefix(server, browser):
+    """No token is saved here, so the stream answers one sentence and asks nobody."""
+    ctx = browser.new_context(locale="en-US")
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings?tab=data")
+    panel = pg.get_by_test_id("series-backfill")
+    stream = f"{PREFIX}/api/hardcover/series-backfill/stream"
+    with pg.expect_request(lambda r: urlsplit(r.url).path == stream):
+        panel.get_by_role("button", name="Fetch Missing Series").click()
+    expect(panel.get_by_role("status")).to_contain_text("Shelf has no Hardcover token.")
     assert_page_clean(pg)
     ctx.close()
 

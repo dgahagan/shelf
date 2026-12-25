@@ -193,6 +193,29 @@ class TestTitlesInEveryScript:
         ("P\u00e2t\u00e9", "\u00c9t\u00e9"),
         ("T\u00edtulo", "T"),
         ("M\u00e1s", "S\u00e9"),
+        # Another volume, its number a word
+        ("The Bad Beginning: Book the First", "The Bad Beginning: Book the Second"),
+        ("Mistborn: The Graphic Edition, Volume One", "Mistborn: The Graphic Edition, Volume Two"),
+        ("Capital: Volume One Part Two", "Capital: Volume Two Part One"),
+        ("The Walking Dead Compendium Volume One", "The Walking Dead Compendium Volume Two"),
+        ("Collected Stories Volume One", "Collected Stories Volume Two"),
+        ("My First Book of Animals", "My Second Book of Animals"),
+        ("Der Zauberberg: Erster Band", "Der Zauberberg: Zweiter Band"),
+        ("Krieg und Frieden: Band eins", "Krieg und Frieden: Band zwei"),
+        ("Eragon: Das erste Buch", "Eragon: Das zweite Buch"),
+        ("Les Misérables: Tome premier", "Les Misérables: Tome deuxième"),
+        ("Les Misérables: Tome un", "Les Misérables: Tome deux"),
+        ("Les Misérables: Première partie", "Les Misérables: Seconde partie"),
+        ("I promessi sposi: Volume primo", "I promessi sposi: Volume secondo"),
+        ("I promessi sposi: Parte prima", "I promessi sposi: Parte seconda"),
+        ("De ontdekking van de hemel: Deel een", "De ontdekking van de hemel: Deel twee"),
+        ("De ontdekking van de hemel: Eerste deel", "De ontdekking van de hemel: Tweede deel"),
+        ("Мёртвые души: Том первый", "Мёртвые души: Том второй"),
+        ("Мёртвые души. Том первый", "Мёртвые души. Том второй"),
+        ("Война и мир. Книга первая", "Война и мир. Книга вторая"),
+        ("Тихий Дон: Книга третья", "Тихий Дон: Книга четвёртая"),
+        ("ロード・オブ・ザ・リング 前編", "ロード・オブ・ザ・リング 後編"),
+        ("デスノート ザ・ラスト・ネーム 前編", "デスノート ザ・ラスト・ネーム 後編"),
     ))
     def test_another_title_is_refused(self, ours, found):
         assert synopsis._title_close_enough(ours, found) is False
@@ -229,6 +252,8 @@ class TestTitlesInEveryScript:
         ("20,000 Leagues Under the Sea", "20000 Leagues Under the Sea"),
         ("20000 Leagues Under the Sea Illustrated Classic Edition",
          "20,000 Leagues Under the Sea Illustrated Classic Edition"),
+        # A number word with no volume word beside it is an ordinary word.
+        ("ready player one ernest cline 2011", "Ready Player One"),
     ])
     def test_a_found_title_that_is_part_of_ours_is_accepted(self, ours, found):
         assert synopsis._title_close_enough(ours, found) is True
@@ -268,7 +293,8 @@ class TestTitlesInEveryScript:
         ("Война и мир", None, "Война и мир", "About it."),
         # With an author, only the author is checked.
         ("Идиот 1", "Лев Толстой", "Война и мир", "About it."),
-    ], ids=["another-title", "own-title", "author-only"])
+        ("Мёртвые души. Том первый", None, "Мёртвые души. Том второй", None),
+    ], ids=["another-title", "own-title", "author-only", "another-word-volume"])
     @respx.mock
     @pytest.mark.asyncio
     async def test_the_description_that_is_stored(self, title, authors, found, stored):

@@ -280,6 +280,12 @@ def _isolated_db(tmp_path, monkeypatch):
     import app.services.outbound as outbound_mod
     outbound_mod.reset()
 
+    # Reset which libraries run a series lookup and where one stopped (G13):
+    # a run left open in one test would refuse or re-order the next test's.
+    import app.routers.hardcover as hardcover_router_mod
+    monkeypatch.setattr(hardcover_router_mod, "_series_running", set())
+    monkeypatch.setattr(hardcover_router_mod, "_series_resume", {})
+
     # Reset the cover enrichment queue. Its asyncio.Queue binds to the loop
     # it is created on, and the counters are process-global, so a carried-over
     # queue leaks depth and gave-up counts into unrelated tests.
@@ -1135,6 +1141,9 @@ def two_households(client):
             db.execute(
                 "INSERT INTO user_up_next (user_id, item_id, position) VALUES (?, ?, 1)",
                 (user["id"], ids[hid]["item"]))
+            # The library's packing list: its marker item, packed.
+            db.execute("INSERT INTO trip_items (item_id, household_id, packed) VALUES (?, ?, 1)",
+                       (ids[hid]["item"], hid))
             # One saved search per library, owned by that library's admin:
             # the search routes' {search_id}.
             ids[hid]["search"] = db.execute(

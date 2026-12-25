@@ -288,6 +288,37 @@ def test_a_backup_from_before_the_switch_restores_with_sharing_off(admin_client,
     assert flags and set(flags) == {(0,)}
 
 
+def _trip():
+    switch = _query("SELECT value FROM settings WHERE key = 'feature.trip'")
+    return switch, _query("SELECT item_id, household_id, packed FROM trip_items ORDER BY 1")
+
+
+def test_a_backup_carries_the_packing_list_and_its_switch(admin_client):
+    """Both come back as they were, whatever the server had at the time."""
+    _add_books(2)
+    first, second = _query("SELECT id FROM items ORDER BY id LIMIT 2")
+    turn = "/api/settings/features/trip"
+    assert admin_client.post("/api/trip/add", data={"item_ids": [first[0], second[0]]}).status_code == 200
+    assert admin_client.post(f"/api/trip/{first[0]}", data={"state": "packed"}).status_code == 200
+    assert admin_client.post(turn, data={"enabled": "1"}, follow_redirects=False).status_code == 303
+    content, before = _backup(admin_client), _trip()
+    assert before[0] == [("1",)] and before[1] == [(first[0], 1, 1), (second[0], 1, 0)]
+    with database.get_db() as conn:
+        conn.execute("DELETE FROM trip_items")
+        conn.execute("UPDATE settings SET value = '0' WHERE key = 'feature.trip'")
+
+    assert _restore(admin_client, content)["ok"] is True
+
+    assert _trip() == before
+    assert admin_client.get("/trip").status_code == 200
+
+
+def test_a_backup_from_before_the_trip_list_restores_with_it_off(admin_client, tmp_path):
+    """The restore is an upgrade, and a new feature starts off on every one."""
+    assert _restore(admin_client, _legacy_backup(tmp_path))["ok"] is True
+    assert _trip() == ([("0",)], [])
+
+
 def test_the_migration_runs_with_no_household_and_no_user(admin_client, admin_user, monkeypatch):
     content = _backup(admin_client)
     in_request, in_migration = [], []

@@ -188,6 +188,26 @@ def test_the_next_volume_in_a_series_is_the_readers(client, world):
     assert "#3 Saga 3" in line(client.get("/series/Saga").text)
 
 
+def test_the_trip_suggestions_are_the_readers_and_the_list_is_the_librarys(client, world):
+    """Olive picks as Mia: Mia's unread books, on the one list of the library."""
+    blank = world["blank"]
+
+    def picks():
+        return set(re.findall(r'data-testid="trip-pick-(\d+)"', client.get("/trip?plan=1").text))
+
+    with get_db() as db:
+        db.execute("UPDATE items SET owned = 1, media_type = 'book'")
+    assert client.post(f"/api/items/{blank}/reading-status", data={"status": "read"}).status_code == 200
+    mine = picks()
+    assert str(blank) not in mine and str(world["mia_book"]) in mine
+    _reading_as(client, world["reader"])
+    assert str(blank) in picks() and str(world["mia_book"]) not in picks()
+    assert client.post("/api/trip/add", data={"item_ids": [blank]}).status_code == 200
+    _back_to_me(client)
+    assert _physical("SELECT item_id, household_id FROM trip_items") == [(blank, 1)]
+    assert f'data-testid="trip-row-{blank}"' in client.get("/trip").text
+
+
 def test_the_reading_goal_is_the_readers(client, world):
     _reading_as(client, world["reader"])
     resp = client.post("/api/stats/reading-goal",

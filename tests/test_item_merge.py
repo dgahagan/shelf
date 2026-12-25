@@ -834,3 +834,22 @@ class TestEditLocation:
         with get_db() as db:
             assert _item(db, item_id)["location_id"] is None
             assert not _copies(db, item_id)
+
+
+@pytest.mark.parametrize("kept, other, expected", [
+    (None, None, None),
+    (0, None, 0), (1, None, 1), (None, 0, 0), (None, 1, 1),
+    (0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 1),
+])
+def test_the_packing_list_follows_the_merge(admin_client, kept, other, expected):
+    """None is not listed, 0 is listed, 1 is packed (G208)."""
+    with get_db() as db:
+        keep, gone = (_insert_item(db, title="Same", isbn=None) for _ in range(2))
+        for item_id, packed in ((keep, kept), (gone, other)):
+            if packed is not None:
+                db.execute("INSERT INTO trip_items (item_id, household_id, packed) VALUES (?, 1, ?)",
+                           (item_id, packed))
+    _merge(admin_client, keep, gone)
+    with get_db() as db:
+        rows = [tuple(r) for r in db.execute("SELECT item_id, packed FROM trip_items")]
+    assert rows == ([] if expected is None else [(keep, expected)])

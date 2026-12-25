@@ -120,8 +120,8 @@ def test_a_server_admin_viewer_sees_the_instance_cards_and_no_library_control(
     for name in LIBRARY_HEADINGS:
         assert not _has_heading(html, name), name
     # No control that opens a library stream: valuation run, Hardcover
-    # import and export, cover retry and synopsis backfill.
-    for testid in ("valuation-run", "hc-import", "hc-export"):
+    # import and export, series lookup, cover retry and synopsis backfill.
+    for testid in ("valuation-run", "hc-import", "hc-export", "series-backfill"):
         assert f'data-testid="{testid}"' not in html, testid
     for stream in ("startValuation", "startImport", "startExport", "startRetry", "startSynopses"):
         assert stream not in html, stream

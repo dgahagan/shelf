@@ -37,6 +37,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Locations](user-guide/locations.md) | Nested locations: creating, moving, renaming and deleting them, the page of each one, printing QR labels, and what a full path means |
 | [Finding a copy](user-guide/finding-a-copy.md) | Find this copy: one copy's recorded location, its parents and its neighbours in Arrange order |
 | [Shelf Fill](user-guide/shelf-fill.md) | Rapid placement: keep a shelf selected and scan items onto it one after another |
+| [Trip list](user-guide/trip-list.md) | Suggestions for which books to take on a trip, and the library's shared packing list |
 | [Copy labels](user-guide/labels.md) | Barcodes for individual copies: assigning codes, printing Avery label sheets, what each Scan mode does with one |
 | [Audits](user-guide/audits.md) | Shelf and whole-library audits from Scan → Inventory: the report, marking copies missing, what clears a mark |
 | [Series](user-guide/series.md) | Series page, search, each series' own page, your next volume, gaps, Hardcover completeness checks, release radar (watched series, upcoming releases), rename/merge/disband |

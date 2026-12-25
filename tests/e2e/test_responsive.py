@@ -90,6 +90,7 @@ PAGES = (
     ("settings:features", "/settings", "tab-features"),
     ("shelf fill", "/shelf-fill", None),
     ("up next", "/up-next", None),
+    ("trip suggestions", "/trip?plan=1", None),
     ("version", "/settings/version", None),
     # Five pages that are only worth measuring with a row on them: `walk_rows`
     # seeds the rows and `SHOWN` names the element that proves they are drawn.

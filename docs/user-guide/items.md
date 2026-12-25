@@ -666,7 +666,9 @@ this would delete but that has journal entries is closed as did not finish
 and kept instead. An item in a member's
 [Up Next list](home.md#your-up-next-list) stays there as the kept record; if
 both records were in it, the earlier place is kept. It leaves the list of a
-member whose merged status is in progress.
+member whose merged status is in progress. On the library's
+[packing list](trip-list.md) the kept record is listed if either record was, and
+packed if either was.
 If any merged-away record is
 [private](users-and-roles.md#private-items), the kept record becomes private
 too, so a merge never shows viewers what was hidden from them. Shelf asks first,

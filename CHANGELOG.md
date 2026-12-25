@@ -4,6 +4,50 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.159.0] - 2026-12-25
+
+Both new features here were written by [@GpsM2](https://github.com/GpsM2): a trip
+list, and a way to fetch the series of the books you already have.
+
+### Added
+
+- **Choose books for a trip and pack them.** A new optional page, **Trip list**,
+  suggests books you own, have at home and have not read: first the next volume of
+  each series you have started, then what you marked Want to Read, then the rest. Tick
+  the ones to take, and they become one packing list for the library, with each book's
+  location and a box for "packed". It is off after an upgrade: turn it on in Settings
+  → Features or with **Help me choose**. See
+  [Trip list](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/trip-list.md).
+  Asked for in [#317](https://github.com/dgahagan/shelf/issues/317). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#324](https://github.com/dgahagan/shelf/pull/324).
+- **Fetch the series of books you already have.** Shelf asked Hardcover for a series
+  only at the moment of a scan, so books added before you saved a token never got one.
+  **Fetch Missing Series** (Settings → Data → Maintenance, for the library's owner) looks
+  up name and number by ISBN. It never changes a series you entered. It is slow, about
+  half an hour for 1,000 books. You can stop it, and it goes on from there next time. See
+  [Books you added before connecting Hardcover](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#books-you-added-before-connecting-hardcover).
+  Asked for in [#325](https://github.com/dgahagan/shelf/issues/325). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in
+  [#326](https://github.com/dgahagan/shelf/pull/326).
+
+### Fixed
+
+- **Volumes whose numbers are words stay apart.** "Mistborn: Book One" and "Mistborn:
+  Book Two" could be taken for one book by **Import library**, by the format links of an
+  Audiobookshelf sync or Audible import, by **Fetch synopsis** for an item with no author,
+  and by Photo Intake, which could also mix up "Ready Player One" and "Ready Player Two".
+  Shelf now reads number words up to twelve beside a word such as Volume, Book or Part, in
+  English, German, French, Italian, Dutch, Polish and Russian, and 第一巻, 上 and 下 in
+  Japanese and Chinese. "Volume One" also matches "Volume 1". Links and items that are
+  already there stay. A photo of "The Final Empire (Mistborn, Book One)" with a printed
+  ISBN may add a second item if you hold "The Final Empire" without an ISBN, as it
+  already does for "Book 1".
+- **Two volumes of one part stay apart when only the subtitle field names the volume.**
+  "Saga: Part 1" with the subtitle "Volume 2" was taken for the one with "Volume 1" by
+  **Import library** and by the format links, and was never added. A few books whose
+  subtitle fields name different numbers may be added once more.
+
 ## [0.158.0] - 2026-12-25
 
 ### Added
@@ -10369,6 +10413,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.159.0]: https://github.com/dgahagan/shelf/releases/tag/v0.159.0
 [0.158.0]: https://github.com/dgahagan/shelf/releases/tag/v0.158.0
 [0.157.0]: https://github.com/dgahagan/shelf/releases/tag/v0.157.0
 [0.156.0]: https://github.com/dgahagan/shelf/releases/tag/v0.156.0

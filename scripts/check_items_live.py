@@ -693,6 +693,15 @@ ALLOWLIST: dict[str, dict[str, int]] = {
 #: both keys here on purpose, and an entry under one must never excuse a
 #: read in the other.
 COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
+    "app/services/trip.py": {
+        # _LEFT — whether a copy of the book left the library. copies_live
+        # hides that copy, so through the view a book whose last copy left
+        # reads as one that never had a copy, and would be suggested. The
+        # item comes from items_live in every statement that uses it.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT 1 FROM item_copies d WHERE d.item_id = i.id": 1,
+    },
     "app/services/copy_labels.py": {
         # next_number — a trashed copy still holds its copy_barcode UNIQUE
         # slot, so the next generated number must see it (G107's first
@@ -922,6 +931,7 @@ TENANT_VIEWS: dict[str, str] = {
     "fill_sessions": "fill_sessions_live",
     "fill_entries": "fill_entries_live",
     "reader_guardians": "reader_guardians_live",
+    "trip_items": "trip_items_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -946,6 +956,7 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "fill_sessions",
         "fill_entries",
         "reader_guardians",
+        "trip_items",
     }
 )
 
