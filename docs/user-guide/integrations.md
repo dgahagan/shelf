@@ -587,7 +587,10 @@ conservative one-second outbound pacing is its own policy, not a BNE-published
 rate limit.
 
 Apart from credentials you explicitly configure, lookups send only the ISBN
-or UPC — never your account, collection or personal data. Requests to every provider are paced using
+or UPC — never your account, collection or personal data. For a German book
+with no series, Shelf asks the Deutsche Nationalbibliothek a second time, by the
+title and author it gave (see [Series](series.md#where-a-scanned-books-series-comes-from)).
+Requests to every provider are paced using
 published limits or conservative Shelf defaults. UPC Item DB's free tier is
 the tightest of them at six lookups a minute, so Shelf leaves ten seconds
 between consecutive barcode lookups: scanning a stack of discs or games is

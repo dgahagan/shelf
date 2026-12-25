@@ -9,7 +9,9 @@ check, which is off by default.
 **Is my data sent anywhere?**
 Only the ISBN/UPC being looked up goes to metadata providers — plus the title,
 where that is all Shelf has: a title search, or a Photo Intake row typed DVD or
-Video Game, whose title goes to TMDb or IGDB when you confirm it. Photo Intake
+Video Game, whose title goes to TMDb or IGDB when you confirm it. For a German
+book with no series, the title and author go to the Deutsche Nationalbibliothek,
+which had just named them. Photo Intake
 also sends the photo to whichever vision provider you configured — choose
 Ollama for fully local. Share links are served by *your* server.
 The optional update check, off by default, asks GitHub once a day for the newest
