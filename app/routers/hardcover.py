@@ -17,7 +17,7 @@ from app.features import require_feature
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.json_body import json_object
-from app.services import hardcover, covers, lists, publish_year, restore_report, user_settings
+from app.services import hardcover, covers, lists, publish_year, restore_report, title_match, user_settings
 from app.services import isbn as isbn_svc
 from app.services import rating as rating_svc
 from app.services import item_write
@@ -655,14 +655,24 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
+def _whole_title(title: str) -> str:
+    """The title in lower case and trimmed, with each accent in one form (NFC)."""
+    import unicodedata
+    return unicodedata.normalize("NFC", title).lower().strip()
+
+
+def _main_title(title: str) -> str:
+    """`_whole_title` without a leading English article and without the subtitle."""
+    t = re.sub(r"^(the|a|an)\s+", "", _whole_title(title))
+    return re.sub(r"\s*[:—–\-]\s.*$", "", t)
+
+
 def _normalize_title(title: str) -> str:
-    """Normalize a title for fuzzy matching."""
-    t = title.lower().strip()
-    t = re.sub(r"^(the|a|an)\s+", "", t)
-    t = re.sub(r"\s*[:—–\-]\s.*$", "", t)  # strip subtitle
-    t = re.sub(r"[^\w\s]", "", t)
-    t = re.sub(r"\s+", " ", t).strip()
-    return t
+    """The key a book is matched by: `title_match.title_key` of `_main_title`.
+
+    An empty key means "cannot tell", so the caller must not match on it.
+    """
+    return title_match.title_key(_main_title(title))
 
 
 def _build_title_index() -> dict:
@@ -728,6 +738,12 @@ def _book_isbn(book: dict):
     return book.get("isbn") or book.get("isbn10")
 
 
+def _first_surname(authors: str) -> str | None:
+    """The last word of the first author, in lower case, or None if there is none."""
+    words = authors.split(",")[0].split()
+    return words[-1].lower() if words else None
+
+
 def _find_existing_item(db, book: dict, title_index: dict):
     """Find an existing item matching a Hardcover book. Returns sqlite3.Row or None."""
     hc_book_id = book.get("hardcover_book_id")
@@ -745,18 +761,22 @@ def _find_existing_item(db, book: dict, title_index: dict):
         if existing:
             return existing
 
-    # Fuzzy match using pre-built title index
-    if book.get("authors"):
-        norm_title = _normalize_title(book["title"])
-        candidates = title_index.get(norm_title, [])
-        hc_first = book["authors"].split(",")[0].strip().split()[-1].lower()
+    # Match by title and first surname, using the pre-built title index. An empty
+    # title key or an author with no name cannot tell, so neither matches.
+    surname = _first_surname(book["authors"]) if book.get("authors") else None
+    norm_title = _normalize_title(book["title"]) if surname else ""
+    if not norm_title:
+        return None
+    candidates = [row for row in title_index.get(norm_title, [])
+                  if row["authors"] and _first_surname(row["authors"]) == surname]
+    # The key drops the article, the subtitle and the accents. An item with the
+    # whole title comes first, then one that has its accents, then any other.
+    for form in (_whole_title, _main_title):
+        title = form(book["title"])
         for row in candidates:
-            if row["authors"]:
-                shelf_first = row["authors"].split(",")[0].strip().split()[-1].lower()
-                if shelf_first == hc_first:
-                    return row
-
-    return None
+            if form(row["title"]) == title:
+                return row
+    return candidates[0] if candidates else None
 
 
 _MERGE_FIELDS = ("subtitle", "description", "series_name", "series_position",

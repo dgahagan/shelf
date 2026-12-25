@@ -123,6 +123,14 @@ first edition with an ISBN-13. If there is none, it takes the first one with a
 valid ISBN-10 and stores the ISBN-13 for it. An ISBN-10 that fails its check
 digit is passed over there, without a line in the log.
 
+**Import library** looks for each book among your items by its Hardcover link,
+then by ISBN, then by title and the first author's surname. The title is read
+without a leading *The*, *A* or *An* and without its subtitle, and accents in it
+do not matter: *Les Misérables* matches *Les Miserables*. If several of your
+items fit, the one with exactly the same title comes first, then one with the
+same accents. A title with no letter or digit, such as *???*, is never matched
+by title, and neither is a book with no author.
+
 ## Audiobookshelf
 
 [audiobookshelf.org](https://www.audiobookshelf.org) — self-hosted

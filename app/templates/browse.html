@@ -6,7 +6,7 @@
 {% block content %}
 {# overflow-anchor: with scroll anchoring on, the browser follows the end of the list as a batch lands,
    so one scroll loads every batch. It must sit here: on the sentinel or the grid it has no effect. #}
-<div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" data-household="{{ user.household_id if user and user.household_id else '' }}" class="flex flex-col [overflow-anchor:none]">
+<div x-data="browsePage" data-initial-query="{{ initial_query or '' }}" data-household="{{ user.household_id if user and user.household_id else '' }}" :class="selectMode ? 'max-lg:min-h-screen' : ''" class="flex flex-col [overflow-anchor:none]">
     {% if user and user.role in ('admin', 'editor') %}
     {# Reserve space after the results so the last row can scroll above the fixed link. #}
     <div x-show="!selectMode" x-cloak class="order-1 h-14">
@@ -21,14 +21,27 @@
     {% endif %}
 
     <!-- Bulk Action Bar. order-last + sticky, not fixed: it takes its own height in the
-         flow below the grid, so the last row can always scroll clear of it. The bar wraps,
-         so that height changes with the viewport width (issue #159). It scrolls past half
-         the screen: on a small phone the whole stack would cover the list and Done. -->
-    <div x-show="selectMode && selectedIds.length > 0" x-transition
+         flow below the grid, so the last row can always scroll clear of it (issue #159).
+         It is never over half the window: the full stack would cover the list and Done.
+         NOTHING MAY APPEAR OR MOVE ON THE FIRST TAP, or a quick second tap lands on it
+         and that card is not selected. So below lg one short row is there from Select on,
+         and Actions opens the controls above it (flex-col-reverse), where the button does
+         not move. From lg up the row and the panel are lg:contents: their children share
+         one wrapping row, shown once something is selected. -->
+    <div x-show="selectMode" x-cloak
+         :class="selectedIds.length === 0 ? 'lg:hidden' : ''"
          data-testid="bulk-bar"
-         class="order-last sticky bottom-0 z-40 max-h-[50vh] overflow-y-auto -mx-4 sm:-mx-6 lg:-mx-8 -mb-6 bg-shelf-card border-t border-shelf-border py-3 px-4 sm:px-6 lg:px-8 shadow-lg">
-        <div class="max-w-7xl mx-auto flex items-center gap-3 flex-wrap">
-            <span class="text-sm text-shelf-muted" x-text="selectedLabel"></span>
+         class="order-last sticky bottom-0 z-40 mt-auto max-h-[50vh] max-lg:flex max-lg:flex-col lg:overflow-y-auto -mx-4 sm:-mx-6 lg:-mx-8 -mb-6 bg-shelf-card border-t border-shelf-border lg:py-3 lg:px-8 shadow-lg">
+        <div class="max-lg:min-h-0 max-lg:flex max-lg:flex-col-reverse lg:max-w-7xl lg:mx-auto lg:flex lg:items-center lg:gap-3 lg:flex-wrap">
+            <!-- pl-16: room for the round ? button, which is painted over this corner. -->
+            <div class="shrink-0 min-h-16 pl-16 pr-4 sm:pr-6 flex items-center justify-between gap-3 lg:contents">
+                <span class="text-sm text-shelf-muted" x-text="selectedLabel"></span>
+                <button type="button" x-ref="bulkActions" @click="bulkOpen = !bulkOpen" :disabled="selectedIds.length === 0"
+                        :aria-expanded="bulkOpen" aria-controls="bulk-panel" data-testid="bulk-actions"
+                        class="lg:hidden min-h-11 px-4 rounded-lg text-sm border border-shelf-border bg-shelf-bg text-shelf-text disabled:opacity-50">{{ _('Actions') }}</button>
+            </div>
+            <div id="bulk-panel" :class="bulkOpen ? 'flex' : 'hidden'"
+                 class="min-h-0 overflow-y-auto flex-wrap items-center gap-3 py-3 px-4 sm:px-6 border-b border-shelf-border lg:contents">
             <select x-model="bulkLocationVal" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                 <option value="">{{ _('Move to location...') }}</option>
                 {% for loc in locations %}
@@ -157,6 +170,7 @@
             {% endif %}
             {% endif %}
             <button @click="bulkDelete()" class="px-3 py-1 bg-shelf-error/20 text-shelf-error rounded-lg text-xs ml-auto">{{ _('Delete Selected') }}</button>
+            </div>
         </div>
     </div>
 
@@ -183,7 +197,7 @@
                 </button>
             </div>
             <!-- Select mode -->
-            <div class="relative shrink-0">
+            <div class="shrink-0 sm:relative">
                 <button @click="toggleSelectMode()"
                         @mouseenter="maybeShowSelectTip()"
                         @mouseleave="showSelectTip = false"
@@ -192,9 +206,11 @@
                     <span x-text="selectModeLabel"></span>
                 </button>
                 <!-- First-use tooltip. It takes no clicks: it can hang over a
-                     button that wrapped onto the next line. -->
-                <div x-show="showSelectTip" x-transition
-                     class="pointer-events-none absolute top-full left-0 mt-2 w-48 bg-shelf-card border border-shelf-border rounded-lg p-2 shadow-xl z-50 text-xs text-shelf-muted">
+                     button that wrapped onto the next line. Below sm it takes the
+                     row's width: past the window's edge, a phone lays the whole page
+                     out wider, and it snaps back under the first tap on a card. -->
+                <div x-show="showSelectTip" x-cloak x-transition data-testid="select-tip"
+                     class="pointer-events-none absolute top-full inset-x-0 sm:right-auto mt-2 sm:w-48 bg-shelf-card border border-shelf-border rounded-lg p-2 shadow-xl z-50 text-xs text-shelf-muted">
                     {{ _('Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting.') }}
                 </div>
             </div>
@@ -216,7 +232,8 @@
             <template x-if="selectMode">
                 <div class="flex items-center gap-1">
                     <button @click="selectAll()" class="px-2 py-1 rounded-sm text-xs text-shelf-muted hover:text-shelf-accent2 transition-colors">{{ _('Select All') }}</button>
-                    <button @click="deselectAll()" x-show="selectedIds.length > 0" class="px-2 py-1 rounded-sm text-xs text-shelf-muted hover:text-shelf-accent2 transition-colors">{{ _('Deselect All') }}</button>
+                    <!-- invisible, not x-show: its place is kept, so the first tap moves no card. -->
+                    <button @click="deselectAll()" :class="selectedIds.length > 0 ? '' : 'invisible'" class="px-2 py-1 rounded-sm text-xs text-shelf-muted hover:text-shelf-accent2 transition-colors">{{ _('Deselect All') }}</button>
                 </div>
             </template>
             <!-- Column picker (list view only) -->

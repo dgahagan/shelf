@@ -1577,6 +1577,80 @@ class TestPlanVerdicts:
             assert s["by_basis"] == {"isbn": 1, "upc": 0, "title_authors": 1}
 
 
+class TestUpdateKeepsThePhotoIntakeSource:
+    """The cover job reads `source` to keep a refused printed ISBN off a
+    photographed book, so Archive Update must not write another one over it."""
+
+    REFUSED = "9780441172719"
+
+    def _update(self, db, tmp_path, incoming, **record):
+        library = {"items": [{"id": 1, "title": "Dune", "authors": "Frank Herbert",
+                              "media_type": "book", **incoming, **record}]}
+        plan, report = _plan_and_apply(db, _zip_for(tmp_path, library), mode="update")
+        db.commit()
+        assert [(r["verdict"], r["basis"]) for r in plan["items"]] == [("update", "title_authors")]
+        return report
+
+    @pytest.mark.parametrize("incoming", [{"source": "manual"}, {}], ids=["manual", "omitted"])
+    async def test_a_refused_isbn_stays_out_after_two_updates(
+            self, incoming, db, tmp_path, monkeypatch):
+        from app.routers import items_common
+
+        item_id = _insert_item(db, title="Dune", authors="Frank Herbert", isbn=None,
+                               source="photo_intake")
+        db.commit()
+        for publisher in ("Ace", "Chilton"):
+            self._update(db, tmp_path, incoming, publisher=publisher)
+            row = db.execute("SELECT source, publisher FROM items WHERE id = ?",
+                             (item_id,)).fetchone()
+            assert tuple(row) == ("photo_intake", publisher)
+
+        downloads = []
+
+        async def _search(title, author, client, *, lang="en"):
+            return [{"title": "Dune", "authors": "Frank Herbert", "isbn": self.REFUSED,
+                     "cover_url": None}]
+
+        async def _download(item_id, isbn, cover_url, cover_id, client, **kwargs):
+            downloads.append(isbn)
+
+        monkeypatch.setattr(items_common.openlibrary, "search_by_title_author", _search)
+        monkeypatch.setattr(items_common.covers, "download_cover", _download)
+        await items_common.resolve_missing_cover(item_id, None)
+
+        row = db.execute("SELECT isbn, isbn10 FROM items WHERE id = ?", (item_id,)).fetchone()
+        assert tuple(row) == (None, None)
+        assert downloads == []
+
+    @pytest.mark.parametrize("media,extra", [("book", {}), ("dvd", {"disc_format": "4k"})])
+    def test_both_returns_withhold_it_and_only_for_a_photo(self, media, extra):
+        """An ordinary book returns early, a disc does not. The write and the
+        second-import projection both ask this one function (G269)."""
+        from app.services.archive_match import withheld_columns
+
+        def withheld(source):
+            row = {"isbn": None, "upc": None, "disc_format": None, "digitization": None,
+                   "digitization_note": None, "source": source}
+            record = {"isbn": None, "upc": None, "media_type": media, "source": "manual", **extra}
+            return withheld_columns(row, record, {"source": "manual", **extra}, 1)
+
+        assert "source" in withheld("photo_intake")
+        assert "source" not in withheld("csv")
+
+    def test_the_second_import_projection_knows_the_source(self):
+        from app.services import archive_pairs, title_pairs
+
+        item = title_pairs.Item(1, title_pairs.says({"source": "photo_intake"}))
+        assert archive_pairs._stored(item)["source"] == "photo_intake"
+
+    def test_another_source_is_still_updated(self, db, tmp_path):
+        item_id = _insert_item(db, title="Dune", authors="Frank Herbert", isbn=None, source="csv")
+        db.commit()
+        self._update(db, tmp_path, {"source": "manual"})
+        assert db.execute("SELECT source FROM items WHERE id = ?",
+                          (item_id,)).fetchone()["source"] == "manual"
+
+
 class TestPlanCoverActions:
     def test_create_with_cover_installs(self, db, tmp_path):
         library = {"items": [{"id": 1, "title": "New", "isbn": "9780000000125",

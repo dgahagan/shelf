@@ -4,6 +4,57 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.155.2] - 2026-12-24
+
+### Fixed
+
+- **On a phone, quick taps on neighbouring cards now select both.** In Browse, the
+  first tap after **Select** opened the bulk bar over the lower half of the screen, and
+  a quick second tap landed on the bar instead of the card. Now a short row with the
+  number selected is there from the start, and nothing opens or moves when you pick a
+  card. Press **Actions** in that row to open the bulk actions, and again to close them.
+  It works the same in any narrow window; a wide window keeps the bar it had.
+- **The tip for Select no longer makes the page wider on a phone.** It shows once, the
+  first time you use **Select** in Browse. It ran past the edge of the screen, so the
+  whole page moved when it went away.
+- **Escape in the keyboard help closes only the help.** On Browse the same press also
+  left Select mode and dropped the selection, or closed **Saved searches**.
+- **The Hardcover import no longer takes one book for another with the same
+  surname.** Titles such as "???" and "!!!", or two Hindi titles that differ only in
+  a vowel sign, counted as one title, so one book could be merged into the other. A
+  title with or without its accents is now the same title, and an item with exactly
+  the book's title comes first, then one with the same accents.
+- **A Hardcover import no longer fails on an author with no name.** An author such as
+  ", Foo" made the book count as an error. The book is now added.
+- **An Audiobookshelf sync and an Audible import link formats by title in every
+  script.** Two different titles in Hindi and similar scripts are no longer linked,
+  and an accent no longer hides a link, so new links can appear on the next sync. If
+  you remove a wrong link by hand, it now stays removed when the titles differ and
+  the items share no ISBN.
+- **Fetch synopsis works for an item with no author in every script.** Before, a title
+  in Russian, Chinese or Arabic found nothing, or took the description of another book
+  with the same number. Another volume's description is now refused as well,
+  when both titles carry a volume number or one of the marks 上, 中 and 下.
+- **Photo Intake no longer takes the details of another book by the same author.**
+  A title search could answer another volume or a longer title, and its ISBN,
+  publisher and year were saved on your book. The title must now match too. If it
+  does not, the row is added under its own title and marked as declined. With no
+  author on the row, nothing after the first answer with another title is used,
+  because it could be a book about your book. The search for missing covers, which
+  also adds missing ISBNs to imported books, has the same check.
+- **A printed ISBN that names another book stays off the book.** When Photo Intake
+  found that an ISBN in the photo was misread, the search for a cover could still put
+  it back. That no longer happens, not even after an archive import that updates the
+  book. Type the right ISBN on the item page.
+- **Photo Intake recognises a book you have by any of its authors.** A photo that
+  showed one of two authors, an initial or no author added a second copy, and left the
+  book on your wishlist. The row is now skipped, and a book on your wishlist is marked
+  as owned. With no author, that needs a title that only one book in your library has.
+  To add another book with the same title, fill in its author.
+- **Photo Intake says what happened to every row.** The notice after an add now also
+  counts skipped rows. When the server sends an error page instead of an answer, the
+  message says so in plain words, and that some books may have been added already.
+
 ## [0.155.1] - 2026-12-24
 
 ### Fixed
@@ -10097,6 +10148,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.155.2]: https://github.com/dgahagan/shelf/releases/tag/v0.155.2
 [0.155.1]: https://github.com/dgahagan/shelf/releases/tag/v0.155.1
 [0.155.0]: https://github.com/dgahagan/shelf/releases/tag/v0.155.0
 [0.154.2]: https://github.com/dgahagan/shelf/releases/tag/v0.154.2

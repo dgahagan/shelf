@@ -16,7 +16,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
+from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item, open_bulk_actions
 
 pytestmark = pytest.mark.e2e
 
@@ -124,12 +124,15 @@ def test_owner_hides_and_reveals_items_for_viewers(live_server, browser, authed_
         owner.get_by_role("button", name="Select", exact=True).click()
         _card(owner, item_b).locator(f'a[data-item-id="{item_b}"]').click()
         expect(owner.get_by_text("1 selected", exact=True)).to_be_visible()
+        open_bulk_actions(owner)
         group = owner.locator('[data-testid="bulk-visibility"]')
         expect(group).to_be_visible()
         owner.locator("#bulk-visibility-select").select_option("private")
         apply_button = owner.locator('[data-testid="bulk-visibility-apply"]')
         expect(apply_button).to_be_visible()
         if label == "mobile":
+            # The panel scrolls inside itself, so bring the group into view first.
+            group.scroll_into_view_if_needed()
             # G42: measured only once painted. The group and its button must sit in the viewport.
             expect(group).to_be_in_viewport()
             expect(apply_button).to_be_in_viewport()
@@ -190,6 +193,7 @@ def test_owner_hides_and_reveals_items_for_viewers(live_server, browser, authed_
         owner.get_by_role("button", name="Select", exact=True).click()
         _card(owner, item_b).locator(f'a[data-item-id="{item_b}"]').click()
         expect(owner.get_by_text("1 selected", exact=True)).to_be_visible()
+        open_bulk_actions(owner)
         owner.locator("#bulk-visibility-select").select_option("household")
         with owner.expect_response(
             lambda r: r.url.split("?")[0].endswith("/api/items/bulk-visibility") and r.request.method == "POST"

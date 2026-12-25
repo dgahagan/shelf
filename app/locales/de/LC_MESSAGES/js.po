@@ -16,7 +16,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit"
 
 #: static/js/app.js:130 static/js/app.js:279 static/js/app.js:314
-#: static/js/browse.js:37
+#: static/js/browse.js:38
 msgid "Done"
 msgstr "Erledigt"
 
@@ -32,7 +32,7 @@ msgstr "Zahlenblock"
 msgid "Full keyboard"
 msgstr "Vollständige Tastatur"
 
-#: static/js/app.js:396 static/js/browse.js:814
+#: static/js/app.js:396 static/js/browse.js:828
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
@@ -50,73 +50,73 @@ msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite n
 msgid "Sign in as the same person, in the same library, to send these scans."
 msgstr ""
 
-#: static/js/app.js:485 static/js/browse.js:808 static/js/scan-queue.js:280
+#: static/js/app.js:485 static/js/browse.js:822 static/js/scan-queue.js:280
 #: static/js/scan.js:519 static/js/shelf-fill.js:366
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/app.js:493 static/js/app.js:838 static/js/scan-queue.js:130
+#: static/js/app.js:493 static/js/app.js:840 static/js/scan-queue.js:130
 #: static/js/scan-queue.js:281 static/js/scan.js:583
 #: static/js/shelf-fill.js:431
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
-#: static/js/browse.js:36
+#: static/js/browse.js:37
 #, python-brace-format
 msgid "{count} selected"
 msgstr "{count} ausgewählt"
 
-#: static/js/browse.js:37
+#: static/js/browse.js:38
 msgid "Select"
 msgstr "Auswählen"
 
-#: static/js/browse.js:126
+#: static/js/browse.js:127
 msgid "Press ? for keyboard shortcuts"
 msgstr "? drücken für Tastenkürzel"
 
-#: static/js/browse.js:657 static/js/browse.js:733
+#: static/js/browse.js:671 static/js/browse.js:747
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "{count} Einträge geändert"
 
-#: static/js/browse.js:664 static/js/browse.js:668 static/js/browse.js:741
-#: static/js/browse.js:745 static/js/browse.js:776 static/js/browse.js:780
+#: static/js/browse.js:678 static/js/browse.js:682 static/js/browse.js:755
+#: static/js/browse.js:759 static/js/browse.js:790 static/js/browse.js:794
 msgid "Update failed"
 msgstr "Ändern fehlgeschlagen"
 
-#: static/js/browse.js:705 static/js/browse.js:709
+#: static/js/browse.js:719 static/js/browse.js:723
 msgid "Tag update failed"
 msgstr "Schlagwort konnte nicht geändert werden"
 
-#: static/js/browse.js:788
+#: static/js/browse.js:802
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "{count} Einträge in den Papierkorb legen?"
 
-#: static/js/browse.js:805
+#: static/js/browse.js:819
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr ""
 
-#: static/js/browse.js:811
+#: static/js/browse.js:825
 msgid "Shelf did not allow it."
 msgstr ""
 
-#: static/js/browse.js:827 static/js/components-settings.js:303
+#: static/js/browse.js:841 static/js/components-settings.js:303
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "{count} Einträge in den Papierkorb gelegt"
 
-#: static/js/browse.js:837
+#: static/js/browse.js:851
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:839
+#: static/js/browse.js:853
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr ""
 
-#: static/js/browse.js:844
+#: static/js/browse.js:858
 msgid "No items were moved to Trash."
 msgstr ""
 
@@ -273,7 +273,7 @@ msgstr "Mit Hardcover abgeglichen"
 msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
 
-#: static/js/components-item.js:597 static/js/intake.js:400
+#: static/js/components-item.js:597 static/js/intake.js:417
 msgid "Author(s)"
 msgstr "Autor(en)"
 
@@ -710,33 +710,46 @@ msgstr ""
 msgid "Failed to encode captured frame as JPEG."
 msgstr ""
 
-#: static/js/intake.js:186
+#: static/js/intake.js:201
 msgid "No camera found. Use Choose photo instead."
 msgstr "Keine Kamera gefunden. Nutze stattdessen Foto auswählen."
 
-#: static/js/intake.js:187 static/js/item_edit.js:78 static/js/item_edit.js:178
+#: static/js/intake.js:202 static/js/item_edit.js:78 static/js/item_edit.js:178
 #: static/js/scan.js:442
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Kein Zugriff auf die Kamera. Prüfe die Browser-Berechtigungen für diese Seite."
 
-#: static/js/intake.js:197
+#: static/js/intake.js:212
 msgid "Could not capture a frame — try again."
 msgstr "Kein Bild aufgenommen – versuche es noch einmal."
 
-#: static/js/intake.js:240
+#: static/js/intake.js:255
 msgid "free · local"
 msgstr ""
 
-#: static/js/intake.js:362 static/js/intake.js:366
+#: static/js/intake.js:371
+msgid "Analysis failed: the server did not answer as expected. Try again."
+msgstr ""
+
+#: static/js/intake.js:379 static/js/intake.js:383
 msgid "Analysis failed"
 msgstr "Auswertung fehlgeschlagen"
 
-#: static/js/intake.js:450
+#: static/js/intake.js:464
+msgid "Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again."
+msgstr ""
+
+#: static/js/intake.js:473
+#, python-brace-format
+msgid "Added {added} items, skipped {skipped}"
+msgstr ""
+
+#: static/js/intake.js:475
 #, python-brace-format
 msgid "Added {count} items"
 msgstr "{count} Einträge hinzugefügt"
 
-#: static/js/intake.js:452 static/js/intake.js:454 static/js/intake.js:457
+#: static/js/intake.js:477 static/js/intake.js:479 static/js/intake.js:482
 msgid "Add failed"
 msgstr "Hinzufügen fehlgeschlagen"
 

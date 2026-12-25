@@ -154,7 +154,8 @@ def _written(r: FileRow, answer: Answer, item: Item | None, same_title: int, *,
 def _stored(item: Item) -> dict[str, Any]:
     """A projected item as the row `withheld_columns` reads."""
     return {"isbn": item.isbn or item.refused, "upc": item.barcode,
-            **{c: item.says.get(c) for c in ("disc_format", "digitization", "digitization_note")}}
+            **{c: item.says.get(c)
+               for c in ("source", "disc_format", "digitization", "digitization_note")}}
 
 
 def _restored(record: dict, held: dict) -> dict:

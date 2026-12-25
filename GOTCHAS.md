@@ -9587,12 +9587,33 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Rule:** the bar sticks to the bottom and wraps, so each group adds height on
   a phone. Keep its half-screen cap and inner scroll, and run the whole browser
   suite: the test that breaks may be about something else.
+- **Rule (the first tap):** nothing may appear or move on the first tap after
+  **Select**. Below `lg` the short row is there from the start, and **Deselect
+  All** keeps its place (`invisible`, not `x-show`). Anything that opens on that
+  tap takes a quick second tap meant for the next card.
 - **Why:** at 320 px wide the stack reached the page's own controls and covered
   **Done**, so select mode could not be left without clearing the selection.
 - **Evidence:** `93ccd4e5` (2026-12-19). The disc format group turned a base-path
   test red; five files of bulk and layout tests had passed. Width is G43's half.
-- **Verify:** `grep -n "max-h-\[50vh\] overflow-y-auto" app/templates/browse.html`
-- **Status:** pinned by `test_bulk_bar_leaves_half_the_screen_and_reaches_its_last_control`.
+  First tap: `38b4ca32` (2026-12-24). On the old bar 0 of 16 pairs of quick taps
+  at 390x844 selected both cards, with 100 to 500 ms between the taps.
+- **Verify:** two hits:
+  `grep -n 'max-h-\[50vh\]\|id="bulk-panel"' app/templates/browse.html`
+- **Status:** pinned by `test_bulk_bar_leaves_half_the_screen_and_reaches_its_last_control`
+  and by `tests/e2e/test_bulk_bar_phone.py`.
+
+## G299 — When something small hangs from a button on a page used on a phone
+
+- **Rule:** keep a tip or panel inside the window at 320 and 390 px while it is
+  open. Below `sm`, position it against the row (`inset-x-0`), not the button.
+- **Why:** on a phone one element past the edge lays the whole page out wider,
+  and everything moves when it goes. No desktop test shows it, and a tip shown
+  once per browser is missed by a check that reloads the page.
+- **Evidence:** the first-use tip on Browse's **Select** ended at 447 px in a
+  390 px window (`4596a517`, 2026-12-24). It showed as one lost tap in a combined
+  run that looked like machine load.
+- **Verify:** `python -m pytest tests/e2e/test_bulk_bar_phone.py -q -m e2e -k first_use_tip`
+- **Status:** pinned for that tip.
 
 ## G269 — When an import refuses one field because the match is doubtful
 
@@ -9713,3 +9734,33 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   (`e6cee986`), 2026-12-22.
 - **Verify:** `make check-deleted`
 - **Status:** documented; the lint itself reports the mismatch.
+
+## G301 — When a provider's answer supplies evidence for a duplicate check
+
+- **Rule:** the check under the insert lock must still find every item that the
+  check before the lookup would have found. New provider fields may find more,
+  but may not rule out an item found without them. Test with a looked-up author
+  who matches neither stored item, with the item there early and late.
+- **Why:** a search's guess can turn a skip into an insert only when the item
+  arrived during the lookup, so the result depends on timing, and a test with
+  the item in place from the start stays green.
+- **Evidence:** Photo Intake, 2026-12-24. Two items with one title and a photo
+  without an author gave two or three items, depending on when they were added.
+- **Verify:** `python -m pytest tests/test_add_paths_holder.py -q -k "neither_of_two_books or hide_the_only_item"`
+- **Status:** pinned for Photo Intake by those two tests.
+- **Exception:** the question under the catalogue's title
+  (`other_editions=False`) stays strict. That title comes from the lookup too,
+  so its author may rule an item out.
+
+## G302 — When a guard is built on `title_key`
+
+- **Rule:** run the volume pairs of `tests/test_title_scripts.py` through the
+  guard itself, both ways round, and add a longer title for each kind of volume
+  mark.
+- **Why:** the key can be right and the guard still wrong. A guard that splits
+  the title first can drop a sign the key keeps (㊤). A guard that counts shared
+  words lets one differing volume mark be outvoted in a long title.
+- **Evidence:** 2026-12-24: `synopsis._title_close_enough` accepted 上 for 下
+  while every key test was green.
+- **Verify:** `python -m pytest tests/test_synopsis.py -q -k TitlesInEveryScript`
+- **Status:** pinned for the synopsis guard.

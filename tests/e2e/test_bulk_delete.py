@@ -20,6 +20,7 @@ from tests.e2e.conftest import (
     assert_page_quiet,
     attach_page_guard,
     insert_item,
+    open_bulk_actions,
 )
 
 pytestmark = pytest.mark.e2e
@@ -81,12 +82,7 @@ class _Browse:
         for count, item_id in enumerate(self.ids, start=1):
             self.press(page.locator(f"a[data-item-id='{item_id}']"))
             self.expect_selected(self.ids[:count])
-            # The first card opens the bar, on a phone over half the screen. A tap
-            # aimed while it still grows is checked against the card, and its
-            # click then lands on the bar. Alpine clears both styles at the end.
-            bar = page.get_by_test_id("bulk-bar")
-            expect(bar).to_have_css("opacity", "1")
-            expect(bar).to_have_css("transform", "none")
+        open_bulk_actions(page)
         self.document = self._document()
 
     def _accept(self, dialog):
@@ -107,6 +103,7 @@ class _Browse:
         locator.tap() if self.touch else locator.click()
 
     def delete_selected(self):
+        open_bulk_actions(self.page)  # closed again if the selection was empty in between
         self.press(self.page.get_by_role("button", name="Delete Selected", exact=True))
 
     def route(self, answers):

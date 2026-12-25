@@ -7,7 +7,7 @@ marked so you can give them a second look. Confirmed rows are then looked up:
 books by the printed ISBN when one was in frame, otherwise by title and
 author; rows you typed **DVD** or **Video Game** on TMDb or IGDB by title. The
 Done panel tells you which rows found no metadata and, separately, which ones
-a lookup declined.
+were declined because the lookup only found another title.
 
 ## Setup
 
@@ -75,8 +75,10 @@ again.
    can be listed twice, so delete the extra row.
 4. **Confirm.** A row with a valid ISBN goes through the full ISBN lookup —
    the same cascade as scanning a barcode, so publisher, language, series
-   and description come with it. A row without one falls back to the title +
-   author search (an author-match guard rejects wrong editions). A row typed
+   and description come with it. If that ISBN turns out to name another book,
+   it was misread: Shelf does not use it, and never adds an ISBN to that book
+   later, so type the right one on the item page. A row without an ISBN goes to
+   the title + author search (see *Which answer counts*, below). A row typed
    **DVD** or **Video Game** goes to TMDb or IGDB instead, and is matched on
    title alone — exactly, never approximately (see [Limitations](#limitations)).
    Covers are fetched in the background whichever path ran, and the Done panel
@@ -92,21 +94,44 @@ again.
    the device, like the location, and suggests every tag you have, since each
    row carries its own media type.
 
+   **Which answer counts.** The search often finds another volume, or another
+   book by the same author. So an answer is used only when one of its authors
+   matches the row's first author and its title is the row's title, compared
+   with the titles of the work and of the edition found. Case, punctuation,
+   accents and a first "The" do not matter, and "1984" is *Nineteen
+   Eighty-Four*. When the work is right but the edition found has another
+   title, such as another volume, the row gets the details and no ISBN. When
+   every answer by that author has another title, the lookup is **marked as
+   declined** in the Done panel, and the book is added under the title on the
+   row. A row without an author is stricter: the search stops at the first
+   answer with another title, because a later one could be a book about your
+   book. Fill in the author to let it look further.
+
    While the books are being added you cannot choose, take or read another
    photo. **Cancel** still closes the camera. If a file picker that was
    already open hands over a new photo, that photo keeps its own preview and
-   rows, and the result of the first add appears as a short notice.
+   rows, and the result of the first add appears as a short notice. After every
+   add that notice says how many rows were added and how many were skipped.
+
+   If the add ends with **the server did not answer as expected**, some books
+   may already be in your library. Look there before you press **Add** again.
+   Books that were added are then skipped.
 
    **A book on your wishlist becomes owned** when the photo shows it and
    **Owned** is ticked. It comes off the wishlist and goes on the location in
    **Add books to**; with none chosen, it keeps the one saved with the wish.
    The Done panel lists it as skipped, with the reason *was on your wishlist,
-   now marked owned*, because no new item was added. Shelf does this only when
-   it is sure of the book: the printed ISBN matches, or both the title and the
-   author do. The author must match in full: if the item names two authors, so
-   must the row. A row that matches the title only can be added as a second,
-   owned book while the wishlist item stays, so check the author before you
-   confirm.
+   now marked owned*, because no new item was added. Shelf does this when the
+   printed ISBN matches, or when the title and one author do. If an item names
+   two authors, either one is enough, and so is an initial ("N. Gaiman"). When
+   the row or the item has no author, the title alone is enough only if it is
+   the one item of that type with that title. With two or more, the row is
+   skipped as *already in library* and nothing is marked as owned. Films and
+   games need the same author text on both sides.
+
+   **A book you already own is found the same way** and skipped, so a photo with
+   one of its two authors does not add it again. A book with the same title by
+   another author is added.
 
    **Another edition does not count.** If the photo gives a printed ISBN and
    the wishlist item has a different one, the row is skipped as *already in
@@ -169,6 +194,12 @@ sparse one at the same resolution. Ollama is free regardless.
   byline to anchor itself; wholly textless art may be skipped.
 - Local models recognize noticeably fewer covers than cloud ones, and
   mis-recognize more.
+- To add a second book with a title you already hold, fill in its author, or
+  its printed ISBN. A row with neither is skipped as *already in library*.
+- A book whose title the catalogue has only in another language, only in Latin
+  letters, or written another way (`Vol. 1` for `Volume 1`, or with a subtitle
+  that the row does not have) is declined. It is added under its own title,
+  without an ISBN.
 - Discs and games are looked up, but only on an **exact** title match. Setting
   a row to DVD or Video Game sends it to TMDb or IGDB when you confirm, and a
   hit fills in the year, description and cover. The spine title has to match

@@ -10,7 +10,14 @@ Shelf reuses its existing `item_links` graph. A related-media group is the full 
 - **Related** — a deliberately broad relationship for items that belong together but are neither alternate formats nor adaptations.
 - **Adaptation** — a work adapted into another medium, such as a novel and a film or game.
 
-Relationships are manual-first. Shelf does not infer cross-media links from similar titles alone.
+Relationships are manual-first. Shelf adds only **Format** links by itself, and only in these cases:
+
+- An [Audiobookshelf](user-guide/integrations.md#audiobookshelf) sync and an [Audible import](user-guide/import-and-export.md#audible) link an item to the same work in another format. A shared ISBN decides first. Without one, the title must be the same and the authors must fit. If one of the two items has no author, the title alone decides.
+- An album's other pressings are linked to each other when they belong to one MusicBrainz release group.
+
+For the title check, titles are compared in any script, without a leading *The*, *A* or *An* and without the subtitle, and accents on Latin and Greek letters do not matter. A title with no letter or digit matches nothing.
+
+If you remove a wrong link, it stays removed when the titles differ in that check and the items share no ISBN. Otherwise the next sync or import adds it again. The [item page guide](user-guide/items.md) shows where links appear.
 
 ## Using Related Media
 

@@ -31,6 +31,14 @@ TMDb candidate agrees only when its key equals the barcode's whole cleaned
 title, or, when that title has no ": subtitle", when the candidate's text
 before its first ":" does (retail listings drop subtitles). Never the shorter
 ladder rung that found it: "The Matrix" is a rung of "The Matrix Reloaded".
+
+`search_title_agrees` guards an answer of Open Library's **title search**
+(`openlibrary.answers_for`), used by Photo Intake and the missing-cover job. It
+asks for equality, not `titles_agree`: that search finds titles that contain
+all the words it was given, so the wrong answer usually has *more* words, and
+stripping decoration or allowing a near match would accept it ("Dune" for
+*Dune: House Atreides*). It looks at every name of the record instead, and
+fails closed.
 """
 
 import difflib
@@ -65,6 +73,11 @@ def _strip_decoration(title: str) -> str:
         return stripped
     match = _SUBTITLE.match(title) or _ALT_TITLE.match(title)
     return match.group(1) if match else title
+
+
+def has_subtitle(title: str) -> bool:
+    """Whether `title` has a ': subtitle' tail, the one `titles_agree` ignores."""
+    return bool(_SUBTITLE.match(title))
 
 
 def _chars(*ranges: tuple[int, int]) -> frozenset[str]:
@@ -303,6 +316,97 @@ def titles_match_exactly(row_title: str, catalog_title: str | None) -> bool:
         a, b = norm(row_title), norm(catalog_title)
         return bool(a) and bool(b) and a == b
     except Exception:  # pragma: no cover - fail closed on anything unexpected
+        return False
+
+
+_UNITS = {word: value for value, word in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen "
+    "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+_TENS = {word: value * 10 for value, word in enumerate(
+    "twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2)}
+_NUMBER_WORD = "|".join([*_UNITS, *_TENS, "hundred", "thousand"])
+# "Eighty-Four" must be two words before folding, which drops the hyphen.
+_NUMBER_HYPHEN = re.compile(
+    rf"\b({_NUMBER_WORD})[-\u2010\u2011](?=(?:{_NUMBER_WORD})\b)", re.IGNORECASE)
+
+
+def _number_words_as_digits(words: list[str]) -> list[str]:
+    """`words` with each run of English number words as one number in digits.
+
+    "and" belongs to a number only after "hundred" or "thousand" and before
+    another number word. Two two-digit numbers in a row are a year: "nineteen
+    eighty four" is 1984. "hundred" or "thousand" with no number before it
+    stays a word, and so do ordinals.
+    """
+    def word(at: int) -> str:
+        return words[at] if at < len(words) else ""
+
+    def below_hundred(at: int) -> tuple[int | None, int]:
+        if word(at) in _TENS:
+            unit = _UNITS.get(word(at + 1), 0)
+            if 1 <= unit <= 9:
+                return _TENS[word(at)] + unit, at + 2
+            return _TENS[word(at)], at + 1
+        if word(at) in _UNITS:
+            return _UNITS[word(at)], at + 1
+        return None, at
+
+    def rest(at: int, read) -> tuple[int, int]:
+        """What follows "hundred" or "thousand", with or without an "and"."""
+        value, end = read(at + 1 if word(at) == "and" else at)
+        return (0, at) if value is None else (value, end)
+
+    def below_thousand(at: int) -> tuple[int | None, int]:
+        value, end = below_hundred(at)
+        if value and word(end) == "hundred":
+            more, end = rest(end + 1, below_hundred)
+            value = value * 100 + more
+        return value, end
+
+    out: list[str] = []
+    at = 0
+    while at < len(words):
+        value, end = below_thousand(at)
+        if value is None:
+            out.append(words[at])
+            at += 1
+            continue
+        if value and word(end) == "thousand":
+            more, end = rest(end + 1, below_thousand)
+            value = value * 1000 + more
+        elif 10 <= value <= 99:
+            second, second_end = below_hundred(end)
+            if second is not None and second >= 10:
+                value, end = value * 100 + second, second_end
+        out.append(str(value))
+        at = end
+    return out
+
+
+def _search_forms(title: str) -> set[str]:
+    """The keys a title may be found under; empty when it has no key."""
+    words = fold_title(title).split()
+    split = fold_title(_NUMBER_HYPHEN.sub(r"\1 ", title)).split()
+    forms = (words, _number_words_as_digits(split))
+    return {" ".join(_ROMAN.get(w, w) for w in form) for form in forms} - {""}
+
+
+def search_title_agrees(row_title: str, names) -> bool:
+    """True when one of a search answer's `names` is the row's title, whole.
+
+    Both sides are compared as `fold_title` keys with roman numerals as
+    digits, and again with English number words as digits, so "1984" is
+    "Nineteen Eighty-Four". Nothing is stripped and nothing is nearly equal
+    (see the module docstring). Volume words are not read: "Vol. 1" is not
+    "Volume 1". Fails closed: an empty key, or a name that is not text,
+    matches nothing.
+    """
+    try:
+        if not isinstance(row_title, str) or isinstance(names, str):
+            return False
+        wanted = _search_forms(row_title)
+        return any(wanted & _search_forms(name) for name in names if isinstance(name, str))
+    except Exception:  # fail closed: `names` may be anything a caller was handed
         return False
 
 

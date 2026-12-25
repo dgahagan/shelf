@@ -34,7 +34,7 @@ msgid "Author"
 msgstr "作者"
 
 #: app/browse_columns.py:64 app/browse_filters.py:379
-#: app/templates/browse.html:533 app/templates/valuation_report.html:83
+#: app/templates/browse.html:550 app/templates/valuation_report.html:83
 msgid "Type"
 msgstr "类型"
 
@@ -61,7 +61,7 @@ msgid "Value"
 msgstr "价值"
 
 #: app/browse_columns.py:69 app/features.py:186 app/nav.py:51
-#: app/services/audnexus.py:210 app/templates/browse.html:69
+#: app/services/audnexus.py:210 app/templates/browse.html:82
 #: app/templates/fragments/manual_add_form.html:157 app/templates/home.html:132
 #: app/templates/item_edit.html:95 app/templates/item_edit.html:252
 #: app/templates/item_edit.html:256 app/templates/location_order.html:38
@@ -88,7 +88,7 @@ msgid "Pages"
 msgstr "页数"
 
 #: app/browse_columns.py:73 app/browse_filters.py:397
-#: app/templates/account.html:32 app/templates/browse.html:85
+#: app/templates/account.html:32 app/templates/browse.html:98
 #: app/templates/item_edit.html:144
 msgid "Language"
 msgstr "语言"
@@ -117,7 +117,7 @@ msgstr "标签"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr "请选择互不重复的已知媒体类型，且不要同时使用单选和多选类型筛选。"
 
-#: app/browse_filters.py:378 app/templates/browse.html:529
+#: app/browse_filters.py:378 app/templates/browse.html:546
 #: app/templates/fragments/periodical_scan_result.html:29
 #: app/templates/logs.html:31 app/templates/series.html:25
 msgid "Search"
@@ -140,7 +140,7 @@ msgstr "RomM 平台"
 msgid "Sort"
 msgstr "排序"
 
-#: app/browse_filters.py:392 app/templates/browse.html:117
+#: app/browse_filters.py:392 app/templates/browse.html:130
 msgid "Tag"
 msgstr "标签"
 
@@ -152,7 +152,7 @@ msgstr "玩家人数"
 msgid "Play time"
 msgstr "游戏时长"
 
-#: app/browse_filters.py:401 app/templates/browse.html:99
+#: app/browse_filters.py:401 app/templates/browse.html:112
 #: app/templates/fragments/disc_format_filter.html:6
 #: app/templates/item_edit.html:414
 msgid "Disc format"
@@ -209,7 +209,7 @@ msgid "Manga"
 msgstr "日漫"
 
 #: app/config.py:27 app/routers/items_catalog.py:225
-#: app/routers/items_common.py:770
+#: app/routers/items_common.py:786
 msgid "Video Game"
 msgstr "电子游戏"
 
@@ -866,7 +866,7 @@ msgstr "探索"
 msgid "Tools"
 msgstr "工具"
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:524
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:541
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:127
 #: app/templates/location.html:29
 msgid "Browse"
@@ -1490,44 +1490,45 @@ msgstr ""
 msgid "Import failed — check server logs"
 msgstr "导入失败——请查看服务器日志"
 
-#: app/routers/intake.py:64
+#: app/routers/intake.py:66
 msgid "Invalid photo dimensions"
 msgstr "照片尺寸无效"
 
-#: app/routers/intake.py:69 app/templates/intake.html:10
+#: app/routers/intake.py:71 app/templates/intake.html:10
 msgid "No vision provider configured"
 msgstr "未配置视觉识别服务"
 
-#: app/routers/intake.py:106
+#: app/routers/intake.py:108
 msgid "Please upload a JPEG, PNG, or WebP photo"
 msgstr "请上传 JPEG、PNG 或 WebP 格式的照片"
 
-#: app/routers/intake.py:109
+#: app/routers/intake.py:111
 msgid "Photo is too large (max 10 MB)"
 msgstr "照片过大（最大 10 MB）"
 
-#: app/routers/intake.py:111 app/routers/intake.py:120
+#: app/routers/intake.py:113 app/routers/intake.py:122
 msgid "Empty upload"
 msgstr "上传内容为空"
 
-#: app/routers/intake.py:116
+#: app/routers/intake.py:118
 msgid "This upload is too large to analyze (over 300 MB in total)"
 msgstr "上传内容过大，无法分析（总计超过 300 MB）"
 
-#: app/routers/intake.py:133
+#: app/routers/intake.py:135
 msgid "No books were recognized in this photo"
 msgstr "未能从这张照片中识别出任何图书"
 
-#: app/routers/intake.py:195
+#: app/routers/intake.py:256
 msgid "was on your wishlist, now marked owned"
 msgstr ""
 
-#: app/routers/intake.py:214 app/routers/intake.py:443
+#: app/routers/intake.py:278 app/routers/intake.py:304
+#: app/routers/intake.py:582
 msgid "already in library"
 msgstr "已在书库中"
 
-#: app/routers/intake.py:215 app/routers/intake.py:294
-#: app/routers/intake.py:456 app/routers/intake.py:494
+#: app/routers/intake.py:279 app/routers/intake.py:322
+#: app/routers/intake.py:589
 msgid "ISBN already in library"
 msgstr "该 ISBN 已在书库中"
 
@@ -1579,7 +1580,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:587 app/routers/items_board_games.py:302
-#: app/routers/items_common.py:652 app/routers/items_film_scan.py:181
+#: app/routers/items_common.py:668 app/routers/items_film_scan.py:181
 #: app/routers/items_music_scan.py:195
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
@@ -1731,15 +1732,15 @@ msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 
-#: app/routers/items_common.py:487
+#: app/routers/items_common.py:503
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
-#: app/routers/items_common.py:799
+#: app/routers/items_common.py:815
 msgid "Set the disc format on its own, not with another field."
 msgstr ""
 
-#: app/routers/items_common.py:815
+#: app/routers/items_common.py:831
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr ""
 
@@ -1932,7 +1933,7 @@ msgid "No target location selected"
 msgstr "未选择目标位置"
 
 #: app/routers/items_scan_modes.py:206 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:321
+#: app/templates/browse.html:338
 #: app/templates/fragments/filter_counts_oob.html:47
 #: app/templates/fragments/item_copies.html:108
 #: app/templates/fragments/item_copies.html:113
@@ -1994,7 +1995,7 @@ msgstr ""
 msgid "Entry deleted"
 msgstr ""
 
-#: app/routers/journal.py:274 app/templates/browse.html:350
+#: app/routers/journal.py:274 app/templates/browse.html:367
 #: app/templates/fragments/filter_counts_oob.html:34
 #: app/templates/series.html:49
 msgid "All"
@@ -5226,189 +5227,193 @@ msgstr "这里还没有内容。要申请借阅，请在你能查看的书库中
 msgid "Add"
 msgstr "添加"
 
-#: app/templates/browse.html:33
+#: app/templates/browse.html:41
+msgid "Actions"
+msgstr ""
+
+#: app/templates/browse.html:46
 msgid "Move to location..."
 msgstr "移动到位置…"
 
-#: app/templates/browse.html:39 app/templates/browse.html:47
-#: app/templates/browse.html:57 app/templates/browse.html:64
-#: app/templates/browse.html:79 app/templates/browse.html:94
-#: app/templates/browse.html:108 app/templates/browse.html:141
-#: app/templates/browse.html:155
+#: app/templates/browse.html:52 app/templates/browse.html:60
+#: app/templates/browse.html:70 app/templates/browse.html:77
+#: app/templates/browse.html:92 app/templates/browse.html:107
+#: app/templates/browse.html:121 app/templates/browse.html:154
+#: app/templates/browse.html:168
 msgid "Apply"
 msgstr "应用"
 
-#: app/templates/browse.html:41
+#: app/templates/browse.html:54
 msgid "Change type..."
 msgstr "更改类型…"
 
-#: app/templates/browse.html:50
+#: app/templates/browse.html:63
 msgid "Set status..."
 msgstr "设置状态…"
 
-#: app/templates/browse.html:54
+#: app/templates/browse.html:67
 msgid "Clear Status"
 msgstr "清除状态"
 
-#: app/templates/browse.html:59
+#: app/templates/browse.html:72
 msgid "Wishlist..."
 msgstr "心愿单…"
 
-#: app/templates/browse.html:60
+#: app/templates/browse.html:73
 msgid "Add to wishlist"
 msgstr "加入心愿单"
 
-#: app/templates/browse.html:61
+#: app/templates/browse.html:74
 msgid "Remove from wishlist"
 msgstr "移出心愿单"
 
-#: app/templates/browse.html:71
+#: app/templates/browse.html:84
 msgid "Type or pick a series..."
 msgstr "输入或选择系列…"
 
-#: app/templates/browse.html:81 app/templates/browse.html:96
-#: app/templates/browse.html:110 app/templates/fragments/reading_goal.html:69
+#: app/templates/browse.html:94 app/templates/browse.html:109
+#: app/templates/browse.html:123 app/templates/fragments/reading_goal.html:69
 #: app/templates/fragments/trash_list.html:70 app/templates/logs.html:62
 #: app/templates/music.html:36 app/templates/series.html:26
 msgid "Clear"
 msgstr "清除"
 
-#: app/templates/browse.html:88 app/templates/browse.html:102
-#: app/templates/browse.html:136 app/templates/browse.html:149
+#: app/templates/browse.html:101 app/templates/browse.html:115
+#: app/templates/browse.html:149 app/templates/browse.html:162
 msgid "Choose…"
 msgstr "选择…"
 
-#: app/templates/browse.html:119
+#: app/templates/browse.html:132
 msgid "Type or pick a tag..."
 msgstr "输入或选择标签…"
 
-#: app/templates/browse.html:128
+#: app/templates/browse.html:141
 msgid "Add tag"
 msgstr "添加标签"
 
-#: app/templates/browse.html:130 app/templates/fragments/item_tags.html:11
+#: app/templates/browse.html:143 app/templates/fragments/item_tags.html:11
 msgid "Remove tag"
 msgstr "移除标签"
 
-#: app/templates/browse.html:133
+#: app/templates/browse.html:146
 msgid "Visibility"
 msgstr "可见范围"
 
-#: app/templates/browse.html:137 app/templates/item_edit.html:358
+#: app/templates/browse.html:150 app/templates/item_edit.html:358
 msgid "Everyone in this library"
 msgstr "书库内所有人"
 
-#: app/templates/browse.html:138 app/templates/item_edit.html:359
+#: app/templates/browse.html:151 app/templates/item_edit.html:359
 msgid "Owners and members only"
 msgstr "仅所有者和成员"
 
-#: app/templates/browse.html:146
+#: app/templates/browse.html:159
 msgid "Digitization (every disc)"
 msgstr ""
 
-#: app/templates/browse.html:159
+#: app/templates/browse.html:172
 msgid "Delete Selected"
 msgstr "删除所选"
 
-#: app/templates/browse.html:173 app/templates/fragments/settings/data.html:300
+#: app/templates/browse.html:187 app/templates/fragments/settings/data.html:300
 #: app/templates/fragments/settings/data.html:335
 #: app/templates/fragments/settings/library.html:12
 msgid "Collection"
 msgstr "藏品"
 
-#: app/templates/browse.html:177
+#: app/templates/browse.html:191
 msgid "Grid view"
 msgstr "网格视图"
 
-#: app/templates/browse.html:181
+#: app/templates/browse.html:195
 msgid "List view"
 msgstr "列表视图"
 
-#: app/templates/browse.html:198
+#: app/templates/browse.html:214
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "点选条目即可批量操作：移动、修改类型/状态/系列、打标签或删除。"
 
-#: app/templates/browse.html:208 app/templates/browse.html:545
+#: app/templates/browse.html:224 app/templates/browse.html:562
 #: app/templates/fragments/saved_searches.html:40
 msgid "Saved searches"
 msgstr ""
 
-#: app/templates/browse.html:218
+#: app/templates/browse.html:234
 msgid "Select All"
 msgstr "全选"
 
-#: app/templates/browse.html:219
+#: app/templates/browse.html:236
 msgid "Deselect All"
 msgstr "取消全选"
 
-#: app/templates/browse.html:229
+#: app/templates/browse.html:246
 msgid "Columns"
 msgstr "列"
 
-#: app/templates/browse.html:248
+#: app/templates/browse.html:265
 msgid "Reset to defaults"
 msgstr "恢复默认"
 
-#: app/templates/browse.html:255
+#: app/templates/browse.html:272
 msgid "Surprise me: open a random item from these results"
 msgstr ""
 
-#: app/templates/browse.html:256
+#: app/templates/browse.html:273
 msgid "Open a random item from these results"
 msgstr ""
 
-#: app/templates/browse.html:257
+#: app/templates/browse.html:274
 msgid "Surprise me"
 msgstr ""
 
-#: app/templates/browse.html:267
+#: app/templates/browse.html:284
 msgid "Filters"
 msgstr "筛选"
 
-#: app/templates/browse.html:271 app/templates/browse.html:279
+#: app/templates/browse.html:288 app/templates/browse.html:296
 msgid "Search..."
 msgstr "搜索…"
 
-#: app/templates/browse.html:292 app/templates/browse.html:535
+#: app/templates/browse.html:309 app/templates/browse.html:552
 #: app/templates/fragments/filter_counts_oob.html:17
 msgid "All Types"
 msgstr "全部类型"
 
-#: app/templates/browse.html:307 app/templates/browse.html:539
+#: app/templates/browse.html:324 app/templates/browse.html:556
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr "多选类型"
 
-#: app/templates/browse.html:309
+#: app/templates/browse.html:326
 msgid "No selection means all types. Multiple types replace the single Type filter."
 msgstr "不选即为全部类型。多选类型会取代单选的「类型」筛选。"
 
-#: app/templates/browse.html:319
+#: app/templates/browse.html:336
 #: app/templates/fragments/filter_counts_oob.html:45
 msgid "All Locations"
 msgstr "全部位置"
 
-#: app/templates/browse.html:328
+#: app/templates/browse.html:345
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "Location no longer exists"
 msgstr ""
 
-#: app/templates/browse.html:337
+#: app/templates/browse.html:354
 msgid "Including sublocations"
 msgstr ""
 
-#: app/templates/browse.html:341
+#: app/templates/browse.html:358
 msgid "Include sublocations"
 msgstr ""
 
-#: app/templates/browse.html:351
+#: app/templates/browse.html:368
 #: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:239 app/templates/home.html:75
 #: app/templates/music_item.html:27 app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
 
-#: app/templates/browse.html:352
+#: app/templates/browse.html:369
 #: app/templates/fragments/also_available_as.html:24
 #: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:7
@@ -5421,106 +5426,106 @@ msgstr "已拥有"
 msgid "Wishlist"
 msgstr "心愿单"
 
-#: app/templates/browse.html:353
+#: app/templates/browse.html:370
 #: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
 msgstr "未拥有且不在心愿单"
 
-#: app/templates/browse.html:362
+#: app/templates/browse.html:379
 msgid "All Items"
 msgstr "全部条目"
 
-#: app/templates/browse.html:363
+#: app/templates/browse.html:380
 msgid "Lent Out"
 msgstr "已借出"
 
-#: app/templates/browse.html:374
+#: app/templates/browse.html:391
 #: app/templates/fragments/filter_counts_oob.html:95
 msgid "All Statuses"
 msgstr "全部状态"
 
-#: app/templates/browse.html:389
+#: app/templates/browse.html:406
 msgid "All Ratings"
 msgstr "全部评分"
 
-#: app/templates/browse.html:390
+#: app/templates/browse.html:407
 msgid "5★"
 msgstr "5★"
 
-#: app/templates/browse.html:391
+#: app/templates/browse.html:408
 msgid "4★ or more"
 msgstr "4★ 及以上"
 
-#: app/templates/browse.html:392
+#: app/templates/browse.html:409
 msgid "3★ or more"
 msgstr "3★ 及以上"
 
-#: app/templates/browse.html:393
+#: app/templates/browse.html:410
 msgid "2★ or more"
 msgstr "2★ 及以上"
 
-#: app/templates/browse.html:394
+#: app/templates/browse.html:411
 msgid "1★ or more"
 msgstr "1★ 及以上"
 
-#: app/templates/browse.html:395
+#: app/templates/browse.html:412
 msgid "Unrated"
 msgstr "未评分"
 
-#: app/templates/browse.html:404
+#: app/templates/browse.html:421
 msgid "All Tags"
 msgstr "全部标签"
 
-#: app/templates/browse.html:420
+#: app/templates/browse.html:437
 msgid "All Languages"
 msgstr "全部语言"
 
-#: app/templates/browse.html:444
+#: app/templates/browse.html:461
 #: app/templates/fragments/filter_counts_oob.html:64
 msgid "All Sources"
 msgstr "全部来源"
 
-#: app/templates/browse.html:459
+#: app/templates/browse.html:476
 msgid "Most Recent"
 msgstr "最新在前"
 
-#: app/templates/browse.html:460
+#: app/templates/browse.html:477
 msgid "Oldest First"
 msgstr "最早在前"
 
-#: app/templates/browse.html:461
+#: app/templates/browse.html:478
 msgid "Title A–Z"
 msgstr "标题 A–Z"
 
-#: app/templates/browse.html:462
+#: app/templates/browse.html:479
 msgid "Title Z–A"
 msgstr "标题 Z–A"
 
-#: app/templates/browse.html:465
+#: app/templates/browse.html:482
 msgid "Year (Newest)"
 msgstr "年份（从新到旧）"
 
-#: app/templates/browse.html:466
+#: app/templates/browse.html:483
 msgid "Year (Oldest)"
 msgstr "年份（从旧到新）"
 
-#: app/templates/browse.html:467
+#: app/templates/browse.html:484
 msgid "Your Rating"
 msgstr "你的评分"
 
-#: app/templates/browse.html:482
+#: app/templates/browse.html:499
 msgid "Search all my libraries"
 msgstr "搜索我的所有书库"
 
-#: app/templates/browse.html:494
+#: app/templates/browse.html:511
 msgid "Clear all"
 msgstr "全部清除"
 
-#: app/templates/browse.html:542
+#: app/templates/browse.html:559
 msgid "Apply filters"
 msgstr "应用筛选"
 
-#: app/templates/browse.html:558
+#: app/templates/browse.html:575
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr "仅显示 %(total)s 个条目中的前 %(shown)s 个。可用上方的筛选缩小范围；加载更多条目需要 JavaScript。"

@@ -659,6 +659,8 @@ window.shelfTrapTab = function(container, event) {
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
             closeHelp();
+            // Handled: a page's own Escape (browse.js) must not act on this press too.
+            e.preventDefault();
             return;
         }
 

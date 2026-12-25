@@ -872,6 +872,68 @@ class TestCoverEnrichment:
         assert row["cover_path"] == f"covers/{item_id}.jpg"
 
 
+GRAY_MAN = {"title": "The Gray Man", "authors": "Mark Greaney", "isbn": "9780515147018",
+            "cover_url": "https://covers.example/1.jpg"}
+ANOTHER_BOOK = {"title": "The Gray Man Returns", "authors": "Mark Greaney",
+                "isbn": "9780441013593", "cover_url": "https://covers.example/2.jpg"}
+
+
+class TestTheTitleSearchMustNameTheBook:
+    """The author alone does not say which of their books an answer is."""
+
+    async def _resolve(self, db, monkeypatch, *answers, **item):
+        """Run the resolver; the item afterwards, and every download's (isbn, url)."""
+        from tests.conftest import _insert_item
+        from app.routers import items_common
+
+        item_id = _insert_item(db, **{"title": "The Gray Man", "authors": "Mark Greaney",
+                                      "isbn": None, "source": "csv", **item})
+        db.commit()
+        downloads = []
+
+        async def _download(item_id, isbn, cover_url, cover_id, client, **kwargs):
+            downloads.append((isbn, cover_url))
+            return f"covers/{item_id}.jpg" if cover_url else None
+
+        monkeypatch.setattr(items_common.covers, "download_cover", _download)
+        monkeypatch.setattr(items_common.openlibrary, "search_by_title_author",
+                            AsyncMock(return_value=list(answers)))
+        await items_common.resolve_missing_cover(item_id, None)
+        row = db.execute("SELECT isbn, cover_path FROM items WHERE id = ?", (item_id,)).fetchone()
+        return tuple(row), downloads
+
+    async def test_another_title_gives_neither_isbn_nor_cover(self, db, monkeypatch):
+        assert await self._resolve(db, monkeypatch, ANOTHER_BOOK) == ((None, None), [])
+
+    async def test_the_second_answer_is_used_when_the_first_is_refused(self, db, monkeypatch):
+        (isbn, cover), downloads = await self._resolve(db, monkeypatch, ANOTHER_BOOK, GRAY_MAN)
+        assert (isbn, bool(cover)) == (GRAY_MAN["isbn"], True)
+        assert downloads == [(None, GRAY_MAN["cover_url"])]
+
+    @pytest.mark.parametrize("authors", [None, "", " "])
+    async def test_without_an_author_a_refused_answer_ends_the_search(
+            self, authors, db, monkeypatch):
+        """A later answer could be a book about the book, and nothing would show it."""
+        assert await self._resolve(
+            db, monkeypatch, ANOTHER_BOOK, GRAY_MAN, authors=authors) == ((None, None), [])
+
+    async def test_without_an_author_the_first_answer_is_used(self, db, monkeypatch):
+        (isbn, cover), _ = await self._resolve(
+            db, monkeypatch, GRAY_MAN, ANOTHER_BOOK, authors=None)
+        assert (isbn, bool(cover)) == (GRAY_MAN["isbn"], True)
+
+    async def test_an_item_with_an_isbn_takes_no_cover_from_another_title(self, db, monkeypatch):
+        own = "9781102008545"
+        row, downloads = await self._resolve(db, monkeypatch, ANOTHER_BOOK, isbn=own)
+        assert (row, downloads) == ((own, None), [(own, None)])
+
+    async def test_another_edition_gives_its_cover_and_no_isbn(self, db, monkeypatch):
+        (isbn, cover), _ = await self._resolve(
+            db, monkeypatch, {**GRAY_MAN, "titles": ["The Gray Man", "The Gray Man 2"],
+                              "isbn_titles": ["The Gray Man 2"]})
+        assert (isbn, bool(cover)) == (None, True)
+
+
 class TestEnrichImportCoversQueues:
     """`_enrich_import_covers` now just hands item ids to the cover queue —
     no download happens on this path anymore, that's the worker's job."""

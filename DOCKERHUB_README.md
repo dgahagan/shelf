@@ -140,7 +140,7 @@ key material.
 - Books, audiobooks, eBooks, magazines, DVDs, Blu-rays, vinyl, cassettes, CDs, digital music, comics, manga, video games, and board games
 - **Music by release, not by title** — search MusicBrainz by title, artist, barcode or catalogue number and catalogue the exact pressing: country, date, label, catalogue number, packaging, and real track lists across multiple discs. Two pressings of one album stay distinct and link to each other. Artwork is shown square and uncropped
 - **Periodicals as publication plus issue** — a magazine run is one publication with many issues; a 977 barcode resolves it from its ISSN
-- Link physical and digital formats together, and connect a novel to its audiobook or its film adaptation as a related-media group — the whole group shows on every item in it, and you build it by hand rather than having Shelf guess
+- Link physical and digital formats together, and connect a novel to its audiobook or its film adaptation as a related-media group — the whole group shows on every item in it, and you build it by hand; only an Audiobookshelf sync, an Audible import and the pressings of one album add links by themselves
 - Video game support with IGDB metadata and 30+ platforms (Atari 2600 to PS5)
 - Board game support — scan a barcode (matched through GameUPC) or search BoardGameGeek by title; players, play time, minimum age, designers and box art per printing
 

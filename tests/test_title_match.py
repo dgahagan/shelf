@@ -8,7 +8,15 @@ may change; these rows may not.
 
 import pytest
 
-from app.services.title_match import film_title_agrees, game_title_agrees, titles_agree, titles_match_exactly
+from app.services import openlibrary
+from app.services.title_match import (
+    film_title_agrees,
+    game_title_agrees,
+    has_subtitle,
+    search_title_agrees,
+    titles_agree,
+    titles_match_exactly,
+)
 
 
 # Matrix row label -> (row title, catalog title, must accept).
@@ -355,3 +363,100 @@ def test_a_lone_s_joins_only_the_word_before_it():
     assert title_match._film_key("Big Momma s House") == "big mommas house"
     assert title_match._film_key("s Club 7") == "s club 7"  # nothing before it
     assert not film_title_agrees("Big Mommas House", "Big Momma s")
+
+
+REFUSED, DETAILS, WITH_ISBN = "refused", "details only", "with ISBN"
+SAPIENS = "Sapiens: A Brief History of Humankind"
+
+# (row title, names of the work, names of the edition, what the answer is good for)
+SEARCH_ANSWERS = [
+    ("ワンピース 1", ["ワンピース パーティー 1"], None, REFUSED),
+    ("ワンピース 1", ["ワンピース"], ["ワンピース 1"], WITH_ISBN),
+    ("ワンピース 1", ["ワンピース"], ["ワンピース 57"], REFUSED),
+    ("ワンピース 1巻", ["ワンピース 1"], None, REFUSED),
+    ("ノルウェイの森 上", ["ノルウェイの森 下"], None, REFUSED),
+    ("三体", ["三体 II 黑暗森林"], None, REFUSED),
+    ("1984", ["Nineteen Eighty-Four"], None, WITH_ISBN),
+    ("Around the World in 80 Days", ["Around the World in Eighty Days"], None, WITH_ISBN),
+    ("Odyssey", ["The Odyssey"], None, WITH_ISBN),
+    (SAPIENS, ["Sapiens", SAPIENS], None, WITH_ISBN),
+    (SAPIENS, ["Sapiens"], None, REFUSED),
+    ("The Hobbit", ["The Hobbit, or There and Back Again"], None, REFUSED),
+    ("Dune", ["Dune"], ["Dune (Dune Chronicles, Book 1)"], DETAILS),
+    ("Dune", ["Dune: House Atreides"], None, REFUSED),
+    # The one wrong answer the rule accepts. The author check normally stops
+    # it, and refusing a missing subtitle would lose "Sapiens" too.
+    ("Dune", ["Dune", "Dune: House Atreides"], None, WITH_ISBN),
+    ("Alien", ["Aliens"], None, REFUSED),
+    ("A Brief History of Time", ["A Briefer History of Time"], None, REFUSED),
+    ("Magic Tree House: Dinosaurs Before Dark", ["Magic Tree House"], None, REFUSED),
+    ("One Piece", ["One Piece"], ["One Piece, Vol. 12"], DETAILS),
+    ("One Piece, Vol. 1", ["One Piece, Volume 1"], None, REFUSED),
+    ("Идиот 1", ["Война 1"], None, REFUSED),
+    ("Война и мир", ["War and Peace"], ["Война и мир"], WITH_ISBN),
+    ("Война и мир", ["Voina i mir"], None, REFUSED),
+    ("Βίος και Πολιτεία του Αλέξη Ζορμπά", ["Zorba the Greek"],
+     ["Βίος και πολιτεία του Αλέξη Ζορμπά"], WITH_ISBN),
+    ("L'Étranger", ["The Stranger"], ["L'etranger"], WITH_ISBN),
+    ("L'Étranger", ["The Stranger"], None, REFUSED),
+]
+
+
+class TestSearchTitleAgrees:
+    """The guard on an Open Library title search answer."""
+
+    @pytest.mark.parametrize("row,work,edition,expected", SEARCH_ANSWERS)
+    def test_what_an_answer_is_good_for(self, row, work, edition, expected):
+        answer = openlibrary.answer_for(row, {
+            "titles": work + (edition or []), "isbn_titles": edition or work, "isbn": "x"})
+        got = REFUSED if answer is None else WITH_ISBN if answer["isbn"] else DETAILS
+        assert got == expected
+
+    @pytest.mark.parametrize("words,digits", [
+        ("Nineteen Eighty-Four", "1984"),
+        ("Nineteen Eighty Four", "1984"),
+        ("One Hundred Years of Solitude", "100 Years of Solitude"),
+        ("Twenty Thousand Leagues Under the Sea", "20,000 Leagues Under the Sea"),
+        ("One Thousand and One Nights", "1001 Nights"),
+        ("Nineteen Hundred", "1900"),
+        ("Two Hundred and Twenty-One Days", "221 Days"),
+        ("Two Thousand One Hundred and Five", "2105"),
+        ("The Twenty-One Balloons", "21 Balloons"),
+        ("Part Four", "Part IV"),
+    ])
+    def test_number_words_are_digits(self, words, digits):
+        assert search_title_agrees(words, [digits]) is True
+        assert search_title_agrees(digits, [words]) is True
+
+    @pytest.mark.parametrize("a,b", [
+        ("One Two Three", "123"),            # three numbers, not one
+        ("Hundred Days", "100 Days"),        # no number before it
+        ("Five and Six", "11"), ("Five and Six", "56"),
+        ("Second Foundation", "2 Foundation"),  # no ordinals
+        ("Catch-22", "Catch 22"),            # its hyphen joins no number words
+        ("Volume 1", "Volume 2"),
+    ])
+    def test_what_is_not_read_as_a_number(self, a, b):
+        assert search_title_agrees(a, [b]) is False
+        assert search_title_agrees(b, [a]) is False
+
+    @pytest.mark.parametrize("title", ["???", "!!!", ""])
+    def test_a_title_without_a_letter_or_digit_matches_nothing(self, title):
+        assert search_title_agrees(title, ["???", "!!!", "", title]) is False
+        assert search_title_agrees("Dune", [title]) is False
+
+    @pytest.mark.parametrize("names", [None, 5, [], [None, 5, ["Dune"], {}], "Dune"])
+    def test_odd_names_match_nothing(self, names):
+        assert search_title_agrees("Dune", names) is False
+
+    def test_an_odd_name_does_not_hide_a_good_one(self):
+        assert search_title_agrees("Dune", [None, 5, "Dune"]) is True
+        assert search_title_agrees(None, ["Dune"]) is False
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Foundation: Book Two", True), ("Foundation", False), ("Foundation:", False),
+    ("Foundation (Book Two)", False), ("The Hobbit, or There and Back Again", False), ("3:10", False),
+])
+def test_a_subtitle_follows_a_colon_and_a_space(title, expected):
+    assert has_subtitle(title) is expected

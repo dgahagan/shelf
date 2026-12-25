@@ -4,7 +4,8 @@ import re
 import httpx
 
 from app.services import authors as authors_svc
-from app.services import outbound, provider_result
+from app.services import isbn as isbn_svc
+from app.services import outbound, provider_result, title_match
 
 logger = logging.getLogger(__name__)
 
@@ -230,8 +231,9 @@ async def get_work_description(work_key: str, client: httpx.AsyncClient) -> str 
     return _work_description(await _fetch_work(work_key, client))
 
 
-_SEARCH_FIELDS = ("key,title,author_name,first_publish_year,publisher,cover_i,isbn,"
-                  "number_of_pages_median,language,editions,editions.isbn")
+_SEARCH_FIELDS = ("key,title,subtitle,author_name,first_publish_year,publisher,cover_i,isbn,"
+                  "number_of_pages_median,language,editions,editions.isbn,"
+                  "editions.title,editions.subtitle")
 
 
 async def search_books(query: str, client: httpx.AsyncClient, limit: int = 10,
@@ -246,8 +248,11 @@ async def search_books(query: str, client: httpx.AsyncClient, limit: int = 10,
 async def search_by_title_author(title: str, author: str | None, client: httpx.AsyncClient,
                                  limit: int = 5, lang: str = "en") -> list[dict]:
     """Field-scoped search — Open Library matches the title itself (including
-    alternate titles, so '1984' finds 'Nineteen Eighty-Four'). Callers must
-    still check authors: adaptations/study guides of famous titles rank high.
+    alternate titles, so '1984' finds 'Nineteen Eighty-Four'). It matches words,
+    not whole titles, so another volume or a longer title can come first, and
+    adaptations and study guides of famous titles rank high. A caller that
+    stores anything from an answer must check its author **and** pass the
+    answers through `answers_for`. `synopsis.py` stores no ISBN and has its own check.
 
     Deliberately kept on the old `list[dict]` (`[]`-on-anything-wrong)
     contract — unlike `search_books`, this is not re-typed to `ProviderResult`
@@ -260,6 +265,65 @@ async def search_by_title_author(title: str, author: str | None, client: httpx.A
     if author:
         params["author"] = author
     return (await _search(params, client, limit, lang)).payload or []
+
+
+def _record_names(record: dict) -> list[str]:
+    """The names of a work or an edition: its title, alone and with its subtitle."""
+    title, subtitle = record.get("title"), record.get("subtitle")
+    if not isinstance(title, str) or not title.strip():
+        return []
+    if not isinstance(subtitle, str) or not subtitle.strip():
+        return [title]
+    return [title, f"{title}: {subtitle}"]
+
+
+def _first_edition(doc: dict) -> dict:
+    """The edition Open Library ranked first for this work, or {} without one."""
+    editions = doc.get("editions")
+    found = editions.get("docs") if isinstance(editions, dict) else None
+    first = found[0] if isinstance(found, list) and found else None
+    return first if isinstance(first, dict) else {}
+
+
+def answer_for(title: str, result: dict) -> dict | None:
+    """What a search `result` may tell us about a book called `title`.
+
+    None when no name of its work or edition is `title`: it is another book,
+    and nothing of it may be used. When only the record the ISBN came from has
+    another name, it is the right work in another edition or volume, so the
+    answer comes back as a copy without its ISBN. A result that lacks the name
+    lists is judged by its `title`; an empty list agrees with nothing (G87).
+    """
+    fallback = [result.get("title")]
+    if not title_match.search_title_agrees(title, result.get("titles", fallback)):
+        return None
+    if not title_match.search_title_agrees(title, result.get("isbn_titles", fallback)):
+        return {**result, "isbn": None}
+    return result
+
+
+def answers_for(title: str, results: list[dict], *, has_author: bool,
+                refused_isbn13: str | None = None) -> list[dict]:
+    """The answers of a title search that may be used for a book, best first.
+
+    `results` have passed the caller's author check. `answer_for` judges each
+    one, and one that carries `refused_isbn13` is dropped whole.
+
+    Without an author the list ends at the first answer refused by its title.
+    That one is often the right work under a longer title, and the next one a
+    book *about* it that says so only in its subtitle. Nothing is left that
+    could tell the two apart, so no later answer is taken.
+    """
+    answers = []
+    for result in results:
+        answer = answer_for(title, result)
+        if answer is None:
+            if not has_author:
+                break
+        elif not (refused_isbn13 and refused_isbn13 in (
+                isbn_svc.canonical_isbn_pair(result.get("isbn")) or ())):
+            answers.append(answer)
+    return answers
 
 
 async def _search(
@@ -311,8 +375,13 @@ async def _search(
                 continue
             # Prefer the best-matching edition's ISBNs (language-aware), then
             # fall back to the work-wide pool
-            edition_docs = (doc.get("editions") or {}).get("docs") or []
-            isbns = (edition_docs[0].get("isbn") if edition_docs else None) or doc.get("isbn", [])
+            edition = _first_edition(doc)
+            edition_isbns = edition.get("isbn")
+            if not isinstance(edition_isbns, list):
+                edition_isbns = []
+            edition_isbns = [i for i in edition_isbns if isinstance(i, str)]
+            isbns = edition_isbns or doc.get("isbn", [])
+            work_names, edition_names = _record_names(doc), _record_names(edition)
             # Prefer ISBN-13 (starts with 978/979)
             isbn = None
             for i in isbns:
@@ -329,6 +398,10 @@ async def _search(
 
             results.append({
                 "title": title,
+                # Every name the answer has, and those of the record its ISBN
+                # came from. `answer_for` reads both.
+                "titles": work_names + edition_names,
+                "isbn_titles": (edition_isbns and edition_names) or work_names,
                 "work_key": doc.get("key"),
                 "languages": doc.get("language") or [],
                 # author_name is a list in the search API; a string raises in

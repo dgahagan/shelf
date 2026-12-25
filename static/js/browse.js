@@ -25,6 +25,7 @@ function browsePage() {
         visibleCols: {},
         columnsOpen: false,
         savedOpen: false,
+        bulkOpen: false,
         filtersOpen: false,
         // Bound (x-model) to BOTH the mobile and desktop search inputs, which
         // share name="q". Keeping them in lockstep is what stops hx-include
@@ -130,6 +131,9 @@ function browsePage() {
             this._keyHandler = (e) => this.handleKey(e);
             document.addEventListener('keydown', this._keyHandler);
             this.watchGridForHtmx();
+            // Every way to empty the selection ends here. Without the reset, the
+            // next first tap would open the panel by itself, over the next card.
+            this.$watch('selectedIds', (ids) => { if (!ids.length) this.bulkOpen = false; });
         },
 
         // The controls cancel each other's searches (hx-sync on each one), so
@@ -187,6 +191,9 @@ function browsePage() {
         },
 
         handleKey(e) {
+            // app.js listens first, and cancels the press that closes the keyboard
+            // help. That press belongs to the help alone, not to what lies under it.
+            if (e.key === 'Escape' && e.defaultPrevented) return;
             // First, so it also works from the panel's text fields, and so one
             // press never closes the panel and leaves Select mode too.
             if (e.key === 'Escape' && this.savedOpen) {
@@ -204,6 +211,13 @@ function browsePage() {
             // Leave Ctrl/Cmd/Alt combos to the browser (find-in-page, etc.); Escape still works.
             if (e.key !== 'Escape' && (e.ctrlKey || e.metaKey || e.altKey)) return;
             if (e.key === 'Escape') {
+                // Only where Actions is on screen: in a wide window bulkOpen has no effect.
+                if (this.bulkOpen && this.$refs.bulkActions.getClientRects().length) {
+                    this.bulkOpen = false;
+                    this.$refs.bulkActions.focus();
+                    e.preventDefault();
+                    return;
+                }
                 if (this.selectMode) { this.selectMode = false; this.selectedIds = []; e.preventDefault(); }
             } else if (e.key === 'e') {
                 this.selectMode = !this.selectMode;

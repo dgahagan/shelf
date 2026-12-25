@@ -4,6 +4,21 @@ function emptyPlan() {
     return { factor: 1, tiles: [], preview: { w: 0, h: 0 }, cost_as_is_usd: null, cost_tiled_usd: null };
 }
 
+// The server's reply as an object, or null when it is anything else, such as
+// the page a proxy or a sign-in sends with any status. Losing the connection
+// while the body arrives also fails here; that is thrown on, so the caller
+// still shows the browser's own words.
+async function readReply(resp) {
+    var value;
+    try {
+        value = await resp.json();
+    } catch (e) {
+        if (e instanceof SyntaxError) return null;
+        throw e;
+    }
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+}
+
 function intakePage() {
     return {
         file: false,
@@ -350,9 +365,11 @@ function intakePage() {
                     body: form,
                 });
                 if (gen !== this.photoGeneration) return;
-                var data = await resp.json();
+                var data = await readReply(resp);
                 if (gen !== this.photoGeneration) return;
-                if (data.ok) {
+                if (!data) {
+                    this.error = t('Analysis failed: the server did not answer as expected. Try again.');
+                } else if (data.ok) {
                     this.needsChoice = false;
                     this.books = data.books.map(b => ({
                         title: b.title, authors: b.authors || '', isbn: b.isbn || '',
@@ -438,16 +455,24 @@ function intakePage() {
                         tags: tags,
                     }),
                 });
-                var data = await resp.json();
+                var data = await readReply(resp);
                 // A stale add writes nothing to the new photo's page, but its
                 // outcome is still told: silence would invite a second add.
                 var current = gen === this.photoGeneration;
-                if (data.ok) {
+                if (!data) {
+                    // Each row is saved on its own, so some may be in already.
+                    var unanswered = t('Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again.');
+                    if (current) this.error = unanswered;
+                    else showToast(unanswered, 'error');
+                } else if (data.ok) {
                     if (current) {
                         this.result = data;
                         this.books = [];
                     }
-                    showToast(t('Added {count} items').replace('{count}', data.added.length));
+                    showToast(data.skipped.length
+                        ? t('Added {added} items, skipped {skipped}')
+                            .replace('{added}', data.added.length).replace('{skipped}', data.skipped.length)
+                        : t('Added {count} items').replace('{count}', data.added.length));
                 } else if (current) {
                     this.error = data.message || t('Add failed');
                 } else {

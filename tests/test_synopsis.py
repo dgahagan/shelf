@@ -149,6 +149,131 @@ class TestSlugTitles:
         assert desc == "A grappling manual."
 
 
+def _both_ways(*pairs):
+    return [pair for a, b in pairs for pair in ((a, b), (b, a))]
+
+
+HARDCASTLE = "The {} Deaths of Evelyn Hardcastle"
+
+
+class TestTitlesInEveryScript:
+    """The guard for an item with no author. It is not symmetric: a found title
+    that is a part of ours is accepted, and the reverse is not."""
+
+    @pytest.mark.parametrize("ours,found", _both_ways(
+        # Another title with the same number
+        ("Идиот 1", "Война 1"),
+        ("Ιλιάδα 1", "Οδύσσεια 1"),
+        ("三体 1", "流浪地球 1"),
+        ("الأيام 1", "الحرافيش 1"),
+        # Another volume
+        ("The Walking Dead Volume 1", "The Walking Dead Volume 2"),
+        ("The Walking Dead Volume 1 Part 2", "The Walking Dead Volume 2 Part 1"),
+        ("Мёртвые души. Том 1", "Мёртвые души. Том 2"),
+        ("ワンピース 1", "ワンピース 2"),
+        ("ロード・オブ・ザ・リング 1", "ロード・オブ・ザ・リング 2"),
+        ("カラマーゾフの兄弟 上", "カラマーゾフの兄弟 下"),
+        ("ハリー・ポッターと賢者の石", "ハリー・ポッターと秘密の部屋"),
+        # A hyphen before the volume number, and a part number they share
+        ("Мёртвые души. Том I Часть 1", "Мёртвые души. Том-II Часть 1"),
+        # One volume mark apart, in a title long enough to outvote it
+        ("ダ・ヴィンチ・コード 上", "ダ・ヴィンチ・コード 下"),
+        ("ロード・オブ・ザ・リング 上巻", "ロード・オブ・ザ・リング 下巻"),
+        # The enclosed marks for the first, middle and last volume
+        ("罪と罰\u32a4", "罪と罰\u32a5"),
+        ("罪と罰\u32a4", "罪と罰\u32a6"),
+        ("罪と罰\u32a5", "罪と罰\u32a6"),
+        # One mark apart
+        ("\u0930\u093e\u092e", "\u0930\u094b\u092e"),
+        ("\u30cf\u30cf", "\u30d1\u30d1"),
+        ("\u30cf\u30cf", "\u30cf\u309c\u30cf\u309c"),
+        # An accent does not cut a word into single letters that match
+        ("\u0141o\u0301dz\u0301", "A\u00f1o"),
+        ("P\u00e2t\u00e9", "\u00c9t\u00e9"),
+        ("T\u00edtulo", "T"),
+        ("M\u00e1s", "S\u00e9"),
+    ))
+    def test_another_title_is_refused(self, ours, found):
+        assert synopsis._title_close_enough(ours, found) is False
+
+    @pytest.mark.parametrize("ours,found", _both_ways(
+        ("Война и мир", "Война и мир"),
+        ("Война и мир", "ВОЙНА И МИР"),
+        ("三体", "三体"),
+        ("채식주의자", "채식주의자"),
+        ("गोदान", "गोदान!"),
+        ("كِتَاب الأيام", "كتاب الأيام"),
+        ("Чёрный обелиск", "Черный обелиск"),
+        ("Οδύσσεια", "ΟΔΥΣΣΕΙΑ"),
+        ("الأيام \u0662", "الأيام 2"),
+        ("\u30cf\u30cf", "\uff8a\uff8a"),
+        ("\u30d1\u30d1", "\u30cf\u309c\u30cf\u309c"),
+        ("\u30ac\u30ac", "\u30ab\u309b\u30ab\u309b"),
+        ("三体 \uff12", "三体 2"),
+        ("\u00c9t\u00e9", "Ete"),
+        ("Hawai\u02bbi", "Hawaii"),
+        ("Rocky \u2161", "Rocky II"),
+        ("\u00bd", "1/2"),
+        ("ダ・ヴィンチ・コード 上", "ダ・ヴィンチ・コード 上"),
+        ("罪と罰\u32a4", "罪と罰上"),
+        (HARDCASTLE.format("7\u00bd"), HARDCASTLE.format("7 1/2")),
+    ))
+    def test_the_same_title_is_accepted(self, ours, found):
+        assert synopsis._title_close_enough(ours, found) is True
+
+    @pytest.mark.parametrize("ours,found", [
+        ("mark hatmaker no holds barred fighting", "No-Holds-Barred Fighting"),
+        ("1984 george orwell 2004", "1984"),
+        ("20 000 leagues under the sea", "20,000 Leagues Under the Sea"),
+        ("20,000 Leagues Under the Sea", "20000 Leagues Under the Sea"),
+        ("20000 Leagues Under the Sea Illustrated Classic Edition",
+         "20,000 Leagues Under the Sea Illustrated Classic Edition"),
+    ])
+    def test_a_found_title_that_is_part_of_ours_is_accepted(self, ours, found):
+        assert synopsis._title_close_enough(ours, found) is True
+
+    @pytest.mark.parametrize("ours,found,accepted", [
+        # A number the found title repeats must be repeated in ours
+        ("Red Moon Volume 1", "Red Moon Volume 1 Part 1", False),
+        # Seven words of ten are enough, six are not
+        ("red moon rises over silent winter harbour",
+         "red moon rises over silent winter harbour before dawn breaks", True),
+        ("red moon rises over silent winter",
+         "red moon rises over silent winter before every dawn breaks", False),
+        # The stop words of the found title do not count
+        ("Hobbit", "The Hobbit", True),
+    ], ids=["repeated-number", "seven-of-ten", "six-of-ten", "stop-word"])
+    def test_where_the_line_is(self, ours, found, accepted):
+        assert synopsis._title_close_enough(ours, found) is accepted
+
+    @pytest.mark.parametrize("ours", ["Dune", "三体", "???", ""])
+    @pytest.mark.parametrize("found", [None, "", "???"])
+    def test_a_found_title_with_no_word_is_refused(self, ours, found):
+        assert synopsis._title_close_enough(ours, found) is False
+
+    @staticmethod
+    async def _fetch(title, authors, found_title):
+        """What `fetch_description` stores when Open Library answers with one book."""
+        respx.get(GB_URL).mock(return_value=httpx.Response(200, json={}))
+        respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [{
+            "key": "/works/OL1W", "title": found_title, "author_name": ["Лев Толстой"]}]}))
+        respx.get("https://openlibrary.org/works/OL1W.json").mock(
+            return_value=httpx.Response(200, json={"description": "About it."}))
+        async with httpx.AsyncClient() as client:
+            return await synopsis.fetch_description(None, title, authors, client)
+
+    @pytest.mark.parametrize("title,authors,found,stored", [
+        ("Идиот 1", None, "Война 1", None),
+        ("Война и мир", None, "Война и мир", "About it."),
+        # With an author, only the author is checked.
+        ("Идиот 1", "Лев Толстой", "Война и мир", "About it."),
+    ], ids=["another-title", "own-title", "author-only"])
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_the_description_that_is_stored(self, title, authors, found, stored):
+        assert await self._fetch(title, authors, found) == stored
+
+
 class TestStripHtml:
     def test_cleans_api_rich_text(self):
         # Import inside the test: app.main import needs the isolated-DB fixture

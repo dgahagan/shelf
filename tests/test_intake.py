@@ -1540,11 +1540,8 @@ class TestConfirmWithIsbn:
     @respx.mock
     def test_another_russian_title_with_the_same_number_is_refused(
             self, admin_client, db, monkeypatch):
-        """Only the ISBN lookup's answer is refused here: the title search finds nothing.
-
-        A title search that answers the refused book can still put its ISBN
-        back. That is the open backlog brief `photo-intake-title-search-check`.
-        """
+        """Only the ISBN lookup's answer is refused here: the title search finds
+        nothing. `TestARefusedIsbnStaysRefused` covers a search that answers it."""
         found = {**FULL_META, "title": "Война 1", "authors": "Лев Толстой"}
         _patch_lookup(monkeypatch, result=(found, "openlibrary", HC_IDS, False))
         respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": []}))
@@ -1746,6 +1743,207 @@ class TestConfirmWithIsbn:
         assert [a["title"] for a in data["added"]] == ["Solaris"]
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE title = 'Dune'").fetchone()["c"] == 0
+
+
+def _search_finds(monkeypatch, *answers):
+    """The title search gives `answers`, each filled up to Open Library's shape."""
+    from app.services import openlibrary
+
+    async def _search(title, author, client, *, lang="en"):
+        return [{"authors": None, "isbn": None, "publisher": None, "publish_year": None,
+                 "page_count": None, "cover_url": None, "languages": [], **a} for a in answers]
+
+    monkeypatch.setattr(openlibrary, "search_by_title_author", _search)
+
+
+def _confirm_row(client, db, **book):
+    """Confirm one row that is added; its reply entry and its stored item."""
+    data = client.post("/api/intake/confirm", json={"books": [book]}).json()
+    assert data["skipped"] == []
+    (entry,) = data["added"]
+    return entry, db.execute("SELECT * FROM items WHERE id = ?", (entry["id"],)).fetchone()
+
+
+ODA = "Eiichiro Oda"
+DETAILS = {"publisher": "Ace", "publish_year": 1999, "page_count": 200, "languages": ["eng"]}
+
+
+# What Open Library answered for "Война и мир" without an author.
+WAR_AND_PEACE = (
+    {"title": "Война и мир / Voĭna i mir", "authors": "Лев Толстой"},
+    {"title": "Война и мир", "authors": "И. И. Бендерский", "isbn": "9785905712456",
+     "titles": ["Война и мир", "Война и мир: лекции"], **DETAILS},
+)
+
+
+class TestConfirmChecksTheTitleSearchAnswer:
+    """An answer by the right author may still be another book or volume."""
+
+    def test_another_title_with_the_same_number_gives_nothing(
+            self, admin_client, db, monkeypatch, caplog):
+        _search_finds(monkeypatch, {
+            "title": "ワンピース パーティー 1", "authors": ODA, "isbn": ISBN13, **DETAILS})
+        with caplog.at_level("INFO", logger="app.routers.intake"):
+            entry, row = _confirm_row(admin_client, db, title="ワンピース 1", authors=ODA)
+        assert (entry["matched"], entry["lookup"]) == (False, "declined")
+        assert row["title"] == "ワンピース 1"
+        for field in ("isbn", "isbn10", "publisher", "publish_year", "page_count", "language"):
+            assert row[field] is None, field
+        assert "ワンピース パーティー 1" in caplog.text
+
+    def test_a_refused_answer_does_not_supply_the_author(self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, {"title": "Dune: House Atreides", "authors": "B. Herbert"})
+        entry, row = _confirm_row(admin_client, db, title="Dune")
+        assert (entry["lookup"], row["authors"]) == ("declined", None)
+
+    def test_a_number_written_in_words_is_the_same_title(self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, {
+            "title": "Nineteen Eighty-Four", "authors": "George Orwell", "isbn": ISBN13})
+        entry, row = _confirm_row(admin_client, db, title="1984", authors="George Orwell")
+        assert (entry["lookup"], row["title"], row["isbn"]) == ("matched", "1984", ISBN13)
+
+    def test_the_right_work_in_another_volume_gives_details_without_an_isbn(
+            self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, {
+            "title": "One Piece", "authors": ODA, "isbn": ISBN13, **DETAILS,
+            "titles": ["One Piece", "One Piece, Vol. 12"], "isbn_titles": ["One Piece, Vol. 12"]})
+        entry, row = _confirm_row(admin_client, db, title="One Piece", authors=ODA)
+        assert (entry["lookup"], row["isbn"], row["publisher"]) == ("matched", None, "Ace")
+
+    def test_the_next_answer_is_used_when_one_is_refused(self, admin_client, db, monkeypatch):
+        """The refused one is in the preferred language, which counts only
+        among the answers that name the book."""
+        _search_finds(
+            monkeypatch,
+            {"title": "Dune Messiah", "authors": "Frank Herbert", "isbn": "9780441013593",
+             **DETAILS},
+            {"title": "Dune", "authors": "Frank Herbert", "isbn": ISBN13, "languages": ["ger"]})
+        entry, row = _confirm_row(admin_client, db, title="Dune", authors="Frank Herbert")
+        assert (entry["lookup"], row["isbn"], row["language"], row["publisher"]) == (
+            "matched", ISBN13, "de", None)
+
+    def test_a_row_without_an_author_stops_at_a_refused_answer(
+            self, admin_client, db, monkeypatch, caplog):
+        """Seen live: the novel came first under a double title, and the next
+        answer was a book of lectures about it, which says so in its subtitle."""
+        _search_finds(monkeypatch, *WAR_AND_PEACE)
+        with caplog.at_level("INFO", logger="app.routers.intake"):
+            entry, row = _confirm_row(admin_client, db, title="Война и мир")
+        assert (entry["matched"], entry["lookup"]) == (False, "declined")
+        assert (row["title"], row["authors"]) == ("Война и мир", None)
+        assert {k: row[k] for k in NOTHING_FOUND} == NOTHING_FOUND
+        assert "Voĭna i mir" in caplog.text
+
+    def test_a_row_with_an_author_goes_on_after_a_refused_answer(
+            self, admin_client, db, monkeypatch):
+        novel, lectures = WAR_AND_PEACE
+        _search_finds(monkeypatch, novel, {**lectures, "authors": novel["authors"]})
+        entry, row = _confirm_row(
+            admin_client, db, title="Война и мир", authors=novel["authors"])
+        assert (entry["lookup"], row["isbn"]) == ("matched", lectures["isbn"])
+
+    def test_a_row_without_an_author_keeps_what_came_before_the_refused_answer(
+            self, admin_client, db, monkeypatch):
+        """The preferred language does not reach past the refused answer either."""
+        _search_finds(
+            monkeypatch,
+            {"title": "Dune", "authors": "Frank Herbert", "isbn": ISBN13, "languages": ["ger"]},
+            {"title": "Dune Messiah", "authors": "Frank Herbert"},
+            {"title": "Dune", "authors": "Some Student", "isbn": "9780441013593", **DETAILS})
+        entry, row = _confirm_row(admin_client, db, title="Dune")
+        assert (entry["lookup"], row["authors"], row["isbn"]) == (
+            "matched", "Frank Herbert", ISBN13)
+
+    def test_only_answers_by_another_author_is_not_a_refusal(self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, {"title": "Dune Notes", "authors": "Some Student"})
+        entry, _ = _confirm_row(admin_client, db, title="Dune", authors="Frank Herbert")
+        assert entry["lookup"] == "not_attempted"
+
+
+REFUSED_ROW = {"title": "Идиот 1", "authors": "Фёдор Достоевский", "isbn": ISBN13}
+NOTHING_FOUND = {"isbn": None, "isbn10": None, "publisher": None, "publish_year": None,
+                 "page_count": None, "language": None}
+
+
+class TestARefusedIsbnStaysRefused:
+    """The lookup said the printed digits name another book, so nothing may
+    put them back: not the search at confirm, and not the cover job later."""
+
+    @pytest.fixture(autouse=True)
+    def _the_lookup_names_another_book(self, monkeypatch):
+        _patch_lookup(monkeypatch, result=(
+            {**FULL_META, "title": "Война 1"}, "openlibrary", HC_IDS, False))
+
+    @staticmethod
+    def _answer(title="Идиот 1", isbn=ISBN13, **more):
+        return {"title": title, "authors": REFUSED_ROW["authors"], "isbn": isbn, **DETAILS, **more}
+
+    async def _run_cover_job(self, monkeypatch, db, item_id, *answers):
+        """The real resolver; the item's ISBN afterwards, and every download."""
+        from app.routers import items_common
+
+        downloads = []
+
+        async def _download(item_id, isbn, cover_url, cover_id, client, **kwargs):
+            downloads.append((isbn, cover_url))
+            return None
+
+        monkeypatch.setattr(items_common.covers, "download_cover", _download)
+        _search_finds(monkeypatch, *answers)
+        await items_common.resolve_missing_cover(item_id, None)
+        row = db.execute("SELECT isbn, isbn10 FROM items WHERE id = ?", (item_id,)).fetchone()
+        return tuple(row), downloads
+
+    @pytest.mark.parametrize("title", ["Война 1", "Идиот 1"], ids=["its-title", "the-rows-title"])
+    @pytest.mark.parametrize("isbn", [ISBN13, ISBN10])
+    def test_the_search_cannot_bring_it_back(self, title, isbn, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, self._answer(title, isbn))
+        entry, row = _confirm_row(admin_client, db, **REFUSED_ROW)
+        assert (entry["matched"], entry["lookup"]) == (False, "declined")
+        assert {k: row[k] for k in NOTHING_FOUND} == NOTHING_FOUND
+
+    def test_the_next_answer_is_used(self, admin_client, db, monkeypatch):
+        _search_finds(monkeypatch, self._answer(publisher="Wrong"),
+                      self._answer(isbn="9780441013593", publisher="Right"))
+        entry, row = _confirm_row(admin_client, db, **REFUSED_ROW)
+        assert (entry["lookup"], row["isbn"], row["publisher"]) == (
+            "matched", "9780441013593", "Right")
+
+    @pytest.mark.parametrize("title,lookup,isbn", [
+        ("Война 1", "declined", None), ("Идиот 1", "matched", "9780441013593")])
+    def test_without_an_author_only_another_title_ends_the_search(
+            self, title, lookup, isbn, admin_client, db, monkeypatch):
+        """An answer under the row's title is dropped for its ISBN alone."""
+        _search_finds(monkeypatch, self._answer(title), self._answer(isbn="9780441013593"))
+        entry, row = _confirm_row(admin_client, db, title="Идиот 1", isbn=ISBN13)
+        assert (entry["lookup"], row["isbn"]) == (lookup, isbn)
+
+    @pytest.mark.parametrize("title", ["Война 1", "Идиот 1"], ids=["its-title", "the-rows-title"])
+    @pytest.mark.parametrize("found_at_confirm", [True, False])
+    async def test_the_cover_job_cannot_bring_it_back(
+            self, title, found_at_confirm, admin_client, db, monkeypatch):
+        answer = self._answer(title)
+        _search_finds(monkeypatch, *([answer] if found_at_confirm else []))
+        entry, _ = _confirm_row(admin_client, db, **REFUSED_ROW)
+        assert await self._run_cover_job(monkeypatch, db, entry["id"], answer) == (
+            (None, None), [])
+
+    @pytest.mark.parametrize("source,stored", [("photo_intake", None), ("csv", ISBN13)])
+    async def test_a_photographed_book_takes_a_cover_but_no_isbn(
+            self, source, stored, db, monkeypatch):
+        item_id = _insert_item(db, title="Идиот 1", authors=REFUSED_ROW["authors"], isbn=None,
+                               source=source)
+        db.commit()
+        (isbn, _), downloads = await self._run_cover_job(
+            monkeypatch, db, item_id, self._answer(cover_url="https://covers.example/1.jpg"))
+        assert isbn == stored
+        assert downloads == [(None, "https://covers.example/1.jpg")]
+
+    async def test_a_stored_isbn_still_finds_its_own_cover(self, db, monkeypatch):
+        item_id = _insert_item(db, title="Dune", isbn=ISBN13, source="photo_intake")
+        db.commit()
+        _, downloads = await self._run_cover_job(monkeypatch, db, item_id)
+        assert downloads == [(ISBN13, None)]
 
 
 class TestIntakePage:
@@ -2532,6 +2730,33 @@ class TestConfirmGuardsReadUnderTheWriteLock:
         assert resp.json()["skipped"][0]["reason"] == "ISBN already in library"
         assert [p.split(":")[0] for p in probes] == ["locked", "locked"]
 
+    @pytest.mark.parametrize("read,count", [("items_live WHERE isbn = ?", 2), ("IFNULL(authors", 3)])
+    def test_the_printed_path_asks_again_under_the_insert_lock(
+            self, read, count, admin_client, monkeypatch):
+        """Before the cascade, and again in the block that inserts: by ISBN, by
+        the title in the photo, and by the catalogue's title. The insert gets
+        the connection that still holds the lock."""
+        import app.routers.intake as intake_mod
+        from app.routers import items_common
+
+        _patch_lookup(monkeypatch, result=(FULL_META, "openlibrary", {}, False))
+        probes, held_at_insert = [], []
+        save_item = items_common._save_item
+
+        def _save_item(*args, db=None, **kwargs):
+            held_at_insert.append(db is not None and db.in_transaction)
+            return save_item(*args, db=db, **kwargs)
+
+        monkeypatch.setattr(items_common, "_save_item", _save_item)
+        _install_lock_probe(monkeypatch, intake_mod, lambda sql: read in sql, probes)
+
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Dune (Hardcover)", "isbn": ISBN13}]})
+
+        assert [a["title"] for a in resp.json()["added"]] == ["Dune"]
+        assert [p.split(":")[0] for p in probes] == ["locked"] * count
+        assert held_at_insert == [True]
+
     @pytest.mark.parametrize("path", ["printed_isbn", "title_search"])
     @respx.mock
     def test_a_rival_can_write_while_the_lookup_runs(self, path, admin_client, monkeypatch):
@@ -2661,6 +2886,37 @@ class TestConfirmRaces:
         assert data["skipped"][0]["reason"] == "already in library"
         assert db.execute(
             "SELECT COUNT(*) c FROM items WHERE title = 'Dune'").fetchone()["c"] == 1
+
+    def test_a_rival_on_the_printed_path_that_the_re_check_misses_is_classified(
+            self, admin_client, db, monkeypatch):
+        """The printed path's own `IntegrityError` arm. The rival commits during
+        the lookup, and the second ISBN read, the one beside the insert, misses it."""
+        import app.routers.intake as intake_mod
+        from app.database import get_db
+        from app.routers import items_common
+
+        async def cascade(isbn13, hc_token, client, *, google_api_key=None):
+            with get_db() as rival:
+                _insert_item(rival, title="Dune (rival)", isbn=ISBN13, media_type="book")
+            return FULL_META, "openlibrary", {}, False
+
+        monkeypatch.setattr(items_common, "_lookup_metadata", cascade)
+        reads = []
+
+        def second_isbn_read(sql):
+            if "isbn = ?" in sql:
+                reads.append(sql)
+                return len(reads) == 2
+            return False
+
+        _install_blind_once(monkeypatch, intake_mod, second_isbn_read)
+
+        resp = admin_client.post("/api/intake/confirm", json={
+            "books": [{"title": "Dune", "isbn": ISBN13}]})
+
+        assert resp.json()["skipped"] == [{"title": "Dune", "reason": "ISBN already in library"}]
+        assert len(reads) == 2
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
 
     @respx.mock
     def test_weak_path_isbn_guard_blinded_once_still_classifies_the_integrity_error(

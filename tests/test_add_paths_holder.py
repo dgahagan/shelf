@@ -670,22 +670,31 @@ def test_a_book_bought_from_a_photo_is_reported_as_skipped(
     assert photo_covers == []
 
 
-@pytest.mark.parametrize("held,looked_up,blind,reason", [
-    ({"isbn": None}, None, None, "already in library"),
-    ({"isbn": None}, None, "IFNULL(authors", "already in library"),
-    (BY_ISBN, ISBN, None, "ISBN already in library"),
-    (BY_ISBN, ISBN, "isbn = ?", "ISBN already in library"),
-], ids=["title", "title-re-check", "looked-up-isbn", "looked-up-isbn-lost-race"])
-def test_a_photo_with_no_authors_read_buys_nothing(
-        held, looked_up, blind, reason, editor_client, db, monkeypatch, shelves):
-    prepare = _blind_photo(blind, looked_up) if blind else _photo_lookup_finds(looked_up)
-    path = AddPath(held, _photo(), prepare)
+@pytest.mark.parametrize("blind", [None, "IFNULL(authors"], ids=["title", "title-re-check"])
+def test_a_photo_with_no_authors_read_buys_the_only_item_of_that_title(
+        blind, editor_client, db, monkeypatch, shelves):
+    prepare = _blind_photo(blind) if blind else _photo_lookup_finds()
+    path = AddPath({"isbn": None, "authors": "A. Author"}, _photo(), prepare)
+    item_id = _seed(db, path, owned=0, wishlisted=True, location_id=shelves.a)
+
+    data = _add(editor_client, db, monkeypatch, path, shelves.b).json()
+
+    assert data["skipped"] == [{"title": "Held", "reason": BOUGHT}]
+    assert _state(db, item_id) == (1, False, shelves.b, [shelves.b])
+
+
+@pytest.mark.parametrize("blind", [None, "isbn = ?"], ids=["looked-up", "looked-up-lost-race"])
+def test_a_looked_up_isbn_buys_nothing_for_a_photo_with_no_authors_read(
+        blind, editor_client, db, monkeypatch, shelves):
+    """The item has another title, so only what the search made of ours finds it."""
+    prepare = _blind_photo(blind, ISBN) if blind else _photo_lookup_finds(ISBN)
+    path = AddPath({**BY_ISBN, "title": "Stored Spelling"}, _photo(), prepare)
     item_id = _seed(db, path, owned=0, wishlisted=True, location_id=shelves.a)
     before = _everything(db, item_id)
 
     data = _add(editor_client, db, monkeypatch, path, shelves.b).json()
 
-    assert data["skipped"] == [{"title": "Held", "reason": reason}]
+    assert data["skipped"] == [{"title": "Held", "reason": "ISBN already in library"}]
     assert _everything(db, item_id) == before
 
 
@@ -847,9 +856,10 @@ def test_a_photo_title_alone_leaves_a_wish_in_trash(
 @pytest.mark.parametrize("printed,found", [
     ("Held", "Held: Part Two"), ("Идиот 1", "Война 1"),
     ("三体 \u0661\u2013\u0662", "三体 12")], ids=["sequel", "same-number", "joined-number"])
-def test_a_lookup_that_finds_another_book_by_the_author_buys_nothing(
+def test_a_lookup_that_finds_another_book_by_the_author_adds_the_photographed_one(
         printed, found, trashed, editor_client, db, monkeypatch, shelves):
-    """The search asks for a title and author, and can rank the wished book first."""
+    """The search can rank a wished book by the same author first. Its answer
+    names another title, so it says nothing about the book in the photo."""
     async def _search(title, author, client, *, lang="en"):
         return [{"title": found, "authors": "A. Author", "isbn": ISBN}]
 
@@ -863,10 +873,346 @@ def test_a_lookup_that_finds_another_book_by_the_author_buys_nothing(
 
     data = _photo(title=printed, authors="A. Author")(editor_client, shelves.b, "add").json()
 
-    assert data["added"] == []
-    assert [s["title"] for s in data["skipped"]] == [printed]
-    assert ("Trash" if trashed else "ISBN already in library") in data["skipped"][0]["reason"]
+    assert data["skipped"] == []
+    assert [(a["title"], a["lookup"]) for a in data["added"]] == [(printed, "declined")]
+    added = db.execute("SELECT title, isbn, owned FROM items WHERE id = ?",
+                       (data["added"][0]["id"],)).fetchone()
+    assert tuple(added) == (printed, None, 1)
     assert _everything(db, wished) == before
+
+
+# --- a book the library holds, recognised by one author or by none ----------
+
+from app.services import tags as tags_svc  # noqa: E402
+
+BOTH = "Terry Pratchett, Neil Gaiman"
+each_lookup = pytest.mark.parametrize("found_by", ["printed", "search"])
+early_or_late = pytest.mark.parametrize("late", [False, True], ids=["early", "lost-race"])
+
+
+def _photo_lookups(monkeypatch, found_by, authors, meanwhile=lambda conn: None, title="Held"):
+    """One lookup knows the book, by `authors`: the printed ISBN's, or after its
+    miss the title search. `meanwhile` is what a rival commits during the first."""
+    from app.database import get_db
+
+    pending = [meanwhile]
+    meta = {"title": title, "authors": authors}
+
+    def _rival():
+        while pending:
+            with get_db() as conn:
+                pending.pop()(conn)
+
+    async def _cascade(isbn13, hc_token, client, *, google_api_key=None):
+        _rival()
+        if found_by == "printed":
+            return dict(meta), "openlibrary", {}, provider_result.found("openlibrary", meta)
+        return None, None, {}, provider_result.no_match("openlibrary")
+
+    async def _search(title, author, client, *, lang="en"):
+        _rival()
+        return [{**meta, "isbn": None}] if found_by == "search" else []
+
+    monkeypatch.setattr(items_common, "_lookup_metadata", _cascade)
+    monkeypatch.setattr(openlibrary, "search_by_title_author", _search)
+
+
+def _hold(db, monkeypatch, late, found_by, looked_up, *items, title="Held"):
+    """Put `items` in the library now, or during the lookup; their ids, in a
+    list that stays empty until then."""
+    ids = []
+
+    def _write(conn):
+        ids.extend(_insert_item(conn, **{"title": title, "isbn": None, **i}) for i in items)
+
+    _photo_lookups(monkeypatch, found_by, looked_up, _write if late else lambda conn: None, title)
+    if not late:
+        _write(db)
+        db.commit()
+    return ids
+
+
+WISH = {"owned": 0, "wishlisted": True}
+
+
+def _count(db):
+    return db.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+
+
+@each_lookup
+@early_or_late
+@pytest.mark.parametrize("state", [WISH, {}], ids=["wished", "owned"])
+@pytest.mark.parametrize("stored", [None, ISBN, OTHER_ISBN], ids=["no-isbn", "same", "other"])
+@pytest.mark.parametrize("read", [
+    "Terry Pratchett", "Neil Gaiman", "N. Gaiman", "Neil Gaiman, Terry Pratchett", None,
+], ids=["first", "second", "initial", "reversed", "none"])
+def test_a_photo_finds_a_held_book_by_any_author_or_by_none(
+        read, stored, state, late, found_by, editor_client, db, monkeypatch, shelves):
+    """One item afterwards. A wish is bought, unless it is another edition."""
+    ids = _hold(db, monkeypatch, late, found_by, BOTH, {"authors": BOTH, "isbn": stored, **state})
+
+    data = _photo(authors=read, isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    bought = bool(state) and stored != OTHER_ISBN
+    assert data["added"] == []
+    assert [s["reason"] for s in data["skipped"]] == [BOUGHT if bought else "already in library"]
+    assert _count(db) == 1
+    assert _state(db, ids[0]) == (
+        (1, False, shelves.b, [shelves.b]) if bought else (0 if state else 1, bool(state), None, []))
+
+
+@early_or_late
+@pytest.mark.parametrize("looked_up", [None, "A. Author", "C. Other"])
+def test_a_photo_without_an_author_buys_neither_of_two_books_with_its_title(
+        looked_up, late, editor_client, db, monkeypatch, shelves):
+    ids = _hold(db, monkeypatch, late, "search", looked_up,
+                {"authors": "A. Author", **WISH}, {"authors": "B. Writer", **WISH})
+
+    data = _photo()(editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [{"title": "Held", "reason": "already in library"}]
+    assert _count(db) == 2
+    assert [_state(db, i) for i in ids] == [(0, True, None, [])] * 2
+
+
+@each_lookup
+@early_or_late
+def test_the_lookups_author_does_not_hide_the_only_item_of_that_title(
+        late, found_by, editor_client, db, monkeypatch, shelves):
+    """The author is a guess, so the answer must not depend on when the item came."""
+    held = _hold(db, monkeypatch, late, found_by, "C. Other", {"authors": "A. Author", **WISH})
+
+    data = _photo(isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [{"title": "Held", "reason": BOUGHT}]
+    assert _count(db) == 1
+    assert _state(db, held[0]) == (1, False, shelves.b, [shelves.b])
+
+
+@early_or_late
+def test_the_same_signs_for_an_author_are_not_the_same_author(
+        late, editor_client, db, monkeypatch, shelves):
+    """Only signs is no author, so the title alone decides, and two items have it."""
+    ids = _hold(db, monkeypatch, late, "search", None,
+                {"authors": "---", **WISH}, {"authors": "B. Writer", **WISH})
+
+    data = _photo(authors="---")(editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [{"title": "Held", "reason": "already in library"}]
+    assert [_state(db, i) for i in ids] == [(0, True, None, [])] * 2
+
+
+@each_lookup
+@early_or_late
+@pytest.mark.parametrize("wish_by,added", [("B. Writer", 1), ("A. Author", 0)],
+                         ids=["another-author", "same-author"])
+def test_the_lookups_author_says_whose_book_an_authorless_photo_shows(
+        wish_by, added, late, found_by, editor_client, db, monkeypatch, shelves):
+    """The wish has another ISBN: another edition of this book, or another book."""
+    held = _hold(db, monkeypatch, late, found_by, "A. Author",
+                    {"authors": wish_by, "isbn": OTHER_ISBN, **WISH})
+
+    data = _photo(isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert (len(data["added"]), len(data["skipped"])) == (added, 1 - added)
+    assert _state(db, held[0]) == (0, True, None, [])
+    assert _count(db) == 1 + added
+
+
+@early_or_late
+def test_an_owned_copy_by_both_authors_protects_a_wish_by_one(
+        late, editor_client, db, monkeypatch, shelves):
+    """The wish has the lower id and the row's exact author text."""
+    held = _hold(db, monkeypatch, late, "search", None,
+                    {"authors": "Neil Gaiman", **WISH}, {"authors": BOTH})
+
+    data = _photo(authors="Neil Gaiman")(editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [{"title": "Held", "reason": "already in library"}]
+    assert _state(db, held[0]) == (0, True, None, [])
+
+
+def test_the_exact_author_text_is_answered_before_a_shared_author(
+        editor_client, db, monkeypatch, shelves):
+    first, exact = _hold(db, monkeypatch, False, "search", None,
+                         {"authors": BOTH, **WISH}, {"authors": "neil gaiman", **WISH})
+
+    _photo(authors="Neil Gaiman")(editor_client, shelves.b, "add")
+
+    assert _state(db, first) == (0, True, None, [])
+    assert _state(db, exact) == (1, False, shelves.b, [shelves.b])
+
+
+@early_or_late
+def test_a_photo_of_another_authors_book_with_the_title_is_added(
+        late, editor_client, db, monkeypatch, shelves):
+    held = _hold(db, monkeypatch, late, "search", None, {"authors": "B. Writer", **WISH})
+
+    data = _photo(authors="A. Author")(editor_client, shelves.b, "add").json()
+
+    assert len(data["added"]) == 1
+    assert _state(db, held[0]) == (0, True, None, [])
+
+
+def test_a_stored_role_does_not_hide_the_author(editor_client, db, monkeypatch, shelves):
+    held = _hold(db, monkeypatch, False, "search", None,
+                    {"authors": "Cixin Liu, Ken Liu - translator", **WISH})
+
+    _photo(authors="K. Liu")(editor_client, shelves.b, "add")
+
+    assert _count(db) == 1
+    assert _state(db, held[0]) == (1, False, shelves.b, [shelves.b])
+
+
+@pytest.mark.parametrize("rivals,bought", [(0, True), (1, False)], ids=["only-one", "one-of-two"])
+@pytest.mark.parametrize("stored", [None, " ", "---"])
+def test_an_item_without_an_author_is_found_by_its_title(
+        stored, rivals, bought, editor_client, db, monkeypatch, shelves):
+    wish = _hold(db, monkeypatch, False, "search", None, {"authors": stored, **WISH},
+                 *[{"authors": "B. Writer"}] * rivals)[0]
+
+    data = _photo(authors="A. Author")(editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [
+        {"title": "Held", "reason": BOUGHT if bought else "already in library"}]
+    assert _state(db, wish)[:2] == ((1, False) if bought else (0, True))
+
+
+@pytest.mark.parametrize("looked_up", [None, "A. Author"], ids=["no-author", "stored-author"])
+def test_a_photo_without_an_author_confirmed_twice_is_one_book(
+        looked_up, editor_client, db, monkeypatch, shelves):
+    _photo_lookups(monkeypatch, "search", looked_up)
+
+    first, second = (_photo()(editor_client, None, "add").json() for _ in range(2))
+
+    assert len(first["added"]) == 1
+    assert second["skipped"] == [{"title": "Held", "reason": "already in library"}]
+    assert tuple(db.execute("SELECT authors FROM items").fetchone()) == (looked_up,)
+
+
+@pytest.mark.parametrize("media_type", ["dvd", "video_game"])
+@pytest.mark.parametrize("stored,items", [(None, 1), ("A. Author", 2)])
+def test_a_disc_or_game_still_needs_the_same_author_text(
+        stored, items, media_type, editor_client, db, shelves):
+    """Its year or platform is not on the row, so a title alone must not buy."""
+    wish = _insert_item(db, title="Held", isbn=None, media_type=media_type, authors=stored, **WISH)
+    db.commit()
+
+    _photo(media_type=media_type)(editor_client, shelves.b, "add")
+
+    assert _count(db) == items
+    assert _state(db, wish) == (0, True, None, [])
+
+
+def test_a_films_director_from_the_provider_finds_no_item(
+        editor_client, db, monkeypatch, shelves):
+    from tests.test_intake import FILM_META, _set_provider_creds, _stub_tmdb
+
+    read = "MAD MAX FURY ROAD"
+    _stub_tmdb(monkeypatch, provider_result.found(
+        "tmdb", {**FILM_META, "authors": "George Miller", "cover_url": None}))
+    _set_provider_creds(monkeypatch)
+    wish = _insert_item(db, title=read, isbn=None, media_type="dvd", authors="George Miller", **WISH)
+    db.commit()
+
+    data = _photo(title=read, media_type="dvd")(editor_client, shelves.b, "add").json()
+
+    assert len(data["added"]) == 1
+    assert _state(db, wish) == (0, True, None, [])
+
+
+BOARD_BOOK = "Goodnight Moon (Board Book)"
+MOON = "Goodnight Moon"
+BROWN = "Margaret Wise Brown"
+
+
+@early_or_late
+@pytest.mark.parametrize("state", [WISH, {}], ids=["wished", "owned"])
+@pytest.mark.parametrize("read", [BROWN, None], ids=["author", "no-author"])
+def test_a_book_held_under_the_catalogues_title_is_not_added_again(
+        read, state, late, editor_client, db, monkeypatch, shelves):
+    """The photo's title is not the one that would be stored."""
+    held = _hold(db, monkeypatch, late, "printed", BROWN, {"authors": BROWN, **state},
+                    title=MOON)
+
+    data = _photo(title=BOARD_BOOK, authors=read, isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data["added"] == []
+    assert data["skipped"] == [
+        {"title": BOARD_BOOK, "reason": BOUGHT if state else "already in library"}]
+    assert _count(db) == 1
+    assert _state(db, held[0]) == ((1, False, shelves.b, [shelves.b]) if state else (1, False, None, []))
+
+
+def test_the_lookups_author_counts_under_the_catalogues_title_too(
+        editor_client, db, monkeypatch, shelves):
+    held = _hold(db, monkeypatch, False, "printed", BROWN, {"authors": "B. Writer", **WISH},
+                 title=MOON)
+
+    data = _photo(title=BOARD_BOOK, isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert [a["title"] for a in data["added"]] == [MOON]
+    assert _state(db, held[0]) == (0, True, None, [])
+
+
+@pytest.mark.parametrize("state", [WISH, {}], ids=["wished", "owned"])
+@pytest.mark.parametrize("read,catalogue,stored", [
+    ("Magic Tree House: Dinosaurs Before Dark", "Magic Tree House", OTHER_ISBN),
+    ("One Piece 3", "One Piece", None),
+    ("Foundation: Book Two", "Foundation", None),
+], ids=["another-isbn", "another-number", "a-subtitle"])
+def test_another_book_held_under_the_catalogues_title_does_not_stop_the_add(
+        read, catalogue, stored, state, editor_client, db, monkeypatch, shelves):
+    """`titles_agree` accepts a series title for one of its books."""
+    held = _hold(db, monkeypatch, False, "printed", "A. Author",
+                    {"authors": "A. Author", "isbn": stored, **state}, title=catalogue)
+    before = _everything(db, held[0])
+
+    data = _photo(title=read, authors="A. Author", isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert [a["title"] for a in data["added"]] == [catalogue]
+    assert _everything(db, held[0]) == before
+
+
+def test_a_misread_letter_still_finds_the_book_under_the_catalogues_title(
+        editor_client, db, monkeypatch, shelves):
+    """The printed ISBN names the book, so only a dropped subtitle is a doubt."""
+    held = _hold(db, monkeypatch, False, "printed", "A. Author", {"authors": "A. Author", **WISH},
+                 title="Foundation")
+
+    data = _photo(title="Foundatian", authors="A. Author", isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [{"title": "Foundatian", "reason": BOUGHT}]
+    assert _state(db, held[0]) == (1, False, shelves.b, [shelves.b])
+
+
+@each_lookup
+def test_a_failed_tag_write_is_not_reported_as_a_held_book(
+        found_by, editor_client, db, monkeypatch):
+    """G118: the row's own partial insert must be gone before a rival is looked for."""
+    import sqlite3
+
+    _photo_lookups(monkeypatch, found_by, "A. Author")
+    payload = {"books": [{"title": "Held", "authors": "A. Author", "isbn": ISBN}],
+               "tags": ["Cookbook"]}
+
+    def _fail(*args, **kwargs):
+        raise sqlite3.IntegrityError("simulated tag write failure")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(tags_svc, "attach_tags", _fail)
+        with pytest.raises(sqlite3.IntegrityError, match="simulated"):
+            editor_client.post("/api/intake/confirm", json=payload)
+    assert _count(db) == 0
+
+    data = editor_client.post("/api/intake/confirm", json=payload).json()
+    assert len(data["added"]) == 1
+    assert [t["name"] for t in db.execute(
+        "SELECT t.name FROM tags t JOIN item_tags it ON it.tag_id = t.id WHERE it.item_id = ?",
+        (data["added"][0]["id"],))] == ["Cookbook"]
 
 
 # ════════════════════════════════════════════════════════════════════════════

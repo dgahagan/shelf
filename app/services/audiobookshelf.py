@@ -10,7 +10,7 @@ import httpx
 
 from app import config, household, i18n
 from app.database import get_db
-from app.services import covers, integration_url, outbound, publish_year
+from app.services import covers, integration_url, outbound, publish_year, title_match
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
 from app.services import isbn as isbn_svc
@@ -770,22 +770,22 @@ def get_playback_url(abs_url: str, abs_id: str, public_url: str | None = None) -
 
 
 def _normalize_title(title: str) -> str:
-    """Normalize title for fuzzy matching.
+    """The key a title is linked by: `title_match.title_key`, without a leading
+    English article and without the subtitle.
 
-    Letters of every script survive, not only a-z. An ASCII-only filter turned
-    every Chinese, Japanese, Korean, Cyrillic or Greek title into "" (or into
-    its digits, so "罗马人的故事 8" became "8"), and `auto_link` then matched all
-    such titles to each other wherever the author guard let them through.
-    A title that still normalizes to "" never title-matches (see `auto_link`),
-    the same fail-closed call `title_match` makes.
+    A title with no letter or digit has an empty key and never title-matches
+    (see `auto_link`).
     """
     import re
     import unicodedata
-    title = unicodedata.normalize("NFKC", title or "").casefold().strip()
+    # NFKC first, because it makes a full-width colon a subtitle colon. It would
+    # turn a free-standing Japanese voicing mark into a space and a mark, so
+    # that becomes the combining mark before it.
+    title = (title or "").replace("\u309b", "\u3099").replace("\u309c", "\u309a")
+    title = unicodedata.normalize("NFKC", title).casefold().strip()
     title = re.sub(r"^(the|a|an)\s+", "", title)
     title = re.sub(r"\s*[:—–\-]\s.*$", "", title)  # strip subtitle
-    title = re.sub(r"[^\w\s]|_", "", title)
-    return " ".join(title.split())
+    return title_match.title_key(title)
 
 
 def _authors_compatible(a: str | None, b: str | None) -> bool:
@@ -808,10 +808,13 @@ def auto_link(origin_ids) -> int:
     links inserted. Opens its own connection, so call it only after the
     caller's write transaction has committed (G112).
     """
+    import functools
     origin_set = {int(i) for i in origin_ids}
     if not origin_set:
         return 0
     inserted = 0
+    # Every origin is compared with every item, so each title's key is kept for this call.
+    key_of = functools.cache(_normalize_title)
     with get_db() as db:
         # Batched: an ABS library can hold more ids than SQLite binds at once.
         ordered = sorted(origin_set)
@@ -825,7 +828,7 @@ def auto_link(origin_ids) -> int:
             ).fetchall()
 
         for origin in origins:
-            norm_title = _normalize_title(origin["title"])
+            norm_title = key_of(origin["title"])
 
             # Match by ISBN
             if origin["isbn"]:
@@ -846,7 +849,7 @@ def auto_link(origin_ids) -> int:
                 matches = [
                     i for i in all_items
                     if i["id"] not in origin_set
-                    and _normalize_title(i["title"]) == norm_title
+                    and key_of(i["title"]) == norm_title
                     and i["media_type"] != origin["media_type"]
                     and _authors_compatible(origin["authors"], i["authors"])
                 ]

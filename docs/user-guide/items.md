@@ -357,9 +357,10 @@ its home.
   shows the whole connected group, so an item reached only through a third item
   still appears, marked apart from a direct link. Members and owners search the
   catalogue here to add a relationship; viewers see the group and nothing else.
-  Links are made by hand, except that an Audiobookshelf sync links an audiobook
-  to the book it matches and an album's other pressings are linked to each
-  other — see [Related Media](../related-media.md).
+  Links are made by hand, with two exceptions. An Audiobookshelf sync and an
+  Audible import link an item to the same work in another format, by ISBN, or
+  else by title and author, in any script. An album's other pressings are linked
+  to each other. See [Related Media](../related-media.md).
 - **Your editions** — appears when the item has another format linked to it.
   It lists every edition reachable over **Format** links, this one marked, with
   whether you own it, where it sits and who has it on loan. Items linked as
@@ -884,7 +885,8 @@ can set the format for all of them in Browse:
 1. Filter by the tag, and set **Type** to **DVD / Blu-ray**.
 2. Scroll down until every match has loaded. **Select All** takes only the
    items that are loaded.
-3. Press **Select**, then **Select All**, and check the number selected.
+3. Press **Select**, then **Select All**, and check the number selected. On a
+   phone or in a narrow window, press **Actions**.
 4. In the bar, choose a **Disc format** and press **Apply**.
 
 **Apply** replaces the whole value, so do combo packs separately. It changes
@@ -950,7 +952,8 @@ member or owner can set the state for all of them in Browse:
 1. Filter by the tag.
 2. Scroll down until every match has loaded. **Select All** takes only the
    items that are loaded.
-3. Press **Select**, then **Select All**, and check the number selected.
+3. Press **Select**, then **Select All**, and check the number selected. On a
+   phone or in a narrow window, press **Actions**.
 4. In the bar, choose **Digitized** under **Digitization (every disc)** and
    press **Apply**.
 

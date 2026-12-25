@@ -2723,16 +2723,19 @@ excludes every item already in the component, so a redundant edge cannot be
 added merely to make a transitive member direct. Adding and removing need
 editor or admin; the panel itself is readable by a viewer. Reads go through
 `items_live`, so a trashed item leaves every panel, search and link target.
-Only two callers infer a `format` link, and both after their own
-transaction has committed, on a fresh connection:
+Only two callers infer a `format` link from an ISBN or a title, and both after
+their own transaction has committed, on a fresh connection (the pressings of one
+MusicBrainz release group are linked by that id, in `music_catalog.py`):
 `audiobookshelf.auto_link(origin_ids)` runs after every Audiobookshelf sync
 for the synced rows, and after an Audible CSV import for the audiobooks it
 created or matched. The sync runs it once per target household, inside that
 household's scope and after that household's libraries are written, so a
 `format` link never spans households. It links an origin to a live row of a different media
 type that shares its ISBN, or else its normalized title and first author.
-The title normalisation keeps letters of every script, and a title that
-normalises to nothing never title-matches.
+The title is compared by `title_match.title_key`, after a leading English
+article and the subtitle are dropped, and a title that normalises to nothing
+never title-matches. `auto_link` keeps each title's key for the length of one
+call, because it compares every origin with every item.
 The Related Media panel never infers one: a `related` or `adaptation` link
 exists because someone made it.
 
@@ -3669,17 +3672,53 @@ Open Library on title and author and is handed to the cover queue. A row typed
 DVD or Video Game goes instead through `services/title_lookup.py`, the
 media-typed metadata adapter, to TMDb or IGDB — asked for a single result, and
 trusted only when `title_match.titles_match_exactly` accepts it. That guard is
-deliberately stricter than the book path's `titles_agree`, which strips a
+deliberately stricter than the printed ISBN's `titles_agree`, which strips a
 `": subtitle"` tail and would therefore accept *Dune* for *Dune: Part Two*.
 A row whose lookup was declined is reported as such, distinctly from one that
 was never eligible. Anything else (a CD, for want of a music provider) is
 filed title-only with no outbound request at all.
 
+**A title search answer must name the book.** Open Library's `title` parameter
+matches words over the titles of a work's editions, so the usual wrong answer
+has *more* words than the row: another volume, or a longer title by the same
+author. After the author check, `openlibrary.answer_for(title, result)` compares
+the row's title with every name of the work and of the edition returned (a
+record with a subtitle has two names):
+
+- none equal: the answer is refused whole. When this happens to every answer by
+  the row's author, the row is reported as declined.
+- one equal, but none of the record the ISBN came from: the right work in
+  another edition or volume, so the details are used and the ISBN is not. That
+  record is the edition when it has both an ISBN and a title, otherwise the work.
+- one equal there too: accepted.
+
+`title_match.search_title_agrees` decides "equal": the folded titles with roman
+numerals as digits, or the same with English number words as digits ("1984" is
+*Nineteen Eighty-Four*). It is equality and not `titles_agree`, whose near match
+and subtitle rule would accept *Aliens* for "Alien" and *Dune: House Atreides*
+for "Dune". It fails closed. `_search_isbn_for_item` applies the same two checks
+for the cover queue, CSV imports and the retry button.
+
+Both callers go through `openlibrary.answers_for`. With an author, the answers
+after a refused one are still tried. **Without an author the search ends at the
+first answer refused by its title.** Seen live: "Война и мир" was answered first
+by the novel under a double title, which is refused, and then by lectures about
+it, which differ only in the subtitle. Only an author could tell those apart.
+
+**A refused printed ISBN stays refused.** When the ISBN lookup names another
+book, confirm drops every search answer that carries that ISBN. Later,
+`resolve_missing_cover` never writes an ISBN to an item whose `source` is
+`photo_intake`, and never downloads a cover by one that it found. The item
+records no refusal, but the source is enough: confirm has already run the same
+search for it. So an Archive Update keeps that source on the item
+(`archive_match.withheld_columns`); any other source is still overwritten.
+
 **Invariant: non-book rows are enriched by a direct provider lookup and a
 direct cover download, and they bypass the cover queue by design.** The queue's
-`resolve_missing_cover` falls back to a title search, which accepts the first
-Open Library hit for an item with no authors and then stores the ISBN it found
-— that once wrote a novel's cover *and* its ISBN onto a cover-less DVD row.
+`resolve_missing_cover` falls back to a title search for books, and then stores
+the ISBN it found — that once wrote a novel's cover *and* its ISBN onto a
+cover-less DVD row. The search now needs a matching title, but that does not
+help here: a film and the novel it was made from share theirs.
 `cover_queue.COVER_REQUEUE_MEDIA_TYPES` is what keeps non-book rows out, and
 widening it is the mistake this invariant exists to prevent; the disc and game
 covers are fetched straight through `covers._download_to_item` instead.
@@ -4916,10 +4955,19 @@ holder, and logs, renders and calls providers after its block has closed.
 **A doubtful match writes nothing**, because marking the wrong item owned is
 worse than a duplicate card. A game or DVD matched by title is answered only
 when `item_add.years_agree` accepts the two years; a missing year contradicts
-nothing. Photo intake answers a match on a printed ISBN, or on title and
-authors. An ISBN from its title search counts only when the row's authors were
-read and `titles_match_exactly` accepts the title found, because the search can
-return another book by the same author. Otherwise it neither buys a wish nor,
+nothing. Photo intake answers a match on a printed ISBN, or the item that
+`intake._title_holder` finds. For a book type that is an item with the row's
+title and one author in common, compared by `authors.matches`. When the row or
+the item has no author the title alone finds it, but buys it only when no other
+item of that type has the title. Among items that share an author an owned one
+is answered first, then the one with the same author text, so a wish is not
+bought beside an owned copy. Other types need the same author text, because a
+film's year and a game's platform are not on the row. An authorless book row
+whose title is held under another ISBN than the printed one may be another
+book, so it goes on to the lookup, and the question is asked again with the
+author found. That author finds the item but buys only under the title-alone
+rule, and it does not rule out an item that the row's title alone finds. An ISBN from its title search counts only when the row's authors were
+read and `titles_match_exactly` accepts the title found. Otherwise it neither buys a wish nor,
 through `restore_trashed=False`, restores an item from Trash. A printed ISBN's holder is
 answered before a title's, at both checks, and a title's holder stored under
 another valid ISBN is another edition, so the row is skipped and the wish stays.
@@ -4953,7 +5001,15 @@ constraint behind them, so the transaction is the whole of their defence
 Two rules follow from it. **A pre-check that runs before an outbound lookup
 decides nothing about the insert** — photo intake and the UPC scan both query
 before their provider calls, to skip a paced request on a row already held, and
-the locked re-check below is what decides. Each pre-check runs in its own short
+the locked re-check below is what decides. Photo intake re-checks on both of its
+paths: a book found by its printed ISBN is asked for again under the title in
+the photo, and then under the catalogue's title, which is the one stored. That
+last question ignores an item under another ISBN, a title with other numbers and
+a title that lacks the photo's `": subtitle"`,
+because `titles_agree` also accepts a bare series title for one of its books.
+`_save_item(db=…)` then inserts in the same transaction. An `IntegrityError` is
+classified only after that transaction has rolled back; inside it, the row's own
+partial write would look like a rival's. Each pre-check runs in its own short
 lock, because it may promote the holder it finds, and closes it before the first
 request; holding the write lock across that
 network I/O would stall every other writer for up to `HTTP_TIMEOUT`. And

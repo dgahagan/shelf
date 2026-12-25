@@ -511,7 +511,8 @@ To take the read ones off in one go:
 
 1. **Browse → Owned: Wishlist**.
 2. **Status: Finished**.
-3. **Select**, then **Select All**.
+3. **Select**, then **Select All**. On a phone or in a narrow window, press
+   **Actions**.
 4. **Wishlist… → Remove from wishlist → Apply**.
 
 **Select All** picks the items loaded on the page, so on a long list repeat

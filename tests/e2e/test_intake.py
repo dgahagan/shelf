@@ -947,6 +947,12 @@ def _done_panel(page):
     return page.get_by_role("heading", name="Done", exact=True)
 
 
+def _toast(page, text):
+    """The toast whose whole text is `text`: "Added 1 items" also starts the
+    toast that counts skipped rows."""
+    return page.locator("#toast-container").get_by_text(text, exact=True)
+
+
 def _expect_photo_b_untouched(page):
     """Photo A's outcome has been told; none of it is on photo B's page.
 
@@ -1058,6 +1064,99 @@ def test_photo_as_failed_add_is_told_without_touching_photo_b(
         reason = ""  # the browser words this one
     expect(page.locator("#toast-container")).to_contain_text(f"Add failed: {reason}")
     _expect_photo_b_untouched(page)
+
+
+ADD_NOT_ANSWERED = (
+    "Add failed: the server did not answer as expected. Some books may have been added, "
+    "so check your library before you try again.")
+ANALYSIS_NOT_ANSWERED = "Analysis failed: the server did not answer as expected. Try again."
+
+# A proxy's error page, a sign-in page, and JSON that is no object.
+NOT_AN_ANSWER = pytest.mark.parametrize("reply", [
+    {"status": 500, "content_type": "text/html", "body": "<html>Bad gateway</html>"},
+    {"status": 200, "content_type": "text/html", "body": "<html>Sign in</html>"},
+    {"status": 200, "content_type": "application/json", "body": "null"},
+], ids=["html-500", "html-200", "json-null"])
+
+
+@NOT_AN_ANSWER
+def test_an_add_without_a_proper_answer_keeps_the_rows(live_server, intake_page, reply):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    add = _add_button(page)
+    add.click()
+    _wait_held(page, held)
+    held[0].fulfill(**reply)
+
+    expect(_error_line(page)).to_have_text(ADD_NOT_ANSWERED)
+    expect(page.locator("[data-testid=intake-row]")).to_have_count(1)
+    expect(add).to_be_enabled()
+
+    add.click()
+    _wait_held(page, held, 2)
+    held[1].fulfill(json=CONFIRM_OK)
+    expect(_done_panel(page)).to_be_visible()
+    expect(_error_line(page)).to_be_hidden()
+
+
+@NOT_AN_ANSWER
+def test_photo_as_unanswered_add_is_told_without_touching_photo_b(
+        live_server, intake_page, reply):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    _add_button(page).click()
+    _wait_held(page, held)
+    _deliver_photo_b(page)
+
+    held[0].fulfill(**reply)
+    expect(_toast(page, ADD_NOT_ANSWERED)).to_be_visible()
+    _expect_photo_b_untouched(page)
+
+
+@NOT_AN_ANSWER
+def test_an_analysis_without_a_proper_answer_can_be_tried_again(
+        live_server, intake_page, reply):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/analyze")
+    page.goto(f"{live_server['url']}/intake")
+    page.wait_for_load_state("networkidle")
+    page.locator("[data-testid=intake-choose-input]").set_input_files(str(FIXTURE_PHOTO))
+    read = page.locator("button", has_text="Read Photo")
+    expect(read).to_be_enabled()
+    read.click()
+    _wait_held(page, held)
+    held[0].fulfill(**reply)
+
+    expect(_error_line(page)).to_have_text(ANALYSIS_NOT_ANSWERED)
+    expect(read).to_be_enabled()
+
+    read.click()
+    _wait_held(page, held, 2)
+    held[1].fulfill(json=ANALYZE_RESPONSE)
+    expect(page.locator("[data-testid=intake-row]").first).to_be_visible()
+
+
+@pytest.mark.parametrize("skipped,told", [
+    (["One", "Two"], "Added 1 items, skipped 2"), ([], "Added 1 items"),
+], ids=["skipped", "none-skipped"])
+@pytest.mark.parametrize("replaced", [False, True], ids=["current", "replaced"])
+def test_the_toast_after_an_add_counts_skipped_rows(
+        live_server, intake_page, replaced, skipped, told):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_photo_a(live_server, page)
+    _add_button(page).click()
+    _wait_held(page, held)
+    if replaced:
+        _deliver_photo_b(page)
+
+    held[0].fulfill(json={**PHOTO_A_ADDED, "skipped": [
+        {"title": title, "reason": "already in library"} for title in skipped]})
+    expect(_toast(page, told)).to_be_visible()
+    if replaced:
+        _expect_photo_b_untouched(page)
 
 
 # ---------------------------------------------------------------------------

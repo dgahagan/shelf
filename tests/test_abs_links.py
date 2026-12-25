@@ -1,4 +1,7 @@
 """Tests for ABS cross-linking (_auto_link_items author guard, detail badge)."""
+import pytest
+
+from app.services import audiobookshelf
 from app.services.audiobookshelf import _authors_compatible, _auto_link_items, _normalize_title, auto_link
 from tests.conftest import _insert_item
 
@@ -169,3 +172,79 @@ class TestEditionRowOpensAbs:
         html = admin_client.get(f"/item/{book}").text
         assert html.count('data-testid="edition-row"') == 2
         assert 'data-testid="edition-open-audiobookshelf"' not in html
+
+
+# One vowel sign apart, and two different titles: Ram and Rom.
+RAM, ROM = "\u0930\u093e\u092e", "\u0930\u094b\u092e"
+
+
+def _pair(db, book, audio, *, book_author="A. Kumar", audio_author="A. Kumar"):
+    """A book and an audiobook with no ISBN, so only the titles can link them."""
+    book_id = _insert_item(db, title=book, isbn=None, media_type="book", authors=book_author)
+    audio_id = _insert_item(db, title=audio, isbn=None, media_type="audiobook",
+                            authors=audio_author)
+    db.commit()
+    return book_id, audio_id
+
+
+class TestTitlesInEveryScript:
+    @pytest.mark.parametrize("book,audio", [(RAM, ROM), (ROM, RAM)])
+    @pytest.mark.parametrize("authors", [
+        {}, {"book_author": None}, {"audio_author": None},
+    ], ids=["one-author", "book-without", "audiobook-without"])
+    def test_one_vowel_sign_apart_is_another_title(self, db, book, audio, authors):
+        _, audio_id = _pair(db, book, audio, **authors)
+        assert auto_link([audio_id]) == 0
+        assert _links(db) == []
+
+    @pytest.mark.parametrize("a,b", [
+        ("\u00c9t\u00e9", "Ete"),
+        # A free-standing voicing mark is the combining one typed on its own.
+        ("\u30d1\u30d1", "\u30cf\u309c\u30cf\u309c"),
+        ("\u30ac\u30ac", "\u30ab\u309b\u30ab\u309b"),
+    ])
+    @pytest.mark.parametrize("swap", [False, True])
+    def test_one_title_written_two_ways_links(self, db, a, b, swap):
+        book_id, audio_id = _pair(db, *((b, a) if swap else (a, b)))
+        assert auto_link([audio_id]) == 1
+        assert [tuple(r) for r in _links(db)] == [(book_id, audio_id)]
+
+    def test_a_voicing_mark_still_makes_another_title(self, db):
+        _, audio_id = _pair(db, "\u30cf\u30cf", "\u30cf\u309c\u30cf\u309c")
+        assert auto_link([audio_id]) == 0
+
+    def _seed_link(self, db):
+        book_id, audio_id = _pair(db, RAM, ROM)
+        db.execute("INSERT INTO item_links (item_a_id, item_b_id) VALUES (?, ?)",
+                   (book_id, audio_id))
+        db.commit()
+        return book_id, audio_id
+
+    def test_a_removed_wrong_link_does_not_come_back(self, db):
+        a, b = self._seed_link(db)
+        db.execute("DELETE FROM item_links WHERE ((item_a_id = ? AND item_b_id = ?) "
+                   "OR (item_a_id = ? AND item_b_id = ?))", (a, b, b, a))
+        db.commit()
+        assert auto_link([b]) == 0
+        assert _links(db) == []
+
+    def test_an_old_link_is_left_alone(self, db):
+        a, b = self._seed_link(db)
+        assert auto_link([b]) == 0
+        assert [tuple(r) for r in _links(db)] == [(a, b)]
+
+    def test_each_title_is_read_once_in_a_run(self, db, monkeypatch):
+        for title in ("Dune", "Dune", "Emma"):
+            _insert_item(db, title=title, isbn=None, media_type="book", authors=None)
+        origins = [_insert_item(db, title=title, isbn=None, media_type="audiobook", authors=None)
+                   for title in ("Dune", "Ulysses")]
+        db.commit()
+        seen = []
+
+        def counting(title):
+            seen.append(title)
+            return _normalize_title(title)
+
+        monkeypatch.setattr(audiobookshelf, "_normalize_title", counting)
+        assert auto_link(origins) == 2
+        assert sorted(seen) == ["Dune", "Emma", "Ulysses"]

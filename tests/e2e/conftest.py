@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from tests.e2e.shard import in_shard, parse_shard
 
@@ -1552,6 +1552,21 @@ def page(live_server, browser, setup_admin):
     yield pg
     assert_page_clean(pg)
     ctx.close()
+
+
+def open_bulk_actions(pg):
+    """Open Browse's bulk actions, where a press on Actions is needed to see them.
+
+    From 1024 px (`lg`) the bar shows every control as soon as something is
+    selected, so there is nothing to do. Safe to call with the panel open.
+    """
+    if pg.viewport_size["width"] >= 1024:
+        return
+    actions = pg.get_by_test_id("bulk-actions")
+    expect(actions).to_be_enabled()
+    if actions.get_attribute("aria-expanded") != "true":
+        actions.click()
+    expect(actions).to_have_attribute("aria-expanded", "true")
 
 
 def _wait_held(pg, held, n=1):

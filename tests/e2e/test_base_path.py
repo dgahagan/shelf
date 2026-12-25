@@ -14,6 +14,7 @@ from playwright.sync_api import expect
 from tests.e2e.conftest import (
     ADMIN_PASSWORD, ADMIN_USERNAME, _boot_server, _run_setup_wizard,
     assert_page_clean, assert_page_quiet, attach_page_guard, insert_item, insert_read,
+    open_bulk_actions,
 )
 from tests.e2e.test_location_labels import decode, set_address
 from tests.e2e.test_sign_out import (
@@ -146,6 +147,7 @@ def test_browse_add_clears_mobile_results_and_opens_add_mode(server, browser):
         pg.get_by_role("button", name="Select", exact=True).click()
         expect(add).to_be_hidden()
         cards.first.click()
+        open_bulk_actions(pg)
         expect(pg.get_by_role("button", name="Delete Selected")).to_be_visible()
         pg.get_by_role("button", name="Done", exact=True).click()
         expect(add).to_be_visible()

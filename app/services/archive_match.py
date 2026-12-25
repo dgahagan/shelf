@@ -168,15 +168,19 @@ def withheld_columns(row, item_norm: dict, updates: dict, same_title: int) -> se
     """What a matched row must not be given: a film's disc format, or a
     digitization state and note, when the record cannot be told from another
     release of the same title. `row` is the stored row, and `same_title` how
-    many items, Trash included, the record's title and authors match."""
+    many items, Trash included, the record's title and authors match.
+
+    A photographed book also keeps its source: `resolve_missing_cover` reads
+    it to keep a refused printed ISBN off the book."""
+    kept = {"source"} if row["source"] == "photo_intake" else set()
     offers = any(c in updates for c in digitization.COLUMNS)
     if not (item_norm["media_type"] == "dvd" or "disc_format" in updates
             or offers or any(row[c] for c in digitization.COLUMNS)):
-        return set()
+        return kept
     # One comparison for both rules, so they cannot disagree on the release.
     match = disc_format.release_match(row, item_norm)
     refused = disc_format.withheld(row, item_norm, same_title, match=match)
-    return refused | digitization.withheld(
+    return kept | refused | digitization.withheld(
         row, item_norm, same_title, same_release=match[0],
         different_release=match[1], format_refused="upc" in refused)
 
@@ -187,7 +191,7 @@ def withhold_doubtful(db, item_id, item_norm: dict, updates: dict, same_title: i
 
     A state and note that may be written are written whole, a missing half as
     NULL: the record's state beside the row's old note would describe neither."""
-    row = db.execute("SELECT isbn, upc, disc_format, digitization, digitization_note "
+    row = db.execute("SELECT isbn, upc, source, disc_format, digitization, digitization_note "
                      "FROM items_live WHERE id = ?", (item_id,)).fetchone()
     refused = withheld_columns(row, item_norm, updates, same_title)
     if any(c in updates for c in digitization.COLUMNS):

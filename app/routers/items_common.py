@@ -19,6 +19,7 @@ attribute, and a from-import binds a copy that patching cannot reach.
 import json
 import logging
 import sqlite3
+from contextlib import nullcontext
 
 import httpx
 
@@ -131,7 +132,7 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
     return metadata, source, hc_ids, provider_result.combine(legs, provider="isbn-cascade")
 
 def _save_item(metadata: dict, isbn13: str, media_type: str, location_id: int | None,
-               source: str, hc_ids: dict, *, owned: bool = True) -> int:
+               source: str, hc_ids: dict, *, owned: bool = True, db=None) -> int:
     """Insert from scan metadata; `isbn13` is boundary-validated by every
     caller, and the funnel derives `isbn10`. Returns the new item ID.
 
@@ -141,11 +142,15 @@ def _save_item(metadata: dict, isbn13: str, media_type: str, location_id: int | 
     brings back, and a post-hoc demote would restore an owned item and then
     demote it. It also closes the window where a crash between the two
     transactions left an owned row behind.
+
+    `db` is a caller's connection that already holds the write lock, so its
+    last duplicate check and this insert are one transaction (G18). Without
+    one this opens its own.
     """
     extra = {} if owned else {"owned": 0, "wishlisted": True}
-    with get_db() as db:
+    with get_db() if db is None else nullcontext(db) as conn:
         return insert_item(
-            db,
+            conn,
             **extra,
             title=metadata["title"],
             subtitle=metadata.get("subtitle"),
@@ -182,8 +187,11 @@ async def _fetch_preview_cover(isbn13: str, client: httpx.AsyncClient) -> str | 
 
 async def _search_isbn_for_item(title: str, authors: str | None, client) -> tuple[str | None, str | None]:
     """Find (isbn, cover_url) by field-scoped title/author search on Open
-    Library. Field search lets OL do the title matching itself, including
-    alternate titles ('1984' finds 'Nineteen Eighty-Four').
+    Library. Field search finds alternate titles too ('1984' finds 'Nineteen
+    Eighty-Four'), and it finds other volumes and longer titles, so the first
+    answer that passes both the author check and `openlibrary.answers_for` is
+    used; an item without an author takes none after one refused by its title.
+    The ISBN is None when that answer is another edition of the work.
 
     Goodreads exports omit ISBNs for many editions (Kindle especially);
     this recovers one so the cover chain and future lookups can work.
@@ -193,9 +201,10 @@ async def _search_isbn_for_item(title: str, authors: str | None, client) -> tupl
 
     first_author = (authors or "").split(",")[0].strip() or None
     results = await openlibrary.search_by_title_author(title, first_author, client, lang=search_lang)
-    for res in results:
-        if authors_svc.matches(authors, res.get("authors")):
-            return res.get("isbn"), res.get("cover_url")
+    matches = [r for r in results if authors_svc.matches(authors, r.get("authors"))]
+    answers = openlibrary.answers_for(title, matches, has_author=bool(first_author))
+    if answers:
+        return answers[0].get("isbn"), answers[0].get("cover_url")
     return None, None
 
 async def resolve_missing_cover(
@@ -205,11 +214,16 @@ async def resolve_missing_cover(
 
     An item with an ISBN tries the standard cover chain first (Open Library
     covers -> Amazon -> Google Books). If that fails — or there is no ISBN —
-    a title/author search finds the work's best-known edition instead.
+    a title/author search finds the work's best-known edition instead; an
+    answer with another title is not used, not even for its cover.
     LibraryThing tries verified English related editions only if that fails
     (imported and print-on-demand edition ISBNs often have no cover
     anywhere). A recovered ISBN is stored on ISBN-less items unless another
-    item already holds it. An audiobook with an ASIN asks Audnexus for the
+    item already holds it, and never on an item whose `source` is
+    `photo_intake`. Confirm already ran this search for that item, and it may
+    have refused this very ISBN because the lookup named another book. The
+    item records no refusal, but its source is enough: only the accepted
+    answer's cover is used. An audiobook with an ASIN asks Audnexus for the
     Audible edition's cover after any hint and before the ISBN chain.
 
     `hints` carries a caller's own cover inputs (`cover_url`, `cover_id`,
@@ -225,7 +239,7 @@ async def resolve_missing_cover(
     """
     with get_db() as db:
         row = db.execute(
-            "SELECT title, authors, isbn, asin, cover_path, media_type FROM items_live WHERE id = ?",
+            "SELECT title, authors, isbn, asin, cover_path, media_type, source FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
     if not row or row["cover_path"]:
@@ -254,6 +268,8 @@ async def resolve_missing_cover(
     if not cover_path:
         found_isbn, cover_url = await _search_isbn_for_item(
             row["title"], row["authors"], client)
+        if row["source"] == "photo_intake":
+            found_isbn = None
         if found_isbn and not row["isbn"]:
             # A provider's ISBN: pre-cleaned, dropped on failure (#54). The
             # `taken` check stays — UNIQUE(isbn, media_type) would raise.

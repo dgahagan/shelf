@@ -18,6 +18,7 @@ from tests.e2e.conftest import (
     assert_page_quiet,
     attach_page_guard,
     insert_item,
+    open_bulk_actions,
     scoped_connect,
 )
 from tests.e2e.test_browse_stale_filters import _chips
@@ -476,6 +477,7 @@ def _pick_rows(page, *item_ids):
     page.locator("button:has(span[x-text='selectModeLabel'])").click()
     for item_id in item_ids:
         page.locator(f"tr[data-item-id='{item_id}']").click()
+    open_bulk_actions(page)
     expect(page.get_by_test_id("bulk-digitization")).to_be_visible()
 
 
