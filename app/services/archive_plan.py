@@ -9,6 +9,7 @@ from app import household, i18n
 from app.database import get_game_platforms
 from app.services import archive_format
 from app.services import archive_match
+from app.services import archive_messages
 from app.services import archive_pairs
 from app.services import archive_reader
 from app.services import isbn as isbn_svc
@@ -36,7 +37,7 @@ def _platform_decision(item: dict, known: set[str], archived: dict[str, dict],
     if value is None:
         return "none", None, None
     if not isinstance(value, str):
-        return "refused", None, f"its game platform {value!r} is not a platform slug"
+        return "refused", None, archive_messages.platform_not_a_slug(value)
     slug = value.strip()
     if not slug:
         return "none", None, None
@@ -45,10 +46,8 @@ def _platform_decision(item: dict, known: set[str], archived: dict[str, dict],
     if slug in archived:
         if may_create:
             return "create", slug, None
-        return ("refused", slug,
-                f"unknown game platform {slug!r} — a server admin must add "
-                f"this platform")
-    return "refused", slug, f"unknown game platform {slug!r}"
+        return "refused", slug, archive_messages.platform_needs_admin(slug)
+    return "refused", slug, archive_messages.platform_unknown(slug)
 
 
 def _bad_location(item: dict) -> str | None:
@@ -63,7 +62,7 @@ def _bad_location(item: dict) -> str | None:
     value = item.get("location")
     if value is None or isinstance(value, str):
         return None
-    return f"its location {archive_reader._echo(repr(value))} is not a location name"
+    return archive_messages.location_not_a_name(archive_reader._echo(repr(value)))
 
 
 def _archive_visibility(item: dict) -> str | None:
@@ -542,7 +541,7 @@ def _aliased_collisions(library: dict) -> dict[int, str]:
         if not aliased:
             continue  # a plain duplicate, not our doing — leave it alone
         keepers = [m for m in members if m not in aliased]
-        kept_title = (keepers[0].get("title") if keepers else "") or "(untitled)"
+        kept_title = (keepers[0].get("title") if keepers else "") or archive_messages.untitled()
         for m in aliased:
             ref = m.get("id")
             if ref is None:
@@ -554,12 +553,8 @@ def _aliased_collisions(library: dict) -> dict[int, str]:
             # takes down the whole plan rather than erroring one record. It
             # also folds `1.0` and `1` into one slot, so a refusal meant for
             # the aliased member would land on the keeper too.
-            refused[_ref_key(ref)] = (
-                f"{(m.get('title') or '(untitled)')!r} becomes the same book as "
-                f"{kept_title!r} once its retired media type is canonicalised, "
-                f"and both cannot occupy one identity — importing "
-                f"{kept_title!r} only"
-            )
+            refused[_ref_key(ref)] = archive_messages.same_book(
+                m.get("title") or archive_messages.untitled(), kept_title)
     return refused
 
 
@@ -731,17 +726,17 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
         try:
             title = (item.get("title") or "").strip()
             if not title:
-                errors.append(f"Archive item {ref}: missing title")
+                errors.append(archive_messages.record(ref, archive_messages.missing_title()))
                 continue
             # The same pre-clean apply_plan uses, so plan and apply dedupe on
             # the same value: a bad-ISBN row matches by title in both stages
             # rather than planning `create` and applying `update` (drift).
             if _ref_key(ref) in refused_refs:
-                errors.append(f"Archive item {ref}: {refused_refs[_ref_key(ref)]}")
+                errors.append(archive_messages.record(ref, refused_refs[_ref_key(ref)]))
                 continue
             bad_location = _bad_location(item)
             if bad_location:
-                errors.append(f"Archive item {ref} ({title!r}): {bad_location}")
+                errors.append(archive_messages.record(ref, bad_location, title))
                 continue
             raw_isbn = (item.get("isbn") or "").strip() or None
             isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
@@ -766,7 +761,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
                 if action == "refused":
                     if slug is not None:
                         platforms_refused.add(slug)
-                    errors.append(f"Archive item {ref} ({title!r}): {reason}")
+                    errors.append(archive_messages.record(ref, reason, title))
                     continue
                 # Apply refuses a record that fails its preflight before it
                 # registers a platform or resolves a location (G85), so the
@@ -834,7 +829,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
                 "aside": aside,
             })
         except Exception as e:
-            errors.append(f"Archive item {ref}: {e}")
+            errors.append(archive_messages.record(ref, e))
 
     created_refs = set()
     for rec in records:

@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app import i18n
 from app.config import COVERS_DIR, MUSIC_MEDIA_TYPES
 from app.services import audnexus, book_cover_search, igdb, national, outbound, porbase, provider_result, tmdb
 
@@ -498,7 +499,8 @@ async def _audible_asin_candidate(
         return provider_result.no_match("audnexus")
     return provider_result.found(
         "audnexus",
-        [{"url": url, "thumbnail": url, "source": "Audible · ASIN match", "match": "asin"}],
+        [{"url": url, "thumbnail": url, "source": i18n.gettext("Audible · ASIN match"),
+          "match": "asin"}],
     )
 
 
@@ -705,13 +707,13 @@ async def _igdb_candidates(
                 candidates.append({
                     "url": igdb.image_url(cover_id, "t_cover_big"),
                     "thumbnail": igdb.image_url(cover_id, "t_cover_small"),
-                    "source": f"IGDB · {name} · cover",
+                    "source": i18n.gettext("IGDB · %(name)s · cover") % {"name": name},
                 })
             for art_id in game.get("artwork_image_ids") or []:
                 candidates.append({
                     "url": igdb.image_url(art_id, "t_720p"),
                     "thumbnail": igdb.image_url(art_id, "t_screenshot_med"),
-                    "source": f"IGDB · {name} · art",
+                    "source": i18n.gettext("IGDB · %(name)s · art") % {"name": name},
                 })
         return provider_result.found("igdb", candidates[:MAX_CANDIDATES])
     except Exception:

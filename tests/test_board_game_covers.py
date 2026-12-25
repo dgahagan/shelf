@@ -1,8 +1,11 @@
 """Board game covers from BGG in the cover picker, and the Update from BGG button (#167)."""
 
+import json
+
 import pytest
 
 from app import i18n
+from app.database import get_db
 from app.routers import items_board_games
 from app.services import bgg, covers, provider_result
 from app.services import tags as tags_svc
@@ -146,6 +149,12 @@ def _refresh(client, item_id):
     return client.post(f"/api/board-games/{item_id}/refresh")
 
 
+def _assert_gone(resp):
+    """Still a 404, with the toast: the button swaps nothing, so the body is never seen."""
+    assert (resp.status_code, resp.text) == (404, "Not found")
+    assert json.loads(resp.headers["HX-Trigger"]) == {"showToast": {"message": "Not found", "type": "error"}}
+
+
 class TestUpdateFromBgg:
     def test_fills_only_empty_fields_and_a_missing_cover(self, editor_client, db, refresh_stubs, monkeypatch):
         async def _lookup_game(bgg_id, token, client, *, versions=False):
@@ -198,7 +207,36 @@ class TestUpdateFromBgg:
     def test_only_board_games(self, editor_client, db, refresh_stubs):
         item_id = _insert_item(db, title="A Book")
         db.commit()
-        assert _refresh(editor_client, item_id).status_code == 404
+        _assert_gone(_refresh(editor_client, item_id))
+
+    def test_a_trashed_game_says_so(self, editor_client, db, refresh_stubs):
+        item_id = _insert_item(db, title="Catan", isbn=None, media_type="board_game", bgg_id=13,
+                               deleted_at="2026-01-01 00:00:00")
+        db.commit()
+        _assert_gone(_refresh(editor_client, item_id))
+
+    @pytest.mark.parametrize("bgg_id, change", [
+        (13, "bgg_id = 14"), (None, "title = 'Azul'"), (13, "deleted_at = '2026-01-01 00:00:00'")])
+    def test_a_game_changed_during_the_lookup_says_so(self, editor_client, db, refresh_stubs, monkeypatch,
+                                                      bgg_id, change):
+        item_id = _insert_item(db, title="Catan", isbn=None, media_type="board_game", bgg_id=bgg_id)
+        db.commit()
+
+        def changed():
+            with get_db() as other:
+                other.execute(f"UPDATE items SET {change} WHERE id = ?", (item_id,))
+
+        async def _lookup_game(found_id, token, client, *, versions=False):
+            changed()
+            return provider_result.found("bgg", _catan_meta())
+
+        async def _search_games(title, token, client, limit=5):
+            changed()
+            return provider_result.found("bgg", [_catan_meta()])
+
+        monkeypatch.setattr(bgg, "lookup_game", _lookup_game)
+        monkeypatch.setattr(bgg, "search_games", _search_games)
+        _assert_gone(_refresh(editor_client, item_id))
 
     def test_viewers_cannot_refresh(self, viewer_client, db, refresh_stubs):
         item_id = _insert_item(db, title="Catan", isbn=None, media_type="board_game")

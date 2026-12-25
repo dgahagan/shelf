@@ -9,6 +9,7 @@ from urllib.parse import quote
 from xml.etree import ElementTree
 
 
+from app import i18n
 from app.services import outbound, provider_result
 from app.services.isbn import canonical_isbn_pair
 
@@ -152,7 +153,8 @@ async def edition_cover(isbn, client, google_key=None) -> provider_result.Provid
                 if english and _matches(identifiers, isbn) and url and covers.is_allowed_cover_url(url):
                     return provider_result.found(provider, {"url": url, "thumbnail": url, "source": source,
                             "edition_isbn": isbn, "edition_language": "en",
-                            "label": "English cover from another edition"})
+                            # Per call: a cached caption would show every reader the first one's language.
+                            "label": i18n.gettext("English cover from another edition")})
             outcomes.append(provider_result.no_match(provider, status=200))
         except Exception:
             outcomes.append(provider_result.transport_failed(provider))

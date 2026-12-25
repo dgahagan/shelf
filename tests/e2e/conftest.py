@@ -766,9 +766,26 @@ def playwright_instance():
         yield pw
 
 
+def dark_by_default(browser):
+    """`browser`, whose new contexts report a dark device unless a test asks for light.
+
+    Playwright reports a light one, and Shelf follows the device, while the tests
+    that read a colour read the dark theme's. Every launched browser goes through
+    here; a test of the light theme passes `color_scheme="light"`.
+    """
+    plain = browser.new_context
+
+    def new_context(**kwargs):
+        kwargs.setdefault("color_scheme", "dark")
+        return plain(**kwargs)
+
+    browser.new_context = new_context
+    return browser
+
+
 @pytest.fixture(scope="session")
 def browser(playwright_instance):
-    """Headless Chromium browser, shared across session."""
+    """Headless Chromium browser, shared across session. Its device is dark."""
     b = playwright_instance.chromium.launch(
         headless=True,
         # Grant getUserMedia without a prompt and back it with Chromium's
@@ -779,7 +796,7 @@ def browser(playwright_instance):
             "--use-fake-device-for-media-stream",
         ],
     )
-    yield b
+    yield dark_by_default(b)
     b.close()
 
 

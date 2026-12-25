@@ -182,7 +182,7 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
         return JSONResponse({"error": "library_mismatch"}, status_code=409)
     isbns = body.get("isbns")
     if not isinstance(isbns, list) or not all(isinstance(x, str) for x in isbns):
-        return JSONResponse({"error": "isbns must be a list of strings"}, status_code=400)
+        return JSONResponse({"error": "isbns must be a list of strings"}, status_code=400)  # i18n: ok — store.js sends the list
     # De-dupe within the batch, preserve order, cap the batch size
     isbns = list(dict.fromkeys(isbns))[:QUEUE_BATCH_LIMIT]
 

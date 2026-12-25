@@ -64,7 +64,7 @@ before you go back to `main`.
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
 | `python -m pytest tests/e2e/test_scan.py -v -m e2e` | One E2E file |
-| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits |
+| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, colours that ignore the light and dark theme, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits |
 | `make badges` | Restamp README's two test-count badges from `pytest --co` — CI runs this on the push to `main` (the `restamp` job below); run it locally to see your work, but **never commit the result in a pull request**. Refuses a suite that lost more than 5% of its tests; `make badges SHRINK=1` accepts such a fall once ([below](#readme-test-count-badges)) |
 | `make checks` | All checks incl. `check-lock`, `check-lock-selftest`, `pip-audit`, licenses, `check-base-image` and `check-actions` (network) |
 | `make lock` | Regenerate the hashed `requirements*.txt` locks from the `.in` files |
@@ -77,6 +77,7 @@ before you go back to `main`.
 | `make check-actions` | Fail unless every pinned action's SHA is the commit its version tag points at; a lookup that fails is a failure, not a pass (needs GitHub) |
 | `make css` | Rebuild `static/css/app.css` and restamp `SW_VERSION` — run it after any template/JS change to see your work, **but leave the output out of a pull request** |
 | `make i18n` | Extract every marked string into each `.po` and compile the `.mo` files. It also fills each empty book-language name from CLDR; a translator's value is never replaced. Commit the `.po`; a pull request leaves the `.mo` out (CI's `restamp` job compiles it on `main`) |
+| `make check-colours` | Fail if a template, a script or text sent from Python has a colour that ignores the light and dark theme ([which to write](#rules-that-bite)) (part of `checks-fast`) |
 | `make check-i18n` | Fail if a `.po` misses a marked string, a `.mo` is stale (only reported on a pull request), a template string has a bare `%`, or text a reader sees is not marked for translation (part of `checks-fast`) |
 
 Unit and E2E tests **cannot share one pytest invocation** — always use the
@@ -364,6 +365,22 @@ passes all three. Assert on the heading, row or control the test is named for.
   prefixes their headers. `make check-base-path` reads templates, scripts
   and `app/**/*.py` and enforces it; a
   deliberate exception carries `base-path: ok — <reason>` on the same line.
+- **Name the theme's colours, never a fixed one.** Shelf has a light and a dark
+  theme, and you see only the one your device has. Use the `shelf-*` classes, and
+  `var(--shelf-…)` in a style or an SVG. The values stand in one list in
+  `static/css/input.css`. `make check-colours` enforces the rest:
+  - emphasis on a neutral surface is `text-shelf-strong`. `text-white` is only
+    for a solid coloured fill, with both in the same class list
+    (`bg-shelf-accent text-white`);
+  - do not fade text (`text-shelf-muted/70`) and give a placeholder no colour.
+    `text-shelf-muted` is the faintest text that can be read in both themes;
+  - `dark` on an element gives that part of a page the dark colours, for text over
+    the camera or the yellow Wishlist badge;
+  - a page with its own `<html>` takes the theme class from the server, as
+    `base.html` does.
+
+  Browser tests get a dark device. A test of the light theme asks for it, with
+  `color_scheme="light"` or `page.emulate_media`.
 - **Mark every text a reader sees.** `{{ _('...') }}` in templates,
   `t('...')` in scripts, `i18n.gettext(...)` in Python, with one string for a
   whole sentence and named places for its values. `make check-i18n` refuses,
@@ -379,13 +396,25 @@ passes all three. Assert on the heading, row or control the test is named for.
     a macro, in `{{ f(...) }}` or `{% call f(...) %}`, outside `_()`;
   - a media type printed as its code or its English name, also from a loop over
     `media_types.items()` or `.values()`. Write
-    `_(media_types[x]) if x in media_types else x`.
+    `_(media_types[x]) if x in media_types else x`;
+  - in Python, two plain words in a row, or one word beside a value (in an
+    f-string or before `%`), that reach a reader outside `gettext`, `ngettext`, `pgettext` and
+    `N_`: the first argument of `_toast_header`, `HTMLResponse`, `_refusal`,
+    `_refuse`, `refuse`, `_not_found`, `_assist_message` or `_bulk_refusal`; the
+    `detail` of an `HTTPException`; a dict value under `message`, `error`,
+    `notice`, `note`, `reason` or `search_note`; the text of a raised error that a
+    page shows (`ItemValueError`, `KomgaError` and the others in
+    `_SHOWN_ERRORS`, with their subclasses). It follows `a if b else c`, `or`, `+`
+    and a variable. `api_v1.py` is left out: the API answers in English.
 
   It misses a single word in page text or handed to a macro, a call through an
-  attribute (`ns.f(...)`), a value handed to `_()`, words in `{% set %}`, and
-  text built in Python, so check those yourself. A line that is
+  attribute in a script (`ns.f(...)`), a value handed to `_()` and words in
+  `{% set %}`. In Python it misses a text in a tuple or handed to any other
+  function, one built with `+=` or joined with `+` from single words, and a dict
+  of texts read by name. Check those yourself. A line that is
   right as it is carries `i18n: ok — <reason>` in a comment on the same line; for
-  two words on different lines, any line from the first to the second will do. A
+  two words on different lines, any line from the first to the second will do, and
+  for a Python string any of its lines. A
   marker with no reason is refused.
 - **Raw `fetch()` must send `X-CSRF-Token`.** `make check-csrf` enforces;
   HTMX is configured globally in `base.html`.

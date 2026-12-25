@@ -203,7 +203,7 @@ async def valuate_all_stream(request: Request, _=Depends(require_role("admin")),
 
     if not api_key:
         async def error_stream():
-            yield f"data: {json.dumps({'type': 'error', 'message': 'ISBNdb API key not configured'})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': i18n.gettext('ISBNdb API key not configured')})}\n\n"
         return StreamingResponse(error_stream(), media_type="text/event-stream")
 
     queue: asyncio.Queue = asyncio.Queue()

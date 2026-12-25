@@ -15,7 +15,7 @@
                 {% if book.publisher %} &middot; {{ book.publisher }}{% endif %}
             </p>
             {% if book.isbn %}
-            <p class="text-xs text-shelf-muted/70 font-mono">{{ book.isbn }}</p>
+            <p class="text-xs text-shelf-muted font-mono">{{ book.isbn }}</p>
             {% endif %}
         </div>
         {% if book.isbn %}
@@ -32,7 +32,7 @@
             </button>
         </form>
         {% else %}
-        <span class="text-xs text-shelf-muted/50">{{ _('No ISBN') }}</span>
+        <span class="text-xs text-shelf-muted">{{ _('No ISBN') }}</span>
         {% endif %}
     </div>
     {% endfor %}

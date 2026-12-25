@@ -52,7 +52,7 @@
                         {% for name, value in m.values if name not in ('isbn', 'upc', 'cover') %}
                         {# Synced descriptions carry HTML; show them as the item page does (test-drive Obs 1). #}
                         {% set shown = value|string|strip_html if name == 'description' else value|money if name == 'manual_value' else value|string %}
-                        <div><dt class="inline text-shelf-muted">{{ name|replace('_', ' ')|capitalize }}:</dt> <dd class="inline break-words{% if name in ('digitization', 'notes') %} wrap-anywhere whitespace-pre-line{% endif %}" data-field="{{ name }}">{{ shown if name == 'digitization' else shown|truncate(160, true, '…') }} <span data-fill-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be copied') }}</span>{% if name == 'notes' %}<span data-add-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be added to the notes') }}</span>{% endif %}</dd></div>
+                        <div><dt class="inline text-shelf-muted">{{ _(field_labels[name]) }}:</dt> <dd class="inline break-words{% if name in ('digitization', 'notes') %} wrap-anywhere whitespace-pre-line{% endif %}" data-field="{{ name }}">{{ shown if name == 'digitization' else shown|truncate(160, true, '…') }} <span data-fill-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be copied') }}</span>{% if name == 'notes' %}<span data-add-marker class="hidden font-medium text-shelf-accent2">{{ _('— will be added to the notes') }}</span>{% endif %}</dd></div>
                         {% endfor %}
                     </dl>
                 </div>
@@ -72,7 +72,7 @@
             {% if group.members|length > max_planned %}
             <p data-dup-unplanned class="text-sm text-shelf-muted">{{ _('Groups larger than %(n)s records do not show which values will be copied.', n=max_planned) }}</p>
             {% endif %}
-            <p role="alert" data-dup-error class="text-sm text-red-400"></p>
+            <p role="alert" data-dup-error class="text-sm text-shelf-error"></p>
         </article>
         {% endfor %}
         {% if hidden[kind] %}

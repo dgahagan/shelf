@@ -16,6 +16,7 @@ from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from app import i18n
 from app.services import csv_cells, digitization
 from app.services import isbn as isbn_svc
 from app.services import item_copies, item_write, locations, reading_imports
@@ -220,6 +221,13 @@ def precheck_row(db, norm: dict, isbn_val: str | None, media: str) -> None:
         validate_item_fields(db, fields)
 
 
+def _check_length(column: str, value: str | None) -> None:
+    """Refuse an overlong cell. `column` is Shelf's name for it, never translated."""
+    if value and len(value) > _CSV_MAX_TEXT:
+        raise ValueError(i18n.gettext("%(column)s too long (max %(max)s chars)")
+                         % {"column": column, "max": _CSV_MAX_TEXT})
+
+
 def check_row(db, row: dict, *, normalize: Callable[[dict], dict], generic: bool,
               ) -> tuple[dict, dict, tuple[str, str | None] | None, str | None]:
     """Read one CSV row and refuse what cannot be imported, writing nothing:
@@ -238,15 +246,9 @@ def check_row(db, row: dict, *, normalize: Callable[[dict], dict], generic: bool
     norm = normalize(row)
     title = norm["title"]
     if not title:
-        raise ValueError("missing title")
-    if len(title) > _CSV_MAX_TEXT:
-        raise ValueError(f"title too long (max {_CSV_MAX_TEXT} chars)")
-    if norm["authors"] and len(norm["authors"]) > _CSV_MAX_TEXT:
-        raise ValueError(f"authors too long (max {_CSV_MAX_TEXT} chars)")
-    if norm["publisher"] and len(norm["publisher"]) > _CSV_MAX_TEXT:
-        raise ValueError(f"publisher too long (max {_CSV_MAX_TEXT} chars)")
-    if norm["series_name"] and len(norm["series_name"]) > _CSV_MAX_TEXT:
-        raise ValueError(f"series_name too long (max {_CSV_MAX_TEXT} chars)")
+        raise ValueError(i18n.gettext("missing title"))
+    for column in ("title", "authors", "publisher", "series_name"):
+        _check_length(column, norm[column])
     # Gate on the normalizer *emitting* a `tags` key, not on the
     # format. StoryGraph's export has its own `Tags` column that
     # normalize_storygraph never reads and never emits, and the
@@ -262,9 +264,7 @@ def check_row(db, row: dict, *, normalize: Callable[[dict], dict], generic: bool
         # reads `tags` or `your_tags` — check whichever is
         # present rather than tracking which alias each format
         # used.
-        raw_tags = row.get("tags") or row.get("your_tags")
-        if raw_tags and len(raw_tags) > _CSV_MAX_TEXT:
-            raise ValueError(f"tags too long (max {_CSV_MAX_TEXT} chars)")
+        _check_length("tags", row.get("tags") or row.get("your_tags"))
 
     isbn_val = norm["isbn"]
     isbn_pair = isbn_svc.canonical_isbn_pair(isbn_val) if isbn_val else None
@@ -307,7 +307,7 @@ class RowLocations:
             return self._ids[key]
         found = locations.find_by_path(self.db, name)
         if found is None and " / " in name:
-            raise locations.LocationError(f'location "{name}" not found')
+            raise locations.LocationError(i18n.gettext('location "%(name)s" not found') % {"name": name})
         if found is not None:
             self._ids[key] = found
         return found
@@ -543,7 +543,7 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
     if existing is None and (asin or file_key is None):
         # No identifier places the row, so the title does.
         if answer is None:
-            raise ValueError("the row could not be compared with the library")
+            raise ValueError(i18n.gettext("the row could not be compared with the library"))
         if answer.aside:
             # Before the location check: a row left out creates none.
             out.result, out.aside = "skipped", (title, answer.aside)

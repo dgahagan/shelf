@@ -1,6 +1,7 @@
 """Tests for the stats dashboard: SVG chart builders and page aggregations."""
 import re
 from datetime import date
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -113,7 +114,28 @@ class TestChartBuilders:
 
     @staticmethod
     def _value_labels(svg):
-        return re.findall(r'fill="#e2e8f0" font-size="10">([^<]*)<', svg)
+        return re.findall(r'<text data-chart-value [^>]*>([^<]*)<', svg)
+
+    def test_the_charts_take_every_colour_from_the_theme(self):
+        """A fixed colour is right in one theme only: the numbers over the bars
+        all but vanished on a light page."""
+        pairs = [("2024", 5), ("2025", 12)]
+        for svg in (column_chart(pairs), area_chart(pairs), hbar_chart(pairs), column_chart([])):
+            assert not re.search(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", svg)
+            painted = set(re.findall(r'(?:fill|stroke)="([^"]+)"', svg)) - {"none", "transparent"}
+            assert painted
+            assert all(re.fullmatch(r"var\(--shelf-[a-z]+\)", c) for c in painted), painted
+
+    def test_the_colours_the_charts_name_exist(self):
+        css = (Path(__file__).parent.parent / "static/css/input.css").read_text(encoding="utf-8")
+        pairs = [("2024", 5), ("2025", 12)]
+        named = set(re.findall(r"var\((--shelf-[a-z]+)\)", column_chart(pairs) + area_chart(pairs)))
+        assert len(named) == 5
+        assert all(f"\n  {name}: var(--light" in css for name in named), named
+
+    def test_area_and_bar_charts_mark_their_values(self):
+        assert self._value_labels(area_chart([("2024", 5), ("2025", 12)])) == ["12"]
+        assert self._value_labels(hbar_chart([("Ann", 5), ("Ben", 12)])) == ["5", "12"]
 
     def test_twelve_columns_label_every_nonzero_column(self):
         vals = [3, 0, 5, 1, 0, 7, 2, 4, 0, 6, 8, 9]

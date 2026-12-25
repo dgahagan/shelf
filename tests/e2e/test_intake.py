@@ -948,7 +948,7 @@ def _done_panel(page):
 
 
 def _toast(page, text):
-    """The toast whose whole text is `text`: "Added 1 items" also starts the
+    """The toast whose whole text is `text`: "Added 1 item" also starts the
     toast that counts skipped rows."""
     return page.locator("#toast-container").get_by_text(text, exact=True)
 
@@ -1027,7 +1027,7 @@ def test_photo_b_survives_the_end_of_photo_as_add(live_server, intake_page):
         expect(page.locator(f"[data-testid={tid}]")).to_be_disabled()
 
     held[0].fulfill(json=PHOTO_A_ADDED)
-    expect(page.locator("#toast-container")).to_contain_text("Added 1 items")
+    expect(_toast(page, "Added 1 item")).to_be_visible()
     _expect_photo_b_untouched(page)
 
     # B is still a working photo: read it, edit the row, add it.
@@ -1139,7 +1139,7 @@ def test_an_analysis_without_a_proper_answer_can_be_tried_again(
 
 
 @pytest.mark.parametrize("skipped,told", [
-    (["One", "Two"], "Added 1 items, skipped 2"), ([], "Added 1 items"),
+    (["One", "Two"], "Added 1 item, skipped 2"), ([], "Added 1 item"),
 ], ids=["skipped", "none-skipped"])
 @pytest.mark.parametrize("replaced", [False, True], ids=["current", "replaced"])
 def test_the_toast_after_an_add_counts_skipped_rows(

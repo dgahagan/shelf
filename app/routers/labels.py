@@ -125,13 +125,13 @@ def _label_cell(code: str, title: str, copy_number: int, preset: copy_labels.Pre
     try:
         n = code128.modules(code)
     except ValueError:
-        note = "No barcode for this code"
+        note = i18n.gettext("No barcode for this code")
     else:
         if preset.fits(n):
             symbol = code128.svg(code, height_mm=copy_labels.SYMBOL_HEIGHT_MM,
                                  module_mm=preset.module_mm(n), with_text=False)
         else:
-            note = "Code too long to print as a barcode"
+            note = i18n.gettext("Code too long to print as a barcode")
     return {"key": code, "code": code, "title": short, "copy_number": copy_number, "svg": symbol, "note": note}
 
 
@@ -217,9 +217,9 @@ async def assign_copy_code(
             (copy_id, item_id),
         ).fetchone()
         if row is None:
-            failure = ("Copy not found", 404)
+            failure = (i18n.gettext("Copy not found"), 404)
         elif row["copy_barcode"]:
-            failure = ("This copy already has a code", 409)
+            failure = (i18n.gettext("This copy already has a code"), 409)
         else:
             try:
                 n = copy_labels.next_number(db, p)

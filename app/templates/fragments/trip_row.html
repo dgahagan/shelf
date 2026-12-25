@@ -27,10 +27,10 @@
             class="group inline-flex items-center justify-center shrink-0 w-11 h-11 rounded-lg hover:bg-shelf-hover transition-colors">
         <span aria-hidden="true" class="inline-flex items-center justify-center w-6 h-6 rounded-sm border text-sm font-bold group-aria-busy:hidden {% if row.packed %}bg-shelf-accent border-shelf-accent text-white{% else %}border-shelf-muted{% endif %}">{% if row.packed %}&#10003;{% endif %}</span>
     </button>
-    <div class="min-w-0 flex-1{% if row.packed %} opacity-60{% endif %}">
-        <a href="{{ base_path }}/item/{{ row.id }}" class="text-sm font-medium text-shelf-text hover:text-shelf-accent wrap-anywhere">{{ row.title }}</a>
+    <div class="min-w-0 flex-1">
+        <a href="{{ base_path }}/item/{{ row.id }}" class="text-sm font-medium {{ 'text-shelf-muted' if row.packed else 'text-shelf-text' }} hover:text-shelf-accent wrap-anywhere">{{ row.title }}</a>
         {% if row.authors or row.series_name %}<p class="text-xs text-shelf-muted wrap-anywhere">{% include "fragments/trip_byline.html" %}</p>{% endif %}
-        <p class="text-xs mt-0.5 wrap-anywhere" data-testid="trip-location">{{ row.location or _('No location') }}</p>
+        <p class="text-xs mt-0.5{% if row.packed %} text-shelf-muted{% endif %} wrap-anywhere" data-testid="trip-location">{{ row.location or _('No location') }}</p>
         {% if row.note %}
         <p class="text-xs text-shelf-warning wrap-anywhere" data-testid="trip-note">
             {%- if row.note == 'lent' %}{{ _('Lent to') }} {{ row.lent_to }}

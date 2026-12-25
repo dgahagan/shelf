@@ -54,10 +54,11 @@ def _format_copy_places(copies) -> str:
         return ""
     if len(places) > _PLACE_CAP:
         named, rest = places[:_PLACE_CAP], len(places) - _PLACE_CAP
-        return f"{', '.join(named)} and {rest} more"
+        return i18n.ngettext("%(places)s and %(count)s more", "%(places)s and %(count)s more", rest) % {
+            "places": ", ".join(named), "count": rest}
     if len(places) == 1:
         return places[0]
-    return f"{', '.join(places[:-1])} and {places[-1]}"
+    return i18n.gettext("%(places)s and %(place)s") % {"places": ", ".join(places[:-1]), "place": places[-1]}
 
 
 def _stayed_behind_note(db, item_id: int) -> str:

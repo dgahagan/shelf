@@ -12,6 +12,7 @@ from app import household, i18n
 from app.auth import require_reading_as_match, require_role, require_self
 from app.database import get_db
 from app.file_response import SelfRemovingFileResponse
+from app.i18n import N_
 from app.services import archive_tmp
 from app.services import import_staging
 from app.services.archive import (
@@ -35,7 +36,7 @@ router = APIRouter(prefix="/api")
 
 _TRUTHY_STRINGS = {"true", "on", "1", "yes"}
 
-_PREVIEW_EXPIRED = "Preview expired — upload the archive again."
+_PREVIEW_EXPIRED = N_("Preview expired — upload the archive again.")
 
 # The staged plan's record of the person it was drawn for: the plan
 # connection's scope user, the reader while reading as (managed readers, T8).
@@ -125,9 +126,8 @@ async def import_archive(request: Request, user=Depends(require_role("admin")),
 
     content = await upload.read(MAX_IMPORT_UPLOAD_SIZE + 1)
     if len(content) > MAX_IMPORT_UPLOAD_SIZE:
-        return _refusal(
-            f"Archive is too large (max {MAX_IMPORT_UPLOAD_SIZE // (1024 * 1024)} MB)."
-        )
+        return _refusal(i18n.gettext("Archive is too large (max %(max)s MB).") % {
+            "max": MAX_IMPORT_UPLOAD_SIZE // (1024 * 1024)})
 
     # This request's own file (archive_tmp); the write sits inside the try,
     # so a failed write leaves nothing behind either.
@@ -165,9 +165,8 @@ async def plan_archive_import(request: Request, user=Depends(require_role("admin
 
     content = await upload.read(MAX_IMPORT_UPLOAD_SIZE + 1)
     if len(content) > MAX_IMPORT_UPLOAD_SIZE:
-        return _refusal(
-            f"Archive is too large (max {MAX_IMPORT_UPLOAD_SIZE // (1024 * 1024)} MB)."
-        )
+        return _refusal(i18n.gettext("Archive is too large (max %(max)s MB).") % {
+            "max": MAX_IMPORT_UPLOAD_SIZE // (1024 * 1024)})
 
     import_staging.sweep_expired()
     archive_tmp.sweep_stray()
@@ -232,7 +231,7 @@ async def apply_archive_import(request: Request, user=Depends(require_role("admi
     zip_path = import_staging.staged_path(upload_id, user["household_id"], user["id"])
     plan = import_staging.load_plan(upload_id, user["household_id"], user["id"])
     if zip_path is None or plan is None:
-        return _refusal(_PREVIEW_EXPIRED)
+        return _refusal(i18n.gettext(_PREVIEW_EXPIRED))
 
     if mode != plan.get("mode"):
         # The staged upload/plan are left in place — this is a stale form,

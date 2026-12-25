@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass
 
 from app.database import get_setting
+from app.i18n import N_
 from app.services.item_copies import update_copy
 
 logger = logging.getLogger(__name__)
@@ -248,12 +249,12 @@ TITLE_MAX = 40
 #: (A4, 21 per sheet).
 PRESETS: dict[str, Preset] = {
     "avery5160": Preset(
-        key="avery5160", label="Avery 5160 — US Letter, 30 per sheet", page="letter",
+        key="avery5160", label=N_("Avery 5160 — US Letter, 30 per sheet"), page="letter",
         cols=3, rows=10, label_w=66.675, label_h=25.4,
         margin_top=12.7, margin_left=4.7625, pitch_x=69.85, pitch_y=25.4,
     ),
     "averyl7160": Preset(
-        key="averyl7160", label="Avery L7160 — A4, 21 per sheet", page="A4",
+        key="averyl7160", label=N_("Avery L7160 — A4, 21 per sheet"), page="A4",
         cols=3, rows=7, label_w=63.5, label_h=38.1,
         margin_top=15.15, margin_left=7.25, pitch_x=66.04, pitch_y=38.1,
     ),

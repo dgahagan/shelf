@@ -23,7 +23,7 @@ def optional_int(raw: str, name: str, *, minimum: int = 0) -> int | None:
         return None
     if (not (raw.isascii() and raw.isdigit()) or len(raw) > MAX_DIGITS
             or int(raw) < minimum):
-        raise HTTPException(status_code=400, detail=f"{name} must be a whole number")
+        raise HTTPException(status_code=400, detail=f"{name} must be a whole number")  # i18n: ok — the form sends numbers
     return int(raw)
 
 

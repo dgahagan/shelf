@@ -10,6 +10,7 @@ from app.auth import require_server_admin
 from app.crypto import SENSITIVE_KEYS, encrypt_value, get_encryption_key
 from app.currency import CURRENCIES, invalidate_cache as invalidate_currency_cache
 from app import features
+from app.i18n import N_
 from app.database import get_db, get_setting, set_setting
 from app.file_response import SelfRemovingFileResponse
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache
@@ -20,6 +21,11 @@ from app.services.national import SEARCH_LANGS
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_server_admin())])
 
 MAX_RESTORE_SIZE = 500 * 1024 * 1024  # 500 MB
+#: The texts `crypto.decrypt_backup` raises, listed so the catalogs hold them.
+BACKUP_REFUSALS = (
+    N_("Not an encrypted Shelf backup"),
+    N_("Wrong passphrase or corrupted backup file"),
+)
 
 _INTEGRATION_KEYS = (
     "abs_url",
@@ -697,7 +703,8 @@ async def restore_backup(request: Request):
         try:
             content = decrypt_backup(content, passphrase)
         except ValueError as e:
-            return {"ok": False, "message": str(e)}
+            message = str(e)
+            return {"ok": False, "message": i18n.gettext(message)}
 
     try:
         saved = db_restore.restore(content)

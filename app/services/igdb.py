@@ -9,6 +9,7 @@ import time
 
 import httpx
 
+from app import i18n
 from app.services import outbound, provider_result
 
 logger = logging.getLogger(__name__)
@@ -367,7 +368,7 @@ async def test_credentials(client_id: str, client_secret: str, client: httpx.Asy
     """
     token_result = await _get_token(client_id, client_secret, client)
     if not token_result.found:
-        return {"ok": False, "message": "Authentication failed — check Client ID and Secret"}
+        return {"ok": False, "message": i18n.gettext("Authentication failed — check Client ID and Secret")}
     token = token_result.payload
 
     # Quick test query
@@ -380,10 +381,10 @@ async def test_credentials(client_id: str, client_secret: str, client: httpx.Asy
             timeout=10,
         )
         if resp.status_code == 200:
-            return {"ok": True, "message": "Connected to IGDB successfully"}
-        return {"ok": False, "message": f"IGDB query failed: HTTP {resp.status_code}"}
+            return {"ok": True, "message": i18n.gettext("Connected to IGDB successfully")}
+        return {"ok": False, "message": i18n.gettext("IGDB query failed: HTTP %(code)s") % {"code": resp.status_code}}
     except Exception as e:
-        return {"ok": False, "message": f"Connection error: {e}"}
+        return {"ok": False, "message": i18n.gettext("Connection error: %(error)s") % {"error": e}}
 
 
 def _parse_game(game: dict) -> dict:

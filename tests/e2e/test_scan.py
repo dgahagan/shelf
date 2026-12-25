@@ -1003,7 +1003,7 @@ def test_camera_overlay_reads_the_right_fields_through_a_real_scan_with_a_notice
 
         overlay = pg.locator('[x-show="scanPaused"]')
         expect(overlay).to_be_visible()
-        expect(overlay.locator("p.text-white")).to_have_text("Goodfellas")
+        expect(overlay.get_by_test_id("overlay-title")).to_have_text("Goodfellas")
         expect(overlay.locator("p.text-shelf-muted.text-sm.mb-2")).to_have_text(
             "Martin Scorsese"
         )

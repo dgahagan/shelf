@@ -9,6 +9,7 @@ from app.row_ids import RowId, SQLITE_INT_MIN, StoredInt
 from app import browse_filters, features, i18n, nav, numbers, start_page, version
 from app.auth import require_role, require_server_admin, require_settings_access
 from app.features import require_feature
+from app.i18n import N_
 from app.config import (
     MEDIA_TYPES, DEFAULT_PAGE_SIZE, MAX_PAGE, BOOK_MEDIA_TYPES, MUSIC_MEDIA_TYPES, STATUS_MEDIA_TYPES,
     status_labels, READ_LABELS, WATCH_LABELS, PLAY_LABELS,
@@ -854,7 +855,7 @@ async def logs(
 
 
 BORROWER_ERROR_MESSAGES = {
-    "active": "That borrower still has an active loan — check the item in before removing them.",
+    "active": N_("That borrower still has an active loan — check the item in before removing them."),
 }
 
 
@@ -877,7 +878,8 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         ctx["has_personal_hardcover"] = bool(user_settings.effective_hardcover_token(db, user["id"]))
     if user["role"] == "admin":
         # Known codes only — never reflect the raw query param into the template.
-        borrower_error_message = BORROWER_ERROR_MESSAGES.get(request.query_params.get("borrower_error"))
+        borrower_error = BORROWER_ERROR_MESSAGES.get(request.query_params.get("borrower_error"))
+        borrower_error_message = i18n.gettext(borrower_error) if borrower_error else None
         with get_db() as db:
             locations = location_svc.location_tree(db)
             # Excludes items dismissed from the cover-review queue

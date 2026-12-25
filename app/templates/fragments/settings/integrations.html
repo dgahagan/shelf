@@ -170,7 +170,7 @@
                     <template x-for="entry in syncLog" :key="entry.i">
                         <div class="flex gap-2">
                             <span :class="entry.s === 'added' ? 'text-shelf-success' : entry.s === 'updated' ? 'text-shelf-accent2' : 'text-shelf-muted'"
-                                  x-text="entry.s" class="w-20 shrink-0"></span>
+                                  x-text="entry.w" class="min-w-20 max-w-32 shrink-0 break-words"></span>
                             <span class="min-w-0 break-words text-shelf-text" x-text="entry.t"></span>
                         </div>
                     </template>
@@ -238,7 +238,10 @@
                         </div>
                         <p class="text-xs text-shelf-muted">{{ _('Saves the selection, then moves items already synced from unchecked libraries, or from a library now synced elsewhere, to Trash.') }}</p>
                         <template x-if="cleanResult && cleanResult.ok">
-                            <p class="text-xs text-shelf-success">{{ _('Moved') }} <span x-text="cleanResult.deleted"></span> {{ _('items to Trash.') }}</p>
+                            <p class="text-xs text-shelf-success">
+                                <span x-show="cleanResult.deleted === 1">{{ _('Moved 1 item to Trash.') }}</span>
+                                <span x-show="cleanResult.deleted !== 1">{{ _('Moved') }} <span x-text="cleanResult.deleted"></span> {{ _('items to Trash.') }}</span>
+                            </p>
                         </template>
                     </div>
                 </template>
@@ -476,7 +479,7 @@
                     <template x-for="entry in valLog" :key="entry.i">
                         <div class="flex gap-2">
                             <span :class="entry.p ? 'text-shelf-success' : 'text-shelf-muted'"
-                                  x-text="entry.s" class="w-24 shrink-0 text-right"></span>
+                                  x-text="entry.w" class="w-24 shrink-0 text-right"></span>
                             <span class="truncate text-shelf-text" x-text="entry.t"></span>
                         </div>
                     </template>

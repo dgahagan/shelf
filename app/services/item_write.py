@@ -326,7 +326,7 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
                     loc = int(loc)
                 except ValueError:
                     raise UnknownLocationError(
-                        f"Location {loc!r} not found", value=loc
+                        i18n.gettext("Location %(value)s not found") % {"value": repr(loc)}, value=loc
                     ) from None
         out["location_id"] = validated_location_id(db, loc)
 
@@ -353,7 +353,8 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
         try:
             out["disc_format"] = disc_format.parse(raw)
         except ValueError:
-            raise InvalidDiscFormat(f"Unknown disc format: {raw!r}", value=raw) from None
+            raise InvalidDiscFormat(
+                i18n.gettext("Unknown disc format: %(value)r") % {"value": raw}, value=raw) from None
 
     # Checked whatever the media type or ownership, as the disc format is: both
     # values stay on an item that is sold or changes type.
@@ -363,7 +364,7 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
             out["digitization"] = digitization.parse_state(raw)
         except ValueError:
             raise InvalidDigitization(
-                f"Unknown digitization state: {raw!r}", value=raw) from None
+                i18n.gettext("Unknown digitization state: %(value)r") % {"value": raw}, value=raw) from None
 
     if "digitization_note" in out:
         raw = out["digitization_note"]
@@ -378,7 +379,7 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
             status = status.strip() or None
         if status is not None and status not in READING_STATUSES:
             raise InvalidReadingStatus(
-                f"Invalid reading status: {status!r}", value=status
+                i18n.gettext("Invalid reading status: %(value)r") % {"value": status}, value=status
             )
         out["reading_status"] = status
 
@@ -1031,7 +1032,7 @@ def default_reading_status(raw):
     status = status or None
     if status is not None and status not in READING_STATUSES:
         raise InvalidReadingStatus(
-            f"Invalid reading status: {status!r}", value=status
+            i18n.gettext("Invalid reading status: %(value)r") % {"value": status}, value=status
         )
     holder = {"status": status}
     token = _pending_reading_status.set(holder)

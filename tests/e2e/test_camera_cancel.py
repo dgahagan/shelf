@@ -5,6 +5,7 @@ and only then is the real call made or refused. So a camera can be cancelled
 while the browser is still asking, and the stream arrives after that.
 """
 
+import re
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -204,7 +205,7 @@ def load(live_server, contexts, seeded):
         if cam.name == "shelf-fill":
             pg.locator("#shelf-fill-location").select_option(label=SHELF)
         if cam.name == "store":
-            expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+            expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         return pg
 
     yield _load

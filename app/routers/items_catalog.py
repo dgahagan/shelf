@@ -6,6 +6,7 @@ that feed them. Shared helpers live in `items_common`; import the module and
 call through it so tests can patch.
 """
 
+import html
 import logging
 import sqlite3
 
@@ -15,7 +16,6 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
 from app.row_ids import FormInt, RowId, StoredInt
-from app import config as app_config
 from app import i18n, numbers
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
@@ -77,10 +77,8 @@ async def search_games(
         igdb_secret = get_setting(db, "igdb_client_secret")
 
     if not igdb_id or not igdb_secret:
-        return HTMLResponse(
-            '<p class="text-sm text-shelf-error">IGDB credentials not configured. '
-            'Add them in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
-        )
+        return items_common._needs_settings(
+            i18n.gettext("IGDB credentials not configured. Add them in %(settings)s."))
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await igdb.search_games(
@@ -134,7 +132,8 @@ async def add_game_from_search(
         client_secret = get_setting(db, "igdb_client_secret")
 
     if not client_id or not client_secret:
-        return HTMLResponse('<p class="text-sm text-shelf-error">IGDB not configured.</p>')
+        return HTMLResponse('<p class="text-sm text-shelf-error">'
+                            + html.escape(i18n.gettext("IGDB not configured.")) + "</p>")
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         metadata = await igdb.lookup_game(igdb_id, client_id, client_secret, client)
@@ -469,10 +468,8 @@ async def search_dvds(
     )
 
 def _tmdb_not_configured() -> HTMLResponse:
-    return HTMLResponse(
-        '<p class="text-sm text-shelf-error">TMDb API key not configured. '
-        'Add it in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
-    )
+    return items_common._needs_settings(
+        i18n.gettext("TMDb API key not configured. Add it in %(settings)s."))
 
 @router.get("/dvds/tv/{tv_id}/seasons")
 async def tv_seasons(

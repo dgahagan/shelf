@@ -561,6 +561,7 @@ def test_account_writes_are_the_guardians(client, world):
     _reading_as(client, reader)
     assert client.post("/api/account/hardcover", data={"hardcover_token": "olive-token"}).json()["ok"]
     assert client.post("/api/account/start-page", data={"start_page": "browse"}).json()["ok"]
+    assert client.post("/api/account/theme", data={"theme": "light"}).json()["ok"]
     assert client.post("/api/account/share-finished/1", data={"on": "1"}).json()["ok"]
     assert _physical("SELECT user_id FROM household_members WHERE share_finished = 1") == [(owner,)]
     # Last: it re-mints the session and rotates the CSRF token.
@@ -568,8 +569,8 @@ def test_account_writes_are_the_guardians(client, world):
     names = dict(_physical("SELECT id, display_name FROM users WHERE id IN (?, ?)", (owner, reader)))
     assert names == {owner: "Olive B", reader: "Mia"}
     settings = _physical("SELECT user_id, key FROM user_settings WHERE key IN "
-                         "('hardcover_token', 'start_page') ORDER BY key")
-    assert settings == [(owner, "hardcover_token"), (owner, "start_page")]
+                         "('hardcover_token', 'start_page', 'theme') ORDER BY key")
+    assert settings == [(owner, "hardcover_token"), (owner, "start_page"), (owner, "theme")]
 
 
 def test_the_start_page_is_the_guardians(client, world):

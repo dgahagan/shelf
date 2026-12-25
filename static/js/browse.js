@@ -670,7 +670,7 @@ function browsePage() {
                     // The reload would wipe a toast shown now; init() shows it after.
                     try {
                         sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                            message: t('Updated {count} items').replace('{count}', data.updated), type: 'success'
+                            message: (data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), type: 'success'
                         }));
                     } catch (e) {}
                     this.selectedIds = [];
@@ -746,7 +746,7 @@ function browsePage() {
                     // this one after the page comes back.
                     try {
                         sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                            message: t('Updated {count} items').replace('{count}', data.updated), type: 'success'
+                            message: (data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), type: 'success'
                         }));
                     } catch (e) {}
                     this.selectedIds = [];
@@ -801,7 +801,8 @@ function browsePage() {
         // the items that did not move stay selected for a retry.
         async bulkDelete() {
             if (this.bulkBusy || !this.selectedIds.length) return;
-            if (!confirm(t('Move {count} items to Trash?').replace('{count}', this.selectedIds.length))) return;
+            const n = this.selectedIds.length;
+            if (!confirm((n === 1 ? t('Move {count} item to Trash?') : t('Move {count} items to Trash?')).replace('{count}', n))) return;
             // A copy, taken before the first await (G2): toggling a card
             // changes selectedIds in place while the run is out.
             var ids = this.selectedIds.slice();
@@ -840,7 +841,7 @@ function browsePage() {
                 // The reload would wipe a toast shown now; init() shows this one.
                 try {
                     sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                        message: t('Moved {count} items to Trash').replace('{count}', moved), type: 'success'
+                        message: (moved === 1 ? t('Moved {count} item to Trash') : t('Moved {count} items to Trash')).replace('{count}', moved), type: 'success'
                     }));
                 } catch (e) {}
                 this.selectedIds = [];

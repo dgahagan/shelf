@@ -13,17 +13,27 @@ strings that are marked, so this looks for the ones that are not:
                  and two in a row that it or a `{% call %}` hands to a macro
   3. templates   a media type printed as its code or its English name, also from
                  a loop over the table
+  4. Python      two plain words in a row, or one beside a value (f-string or
+                 `%`), that a page or script shows: in a toast, a refusal or an
+                 `HTTPException`, under a dict key such as "message", or in an
+                 error whose text a page prints. Read from the syntax tree, also
+                 through `a if b else c`, `or`, `+` and a variable
 
 It is a net for the common slip and not a proof. It misses a single word in page
-text or handed to a macro, a call through an attribute (`ns.f(...)`), a value
-handed to `_()`, words in `{% set %}`, and text built in Python.
+text or handed to a macro, a call through an attribute in a script (`ns.f(...)`),
+a value handed to `_()` and words in `{% set %}`. In Python it misses a text in a
+tuple or handed to any other function, one built with `+=` or joined with `+` from
+single words, and a dict of texts read by name.
 
 A line that is right as it is carries `i18n: ok — <reason>` in a comment: on any
 line from the first word of the text to the second, on any line of the tag that
-holds the attribute, or on any line of the `{{ ... }}`. A marker with no reason is itself refused.
+holds the attribute, on any line of the `{{ ... }}`, or on any line of the
+Python string. A marker with no reason is itself refused.
 """
 
+import ast
 import re
+from functools import partial
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -409,6 +419,118 @@ def template_hits(source: str) -> list[Hit]:
     return page.hits + _media_type_hits(source, parts, page.tags) + _literal_hits(source, parts, page)
 
 
+# --- rule 4: Python ---------------------------------------------------------------------
+
+# Calls that show their first argument to a reader, and dict keys a page or script shows.
+_SHOWING_CALLS = {"_toast_header", "HTMLResponse", "_refusal", "_refuse", "refuse", "_not_found",
+                  "_assist_message", "_bulk_refusal"}
+_SHOWN_KEYS = {"message", "error", "notice", "note", "reason", "search_note"}
+# Errors whose text reaches a page. Their subclasses are read from the code (`_error_names`).
+_SHOWN_ERRORS = frozenset({"AuditError", "LocationError", "KomgaError", "RomMError", "ArchiveError",
+                           "RestoreRefused", "VisionError", "ItemValueError"})
+_API = "app/routers/api_v1.py"  # answers programs, in English by contract
+_PLACE = re.compile(r"%\(\w+\)[srd]|%[srd]")  # where a value goes in a text for `%`
+_PLAIN_TWO_WORDS = re.compile(r"[A-Za-z][A-Za-z'’]*[,;:.]?\s+[A-Za-z][A-Za-z'’]+")
+
+
+def _called(node) -> str:
+    """`f` for `f(...)` and for `ns.f(...)`."""
+    func = node.func if isinstance(node, ast.Call) else node
+    return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
+
+
+def _python_words(node) -> str:
+    """The English a literal holds, or "": one word beside a value, else two in a row."""
+    if isinstance(node, ast.JoinedStr):
+        text = "".join(v.value if isinstance(v, ast.Constant) else "\0" for v in node.values)
+    else:
+        text = node.value
+    bare = unescape(re.sub(r"<[^>]*>", "\n", _PLACE.sub("\0", text)))
+    found = (re.search(r"[A-Za-z]{3}", bare) if "\0" in bare else None) or _PLAIN_TWO_WORDS.search(bare)
+    return _short(text.replace("\0", "…")) if found else ""
+
+
+def _python_literals(node, scopes, seen=()):
+    """The string literals that `node` can come out as. A call's result is not followed."""
+    if isinstance(node, ast.JoinedStr) or isinstance(node, ast.Constant) and isinstance(node.value, str):
+        yield node
+        children = [v.value for v in getattr(node, "values", []) if isinstance(v, ast.FormattedValue)]
+    elif isinstance(node, ast.IfExp):
+        children = [node.body, node.orelse]
+    elif isinstance(node, ast.BoolOp):
+        children = node.values
+    elif isinstance(node, ast.BinOp):
+        children = [node.left, node.right] if isinstance(node.op, ast.Add) else [node.left]
+    elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+        children = [node.func.value]
+    elif isinstance(node, ast.Name) and node.id not in seen:
+        seen = (*seen, node.id)
+        children = next((scope[node.id] for scope in reversed(scopes) if node.id in scope), [])
+    else:
+        children = []
+    for child in children:
+        yield from _python_literals(child, scopes, seen)
+
+
+def _assigned(body) -> dict[str, list]:
+    """What each name of one scope is set to, without the functions and classes inside it."""
+    names, todo = {}, list(body)
+    while todo:
+        node = todo.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and node.value is not None:
+            for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                if isinstance(target, ast.Name):
+                    names.setdefault(target.id, []).append(node.value)
+        todo += ast.iter_child_nodes(node)
+    return names
+
+
+def _shown_values(node, errors) -> list:
+    """The parts of `node` that a reader gets to see."""
+    if isinstance(node, ast.Dict):
+        return [v for k, v in zip(node.keys, node.values)
+                if isinstance(k, ast.Constant) and k.value in _SHOWN_KEYS]
+    if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and _called(node.exc) in errors:
+        call, first, named = node.exc, 0, {"message"}
+    elif isinstance(node, ast.Call) and _called(node) in _SHOWING_CALLS:
+        call, first, named = node, 0, {"message", "content"}
+    elif isinstance(node, ast.Call) and _called(node) == "HTTPException":
+        call, first, named = node, 1, {"detail"}
+    else:
+        return []
+    return call.args[first:first + 1] + [k.value for k in call.keywords if k.arg in named]
+
+
+def python_hits(source: str, errors=_SHOWN_ERRORS) -> list[Hit]:
+    hits = set()
+
+    def visit(node, scopes):
+        for value in _shown_values(node, errors):
+            for literal in _python_literals(value, scopes):
+                if text := _python_words(literal):
+                    hits.add((literal.lineno, literal.lineno, literal.end_lineno, text))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            scopes = [*scopes, _assigned(node.body)]
+        for child in ast.iter_child_nodes(node):
+            visit(child, scopes)
+
+    tree = ast.parse(source)
+    visit(tree, [_assigned(tree.body)])
+    return sorted(hits)
+
+
+def _error_names(sources) -> frozenset[str]:
+    """`_SHOWN_ERRORS` and every class that is built on one of them."""
+    bases = {node.name: {_called(base) for base in node.bases}
+             for source in sources for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ClassDef)}
+    names = set(_SHOWN_ERRORS)
+    while more := {name for name, of in bases.items() if of & names} - names:
+        names |= more
+    return frozenset(names)
+
+
 # --- the tree -------------------------------------------------------------------------
 
 
@@ -430,6 +552,12 @@ def file_problems(name: str, source: str, find) -> list[str]:
 
 def check_text(root: Path) -> list[str]:
     problems = []
+    python = {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
+              for path in sorted((root / "app").rglob("*.py"))}
+    find_python = partial(python_hits, errors=_error_names(python.values()))
+    for name, source in python.items():
+        if name != _API:
+            problems += file_problems(name, source, find_python)
     for folder, pattern, find in (("static/js", "*.js", script_hits),
                                   ("app/templates", "**/*.html", template_hits)):
         for path in sorted((root / folder).glob(pattern)):

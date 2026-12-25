@@ -137,13 +137,13 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
     """
     name = name.strip()
     if not name:
-        raise HTTPException(status_code=404, detail="Series not found")
+        raise HTTPException(status_code=404, detail=i18n.gettext("Series not found"))
     templates = request.app.state.templates
     with get_db() as db:
         db.execute("BEGIN")  # one snapshot for the status and the queue (G228)
         entries = series_list(db, name=name)
         if not entries:
-            raise HTTPException(status_code=404, detail="Series not found")
+            raise HTTPException(status_code=404, detail=i18n.gettext("Series not found"))
         entry = entries[0]
         following = entry["next_volume"]
         up_next_control = up_next.control(db, following["item"]) if following else None
@@ -313,13 +313,17 @@ async def watch_all_complete_series(_=Depends(require_role("editor")),
     if not added:
         # rowcount 0 means either nothing qualifies or everything that does is
         # already watched; the second must not send the user off to re-check.
-        message = (f"All {eligible} complete series are already watched" if eligible
-                   else "No checked, complete series to add — run Check completeness first")
+        message = i18n.gettext("No checked, complete series to add — run Check completeness first")
+        if eligible:
+            message = i18n.ngettext(
+                "%(count)s complete series is already watched",
+                "All %(count)s complete series are already watched", eligible) % {"count": eligible}
         return Response(status_code=200, headers={"HX-Trigger": items_common._toast_header(
             message, "info")})
     return Response(status_code=200, headers={
         "HX-Trigger": items_common._toast_header(
-            f"Watching {added} more series"),
+            i18n.ngettext("Watching %(count)s more series", "Watching %(count)s more series", added)
+            % {"count": added}),
         "HX-Refresh": "true",
     })
 
@@ -597,9 +601,9 @@ async def set_series_watch(request: Request, name: str, watch: str = Form(...),
         return {"ok": False, "message": message}
 
     if not name:
-        return refuse("Series name required")
+        return refuse(i18n.gettext("Series name required"))
     if watch not in ("0", "1"):
-        return refuse("watch must be '0' or '1'")
+        return refuse("watch must be '0' or '1'")  # i18n: ok — the switch sends 0 or 1
 
     with get_db() as db:
         if watch == "1":
@@ -611,7 +615,7 @@ async def set_series_watch(request: Request, name: str, watch: str = Form(...),
             ).fetchone()["c"]
             if not count:
                 db.rollback()
-                return refuse("Series not found")
+                return refuse(i18n.gettext("Series not found"))
             # Book-family only (#263), decided under the same lock. An HTMX
             # caller gets a toast, since htmx never swaps a 4xx (G145).
             if not _is_book_family(db, name):

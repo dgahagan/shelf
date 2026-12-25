@@ -60,7 +60,7 @@
             </div>
             <!-- Scan result overlay -->
             <div x-show="scanPaused" x-transition
-                 class="absolute inset-0 bg-black/80 rounded-xl flex flex-col items-center justify-center p-4 text-center z-10"
+                 class="dark absolute inset-0 bg-black/80 rounded-xl flex flex-col items-center justify-center p-4 text-center z-10"
                  style="display:none">
                 <div x-show="scanLoading" class="text-shelf-muted text-sm mb-2">
                     <svg class="animate-spin h-6 w-6 mx-auto mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -72,7 +72,7 @@
                 <template x-if="scanResult">
                     <div>
                         <img x-show="scanResult.cover" :src="scanResult.cover ? '/' + scanResult.cover : null" class="w-16 object-cover rounded-sm mx-auto mb-3" alt="">{# base-path: ok — scanResult.cover is the rendered src with one slash stripped by scan.js, so '/' restores the already-prefixed value #}
-                        <p class="text-white font-medium text-lg mb-1" x-text="scanResult.title || scanResult.isbn"></p>
+                        <p data-testid="overlay-title" class="text-shelf-strong font-medium text-lg mb-1" x-text="scanResult.title || scanResult.isbn"></p>
                         <p x-show="scanResult.authors" class="text-shelf-muted text-sm mb-2" x-text="scanResult.authors"></p>
                         <span class="text-xs px-3 py-1 rounded-full inline-block mb-4"
                               :class="scanResult.ok ? 'bg-shelf-success/30 text-shelf-success' :
@@ -81,7 +81,7 @@
                                       'bg-shelf-error/30 text-shelf-error'"
                               x-text="scanResult.label">
                         </span>
-                        <div><a href="{{ base_path }}/login" data-scan-sign-in data-testid="overlay-sign-in" x-show="scanResult.signedOut" class="inline-flex items-center min-h-11 px-4 mb-2 text-white text-sm font-medium underline">{{ _('Sign in') }}</a></div>
+                        <div><a href="{{ base_path }}/login" data-scan-sign-in data-testid="overlay-sign-in" x-show="scanResult.signedOut" class="inline-flex items-center min-h-11 px-4 mb-2 text-shelf-strong text-sm font-medium underline">{{ _('Sign in') }}</a></div>
                     </div>
                 </template>
                 <button @click="resumeScanning()" type="button"
@@ -185,7 +185,7 @@
                     <div class="flex flex-wrap gap-2">
                         <input type="text" id="isbn-input" name="isbn" inputmode="numeric" data-keypad-field autofocus autocomplete="off" enterkeyhint="go"
                                :placeholder="barcodePlaceholder"
-                               class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text text-lg font-mono focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
+                               class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text text-lg font-mono focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
                         <button type="submit" data-busy-keep-enabled data-testid="scan-submit"
                                 class="px-4 py-2.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">
                             {{ _('Scan') }}
@@ -211,7 +211,7 @@
                        data-tag-suggest data-storage-key="shelf_tags" data-type-source="#media-type"
                        :disabled="mode !== 'add' && mode !== 'wishlist'" autocomplete="off"
                        placeholder="{{ _('e.g. Cookbook; Signed') }}"
-                       class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
+                       class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
                 <datalist id="tag-suggestions"></datalist>
                 <p class="text-xs text-shelf-muted mt-1">{{ _('Added to every new item. Separate several with <code>;</code>.') }}</p>
             </div>
@@ -256,7 +256,7 @@
             <div class="flex gap-3">
                 <input type="text" id="title-search-input"
                        :placeholder="titlePlaceholder"
-                       class="flex-1 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50"
+                       class="flex-1 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden"
                        hx-get="{{ base_path }}/api/title-search" hx-trigger="input delay:400ms"
                        hx-target="#title-search-results" hx-swap="innerHTML"
                        hx-include="#platform, #location, #media-type"

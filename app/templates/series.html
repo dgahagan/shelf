@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{{ _('Series') }} — Shelf{% endblock %}
+{% block title %}{{ pgettext('page', 'Series') }} — Shelf{% endblock %}
 {% block content %}
 {% set can_edit = user and user.role in ('admin', 'editor') %}
 {% set radar = radar_on and has_hardcover %}
 <div class="mb-6">
-    <h1 class="text-2xl font-bold">{{ _('Series') }} <span class="text-shelf-muted text-lg font-normal">({{ series_list|length }})</span></h1>
+    <h1 class="text-2xl font-bold">{{ pgettext('page', 'Series') }} <span class="text-shelf-muted text-lg font-normal">({{ series_list|length }})</span></h1>
     <p class="text-sm text-shelf-muted mt-1">{% if has_hardcover %}{{ _("Your library grouped by series. Gaps are inferred from position numbers; use <span class=\"text-shelf-accent2\">Check completeness</span> to compare against Hardcover's full series listing.") }}{% else %}{{ _('Your library grouped by series. Gaps are inferred from position numbers.') }}{% endif %}</p>
     {% if radar %}
     <div class="flex flex-wrap items-center gap-3 mt-3">
@@ -80,7 +80,7 @@
                     </div>
                     {% endif %}
                     {% if item.wishlisted %}
-                    <span class="absolute bottom-1 left-1 bg-shelf-warning/90 text-black text-[9px] px-1 rounded-sm font-medium">{{ _('Wishlist') }}</span>
+                    <span class="absolute bottom-1 left-1 dark bg-shelf-warning/90 text-black text-[9px] px-1 rounded-sm font-medium">{{ _('Wishlist') }}</span>
                     {% endif %}
                 </div>
             </a>

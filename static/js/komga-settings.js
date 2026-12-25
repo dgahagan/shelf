@@ -145,7 +145,7 @@
                     const data = JSON.parse(event.data);
                     if (data.type === 'progress') {
                         const pct = data.total ? Math.round(data.current / data.total * 100) : 0;
-                        progress.textContent = data.current + ' / ' + data.total + ' — ' + data.title + ' (' + data.status + ')';
+                        progress.textContent = data.current + ' / ' + data.total + ' — ' + data.title + ' (' + syncWord(data.status) + ')';
                         progressBar.style.width = pct + '%';
                     } else if (data.type === 'done') {
                         progressBar.style.width = '100%';

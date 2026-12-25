@@ -25,7 +25,7 @@ user-facing control-flow mechanism.
 
 from typing import Any
 
-from app import row_ids
+from app import i18n, row_ids
 
 
 class ItemValueError(ValueError):
@@ -95,6 +95,6 @@ def validated_location_id(db, location_id: int | None) -> int | None:
     ).fetchone()
     if not known:
         raise UnknownLocationError(
-            f"Location {location_id} not found", value=location_id
+            i18n.gettext("Location %(value)s not found") % {"value": location_id}, value=location_id
         )
     return location_id

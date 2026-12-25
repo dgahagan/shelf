@@ -102,7 +102,7 @@ async def cover_review_select(
                                                            "cover_edition_language": provenance[1]})
             item = next_from_key(db, key)
             resp = render_card(request, db, item, pos + 1, total)
-        resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+        resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
         return resp
 
     # The download failed. Stay on the item that failed rather than advancing —
@@ -116,7 +116,7 @@ async def cover_review_select(
         else:
             resp = render_card(request, db, item, pos + 1, total)
     resp.headers["HX-Trigger"] = items_common._toast_header(
-        "Failed to download cover", "error")
+        i18n.gettext("Failed to download cover"), "error")
     return resp
 
 
@@ -155,7 +155,7 @@ async def cover_review_upload(
             card, stayed = card_or_next(db, item_id, key)
             resp = render_card(request, db, card, pos if stayed else pos + 1, total)
         resp.headers["HX-Trigger"] = items_common._toast_header(
-            "Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB",
+            i18n.gettext("Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB"),
             "error")
         return resp
 
@@ -163,7 +163,7 @@ async def cover_review_upload(
         covers.set_item_cover(db, item_id, cover_path, touch=True)
         nxt = next_from_key(db, key)
         resp = render_card(request, db, nxt, pos + 1, total)
-    resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
     return resp
 
 
@@ -198,7 +198,7 @@ async def cover_review_url(
             card, stayed = card_or_next(db, item_id, key)
             resp = render_card(request, db, card, pos if stayed else pos + 1, total)
         resp.headers["HX-Trigger"] = items_common._toast_header(
-            "Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB",
+            i18n.gettext("Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB"),
             "error")
         return resp
 
@@ -206,7 +206,7 @@ async def cover_review_url(
         covers.set_item_cover(db, item_id, cover_path, touch=True)
         nxt = next_from_key(db, key)
         resp = render_card(request, db, nxt, pos + 1, total)
-    resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
     return resp
 
 
@@ -241,5 +241,5 @@ async def cover_review_dismiss(
         )
         nxt = next_from_key(db, key)
         resp = render_card(request, db, nxt, pos + 1, total)
-    resp.headers["HX-Trigger"] = items_common._toast_header("Marked as not available")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Marked as not available"))
     return resp

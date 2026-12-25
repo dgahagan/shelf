@@ -1290,7 +1290,7 @@ def test_a_camera_scan_refused_for_another_reader_keeps_a_list_in_memory(
     _fail_one(pg, held, SCAN, A)
     pg.unroute("**" + SCAN["api"])
     _on_scan(pg, SCAN)
-    expect(pg.locator('[x-show="scanPaused"] p.text-white')).to_have_text(SAME_PERSON)
+    expect(pg.locator('[x-show="scanPaused"]').get_by_test_id("overlay-title")).to_have_text(SAME_PERSON)
     _listed(pg, A)
     assert pg.evaluate("window.__samePage") is True
 

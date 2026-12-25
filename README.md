@@ -3,8 +3,8 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-23882%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![E2E tests](https://img.shields.io/badge/e2e%20tests-1836%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-24293%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![E2E tests](https://img.shields.io/badge/e2e%20tests-1871%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
 
@@ -305,6 +305,7 @@ To let family claim presents without you seeing who claimed what, use
 ### Administration
 - **Role-based access** — owner, member and viewer roles in each library, plus a server-admin flag for accounts, integrations, backups and logs
 - **Invite links** — single-use, expiring links that let someone create an account or join with the role you chose; no email server needed
+- **Light and dark theme** — Shelf follows your device, or each user's choice in Account → Theme
 - **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice in Account → Language. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/); the [translators](TRANSLATORS.md) are credited by language
 - **Sign-in by your proxy** — optional: let Authelia or Authentik sign people in with a header, for accounts that already exist ([setup](docs/https-and-reverse-proxy.md#sign-in-by-your-proxy-authelia-authentik))
 - **Web log viewer** — monitor auth events, sync activity, and errors from the browser
@@ -426,6 +427,7 @@ make install-playwright   # downloads headless Chromium
 | `make check-secrets` | Scan tracked files for accidentally hardcoded secrets |
 | `make check-csrf` | Lint that raw `fetch()` calls send the CSRF token |
 | `make check-base-path` | Lint that every URL a template or script emits carries `SHELF_BASE_PATH` |
+| `make check-colours` | Lint that every colour follows the light and the dark theme |
 | `make check-deleted` | Lint that every read of `items` goes through `items_live`, and every read of `item_copies` through `copies_live` |
 | `make check-alpine` | Verify templates stay compatible with the Alpine CSP build, and that the script load order in `<head>` is intact |
 | `make check-sw-version` | Verify the service worker's cache version matches what it caches |

@@ -5,6 +5,7 @@ wrapper strips /ingress/test like Home Assistant ingress does, and records
 every request the browser makes outside the prefix and every in-prefix 404.
 The contract: after each walk, both lists are empty.
 """
+import re
 import sqlite3
 from urllib.parse import urlsplit
 
@@ -321,7 +322,7 @@ def test_store_mode_offline_and_foreign_cache_survives(server, browser):
     assert any(n.startswith("shelf-store-") for n in names)
     ctx.set_offline(True)
     pg.reload()
-    expect(pg.locator("body")).to_contain_text("titles cached", timeout=10_000)
+    expect(pg.locator("body")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
     expect(pg.locator("body")).to_contain_text("offline")
     ctx.set_offline(False)
     assert_page_clean(pg)
@@ -369,7 +370,7 @@ def test_the_installed_app_launch_stays_under_the_prefix_offline(server, browser
             ctx.set_offline(True)
             pg.goto(f"{at['url']}/start")
             pg.wait_for_url(f"{at['url']}/store")
-            expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+            expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
             ctx.close()
     finally:
         forget_choice(server["data_dir"])

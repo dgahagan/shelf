@@ -20,6 +20,7 @@ Like every item router, this module calls `items_common` through the module
 object so tests can patch it.
 """
 
+import html
 import logging
 import sqlite3
 
@@ -30,7 +31,6 @@ from fastapi.responses import HTMLResponse
 from app.row_ids import FormInt, RowId, StoredInt
 from app import i18n
 from app.auth import require_role
-from app import config as app_config
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.routers import items_common
@@ -319,10 +319,8 @@ async def search_board_games(
         return HTMLResponse("")
     bgg_token, _key = _credentials()
     if not bgg_token:
-        return HTMLResponse(
-            '<p class="text-sm text-shelf-error">BoardGameGeek token not configured. '
-            'Add it in <a href="' + app_config.BASE_PATH + '/settings" class="text-shelf-accent2 underline">Settings</a>.</p>'
-        )
+        return items_common._needs_settings(
+            i18n.gettext("BoardGameGeek token not configured. Add it in %(settings)s."))
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await bgg.search_games(query, bgg_token, client, limit=10)
     return templates.TemplateResponse(
@@ -372,7 +370,8 @@ async def add_board_game(
                 meta = next((c for c in found.payload["candidates"] if c["bgg_id"] == bgg_id), None)
                 source = "gameupc"
         else:
-            return HTMLResponse('<p class="text-sm text-shelf-error">BoardGameGeek token not configured.</p>')
+            return HTMLResponse('<p class="text-sm text-shelf-error">'
+                                + html.escape(i18n.gettext("BoardGameGeek token not configured.")) + "</p>")
     if meta is None:
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
@@ -444,6 +443,13 @@ async def _fill_cover(item_id: int, before: dict | None, url: str, client: httpx
         logger.warning("Could not store the cover of item %s", item_id, exc_info=True)
 
 
+def _refresh_gone() -> HTMLResponse:
+    """The 404 of an item that is no longer this game. The button swaps nothing,
+    so only the toast reaches the reader (G145)."""
+    text = i18n.gettext("Not found")
+    return HTMLResponse(text, status_code=404, headers={"HX-Trigger": items_common._toast_header(text, "error")})
+
+
 @router.post("/board-games/{item_id}/refresh")
 async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
     """Fill a board game in from BGG: empty fields and a missing cover.
@@ -462,7 +468,7 @@ async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
     with get_db() as db:
         item = db.execute(query, (item_id,)).fetchone()
     if not item or item["media_type"] != MEDIA_TYPE:
-        return HTMLResponse("Not found", status_code=404)
+        return _refresh_gone()
     bgg_token, _key = _credentials()
     if not bgg_token:
         return _refresh_reply(i18n.gettext("Add a BoardGameGeek token in Settings first"), False, item_id)
@@ -494,11 +500,11 @@ async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
             db.execute("BEGIN IMMEDIATE")  # G18: choose the empty fields under the lock
             now = db.execute(query, (item_id,)).fetchone()
             if not now or now["media_type"] != MEDIA_TYPE or now["bgg_id"] != item["bgg_id"]:
-                return HTMLResponse("Not found", status_code=404)
+                return _refresh_gone()
             # Without an id the game was found by its title, so a new title
             # makes the whole match another game's.
             if not item["bgg_id"] and now["title"].strip().casefold() != item["title"].strip().casefold():
-                return HTMLResponse("Not found", status_code=404)
+                return _refresh_gone()
             fields = {key: new[key] for key in _REFRESH_FIELDS
                       if new.get(key) not in (None, "") and now[key] in (None, "")}
             # A title corrected to BGG's name during the lookup is the user's.

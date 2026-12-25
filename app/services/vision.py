@@ -523,8 +523,9 @@ async def _detect_openai(images: list[tuple[bytes, str]], settings: dict) -> lis
         logger.warning("OpenAI vision call failed: HTTP %d %s",
                         resp.status_code, _clip(detail or resp.text, 500))
         if 400 <= resp.status_code < 500 and resp.status_code not in (408, 409, 429) and detail:
-            raise VisionError(f"OpenAI API rejected the request (HTTP {resp.status_code}): {_clip(detail)}")
-        raise VisionError(f"OpenAI API error (HTTP {resp.status_code}) — try again")
+            raise VisionError(i18n.gettext("OpenAI API rejected the request (HTTP %(code)s): %(detail)s")
+                              % {"code": resp.status_code, "detail": _clip(detail)})
+        raise VisionError(i18n.gettext("OpenAI API error (HTTP %(code)s) — try again") % {"code": resp.status_code})
 
     try:
         text = resp.json()["choices"][0]["message"]["content"]

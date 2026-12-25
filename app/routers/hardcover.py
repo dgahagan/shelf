@@ -335,7 +335,8 @@ async def push_to_hardcover(item_id: RowId, user=Depends(require_role("editor"))
             result = await hardcover.push_item_to_hardcover(
                 token, dict(item), client, hc_user_id=hc_id)
         if not result.get("ok"):
-            return result
+            message = result["message"]
+            return {**result, "message": i18n.gettext(message)}
 
         # Stored before the finish is tried, so a refused finish leaves the
         # entry linked and a retry updates it rather than adding it again.
@@ -590,12 +591,15 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
                                 library[int(result["hardcover_book_id"])] = result["hardcover_user_book_id"]
                             _store_pushed_ids(item["id"], result, user_id, hc_id)
                         else:
-                            if "not found" in result.get("message", "").lower():
+                            # The service answers in English, so this counts
+                            # the same whatever the reader's language is.
+                            message = result.get("message", "")
+                            if "not found" in message.lower():
                                 stats["not_found"] += 1
                                 status = "not found"
                             else:
                                 stats["errors"] += 1
-                                status = result.get("message", "error")
+                                status = i18n.gettext(message) if message else "error"
                         await queue.put({
                             "type": "progress", "current": i, "total": len(items),
                             "title": title, "status": status,
@@ -684,7 +688,7 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                 return
 
             # Fetch user's books
-            await queue.put({"type": "progress", "current": 0, "total": 0, "title": "Fetching library from Hardcover...", "status": "loading"})
+            await queue.put({"type": "progress", "current": 0, "total": 0, "title": i18n.gettext("Fetching library from Hardcover..."), "status": "loading"})
 
             async with httpx.AsyncClient(timeout=30) as client:
                 books = await hardcover.get_user_books(
@@ -738,13 +742,18 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                     stats["errors"] += 1
                     await queue.put({
                         "type": "progress", "current": i, "total": len(books),
-                        "title": title, "status": f"error: {e}",
+                        "title": title, "status": i18n.gettext("error: %(error)s") % {"error": e},
                     })
 
             # Phase 2: Download covers in parallel batches
             _require_reader_live(user_id)
             if cover_jobs:
-                await queue.put({"type": "progress", "current": 0, "total": len(cover_jobs), "title": f"Downloading {len(cover_jobs)} covers...", "status": "loading"})
+                await queue.put({
+                    "type": "progress", "current": 0, "total": len(cover_jobs),
+                    "title": i18n.ngettext("Downloading %(count)s cover...", "Downloading %(count)s covers...",
+                                           len(cover_jobs)) % {"count": len(cover_jobs)},
+                    "status": "loading",
+                })
                 batch_size = 5
                 done_covers = 0
                 async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -775,7 +784,9 @@ async def import_hardcover_stream(request: Request, user=Depends(require_role("e
                                     covers.set_item_cover(db, job["item_id"], result, touch=False)
                         await queue.put({
                             "type": "progress", "current": done_covers, "total": len(cover_jobs),
-                            "title": f"Covers: {done_covers}/{len(cover_jobs)}", "status": "covers",
+                            "title": i18n.gettext("Covers: %(done)s/%(total)s")
+                            % {"done": done_covers, "total": len(cover_jobs)},
+                            "status": "covers",
                         })
 
             _require_reader_live(user_id)

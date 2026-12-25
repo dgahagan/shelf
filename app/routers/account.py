@@ -35,6 +35,10 @@ The start page (`POST /api/account/start-page`): the page the installed app
 opens on. The stored value is a name from `start_page`, refused unless it is
 open to the caller now, and the live user is re-read before the write.
 
+The theme (`POST /api/account/theme`): `light` or `dark`; blank clears the row,
+and Shelf follows the device again. `auth.py` reads it with the session, so every
+page a signed-in person opens has it as the class on `<html>`.
+
 Sharing what you have finished (`POST /api/account/share-finished/{library_id}`): the
 caller's own switch, one per library, off until they turn it on. It writes the
 signed-in person's membership only, also while they read as a reader, so nobody
@@ -209,6 +213,16 @@ async def save_start_page(start_page_name: str = Form("", alias="start_page"),
         live_user.require_live_user(db, user["id"])
         user_settings.put(db, user["id"], start_page.SETTING_KEY, start_page_name)
     return {"ok": True, "message": i18n.gettext("Start page saved")}
+
+
+@page_router.post("/api/account/theme")
+async def save_theme(theme: str = Form(""), user=Depends(require_role("viewer"))):
+    if theme not in ("", "light", "dark"):
+        return {"ok": False, "message": i18n.gettext("Unknown theme")}
+    with get_db() as db:
+        live_user.require_live_user(db, user["id"])
+        user_settings.put(db, user["id"], "theme", theme)
+    return {"ok": True}
 
 
 @page_router.post("/api/account/share-finished/{library_id}")

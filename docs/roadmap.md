@@ -81,10 +81,9 @@ Library, and thinner otherwise.
 - **A translated interface.** In progress. It is on by default, and the French,
   German, Italian and Simplified Chinese catalogs have landed. Each user can pick a
   language or follow the browser; `SHELF_DEFAULT_LANGUAGE` sets the language
-  for everyone else. The German pages are translated. A few messages after
-  an action and the results of the provider key tests are still English in every
-  language. About half of the text is still English in
-  French, about a third in Italian and about a fifth in Simplified Chinese.
+  for everyone else. The German pages are translated. Notifications and the server log are still
+  English. About half of the text is still English in
+  French, about a third in Italian and about a quarter in Simplified Chinese.
   Translating happens
   in the browser on [Weblate](https://hosted.weblate.org/engage/shelf-library/),
   with no git needed. More languages are welcome.
@@ -108,11 +107,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.159.0](https://github.com/dgahagan/shelf/releases/tag/v0.159.0) | **Choose books for a trip, and fetch the series of older books.** The trip list suggests unread books and keeps one packing list; it is off until you turn it on. Fetch Missing Series asks Hardcover about the books you already have. Both thanks to GpsM2. |
 | [0.158.0](https://github.com/dgahagan/shelf/releases/tag/v0.158.0) | **A bell for what needs you, and who has finished a book.** The bell lists borrow requests, price drops, new volumes and updates. Finished by is off until you turn it on, thanks to GpsM2. Many small faults in adding and importing are gone. |
 | [0.157.0](https://github.com/dgahagan/shelf/releases/tag/v0.157.0) | **Your next volume in each series.** A started series says which volume is next for you, or that it is missing, thanks to GpsM2. What you save while Shelf looks for a cover is kept. |
 | [0.156.0](https://github.com/dgahagan/shelf/releases/tag/v0.156.0) | **The German pages are translated.** Settings, Shelf Fill, borrow requests, the reading journal and the archive are now in German too, thanks to GpsM2. |
 | [0.155.3](https://github.com/dgahagan/shelf/releases/tag/v0.155.3) | **Many small faults on the pages, and in adding and importing.** Arrange has a second Save button, the log is readable on a phone, and one odd answer from a book service no longer loses the book. |
-| [0.155.2](https://github.com/dgahagan/shelf/releases/tag/v0.155.2) | **Selecting on a phone works tap after tap, and Photo Intake files the right book.** The bulk bar no longer covers the next card, and a photo no longer takes another book's details or adds a second copy. |
 ---
 
 ## Suggesting something

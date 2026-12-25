@@ -53,6 +53,7 @@ async def duplicates_page(
             "hidden": hidden,
             "dismissed": dismissed,
             "media_types": MEDIA_TYPES,
+            "field_labels": duplicates.FIELD_LABELS,
             "max_ids": duplicates.MAX_IDS,
             "max_planned": duplicates.MAX_PLANNED,
         })
@@ -61,7 +62,7 @@ async def duplicates_page(
 async def _ids(request: Request, *, exact: int | None = None) -> list[int] | str:
     body = await json_object(request)
     if body is None:
-        return "Invalid request"
+        return i18n.gettext("Invalid request")
     return duplicates.parse_ids(body.get("item_ids"), exact=exact)
 
 

@@ -153,7 +153,7 @@ async def reading_as(request: Request, reader_id: str = Form(""),
         return response
     rid = guardians.parse_id(reader_id)
     if rid is None:
-        raise HTTPException(status_code=404, detail="Reader not found")
+        raise HTTPException(status_code=404, detail=i18n.gettext("Reader not found"))
     # The signed-in person's own scope, never the reader the request may
     # already be reading as: the guardian rows are the library's, and the
     # check is on `user["id"]` (G174: the scope encloses the connection).
@@ -161,7 +161,7 @@ async def reading_as(request: Request, reader_id: str = Form(""),
             get_db() as db:
         allowed = guardians.is_guardian(db, rid, user["id"])
     if not allowed:
-        raise HTTPException(status_code=404, detail="Reader not found")
+        raise HTTPException(status_code=404, detail=i18n.gettext("Reader not found"))
     set_reading_as_cookie(request, response, rid)
     return response
 

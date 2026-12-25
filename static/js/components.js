@@ -168,6 +168,7 @@ document.addEventListener('alpine:init', function () {
             displayName: '',
             language: '',
             savedLanguage: '',
+            theme: '', savedTheme: '', themeSaving: false, themeReloading: false,
             startPage: '', savedStartPage: '', startSaving: false,
             nameResult: false, nameSaving: false,
             current: '', newPw: '', confirm: '',
@@ -175,6 +176,7 @@ document.addEventListener('alpine:init', function () {
             init() {
                 this.displayName = this.$el.dataset.displayName || '';
                 this.language = this.savedLanguage = this.$el.dataset.language || '';
+                this.theme = this.savedTheme = this.$el.dataset.theme || '';
                 this.startPage = this.savedStartPage = this.$el.dataset.startPage || '';
             },
             get mismatch() { return this.confirm && this.newPw !== this.confirm },
@@ -197,6 +199,42 @@ document.addEventListener('alpine:init', function () {
                 if (result.ok) { location.reload(); return; }
                 this.language = this.savedLanguage;
                 showToast(result.message || t('Could not change the language'), 'error');
+            },
+            // The select is off while a save runs, so two picks cannot race (G39).
+            // It works again before the reload, which may be stopped (G287). A pick
+            // made while that reload is under way stops it: the page it brings was
+            // rendered before this pick was saved.
+            async saveTheme() {
+                if (this.themeSaving) return;
+                this.themeSaving = true;
+                if (this.themeReloading) {
+                    this.themeReloading = false;
+                    window.stop();
+                }
+                const picked = this.theme;
+                const form = new FormData();
+                form.append('theme', picked);
+                let saved = false, refusal = null;
+                try {
+                    const r = await fetch(shelfUrl('/api/account/theme'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                    const result = await r.json();
+                    saved = r.ok && result?.ok === true;
+                    if (result?.ok === false) refusal = result.message || t('Could not change the theme');
+                } catch (e) { /* no answer, or not JSON: the server may have saved it */ }
+                if (saved) this.savedTheme = picked;
+                if (!saved && !refusal) {
+                    // Only the server knows. Load the page again if it can be reached.
+                    const page = await fetch(shelfUrl('/account'), { cache: 'no-store' }).catch(() => null);
+                    if (!page?.ok) refusal = t('Shelf could not confirm the change of theme. Load the page again to see it.');
+                }
+                this.themeSaving = false;
+                if (refusal) {
+                    this.theme = this.savedTheme;
+                    showToast(refusal, 'error');
+                    return;
+                }
+                this.themeReloading = true;
+                location.reload();
             },
             // One request at a time; the running save loops until the select
             // and the saved value agree, so the last pick wins (G39). A lost

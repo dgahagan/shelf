@@ -44,7 +44,7 @@
                         {{ _('Reset PW') }}
                     </button>
                     </template>
-                    <button @click="deleteUser(u.id, u.display_name || u.username)" class="text-shelf-error/60 hover:text-shelf-error text-sm transition-colors" title="{{ _('Delete user') }}">
+                    <button @click="deleteUser(u.id, u.display_name || u.username)" class="text-shelf-error hover:underline text-sm transition-colors" title="{{ _('Delete user') }}">
                         {{ _('Delete') }}
                     </button>
                 </div>
@@ -126,7 +126,7 @@
                             <span class="text-shelf-muted text-xs" x-text="'· last used ' + when(t.last_used_at)"></span>
                         </div>
                         <button type="button" @click="revoke(t.id, t.name)" data-testid="admin-token-revoke"
-                                class="text-shelf-error/60 hover:text-shelf-error text-sm transition-colors">
+                                class="text-shelf-error hover:underline text-sm transition-colors">
                             {{ _('Revoke') }}
                         </button>
                     </div>

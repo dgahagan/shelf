@@ -44,7 +44,7 @@ def _issue_year(issue_date: str | None) -> int | None:
 def _scan_context(raw_barcode: str):
     serial = periodicals.parse_barcode(raw_barcode)
     if serial is None:
-        raise ValueError("A valid periodical barcode is required")
+        raise ValueError(i18n.gettext("A valid periodical barcode is required"))
     return serial
 
 
@@ -134,11 +134,11 @@ async def render_scan_candidate(
     notice = None
     if not result.found:
         notice = {
-            "rate_limited": "The ISSN metadata source is rate-limiting requests. The barcode was decoded; confirm the publication below.",
-            "transport_failed": "The ISSN metadata source could not be reached. The barcode was decoded; confirm the publication below.",
-            "rejected": "The ISSN metadata source rejected the lookup. The barcode was decoded; confirm the publication below.",
-            "no_match": "No publication metadata was returned for this ISSN. Enter the publication title below.",
-        }.get(result.outcome, "Publication metadata was unavailable; confirm the publication below.")
+            "rate_limited": i18n.gettext("The ISSN metadata source is rate-limiting requests. The barcode was decoded; confirm the publication below."),
+            "transport_failed": i18n.gettext("The ISSN metadata source could not be reached. The barcode was decoded; confirm the publication below."),
+            "rejected": i18n.gettext("The ISSN metadata source rejected the lookup. The barcode was decoded; confirm the publication below."),
+            "no_match": i18n.gettext("No publication metadata was returned for this ISSN. Enter the publication title below."),
+        }.get(result.outcome, i18n.gettext("Publication metadata was unavailable; confirm the publication below."))
 
     return templates.TemplateResponse(
         request,
@@ -166,7 +166,7 @@ async def assisted_periodical_search(
     try:
         _scan_context(raw_barcode)
     except ValueError:
-        return _assist_message("A valid periodical barcode is required")
+        return _assist_message(i18n.gettext("A valid periodical barcode is required"))
 
     with get_db() as db:
         api_key = get_setting(db, "google_books_api_key") or None
@@ -199,7 +199,7 @@ async def assisted_periodical_select(
     try:
         serial = _scan_context(raw_barcode)
     except ValueError:
-        return _assist_message("A valid periodical barcode is required")
+        return _assist_message(i18n.gettext("A valid periodical barcode is required"))
 
     with get_db() as db:
         api_key = get_setting(db, "google_books_api_key") or None
@@ -207,7 +207,7 @@ async def assisted_periodical_select(
         result = await periodical_google.lookup_issue(volume_id, client, api_key=api_key)
     if not result.found or not isinstance(result.payload, dict):
         return _assist_message(
-            "That magazine result is no longer available. Try another result.",
+            i18n.gettext("That magazine result is no longer available. Try another result."),
             raw_barcode=serial.full_code,
         )
 
@@ -238,7 +238,7 @@ async def assisted_periodical_select(
             "raw_barcode": serial.full_code,
             "location_id": location_id,
             "mode": mode if mode in {"add", "wishlist"} else "add",
-            "notice": "Google Books result selected. Confirm the concrete issue details before adding it.",
+            "notice": i18n.gettext("Google Books result selected. Confirm the concrete issue details before adding it."),
             "csrf_token": read_cookie(request, "csrf_token", ""),
         },
     )

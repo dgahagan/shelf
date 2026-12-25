@@ -307,3 +307,101 @@ def test_the_check_fails_on_a_pull_request_too(script, tmp_path, monkeypatch, ca
 
 def test_the_app_has_no_unmarked_text(script):
     assert script.check_text(ROOT) == []
+
+
+PYTHON = "app/routers/page.py"
+
+
+@pytest.mark.parametrize("line", [
+    'return HTMLResponse("Nothing was saved")',
+    'return HTMLResponse("A failure")',
+    'return HTMLResponse("<p class=\'a b\'>Nothing <b>was</b> saved here</p>", status_code=404)',
+    'return HTMLResponse(content="Nothing was saved")',
+    'headers = _toast_header("Book saved")',
+    'headers = common._toast_header("Book saved", "success")',  # through a module (G161)
+    'return _refusal("Nothing was saved")',
+    'return _refuse("Nothing was saved")',
+    'return self.refuse("Nothing was saved")',
+    'return _not_found("No such book")',
+    'return _assist_message("No such book")',
+    'return _bulk_refusal("No such book")',
+    'raise HTTPException(status_code=404, detail="No such book")',
+    'raise HTTPException(404, detail="No such book")',
+    'raise HTTPException(404, "No such book")',
+    'return {"ok": False, "message": "No such book"}',
+    'return {"error": "No such book"}',
+    'return {"notice": "No such book"}',
+    'return {"note": "No such book"}',
+    'rows.append({"title": title, "reason": "No such book"})',
+    'return {"search_note": "No such book"}',
+    'raise AuditError("No such book")',
+    'raise LocationError("No such book")',
+    'raise KomgaError("No such book") from exc',
+    'raise romm_client.RomMError("No such book")',
+    'raise ArchiveError("No such book")',
+    'raise RestoreRefused("No such book")',
+    'raise VisionError("No such book")',
+    'raise ItemValueError("No such book")',
+    # One word is enough beside a value.
+    'return {"message": f"Saved {name}"}',
+    'return {"message": f"{n} books"}',
+    'return {"message": "%s books" % n}',
+    'return {"message": "Saved: %(title)s" % {"title": title}}',
+    'return {"message": "{} books saved".format(n)}',
+    'return {"message": "No such book" if gone else i18n.gettext("Saved")}',
+    'return {"message": i18n.gettext("Saved") if ok else (first or "No such book")}',
+    'return {"message": problem or "No such book"}',
+    'return {"message": i18n.gettext("Saved") + " for you alone"}',
+    'return {"message": f"{\'No such book\' if gone else name}"}',
+])
+def test_a_bare_message_in_python_is_refused(lint, line):
+    assert lint(PYTHON, f"def answer():\n    {line}\n") == [2]
+
+
+def test_a_variable_is_followed_to_its_text(lint):
+    assert lint(PYTHON, 'def answer():\n    text = "Saved"\n    if gone:\n        text = "No such book"\n'
+                        '    return {"message": text}\n') == [4]
+    assert lint(PYTHON, 'GONE = "No such book"\n\n\ndef answer():\n    return {"message": GONE}\n') == [1]
+    # The name of another function's variable is not this one's.
+    assert lint(PYTHON, 'def one():\n    text = "No such book"\n    log(text)\n\n\n'
+                        'def two(text):\n    return {"message": text}\n') == []
+
+
+def test_a_new_error_built_on_a_shown_one_is_covered(lint):
+    assert lint(PYTHON, "class InvalidShelf(ItemValueError):\n    pass\n\n\nclass Taken(InvalidShelf):\n    pass\n\n\n"
+                        'def check():\n    raise Taken("No such shelf")\n') == [10]
+    assert lint(PYTHON, 'class Other(ValueError):\n    pass\n\n\nraise Other("No such shelf")\n') == []
+
+
+@pytest.mark.parametrize("line", [
+    'return {"message": i18n.gettext("Saved %(n)s books") % {"n": n}}',
+    'return {"message": i18n.ngettext("%(n)s book saved", "%(n)s books saved", n) % {"n": n}}',
+    'return {"message": i18n.pgettext("last run", "Not run yet")}',
+    'return {"message": N_("No such book")}',
+    'return {"message": NC_("shelf", "No such book")}',
+    'return {"message": i18n.gettext(_REFUSED)}',
+    'return {"message": "saved"}',  # a lone word is mostly a code
+    'return {"status": "not found"}',
+    'return {"message": f"{first} {second}"}',
+    'return {"message": "%(first)s %(second)s" % names}',
+    'return {"message": titles["one two"]}',
+    'return HTMLResponse("<div class=\'one two\'></div>")',
+    'logger.warning("No such book")',
+    'raise ValueError("No such book")',
+    'raise HTTPException(status_code=404)',
+    'return {"message": "No such book"}  # i18n: ok — read by a program',
+    'return {"message": "No such "\n            "book"}  # i18n: ok — read by a program',
+])
+def test_these_python_lines_pass(lint, line):
+    assert lint(PYTHON, f"def answer():\n    {line}\n") == []
+
+
+def test_a_python_marker_needs_a_reason(lint):
+    assert lint(PYTHON, 'return {"message": "No such book"}  # i18n: ok\n') == [1, 1]
+
+
+def test_the_api_answers_in_english(lint):
+    """By its path: a page's module of the same name is still read (G88)."""
+    source = 'raise HTTPException(404, detail="No such book")\n'
+    assert lint("app/routers/api_v1.py", source) == []
+    assert lint("app/services/api_v1.py", source) == [1]

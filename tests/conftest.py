@@ -2,6 +2,7 @@ import os
 import re
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 # The suite runs in UTC whatever the machine's zone, so a stamp seeded at
@@ -484,6 +485,24 @@ def admin_client(client, admin_user):
     token = create_token(admin_user["id"], admin_user["username"], admin_user["role"], admin_user["display_name"])
     client.cookies.set("access_token", token)
     return client
+
+
+@pytest.fixture
+def german(admin_client):
+    """`admin_client`, whose account reads Shelf in German."""
+    assert admin_client.post("/api/account/language", data={"language": "de"}).json()["ok"]
+    return admin_client
+
+
+@contextmanager
+def in_language(locale):
+    """Run a service call as if inside a request of a reader of `locale`."""
+    from app import i18n
+    token = i18n.current_locale.set(locale)
+    try:
+        yield
+    finally:
+        i18n.current_locale.reset(token)
 
 
 @pytest.fixture

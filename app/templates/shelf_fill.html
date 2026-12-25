@@ -60,7 +60,7 @@
             <input type="text" id="default-tags" name="tags" list="tag-suggestions" form="shelf-fill-form"
                    data-tag-suggest data-storage-key="shelf_fill_tags" data-type-source="#shelf-fill-media-type"
                    autocomplete="off" placeholder="{{ _('e.g. Cookbook; Signed') }}"
-                   class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
+                   class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
             <datalist id="tag-suggestions"></datalist>
             <p class="text-xs text-shelf-muted mt-1">{{ _('Added to every item filed this session. Separate several with <code>;</code>.') }}</p>
         </div>
@@ -82,9 +82,9 @@
             <div id="shelf-fill-zxing-container" class="rounded-xl overflow-hidden border border-shelf-border bg-black" x-show="isZxingFallback" style="display:none">
                 <video id="shelf-fill-zxing-video" class="w-full" autoplay muted playsinline></video>
             </div>
-            <div x-show="scanPaused" x-transition class="absolute inset-0 bg-black/80 rounded-xl flex flex-col items-center justify-center p-4 text-center z-10" style="display:none">
+            <div x-show="scanPaused" x-transition class="dark absolute inset-0 bg-black/80 rounded-xl flex flex-col items-center justify-center p-4 text-center z-10" style="display:none">
                 <p x-show="scanLoading" class="text-shelf-muted text-sm mb-3">{{ _('Filing item…') }}</p>
-                <template x-if="scanResult"><div><p class="text-white font-medium text-lg mb-1" x-text="scanResult.title || scanResult.code"></p><span class="text-xs px-3 py-1 rounded-full inline-block mb-4" :class="scanResult.ok ? 'bg-shelf-success/30 text-shelf-success' : scanResult.warn ? 'bg-shelf-warning/30 text-shelf-warning' : scanResult.info ? 'bg-blue-500/30 text-blue-400' : 'bg-shelf-error/30 text-shelf-error'" x-text="scanResult.label || shelvedLabel"></span><div><a href="{{ base_path }}/login" data-scan-sign-in data-testid="overlay-sign-in" x-show="scanResult.signedOut" class="inline-flex items-center min-h-11 px-4 mb-2 text-white text-sm font-medium underline">{{ _('Sign in') }}</a></div></div></template>
+                <template x-if="scanResult"><div><p data-testid="overlay-title" class="text-shelf-strong font-medium text-lg mb-1" x-text="scanResult.title || scanResult.code"></p><span class="text-xs px-3 py-1 rounded-full inline-block mb-4" :class="scanResult.ok ? 'bg-shelf-success/30 text-shelf-success' : scanResult.warn ? 'bg-shelf-warning/30 text-shelf-warning' : scanResult.info ? 'bg-blue-500/30 text-blue-400' : 'bg-shelf-error/30 text-shelf-error'" x-text="scanResult.label || shelvedLabel"></span><div><a href="{{ base_path }}/login" data-scan-sign-in data-testid="overlay-sign-in" x-show="scanResult.signedOut" class="inline-flex items-center min-h-11 px-4 mb-2 text-shelf-strong text-sm font-medium underline">{{ _('Sign in') }}</a></div></div></template>
                 <button @click="resumeScanning()" type="button" class="mt-2 px-6 py-2.5 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors">{{ _('Scan Next') }}</button>
             </div>
         </div>
@@ -104,7 +104,7 @@
             <label for="shelf-fill-barcode" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('ISBN / UPC / copy barcode') }}</label>
             <div class="flex flex-wrap gap-2">
                 <input type="text" id="shelf-fill-barcode" name="isbn" inputmode="numeric" data-keypad-field autofocus autocomplete="off" enterkeyhint="go" placeholder="{{ _('Scan or type a barcode…') }}"
-                       class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text text-lg font-mono focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
+                       class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text text-lg font-mono focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
                 <button type="submit" data-busy-keep-enabled data-testid="shelf-fill-submit"
                         class="px-4 py-2.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">
                     {{ _('Scan') }}

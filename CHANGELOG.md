@@ -4,6 +4,31 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.160.0] - 2026-12-25
+
+Shelf now has a light theme, written by [@GpsM2](https://github.com/GpsM2), and the last
+English messages can be translated.
+
+### Added
+
+- **A light theme.** Shelf follows your device's light or dark setting. **If your device
+  is set to light, Shelf looks different after this update.** To choose for yourself,
+  pick **Light** or **Dark** under Account → **Theme**. Some small text, placeholders and
+  badges are easier to read in the dark theme too. Asked for in
+  [#319](https://github.com/dgahagan/shelf/issues/319). Contributed by
+  [@GpsM2](https://github.com/GpsM2) in [#321](https://github.com/dgahagan/shelf/pull/321).
+
+### Fixed
+
+- **More of Shelf speaks your language.** Messages after an action, the results of the
+  provider key tests, import refusals and the archive report can now be translated, and
+  are in German. Technical details about a damaged archive stay in English. Counts of
+  one read correctly: "Moved 1 item to Trash", not "1 items".
+- **The Hardcover import list shows every line.** The lines for covers replaced the lines
+  for books.
+- **"Update from BGG" says when it cannot find the game.** Nothing happened before if
+  somebody had moved the game to Trash or changed it in the meantime.
+
 ## [0.159.0] - 2026-12-25
 
 Both new features here were written by [@GpsM2](https://github.com/GpsM2): a trip
@@ -10413,6 +10438,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.160.0]: https://github.com/dgahagan/shelf/releases/tag/v0.160.0
 [0.159.0]: https://github.com/dgahagan/shelf/releases/tag/v0.159.0
 [0.158.0]: https://github.com/dgahagan/shelf/releases/tag/v0.158.0
 [0.157.0]: https://github.com/dgahagan/shelf/releases/tag/v0.157.0

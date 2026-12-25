@@ -270,7 +270,8 @@ def _sync_item(*, abs_id, lib_id, title: str, media_type: str, sent: dict) -> _I
             if existing or isbn_match["abs_id"]:
                 return _ItemOutcome(
                     "skipped",
-                    f"ISBN conflict with Shelf item {isbn_match['id']} — {title} ({held_isbn})",
+                    i18n.gettext("ISBN conflict with Shelf item %(id)s — %(title)s (%(isbn)s)")
+                    % {"id": isbn_match["id"], "title": title, "isbn": held_isbn},
                     "skipped",
                     warning=(
                         "Skipping ABS item %s (%s): ISBN %s already belongs "
@@ -305,8 +306,8 @@ def _sync_item(*, abs_id, lib_id, title: str, media_type: str, sent: dict) -> _I
             if barcode_match:
                 return _ItemOutcome(
                     "skipped",
-                    f"Barcode conflict with Shelf item {barcode_match['id']} — "
-                    f"{title} ({barcode_match['upc']})",
+                    i18n.gettext("Barcode conflict with Shelf item %(id)s — %(title)s (%(barcode)s)")
+                    % {"id": barcode_match["id"], "title": title, "barcode": barcode_match["upc"]},
                     "skipped",
                     warning=(
                         "Skipping ABS item %s (%s): barcode %s already belongs "
@@ -404,7 +405,7 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
         # Get libraries
         resp = await client.get(f"{abs_url}/api/libraries", headers=headers)
         if resp.status_code != 200:
-            return {"error": f"Failed to connect: HTTP {resp.status_code}"}
+            return {"error": i18n.gettext("Failed to connect: HTTP %(code)s") % {"code": resp.status_code}}
 
         # Excluded first, so an excluded library with a stale map entry is
         # simply not synced, never counted as an error (design §1).
@@ -533,10 +534,10 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                         if not title:
                             stats["skipped"] += 1
                             if on_progress:
-                                item_label = abs_id or "unknown item"
+                                item_label = abs_id or i18n.gettext("unknown item")
                                 await on_progress(
                                     current, total,
-                                    f"Missing title — Audiobookshelf item {item_label}",
+                                    i18n.gettext("Missing title — Audiobookshelf item %(item)s") % {"item": item_label},
                                     "skipped",
                                 )
                             continue
@@ -545,7 +546,7 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
                             if on_progress:
                                 await on_progress(
                                     current, total,
-                                    f"Missing Audiobookshelf item ID — {title}",
+                                    i18n.gettext("Missing Audiobookshelf item ID — %(title)s") % {"title": title},
                                     "skipped",
                                 )
                             continue

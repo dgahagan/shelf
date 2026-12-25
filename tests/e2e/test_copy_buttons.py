@@ -13,6 +13,7 @@ from tests.e2e.conftest import (
     _run_setup_wizard,
     assert_page_clean,
     attach_page_guard,
+    dark_by_default,
 )
 
 pytestmark = pytest.mark.e2e
@@ -41,7 +42,7 @@ def copy_server(browser, upc_stub):
 def http_browser(playwright_instance):
     chromium = playwright_instance.chromium.launch(
         headless=True, args=[f"--host-resolver-rules=MAP {HOST} 127.0.0.1"])
-    yield chromium
+    yield dark_by_default(chromium)
     chromium.close()
 
 

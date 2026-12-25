@@ -565,7 +565,7 @@ with the cookie set.
 | stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
 | stays the guardian's | who **Record a finish** offers and may record for; the reads go to the people ticked, and the history drawn afterwards is the reader's | `household.actor()` in `finish_together` |
 | stays the guardian's | dismissing the card about a newer Shelf (`POST /settings/version/dismiss`); Home does not show the card while reading as | `request.state.user["id"]` in `version_page` |
-| stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL, finished sharing), the app start page | `user["id"]`, never the scope |
+| stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL, finished sharing), the app start page, the theme | `user["id"]`, never the scope |
 | stays the guardian's | the Audiobookshelf finished-listens import on the Account page, and the cross-library reads (search elsewhere, Store Mode's other-library codes) | they open their own connections under `user_scope(user["id"])`, which clears the actor |
 | stays the guardian's | who the **Finished by** line is shown to | `ACTOR_SQL` in `finished_by_live` |
 | stays the guardian's | the role every gate checks, and the role that decides `sees_private` | `request.state.user`; the actor's membership |
@@ -1946,7 +1946,8 @@ key, `ON DELETE CASCADE`, `household_id` and `packed`; read through
 sensitive `settings` rows, plus `abs_token_url`, the server address `abs_token`
 was saved for, stored plain, `notify_format`, `hc_last_sync`,
 `loan_reminder_last_sent`, `start_page` (the name of the page the installed app
-opens on), `hardcover_account_id`, the Hardcover account
+opens on), `theme` (`light` or `dark`; no row follows the device),
+`hardcover_account_id`, the Hardcover account
 the reader's stored user-book ids belong to, `count_shared_reads` (whether
 shared reads count, written only through `app/services/shared_reads.py`), and
 `reading_goal.<household id>.<year>`, the yearly reading goal, written only
@@ -2251,7 +2252,9 @@ can place), `archive_plan` (reads only), `archive_apply` (the item
 writes) and `archive_history` (the reads, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
-Outside that chain, `archive_tmp` (imports only `app.config`) creates each
+Outside that chain, `archive_messages` (imports only `app.i18n`) holds the
+sentences of the preview's and the import's error list, one function each, and
+`archive_tmp` (imports only `app.config`) creates each
 request's temp zip and sweeps stray ones; see **Archive requests are isolated
 from each other** below.
 The reader takes no database, because it is the trust boundary for an
@@ -4320,6 +4323,24 @@ must be simple, which is why the lint exists. Tailwind compiled locally to
 desktops (a fine, hovering primary pointer: a webcam, which html5-qrcode's
 default resolution and small qrbox read poorly) and html5-qrcode on other
 touch devices.
+
+**The light and the dark theme are one list of colours**, `--shelf-*` in
+`static/css/input.css`. Each line holds the light value and the dark one, and two
+switches, `--light` and `--dark`, drop one of them. The Tailwind names
+(`text-shelf-muted`, `bg-shelf-card`) point at the list, and so do the chart
+colours in `app/services/charts.py`. The class on `<html>` sets the switches:
+`light`, `dark`, or `auto`, which follows `prefers-color-scheme`. The server
+writes that class, so the first paint is right with no script, and on `auto` an
+open page follows the device at once. It comes from the signed-in person's
+`user_settings.theme`, which `app/auth.py` reads in the same statement as the
+account; no row, or any other value, is `auto`. A page without a sign-in, a share
+link included, has no user in its context and is `auto`.
+`fragments/theme_color.html` gives the browser bar the same colour. `dark` on an
+element inside a page gives that part the dark colours back: the camera result
+and the yellow Wishlist badge. The wrap-up image, the printed labels and the
+valuation report have fixed colours of their own. `make check-colours` refuses
+any other colour that ignores the theme, and `tests/test_theme.py` measures the
+contrast of the list.
 
 **Closing a camera covers one that is still starting.** The browser may answer
 long after the reader pressed Cancel, so the scanner engine and Photo Intake's

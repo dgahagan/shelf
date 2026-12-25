@@ -96,7 +96,7 @@ document.addEventListener('alpine:init', function () {
                 return !this.complete && this.hcMissing > 0;
             },
             get missingLabel() {
-                var label = t('{count} missing').replace('{count}', this.hcMissing);
+                var label = this.hcMissing === 1 ? t('1 missing') : t('{count} missing').replace('{count}', this.hcMissing);
                 // Stored counts age; saying when it was checked keeps an old
                 // number from reading as current truth.
                 return this.hcCheckedAt ? label + ' · ' + t('checked {date}').replace('{date}', this.hcCheckedAt.slice(0, 10)) : label;

@@ -12,8 +12,9 @@ import httpx
 from app import live_user
 from urllib.parse import urlsplit
 
-from app import config, numbers
+from app import config, i18n, numbers
 from app.config import BOOK_MEDIA_TYPES
+from app.i18n import N_
 from app.row_ids import SQLITE_INT_MAX, SQLITE_INT_MIN
 from app.services import authors as authors_svc
 from app.services import item_write, outbound, provider_result, reading, user_settings
@@ -129,10 +130,10 @@ async def test_connection(token: str) -> dict:
         # Hasura may return `me` as a list
         if isinstance(me, list):
             if not me:
-                return {"ok": False, "message": "No user found for this token"}
+                return {"ok": False, "message": i18n.gettext("No user found for this token")}
             me = me[0]
         return {"ok": True, "username": me["username"], "user_id": me["id"]}
-    return {"ok": False, "message": "Invalid token or connection failed"}
+    return {"ok": False, "message": i18n.gettext("Invalid token or connection failed")}
 
 
 # --- Reading one book's answer ---
@@ -633,7 +634,9 @@ async def create_user_book(
         ubid = result.get("id") if isinstance(result, dict) else None
         if isinstance(ubid, int) and not isinstance(ubid, bool):
             return {"ok": True, "user_book_id": ubid}
-    return {"ok": False, "message": "Failed to add book to Hardcover"}
+    # The messages of a push stay English here: the export counts by their text
+    # and the log prints them. The route translates them for the reader.
+    return {"ok": False, "message": N_("Failed to add book to Hardcover")}
 
 
 async def update_user_book(
@@ -680,7 +683,7 @@ async def update_user_book(
                 return {"ok": True}
         except (TypeError, ValueError):
             pass
-    return {"ok": False, "message": "Failed to update book on Hardcover"}
+    return {"ok": False, "message": N_("Failed to update book on Hardcover")}
 
 
 async def get_latest_user_book_read(token: str, user_book_id: int) -> provider_result.ProviderResult:
@@ -861,10 +864,10 @@ async def push_item_to_hardcover(
     # Step 1: Resolve hardcover_book_id if we don't have one
     if not hc_book_id:
         if not isbn:
-            return {"ok": False, "message": "No ISBN — cannot find on Hardcover"}
+            return {"ok": False, "message": N_("No ISBN — cannot find on Hardcover")}
         hc_book_id = await find_book_id_by_isbn(isbn, token, client)
         if not hc_book_id:
-            return {"ok": False, "message": "Book not found on Hardcover"}
+            return {"ok": False, "message": N_("Book not found on Hardcover")}
 
     # Step 2: Adopt the account's own entry before creating one (#285)
     if not hc_user_book_id:
@@ -872,7 +875,7 @@ async def push_item_to_hardcover(
         if adopted is None:
             found = await find_user_book(token, hc_user_id, hc_book_id, client)
             if not found.found:
-                return {"ok": False, "message": "Could not read your Hardcover library"}
+                return {"ok": False, "message": N_("Could not read your Hardcover library")}
             adopted = found.payload
         hc_user_book_id = adopted
 
@@ -958,17 +961,17 @@ async def sync_reading_statuses(token: str) -> dict:
     with get_db() as db:
         uid = household.scope_user(db)
     if uid is None:
-        return {"updated": 0, "unchanged": 0, "total": 0, "error": "No reader in scope"}
+        return {"updated": 0, "unchanged": 0, "total": 0, "error": "No reader in scope"}  # i18n: ok — the nightly pull logs it
 
     hc_id = await bind_account(token, uid)
     if not hc_id:
-        return {"updated": 0, "unchanged": 0, "total": 0, "error": "Could not get user ID"}
+        return {"updated": 0, "unchanged": 0, "total": 0, "error": "Could not get user ID"}  # i18n: ok — the nightly pull logs it
 
     async with httpx.AsyncClient(timeout=30) as client:
         hc_books = await get_user_books(token, hc_id, client=client)
 
     if hc_books is None:
-        return {"updated": 0, "unchanged": 0, "total": 0, "error": "Could not read Hardcover library"}
+        return {"updated": 0, "unchanged": 0, "total": 0, "error": "Could not read Hardcover library"}  # i18n: ok — the nightly pull logs it
 
     # Build lookup: hardcover_book_id -> the book's entry
     hc_book_map = {}
@@ -985,7 +988,7 @@ async def sync_reading_statuses(token: str) -> dict:
         if not ids_still_bound(db, uid, hc_id):
             # The caller logs it, outside this block (G3).
             return {"updated": 0, "unchanged": 0, "total": 0,
-                    "error": "Hardcover account changed during the sync",
+                    "error": "Hardcover account changed during the sync",  # i18n: ok — the nightly pull logs it
                     "account_changed": True}
         # Book-family rows only: an item retyped to a disc or game keeps its
         # Hardcover IDs, and its status must stay in Shelf.

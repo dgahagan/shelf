@@ -12,6 +12,7 @@ from app import household, live_user
 from app.services import archive_format
 from app.services import archive_history
 from app.services import archive_match
+from app.services import archive_messages
 from app.services import archive_plan
 from app.services import archive_reader
 from app.services import archive_tmp
@@ -121,13 +122,9 @@ def _import_copies(db, real_id: int, copies: list[dict] | None, get_location_id,
                 (barcode,),
             ).fetchone()
             if clash:
-                holder = (f"item {clash['item_id']}" if clash["ours"]
-                          else "another library on this server")
-                errors.append(
-                    f"Archive item {archive_id} ({title!r}): copy "
-                    f"{copy['copy_number']} imported without barcode "
-                    f"{barcode!r} — already used by {holder}"
-                )
+                errors.append(archive_messages.record(
+                    archive_id, archive_messages.copy_without_barcode(
+                        copy["copy_number"], barcode, clash["item_id"] if clash["ours"] else None), title))
                 barcode = None
         fields["copy_barcode"] = barcode
 
@@ -418,10 +415,8 @@ def _land(run: "ImportRun", landed: "_Landed | None", item: dict) -> None:
                                   f"covers/{step.item_id}.jpg", touch=False)
             setattr(run, step.counter, getattr(run, step.counter) + 1)
     except Exception as e:
-        run.errors.append(
-            f"Archive item {item.get('id')} ({item.get('title', '?')!r}): "
-            f"cover not installed — {e}"
-        )
+        run.errors.append(archive_messages.record(
+            item.get("id"), archive_messages.cover_not_installed(e), item.get("title", "?")))
 
 
 
@@ -789,7 +784,7 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
         except archive_format.ArchiveSavepointError:
             raise
         except Exception as e:
-            run.errors.append(f"Archive item {archive_id} ({item.get('title', '?')!r}): {e}")
+            run.errors.append(archive_messages.record(archive_id, e, item.get("title", "?")))
             continue
         # After RELEASE, never inside the savepoint: a record that rolled
         # back leaves no id_map entry and no cover file for the id SQLite
@@ -832,21 +827,20 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     archive_id = item.get("id")
     title = (item.get("title") or "").strip()
     if not title:
-        run.errors.append(f"Archive item {archive_id}: missing title")
+        run.errors.append(archive_messages.record(archive_id, archive_messages.missing_title()))
         return
 
     # Above the plan lookup: archive_plan.plan_archive left this record out of
     # `items` on purpose, so finding no plan record for it is not
     # drift and must not be counted as such.
     if archive_plan._ref_key(archive_id) in run.refused_refs:
-        run.errors.append(
-            f"Archive item {archive_id}: {run.refused_refs[archive_plan._ref_key(archive_id)]}"
-        )
+        run.errors.append(archive_messages.record(
+            archive_id, run.refused_refs[archive_plan._ref_key(archive_id)]))
         return
     # Also above it, for the same reason: plan refused this record.
     bad_location = archive_plan._bad_location(item)
     if bad_location:
-        run.errors.append(f"Archive item {archive_id} ({title!r}): {bad_location}")
+        run.errors.append(archive_messages.record(archive_id, bad_location, title))
         return
 
     if run.by_pos is not None:
@@ -892,7 +886,7 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
         if verdict in ("create", "update"):
             action, _slug, reason = run.platform(item)
             if action == "refused":
-                run.errors.append(f"Archive item {archive_id} ({title!r}): {reason}")
+                run.errors.append(archive_messages.record(archive_id, reason, title))
                 return
         run.drifted += 1
         return
@@ -922,7 +916,7 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     if verdict in ("create", "update"):
         action, slug, reason = run.platform(item)
         if action == "refused":
-            run.errors.append(f"Archive item {archive_id} ({title!r}): {reason}")
+            run.errors.append(archive_messages.record(archive_id, reason, title))
             return
         if action == "create":
             provision_platform = partial(
@@ -948,15 +942,11 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     # Nothing is lost when the matched item already holds the same text.
     refused = item_norm["refused_isbn"]
     if refused and (not existing or (existing["isbn"] or "").strip() != refused):
-        run.errors.append(
-            f"Archive item {archive_id} ({title!r}): imported without "
-            f"its ISBN — {refused!r} is not a valid ISBN"
-        )
+        run.errors.append(archive_messages.record(
+            archive_id, archive_messages.without_isbn(refused), title))
     if raw_asin and asin_val is None:
-        run.errors.append(
-            f"Archive item {archive_id} ({title!r}): imported without "
-            f"its ASIN — {raw_asin!r} is not a valid ASIN"
-        )
+        run.errors.append(archive_messages.record(
+            archive_id, archive_messages.without_asin(raw_asin), title))
 
     if existing:
         return _apply_update(run, existing, item_norm, item_tag_names, loc_name,
@@ -1084,18 +1074,12 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # before the first write, like everything else here (G85).
     trash_stamp = archive_reader._valid_deleted_at(item.get("deleted_at"))
     if trash_stamp == archive_reader.DELETED_NOW:
-        run.errors.append(
-            f"Archive item {archive_id} ({title!r}): moved to Trash "
-            f"as of now — its deletion date "
-            f"{item.get('deleted_at')!r} is not a valid past date"
-        )
+        run.errors.append(archive_messages.record(
+            archive_id, archive_messages.trashed_now(item.get("deleted_at")), title))
     for copy in planned_copies or []:
         if copy["deleted_at"] == archive_reader.DELETED_NOW:
-            run.errors.append(
-                f"Archive item {archive_id} ({title!r}): copy "
-                f"{copy['copy_number']} moved to Trash as of now — "
-                "its deletion date is not a valid past date"
-            )
+            run.errors.append(archive_messages.record(
+                archive_id, archive_messages.copy_trashed_now(copy["copy_number"]), title))
     # Every refusal above has passed, so the record will reach its
     # first write: register its platform now, and not before.
     if provision_platform is not None:

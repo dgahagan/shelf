@@ -263,7 +263,8 @@ def test_minting_an_api_token_as_a_deleted_viewer_answers_401_and_writes_nothing
                              "notify_format": "ntfy"}),
     ("/api/account/start-page", {"start_page": "browse"}),
     ("/api/account/audiobookshelf", {"abs_token": "abs-personal-secret-0123456789"}),
-], ids=["hardcover", "notify", "start-page", "audiobookshelf"])
+    ("/api/account/theme", {"theme": "light"}),
+], ids=["hardcover", "notify", "start-page", "audiobookshelf", "theme"])
 def test_saving_account_settings_as_a_deleted_user_answers_401_and_writes_nothing(
         client, admin_user, ghost_user, monkeypatch, path, data):
     # With no Audiobookshelf address its route refuses, and would write nothing anyway.

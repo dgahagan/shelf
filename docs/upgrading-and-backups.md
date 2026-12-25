@@ -57,6 +57,18 @@ the newest version, and a card on Home says when there is one. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.160.0
+
+**If your device is set to light, Shelf is light after this update.** To keep
+the dark look, choose **Dark** under Account → **Theme**. Everybody starts on
+**Automatic**, which follows the device, and chooses for their own account. See
+[Users & roles → The Account page](user-guide/users-and-roles.md#the-account-page).
+
+An installed app that opens on Store can show the old dark colours the first
+time, because it still has the old files. The next time it is right.
+
+No migration runs for this.
+
 ### After upgrading to 0.159.0
 
 **Trip list starts off.** It is a new optional page that suggests books for a trip

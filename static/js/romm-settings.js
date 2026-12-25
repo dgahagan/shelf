@@ -68,7 +68,7 @@
                 name.className = 'flex-1 min-w-0 text-sm text-shelf-text'; name.textContent = row.name;
                 const count = document.createElement('span');
                 count.className = 'text-xs text-shelf-muted';
-                count.textContent = Number.isInteger(row.rom_count) ? t('{count} games').replace('{count}', row.rom_count) : '';
+                count.textContent = Number.isInteger(row.rom_count) ? (row.rom_count === 1 ? t('{count} game') : t('{count} games')).replace('{count}', row.rom_count) : '';
                 wrapper.append(checkbox, name, count);
                 platforms.appendChild(wrapper);
             });
@@ -106,7 +106,7 @@
                     const data = JSON.parse(event.data);
                     if (data.type === 'progress') {
                         const pct = data.total ? Math.round(data.current / data.total * 100) : 0;
-                        progress.textContent = data.total ? data.current + ' / ' + data.total + ' — ' + data.title + ' (' + data.status + ')' : data.current + ' — ' + data.title + ' (' + data.status + ')';
+                        progress.textContent = data.total ? data.current + ' / ' + data.total + ' — ' + data.title + ' (' + syncWord(data.status) + ')' : data.current + ' — ' + data.title + ' (' + syncWord(data.status) + ')';
                         if (data.total) progressBar.style.width = pct + '%';
                     } else if (data.type === 'done') {
                         progressBar.style.width = '100%'; progress.textContent = t('Sync complete');

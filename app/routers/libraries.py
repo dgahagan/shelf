@@ -148,7 +148,7 @@ async def reissue_owner_invite(library_id: RowId, request: Request,
             "This library already holds %(max)s unused invites. Revoke some before "
             "making a new owner link.") % {"max": invites.MAX_UNUSED}}
     if name is None:
-        raise HTTPException(status_code=404, detail="Library not found")
+        raise HTTPException(status_code=404, detail=i18n.gettext("Library not found"))
     if refused:
         return {"ok": False, "message": i18n.gettext(
             "This library has an owner. Its owners invite people from the library's own settings.")}
@@ -193,7 +193,7 @@ async def delete_library(library_id: RowId, request: Request,
                 "Only a library with no items can be deleted."
             ) % {"name": exc.household_name or str(library_id)}
     if missing:
-        raise HTTPException(status_code=404, detail="Library not found")
+        raise HTTPException(status_code=404, detail=i18n.gettext("Library not found"))
     if message is not None:
         return {"ok": False, "message": message}
     logger.info("Library %s deleted by user %s", library_id, user["id"])
@@ -203,7 +203,7 @@ async def delete_library(library_id: RowId, request: Request,
 @router.post("/{library_id}/switch")
 async def switch_library(library_id: RowId, request: Request, user=Depends(require_role("viewer"))):
     if not _member_of(user, library_id):
-        raise HTTPException(status_code=404, detail="Library not found")
+        raise HTTPException(status_code=404, detail=i18n.gettext("Library not found"))
     response = RedirectResponse(url="/", status_code=303)
     set_library_cookie(request, response, library_id)
     # A reader belongs to one library: a switch reads as yourself again.
@@ -223,7 +223,7 @@ async def leave_library(library_id: RowId, request: Request, user=Depends(requir
         except membership.LastOwner as exc:
             last_owner_of = exc.household_name or str(library_id)
     if missing:
-        raise HTTPException(status_code=404, detail="Library not found")
+        raise HTTPException(status_code=404, detail=i18n.gettext("Library not found"))
     if last_owner_of is not None:
         return _page(request, error=i18n.gettext(
             "You are the last owner of %(name)s. Make someone else an owner before you leave."

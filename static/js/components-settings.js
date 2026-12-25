@@ -27,6 +27,34 @@ async function postJSON(url, opts) {
     }
 }
 
+// One word a sync stream reports for a row, in the reader's language. The server
+// sends codes, and the row's colour tests the code; a price or a whole message
+// is not a code and comes back as it came. Used by Komga's and RomM's scripts too.
+window.syncWord = function (code) {
+    switch (code) {
+    case 'added': return t('added');
+    case 'updated': return t('updated');
+    case 'skipped': return t('skipped');
+    case 'unchanged': return t('unchanged');
+    case 'created': return t('created');
+    case 'adopted': return t('adopted');
+    case 'in_trash': return t('in_trash');
+    case 'found': return t('found');
+    case 'not found': return t('not found');
+    case 'no price': return t('no price');
+    case 'loading': return t('loading');
+    case 'covers': return t('covers');
+    case 'error': return t('error');
+    default: return code;
+    }
+};
+
+// The wording of every "Show details" button; `open` hides them again.
+function detailsToggle(open, n) {
+    if (open) return t('Hide details');
+    return (n === 1 ? t('Show details ({count} item)') : t('Show details ({count} items)')).replace('{count}', n);
+}
+
 document.addEventListener('alpine:init', function () {
 
     // settings.html — tab bar (persists active tab in localStorage)
@@ -135,7 +163,7 @@ document.addEventListener('alpine:init', function () {
             get syncPct() { return Math.round(this.syncCurrent / this.syncTotal * 100) + '%'; },
             // Wording a CSP-build expression can't build: it can't call t().
             get syncLogToggle() { return this.logToggle(this.showSyncLog, this.syncLog.length); },
-            logToggle(open, n) { return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n); },
+            logToggle: detailsToggle,
             // One source for "Test has something to send". The template's
             // :disabled and testAbs()'s early return both read this getter —
             // when the same decision lived in two places, reverting only the
@@ -181,7 +209,7 @@ document.addEventListener('alpine:init', function () {
                         self.syncCurrent = d.current;
                         self.syncTotal = d.total;
                         self.syncLastTitle = d.title;
-                        self.syncLog.push({i: d.current, t: d.title, s: d.status});
+                        self.syncLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status)});
                     } else if (d.type === 'done') {
                         self.result = d; self.syncing = false; es.close();
                     } else if (d.type === 'error') {
@@ -303,7 +331,7 @@ document.addEventListener('alpine:init', function () {
                     .then(d => {
                         if (!d) return;
                         this.cleaning = false; this.cleanResult = d;
-                        if (d.ok) showToast(t('Moved {count} items to Trash').replace('{count}', d.deleted));
+                        if (d.ok) showToast((d.deleted === 1 ? t('Moved {count} item to Trash') : t('Moved {count} items to Trash')).replace('{count}', d.deleted));
                         else showToast(d.message || t('Cleanup failed'), 'error');
                     })
                     .catch(() => { this.cleaning = false; showToast(t('Cleanup failed'), 'error') });
@@ -322,7 +350,7 @@ document.addEventListener('alpine:init', function () {
             get importLogToggle() { return this.logToggle(this.showImportLog, this.importLog.length); },
             get exportButtonLabel() { return t('Export to Hardcover'); },
             get exportLogToggle() { return this.logToggle(this.showExportLog, this.exportLog.length); },
-            logToggle(open, n) { return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n); },
+            logToggle: detailsToggle,
             importing: false, importResult: false,
             importCurrent: 0, importTotal: 0, importLastTitle: '',
             importLog: [], showImportLog: false,
@@ -378,7 +406,7 @@ document.addEventListener('alpine:init', function () {
                         self.exportCurrent = d.current;
                         self.exportTotal = d.total;
                         self.exportLastTitle = d.title;
-                        self.exportLog.push({i: d.current, t: d.title, s: d.status});
+                        self.exportLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status)});
                     } else if (d.type === 'done') {
                         self.exportResult = d; self.exporting = false; es.close();
                     } else if (d.type === 'error') {
@@ -405,7 +433,8 @@ document.addEventListener('alpine:init', function () {
                         self.importTotal = d.total;
                         self.importLastTitle = d.title;
                         if (d.current > 0) {
-                            self.importLog.push({i: d.current, t: d.title, s: d.status});
+                            // Books and covers are counted apart, so `current` repeats; the key may not.
+                            self.importLog.push({i: self.importLog.length + 1, t: d.title, s: d.status, w: syncWord(d.status)});
                         }
                     } else if (d.type === 'done') {
                         self.importResult = d; self.importing = false; es.close();
@@ -429,7 +458,7 @@ document.addEventListener('alpine:init', function () {
             // Wording a CSP-build expression can't build: it can't call t().
             get valuateButtonLabel() { return (this.apiKey || this.apiKeySaved) ? t('Valuate Collection') : t('Enter API key to valuate'); },
             get valLogToggle() { return this.logToggle(this.showValLog, this.valLog.length); },
-            logToggle(open, n) { return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n); },
+            logToggle: detailsToggle,
             init() {
                 // A library owner without the server-admin flag cannot see the
                 // key, so the page cannot tell them whether one is saved. The
@@ -458,7 +487,7 @@ document.addEventListener('alpine:init', function () {
                     if (d.type === 'progress') {
                         self.valCurrent = d.current; self.valTotal = d.total;
                         self.valLastTitle = d.title;
-                        self.valLog.push({i: d.current, t: d.title, s: d.status, p: !!d.priced});
+                        self.valLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status), p: !!d.priced});
                     } else if (d.type === 'done') {
                         self.valResult = d; self.valuating = false; es.close();
                     } else if (d.type === 'error') {
@@ -545,9 +574,7 @@ document.addEventListener('alpine:init', function () {
             // The log toggles' wording; a CSP-build expression can't call t().
             get retryLogToggle() { return this.logToggle(this.showRetryLog, this.retryLog.length); },
             get synLogToggle() { return this.logToggle(this.showSynLog, this.synLog.length); },
-            logToggle(open, n) {
-                return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n);
-            },
+            logToggle: detailsToggle,
             synFetching: false, synResult: false,
             synCurrent: 0, synTotal: 0, synLastTitle: '', synLog: [], showSynLog: false,
             get retryPct() { return Math.round(this.retryCurrent / this.retryTotal * 100) + '%'; },
@@ -562,7 +589,7 @@ document.addEventListener('alpine:init', function () {
                     if (d.type === 'progress') {
                         self.retryCurrent = d.current; self.retryTotal = d.total;
                         self.retryLastTitle = d.title;
-                        self.retryLog.push({i: d.current, t: d.title, s: d.status});
+                        self.retryLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status)});
                     } else if (d.type === 'done') {
                         self.retryResult = d; self.retrying = false; es.close();
                     } else if (d.type === 'error') {
@@ -581,7 +608,7 @@ document.addEventListener('alpine:init', function () {
                     if (d.type === 'progress') {
                         self.synCurrent = d.current; self.synTotal = d.total;
                         self.synLastTitle = d.title;
-                        self.synLog.push({i: d.current, t: d.title, s: d.status});
+                        self.synLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status)});
                     } else if (d.type === 'done') {
                         self.synResult = d; self.synFetching = false; es.close();
                     } else if (d.type === 'error') {
@@ -1062,6 +1089,8 @@ document.addEventListener('alpine:init', function () {
                 return t('Owner invite link for {name}. Copy it now: it is not shown again.').replace('{name}', function () { return name; });
             },
             get link() { return this.token ? location.origin + shelfUrl('/join/' + this.token) : ''; },
+            memberCount(n) { return (n === 1 ? t('{count} member') : t('{count} members')).replace('{count}', n); },
+            ownerCount(n) { return (n === 1 ? t('{count} owner') : t('{count} owners')).replace('{count}', n); },
             async load() {
                 const d = await postJSON(shelfUrl('/api/libraries'), {});
                 if (Array.isArray(d)) this.libraries = d;

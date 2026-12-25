@@ -90,10 +90,6 @@ _AUDIT_STRIP = "the Scan-page audit strip works with Collector tools off — Inv
 # transaction (G112). They read the live views only (G105).
 
 
-def _plural(n: int, word: str) -> str:
-    return f"{n} {word}" + ("" if n == 1 else "s")
-
-
 def _probe_share_links() -> tuple[int, str]:
     from app.database import get_db
     with get_db() as db:
@@ -103,8 +99,9 @@ def _probe_share_links() -> tuple[int, str]:
             "SELECT COUNT(*) FROM share_links "
             "WHERE expires_at IS NULL OR expires_at > datetime('now')"
         ).fetchone()[0]
-    verb = "stops" if n == 1 else "stop"
-    return n, f"{_plural(n, 'active share link')} {verb} working for the people you sent them to."
+    return n, i18n.ngettext(
+        "%(count)s active share link stops working for the people you sent them to.",
+        "%(count)s active share links stop working for the people you sent them to.", n) % {"count": n}
 
 
 def _probe_open_loans() -> tuple[int, str]:
@@ -114,9 +111,11 @@ def _probe_open_loans() -> tuple[int, str]:
             "SELECT COUNT(*), COUNT(DISTINCT c.borrower_id) FROM checkouts_live c "
             "JOIN items_live i ON c.item_id = i.id WHERE c.checked_in IS NULL"
         ).fetchone()
-    verb = "stays" if loans == 1 else "stay"
-    return loans, (f"{_plural(loans, 'open loan')} to {_plural(borrowers, 'borrower')} "
-                   f"{verb} recorded, but overdue reminders pause.")
+    return loans, i18n.ngettext(
+        "%(loans)s to %(borrowers)s stays recorded, but overdue reminders pause.",
+        "%(loans)s to %(borrowers)s stay recorded, but overdue reminders pause.", loans) % {
+        "loans": i18n.ngettext("%(count)s open loan", "%(count)s open loans", loans) % {"count": loans},
+        "borrowers": i18n.ngettext("%(count)s borrower", "%(count)s borrowers", borrowers) % {"count": borrowers}}
 
 
 # --- Whether an integration feature has what it needs ------------------------

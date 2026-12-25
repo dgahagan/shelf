@@ -6874,8 +6874,14 @@ grep -rn "import gettext as _" app/routers/            # expect no hits
 ```
 
 - **Status:** documented. `make check-i18n` catches unextracted strings, and
-  most unmarked text in templates and script messages, but not import-time
-  translation or unmarked text built in Python.
+  most unmarked text in templates, script messages and the common Python shapes
+  (toasts, refusals, `message` keys, shown errors), but not import-time
+  translation, nor a Python text in a tuple or built with `+=`.
+- **Also:** do not translate a text that code compares. The service returns the
+  English, wrapped in `N_()`, and the route translates it after the comparison.
+  Evidence: the Hardcover export counts a book as "not found" by the message
+  `services/hardcover.py` returns; translated there, every such book counted as an
+  error in German (`tests/test_messages_providers.py`).
 - **Also:** `i18n.gettext(message)` and `i18n.ngettext(singular, plural, n)`
   take **no format keywords**. Unlike Jinja's `_('… %(x)s', x=…)`, a router
   interpolates after translating: `i18n.gettext("Filled %(count)s") % {"count": n}`.
@@ -9944,3 +9950,61 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   `grep -rn "trip-progress" static/js` finds nothing.
 - **Status:** documented. Accepted for the trip list; revisit when somebody
   reports a wrong count.
+
+## G312 — When a browser test measures a page that has more than one view
+
+- **Rule:** prove that the view is on the screen before you measure it. Browse keeps
+  "list" in local storage, not in the address. Click `view-list` inside an
+  `expect_response` for `/api/search`, then wait for `#item-grid tr[data-item-id]`.
+  Use a new browser context for each run. For a measurement, name texts that must be
+  among those measured.
+- **Why:** a sweep that waits for "a card" is just as green on the grid, so the list is
+  never measured. In the same way a part that is still fading in is skipped, and a
+  sweep that measured nothing finds no fault.
+- **Evidence:** 2026-12-25, `tests/e2e/test_theme_contrast.py`: the plan's first
+  version of the list step passed on the grid. Later the sweep skipped each select with
+  a blank value, and once a log that was still opening.
+- **Verify:** in `tests/e2e/contrast.js`, put `e.value` in place of the select's option
+  text, then run `python -m pytest tests/e2e/test_theme_contrast.py -q -m e2e`: it fails.
+- **Status:** pinned by the `shows` lists and the planted texts in that file.
+
+## G313 — When you write a colour
+
+- **Rule:** name a colour of the one list in `static/css/input.css`: a `shelf-*` class,
+  or `var(--shelf-…)` in a style or an SVG. A new colour gets a light and a dark value
+  there. To show that something is done or less important, use `text-shelf-muted`,
+  never `opacity-*` on its text.
+- **Why:** you see only the theme of your own device, so a fixed colour looks right to
+  whoever writes it. `make check-colours` refuses fixed colours and faded text classes,
+  but it cannot see an `opacity-60` on the element around the text.
+- **Evidence:** 2026-12-25: 138 places on the tree before the light theme. The trip list
+  then arrived with packed rows at `opacity-60`: the lint was green, and the author's
+  name stood at 2.88:1 in light, where 4.5:1 is the least.
+- **Verify:** `python scripts/check_colours.py` is clean, and
+  `python -m pytest tests/e2e/test_theme_contrast.py -q -m e2e` passes.
+- **Status:** fixed colours are pinned by the lint; fading only on the pages of the sweep.
+
+## G314 — When a test checks a message about one of something
+
+- **Rule:** compare the whole message (`to_have_text`, or `==`). Where a container
+  holds several toasts, find the one with the exact text.
+- **Why:** the singular begins the plural. An assertion that "Updated 1 item" is
+  contained also passes on "Updated 1 items", the very fault it is there for.
+- **Evidence:** 2026-12-25, at `2c1e2534`: with the plural forced, the Disc Formats
+  and Photo Intake browser tests stayed green. Fixed in `ac66bff1`.
+- **Verify:** `grep -rnE 'to_contain_text\("[A-Z][a-z]+ 1 item"' tests/e2e` finds nothing.
+- **Status:** documented; no lint looks for it.
+
+## G315 — When a translated text gets a second form for one case
+
+- **Rule:** a new msgid starts empty in every language. Before the commit, carry the
+  words of the old text over to the new one in each language that had it, and render
+  the special case in those languages.
+- **Why:** gettext falls back to English for the whole sentence. The new form was
+  made because one word in it was English, and only German was filled, so Italian,
+  French and Chinese readers lost a line that had been theirs.
+- **Evidence:** 2026-12-25, at `2c1e2534`: `%(type)s via manual` beside
+  `%(type)s via %(source)s`. Fixed in `aba595ed`. A comparison of filled entries by
+  msgid does not see it, because no filled entry was lost.
+- **Verify:** `python -m pytest tests/test_messages_items.py -q -k whole_in_every_language`
+- **Status:** pinned for that line only.

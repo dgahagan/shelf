@@ -106,8 +106,8 @@ async def retry_cover(item_id: RowId, _=Depends(require_role("editor"))):
 # needs a Client ID *and* a Client Secret; a presence flag for one does not
 # satisfy the other, which is the defect that entry exists for.
 _SEARCH_NOTES = {
-    "tmdb": "DVD cover search needs a TMDb API key — add one in Settings → Integrations.",
-    "igdb": (
+    "tmdb": N_("DVD cover search needs a TMDb API key — add one in Settings → Integrations."),
+    "igdb": N_(
         "Video game cover search needs a Twitch Client ID and Client Secret — "
         "add both in Settings → Integrations."
     ),
@@ -225,7 +225,7 @@ async def _music_picker(request, item_id, *, failed_url=None):
         headers={"Cache-Control": "no-store"},
     )
     if failed_url:
-        response.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
+        response.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Failed to download cover"), "error")
     return response
 
 
@@ -270,9 +270,9 @@ async def _select_artwork(request, item_id, url, choice):
                     raise ValueError("Invalid cover")
     except (OSError, ValueError, sqlite3.Error):
         return HTMLResponse("", status_code=409, headers={
-            "HX-Trigger": items_common._toast_header("Failed to download cover", "error"),
+            "HX-Trigger": items_common._toast_header(i18n.gettext("Failed to download cover"), "error"),
         })
-    return HTMLResponse("", headers={"HX-Trigger": items_common._toast_header("Cover updated"),
+    return HTMLResponse("", headers={"HX-Trigger": items_common._toast_header(i18n.gettext("Cover updated")),
                                      "HX-Redirect": f"/item/{item_id}"})
 
 
@@ -323,7 +323,7 @@ async def _render_picker(request, item_id, query, *, failed_url=None):
         },
     )
     if failed_url:
-        resp.headers["HX-Trigger"] = items_common._toast_header("Failed to download cover", "error")
+        resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Failed to download cover"), "error")
     return resp
 
 
@@ -360,7 +360,7 @@ async def cover_select(
                 items_common.update_item_fields(db, item_id, {"cover_edition_isbn": provenance[0],
                                                            "cover_edition_language": provenance[1]})
         resp = HTMLResponse("")
-        resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+        resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
         resp.headers["HX-Redirect"] = f"/item/{item_id}"
         return resp
 
@@ -384,7 +384,7 @@ async def cover_from_url(
     if not cover_path:
         resp = HTMLResponse("")
         resp.headers["HX-Trigger"] = items_common._toast_header(
-            "Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB",
+            i18n.gettext("Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB"),
             "error",
         )
         return resp
@@ -392,7 +392,7 @@ async def cover_from_url(
     with get_db() as db:
         covers.set_item_cover(db, item_id, cover_path, touch=True)
     resp = HTMLResponse("")
-    resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
     if return_to != "edit":
         resp.headers["HX-Redirect"] = f"/item/{item_id}"
     return resp
@@ -428,13 +428,13 @@ async def cover_upload(request: Request, item_id: RowId, _=Depends(require_role(
     if not cover_path:
         resp = HTMLResponse("")
         resp.headers["HX-Trigger"] = items_common._toast_header(
-            "Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB", "error")
+            i18n.gettext("Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB"), "error")
         return resp
 
     with get_db() as db:
         covers.set_item_cover(db, item_id, cover_path, touch=True)
     resp = HTMLResponse("")
-    resp.headers["HX-Trigger"] = items_common._toast_header("Cover updated")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover updated"))
     resp.headers["HX-Redirect"] = f"/item/{item_id}"
     return resp
 
@@ -467,7 +467,7 @@ async def cover_remove(item_id: RowId, _=Depends(require_role("editor"))):
         )
 
     resp = HTMLResponse("")
-    resp.headers["HX-Trigger"] = items_common._toast_header("Cover removed")
+    resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover removed"))
     resp.headers["HX-Redirect"] = f"/item/{item_id}"
     return resp
 

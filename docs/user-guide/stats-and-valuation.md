@@ -153,7 +153,9 @@ The image shows:
   music), the tiles are square too.
 
 **Download image** saves it as a PNG. Where your device can share files (most
-phones), a **Share** button sends it straight to another app.
+phones), a **Share** button sends it straight to another app. The image is
+always dark, whatever your [theme](users-and-roles.md#the-account-page), so it
+looks the same to everybody you send it to.
 
 In January, Stats also links to last year's wrap-up — in January 2026, **2025 in
 Books**.

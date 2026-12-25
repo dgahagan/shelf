@@ -228,7 +228,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                 except csv_import.CsvSavepointError:
                     raise  # the transaction's state is unknown: abort the import
                 except Exception as e:
-                    errors.append(f"Row {i}: {e}")
+                    errors.append(i18n.gettext("Row %(row)s: %(reason)s") % {"row": i, "reason": e})
                     pairs.failed(place)
                     continue
                 # Released: only now does the row's work reach the run.

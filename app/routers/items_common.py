@@ -16,6 +16,7 @@ rather than `from ... import resolve_missing_cover`. Tests patch these by
 attribute, and a from-import binds a copy that patching cannot reach.
 """
 
+import html
 import json
 import logging
 import sqlite3
@@ -24,8 +25,10 @@ from contextlib import nullcontext
 import httpx
 
 from fastapi import Request
+from fastapi.responses import HTMLResponse
 
 from app import background, household, i18n
+from app import config as app_config
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
@@ -47,12 +50,28 @@ def _toast_header(message: str, toast_type: str = "success", *, events=()) -> st
                        **{e: True for e in events}})
 
 
-def _added_toast(title: str, status: str, mode: str) -> str:
-    """The toast header for an add from a title search; `status` is its card's."""
-    text = "Added"
-    if mode == "wishlist":
-        text = "Restored from Trash" if status == "restored" else "Added to wishlist"
-    return _toast_header(f"{text}: {title[:50]}")
+def _added_toast(title: str, status: str, mode: str, *, cover_failed: bool = False) -> str:
+    """The toast header for an add by title or by hand; `status` is its card's.
+
+    `cover_failed` says the chosen cover was not saved, as a warning."""
+    if mode != "wishlist":
+        text = (i18n.gettext("Added: %(title)s — cover could not be saved") if cover_failed
+                else i18n.gettext("Added: %(title)s"))
+    elif status == "restored":
+        text = i18n.gettext("Restored from Trash: %(title)s")
+    else:
+        text = (i18n.gettext("Added to wishlist: %(title)s — cover could not be saved") if cover_failed
+                else i18n.gettext("Added to wishlist: %(title)s"))
+    return _toast_header(text % {"title": title[:50]}, "warning" if cover_failed else "success")
+
+
+def _needs_settings(message: str) -> HTMLResponse:
+    """The line in place of search results when a provider has no key.
+
+    `message` is translated and holds `%(settings)s`, where the link goes."""
+    link = (f'<a href="{app_config.BASE_PATH}/settings" class="text-shelf-accent2 underline">'
+            f'{html.escape(i18n.gettext("Settings"))}</a>')
+    return HTMLResponse(f'<p class="text-sm text-shelf-error">{html.escape(message) % {"settings": link}}</p>')
 
 
 async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.AsyncClient,

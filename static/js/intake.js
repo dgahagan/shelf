@@ -469,10 +469,11 @@ function intakePage() {
                         this.result = data;
                         this.books = [];
                     }
+                    const one = data.added.length === 1;
                     showToast(data.skipped.length
-                        ? t('Added {added} items, skipped {skipped}')
+                        ? (one ? t('Added {added} item, skipped {skipped}') : t('Added {added} items, skipped {skipped}'))
                             .replace('{added}', data.added.length).replace('{skipped}', data.skipped.length)
-                        : t('Added {count} items').replace('{count}', data.added.length));
+                        : (one ? t('Added {count} item') : t('Added {count} items')).replace('{count}', data.added.length));
                 } else if (current) {
                     this.error = data.message || t('Add failed');
                 } else {

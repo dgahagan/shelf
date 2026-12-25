@@ -569,7 +569,7 @@
         dot.classList.remove('bg-shelf-muted');
 
         var parts = [];
-        parts.push(dataMeta.count > 0 ? t('{count} titles cached').replace('{count}', dataMeta.count) : t('No library data cached yet'));
+        parts.push(dataMeta.count > 0 ? (dataMeta.count === 1 ? t('{count} title cached') : t('{count} titles cached')).replace('{count}', dataMeta.count) : t('No library data cached yet'));
         if (dataMeta.generated_at) {
             parts.push(t('synced {when}').replace('{when}', new Date(dataMeta.generated_at).toLocaleString()));
         }

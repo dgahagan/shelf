@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from app import i18n
 from app.database import get_db, get_setting
 from app.services import isbn, isbndb, lists, notify
 
@@ -45,12 +46,12 @@ def get_nightly_cap(db) -> int:
 
 def _failure_reason(status) -> str:
     if status in KEY_REFUSED_STATUSES:
-        return "ISBNdb refused the API key"
+        return i18n.gettext("ISBNdb refused the API key")
     if status == 429:
-        return "ISBNdb rate limit"
+        return i18n.gettext("ISBNdb rate limit")
     if status is None:
-        return "no response from ISBNdb"
-    return f"ISBNdb answered HTTP {status}"
+        return i18n.gettext("no response from ISBNdb")
+    return i18n.gettext("ISBNdb answered HTTP %(code)s") % {"code": status}
 
 
 def describe_last_run(stamp: str | None, summary: str | None) -> str:
@@ -61,12 +62,13 @@ def describe_last_run(stamp: str | None, summary: str | None) -> str:
     try:
         when = datetime.fromtimestamp(float(stamp), timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     except (TypeError, ValueError, OverflowError, OSError):
-        return "Never"
+        return i18n.pgettext("last run", "Never")
     try:
         info = json.loads(summary)
-        text = f"{when} — {int(info['looked_up'])} checked"
+        text = i18n.gettext("%(when)s — %(count)s checked") % {"when": when, "count": int(info["looked_up"])}
         if int(info["failed"]):
-            text += f", {int(info['failed'])} failed ({_failure_reason(info.get('status'))})"
+            text += i18n.gettext(", %(count)s failed (%(why)s)") % {
+                "count": int(info["failed"]), "why": _failure_reason(info.get("status"))}
         return text
     except (TypeError, ValueError, KeyError):
         return when

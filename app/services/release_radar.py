@@ -17,8 +17,10 @@ import logging
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
+from app import i18n
 from app.config import BOOK_MEDIA_TYPES
 from app.database import get_db, get_setting
+from app.i18n import N_
 from app.services import hardcover, lists, notify, series_names
 
 logger = logging.getLogger(__name__)
@@ -281,9 +283,9 @@ def next_release_date(rows: list[dict], today: date) -> str | None:
 
 
 _OUTCOME_TEXT = {
-    "rejected": "Hardcover refused the token",
-    "rate_limited": "Hardcover rate limit",
-    "no_credential": "no Hardcover token",
+    "rejected": N_("Hardcover refused the token"),
+    "rate_limited": N_("Hardcover rate limit"),
+    "no_credential": N_("no Hardcover token"),
 }
 
 
@@ -296,17 +298,18 @@ def describe_last_run(stamp_value: str | None, summary: str | None) -> str:
     try:
         when = datetime.fromtimestamp(float(stamp_value), timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     except (TypeError, ValueError, OverflowError, OSError):
-        return "Never"
+        return i18n.pgettext("last run", "Never")
     try:
         info = json.loads(summary)
-        text = f"{when} — {int(info['checked'])} checked"
+        text = i18n.gettext("%(when)s — %(count)s checked") % {"when": when, "count": int(info["checked"])}
         if int(info.get("not_found") or 0):
-            text += f", {int(info['not_found'])} not found on Hardcover"
+            text += i18n.gettext(", %(count)s not found on Hardcover") % {"count": int(info["not_found"])}
         if int(info.get("failed") or 0):
-            text += f", {int(info['failed'])} failed (no usable answer from Hardcover)"
+            text += i18n.gettext(", %(count)s failed (no usable answer from Hardcover)") % {
+                "count": int(info["failed"])}
         why = _OUTCOME_TEXT.get(info.get("outcome"))
         if why:
-            text += f", stopped: {why}"
+            text += i18n.gettext(", stopped: %(why)s") % {"why": i18n.gettext(why)}
         return text
     except (TypeError, ValueError, KeyError):
         return when

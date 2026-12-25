@@ -98,7 +98,7 @@
                     <span class="text-shelf-text text-sm font-medium truncate">{{ row.title }}</span>
                     {% if row.has_open_loan and feature_on('lending') %}
                     <span data-testid="trash-loaned-{{ row.id }}"
-                          class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-orange-500/90 text-white shrink-0">{{ _('Loaned') }}</span>
+                          class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-orange-700 text-white shrink-0">{{ _('Loaned') }}</span>
                     {% endif %}
                     {% if row.expired %}
                     <span data-testid="trash-expired-{{ row.id }}"

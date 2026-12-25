@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from app import i18n
+from app.i18n import N_
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
 from app.services import (authors, covers, digitization, disc_format, item_merge, national,
@@ -66,6 +67,34 @@ _COLUMNS = (
 # Columns filled together are one value on the card, under the group's name.
 _SHOWN_AS = {column: name for name, columns in item_merge.MERGE_GROUPS.items()
              for column in columns}
+
+
+#: The name of each field a card lists by name, as ``Member.values`` keys it.
+FIELD_LABELS = {
+    "asin": N_("Asin"),
+    "authors": N_("Authors"),
+    "bgg_id": N_("Bgg id"),
+    "description": N_("Description"),
+    "disc_format": N_("Disc format"),
+    "duration_mins": N_("Duration mins"),
+    "language": N_("Language"),
+    "manual_value": N_("Manual value"),
+    "max_players": N_("Max players"),
+    "min_age": N_("Min age"),
+    "min_players": N_("Min players"),
+    "narrator": N_("Narrator"),
+    "original_title": N_("Original title"),
+    "page_count": N_("Page count"),
+    "platform": N_("Platform"),
+    "publish_year": N_("Publish year"),
+    "publisher": N_("Publisher"),
+    "subtitle": N_("Subtitle"),
+    "notes": N_("Notes"),
+    "series": N_("Series"),
+    "digitization": N_("Digitization"),
+    "audiobookshelf": N_("Audiobookshelf"),
+    "hardcover": N_("Hardcover"),
+}
 
 
 @dataclass(frozen=True)
@@ -360,14 +389,14 @@ def parse_ids(raw, *, exact: int | None = None) -> list[int] | str:
         isinstance(v, int) and not isinstance(v, bool) and v > 0 and fits_sqlite_int(v)
         for v in raw
     ):
-        return "Invalid request"
+        return i18n.gettext("Invalid request")
     ids = sorted(set(raw))
     if len(ids) < 2:
-        return "Pick at least two records"
+        return i18n.gettext("Pick at least two records")
     if exact is not None and len(ids) != exact:
-        return "Invalid request"
+        return i18n.gettext("Invalid request")
     if len(ids) > MAX_IDS:
-        return "Too many records in one group"
+        return i18n.gettext("Too many records in one group")
     return ids
 
 
@@ -383,7 +412,7 @@ def dismiss(db, item_ids: list[int]) -> str | None:
         (_ids_param(item_ids),),
     ).fetchone()["n"]
     if live != len(set(item_ids)):
-        return "One of these records no longer exists — reload the page"
+        return i18n.gettext("One of these records no longer exists — reload the page")
     db.executemany(
         "INSERT OR IGNORE INTO duplicate_dismissals (item_a_id, item_b_id) VALUES (?, ?)",
         list(combinations(sorted(set(item_ids)), 2)),

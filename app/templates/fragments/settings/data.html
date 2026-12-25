@@ -76,7 +76,7 @@
                         <template x-for="entry in retryLog" :key="entry.i">
                             <div class="flex gap-2">
                                 <span :class="entry.s === 'found' ? 'text-shelf-success' : 'text-shelf-muted'"
-                                      x-text="entry.s" class="w-16 shrink-0"></span>
+                                      x-text="entry.w" class="min-w-16 max-w-32 shrink-0 break-words"></span>
                                 <span class="truncate text-shelf-text" x-text="entry.t"></span>
                             </div>
                         </template>
@@ -145,7 +145,7 @@
                         <template x-for="entry in synLog" :key="entry.i">
                             <div class="flex gap-2">
                                 <span :class="entry.s === 'found' ? 'text-shelf-success' : 'text-shelf-muted'"
-                                      x-text="entry.s" class="w-16 shrink-0"></span>
+                                      x-text="entry.w" class="min-w-16 max-w-32 shrink-0 break-words"></span>
                                 <span class="truncate text-shelf-text" x-text="entry.t"></span>
                             </div>
                         </template>
@@ -328,7 +328,7 @@
         <div class="space-y-2 mb-4">
             {% for sl in share_links %}
             <div class="flex items-center gap-2 bg-shelf-bg rounded-lg px-4 py-2 flex-wrap" data-testid="share-link-row">
-                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/80 text-white{% endif %} uppercase">{{ _('Wishlist') if sl.scope == 'wishlist' else _('Collection') }}</span>
+                <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if sl.scope == 'wishlist' %}dark bg-shelf-warning/90 text-black{% else %}bg-shelf-accent/90 text-white{% endif %} uppercase">{{ _('Wishlist') if sl.scope == 'wishlist' else _('Collection') }}</span>
                 <span class="text-sm">{{ sl.label or _('Untitled link') }}</span>
                 {% if sl.creator_name %}
                 <span class="text-xs text-shelf-muted wrap-anywhere" data-testid="share-link-creator">{{ _('by %(name)s', name=sl.creator_name) }}</span>

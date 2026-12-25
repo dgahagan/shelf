@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="{{ current_locale()|replace('_', '-') }}" class="dark">
+<html lang="{{ current_locale()|replace('_', '-') }}" class="{{ (user or {}).theme or 'auto' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="shelf-base" content="{{ base_path }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{{ _('Store Mode - Shelf') }}</title>
     <link rel="manifest" href="{{ base_path }}/static/manifest.webmanifest">
-    <meta name="theme-color" content="#0f1117">
+    {% include "fragments/theme_color.html" %}
     <link rel="apple-touch-icon" href="{{ base_path }}/static/icons/icon-192.png">
     <link rel="stylesheet" href="{{ base_path }}/static/css/app.css">
     <script src="{{ base_path }}/static/js/shelf-url.js"></script>
@@ -18,7 +18,7 @@
 <body class="min-h-screen" data-household-id="{{ user.household_id if user else '' }}" data-user-id="{{ user.id if user else '' }}">
     <header class="bg-shelf-card border-b border-shelf-border sticky top-0 z-50">
         <div class="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
-            <a href="{{ base_path }}/browse" class="text-sm text-shelf-muted hover:text-white transition-colors">&larr; {{ _('Back to Shelf') }}</a>
+            <a href="{{ base_path }}/browse" class="text-sm text-shelf-muted hover:text-shelf-strong transition-colors">&larr; {{ _('Back to Shelf') }}</a>
             <h1 class="text-lg font-bold text-shelf-accent2 tracking-tight">{{ _('Store Mode') }}</h1>
             <span id="net-dot" class="w-2.5 h-2.5 rounded-full bg-shelf-muted" title="{{ _('Connection status') }}"></span>
         </div>
@@ -42,7 +42,7 @@
         <form id="manual-form" class="flex gap-2">
             <input id="isbn-input" data-testid="isbn-input" type="text" inputmode="numeric" autocomplete="off"
                    placeholder="{{ _('Type or paste ISBN...') }}"
-                   class="flex-1 min-w-0 bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden placeholder-shelf-muted/50">
+                   class="flex-1 min-w-0 bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             <button type="submit" data-testid="check-button"
                     class="px-4 py-3 bg-shelf-hover text-shelf-text rounded-xl text-sm hover:bg-shelf-border transition-colors">
                 {{ _('Check') }}
@@ -84,7 +84,7 @@
             {{ _('Install Shelf on this device') }}
         </button>
 
-        <p class="text-[11px] text-shelf-muted/70 text-center pt-2">
+        <p class="text-[11px] text-shelf-muted text-center pt-2">
             {{ _("Scans of books not in your library are added to your wishlist automatically when you're back online.") }}
         </p>
     </main>

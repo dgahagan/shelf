@@ -41,7 +41,7 @@
                     <select id="labels-preset" name="preset" data-labels-preset
                             class="max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text">
                         {% for p in presets %}
-                        <option value="{{ p.key }}" data-per-sheet="{{ p.per_sheet }}" {% if p.key == default_preset %}selected{% endif %}>{{ p.label }}</option>
+                        <option value="{{ p.key }}" data-per-sheet="{{ p.per_sheet }}" {% if p.key == default_preset %}selected{% endif %}>{{ _(p.label) }}</option>
                         {% endfor %}
                     </select>
                 </div>

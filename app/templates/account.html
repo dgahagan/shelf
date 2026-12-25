@@ -7,7 +7,7 @@
         <p class="text-sm text-shelf-muted mt-1">{{ _('Manage your profile and sign-in details') }}</p>
     </div>
 
-    <div x-data="accountModal" data-display-name="{{ user.display_name or user.username }}" data-language="{{ user.language or '' }}" data-start-page="{{ start_current }}">
+    <div x-data="accountModal" data-display-name="{{ user.display_name or user.username }}" data-language="{{ user.language or '' }}" data-theme="{{ user.theme or '' }}" data-start-page="{{ start_current }}">
     <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-profile">
         <h2 class="text-lg font-bold">{{ _('Profile') }}</h2>
         <div class="mt-4">
@@ -40,6 +40,16 @@
                     </select>
                 </div>
                 {% endif %}
+                <div>
+                    <label for="account-theme" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Theme') }}</label>
+                    {# Saves on change and reloads, like the language: <html> carries the choice. #}
+                    <select id="account-theme" x-model="theme" @change="saveTheme()" :disabled="themeSaving" data-testid="account-theme"
+                            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                        <option value="">{{ _('Automatic (device setting)') }}</option>
+                        <option value="light">{{ _('Light') }}</option>
+                        <option value="dark">{{ _('Dark') }}</option>
+                    </select>
+                </div>
                 <div>
                     <label for="account-start-page" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Installed app opens on') }}</label>
                     {# Saves on change and says so; no reload, nothing on this page changes. #}
@@ -158,7 +168,7 @@
                                 </p>
                             </div>
                             <button type="button" @click="revoke(t.id, t.name)" data-testid="api-token-revoke"
-                                    class="px-3 py-1 text-xs border border-shelf-border rounded-lg text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+                                    class="px-3 py-1 text-xs border border-shelf-border rounded-lg text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
                                 {{ _('Revoke') }}
                             </button>
                         </li>

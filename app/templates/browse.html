@@ -289,7 +289,7 @@
                    x-model="searchQuery"
                    hx-get="{{ base_path }}/api/search" hx-trigger="keyup changed delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
-                   class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50 flex-1 min-w-0">
+                   class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden flex-1 min-w-0">
         </div>
         <div :class="filtersOpen ? 'flex' : 'hidden sm:flex'" class="min-w-0 max-w-full flex-wrap items-center gap-3">
             <!-- Search (hidden on mobile since it's shown above) -->
@@ -297,7 +297,7 @@
                    x-model="searchQuery"
                    hx-get="{{ base_path }}/api/search" hx-trigger="keyup changed delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
-                   class="hidden sm:block bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50 w-48">
+                   class="hidden sm:block bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden w-48">
 
             {% set f = initial_filters or {} %}
             {% include "fragments/romm_platform_filter.html" %}

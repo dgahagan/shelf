@@ -176,6 +176,7 @@ key material.
 - CSV import/export, plus a portable archive — export the whole collection as one zip **including physical copies and cover art** and merge it into a Shelf instance that reads the archive's format version without refetching a cover
 
 ### Multi-User
+- **Light and dark theme** — your device's, or each user's choice
 - **Translated interface** — English, French, German, Italian and Simplified Chinese, following the browser or each user's choice. [Help translate on Weblate](https://hosted.weblate.org/engage/shelf-library/)
 - **Several libraries** — one server can hold several separate libraries, each private to its members; switch between yours from the account menu
 - **Readers** — a child can have a reading history with no login: an owner or member adds them as a reader, and the reader's guardians record their reading by *reading as* them from the account menu, with a banner naming the reader and one click back. A story read together is recorded once for everyone who heard it

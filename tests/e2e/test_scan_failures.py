@@ -161,7 +161,7 @@ def test_a_camera_scan_with_an_expired_session(scan_at, where):
     _on_scan(pg, where)
     _assert_no_sign_in_page(pg, where)
     overlay = pg.locator('[x-show="scanPaused"]')
-    expect(overlay.locator("p.text-white")).to_have_text(SIGNED_OUT)
+    expect(overlay.get_by_test_id("overlay-title")).to_have_text(SIGNED_OUT)
     expect(_pill(pg)).to_be_visible()
     expect(_pill(pg)).to_have_class(re.compile(r"\bbg-shelf-error/30\b"))
     assert pg.evaluate(panel) == before
@@ -173,7 +173,7 @@ def test_a_camera_scan_with_an_expired_session(scan_at, where):
     overlay.get_by_role("button", name="Scan Next").click()
     expect(overlay).to_be_hidden()
     _on_scan(pg, where)
-    expect(overlay.locator("p.text-white")).to_have_text("Scan failed")
+    expect(overlay.get_by_test_id("overlay-title")).to_have_text("Scan failed")
     expect(_pill(pg)).to_be_visible()
     expect(link).to_be_hidden()
 
@@ -184,7 +184,7 @@ def test_a_camera_scan_answered_by_a_plain_401(scan_at, where):
     pg.route("**" + where["api"], lambda route: route.fulfill(status=401, body=""))
     _on_scan(pg, where)
     overlay = pg.locator('[x-show="scanPaused"]')
-    expect(overlay.locator("p.text-white")).to_have_text(SIGNED_OUT)
+    expect(overlay.get_by_test_id("overlay-title")).to_have_text(SIGNED_OUT)
     expect(overlay.get_by_test_id("overlay-sign-in")).to_be_visible()
 
 

@@ -3,6 +3,7 @@ import re
 
 import httpx
 
+from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.services import authors as authors_svc
 from app.services import outbound, provider_result
@@ -214,7 +215,7 @@ async def search_covers(
 async def test_connection(api_key: str) -> dict:
     """Validate a key without returning provider response bodies or secrets."""
     if not _api_headers(api_key):
-        return {"ok": False, "message": "No API key configured"}
+        return {"ok": False, "message": i18n.gettext("No API key configured")}
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             resp = await outbound.fetch(
@@ -225,16 +226,16 @@ async def test_connection(api_key: str) -> dict:
                 headers=_api_headers(api_key),
             )
     except Exception:
-        return {"ok": False, "message": "Connection failed — check network"}
+        return {"ok": False, "message": i18n.gettext("Connection failed — check network")}
 
     if resp.status_code == 200:
-        return {"ok": True, "message": "Connected to Google Books"}
+        return {"ok": True, "message": i18n.gettext("Connected to Google Books")}
     # 400 belongs here, not in the generic branch: Google Books answers an
     # invalid key with 400 badRequest ("API key not valid"), never 401 or 403
     # (GOTCHAS G64) — shared with `lookup` as `_AUTH_STATUSES` so the two
     # cannot disagree about what counts as a rejection.
     if resp.status_code in _AUTH_STATUSES:
-        return {"ok": False, "message": "Google Books rejected the API key"}
+        return {"ok": False, "message": i18n.gettext("Google Books rejected the API key")}
     if resp.status_code == 429:
-        return {"ok": False, "message": "Google Books quota exceeded"}
-    return {"ok": False, "message": f"Google Books returned HTTP {resp.status_code}"}
+        return {"ok": False, "message": i18n.gettext("Google Books quota exceeded")}
+    return {"ok": False, "message": i18n.gettext("Google Books returned HTTP %(code)s") % {"code": resp.status_code}}

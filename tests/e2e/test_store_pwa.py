@@ -64,7 +64,7 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
 
         # Load store mode online: SW installs, library data lands in localStorage
         pg.goto(f"{live_server['url']}/store")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         pg.wait_for_function(
             "navigator.serviceWorker.ready.then(r => !!navigator.serviceWorker.controller)"
         )
@@ -73,7 +73,7 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
         ctx.set_offline(True)
         pg.reload()
         expect(pg.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"))
 
         def check(isbn):
             pg.get_by_test_id("isbn-input").fill(isbn)
@@ -122,7 +122,7 @@ def test_sync_now_sends_a_scan_whose_own_sync_failed(live_server, browser, setup
     try:
         pg = _login(live_server, ctx, setup_admin)
         pg.goto(f"{live_server['url']}/store")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
 
         answers = [
             {"status": 500, "body": ""},
@@ -162,7 +162,7 @@ def test_a_neither_item_reads_not_in_library_offline(live_server, browser, setup
         pg = _login(live_server, ctx, setup_admin)
 
         pg.goto(f"{live_server['url']}/store")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         _wait_for_sw_control(pg)
 
         ctx.set_offline(True)
@@ -241,7 +241,7 @@ IOS_UA = (
 def _start_store_camera(live_server, ctx, setup_admin):
     pg = _login(live_server, ctx, setup_admin)
     pg.goto(f"{live_server['url']}/store")
-    expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+    expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
     pg.get_by_test_id("camera-toggle").click()
     return pg
 
@@ -304,7 +304,7 @@ def _store_loaded(live_server, ctx, setup_admin):
         insert_item(live_server["data_dir"], title="Flush Baseline Book", isbn=BASELINE_ISBN)
     pg = _login(live_server, ctx, setup_admin)
     pg.goto(f"{live_server['url']}/store")
-    expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+    expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
     return pg
 
 
@@ -561,7 +561,7 @@ def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_serve
         assert info.value.status == 409, info.value.status
         expect(pg.locator("#sync-hint")).to_have_text(HINT)
         expect(pg.get_by_test_id("queue-count")).to_have_text("1")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         keys = pg.evaluate(
             "() => Object.keys(localStorage).filter(k => k.indexOf('shelf-store-data') === 0)")
         assert len(keys) == 1 and keys[0].startswith("shelf-store-data:2:"), keys
@@ -589,7 +589,7 @@ def test_switching_library_keeps_the_scan_and_the_dataset_per_library(live_serve
         finally:
             conn.close()
         assert row is not None and row[0] == 1
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
         keys = pg.evaluate(
             "() => Object.keys(localStorage).filter(k => k.indexOf('shelf-store-data') === 0)")
         assert len(keys) == 1 and keys[0].startswith("shelf-store-data:1:"), keys
@@ -778,7 +778,7 @@ def test_offline_miss_names_the_other_library_that_owns_it(live_server, browser,
         ctx.set_offline(True)
         pg.reload()
         expect(pg.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"))
 
         also_in = pg.get_by_test_id("verdict-also-in")
         _scan(pg, ELSEWHERE_ISBN)
@@ -821,7 +821,7 @@ def test_a_full_storage_drops_only_the_other_libraries_codes(live_server, browse
         keys_js = ("(p) => Object.keys(localStorage).filter(k => k.indexOf(p) === 0)")
         assert len(pg.evaluate(keys_js, "shelf-store-elsewhere")) == 1
         before_count = int(
-            pg.get_by_test_id("status-line").inner_text().split(" titles cached")[0].split()[-1])
+            re.search(r"(\d+) titles? cached", pg.get_by_test_id("status-line").inner_text()).group(1))
 
         insert_item(live_server["data_dir"], title="Fresh Own Book", isbn=FRESH_OWN_ISBN)
         pg.evaluate(
@@ -876,7 +876,7 @@ def test_a_stored_note_never_blocks_the_own_dataset_under_a_shared_quota(
         keys_js = ("(p) => Object.keys(localStorage).filter(k => k.indexOf(p) === 0)")
         assert len(pg.evaluate(keys_js, "shelf-store-elsewhere")) == 1
         before_count = int(
-            pg.get_by_test_id("status-line").inner_text().split(" titles cached")[0].split()[-1])
+            re.search(r"(\d+) titles? cached", pg.get_by_test_id("status-line").inner_text()).group(1))
 
         # A budget of exactly what is stored now: the grown own dataset fits
         # only once the note's bytes are freed (the note outweighs one title).
@@ -1042,7 +1042,7 @@ def test_a_full_storage_frees_the_other_libraries_codes_for_a_scan(live_server, 
         note_js = ("() => Object.keys(localStorage)"
                    ".filter(k => k.indexOf('shelf-store-elsewhere') === 0)"
                    ".map(k => localStorage.getItem(k).length)")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"))
         # The note must outweigh the queue entry it makes room for.
         assert pg.evaluate(note_js)[0] > 150
         _fill_storage(pg)
@@ -1079,7 +1079,7 @@ def test_blocked_storage_still_reads_the_library_and_posts(live_server, browser,
         # G52: this context has its own login, so an init script is safe.
         pg.add_init_script(BLOCKED_STORAGE[how])
         pg.goto(f"{live_server['url']}/store")
-        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
 
         _scan(pg, BASELINE_ISBN)
         expect(pg.get_by_test_id("verdict")).to_contain_text("OWNED")

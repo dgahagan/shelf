@@ -322,7 +322,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                     {
                         "status": "error",
                         "isbn": raw,
-                        "message": (
+                        "message": i18n.gettext(
                             "Couldn’t safely verify the selected book right now — "
                             "scan the printed ISBN or try again"
                         ),
@@ -864,14 +864,9 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
             "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)), "media_type": media_type,
         },
     )
-    toast_message = f"{'Added to wishlist' if mode == 'wishlist' else 'Added'}: {card['title'][:50]}"
     # Say what actually happened. Silently dropping the cover would leave the
     # user with a coverless item and no idea why; the item page can retry it.
-    if cover_failed:
-        toast_message += " — cover could not be saved"
-    resp.headers["HX-Trigger"] = items_common._toast_header(
-        toast_message, "warning" if cover_failed else "success"
-    )
+    resp.headers["HX-Trigger"] = items_common._added_toast(card["title"], "added", mode, cover_failed=cover_failed)
     return items_common.with_fill_oob(request, resp)
 
 
@@ -1423,12 +1418,15 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
     if item["hardcover_user_book_id"] and item["media_type"] in BOOK_MEDIA_TYPES:
         background.spawn(_push_status_to_hardcover(item_id, status))
 
-    label = status_labels(item["media_type"]).label(status) or "Cleared"
+    label = status_labels(item["media_type"]).label(status)
+    message = i18n.gettext("Status: Cleared")
+    if label:
+        message = i18n.gettext("Status: %(status)s") % {"status": i18n.gettext(label)}
     resp = templates.TemplateResponse(
         request, "fragments/reading_status.html",
         {"item": item, "reading_history": reading_history, "finish_panel": finish_panel},
     )
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Status: {label}", events=("reads-changed",))
+    resp.headers["HX-Trigger"] = items_common._toast_header(message, events=("reads-changed",))
     return resp
 
 
@@ -1536,10 +1534,11 @@ async def delete_item(item_id: row_ids.RowId, _=Depends(require_role("editor")))
     A second call on the same id is a no-op and still answers 200."""
     with get_db() as db:
         row = db.execute("SELECT title FROM items_live WHERE id = ?", (item_id,)).fetchone()
-        title = row["title"] if row else "Item"
+        title = row["title"] if row else i18n.gettext("Item")
         item_write.trash_item(db, item_id)
     resp = HTMLResponse('{"ok": true}', headers={"Content-Type": "application/json"})
-    resp.headers["HX-Trigger"] = items_common._toast_header(f"Moved to Trash: {title[:50]}")
+    resp.headers["HX-Trigger"] = items_common._toast_header(
+        i18n.gettext("Moved to Trash: %(title)s") % {"title": title[:50]})
     return resp
 
 

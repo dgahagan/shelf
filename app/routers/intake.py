@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, UploadFile, File
 from pydantic import BaseModel, field_validator
 
 from app import background, i18n
+from app.i18n import N_
 from app.auth import require_role
 from app.features import require_feature
 from app.config import (
@@ -41,7 +42,7 @@ router = APIRouter(
 )
 
 MAX_PHOTO_DIMENSION = MAX_INGEST_LONG_EDGE  # sanity bound on client-reported pixels
-_LOCATION_ERROR = "Selected location no longer exists — choose another location"
+_LOCATION_ERROR = N_("Selected location no longer exists — choose another location")
 
 # Same five types cover enrichment treats as the book catalogue.
 BOOK_SEARCH_MEDIA_TYPES = cover_queue.COVER_REQUEUE_MEDIA_TYPES
@@ -658,7 +659,7 @@ async def confirm_books(payload: IntakeConfirm):
         with get_db() as db:
             location_id = validated_location_id(db, payload.location_id)
     except UnknownLocationError:
-        return {"ok": False, "message": _LOCATION_ERROR}
+        return {"ok": False, "message": i18n.gettext(_LOCATION_ERROR)}
 
     added, skipped = [], []
     new_item_ids: list[int] = []
