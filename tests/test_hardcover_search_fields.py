@@ -20,7 +20,7 @@ OTHER = {"id": "2", "title": "Emma"}
 DOC = {
     "id": "1", "title": "Dune", "author_names": ["Frank Herbert"], "description": "Sand.",
     "image": {"url": "https://assets.test/dune.jpg"}, "release_year": 1965,
-    "featured_series": {"name": "Dune Saga", "position": 1}, "isbns": [ISBN, "0306406152"],
+    "featured_series": {"position": 1, "series": {"id": 5, "name": "Dune Saga"}}, "isbns": [ISBN, "0306406152"],
     "rating": 4.25, "pages": 604,
 }
 READ = {
@@ -116,8 +116,9 @@ def test_the_results_page_gets_nothing_of_a_match(admin_client, db, token):
     ({"isbns": [None, 5, ISBN]}, {"isbn": ISBN}),
     ({"author_names": "Frank Herbert"}, {"authors": "Frank Herbert"}),
     ({"author_names": [None, 5, "Frank Herbert"]}, {"authors": "Frank Herbert"}),
-    ({"featured_series": {"name": ["x"], "position": 2}}, {"series_name": None, "series_position": 2}),
-    ({"featured_series": {"name": "Dune Saga", "position": "1"}}, {"series_position": None}),
+    ({"featured_series": {"position": 2, "series": {"name": ["x"]}}}, {"series_name": None, "series_position": 2}),
+    ({"featured_series": {"position": 2, "series": "Dune Saga"}}, {"series_name": None, "series_position": 2}),
+    ({"featured_series": {"position": "1", "series": {"name": "Dune Saga"}}}, {"series_position": None}),
     ({"featured_series": None, "series_names": ["Dune Saga", "Other"]}, {"series_position": None}),
     ({"featured_series": None, "series_names": [None, "Dune Saga"]}, {"series_position": None}),
     ({"featured_series": None, "series_names": "Dune Saga"},
@@ -183,7 +184,7 @@ def test_the_results_page_shows_an_odd_result_and_it_can_be_added(admin_client, 
     from html.parser import HTMLParser
 
     odd = {**DOC, "id": "x1", "image": None, "rating": "4", "release_year": ["x"], "pages": "604",
-           "featured_series": {"name": "Dune Saga", "position": "one"}, "isbns": {"a": 1},
+           "featured_series": {"position": "one", "series": {"name": "Dune Saga"}}, "isbns": {"a": 1},
            "description": ["x"]}
     _answers({"hits": [{"document": odd}, {"document": OTHER}]})
 
