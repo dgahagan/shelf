@@ -2,6 +2,13 @@
     <p class="text-shelf-accent2 text-sm font-medium mb-1">{{ _('Administration') }}</p>
     <h1 class="text-3xl font-bold">{{ _('Settings') }}</h1>
     <p class="text-shelf-muted mt-2">{{ _('Manage your library, connected services, data and user access.') }}</p>
+    {% if user.is_server_admin %}
+    <p class="text-sm text-shelf-muted mt-2" data-testid="settings-version">
+        {%- if shelf_build.number is none %}{{ _('Version unknown') }}
+        {%- elif shelf_build.is_release %}{{ _('Shelf %(version)s', version=shelf_build.number) }}
+        {%- else %}{{ _('Shelf %(version)s, built from source', version=shelf_build.number) }}
+        {%- endif %} · <a href="{{ base_path }}/settings/version" class="text-shelf-accent2 hover:underline">{{ _('What changed') }}</a></p>
+    {% endif %}
 </div>
 
 {# Known codes only: never reflect arbitrary query-string text. #}

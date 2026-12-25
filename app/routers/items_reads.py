@@ -1,5 +1,6 @@
 """A reader's own reads of an item: add a past read, edit a read's dates,
-delete a read (reading life, part 3a, T6).
+delete a read (reading life, part 3a, T6), and record one finish for several
+people (`app/services/finish_together.py`).
 
 Split out of `app/routers/items.py`, which sits at its size cap, in the
 shape of `items_rating.py`. A read is personal, so a viewer manages their
@@ -14,6 +15,7 @@ with the dates they typed kept (G145, codex-R11). An unseen item or an
 unknown read answers 404 with an error toast, since htmx swaps no 4xx body.
 """
 
+import json
 import re
 from datetime import date
 
@@ -25,7 +27,7 @@ from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
 from app.row_ids import RowId
-from app.services import journal, reading
+from app.services import finish_together, guardians, journal, membership, reading
 from app.services.item_write import update_item_fields
 
 router = APIRouter(prefix="/api")
@@ -71,23 +73,35 @@ def _dates(started: str, ended: str, stored: tuple[str | None, str | None] = (No
 
 def _render(request: Request, db, item_id: int, *, message: str | None = None,
             error: dict | None = None, focus_after_delete: bool = False,
-            stale_delete: int | None = None):
+            stale_delete: int | None = None, history_open: bool = True,
+            finish: dict | None = None):
     """The reading-status fragment, with the history open (codex-R11) and,
     for a refusal the reader can correct, the error and their typed dates.
     `focus_after_delete` marks the surviving summary `autofocus`, so keyboard
     focus has somewhere to land once the deleted read's button is gone (G188).
     `stale_delete` names a read whose delete was refused because its entry
     count changed since the confirm was drawn (codex-D1): its row says so and
-    its Delete button, carrying the fresh count, takes focus."""
+    its Delete button, carrying the fresh count, takes focus.
+    `finish` is laid over the **Record a finish** panel, when there is one:
+    what was sent, and what is wrong with it."""
     item = db.execute(
         "SELECT i.*, l.name as location_name FROM items_live i "
         "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.id = ?",
         (item_id,),
     ).fetchone()
+    if item is None:  # gone since the finish was recorded; the others hold the lock
+        return _refusal(i18n.gettext("Not found"), 404)
+    panel = finish_together.panel(db, item)
+    if panel and finish:
+        panel.update(finish)
+        if "ticked" in finish:
+            for person in panel["people"]:
+                person["ticked"] = person["id"] in finish["ticked"]
     context = {
         "item": item,
         "reading_history": reading.history(db, item_id),
-        "history_open": True,
+        "history_open": history_open,
+        "finish_panel": panel,
         "read_error": error,
         "focus_after_delete": focus_after_delete,
         "stale_delete": stale_delete,
@@ -118,9 +132,10 @@ async def add_read(request: Request, item_id: RowId, started: str = Form(""),
                    ended: str = Form(""), _=Depends(require_role("viewer"))):
     """Add a past read: a closed `finished` read with the given dates."""
     with get_db() as db:
-        # The write lock first (G18), then the visibility gate.
+        # The write lock first (G18), then the membership, then the visibility gate.
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        if not membership.actor_is_member(db) or not db.execute(
+                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         start, end, error = _dates(started, ended)
@@ -146,7 +161,8 @@ async def edit_read(request: Request, item_id: RowId, read_id: RowId,
     """Edit one read's dates. An open read takes no end date."""
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        if not membership.actor_is_member(db) or not db.execute(
+                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         user_id = household.scope_user(db)
@@ -188,7 +204,8 @@ async def delete_read(request: Request, item_id: RowId, read_id: RowId,
     at 200, with the fresh count and a sentence saying why."""
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        if not membership.actor_is_member(db) or not db.execute(
+                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         user_id = household.scope_user(db)
@@ -203,3 +220,104 @@ async def delete_read(request: Request, item_id: RowId, read_id: RowId,
         _project(db, user_id, item_id, before)
         return _render(request, db, item_id, message=i18n.gettext("Read deleted"),
                        focus_after_delete=True)
+
+
+def _finish_error(who: list[str], ended: str, how: str, key: str) -> tuple[str, str] | None:
+    """What is wrong with a sent finish, as `(field, sentence)`, or None."""
+    if not finish_together.is_key(key) or how not in ("together", "own"):
+        return "form", i18n.gettext("Something was missing from the form. Try again.")
+    if not who:
+        return "who", i18n.gettext("Tick at least one person")
+    if not ended:
+        return "ended", i18n.gettext("Enter the date it was finished")
+    _start, day, error = _dates("", ended)
+    if error:
+        return "ended", error
+    if day > date.today().isoformat():
+        return "ended", i18n.gettext("The date cannot be in the future")
+    return None
+
+
+def _refuse_finish(request: Request, db, item_id: int, field: str, message: str, sent: dict,
+                   *, recorded: list[dict] = (), without_panel: str | None = None):
+    """The panel again, open, with the sentence beside `field` and what was
+    sent kept. When there is no panel any more (the person's last reader is
+    gone), the sentence is an error toast, or nobody would see it (G145);
+    `without_panel` is the sentence for that case, where it differs."""
+    resp = _render(request, db, item_id, history_open=False,
+                   finish={**sent, "open": True, "fix": field, "error": message})
+    if resp.status_code != 200:
+        return resp
+    events = ("reads-changed",) if recorded else ()
+    if resp.context["finish_panel"] is None:
+        resp.headers["HX-Trigger"] = items_common._toast_header(
+            without_panel or message, "error", events=events)
+    elif events:
+        resp.headers["HX-Trigger"] = json.dumps({event: True for event in events})
+    return resp
+
+
+def _names(people: list[dict]) -> str:
+    return ", ".join(person["name"] for person in people)
+
+
+@router.post("/items/{item_id}/finish")
+async def record_finish(request: Request, item_id: RowId, who: list[str] = Form([]),
+                        ended: str = Form(""), how: str = Form(""), key: str = Form(""),
+                        _=Depends(require_role("viewer"))):
+    """Record one finish for the signed-in person and readers they look after.
+
+    `key` names this submission, so sending the same form twice records once.
+    A refusal keeps it, so a form that was half recorded is completed by
+    sending it again; only a malformed one is replaced. No Hardcover push."""
+    ended = ended.strip()
+    ids = [guardians.parse_id(value) for value in who]
+    sent = {"ticked": set(ids), "ended": ended, "together": how != "own"}
+    if finish_together.is_key(key):
+        sent["key"] = key
+    with get_db() as db:
+        # The item before the form, so a hidden or missing one says only that.
+        try:
+            finish_together.check_item(db, item_id)
+        except finish_together.NoSuchBook:
+            return _refusal(i18n.gettext("Not found"), 404)
+        error = _finish_error(who, ended, how, key)
+        if error:
+            return _refuse_finish(request, db, item_id, *error, sent)
+    try:
+        if None in ids:
+            raise finish_together.NotYours("an id that is not one")
+        # Opens its own connections, so outside the block above (G112).
+        result = finish_together.record(item_id, ids, ended, together=how == "together", key=key)
+    except finish_together.NoSuchBook:
+        return _refusal(i18n.gettext("Not found"), 404)
+    except finish_together.NotYours as exc:
+        if exc.recorded:
+            names = _names(exc.recorded)
+            message = i18n.gettext(
+                "Already recorded for %(names)s. The people you can record for have changed. "
+                "Leave %(names)s ticked and send it again to fill in the rest. "
+                "Nobody is recorded twice.") % {"names": names}
+            without_panel = i18n.gettext(
+                "Recorded for %(names)s. You can no longer record for anyone else."
+            ) % {"names": names}
+        else:
+            message = i18n.gettext("The people you can record for have changed. "
+                                   "Check who is ticked and send it again.")
+            without_panel = i18n.gettext(
+                "Nothing was recorded. You can no longer record for anyone else.")
+        with get_db() as db:
+            return _refuse_finish(request, db, item_id, "who", message, sent,
+                                  recorded=exc.recorded, without_panel=without_panel)
+    with get_db() as db:
+        # The history opens on the new read, when the person shown has one.
+        shown = household.scope_user(db)
+        resp = _render(request, db, item_id, finish={"focus": True},
+                       history_open=any(p["id"] == shown for p in result.recorded))
+    if resp.status_code == 200:
+        resp.headers["HX-Trigger"] = (
+            items_common._toast_header(
+                i18n.gettext("Finish recorded for %(names)s") % {"names": _names(result.recorded)},
+                events=("reads-changed",))
+            if result.recorded else items_common._toast_header(i18n.gettext("Already recorded")))
+    return resp

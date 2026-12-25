@@ -38,7 +38,7 @@ from app import household
 from app.auth import TOKEN_VERSION_HIGH_WATER
 from app.live_user import require_live_user
 from app.row_ids import fits_sqlite_int
-from app.services import membership
+from app.services import membership, shared_reads
 
 NAME_MAX = 40
 USERNAME_MIN = 2
@@ -320,7 +320,8 @@ def promote(db, reader_id: int, actor_id: int, username: str, password_hash: str
 
     A guardian only. The UPDATE comes first, so a username another account
     holds is `UsernameTaken` before anything else is written; then the
-    reader's guardian rows go. The membership stays `viewer`.
+    reader's guardian rows go. The membership stays `viewer`. A reader who
+    never chose whether shared reads count keeps counting them.
     """
     _need_transaction(db)
     username = (username or "").strip()
@@ -339,6 +340,7 @@ def promote(db, reader_id: int, actor_id: int, username: str, password_hash: str
         if "users.username" in str(exc):
             raise UsernameTaken(f"username {username!r} is taken") from None
         raise
+    shared_reads.keep_counting(db, reader_id)
     db.execute(
         "DELETE FROM reader_guardians WHERE reader_id = ? "
         "AND household_id = (SELECT household_id FROM temp._scope)",

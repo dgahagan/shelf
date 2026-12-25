@@ -6,16 +6,19 @@ other user data reach SVG text nodes. No JS: hover uses native <title>
 tooltips, which keeps the page fully CSP-compliant.
 
 Visual spec (see .devdocs/archive/completed/STATS_DASHBOARD.md): single-hue marks in the
-brand accent (validated against the dark surface), bars <=24px with 4px
+brand accent, in the page's theme, bars <=24px with 4px
 rounded data-ends, 2px lines, 10%-opacity area fills, hairline gridlines,
-value labels in text tokens.
+value labels in text tokens. Each <text> that prints a value carries
+`data-chart-value`; tick and axis labels do not.
 """
 from markupsafe import escape
 
-MARK = "#6366f1"        # validated vs card surface #1a1d27
-GRID = "#262b3d"        # hairline, one step off the surface
-TEXT_MUTED = "#94a3b8"
-TEXT = "#e2e8f0"
+# The theme's colours (static/css/input.css): SVG attributes take a CSS variable.
+MARK = "var(--shelf-accent)"
+GRID = "var(--shelf-border)"
+TEXT_MUTED = "var(--shelf-muted)"
+TEXT = "var(--shelf-text)"
+CARD = "var(--shelf-card)"      # the surface the charts stand on
 
 _FONT = 'font-family="inherit"'
 
@@ -123,7 +126,7 @@ def column_chart(pairs: list[tuple[str, float]], width: int = 460, height: int =
         # value labels: every column when few, else only the max and the latest
         if v > 0 and (n <= _VALUE_LABEL_MAX_COLUMNS or i == max_idx or i == n - 1):
             labels.append(
-                f'<text x="{bx + bar_w / 2:.1f}" y="{by - 4:.1f}" text-anchor="middle" '
+                f'<text data-chart-value x="{bx + bar_w / 2:.1f}" y="{by - 4:.1f}" text-anchor="middle" '
                 f'fill="{TEXT}" font-size="10">{value_prefix}{_fmt(v)}{value_suffix}</text>'
             )
 
@@ -183,8 +186,8 @@ def area_chart(points: list[tuple[str, float]], width: int = 460, height: int = 
         f'<polyline points="{line}" fill="none" stroke="{MARK}" stroke-width="2" '
         f'stroke-linecap="round" stroke-linejoin="round"/>'
         f'{hover}'
-        f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="4" fill="{MARK}" stroke="#1a1d27" stroke-width="2"/>'
-        f'<text x="{end_x + 8:.1f}" y="{end_y + 3.5:.1f}" fill="{TEXT}" font-size="10">'
+        f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="4" fill="{MARK}" stroke="{CARD}" stroke-width="2"/>'
+        f'<text data-chart-value x="{end_x + 8:.1f}" y="{end_y + 3.5:.1f}" fill="{TEXT}" font-size="10">'
         f'{value_prefix}{_fmt(end_value)}{value_suffix}</text>'
         f'{"".join(xlabels)}</svg>'
     )
@@ -220,7 +223,7 @@ def hbar_chart(pairs: list[tuple[str, float]], width: int = 460,
             f'<text x="{label_w}" y="{cy + 3.5:.1f}" text-anchor="end" fill="{TEXT_MUTED}" '
             f'font-size="11">{escape(shown)}</text>'
             f'<path d="{path}" fill="{MARK}"><title>{escape(f"{label}: {value_prefix}{_fmt(v)}{value_suffix}")}</title></path>'
-            f'<text x="{x0 + bw + 6:.1f}" y="{cy + 3.5:.1f}" fill="{TEXT}" '
+            f'<text data-chart-value x="{x0 + bw + 6:.1f}" y="{cy + 3.5:.1f}" fill="{TEXT}" '
             f'font-size="11">{value_prefix}{_fmt(v)}{value_suffix}</text>'
         )
 

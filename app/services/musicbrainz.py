@@ -300,6 +300,9 @@ async def lookup_release(
         client,
         f"{config.musicbrainz_url()}/release/{release_id}",
         max_bytes=max_bytes,
+        # A merged release answers 301 to the one that replaced it, so the
+        # payload's id can differ from `release_id`.
+        follow_redirects=True,
         params={"inc": _RELEASE_INCLUDES, "fmt": "json"},
     )
     if not result.found:

@@ -54,8 +54,8 @@ behind the same proxy adds the prefix itself: `https://home.example/shelf/api/v1
 3. Type a name that says where the token goes, for example `homepage`, and
    click **Create**.
 4. Click **Copy**, and put the token in your dashboard's secret store now.
-   If the copy fails (some browsers block the clipboard on a self-signed
-   certificate), the token is selected in its box so you can copy it by hand.
+   If the browser allows no copy at all, the token is selected in its box so
+   you can copy it by hand.
 
 The list shows each token's name, the start of the token, when it was
 created and when it was last used. "Last used" updates at most once a

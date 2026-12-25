@@ -144,7 +144,7 @@ async def fetch_platforms(
     except (httpx.TimeoutException, httpx.TransportError) as exc:
         raise RomMError(i18n.gettext("Could not connect to RomM")) from exc
     if response.status_code != 200:
-        raise RomMError(f"RomM returned HTTP {response.status_code}")
+        raise RomMError(i18n.gettext("RomM returned HTTP %(code)s") % {"code": response.status_code})
     try:
         raw = response.json()
     except ValueError as exc:
@@ -254,7 +254,8 @@ async def _fetch_page(
             if attempt < PAGE_RETRIES:
                 await asyncio.sleep(PAGE_RETRY_BACKOFF * (2**attempt))
                 continue
-        raise RomMError(f"RomM returned HTTP {response.status_code} while listing ROMs")
+        raise RomMError(
+            f"RomM returned HTTP {response.status_code} while listing ROMs")  # i18n: ok — logged and counted only
 
     if response is None or response.status_code != 200:
         raise RomMError(i18n.gettext("RomM ROM listing failed"))

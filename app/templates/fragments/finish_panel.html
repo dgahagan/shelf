@@ -1,0 +1,56 @@
+{#- Record one finish for several people: the signed-in person and the readers
+    they look after. Included by fragments/reading_status.html, whose `ctl` and
+    `btn` it uses, only when `finish_panel` (`finish_together.panel`) is set.
+
+    A refusal draws it open with what was sent, `error` beside the field `fix`
+    names, and that field focused. After a success it is closed and its summary
+    takes focus (G188). The submit button has no data-busy-keep-enabled: the
+    reply holds a new key, so a second press would record a second time.
+    `novalidate`: the server judges the date, and says so (G270). -#}
+{% set fp = finish_panel %}
+{% set fid = 'finish-error-' ~ item.id %}
+{% set tick = "h-4 w-4 shrink-0 accent-shelf-accent" %}
+{% set choice = "inline-flex items-center gap-2 py-2 max-w-full text-shelf-text cursor-pointer" %}
+{% macro problem(field) %}{% if fp.fix == field %}<p id="{{ fid }}" class="mt-1 text-shelf-error wrap-anywhere" role="alert" data-testid="finish-error">{{ fp.error }}</p>{% endif %}{% endmacro %}
+<details class="mt-2" data-testid="finish-panel"{% if fp.open %} open{% endif %}>
+    <summary id="finish-summary-{{ item.id }}" class="py-2 text-xs text-shelf-muted cursor-pointer hover:text-shelf-text" data-testid="finish-summary"{% if fp.focus %} autofocus{% endif %}>{{ _('Record a finish') }}</summary>
+    <form hx-post="{{ base_path }}/api/items/{{ item.id }}/finish" hx-target="#reading-status-section" hx-swap="outerHTML" novalidate
+          class="mt-1 space-y-2 text-xs text-shelf-muted" data-testid="finish-form">
+        <input type="hidden" id="finish-key-{{ item.id }}" name="key" value="{{ fp.key }}">
+        <fieldset{% if fp.fix == 'who' %} aria-describedby="{{ fid }}"{% endif %}>
+            <legend class="font-medium">{{ _('Who finished it?') }}</legend>
+            <div class="flex flex-wrap gap-x-4">
+                {% for p in fp.people %}
+                <label class="{{ choice }}">
+                    <input type="checkbox" name="who" value="{{ p.id }}" id="finish-who-{{ item.id }}-{{ p.id }}" class="{{ tick }}"{% if p.ticked %} checked{% endif %}{% if loop.first and fp.fix == 'who' %} autofocus{% endif %}>
+                    <span class="min-w-0 wrap-anywhere">{% if p.me %}{{ _('%(name)s (you)', name=p.name) }}{% else %}{{ p.name }}{% endif %}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {{ problem('who') }}
+        </fieldset>
+        <fieldset>
+            <legend class="sr-only">{{ _('How was it read?') }}</legend>
+            <div class="flex flex-wrap gap-x-4">
+                <label class="{{ choice }}">
+                    <input type="radio" name="how" value="together" id="finish-how-together-{{ item.id }}" class="{{ tick }}"{% if fp.together is not false %} checked{% endif %}>
+                    <span>{{ _('Read together') }}</span>
+                </label>
+                <label class="{{ choice }}">
+                    <input type="radio" name="how" value="own" id="finish-how-own-{{ item.id }}" class="{{ tick }}"{% if fp.together is false %} checked{% endif %}>
+                    <span>{{ _('Each on their own') }}</span>
+                </label>
+            </div>
+        </fieldset>
+        <div>
+            <div class="flex flex-wrap items-end gap-2">
+                <label class="flex flex-col gap-0.5">
+                    <span>{{ _('Finished on') }}</span>
+                    <input type="date" name="ended" id="finish-ended-{{ item.id }}" max="{{ fp.today }}" class="{{ ctl }}" value="{{ fp.ended if fp.ended is defined else fp.today }}"{% if fp.fix == 'ended' %} aria-invalid="true" aria-describedby="{{ fid }}" autofocus{% endif %}>
+                </label>
+                <button type="submit" id="finish-submit-{{ item.id }}" data-testid="finish-submit" class="{{ btn }}"{% if fp.fix == 'form' %} autofocus{% endif %}>{{ _('Record') }}</button>
+            </div>
+            {{ problem('ended') }}{{ problem('form') }}
+        </div>
+    </form>
+</details>

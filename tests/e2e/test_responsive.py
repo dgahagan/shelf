@@ -53,6 +53,18 @@ pytestmark = pytest.mark.e2e
 # `md` seam had been passing locally by 4px while failing on CI by 8px.
 VIEWPORTS = (320, 390, 430, 640, 768, 1024)
 
+# The page walk also runs in German, whose words are longer than the English
+# ones, so a row that fits in English can still be too wide. Four widths:
+# 320 is where two Settings tabs broke, 390 is the usual phone, 640 is the
+# width of the `sm:` seam, and 700 lies above that seam, where a row that has
+# room at the seam's own width can still be too tight.
+_ENGLISH = ("en-US", "en")
+_GERMAN = ("de-DE", "de")
+PAGE_WALKS = (
+    *(pytest.param(w, *_ENGLISH, id=str(w)) for w in VIEWPORTS),
+    *(pytest.param(w, *_GERMAN, id=f"de-{w}") for w in (320, 390, 640, 700)),
+)
+
 # (label, path template, data-testid to click after load or None)
 #
 # Settings is enumerated per tab: each pane is a separate `x-show` subtree, so
@@ -78,10 +90,30 @@ PAGES = (
     ("settings:features", "/settings", "tab-features"),
     ("shelf fill", "/shelf-fill", None),
     ("up next", "/up-next", None),
+    ("trip suggestions", "/trip?plan=1", None),
+    ("version", "/settings/version", None),
+    # Five pages that are only worth measuring with a row on them: `walk_rows`
+    # seeds the rows and `SHOWN` names the element that proves they are drawn.
+    ("labels", "/labels", None),
+    ("borrow requests", "/borrow-requests", None),
+    ("cover review", "/cover-review", None),
+    ("audit report", "/audits/{audit_id}", None),
+    ("music release", "/music/item/{release_item_id}", None),
     # Last: /store registers a service worker, and nothing should navigate
     # through this context after that.
     ("store", "/store", None),
 )
+
+# What must be visible before a page is measured. Looked at, never clicked: these
+# are buttons that print or send, unlike the test ids in `PAGES`.
+SHOWN = {
+    "labels": "[data-testid=labels-print]",
+    "borrow requests": 'main:has([data-testid=borrow-request-row][data-request-id="{request_id}"])'
+                       ':has([data-testid=borrow-request-decided] a[href$="/item/{returned_item_id}"])',
+    "cover review": '[data-testid=cover-review-card][data-item-id="{cover_item_id}"]',
+    "audit report": "#audit-report [data-audit-row]",
+    "music release": 'form[action$="/refresh"] button',
+}
 
 # Innermost overflowing elements + the document's own geometry. Returned as one
 # object so a failure needs a single round trip.
@@ -178,8 +210,8 @@ _MEASURE = r"""
 
 # Below this many pixels of *content* box, a text field renders so few
 # characters that it is functionally broken. 80px is set just under the
-# narrowest control that survives the current layout (87px, the add-user row at
-# 320px) and comfortably above G43's 26px evidence — tighten it as layouts
+# narrowest control that survives the current layout (85px, the publisher and
+# year in item_edit.html at 320px) and comfortably above G43's 26px evidence — tighten it as layouts
 # improve, but never loosen it to make a regression pass.
 _MIN_CONTENT_PX = 80
 
@@ -357,15 +389,90 @@ def wide_music_item(live_server):
     return item_id
 
 
+# A word with no place to break: it must wrap inside the page, not widen it.
+_LONG_WORD = "Donaudampfschifffahrtselektrizitaetenhauptbetriebswerk"
+
+
+@pytest.fixture(scope="module")
+def walk_rows(live_server, setup_admin):
+    """The rows behind the pages in `SHOWN`, removed when the module ends.
+
+    Removed, unlike `wide_item`: other files count waiting requests and look at
+    the first card of the cover queue (G253).
+    """
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    conn.execute("PRAGMA foreign_keys = ON")
+    items, places = [], []
+
+    def add(table, **values):
+        return conn.execute(
+            f"INSERT INTO {table} ({', '.join(values)}) "
+            f"VALUES ({', '.join('?' * len(values))})", list(values.values())
+        ).lastrowid
+
+    def item(title, **values):
+        items.append(add("items", **{
+            "title": title, "authors": "Ann Author, Bee Coauthor",
+            "media_type": "book", "source": "test", **values}))
+        return items[-1]
+
+    audit_id = None
+    try:
+        for name in (f"Walk {_LONG_WORD}", "Walk Living room shelf by the window",
+                     "Walk Box 12 in the attic"):
+            places.append(add("locations", name=name))
+        asker = conn.execute("SELECT MIN(id) FROM users").fetchone()[0]
+        wanted = item(f"The Left Hand of Darkness and Other {_LONG_WORD}")
+        for number, place in enumerate(places[1:], 1):
+            add("item_copies", item_id=wanted, copy_number=number,
+                location_id=place, is_primary=int(number == 1))
+        request_id = add("borrow_requests", household_id=1, item_id=wanted,
+                         requester_id=asker, note="May I have it for the holidays?")
+        # Another title, so only the decided row can widen the page with it.
+        returned = item(f"Returned {_LONG_WORD}")
+        add("borrow_requests", household_id=1, requester_id=asker, item_id=returned,
+            status="declined", decided_at="2099-01-01 00:00:00")
+        # The queue shows the item changed last, whatever other files left.
+        cover_item = item(f"A Book Still Waiting For Its {_LONG_WORD}",
+                          updated_at="2099-01-01 00:00:00")
+        release_item = item(f"Quiet {_LONG_WORD}", media_type="cd",
+                            authors=f"The {_LONG_WORD} Quartet")
+        add("music_releases", item_id=release_item,
+            musicbrainz_release_id="c0de0000-0000-4000-8000-0000000320a1")
+        audit_id = add("audit_sessions", scope="location", location_id=places[0],
+                       location_name=f"Walk {_LONG_WORD}", finished_at="2026-01-02 00:00:00")
+        for code, result, seen in (("9780000004201", "elsewhere", wanted),
+                                   ("9780000004202", "not_owned", None)):
+            add("audit_entries", session_id=audit_id, item_id=seen,
+                location_id=places[0], raw_code=code, result=result)
+        conn.commit()
+        yield {"request_id": request_id, "returned_item_id": returned, "cover_item_id": cover_item,
+               "release_item_id": release_item, "audit_id": audit_id}
+    finally:
+        conn.rollback()
+        conn.execute("DELETE FROM audit_sessions WHERE id = ?", (audit_id,))
+        conn.executemany("DELETE FROM items WHERE id = ?", [(i,) for i in items])
+        conn.executemany("DELETE FROM locations WHERE id = ?", [(i,) for i in places])
+        conn.commit()
+        conn.close()
+
+
 @contextmanager
-def _walk_pages(live_server, browser, setup_admin, item_id, width, music_item_id):
+def _walk_pages(
+    live_server, browser, setup_admin, item_id, width, music_item_id, rows, locale, lang
+):
     """Log in once at `width`, then yield (label, path, page) for every page.
+
+    The browser asks for `locale`, and every page must answer in `lang`: a
+    German walk that quietly ran in English would measure nothing new.
 
     One context and one login per viewport rather than per page: the login is a
     real form POST plus a navigation, and this suite runs it once per fixture
     use otherwise.
     """
-    ctx = browser.new_context(viewport={"width": width, "height": 800})
+    ctx = browser.new_context(
+        viewport={"width": width, "height": 800}, locale=locale
+    )
     page = attach_page_guard(ctx.new_page())
 
     def _pages():
@@ -376,12 +483,15 @@ def _walk_pages(live_server, browser, setup_admin, item_id, width, music_item_id
         page.wait_for_url(f"{live_server['url']}/", timeout=10_000)
 
         for label, template, testid in PAGES:
-            path = template.format(item_id=item_id, music_item_id=music_item_id)
+            path = template.format(item_id=item_id, music_item_id=music_item_id, **rows)
             page.goto(f"{live_server['url']}{path}")
             _settle(page)
             if testid:
                 page.click(f"[data-testid={testid}]")
                 _settle(page)
+            if label in SHOWN:
+                expect(page.locator(SHOWN[label].format(**rows)).first).to_be_visible()
+            expect(page.locator("html")).to_have_attribute("lang", lang)
             yield label, path, page
 
     try:
@@ -391,14 +501,16 @@ def _walk_pages(live_server, browser, setup_admin, item_id, width, music_item_id
         ctx.close()
 
 
-@pytest.mark.parametrize("width", VIEWPORTS)
+@pytest.mark.parametrize("width, locale, lang", PAGE_WALKS)
 def test_no_horizontal_overflow(
-    live_server, browser, setup_admin, wide_item, wide_music_item, width
+    live_server, browser, setup_admin, wide_item, wide_music_item, walk_rows,
+    width, locale, lang
 ):
     """Every top-level page must fit `width` without a horizontal scrollbar."""
     failures = []
     with _walk_pages(
-        live_server, browser, setup_admin, wide_item, width, wide_music_item
+        live_server, browser, setup_admin, wide_item, width, wide_music_item,
+        walk_rows, locale, lang,
     ) as pages:
         for label, path, page in pages:
             m = page.evaluate(_MEASURE)
@@ -407,9 +519,10 @@ def test_no_horizontal_overflow(
     assert not failures, _format(width, failures)
 
 
-@pytest.mark.parametrize("width", VIEWPORTS)
+@pytest.mark.parametrize("width, locale, lang", PAGE_WALKS)
 def test_no_collapsed_text_controls(
-    live_server, browser, setup_admin, wide_item, wide_music_item, width
+    live_server, browser, setup_admin, wide_item, wide_music_item, walk_rows,
+    width, locale, lang
 ):
     """No text-entry control may be squeezed below a usable width.
 
@@ -423,7 +536,8 @@ def test_no_collapsed_text_controls(
     """
     failures = []
     with _walk_pages(
-        live_server, browser, setup_admin, wide_item, width, wide_music_item
+        live_server, browser, setup_admin, wide_item, width, wide_music_item,
+        walk_rows, locale, lang,
     ) as pages:
         for label, path, page in pages:
             for c in page.evaluate(_COLLAPSE):
@@ -447,6 +561,101 @@ def test_no_collapsed_text_controls(
             "and never add `sm:basis-auto` beside it (G41).",
         ]
     )
+
+
+@pytest.mark.parametrize("width", (320, 390, 1280))
+def test_a_long_library_name_stays_inside_the_users_list(
+    live_server, browser, setup_admin, width
+):
+    """A library name with no space in it must wrap inside its row.
+
+    A library name may hold 100 characters. The page walk cannot see this: the
+    names it meets are short, and the longest text of this column in German is
+    the role beside the name.
+    """
+    name = "W" * 100
+    users = [{
+        "id": 1, "username": "admin", "display_name": "Admin", "role": "admin",
+        "is_server_admin": True, "managed": False,
+        "memberships": [{"household_id": 1, "name": name, "role": "owner"}],
+    }]
+    ctx = browser.new_context(
+        viewport={"width": width, "height": 800}, locale=_GERMAN[0]
+    )
+    page = attach_page_guard(ctx.new_page())
+    try:
+        page.goto(f"{live_server['url']}/login")
+        page.fill("input[name=username]", setup_admin["username"])
+        page.fill("input[name=password]", setup_admin["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{live_server['url']}/", timeout=10_000)
+        page.route("**/api/users", lambda route: route.fulfill(json=users))
+        page.goto(f"{live_server['url']}/settings")
+        page.click("[data-testid=tab-users]")
+        memberships = page.get_by_test_id("user-memberships")
+        expect(memberships).to_contain_text(f"{name} (Verwaltung)")
+        # A hidden column holds the text too, and measures as a perfect fit.
+        expect(memberships.get_by_text(name)).to_be_visible()
+        _settle(page)
+
+        m = page.evaluate(_MEASURE)
+        assert m["scrollWidth"] <= m["clientWidth"] + 1, _format(
+            width, [{"label": "settings:users", "path": "/settings", **m}]
+        )
+        # The page can also fit because a parent cuts the name off.
+        column = memberships.evaluate("el => [el.scrollWidth, el.clientWidth]")
+        assert column[0] <= column[1] + 1, f"the name leaves its column: {column}"
+        assert_page_clean(page)
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("flag", ("showTmdbHelp", "showGoogleBooksHelp"))
+def test_a_long_help_dialog_can_be_read_on_a_short_phone(
+    live_server, browser, setup_admin, flag
+):
+    """A help dialog taller than the screen must scroll inside its own card.
+
+    The overlay is fixed and centres its card, so a card that is too tall loses
+    its title above the screen and its close button below it, and the page
+    behind cannot scroll them back. The page walk does not open a dialog.
+    """
+    ctx = browser.new_context(
+        viewport={"width": 320, "height": 568}, locale=_GERMAN[0],
+        is_mobile=True, has_touch=True,
+    )
+    page = attach_page_guard(ctx.new_page())
+
+    def _in_screen(locator):
+        box = locator.bounding_box()
+        return box["y"] >= 0 and box["y"] + box["height"] <= 568, box
+
+    try:
+        page.goto(f"{live_server['url']}/login")
+        page.fill("input[name=username]", setup_admin["username"])
+        page.fill("input[name=password]", setup_admin["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{live_server['url']}/", timeout=10_000)
+        page.goto(f"{live_server['url']}/settings")
+        page.tap("[data-testid=tab-integrations]")
+        expect(page.locator("html")).to_have_attribute("lang", _GERMAN[1])
+        page.locator(f'button[\\@click="{flag} = true"]').tap()
+        overlay = page.locator(f'div[x-show="{flag}"]')
+        card = overlay.locator("> div")
+        expect(card).to_be_visible()
+        _settle(page)
+
+        ok, box = _in_screen(card.locator("h3"))
+        assert ok, f"the title is outside the screen: {box}"
+        card.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+        close = card.get_by_role("button", name="Verstanden")
+        ok, box = _in_screen(close)
+        assert ok, f"the close button is outside the screen: {box}"
+        close.tap()
+        expect(overlay).to_be_hidden()
+        assert_page_clean(page)
+    finally:
+        ctx.close()
 
 
 # ---------------------------------------------------------------------------

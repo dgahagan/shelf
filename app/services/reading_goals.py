@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 
 from app import household
-from app.services import finishes, user_settings
+from app.services import finishes, shared_reads, user_settings
 
 MIN_GOAL = 1
 MAX_GOAL = 9999
@@ -53,7 +53,8 @@ def card(db, year: int) -> dict:
 
     `goal` is None when none is set. `count` is never capped; `percent` is
     rounded down and stops at 100. `household_id` is the library the card was
-    drawn for, which its forms send back.
+    drawn for, which its forms send back. `count_shared` is whether shared
+    reads count for the reader, or None when they have none to choose about.
     """
     goal = parse(user_settings.get(db, household.scope_user(db), _key(db, year)))
     count = finishes.books_in_year(db, year)
@@ -64,4 +65,5 @@ def card(db, year: int) -> dict:
         "count": count,
         "percent": min(100, count * 100 // goal) if goal else 0,
         "reached": goal is not None and count >= goal,
+        "count_shared": shared_reads.counts(db) if shared_reads.any_shared(db) else None,
     }

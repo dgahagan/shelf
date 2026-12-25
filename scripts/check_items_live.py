@@ -152,6 +152,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 3: seam definition, boot or migration step over every household]
         # [visibility: predicate]
         "SELECT r.* FROM user_reads r JOIN items i ON i.id = r.item_id": 1,
+        # The finished_by_live view CREATE in get_db(): who finished an item,
+        # of the people who share it. Hides a trashed item, and shows nothing
+        # at all to a connection that may not see private items.
+        # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
+        "SELECT st.item_id, st.user_id FROM user_item_state st JOIN items i ON i.id = st.item_id": 1,
         # The user_up_next_live view CREATE in get_db() (Up Next): the same
         # four predicates as user_reads_live, spelled on the physical join.
         # [class 3: seam definition, boot or migration step over every household]
@@ -246,6 +252,20 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id, title FROM items "
         "WHERE upc = ? AND media_type = ? AND deleted_at IS NOT NULL "
         "AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1": 1,
+        # _trashed_twin, the ISBN-10 step. The first read predicts the
+        # UNIQUE failure on the ISBN-13, as the insert would meet it, also on
+        # a private item the view hides; it answers yes or no.
+        # [class 2: predicts this household's UNIQUE; names no other household's row]
+        # [visibility: sees-all, probe]
+        "SELECT 1 FROM items WHERE isbn = ? AND media_type = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)": 1,
+        # The second finds an old row stored under the ISBN-10. It predicts no
+        # UNIQUE key: the insert claims the ISBN-13 slot.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
+        "SELECT id, title, isbn FROM items "
+        "WHERE isbn = ? AND media_type = ? AND deleted_at IS NOT NULL "
+        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY id LIMIT 1": 1,
         # refuse_trash_collision — the update funnel's mirror of the same
         # rule. `AND id != ?` excludes the row being edited, so re-saving an
         # item's own unchanged identifiers is never a collision. Physical for
@@ -310,6 +330,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "FROM music_releases r JOIN items i ON i.id = r.item_id": 1,
+        # save_release: this household's items that are no longer music give up
+        # the id being saved. A trashed one still holds the unique id.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope) "
+        "AND media_type NOT IN": 1,
     },
     "app/services/periodical_records.py": {
         # find_duplicate_issue's fallback pass: a trashed issue the caller may
@@ -464,6 +490,16 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id FROM items WHERE hardcover_book_id = ? "
         "AND deleted_at IS NOT NULL AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1": 1,
     },
+    "app/services/isbn_holder.py": {
+        # stored_forms: the texts with hyphens or spaces under which a row may
+        # hold an ISBN. It finds rows and predicts no UNIQUE key. Trash too,
+        # because resolve() reports a trashed row. It gives out texts only; the
+        # caller's own read decides which rows count.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
+        "SELECT DISTINCT isbn FROM items WHERE isbn GLOB ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)": 1,
+    },
     "app/services/barcode_resolve.py": {
         # resolve() (moved from items_scan_modes._find_item_by_barcode) —
         # the existing-item scan modes must find a row in Trash so they can report it and offer Restore instead of
@@ -472,7 +508,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, probe]
         "SELECT i.*, l.name as location_name FROM items i "
-        "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn = ?": 1,
+        "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn IN ({marks})": 1,
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, probe]
         "SELECT i.*, l.name as location_name FROM items i "
@@ -501,48 +537,47 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "FROM items i LEFT JOIN locations_live l ON i.location_id = l.id "
         "WHERE i.household_id = (SELECT household_id FROM temp._scope) ORDER BY i.title": 1,
     },
+    "app/services/import_pairs.py": {
+        # read_library — the items a row of an import can be, by title. Trash
+        # too: an item there can be the one a row means, and it counts as
+        # another item of the title. NOT a UNIQUE-prediction read.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT i.*, l.name AS location, {lists.WISHLISTED_SQL} AS wishlisted "
+        "FROM items i LEFT JOIN locations_live l ON l.id = i.location_id "
+        "WHERE i.household_id = (SELECT household_id FROM temp._scope) "
+        "AND i.id <= COALESCE(?, i.id) ORDER BY i.id": 1,
+    },
     "app/services/csv_import.py": {
         # CSV dedup — same reason as _find_item_by_barcode above. `isbn IN
         # (?, ?)` can match two different rows (the ISBN-13 and ISBN-10 forms
-        # can each be held by a different item), and the title/author
-        # fallback below is covered by no UNIQUE constraint at all, so both
-        # reads order a live row first and only act on a trashed hit when no
-        # live row matches (claude-R4, "live wins").
+        # can each be held by a different item), so the read orders a live row
+        # first and only acts on a trashed hit when no live row matches
+        # (claude-R4, "live wins").
         # [class 2: predicts this household's UNIQUE; names no other household's row]
         # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE media_type = ? AND isbn IN (?, ?) "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
+        # _paired_item — the item the pairing gave the row (`csv_pairs`), read
+        # again by id for its `deleted_at`. It can be in Trash, and is then
+        # restored. NOT a UNIQUE-prediction read.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        # `matches` counts the title's twins, the trashed ones too: an export
-        # carries both, so either row can land on the other's item.
-        "SELECT id, deleted_at, COUNT(*) OVER () AS matches FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
-        "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND media_type = ? AND "
-        "(isbn IS NULL OR isbn = '') AND household_id = (SELECT household_id FROM temp._scope) "
-        "ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
+        "SELECT id, deleted_at FROM items WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)": 1,
         # CSV dedup on UPC — predicts this household's
         # UNIQUE(household_id, upc, media_type) (idx_items_upc_type), which a trashed row still holds (G107).
         # [class 2: predicts this household's UNIQUE; names no other household's row]
         # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE upc = ? AND media_type = ? "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
-        # match_audiobook's ASIN rung — finds the row the view hides, not a
+        # match_audiobook — finds the row the view hides, not a
         # UNIQUE prediction (items.asin is deliberately not unique): a
         # trashed audiobook holding the ASIN must be found so the route
         # restores it rather than creating a twin (G107).
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT id, deleted_at FROM items WHERE asin = ? AND media_type = 'audiobook' "
-        "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
-        # match_audiobook's title rung — same reason as the CSV title
-        # fallback in import_row above: no UNIQUE constraint behind it, so it
-        # orders a live row first ("live wins") and acts on a trashed hit
-        # only when no live row matches.
-        # [class 1: this household's row the view hides]
-        # [visibility: sees-all, gated]
-        "SELECT id, deleted_at FROM items WHERE TRIM(title) = TRIM(?) COLLATE NOCASE AND "
-        "TRIM(COALESCE(authors, '')) = TRIM(?) COLLATE NOCASE AND "
-        "media_type = 'audiobook' AND asin IS NULL "
         "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1": 1,
     },
     "app/routers/item_copies.py": {
@@ -614,9 +649,8 @@ ALLOWLIST: dict[str, dict[str, int]] = {
     "app/services/archive_match.py": {
         # _trashed_twin_lookup — finds the row the view hides, so an archive
         # record can be classified `restore` (or left alone in Trash) before
-        # anything is written (G85). NOT a UNIQUE-prediction read: the
-        # title/author base is covered by no constraint at all, and all three
-        # exist to find a trashed row, not to foresee a collision (G107).
+        # anything is written (G85). NOT a UNIQUE-prediction read: both exist to
+        # find a trashed row, not to foresee a collision (G107).
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT id, cover_path FROM items WHERE isbn = ? AND media_type = ? "
@@ -627,23 +661,18 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id, cover_path FROM items WHERE upc = ? AND media_type = ? "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
+        # The same lookup's ISBN-10 step, for an old row stored that way.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "SELECT id, cover_path FROM items WHERE (isbn IS NULL OR isbn = '') "
-        "AND media_type = ? AND title = ? COLLATE NOCASE "
-        "AND COALESCE(authors, '') = ? COLLATE NOCASE "
+        "SELECT id, isbn, cover_path FROM items WHERE isbn = ? AND media_type = ? "
         "AND deleted_at IS NOT NULL AND id <= ? AND household_id = (SELECT household_id FROM temp._scope) "
         "ORDER BY id LIMIT 1": 1,
-        # withhold_doubtful — how many items a record's title and authors
-        # match. Physical so another release counts from Trash too: with one
-        # there, a title match does not say which release the record is, and
-        # its disc format and digitization state are not written. NOT a
-        # UNIQUE-prediction read.
+        # _paired_row — the item the pairing gave a record (`archive_pairs`),
+        # read by id. It can be in Trash, and is then restored.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "SELECT COUNT(*) FROM items WHERE (isbn IS NULL OR isbn = '') AND media_type = ? "
-        "AND title = ? COLLATE NOCASE AND COALESCE(authors, '') = ? COLLATE NOCASE "
-        "AND id <= ? AND household_id = (SELECT household_id FROM temp._scope)": 1,
+        "SELECT id, isbn, cover_path FROM items WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)": 1,
     },
     "app/services/membership.py": {
         # delete_household's HasItems probe (issue #292). Physical so a
@@ -664,6 +693,15 @@ ALLOWLIST: dict[str, dict[str, int]] = {
 #: both keys here on purpose, and an entry under one must never excuse a
 #: read in the other.
 COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
+    "app/services/trip.py": {
+        # _LEFT — whether a copy of the book left the library. copies_live
+        # hides that copy, so through the view a book whose last copy left
+        # reads as one that never had a copy, and would be suggested. The
+        # item comes from items_live in every statement that uses it.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT 1 FROM item_copies d WHERE d.item_id = i.id": 1,
+    },
     "app/services/copy_labels.py": {
         # next_number — a trashed copy still holds its copy_barcode UNIQUE
         # slot, so the next generated number must see it (G107's first
@@ -778,6 +816,12 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # [visibility: sees-all, gated]
         "SELECT id FROM item_copies WHERE item_id = ? "
         "ORDER BY copy_number, id": 1,
+        # _seed_first_copy — does this item have a copy row of any kind? A
+        # trashed or departed copy also means its shelf was recorded, so a
+        # merge must not invent a first copy beside one the view hides.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT 1 FROM item_copies WHERE item_id = ? LIMIT 1": 1,
     },
     "app/routers/item_copies.py": {
         # _barcode_conflict — copy_barcode is UNIQUE collection-wide, so the
@@ -887,6 +931,7 @@ TENANT_VIEWS: dict[str, str] = {
     "fill_sessions": "fill_sessions_live",
     "fill_entries": "fill_entries_live",
     "reader_guardians": "reader_guardians_live",
+    "trip_items": "trip_items_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -911,6 +956,7 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "fill_sessions",
         "fill_entries",
         "reader_guardians",
+        "trip_items",
     }
 )
 
@@ -1007,6 +1053,13 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # belongs to. Answers only "held or not".
             # [class 2: predicts a per-user UNIQUE; names no other household's row]
             "SELECT 1 FROM user_reads WHERE user_id = ? AND abs_finish_id = ?": 1,
+            # session_held — predicts idx_user_reads_session (one read per
+            # submission per user) before record_finish stores a key. Physical
+            # because the index is: a trashed item's read still holds it, and
+            # the index spans every household the reader belongs to. Answers
+            # only "held or not".
+            # [class 2: predicts a per-user UNIQUE; names no other household's row]
+            "SELECT 1 FROM user_reads WHERE user_id = ? AND session_key = ?": 1,
             # _unlinked_reads — the reads of one item a remote read may adopt
             # in merge_remote_reads. Keyed on an explicit user and item, like
             # _latest_read: the pull names the reader, who may not be the
@@ -1017,7 +1070,7 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # summary_read_link — the link id of the read _summary_read has
             # just found on the physical table, for the same explicit user.
             # [class 1: this household's row the view hides]
-            "SELECT hardcover_read_id FROM user_reads WHERE id = ? AND user_id = ?": 1,
+            "SELECT hardcover_read_id, shared FROM user_reads WHERE id = ? AND user_id = ?": 1,
         },
         "app/services/archive_export.py": {
             # _fetch_reads — the portable archive carries Trash, so a trashed
@@ -1154,11 +1207,21 @@ WRITE_ALLOWLIST: dict[str, dict[str, int]] = {
         "UPDATE items SET upc = '0' || upc WHERE upc IS NOT NULL AND length(upc) = 12": 1,
         "UPDATE items SET upc = isbn, isbn = NULL, isbn10 = NULL WHERE upc IS NULL": 1,
         "UPDATE items SET language = CASE WHEN substr(isbn, 1, 5) = '97910' THEN 'fr'": 1,
+        # Migration 145 — a stored publication date becomes its year, in every
+        # household and in Trash on purpose.
+        # [class 3: seam definition, boot or migration step over every household]
+        "UPDATE items SET publish_year = CAST(substr(": 1,
     },
     "app/routers/platforms.py": {
         # delete_platform — game platforms are instance-wide until 14, so
         # clearing a deleted platform's slug from every item is too.
         "UPDATE items SET platform = NULL WHERE platform = ?": 1,
+    },
+    "app/services/db_restore.py": {
+        # _migrate — a restored backup shares nobody's finished items, in any
+        # library: an old one must not undo a person's opting out.
+        # [class 3: seam definition, boot or migration step over every household]
+        "UPDATE household_members SET share_finished = 0": 1,
     },
 }
 

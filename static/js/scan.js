@@ -144,19 +144,13 @@ function scanPage() {
             setScanPref('shelf_scan_mode', m);
             this.loadRecentScans(m);
             if (m === 'inventory') this.refreshAudit();
-            var si = document.getElementById('title-search-input');
-            if (si) si.value = '';
-            var sr = document.getElementById('title-search-results');
-            if (sr) sr.innerHTML = '';
+            clearTitleSearch();
         },
 
         // @change handlers (CSP build: no localStorage/document in templates)
         persistMediaType() {
             setScanPref('shelf_media_type', this.mediaType);
-            var si = document.getElementById('title-search-input');
-            if (si) si.value = '';
-            var sr = document.getElementById('title-search-results');
-            if (sr) sr.innerHTML = '';
+            clearTitleSearch();
         },
 
         persistLocation() {
@@ -307,16 +301,16 @@ function scanPage() {
             });
             var form = document.querySelector('form[hx-post="' + shelfUrl('/api/scan') + '"]');
             if (form) {
-                form.addEventListener('htmx:beforeRequest', function(e) {
-                    if (self.mode === 'lend' && !self.borrowerId) {
+                // scan-queue.js asks before it takes a scan. Read the values it
+                // will send, not component state, so the two cannot disagree (G2).
+                form.addEventListener('shelf:scan-submit', function(e) {
+                    var values = e.detail.values;
+                    if (values.mode === 'lend' && !values.borrower_id) {
                         e.preventDefault();
                         showToast(t('Select a borrower first'), 'error');
-                        return false;
-                    }
-                    if ((self.mode === 'move' || self.mode === 'inventory') && !self.location) {
+                    } else if ((values.mode === 'move' || values.mode === 'inventory') && !values.location_id) {
                         e.preventDefault();
                         showToast(t('Select a location first'), 'error');
-                        return false;
                     }
                 });
             }
@@ -353,11 +347,11 @@ function scanPage() {
         get scanLocationName() {
             var id = this.location;
             var select = document.getElementById('location');
-            if (!id || !select) return 'no location';
+            if (!id || !select) return t('no location');
             for (var i = 0; i < select.options.length; i++) {
                 if (select.options[i].value === id) return select.options[i].textContent.trim();
             }
-            return 'no location';
+            return t('no location');
         },
 
         // Ask the server for the strip: the open session's summary, or the
@@ -398,7 +392,13 @@ function scanPage() {
             }
         },
 
+        // After a wait: is this still the page's camera, and still open?
+        ownsCamera(scanner) {
+            return this.scanner === scanner && this.cameraActive;
+        },
+
         async startCamera() {
+            var scanner = this.scanner;
             try {
                 this.cameraActive = true;
                 this.scanPaused = false;
@@ -410,45 +410,62 @@ function scanPage() {
                     html5Config: { fps: 10, qrbox: { width: 280, height: 100 }, aspectRatio: 1.5 },
                     onDecode: (decodedText) => this.onScan(decodedText)
                 });
-                this.isZxingFallback = this.scanner.engine === 'zxing';
+                // Read back, because Alpine hands out a proxy that never equals the
+                // object it wraps.
+                scanner = this.scanner;
+                this.isZxingFallback = scanner.engine === 'zxing';
                 this.scanLoading = this.isZxingFallback;
 
                 // Let the paired x-show containers settle before the engine
                 // grabs its target element.
                 await this.$nextTick();
+                if (!this.ownsCamera(scanner)) return;
 
-                await this.scanner.start();
+                var live = await scanner.start();
+                if (!live || !this.ownsCamera(scanner)) return;
                 this.scanLoading = false;
             } catch (err) {
-                this.scanner = false;
-                this.cameraActive = false;
-                this.scanLoading = false;
-                if (!window.isSecureContext) {
-                    showToast(t('Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on.'), 'error');
-                } else {
-                    showToast(t('Camera access denied. Check browser permissions for this site.'), 'error');
-                }
+                this.cameraFailed(scanner);
+            }
+        },
+
+        // The camera did not open, or did not open again after a scan.
+        cameraFailed(scanner) {
+            if (!this.ownsCamera(scanner)) return;
+            this.scanner = false;
+            this.cameraActive = false;
+            this.scanPaused = false;
+            this.scanLoading = false;
+            if (!window.isSecureContext) {
+                showToast(t('Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on.'), 'error');
+            } else {
+                showToast(t('Camera access denied. Check browser permissions for this site.'), 'error');
             }
         },
 
         async stopCamera() {
-            if (this.scanner) {
-                await this.scanner.stop();
-                this.scanner = false;
-            }
+            // The page's own state first, so nothing after the wait can undo a
+            // camera opened meanwhile.
+            var scanner = this.scanner;
+            this.scanner = false;
             this.cameraActive = false;
             this.scanPaused = false;
+            this.scanLoading = false;
             this.scanResult = false;
+            if (scanner) await scanner.stop();
         },
 
         async resumeScanning() {
             this.scanResult = false;
             this.scanLoading = false;
             this.lastScanned = '';
+            var scanner = this.scanner;
             try {
-                if (this.scanner) await this.scanner.resume();
-            } catch (err) {}
-            this.scanPaused = false;
+                if (scanner) await scanner.resume();
+            } catch (err) {
+                this.cameraFailed(scanner);
+            }
+            if (this.scanner === scanner) this.scanPaused = false;
         },
 
         async onScan(code) {
@@ -489,13 +506,24 @@ function scanPage() {
                 // 409: this page was drawn for someone else (managed readers,
                 // diff triage claude-m1). Nothing was written; redraw the page
                 // for the person this browser now reads as.
+                // Not while unsent scans exist only in this page's memory.
+                if (resp.status === 409 && scansOnlyInMemory()) {
+                    this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: t('Sign in as the same person, in the same library, to send these scans.'), isbn: code };
+                    return;
+                }
                 if (resp.status === 409) { window.location.reload(); return; }
+                // fetch follows an expired session's 303 to the sign-in page's
+                // 200, so `redirected` is tested before `ok`.
+                if (resp.redirected || resp.status === 401) {
+                    announceSignedOut();
+                    this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: t('You are signed out. Sign in and try again.'), signedOut: true, isbn: code };
+                    return;
+                }
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
 
                 // Find the card before anything is inserted: a reply without
-                // one is not a scan result (an expired session brings back the
-                // sign-in page), so it goes to the catch below.
+                // one is not a scan result, so it goes to the catch below.
                 var card = scanReplyCard(html);
                 if (!card) throw new Error('no scan card in the reply');
 

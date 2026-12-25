@@ -9,11 +9,14 @@ of these three before this file.
 """
 import asyncio
 
+import pytest
+
 from app.routers import hardcover as hc_router
+from app.services import covers, lists
 from app.services import hardcover as hc_svc
 from app.services.item_write import InvalidIsbn, READING_STATUSES
 from tests.conftest import _assert_ownership_partition, _insert_item, hardcover_bound, personal_state
-from tests.test_intake import _install_lock_probe
+from tests.test_intake import _install_blind_once, _install_lock_probe
 
 ASIN = "B00EXAMPLE"
 
@@ -281,6 +284,160 @@ class TestAddToShelfNeitherRow:
         from app.services import lists
         assert lists.is_member(db, lists.WISHLIST, existing_id)
         _assert_ownership_partition(db)
+
+
+ISBN13 = "9780441013593"
+ISBN10 = "0441013597"
+HYPHENATED = "978-0-441-01359-3"
+ANY_FORM = [ISBN13, ISBN10, HYPHENATED]
+
+
+def _add(client, isbn, **extra):
+    return client.post("/api/hardcover/add-to-shelf",
+                       json={"title": "Held", "isbn": isbn, **extra})
+
+
+def _import(**book):
+    return hc_router._import_single_book_metadata(
+        {"title": "Held", **book}, overwrite=False, title_index={},
+        **hardcover_bound(),
+    )
+
+
+def _count(db):
+    return db.execute("SELECT COUNT(*) AS c FROM items").fetchone()["c"]
+
+
+class TestHeldBookInAnyIsbnForm:
+    """A book is recognised whichever ISBN form Hardcover sends, and whichever
+    form an older row stored."""
+
+    @pytest.mark.parametrize("isbn", ANY_FORM)
+    def test_discover_add_recognises_a_held_book_in_any_isbn_form(
+        self, editor_client, db, isbn,
+    ):
+        held = _insert_item(db, title="Held", isbn=ISBN13, media_type="book")
+        db.commit()
+
+        resp = _add(editor_client, isbn, hardcover_book_id=7)
+
+        assert resp.status_code == 200
+        assert resp.json() == {
+            "ok": False, "message": "Already in your library", "item_id": held,
+        }
+        assert _count(db) == 1
+
+    @pytest.mark.parametrize("isbn", ANY_FORM)
+    def test_import_recognises_a_held_book_in_any_isbn_form(self, db, isbn):
+        _insert_item(db, title="Held", isbn=ISBN13)
+        db.commit()
+
+        result, _ = _import(isbn=isbn)
+
+        assert result != "added"
+        assert _count(db) == 1
+
+    @pytest.mark.parametrize("isbn", ANY_FORM)
+    def test_add_finds_an_older_isbn10_row(self, editor_client, db, isbn):
+        held = _insert_item(db, title="Held", isbn=ISBN10, isbn10=None)
+        db.commit()
+
+        resp = _add(editor_client, isbn)
+
+        assert resp.json()["item_id"] == held
+        assert resp.json()["ok"] is False
+        assert _count(db) == 1
+
+    @pytest.mark.parametrize("field", ["isbn", "isbn10"])
+    @pytest.mark.parametrize("isbn", [ISBN13, ISBN10])
+    def test_import_finds_an_older_isbn10_row(self, db, field, isbn):
+        _insert_item(db, title="Held", isbn=ISBN10, isbn10=None)
+        db.commit()
+
+        result, _ = _import(**{"isbn": None, field: isbn})
+
+        assert result != "added"
+        assert _count(db) == 1
+
+    def test_the_isbn13_holder_wins_over_an_older_isbn10_row(self, editor_client, db):
+        _insert_item(db, title="Older", isbn=ISBN10)
+        held = _insert_item(db, title="Held", isbn=ISBN13)
+        db.commit()
+
+        assert _add(editor_client, ISBN10).json()["item_id"] == held
+
+    def test_an_unclean_value_is_still_matched_as_sent(self, editor_client, db):
+        held = _insert_item(db, title="Held", isbn=ASIN)
+        db.commit()
+
+        assert _add(editor_client, ASIN).json()["item_id"] == held
+        assert _count(db) == 1
+
+    def test_a_wished_holder_is_not_changed(self, editor_client, db):
+        held = _insert_item(db, title="Held", isbn=ISBN13, owned=0, wishlisted=True)
+        db.commit()
+        before = dict(db.execute("SELECT * FROM items WHERE id = ?", (held,)).fetchone())
+
+        resp = _add(editor_client, ISBN10)
+
+        assert resp.json()["message"] == "Already in your library"
+        assert dict(db.execute(
+            "SELECT * FROM items WHERE id = ?", (held,)).fetchone()) == before
+        assert lists.is_member(db, lists.WISHLIST, held)
+        _assert_ownership_partition(db)
+
+    def test_import_of_only_an_isbn10_stores_both_forms(self, db):
+        result, cover_job = _import(isbn=None, isbn10=ISBN10)
+
+        assert result == "added"
+        row = db.execute("SELECT isbn, isbn10 FROM items").fetchone()
+        assert (row["isbn"], row["isbn10"]) == (ISBN13, ISBN10)
+        assert cover_job["isbn"] == ISBN13
+
+    def test_cover_download_receives_the_cleaned_isbn(self, editor_client, db, monkeypatch):
+        sent = []
+
+        async def fake_download(item_id, isbn, *args, **kwargs):
+            sent.append(isbn)
+            return None
+
+        monkeypatch.setattr(covers, "download_cover", fake_download)
+
+        resp = _add(editor_client, HYPHENATED, cover_url="https://example.com/c.jpg")
+
+        assert resp.json()["ok"] is True
+        assert sent == [ISBN13]
+
+    def test_a_missed_hardcover_id_still_reaches_the_isbn_guard(
+        self, editor_client, db,
+    ):
+        """The lost-race catch would hide a skipped guard behind the same
+        "already held" answer; only the guard joins the row to the wishlist."""
+        held = _insert_item(db, title="Held", isbn=ISBN13, owned=0)
+        db.commit()
+        assert not lists.is_member(db, lists.WISHLIST, held)
+
+        resp = _add(editor_client, ISBN13, hardcover_book_id=777)
+
+        assert resp.json() == {
+            "ok": True, "message": "Added to wishlist", "item_id": held,
+        }
+        assert lists.is_member(db, lists.WISHLIST, held)
+
+    def test_a_lost_race_for_the_isbn_answers_already_held(
+        self, editor_client, db, monkeypatch,
+    ):
+        held = _insert_item(db, title="Held", isbn=ISBN13)
+        db.commit()
+        _install_blind_once(monkeypatch, hc_router, lambda sql: "isbn IN" in sql)
+
+        resp = _add(editor_client, ISBN13)
+
+        assert resp.status_code == 200
+        assert resp.json() == {
+            "ok": False, "message": "Already in your library", "item_id": held,
+        }
+        assert _count(db) == 1
 
 
 class TestImportMetadataIsbnPreclean:

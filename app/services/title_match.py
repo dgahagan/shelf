@@ -31,6 +31,20 @@ TMDb candidate agrees only when its key equals the barcode's whole cleaned
 title, or, when that title has no ": subtitle", when the candidate's text
 before its first ":" does (retail listings drop subtitles). Never the shorter
 ladder rung that found it: "The Matrix" is a rung of "The Matrix Reloaded".
+
+`search_title_agrees` guards an answer of Open Library's **title search**
+(`openlibrary.answers_for`), used by Photo Intake and the missing-cover job. It
+asks for equality, not `titles_agree`: that search finds titles that contain
+all the words it was given, so the wrong answer usually has *more* words, and
+stripping decoration or allowing a near match would accept it ("Dune" for
+*Dune: House Atreides*). It looks at every name of the record instead, and
+fails closed.
+
+`same_volume` keeps **volumes** apart where a caller drops the subtitle before
+it compares titles: the Hardcover import and the format links. It looks only at
+the numbers after the main title, and it can answer "cannot tell". A number
+written as a word counts only beside a word for a volume ("Book Two"); see
+`key_numbers`.
 """
 
 import difflib
@@ -38,6 +52,7 @@ import re
 import unicodedata
 
 from app.services import upcitemdb
+from app.services.authors import STROKED
 
 # A trailing "(...)" or a ": subtitle" tail — series/edition decoration that
 # one side may carry and the other may not.
@@ -66,19 +81,388 @@ def _strip_decoration(title: str) -> str:
     return match.group(1) if match else title
 
 
-def _normalize(title: str) -> str:
-    """Casefold, drop everything outside [a-z0-9 ], collapse whitespace.
+def has_subtitle(title: str) -> bool:
+    """Whether `title` has a ': subtitle' tail, the one `titles_agree` ignores."""
+    return bool(_SUBTITLE.match(title))
 
-    Punctuation vanishes, so "Philosophers" == "Philosopher's" and curly
-    quotes are equivalent to straight ones; double and trailing spaces
-    collapse. CJK titles normalize to the empty string, which the caller
-    treats as "cannot tell" and rejects.
+
+def _chars(*ranges: tuple[int, int]) -> frozenset[str]:
+    return frozenset(chr(code) for first, last in ranges for code in range(first, last + 1))
+
+
+# Applied before decomposing. A free-standing Japanese voicing mark becomes the
+# combining one, because on its own it decomposes to a space plus a mark. The
+# trademark signs go, because they decompose to the letters "TM" and "SM".
+_BEFORE_DECOMPOSING = str.maketrans({
+    "\u309b": "\u3099", "\u309c": "\u309a", "\u2122": None, "\u2120": None,
+})
+
+# Characters Unicode calls letters that a title uses as an apostrophe or a
+# stress sign, and the stroke that stretches an Arabic word.
+_NOT_LETTERS = _chars(
+    (0x02B9, 0x02BF), (0x02C8, 0x02C8), (0x02CA, 0x02CB), (0x02EE, 0x02EE),
+    (0x0640, 0x0640), (0x07F4, 0x07F5), (0xA78B, 0xA78C),
+)
+
+# Marks a title may carry or leave out, whatever letter they follow. The Arabic
+# ranges leave out U+0653 to U+0655 (madda and hamza), which make another letter.
+_OPTIONAL_MARKS = _chars(
+    # Hebrew points and accents
+    (0x0591, 0x05BD), (0x05BF, 0x05BF), (0x05C1, 0x05C2), (0x05C4, 0x05C5), (0x05C7, 0x05C7),
+    # Arabic vowel and reading marks
+    (0x0610, 0x061A), (0x064B, 0x0652), (0x0656, 0x065F), (0x0670, 0x0670),
+    (0x06D6, 0x06DC), (0x06DF, 0x06E4), (0x06E7, 0x06E8), (0x06EA, 0x06ED),
+    # Keycaps, and the selectors that pick an emoji or character variant
+    (0x180B, 0x180D), (0x20D0, 0x20FF), (0xFE00, 0xFE0F), (0xE0100, 0xE01EF),
+)
+
+# Han with its extensions and compatibility block, the iteration mark and zero,
+# kana, Bopomofo and Hangul.
+_CJK = re.compile(
+    "[\u1100-\u11ff\u3005-\u3007\u3021-\u3029\u3031-\u3035\u3038-\u303c"
+    "\u3041-\u30ff\u3100-\u318f\u31a0-\u31bf\u31f0-\u31ff\u3400-\u4dbf"
+    "\u4e00-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff"
+    "\U0001aff0-\U0001b16f\U00020000-\U0003ffff]"
+)
+
+
+def _mark_is_optional(mark: str, base: str) -> bool:
+    """True when a title may be written with or without `mark` on `base`."""
+    if mark in _OPTIONAL_MARKS:
+        return True
+    script = unicodedata.name(base, "")
+    if script.startswith(("LATIN ", "GREEK ")):
+        return True
+    if mark == "\u0301":
+        # The stress mark, except in the Macedonian letters built on these two.
+        return script.startswith("CYRILLIC ") and base not in "\u0433\u0413\u043a\u041a"
+    # The dots of the Russian yo, not those of the Ukrainian yi.
+    return mark == "\u0308" and base in "\u0435\u0415"
+
+
+# A thousands separator joins its digits ("20,000" is "20000"); any other mark
+# between two digits separates two numbers ("1.5", "1-2").
+_GROUPED = re.compile(r"(?<=\d)[.,'\u2019\u066c\uff0c\uff0e](?=\d{3}(?!\d))")
+_BETWEEN_DIGITS = re.compile(r"(?<=\d)(?:[^\w\s]|_)+(?=\d)")
+
+
+def _split_numbers(title: str) -> str:
+    title = _GROUPED.sub("", title)
+    return _BETWEEN_DIGITS.sub(
+        lambda m: m[0] if any(unicodedata.category(c)[0] == "M" for c in m[0]) else " ",
+        title)
+
+
+def title_key(title: str) -> str:
+    """The key titles are compared by, in every script. Never stored.
+
+    Letters and digits stay, casefolded, with full-width and other
+    compatibility forms unified and every digit written as 0-9. Punctuation
+    and symbols vanish rather than split a word, so "Philosophers" ==
+    "Philosopher's", and any run of whitespace is one space. Between two digits
+    a mark is a space, so volume 1.5 is not volume 15. A thousands separator
+    still vanishes.
+
+    An accent goes only where a title may be written without it: on Latin and
+    Greek letters, Hebrew points, Arabic vowel marks, and in Cyrillic the
+    stress mark and the dots of yo. Other marks make a different letter
+    (Japanese voicing, Hindi vowel signs) and stay.
+
+    A title with no letter or digit ("???", or only a sign such as the numero
+    sign) has an empty key, which means "cannot tell": it must never match
+    anything, another empty key included.
     """
-    return " ".join(re.sub(r"[^a-z0-9 ]", "", title.casefold()).split())
+    if not any(unicodedata.category(c)[0] in "LN" for c in title):
+        return ""
+    title = _split_numbers(title)
+    if title.isascii():
+        return " ".join(re.sub(r"[^a-z0-9\s]", "", title.casefold()).split())
+
+    # A spacing accent typed as an apostrophe decomposes to a space plus a mark.
+    text = "".join(
+        c for c in title.translate(_BEFORE_DECOMPOSING) if unicodedata.category(c) != "Sk"
+    )
+    out: list[str] = []
+    base = ""
+    for c in unicodedata.normalize("NFKD", text):
+        kind = unicodedata.category(c)[0]
+        if c.isspace():
+            out.append(" ")
+            base = ""
+        elif kind == "M":
+            if base and not _mark_is_optional(c, base):
+                out.append(c)
+        elif kind in "LN" and c not in _NOT_LETTERS:
+            digit = unicodedata.digit(c, None)
+            if digit is None and unicodedata.category(c) == "No":
+                # A circled 11 has a value but is no single digit. Only for "No":
+                # the Chinese letter for three has a value too.
+                value = unicodedata.numeric(c, None)
+                digit = int(value) if value is not None and value == int(value) else None
+            out.append(c if digit is None else str(digit))
+            base = c
+    folded = "".join(out).casefold().translate(STROKED)
+    return " ".join(unicodedata.normalize("NFC", folded).split())
 
 
-def _numeric_tokens(normalized: str) -> set[str]:
-    return {tok for tok in normalized.split() if tok.isdigit()}
+# --- numbers written as words -----------------------------------------------------
+# Every word below is written as `title_key` writes it: in small letters, without
+# Latin accents, and with the Russian yo as ye.
+_VOLUME_NOUNS = frozenset(
+    "volume vol book part "                       # English (volume: French, Italian too)
+    "band buch teil "                             # German (band: Dutch too)
+    "tome livre partie "                          # French
+    "libro parte "                                # Italian
+    "deel boek "                                  # Dutch
+    "tom ksiega czesc "                           # Polish
+    "том книга часть".split())                    # Russian
+
+
+def _german(*stems: str) -> str:
+    return " ".join("/".join(stem + end for end in ("e", "er", "es", "en")) for stem in stems)
+
+
+# One row for each language, counting from one to twelve, where the roman numerals
+# stop too. "/" joins the forms of one number.
+_CARDINAL_ROWS = (
+    "one two three four five six seven eight nine ten eleven twelve",
+    "eins zwei drei vier funf sechs sieben acht neun zehn elf zwolf",
+    "un deux trois quatre cinq six sept huit neuf dix onze douze",
+    "uno due tre quattro cinque sei sette otto nove dieci undici dodici",
+    "een twee drie vier vijf zes zeven acht negen tien elf twaalf",
+    "jeden dwa trzy cztery piec szesc siedem osiem dziewiec dziesiec jedenascie dwanascie",
+    "один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать",
+)
+_ORDINAL_ROWS = (
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth",
+    _german("erst", "zweit", "dritt", "viert", "funft", "sechst", "siebt", "acht", "neunt",
+            "zehnt", "elft", "zwolft"),
+    "premier/premiere deuxieme/second/seconde troisieme quatrieme cinquieme sixieme septieme "
+    "huitieme neuvieme dixieme onzieme douzieme",
+    "primo/prima secondo/seconda terzo/terza quarto/quarta quinto/quinta sesto/sesta "
+    "settimo/settima ottavo/ottava nono/nona decimo/decima undicesimo/undicesima "
+    "dodicesimo/dodicesima",
+    "eerste tweede derde vierde vijfde zesde zevende achtste negende tiende elfde twaalfde",
+    "pierwszy/pierwsza drugi/druga trzeci/trzecia czwarty/czwarta piaty/piata szosty/szosta "
+    "siodmy/siodma osmy/osma dziewiaty/dziewiata dziesiaty/dziesiata jedenasty/jedenasta "
+    "dwunasty/dwunasta",
+    "первый/первая второй/вторая третий/третья четвертый/четвертая пятый/пятая шестой/шестая "
+    "седьмой/седьмая восьмой/восьмая девятый/девятая десятый/десятая "
+    "одиннадцатый/одиннадцатая двенадцатый/двенадцатая",
+)
+
+
+def _values(rows: tuple[str, ...]) -> dict[str, str]:
+    return {word: str(value) for row in rows
+            for value, forms in enumerate(row.split(), start=1) for word in forms.split("/")}
+
+
+_CARDINALS = _values(_CARDINAL_ROWS)
+_ORDINALS = _values(_ORDINAL_ROWS)
+_NUMBER_WORDS = _CARDINALS | _ORDINALS
+
+_HAN = "一二三四五六七八九"
+_HAN_NUMBER = f"[{_HAN}]?十[{_HAN}]?|[{_HAN}]"
+# Digits; "第二巻" and "巻二"; and the first, middle or last volume: "上巻", "後編",
+# or 上 alone. Chinese and Japanese write these without a space before them.
+_NUMBER_IN_WORD = re.compile(
+    f"(?P<digits>[0-9]+)|第(?P<nth>{_HAN_NUMBER})[巻卷冊册部集編编篇]"
+    f"|^[巻卷](?P<roll>{_HAN_NUMBER})$"
+    "|(?P<mark>[上中下](?=[巻卷冊册集]$)|[上下前後后](?=[編编篇]$)|^[上中下]$)")
+_HAN_MARKS = {"上": "1", "前": "1", "中": "2", "下": "last", "後": "last", "后": "last"}
+
+
+def _number_in_word(match: re.Match) -> str:
+    """The number of one `_NUMBER_IN_WORD` match."""
+    if digits := match["digits"]:
+        return digits.lstrip("0") or "0"
+    if mark := match["mark"]:
+        return _HAN_MARKS[mark]
+    tens, ten, units = (match["nth"] or match["roll"]).rpartition("十")
+    value = _HAN.find(units) + 1 if units else 0
+    if ten:
+        value += 10 * (_HAN.find(tens) + 1 if tens else 1)
+    return str(value)
+
+
+def _word_number(words: list[str], at: int) -> str | None:
+    """The number `words[at]` stands for beside a volume word, or None."""
+    word = words[at]
+    if word not in _NUMBER_WORDS:
+        return None
+    beside = words[max(at - 1, 0):at]              # "book one", "том первый"
+    if word in _ORDINALS:
+        beside += words[at + 1:at + 2]             # "first book"
+        if at > 1 and words[at - 1] == "the":
+            beside.append(words[at - 2])           # "book the first"
+    return _NUMBER_WORDS[word] if _VOLUME_NOUNS.intersection(beside) else None
+
+
+def key_numbers(key: str) -> list[str]:
+    """The numbers in a `title_key`, in order, without leading zeros.
+
+    A whole word that is a roman numeral counts, and so do digits inside a
+    word, because a script without spaces has no separate word for them. The
+    order matters: "Volume 1 Part 2" is not "Volume 2 Part 1".
+
+    A number written as a word counts up to twelve, in the languages of the
+    tables above, and only beside a volume word: right after it ("Book One"),
+    and for an ordinal also right before it ("First Book") or after it and
+    "the" ("Book the First"). A cardinal before one is a count ("Three Book
+    Collection") and is not read.
+
+    In Chinese and Japanese, 第一巻 and 巻一 are 1, and so are the marks 上 and
+    前; 中 is 2. 下, 後 and 后 give "last": the last volume may be the second or
+    the third, so it equals only another last volume.
+    """
+    numbers: list[str] = []
+    words = key.split()
+    for at, word in enumerate(words):
+        if word in _ROMAN:
+            numbers.append(_ROMAN[word])
+        elif number := _word_number(words, at):
+            numbers.append(number)
+        else:
+            numbers.extend(_number_in_word(m) for m in _NUMBER_IN_WORD.finditer(word))
+    return numbers
+
+
+def _is_volume_number(words: list[str], at: int) -> bool:
+    """Whether `words[at]` is a number of at most three digits or a roman numeral.
+    "i" counts only as the last word: "volume i", not "how i found myself"."""
+    word = words[at]
+    if word == "i":
+        return at == len(words) - 1
+    return word in _ROMAN or (word.isdigit() and len(word.lstrip("0")) <= 3)
+
+
+def _starts_with_volume(subtitle: str) -> bool:
+    """True when a subtitle key starts with a volume number: one of its first
+    two words is a number of at most three digits, or a roman numeral.
+
+    So "volume 2", "band 2" and "2" do, in any language. A year has four
+    digits, and in "50th anniversary" the number does not stand alone.
+    """
+    words = subtitle.split()
+    return any(_is_volume_number(words, at) for at in range(min(2, len(words))))
+
+
+# A volume in Chinese or Japanese with its number in digits: "第1巻", "1巻", "巻1".
+_DIGITS_WITH_COUNTER = re.compile(
+    "第[0-9]+[巻卷冊册部集编編篇]|[0-9]+[巻卷冊册]|^[巻卷][0-9]+$")
+
+
+def _volume_numbers(key: str) -> tuple[str, ...]:
+    """The numbers in a `title_key` that name a volume, not a year or an edition:
+    those that start it (`_starts_with_volume`), those after a volume word, those
+    in words, and those Chinese and Japanese write with a counter or a mark."""
+    numbers: list[str] = []
+    words = key.split()
+    for at, word in enumerate(words):
+        if number := _word_number(words, at):
+            numbers.append(number)
+        elif _is_volume_number(words, at) and (at < 2 or words[at - 1] in _VOLUME_NOUNS):
+            numbers.extend(key_numbers(word))
+        elif _DIGITS_WITH_COUNTER.search(word) or any(
+                m.lastgroup != "digits" for m in _NUMBER_IN_WORD.finditer(word)):
+            numbers.extend(key_numbers(word))
+    return tuple(numbers)
+
+
+def subtitle_keys(dropped: str, stored: str | None) -> tuple[str, str]:
+    """What `same_volume` compares: the `title_key` of the part of the title the
+    caller dropped, and that of the item's stored subtitle."""
+    return title_key(dropped), title_key(stored or "")
+
+
+def subtitle_numbers(keys: tuple[str, str]) -> tuple[str, ...]:
+    """The numbers of the dropped part, or of the stored subtitle if it has none.
+
+    They are not all that tells volumes apart: "Saga: Part One" may have "Volume 1"
+    or "Volume 2" stored. `same_volume` and `one_volume` read that too.
+    """
+    dropped, stored = keys
+    return tuple(key_numbers(dropped) or key_numbers(stored))
+
+
+def stored_volume(keys: tuple[str, str]) -> tuple[str, ...]:
+    """The volume the stored subtitle names, or () if it names none."""
+    return _volume_numbers(keys[1])
+
+
+def same_volume(a: tuple[str, str], b: tuple[str, str]) -> bool | None:
+    """Whether two books are one volume, by the `subtitle_keys` of each.
+
+    The caller has already found that they have the same main title.
+
+    The numbers are those of `subtitle_numbers`. When they are equal, the volumes
+    that both stored subtitles name must be equal too.
+
+    - True: both have the same numbers in the same order, or neither has any.
+    - False: both have numbers and they differ, or both stored subtitles name a
+      volume and those differ ("Saga: Part One" with "Volume 1" and "Volume 2"),
+      or only one has numbers and its title goes on with a volume number ("Saga"
+      and "Saga: Volume 2").
+    - None, cannot tell: only one has numbers, and they may be a year, an
+      edition or a place in a series. A number that is only in the stored
+      subtitle is always this case, because providers store "Book 1 of The
+      Wheel of Time" there for an ordinary book. A volume in words or in
+      Chinese or Japanese signs on one side only is this case too.
+    """
+    ours, theirs = subtitle_numbers(a), subtitle_numbers(b)
+    if ours == theirs:
+        stored = {stored_volume(a), stored_volume(b)} - {()}
+        return len(stored) < 2
+    if ours and theirs:
+        return False
+    dropped = (a if ours else b)[0]
+    return False if _starts_with_volume(dropped) else None
+
+
+def one_volume(books) -> bool:
+    """Whether `books`, the `subtitle_keys` of each, name one volume at most."""
+    return all(len({numbers(keys) for keys in books} - {()}) < 2
+               for numbers in (subtitle_numbers, stored_volume))
+
+
+def not_among_volumes(a: tuple[str, str], b: tuple[str, str], known) -> bool:
+    """For two books `same_volume` does not keep apart: whether `known`, the other
+    books of that title, leave no second volume that one of the two could be.
+
+    - It cannot tell: `known` and the two must name one volume.
+    - It answers True, and one side alone stores a volume ("Saga: Part One", with
+      and without "Volume 1"): so must those of `known` that have the same numbers.
+    - It answers True and that is all there is to know: always.
+    """
+    if same_volume(a, b):
+        if stored_volume(a) == stored_volume(b):
+            return True
+        known = [keys for keys in known if subtitle_numbers(keys) == subtitle_numbers(a)]
+    return one_volume([a, b, *known])
+
+
+def keys_match(a: str, b: str, threshold: float) -> bool:
+    """True when two `title_key`s are equal, or nearly equal in an alphabet.
+
+    A near match absorbs a misread letter. In Chinese, Japanese and Korean one
+    character can be the whole difference between two volumes, so there only
+    equal keys match. An empty key matches nothing.
+
+    Two different number words at the same position are not one word misread
+    ("Ready Player One", "Ready Player Two"), so they never match. No other
+    number is looked at: each caller has its own rule for them (`key_numbers`).
+    """
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if _CJK.search(a) or _CJK.search(b):
+        return False
+    if difflib.SequenceMatcher(None, a, b).ratio() < threshold:
+        return False
+    return not any(
+        x in _NUMBER_WORDS and y in _NUMBER_WORDS and _NUMBER_WORDS[x] != _NUMBER_WORDS[y]
+        for x, y in zip(a.split(), b.split()))
 
 
 def titles_agree(row_title: str, catalog_title: str | None) -> bool:
@@ -99,17 +483,11 @@ def titles_agree(row_title: str, catalog_title: str | None) -> bool:
         if row_decorated != catalog_decorated:
             row, catalog = row_bare, catalog_bare
 
-        a, b = _normalize(row), _normalize(catalog)
-        if not a or not b:
+        a, b = title_key(row), title_key(catalog)
+        a_nums, b_nums = key_numbers(a), key_numbers(b)
+        if a != b and a_nums and b_nums and a_nums != b_nums:
             return False
-        if a == b:
-            return True
-
-        a_nums, b_nums = _numeric_tokens(a), _numeric_tokens(b)
-        if a_nums and b_nums and a_nums != b_nums:
-            return False
-
-        return difflib.SequenceMatcher(None, a, b).ratio() >= SIMILARITY
+        return keys_match(a, b, SIMILARITY)
     except Exception:  # pragma: no cover - fail closed on anything unexpected
         return False
 
@@ -122,28 +500,20 @@ _ROMAN = {
 }
 
 
-def _fold(s: str) -> str:
-    """Drop combining diacritics (NFKD decompose, then strip combiners)."""
-    return "".join(
-        c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)
-    )
-
-
 _LEADING_ARTICLES = frozenset({"the", "a", "an"})
 
 
 def fold_title(title: str) -> str:
     """The duplicate finder's title key: folded, with one leading article dropped.
 
-    The composition `titles_match_exactly` uses — diacritics stripped, then
-    casefolded with punctuation gone — so "Café" and "Cafe" fold alike. One
+    The key every check here uses, so "Café" and "Cafe" fold alike. One
     leading "the"/"a"/"an" is dropped only when another token follows, the
     shape imports produce ("The Hobbit" vs "Hobbit"); "The" alone stays.
 
-    An empty result means "cannot tell" and must never group: every CJK title
-    folds to "", so grouping on it would make one duplicate of them all.
+    An empty result means "cannot tell" and must never group: every title with
+    no letter or digit ("???") folds to "", and those are not one title.
     """
-    tokens = _normalize(_fold(title)).split()
+    tokens = title_key(title).split()
     if len(tokens) > 1 and tokens[0] in _LEADING_ARTICLES:
         tokens = tokens[1:]
     return " ".join(tokens)
@@ -173,7 +543,7 @@ def titles_match_exactly(row_title: str, catalog_title: str | None) -> bool:
             return False
 
         def norm(title: str) -> str:
-            normalized = _normalize(_fold(title))
+            normalized = title_key(title)
             return " ".join(_ROMAN.get(tok, tok) for tok in normalized.split())
 
         a, b = norm(row_title), norm(catalog_title)
@@ -182,9 +552,100 @@ def titles_match_exactly(row_title: str, catalog_title: str | None) -> bool:
         return False
 
 
+_UNITS = {word: value for value, word in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen "
+    "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+_TENS = {word: value * 10 for value, word in enumerate(
+    "twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2)}
+_NUMBER_WORD = "|".join([*_UNITS, *_TENS, "hundred", "thousand"])
+# "Eighty-Four" must be two words before folding, which drops the hyphen.
+_NUMBER_HYPHEN = re.compile(
+    rf"\b({_NUMBER_WORD})[-\u2010\u2011](?=(?:{_NUMBER_WORD})\b)", re.IGNORECASE)
+
+
+def _number_words_as_digits(words: list[str]) -> list[str]:
+    """`words` with each run of English number words as one number in digits.
+
+    "and" belongs to a number only after "hundred" or "thousand" and before
+    another number word. Two two-digit numbers in a row are a year: "nineteen
+    eighty four" is 1984. "hundred" or "thousand" with no number before it
+    stays a word, and so do ordinals.
+    """
+    def word(at: int) -> str:
+        return words[at] if at < len(words) else ""
+
+    def below_hundred(at: int) -> tuple[int | None, int]:
+        if word(at) in _TENS:
+            unit = _UNITS.get(word(at + 1), 0)
+            if 1 <= unit <= 9:
+                return _TENS[word(at)] + unit, at + 2
+            return _TENS[word(at)], at + 1
+        if word(at) in _UNITS:
+            return _UNITS[word(at)], at + 1
+        return None, at
+
+    def rest(at: int, read) -> tuple[int, int]:
+        """What follows "hundred" or "thousand", with or without an "and"."""
+        value, end = read(at + 1 if word(at) == "and" else at)
+        return (0, at) if value is None else (value, end)
+
+    def below_thousand(at: int) -> tuple[int | None, int]:
+        value, end = below_hundred(at)
+        if value and word(end) == "hundred":
+            more, end = rest(end + 1, below_hundred)
+            value = value * 100 + more
+        return value, end
+
+    out: list[str] = []
+    at = 0
+    while at < len(words):
+        value, end = below_thousand(at)
+        if value is None:
+            out.append(words[at])
+            at += 1
+            continue
+        if value and word(end) == "thousand":
+            more, end = rest(end + 1, below_thousand)
+            value = value * 1000 + more
+        elif 10 <= value <= 99:
+            second, second_end = below_hundred(end)
+            if second is not None and second >= 10:
+                value, end = value * 100 + second, second_end
+        out.append(str(value))
+        at = end
+    return out
+
+
+def _search_forms(title: str) -> set[str]:
+    """The keys a title may be found under; empty when it has no key."""
+    words = fold_title(title).split()
+    split = fold_title(_NUMBER_HYPHEN.sub(r"\1 ", title)).split()
+    forms = (words, _number_words_as_digits(split))
+    return {" ".join(_ROMAN.get(w, w) for w in form) for form in forms} - {""}
+
+
+def search_title_agrees(row_title: str, names) -> bool:
+    """True when one of a search answer's `names` is the row's title, whole.
+
+    Both sides are compared as `fold_title` keys with roman numerals as
+    digits, and again with English number words as digits, so "1984" is
+    "Nineteen Eighty-Four". Nothing is stripped and nothing is nearly equal
+    (see the module docstring). Volume words are not read: "Vol. 1" is not
+    "Volume 1". Fails closed: an empty key, or a name that is not text,
+    matches nothing.
+    """
+    try:
+        if not isinstance(row_title, str) or isinstance(names, str):
+            return False
+        wanted = _search_forms(row_title)
+        return any(wanted & _search_forms(name) for name in names if isinstance(name, str))
+    except Exception:  # fail closed: `names` may be anything a caller was handed
+        return False
+
+
 def _game_key(title: str) -> str:
     """`titles_match_exactly`'s key with `&` read as " and " first."""
-    normalized = _normalize(_fold(title.replace("&", " and ")))
+    normalized = title_key(title.replace("&", " and "))
     return " ".join(_ROMAN.get(tok, tok) for tok in normalized.split())
 
 

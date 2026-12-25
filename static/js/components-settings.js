@@ -27,6 +27,34 @@ async function postJSON(url, opts) {
     }
 }
 
+// One word a sync stream reports for a row, in the reader's language. The server
+// sends codes, and the row's colour tests the code; a price or a whole message
+// is not a code and comes back as it came. Used by Komga's and RomM's scripts too.
+window.syncWord = function (code) {
+    switch (code) {
+    case 'added': return t('added');
+    case 'updated': return t('updated');
+    case 'skipped': return t('skipped');
+    case 'unchanged': return t('unchanged');
+    case 'created': return t('created');
+    case 'adopted': return t('adopted');
+    case 'in_trash': return t('in_trash');
+    case 'found': return t('found');
+    case 'not found': return t('not found');
+    case 'no price': return t('no price');
+    case 'loading': return t('loading');
+    case 'covers': return t('covers');
+    case 'error': return t('error');
+    default: return code;
+    }
+};
+
+// The wording of every "Show details" button; `open` hides them again.
+function detailsToggle(open, n) {
+    if (open) return t('Hide details');
+    return (n === 1 ? t('Show details ({count} item)') : t('Show details ({count} items)')).replace('{count}', n);
+}
+
 document.addEventListener('alpine:init', function () {
 
     // settings.html — tab bar (persists active tab in localStorage)
@@ -129,10 +157,13 @@ document.addEventListener('alpine:init', function () {
                 this.absUrlPresent = this.$root.dataset.absUrlPresent === '1';
                 this.absSaved = this.$root.dataset.absSaved === '1';
             },
+            // The answer to a save says what is stored now. The page load after it
+            // may be stopped, and then this card is still the one on screen.
+            stored(d) { this.absUrlPresent = d.url; this.absSaved = d.token; },
             get syncPct() { return Math.round(this.syncCurrent / this.syncTotal * 100) + '%'; },
             // Wording a CSP-build expression can't build: it can't call t().
             get syncLogToggle() { return this.logToggle(this.showSyncLog, this.syncLog.length); },
-            logToggle(open, n) { return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n); },
+            logToggle: detailsToggle,
             // One source for "Test has something to send". The template's
             // :disabled and testAbs()'s early return both read this getter —
             // when the same decision lived in two places, reverting only the
@@ -178,7 +209,7 @@ document.addEventListener('alpine:init', function () {
                         self.syncCurrent = d.current;
                         self.syncTotal = d.total;
                         self.syncLastTitle = d.title;
-                        self.syncLog.push({i: d.current, t: d.title, s: d.status});
+                        self.syncLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status)});
                     } else if (d.type === 'done') {
                         self.result = d; self.syncing = false; es.close();
                     } else if (d.type === 'error') {
@@ -283,8 +314,8 @@ document.addEventListener('alpine:init', function () {
                 this.libsSaving = true;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
                     .then(r => r.json())
-                    .then(d => { this.libsSaving = false; if (d.ok) showToast('Library selection saved'); else showToast(d.message || 'Save failed', 'error') })
-                    .catch(() => { this.libsSaving = false; showToast('Save failed', 'error') });
+                    .then(d => { this.libsSaving = false; if (d.ok) showToast(t('Library selection saved')); else showToast(d.message || t('Save failed'), 'error') })
+                    .catch(() => { this.libsSaving = false; showToast(t('Save failed'), 'error') });
             },
             cleanup() {
                 if (!confirm(t('Move to Trash the Shelf items from unchecked libraries, and the copies of each library held anywhere other than where it now syncs? Audiobookshelf itself is not touched, and you can restore them from each library\'s Trash. A later sync does not re-import an item that is in Trash: restore it first.'))) return;
@@ -300,10 +331,10 @@ document.addEventListener('alpine:init', function () {
                     .then(d => {
                         if (!d) return;
                         this.cleaning = false; this.cleanResult = d;
-                        if (d.ok) showToast('Moved ' + d.deleted + ' items to Trash');
+                        if (d.ok) showToast((d.deleted === 1 ? t('Moved {count} item to Trash') : t('Moved {count} items to Trash')).replace('{count}', d.deleted));
                         else showToast(d.message || t('Cleanup failed'), 'error');
                     })
-                    .catch(() => { this.cleaning = false; showToast('Cleanup failed', 'error') });
+                    .catch(() => { this.cleaning = false; showToast(t('Cleanup failed'), 'error') });
             }
         };
     });
@@ -319,7 +350,7 @@ document.addEventListener('alpine:init', function () {
             get importLogToggle() { return this.logToggle(this.showImportLog, this.importLog.length); },
             get exportButtonLabel() { return t('Export to Hardcover'); },
             get exportLogToggle() { return this.logToggle(this.showExportLog, this.exportLog.length); },
-            logToggle(open, n) { return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n); },
+            logToggle: detailsToggle,
             importing: false, importResult: false,
             importCurrent: 0, importTotal: 0, importLastTitle: '',
             importLog: [], showImportLog: false,
@@ -375,7 +406,7 @@ document.addEventListener('alpine:init', function () {
                         self.exportCurrent = d.current;
                         self.exportTotal = d.total;
                         self.exportLastTitle = d.title;
-                        self.exportLog.push({i: d.current, t: d.title, s: d.status});
+                        self.exportLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status)});
                     } else if (d.type === 'done') {
                         self.exportResult = d; self.exporting = false; es.close();
                     } else if (d.type === 'error') {
@@ -402,7 +433,8 @@ document.addEventListener('alpine:init', function () {
                         self.importTotal = d.total;
                         self.importLastTitle = d.title;
                         if (d.current > 0) {
-                            self.importLog.push({i: d.current, t: d.title, s: d.status});
+                            // Books and covers are counted apart, so `current` repeats; the key may not.
+                            self.importLog.push({i: self.importLog.length + 1, t: d.title, s: d.status, w: syncWord(d.status)});
                         }
                     } else if (d.type === 'done') {
                         self.importResult = d; self.importing = false; es.close();
@@ -426,7 +458,7 @@ document.addEventListener('alpine:init', function () {
             // Wording a CSP-build expression can't build: it can't call t().
             get valuateButtonLabel() { return (this.apiKey || this.apiKeySaved) ? t('Valuate Collection') : t('Enter API key to valuate'); },
             get valLogToggle() { return this.logToggle(this.showValLog, this.valLog.length); },
-            logToggle(open, n) { return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n); },
+            logToggle: detailsToggle,
             init() {
                 // A library owner without the server-admin flag cannot see the
                 // key, so the page cannot tell them whether one is saved. The
@@ -455,7 +487,7 @@ document.addEventListener('alpine:init', function () {
                     if (d.type === 'progress') {
                         self.valCurrent = d.current; self.valTotal = d.total;
                         self.valLastTitle = d.title;
-                        self.valLog.push({i: d.current, t: d.title, s: d.status, p: !!d.priced});
+                        self.valLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status), p: !!d.priced});
                     } else if (d.type === 'done') {
                         self.valResult = d; self.valuating = false; es.close();
                     } else if (d.type === 'error') {
@@ -542,9 +574,7 @@ document.addEventListener('alpine:init', function () {
             // The log toggles' wording; a CSP-build expression can't call t().
             get retryLogToggle() { return this.logToggle(this.showRetryLog, this.retryLog.length); },
             get synLogToggle() { return this.logToggle(this.showSynLog, this.synLog.length); },
-            logToggle(open, n) {
-                return open ? t('Hide details') : t('Show details ({count} items)').replace('{count}', n);
-            },
+            logToggle: detailsToggle,
             synFetching: false, synResult: false,
             synCurrent: 0, synTotal: 0, synLastTitle: '', synLog: [], showSynLog: false,
             get retryPct() { return Math.round(this.retryCurrent / this.retryTotal * 100) + '%'; },
@@ -559,7 +589,7 @@ document.addEventListener('alpine:init', function () {
                     if (d.type === 'progress') {
                         self.retryCurrent = d.current; self.retryTotal = d.total;
                         self.retryLastTitle = d.title;
-                        self.retryLog.push({i: d.current, t: d.title, s: d.status});
+                        self.retryLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status)});
                     } else if (d.type === 'done') {
                         self.retryResult = d; self.retrying = false; es.close();
                     } else if (d.type === 'error') {
@@ -578,7 +608,7 @@ document.addEventListener('alpine:init', function () {
                     if (d.type === 'progress') {
                         self.synCurrent = d.current; self.synTotal = d.total;
                         self.synLastTitle = d.title;
-                        self.synLog.push({i: d.current, t: d.title, s: d.status});
+                        self.synLog.push({i: d.current, t: d.title, s: d.status, w: syncWord(d.status)});
                     } else if (d.type === 'done') {
                         self.synResult = d; self.synFetching = false; es.close();
                     } else if (d.type === 'error') {
@@ -594,34 +624,55 @@ document.addEventListener('alpine:init', function () {
     Alpine.data('seriesBackfillPanel', function () {
         return {
             running: false, current: 0, total: 0, lastTitle: '', log: [], showLog: false,
-            message: '', failed: false,
+            message: '', failed: false, found: 0, source: null,
             get progress() { return this.current + ' / ' + this.total; },
             get logToggle() {
-                return this.showLog ? t('Hide details') : t('Show details ({count} items)').replace('{count}', this.log.length);
+                if (this.showLog) return t('Hide details');
+                var n = this.log.length;
+                return n === 1 ? t('Show details (1 item)') : t('Show details ({count} items)').replace('{count}', n);
+            },
+            // The server sends English codes; an unknown one shows as it came.
+            word(status) {
+                return {'found': t('found'), 'no series': t('no series'),
+                        'skipped': t('skipped'), 'error': t('error')}[status] || status;
+            },
+            finish(message, failed) {
+                // Read before Stop is hidden: hiding it drops the focus.
+                var hadFocus = document.activeElement === this.$refs.stop;
+                this.source.close();
+                this.message = message; this.failed = failed; this.running = false;
+                if (hadFocus) this.focusStart();
+            },
+            // After the update: until then the first button is still disabled.
+            focusStart() { this.$nextTick(() => this.$refs.start.focus()); },
+            stop() {
+                this.finish(t('Stopped. Books with a new series: {found}.').replace('{found}', this.found), false);
+                this.focusStart();  // some browsers do not focus a clicked button
             },
             start() {
-                this.running = true; this.current = 0; this.total = 0; this.lastTitle = '';
+                this.running = true; this.current = 0; this.total = 0; this.lastTitle = ''; this.found = 0;
                 this.log = []; this.showLog = false; this.message = ''; this.failed = false;
                 var self = this;
-                var es = new EventSource(shelfUrl('/api/hardcover/series-backfill/stream'));
-                var stop = function (message, failed) {
-                    self.message = message; self.failed = failed; self.running = false; es.close();
-                };
-                es.onmessage = function (e) {
+                this.source = new EventSource(shelfUrl('/api/hardcover/series-backfill/stream?household_id='
+                    + encodeURIComponent(this.$root.dataset.householdId)));
+                this.source.onmessage = function (e) {
                     var d = JSON.parse(e.data);
                     if (d.type === 'progress') {
                         self.current = d.current; self.total = d.total; self.lastTitle = d.title;
-                        self.log.push({i: d.current, t: d.title, s: d.status, found: d.status === 'found'});
+                        if (d.status === 'found') self.found += 1;
+                        self.log.push({i: d.current, t: d.title, s: self.word(d.status), found: d.status === 'found'});
                     } else if (d.type === 'done') {
-                        var text = t('Series added to {found} of {total} books.')
+                        var text = (d.total === 1 ? t('Series added to {found} of 1 book.')
+                            : t('Series added to {found} of {total} books.'))
                             .replace('{found}', d.success).replace('{total}', d.total);
-                        if (d.failed) text += ' ' + t('{count} could not be checked.').replace('{count}', d.failed);
-                        stop(text, false);
+                        if (d.failed) text += ' ' + (d.failed === 1 ? t('1 could not be checked.')
+                            : t('{count} could not be checked.').replace('{count}', d.failed));
+                        self.finish(text, false);
                     } else if (d.type === 'error') {
-                        stop(d.message, true);
+                        self.finish(d.message, true);
                     }
                 };
-                es.onerror = function () { stop(t('Connection lost'), true); };
+                this.source.onerror = function () { self.finish(t('Connection lost'), true); };
             }
         };
     });
@@ -797,15 +848,24 @@ document.addEventListener('alpine:init', function () {
                 return parts.join(', ');
             },
 
+            // Matches the import leaves as they are. An item it could not pair is
+            // a skip too, and is not one of them.
+            heldCount() {
+                if (!this.plan) { return 0; }
+                var s = this.plan.summary;
+                return s.skip - (s.set_aside_count || 0);
+            },
+
             verdictSentence() {
                 if (!this.plan) { return ''; }
                 var s = this.plan.summary;
                 var newPart = t('{count} new').replace('{count}', s.create);
                 if (s.create_in_trash) { newPart += ' (' + t('{count} into Trash').replace('{count}', s.create_in_trash) + ')'; }
                 var parts = [newPart];
-                if (s.skip) { parts.push(t('{count} already in your library (skipped)').replace('{count}', s.skip)); }
+                if (this.heldCount() > 0) { parts.push(t('{count} already in your library (skipped)').replace('{count}', this.heldCount())); }
                 if (s.update) { parts.push(t('{count} to update').replace('{count}', s.update)); }
                 if (s.restore) { parts.push(t('{count} to restore from Trash').replace('{count}', s.restore)); }
+                if (s.set_aside_count) { parts.push(t('{count} not imported').replace('{count}', s.set_aside_count)); }
                 return parts.join(', ');
             },
 
@@ -902,9 +962,12 @@ document.addEventListener('alpine:init', function () {
             copied: false,
             copyLink(token, id) {
                 var self = this;
-                navigator.clipboard.writeText(location.origin + shelfUrl('/share/' + token)).then(function () {
+                self.copied = false;
+                window.copyLink(location.origin + shelfUrl('/share/' + token)).then(function (copied) {
+                    if (!copied) return;
                     self.copied = id;
-                    setTimeout(function () { self.copied = false; }, 1500);
+                    clearTimeout(self.timer);
+                    self.timer = setTimeout(function () { self.copied = false; }, 1500);
                 });
             }
         };
@@ -913,12 +976,16 @@ document.addEventListener('alpine:init', function () {
     // settings.html — Backup & Restore card
     Alpine.data('backupRestore', function () {
         return {
-            restoreResult: false, restoring: false,
+            // `restored` stays true until the page is loaded again: the session
+            // ended with the restore, and a second try would only replace the
+            // name of the saved copy with "Restore failed".
+            restoreResult: false, restoring: false, restored: false,
             doRestore(e) {
+                if (this.restoring || this.restored) return;
                 this.restoring = true; this.restoreResult = false;
                 fetch(shelfUrl('/api/settings/restore'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: new FormData(e.target) })
                     .then(r => r.json())
-                    .then(d => { this.restoreResult = d; this.restoring = false; })
+                    .then(d => { this.restoreResult = d; this.restored = d.ok === true; this.restoring = false; })
                     .catch(() => { this.restoreResult = { error: t('Restore failed') }; this.restoring = false; });
             }
         };
@@ -986,7 +1053,7 @@ document.addEventListener('alpine:init', function () {
                 await this.loadUsers();
             },
             async resetPassword(id) {
-                const pw = prompt('Enter new password (min 8 characters):');
+                const pw = prompt(t('Enter new password (min 8 characters):'));
                 if (!pw) return;
                 const form = new FormData();
                 form.append('password', pw);
@@ -1022,6 +1089,8 @@ document.addEventListener('alpine:init', function () {
                 return t('Owner invite link for {name}. Copy it now: it is not shown again.').replace('{name}', function () { return name; });
             },
             get link() { return this.token ? location.origin + shelfUrl('/join/' + this.token) : ''; },
+            memberCount(n) { return (n === 1 ? t('{count} member') : t('{count} members')).replace('{count}', n); },
+            ownerCount(n) { return (n === 1 ? t('{count} owner') : t('{count} owners')).replace('{count}', n); },
             async load() {
                 const d = await postJSON(shelfUrl('/api/libraries'), {});
                 if (Array.isArray(d)) this.libraries = d;
@@ -1081,10 +1150,14 @@ document.addEventListener('alpine:init', function () {
             },
             copy() {
                 const self = this;
-                if (!self.link) return;
-                navigator.clipboard.writeText(self.link).then(function () {
+                const link = self.link;
+                if (!link) return;
+                self.copied = false;
+                copyLink(link).then(function (copied) {
+                    if (!copied || self.link !== link) return;  // another link is shown by now
                     self.copied = true;
-                    setTimeout(function () { self.copied = false; }, 1500);
+                    clearTimeout(self.timer);
+                    self.timer = setTimeout(function () { self.copied = false; }, 1500);
                 });
             }
         };
@@ -1142,15 +1215,14 @@ document.addEventListener('alpine:init', function () {
             },
             copy() {
                 const self = this;
+                const token = self.created.token;
                 const input = self.$refs.plaintext;
-                // navigator.clipboard is absent off a secure context, so the
-                // .catch below would never be reached.
-                if (!navigator.clipboard) { if (input) input.select(); return; }
-                navigator.clipboard.writeText(self.created.token).then(function () {
-                    self.copied = true;
-                }).catch(function () {
-                    // No clipboard (plain HTTP, or denied): select it for a hand copy.
-                    if (input) input.select();
+                self.copied = false;
+                copyText(token).then(function (copied) {
+                    if (!self.created || self.created.token !== token) return;  // no longer shown
+                    if (copied) self.copied = true;
+                    // The browser allows no copy at all: select it for a hand copy.
+                    else if (input) input.select();
                 });
             }
         };
@@ -1195,6 +1267,44 @@ document.addEventListener('submit', function (e) {
     if (!form || !form.getAttribute) return;
     const msg = form.getAttribute('data-confirm');
     if (msg && !confirm(msg)) e.preventDefault();
+});
+
+// The cards that keep their edits after a refused save: `data-keep-edits` on the
+// form, `data-form-message` on each place in it that can hold a refusal.
+//
+// Each save starts with no message. An old one would stand beside the new one, or
+// go on saying "Nothing was saved" after a save that worked: htmx follows
+// HX-Redirect without a swap.
+document.addEventListener('htmx:beforeRequest', function (e) {
+    if (e.defaultPrevented || !e.detail.elt.matches('form[data-keep-edits]')) return;
+    e.detail.elt.querySelectorAll('[data-form-message]').forEach(function (box) {
+        box.textContent = '';
+    });
+});
+
+// The message is directly above Save and pushes it down, out of a window it stood
+// at the bottom edge of. A second refusal puts Save back where it was, and the
+// message can then stand under the sticky bar. So both are measured together,
+// against the bar and the window: `nearest` does not know about the bar (G285).
+// Enter in a field saves as well, and then the focus is up there: show the
+// message, and leave the focus.
+document.addEventListener('htmx:afterSettle', function (e) {
+    const box = e.target.closest && e.target.closest('[data-form-message]');
+    const form = box && box.closest('form[data-keep-edits]');
+    const active = document.activeElement;
+    if (!form || !form.contains(active)) return;
+    const save = form.querySelector('button[type="submit"]');
+    if (active !== save) {
+        box.scrollIntoView({ block: 'nearest' });
+        return;
+    }
+    const bar = document.querySelector('[data-top-bar]');
+    const free = bar ? bar.getBoundingClientRect().bottom : 0;
+    const top = box.getBoundingClientRect().top - 8;
+    const end = save.getBoundingClientRect().bottom + 8;
+    // Too low a window for both: the message wins.
+    if (top < free) window.scrollBy(0, top - free);
+    else if (end > window.innerHeight) window.scrollBy(0, Math.min(end - window.innerHeight, top - free));
 });
 
 // An empty Public address field offers the address this browser is using. Only a

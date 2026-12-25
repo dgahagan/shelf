@@ -3,11 +3,11 @@
 {% block head %}
 <style>
     .log-row { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace; }
-    .level-DEBUG { color: #94a3b8; }
-    .level-INFO { color: #6366f1; }
-    .level-WARNING { color: #eab308; }
-    .level-ERROR { color: #ef4444; }
-    .level-CRITICAL { color: #ef4444; font-weight: bold; }
+    .level-DEBUG { color: var(--shelf-muted); }
+    .level-INFO { color: var(--shelf-accent); }
+    .level-WARNING { color: var(--shelf-warning); }
+    .level-ERROR { color: var(--shelf-error); }
+    .level-CRITICAL { color: var(--shelf-error); font-weight: bold; }
 </style>
 {% endblock %}
 {% block content %}
@@ -15,10 +15,9 @@
     <div class="flex items-center justify-between">
         <h1 class="text-2xl font-bold">{{ _('Logs') }}</h1>
         <div class="flex items-center gap-3">
-            <span class="text-shelf-muted text-sm">{{ ngettext('%(num)s entry', '%(num)s entries', total) }}</span>
             <div>
                 <label class="flex items-center gap-2 text-sm text-shelf-muted cursor-pointer">
-                    <input type="checkbox" x-model="auto" class="rounded-sm bg-shelf-bg border-shelf-border text-shelf-accent focus:ring-shelf-accent">
+                    <input type="checkbox" x-model="auto" autocomplete="off" class="rounded-sm bg-shelf-bg border-shelf-border text-shelf-accent focus:ring-shelf-accent">
                     {{ _('Auto-refresh') }}
                 </label>
             </div>
@@ -26,7 +25,7 @@
     </div>
 
     <!-- Filters -->
-    <form x-ref="filters" method="GET" action="{{ base_path }}/logs" class="bg-shelf-card rounded-xl border border-shelf-border p-4">
+    <form method="GET" action="{{ base_path }}/logs" class="bg-shelf-card rounded-xl border border-shelf-border p-4">
         <div class="flex flex-wrap items-end gap-3">
             <div class="flex-1 min-w-[180px]">
                 <label class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Search') }}</label>
@@ -43,10 +42,10 @@
                     {% endfor %}
                 </select>
             </div>
-            <div>
+            <div class="min-w-0 max-w-full">
                 <label class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Module') }}</label>
                 <select name="module"
-                    class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
+                    class="max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
                     <option value="">{{ _('All Modules') }}</option>
                     {% for mod in modules %}
                     <option value="{{ mod }}" {% if filter_module == mod %}selected{% endif %}>{{ mod }}</option>
@@ -59,7 +58,7 @@
                     {{ _('Filter') }}
                 </button>
                 {% if filter_level or filter_module or filter_q %}
-                <a href="{{ base_path }}/logs" class="px-4 py-1.5 bg-shelf-hover text-shelf-muted rounded-lg text-sm hover:text-white transition-colors">
+                <a href="{{ base_path }}/logs" class="px-4 py-1.5 bg-shelf-hover text-shelf-muted rounded-lg text-sm hover:text-shelf-strong transition-colors">
                     {{ _('Clear') }}
                 </a>
                 {% endif %}
@@ -67,12 +66,17 @@
         </div>
     </form>
 
-    <!-- Log table -->
+    <!-- Auto-refresh replaces what is inside this panel, and nothing outside it. -->
+    <div id="log-panel" class="space-y-2">
+    <div class="text-shelf-muted text-sm text-right">{{ ngettext('%(num)s entry', '%(num)s entries', total) }}</div>
+
+    {# A table from `lg`. Below it the message column would be too narrow to read,
+       so each entry is two lines: time, level and module, then the message. #}
     <div class="bg-shelf-card rounded-xl border border-shelf-border overflow-hidden">
         {% if entries %}
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
+        <div class="overflow-x-auto" data-log-scroll>
+            <table class="block lg:table w-full text-sm">
+                <thead class="hidden lg:table-header-group">
                     <tr class="border-b border-shelf-border text-shelf-muted text-xs uppercase tracking-wider">
                         <th class="px-4 py-2.5 text-left w-[170px]">{{ _('Timestamp') }}</th>
                         <th class="px-4 py-2.5 text-left w-[80px]">{{ _('Level') }}</th>
@@ -80,15 +84,15 @@
                         <th class="px-4 py-2.5 text-left">{{ _('Message') }}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-shelf-border/50">
+                <tbody class="block lg:table-row-group divide-y divide-shelf-border/50">
                     {% for entry in entries %}
-                    <tr class="log-row hover:bg-shelf-hover/50 transition-colors">
-                        <td class="px-4 py-2 text-shelf-muted text-xs whitespace-nowrap">{{ entry.timestamp }}</td>
-                        <td class="px-4 py-2">
+                    <tr class="log-row flex flex-wrap items-baseline gap-x-3 px-4 py-2 lg:table-row hover:bg-shelf-hover/50 transition-colors">
+                        <td class="lg:align-baseline lg:px-4 lg:py-2 text-shelf-muted text-xs whitespace-nowrap">{{ entry.timestamp }}</td>
+                        <td class="lg:align-baseline lg:px-4 lg:py-2">
                             <span class="level-{{ entry.level }} text-xs font-semibold">{{ entry.level }}</span>
                         </td>
-                        <td class="px-4 py-2 text-shelf-muted text-xs truncate max-w-[200px]" title="{{ entry.module }}">{{ entry.module }}</td>
-                        <td class="px-4 py-2 text-shelf-text text-xs whitespace-pre-wrap break-all">{{ entry.message }}</td>
+                        <td class="lg:align-baseline min-w-0 wrap-anywhere lg:truncate lg:max-w-[200px] lg:px-4 lg:py-2 text-shelf-muted text-xs" title="{{ entry.module }}">{{ entry.module }}</td>
+                        <td class="lg:align-baseline basis-full min-w-0 lg:px-4 lg:py-2 text-shelf-text text-xs whitespace-pre-wrap break-all">{{ entry.message }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -103,14 +107,14 @@
             </div>
             <div class="flex gap-2">
                 {% if has_prev %}
-                <a href="{{ base_path }}/logs?page={{ page - 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
-                   class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-white transition-colors">
+                <a id="logs-prev" href="{{ base_path }}/logs?page={{ page - 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
+                   class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-shelf-strong transition-colors">
                     {{ _('Previous') }}
                 </a>
                 {% endif %}
                 {% if has_next %}
-                <a href="{{ base_path }}/logs?page={{ page + 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
-                   class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-white transition-colors">
+                <a id="logs-next" href="{{ base_path }}/logs?page={{ page + 1 }}{% if filter_level %}&level={{ filter_level }}{% endif %}{% if filter_module %}&module={{ filter_module }}{% endif %}{% if filter_q %}&q={{ filter_q }}{% endif %}"
+                   class="px-3 py-1 bg-shelf-hover text-shelf-muted rounded-sm text-xs hover:text-shelf-strong transition-colors">
                     {{ _('Next') }}
                 </a>
                 {% endif %}
@@ -127,6 +131,7 @@
             {% endif %}
         </div>
         {% endif %}
+    </div>
     </div>
 </div>
 {% endblock %}

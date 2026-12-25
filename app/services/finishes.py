@@ -3,6 +3,10 @@
 `_FINISHED` is the only place in the app that spells that test. Stats and the
 wrap-up both count through this module, so they cannot disagree.
 
+A shared read is left out unless its reader counts shared reads. The rule is
+`shared_reads.counts_sql`; `_FINISHED` holds it, and so does the earlier read
+that `again` looks for.
+
 It also answers the wrap-up's closer look for a period: finishes read again,
 reads stopped, the best-rated finishes, and the longest and shortest book.
 `stopped` and `stopped_periods` are the two that are not about a finish:
@@ -22,10 +26,12 @@ Nothing is cached.
 from __future__ import annotations
 
 from app.config import BOOK_MEDIA_TYPES
+from app.services.shared_reads import counts_sql
 
 _FINISHED = (
     "FROM user_reads_live r JOIN items_live i ON i.id = r.item_id "
     "WHERE r.outcome = 'finished' AND r.ended_at IS NOT NULL "
+    f"AND {counts_sql('r')} "
 )
 
 _BOOKS = "AND i.media_type IN (" + ", ".join("?" for _ in BOOK_MEDIA_TYPES) + ") "
@@ -151,7 +157,8 @@ def stopped_periods(db) -> set[str]:
 def again(db, key: str) -> int:
     """Reads finished in the period `key` whose item the reader had finished
     before. A read is earlier if it ended on an earlier day, ended the same day
-    with a lower id, or has no end date. Never more than the finished count.
+    with a lower id, or has no end date. A shared read the reader does not count
+    is never the earlier one. Never more than the finished count.
 
     A date with no day or month sorts after the full dates of its year or month:
     `~` sorts after `-` and every digit. So a finish dated `2025` never makes one
@@ -160,6 +167,7 @@ def again(db, key: str) -> int:
         f"SELECT COUNT(*) AS c {_FINISHED}{_IN_PERIOD}"
         "AND EXISTS (SELECT 1 FROM user_reads_live p "
         "WHERE p.item_id = r.item_id AND p.outcome = 'finished' AND p.id != r.id "
+        f"AND {counts_sql('p')} "
         "AND (p.ended_at IS NULL "
         "OR substr(p.ended_at || '~', 1, 10) < substr(r.ended_at || '~', 1, 10) "
         "OR (substr(p.ended_at || '~', 1, 10) = substr(r.ended_at || '~', 1, 10) "

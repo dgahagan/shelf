@@ -16,17 +16,25 @@ from tests.e2e.conftest import (
 pytestmark = pytest.mark.e2e
 
 
-def test_browse_empty_state(live_server, authed_page):
-    """With no items, browse page shows an empty state message."""
-    authed_page.goto(f"{live_server['url']}/browse")
-    authed_page.wait_for_load_state("networkidle")
-    body = authed_page.locator("body")
-    # Either item cards exist or an empty-state element is visible
-    cards = authed_page.locator(".item-card, [data-testid='item-card']")
-    empty = authed_page.locator(
-        "text=No items found, text=empty, text=nothing here, [data-testid='empty-state']"
-    )
-    assert cards.count() > 0 or empty.count() > 0 or body.inner_text() != ""
+def test_browse_empty_state(isolated_sort_session):
+    """A library with no items says so and links to Scan; the first item
+    replaces the message."""
+    server, pg = isolated_sort_session
+    empty = pg.locator("#item-grid [data-testid='empty-state']")
+    cards = pg.locator("#item-grid [data-testid='item-grid'] [data-item-id]")
+
+    pg.goto(f"{server['url']}/browse")
+    expect(empty.get_by_text("No items found")).to_be_visible()
+    expect(empty.get_by_role("link")).to_be_visible()
+    expect(empty.get_by_role("link")).to_have_attribute("href", "/scan")
+    expect(cards).to_have_count(0)
+
+    insert_item(server["data_dir"], title="First Item Of All", media_type="book",
+                isbn="9780009995017")
+    pg.reload()
+    expect(cards.filter(has_text="First Item Of All")).to_be_visible()
+    expect(cards).to_have_count(1)
+    expect(empty).to_have_count(0)
 
 
 def test_browse_shows_items(live_server, authed_page):
@@ -41,49 +49,48 @@ def test_browse_shows_items(live_server, authed_page):
 
 
 def test_browse_search(live_server, authed_page):
-    """Search input filters results to matching items."""
-    insert_item(live_server["data_dir"], title="Foundation", media_type="book", isbn="9780553293357")
-    insert_item(live_server["data_dir"], title="Neuromancer", media_type="book", isbn="9780441569595")
+    """A search keeps the matching book and drops the other one."""
+    insert_item(live_server["data_dir"], title="Searchprobe Lantern", media_type="book", isbn="9780009995024")
+    insert_item(live_server["data_dir"], title="Searchprobe Compass", media_type="book", isbn="9780009995031")
     authed_page.goto(f"{live_server['url']}/browse")
     authed_page.wait_for_load_state("networkidle")
+    results = authed_page.locator("#item-grid [data-item-id]")
+    lantern = results.filter(has_text="Searchprobe Lantern")
+    compass = results.filter(has_text="Searchprobe Compass")
+    expect(lantern).to_be_visible()
+    expect(compass).to_be_visible()
 
     # Two search inputs exist (mobile hidden, desktop visible) — use the visible one
     search = authed_page.locator("input[name=q]:visible").first
-    search.fill("Foundation")
-    with authed_page.expect_response(lambda r: "/api/search" in r.url):
+    search.fill("Lantern")
+    with authed_page.expect_response(lambda r: "/api/search" in r.url and "q=Lantern" in r.url):
         search.press("Enter")
 
-    expect(authed_page.locator("body")).to_contain_text("Foundation")
-
-
-def test_browse_media_type_filter(live_server, authed_page):
-    """Selecting a media-type filter triggers an HTMX reload."""
-    insert_item(live_server["data_dir"], title="Filter Test", media_type="book", isbn="9780004445557")
-    authed_page.goto(f"{live_server['url']}/browse")
-    authed_page.wait_for_load_state("networkidle")
-
-    # The media type filter is a <select> dropdown
-    filter_el = authed_page.locator("select#type-filter")
-    filter_el.select_option("book")
-    authed_page.wait_for_load_state("networkidle")
-    # Page should still be on /browse (with query params)
-    assert "/browse" in authed_page.url
+    expect(lantern).to_be_visible()
+    expect(compass).to_have_count(0)
 
 
 def test_browse_grid_list_toggle(live_server, authed_page):
-    """Grid/list toggle button switches between grid and list view."""
+    """The view buttons switch between cards and a table, each with the item in it."""
+    insert_item(live_server["data_dir"], title="Viewprobe Sextant", media_type="book", isbn="9780009995048")
     authed_page.goto(f"{live_server['url']}/browse")
     authed_page.wait_for_load_state("networkidle")
+    cards = authed_page.locator("#item-grid [data-testid='item-grid']")
+    table = authed_page.locator("#item-grid table")
+    card = cards.locator("[data-item-id]").filter(has_text="Viewprobe Sextant")
+    row = table.locator("tr[data-item-id]").filter(has_text="Viewprobe Sextant")
+    expect(card).to_be_visible()
+    expect(table).to_have_count(0)
 
-    # Click the list-view toggle button
     with authed_page.expect_response(lambda r: "/api/search" in r.url):
         authed_page.locator("[data-testid='view-list']").click()
-    assert authed_page.locator("body").is_visible()
+    expect(row).to_be_visible()
+    expect(cards).to_have_count(0)
 
-    # Click back to grid view
     with authed_page.expect_response(lambda r: "/api/search" in r.url):
         authed_page.locator("[data-testid='view-grid']").click()
-    assert authed_page.locator("body").is_visible()
+    expect(card).to_be_visible()
+    expect(table).to_have_count(0)
 
 
 def test_browse_filters_restored_on_return(live_server, authed_page):
@@ -532,10 +539,31 @@ def test_browse_has_no_pageerrors_in_either_view(live_server, authed_page):
 
 
 def test_browse_url_state_preserved(live_server, authed_page):
-    """Query params survive page load (URL state)."""
-    authed_page.goto(f"{live_server['url']}/browse?mt=book")
+    """A filter in the address sets its control and narrows the rows, and
+    survives a reload and a new sort."""
+    # "000" sorts first by title, so both rows would be on the first page.
+    insert_item(live_server["data_dir"], title="000 Addressprobe Disc", media_type="dvd", isbn="9780009995055")
+    insert_item(live_server["data_dir"], title="000 Addressprobe Novel", media_type="book", isbn="9780009995062")
+
+    def expect_only_the_disc():
+        expect(authed_page.locator("select#type-filter")).to_have_value("dvd")
+        results = authed_page.locator("#item-grid [data-item-id]")
+        expect(results.filter(has_text="000 Addressprobe Disc")).to_be_visible()
+        expect(results.filter(has_text="000 Addressprobe Novel")).to_have_count(0)
+
+    authed_page.goto(f"{live_server['url']}/browse?media_type_filter=dvd")
     authed_page.wait_for_load_state("networkidle")
-    assert "mt=book" in authed_page.url or authed_page.locator("body").is_visible()
+    expect_only_the_disc()
+
+    authed_page.reload()
+    authed_page.wait_for_load_state("networkidle")
+    expect_only_the_disc()
+
+    with authed_page.expect_response(lambda r: "/api/search" in r.url and "sort=title_asc" in r.url):
+        authed_page.locator("select[name=sort]").select_option("title_asc")
+    expect(authed_page).to_have_url(re.compile(r"sort=title_asc"))
+    expect(authed_page).to_have_url(re.compile(r"media_type_filter=dvd"))
+    expect_only_the_disc()
 
 
 def _reset_browse_storage(page, base_url):
@@ -547,7 +575,8 @@ def _reset_browse_storage(page, base_url):
 
 @pytest.fixture
 def isolated_sort_session(server_factory, browser):
-    """Keep earlier pagination seeds out of this two-item sort scenario."""
+    """A signed-in page on a new, empty server, for a test that needs to know
+    every row there is: the empty state, and the two-item sort."""
     server = server_factory()
     credentials = _run_setup_wizard(browser, server["url"])
     context = browser.new_context()

@@ -232,6 +232,15 @@ def test_an_api_request_with_no_library_keeps_the_plain_text(client, admin_user)
     assert resp.text == "No library membership"
 
 
+def test_the_refusal_event_goes_only_where_the_text_goes(client, admin_user):
+    _without_membership(client, admin_user)
+    want = '{"shelfRefused": {"target": "body", "kind": "access"}}'
+    for headers in ({}, {"HX-Request": "true"}):
+        resp = client.post("/api/libraries/1/switch", headers=headers, follow_redirects=False)
+        assert resp.headers["hx-trigger"] == want
+    assert "hx-trigger" not in client.get("/", follow_redirects=False).headers
+
+
 def test_logout_still_works_with_no_library(client, admin_user):
     _without_membership(client, admin_user)
     assert client.post("/logout", follow_redirects=False).status_code == 303

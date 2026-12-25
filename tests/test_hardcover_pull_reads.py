@@ -17,7 +17,7 @@ import pytest
 from app import household
 from app.database import get_db
 from app.routers import hardcover as hc_router
-from app.services import finishes, reading
+from app.services import finishes, provider_result, reading
 from app.services import hardcover as hc
 from tests.conftest import _create_user, _insert_item, hardcover_bound
 
@@ -245,6 +245,34 @@ def test_an_open_reread_beside_an_old_finish_is_closed_not_left_open(me, monkeyp
     again = _sync(monkeypatch, me, [_book("read", [_r(7, "2020-01-01", "2019-12-01")])])
     assert again["updated"] == 0
     assert _all_state() == before
+
+
+@pytest.mark.parametrize("editions", [
+    [], [{"id": 7, "isbn_13": None, "isbn_10": "0441013597", "pages": 412}],
+], ids=["no edition", "an ISBN-10 edition"])
+def test_a_sync_does_not_use_the_editions(me, monkeypatch, editions):
+    """Through the client's own parsing: the status, the read and the rating
+    arrive, and the item's ISBN and details stay as they are."""
+    item = _item(me, bid=3)
+    reply = {"user_books": [{
+        "id": 11, "book_id": 3, "status_id": 3, "rating": 4.0, "edition_id": None,
+        "user_book_reads": [{"id": 1, "started_at": "2024-05-01", "finished_at": "2024-05-17",
+                             "finished_at_precision": None}],
+        "book": {"id": 3, "title": "Dune", "editions": editions}}]}
+    monkeypatch.setattr(hc, "_graphql_outcome",
+                        AsyncMock(return_value=provider_result.found("hardcover", reply)))
+
+    result = _sync(monkeypatch, me, hc.get_user_books)
+
+    assert result == {"updated": 1, "unchanged": 0, "total": 1}
+    assert _reads(me, item) == [("2024-05-01", "2024-05-17", "finished", 1)]
+    assert _summary(me, item) == ("read", "2024-05-01", "2024-05-17")
+    with get_db() as db:
+        assert tuple(db.execute(
+            "SELECT isbn, isbn10, page_count, publisher, hardcover_edition_id "
+            "FROM items WHERE id = ?", (item,)).fetchone()) == (None,) * 5
+        assert db.execute("SELECT rating FROM user_item_state WHERE item_id = ?",
+                          (item,)).fetchone()[0] == 8
 
 
 # --- Import library ------------------------------------------------------------------

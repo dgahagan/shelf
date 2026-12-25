@@ -4,6 +4,21 @@ function emptyPlan() {
     return { factor: 1, tiles: [], preview: { w: 0, h: 0 }, cost_as_is_usd: null, cost_tiled_usd: null };
 }
 
+// The server's reply as an object, or null when it is anything else, such as
+// the page a proxy or a sign-in sends with any status. Losing the connection
+// while the body arrives also fails here; that is thrown on, so the caller
+// still shows the browser's own words.
+async function readReply(resp) {
+    var value;
+    try {
+        value = await resp.json();
+    } catch (e) {
+        if (e instanceof SyntaxError) return null;
+        throw e;
+    }
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+}
+
 function intakePage() {
     return {
         file: false,
@@ -237,7 +252,7 @@ function intakePage() {
         },
 
         fmtCost(usd) {
-            if (usd === null || usd === undefined) return 'free · local';
+            if (usd === null || usd === undefined) return t('free · local');
             return '~$' + usd.toFixed(2);
         },
 
@@ -350,9 +365,11 @@ function intakePage() {
                     body: form,
                 });
                 if (gen !== this.photoGeneration) return;
-                var data = await resp.json();
+                var data = await readReply(resp);
                 if (gen !== this.photoGeneration) return;
-                if (data.ok) {
+                if (!data) {
+                    this.error = t('Analysis failed: the server did not answer as expected. Try again.');
+                } else if (data.ok) {
                     this.needsChoice = false;
                     this.books = data.books.map(b => ({
                         title: b.title, authors: b.authors || '', isbn: b.isbn || '',
@@ -409,6 +426,11 @@ function intakePage() {
         },
 
         async confirm() {
+            if (this.confirming) return;
+            // The photo these rows came from. The page disables every control
+            // that replaces it, but a file picker that was already open can
+            // still deliver another one while the add runs.
+            var gen = this.photoGeneration;
             this.confirming = true;
             this.error = false;
             // Read synchronously, before the await, so a re-render mid-request
@@ -433,17 +455,37 @@ function intakePage() {
                         tags: tags,
                     }),
                 });
-                var data = await resp.json();
-                if (data.ok) {
-                    this.result = data;
-                    this.books = [];
-                    showToast(t('Added {count} items').replace('{count}', data.added.length));
-                } else {
+                var data = await readReply(resp);
+                // A stale add writes nothing to the new photo's page, but its
+                // outcome is still told: silence would invite a second add.
+                var current = gen === this.photoGeneration;
+                if (!data) {
+                    // Each row is saved on its own, so some may be in already.
+                    var unanswered = t('Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again.');
+                    if (current) this.error = unanswered;
+                    else showToast(unanswered, 'error');
+                } else if (data.ok) {
+                    if (current) {
+                        this.result = data;
+                        this.books = [];
+                    }
+                    const one = data.added.length === 1;
+                    showToast(data.skipped.length
+                        ? (one ? t('Added {added} item, skipped {skipped}') : t('Added {added} items, skipped {skipped}'))
+                            .replace('{added}', data.added.length).replace('{skipped}', data.skipped.length)
+                        : (one ? t('Added {count} item') : t('Added {count} items')).replace('{count}', data.added.length));
+                } else if (current) {
                     this.error = data.message || t('Add failed');
+                } else {
+                    showToast(t('Add failed') + (data.message ? ': ' + data.message : ''), 'error');
                 }
             } catch (e) {
-                this.error = t('Add failed') + ': ' + e.message;
+                var failure = t('Add failed') + ': ' + e.message;
+                if (gen === this.photoGeneration) this.error = failure;
+                else showToast(failure, 'error');
             }
+            // Cleared even when stale, unlike `analyzing`: a new photo leaves
+            // this flag alone, so only the add that set it can clear it.
             this.confirming = false;
         },
 

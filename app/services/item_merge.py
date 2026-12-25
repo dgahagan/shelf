@@ -1,4 +1,12 @@
-"""Re-point a merged row's child records before the row is deleted (#86).
+"""Merge one item row into another (#86).
+
+``merge_into`` is the whole merge of one pair: it checks the values to copy,
+settles shelf and ownership, moves the children, deletes the merged-away row
+and writes the copied values. ``copy_cover`` then brings the cover file over,
+once, after the last pair. The merge route owns the request, the transaction
+and the wording of a refusal. The boot step that retires the
+``kids_book`` type calls only ``reparent_children``: it runs with no user, on
+rows that may be trashed, and raises ownership itself.
 
 ``items`` has five child tables declared ``ON DELETE CASCADE``. Deleting the
 merged row therefore destroys its loan history, tags, cross-format links and
@@ -32,37 +40,234 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
   the table.
 """
 
+from dataclasses import dataclass
+
 from app import household
-from app.services import borrow_requests, fill_sessions, gifts, item_copies, lists, reading, up_next
+from app.services import (borrow_requests, covers, fill_sessions, gifts, item_copies, item_write,
+                          lists, reading, series_names, trip, up_next)
+from app.services.isbn import canonical_isbn_pair
 
-# The fields a merge fills on the kept row from the merged-away one when the
-# kept row has none. The merge route applies it; the Duplicates page reads it too.
-MERGE_FILLABLE = frozenset(["subtitle", "authors", "publisher", "publish_year", "page_count",
-                            "description", "series_name", "narrator", "isbn", "asin",
-                            "disc_format"])
+FILL = "fill"          # take the other row's value when the kept row has none
+JOIN = "join"          # keep both texts
+RULED = "ruled"        # has a rule of its own, named beside the column
+PERSONAL = "personal"  # each reader's, moved by `_reparent_state`
+KEPT = "kept"          # the kept row's value stands, for the reason beside it
 
-# Fields that move together or not at all. A note under another release's
-# state would be wrong, so they are filled only when the kept row has neither.
-MERGE_PAIR = ("digitization", "digitization_note")
+
+@dataclass(frozen=True)
+class Group:
+    """Columns that describe one thing, so they are filled together or not at all."""
+    name: str
+
+
+# What a merge does with every column of `items`. A new column fails
+# tests/test_item_merge.py until it is given a rule here.
+MERGE_RULES = {
+    "subtitle": FILL,
+    "authors": FILL,
+    "publisher": FILL,
+    "publish_year": FILL,
+    "page_count": FILL,
+    "description": FILL,
+    "narrator": FILL,
+    "isbn": FILL,
+    "asin": FILL,
+    "disc_format": FILL,
+    "manual_value": FILL,
+    "language": FILL,
+    "original_title": FILL,
+    "upc": FILL,
+    "platform": FILL,
+    "duration_mins": FILL,
+    "min_players": FILL,
+    "max_players": FILL,
+    "min_age": FILL,
+    "bgg_id": FILL,
+
+    # Typed by a person, and nothing can fetch it again.
+    "notes": JOIN,
+
+    # A note under another release's state would be wrong.
+    "digitization": Group("digitization"),
+    "digitization_note": Group("digitization"),
+    # A number means nothing in another series (`_series_fill`).
+    "series_name": Group("series"),
+    "series_position": Group("series"),
+    "series_label": Group("series"),
+    # An id is only good in the library, or for the book, it came with.
+    "abs_id": Group("audiobookshelf"),
+    "abs_library_id": Group("audiobookshelf"),
+    "hardcover_book_id": Group("hardcover"),
+    "hardcover_edition_id": Group("hardcover"),
+    # Not written by `merge_fill`: the path names a file kept under the item's
+    # own id, so it is good only once `copy_cover` has copied that file.
+    "cover_path": Group("cover"),
+    "cover_edition_isbn": Group("cover"),
+    "cover_edition_language": Group("cover"),
+
+    "visibility": RULED,   # `merge_fill`: private wins
+    "owned": RULED,        # `merge_into`: owned wins
+    "location_id": RULED,  # `_settle_location`: the primary copy's
+
+    **{column: PERSONAL for column in household.PERSONAL_ITEM_COLUMNS},
+
+    "id": KEPT,                      # which record this is
+    "household_id": KEPT,            # both rows are in one library
+    "title": KEPT,                   # never empty
+    "media_type": KEPT,              # never empty
+    "source": KEPT,                  # how the kept record was added
+    "created_at": KEPT,              # when the kept record was added
+    "updated_at": KEPT,              # stamped by the write funnel
+    "deleted_at": KEPT,              # both rows are live
+    "estimated_value": KEPT,         # fetched again for the kept identifier
+    "value_updated_at": KEPT,        # goes with the estimate
+    "cover_review_dismissed": KEPT,  # an answer about the kept record's cover
+    "isbn10": KEPT,                  # the write funnel derives it from `isbn`
+}
+
+# Both derived, so the table above is the only list.
+MERGE_FILLABLE = frozenset(c for c, rule in MERGE_RULES.items() if rule == FILL)
+MERGE_GROUPS: dict[str, tuple[str, ...]] = {}
+for _column, _rule in MERGE_RULES.items():
+    if isinstance(_rule, Group):
+        MERGE_GROUPS[_rule.name] = (*MERGE_GROUPS.get(_rule.name, ()), _column)
+
+
+def is_empty(value) -> bool:
+    """Whether a merge may fill over this value. A 0 is an answer, not a gap."""
+    return value is None or value == ""
+
+
+def _series_fill(primary, other) -> dict:
+    """The whole series when the kept row names none, or the missing place in
+    a series both rows name. Nothing when the other row has nothing to give."""
+    if is_empty(other["series_name"]):
+        return {}
+    if is_empty(primary["series_name"]):
+        return {f: other[f] for f in MERGE_GROUPS["series"]}
+    place = ("series_position", "series_label")
+    if (series_names.key(primary["series_name"]) != series_names.key(other["series_name"])
+            or not all(is_empty(primary[f]) for f in place)
+            or all(is_empty(other[f]) for f in place)):
+        return {}
+    return {f: other[f] for f in place}
+
+
+def _joined_notes(kept, other):
+    """The notes to write, or None when the kept ones already say it all.
+
+    The other text is skipped only when it stands in the kept notes as a whole
+    block between blank lines, so merging the same note twice adds it once and
+    a short note is not lost because a longer sentence contains it.
+    """
+    if is_empty(other):
+        return None
+    if is_empty(kept):
+        return other
+
+    def block(text):
+        # A form posts CRLF line ends; an import stores what the file had.
+        return "\n\n" + text.replace("\r\n", "\n") + "\n\n"
+
+    if block(other) in block(kept):
+        return None
+    return f"{kept}\n\n{other}"
 
 
 def merge_fill(primary, other) -> dict:
     """The values a merge writes onto the kept row from one merged-away row.
 
-    Each `MERGE_FILLABLE` field the kept row lacks and the other row has. And
-    one rule that is not a fill: a `private` merged-away row makes the kept row
+    By `MERGE_RULES`: each fillable field the kept row lacks and the other row
+    has, each group the kept row has none of, and the two notes joined. The
+    cover, `owned` and `location_id` are not here; `MERGE_RULES` says where
+    each is settled.
+
+    One rule is not a fill: a `private` merged-away row makes the kept row
     `private` (row 14d, R8). The merge moves the other row's loans, tags,
     copies and filled fields onto the kept row, so keeping the kept row's
     `household` would show a library's viewers what an owner or member had
     hidden. The rule only ever tightens: a visible merged-away row never makes
     a private kept row visible.
+
+    Reads nothing but its two arguments, which may be plain dicts. A value the
+    database would refuse is `merge_into`'s concern.
     """
-    fill = {f: other[f] for f in MERGE_FILLABLE if not primary[f] and other[f]}
-    if not any(primary[f] for f in MERGE_PAIR) and any(other[f] for f in MERGE_PAIR):
-        fill.update({f: other[f] for f in MERGE_PAIR})
+    fill = {f: other[f] for f in MERGE_FILLABLE
+            if is_empty(primary[f]) and not is_empty(other[f])}
+    for name, columns in MERGE_GROUPS.items():
+        if name in ("series", "cover"):
+            continue
+        if (all(is_empty(primary[f]) for f in columns)
+                and not all(is_empty(other[f]) for f in columns)):
+            fill.update({f: other[f] for f in columns})
+    fill.update(_series_fill(primary, other))
+    notes = _joined_notes(primary["notes"], other["notes"])
+    if notes is not None:
+        fill["notes"] = notes
     if other["visibility"] == "private" and primary["visibility"] != "private":
         fill["visibility"] = "private"
     return fill
+
+
+def _drop_held_by(fill: dict, remaining) -> None:
+    """`_drop_taken_identifiers` for rows in memory: leave out an ISBN or
+    barcode that one of the ``remaining`` rows holds.
+
+    Compared the same way: the value as it would be written against the value
+    as it is stored.
+    """
+    if "isbn" in fill:
+        pair = canonical_isbn_pair(str(fill["isbn"]))
+        if pair and any(row["isbn"] == pair[0] for row in remaining):
+            del fill["isbn"]
+    if "upc" in fill and any(row["upc"] == fill["upc"] for row in remaining):
+        del fill["upc"]
+
+
+def preview(keep, others) -> list[tuple[int, dict, bool]]:
+    """What merging ``others`` into ``keep`` would write, without a database.
+
+    One ``(other id, fill, notes are added)`` for each record that gives
+    something, in merge order; the flag tells notes joined to the kept ones
+    from notes copied into an empty field. Each fill is worked out against
+    what the earlier ones left, as the merge does it.
+
+    The rows are of one media type. Only they are looked at, so an identifier
+    held by a live record outside ``others`` is still listed, although the
+    merge leaves it out. The cover, ownership and shelf are not in a fill.
+    """
+    kept = dict(keep)
+    steps = []
+    for i, other in enumerate(others):
+        fill = merge_fill(kept, other)
+        if "isbn" in fill or "upc" in fill:
+            _drop_held_by(fill, others[i + 1:])
+        if fill:
+            steps.append((other["id"], fill, "notes" in fill and not is_empty(kept["notes"])))
+            kept.update(fill)
+    return steps
+
+
+def _drop_taken_identifiers(db, fill: dict, keep, other_id: int) -> None:
+    """Leave out an ISBN or barcode that a third live item holds.
+
+    The kept row cannot take it (each is unique per media type), and the
+    merge is still right without it. Takes validated values, so an ISBN stored
+    in its short form is compared as it would be written.
+    """
+    for field in ("isbn", "upc"):
+        if is_empty(fill.get(field)):
+            continue
+        if db.execute(
+            f"SELECT 1 FROM items_live WHERE {field} = ? AND media_type = ? "
+            "AND id NOT IN (?, ?)",
+            (fill[field], keep["media_type"], keep["id"], other_id),
+        ).fetchone():
+            del fill[field]
+            if field == "isbn":
+                # Left behind, it would bring the ISBN back: the write
+                # validates again and derives either form from the other.
+                fill.pop("isbn10", None)
 
 
 def active_loan_ids(db, item_ids) -> set[int]:
@@ -251,6 +456,10 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     ``user_reads`` rows move with it (``reading.reparent``). So does each
     reader's place in their Up Next queue (``up_next.reparent``).
 
+    The library's packing list follows too, with its packed box
+    (``trip.reparent``): the kept item is listed if either was, and packed if
+    either was.
+
     ``borrow_requests`` are moved, pending and decided alike
     (``_reparent_requests``). A pending request is a person waiting on an
     answer; losing it to the cascade would leave them waiting with nobody
@@ -279,3 +488,165 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     _reparent_copies(db, keep_id, other_id)
     lists.reparent(db, keep_id, other_id)
     gifts.reparent(db, keep_id, other_id)
+    trip.reparent(db, keep_id, other_id)
+
+
+def _seed_first_copy(db, item) -> None:
+    """Give an owned, located item that never had a copy row its first copy.
+
+    Such a row is a real state (G86): its shelf lives only in
+    `items.location_id`. A merge would lose that shelf with the merged-away
+    row, or overwrite it on the kept row with an arriving copy's. The rule is
+    `item_copies.backfill_legacy_locations`'s: owned and located is evidence
+    of a placed object, and a location on an unowned row is not.
+    """
+    if not item["owned"] or item["location_id"] is None:
+        return
+    # Physical, deliberately: a trashed or departed copy also means the shelf
+    # was recorded on a copy, and a new one would be an object nobody has.
+    if db.execute(
+        "SELECT 1 FROM item_copies WHERE item_id = ? LIMIT 1", (item["id"],)
+    ).fetchone():
+        return
+    item_copies.sync_primary_location(db, item["id"], item["location_id"])
+
+
+def _settle_location(db, keep_id: int, other_location_id: int | None) -> None:
+    """Make the kept item's location its primary copy's, after the copies moved.
+
+    `items.location_id` mirrors the primary copy, and the edit form posts it
+    back on every save, so a stale value here would later clear the copy's
+    shelf. A primary with no location keeps that answer.
+
+    With no live copy, the location is only a field: the kept row's stands,
+    and an empty one takes the merged-away row's without inventing a copy.
+    """
+    kept = db.execute("SELECT location_id FROM items_live WHERE id = ?", (keep_id,)).fetchone()
+    copy = db.execute(
+        "SELECT location_id FROM copies_live WHERE item_id = ? AND is_primary = 1", (keep_id,)
+    ).fetchone()
+    if copy is not None:
+        if copy["location_id"] != kept["location_id"]:
+            item_write.update_item_fields(db, keep_id, {"location_id": copy["location_id"]})
+    elif kept["location_id"] is None and other_location_id is not None:
+        item_write.set_location_without_copy(db, keep_id, other_location_id)
+
+
+def merge_into(db, keep_id: int, other_id: int) -> dict | None:
+    """Merge ``other_id`` into ``keep_id`` and delete it; return its cover columns.
+
+    The cover columns are for ``copy_cover``: the row that named the file is
+    gone when this returns, the file is not. Both rows are read here, so a
+    second merge onto the same kept row sees what the first one wrote. Returns
+    None, writing nothing, when either row is not live.
+
+    Raises ``ItemValueError`` when a value to copy is refused. Nothing has been
+    written for this pair by then, but earlier pairs in the same transaction
+    have been, so the caller must roll back.
+
+    The two ids must differ, and the caller holds ``BEGIN IMMEDIATE`` (G18).
+    Nothing here logs or opens a second connection (G3).
+    """
+    keep = db.execute("SELECT * FROM items_live WHERE id = ?", (keep_id,)).fetchone()
+    other = db.execute("SELECT * FROM items_live WHERE id = ?", (other_id,)).fetchone()
+    if keep is None or other is None:
+        return None
+
+    fill = merge_fill(keep, other)
+    if fill:
+        # Validate *before* the DELETE: a merge must not delete a row whose
+        # values it failed to copy (#54). The write itself comes after the
+        # delete, because a filled isbn is still on the other row until then
+        # and UNIQUE(isbn, media_type) would refuse the copy.
+        fill = item_write.validate_item_fields(db, fill)
+        _drop_taken_identifiers(db, fill, keep, other_id)
+        # Collision preflight here, not at the write below: that runs after
+        # the DELETE, so a refusal there would arrive with the husk gone. The
+        # husk is live, and an identifier a third live row holds was just left
+        # out, so only a trashed row can collide.
+        item_write.refuse_trash_collision(db, "id = ?", [keep_id], fill)
+
+    # Judged on the stored `owned`, so before it is raised: a wishlist row's
+    # shelf does not become a copy because its twin is owned.
+    _seed_first_copy(db, keep)
+    _seed_first_copy(db, other)
+    if other["owned"] and not keep["owned"]:
+        # Before the lists move: `lists.reparent` drops the wishlist entry the
+        # kept row inherits only when that row already reads as owned. Without
+        # a copy, for the reason above.
+        item_write.mark_owned_without_copy(db, keep_id)
+
+    # Every child table of `items` is ON DELETE CASCADE, so this has to happen
+    # before the DELETE or the cascade takes the merged row's loans, tags,
+    # links and physical copies with it (#86).
+    reparent_children(db, keep_id, other_id)
+    db.execute(
+        "DELETE FROM items WHERE id = ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (other_id,),
+    )
+    if fill:
+        item_write.update_item_fields(db, keep_id, fill)
+    # After the copies moved: written earlier, the location would create a
+    # primary copy of its own (G96).
+    _settle_location(db, keep_id, other["location_id"])
+    return {f: other[f] for f in MERGE_GROUPS["cover"]}
+
+
+def copy_cover(db, keep_id: int, merged_covers: list[dict]) -> None:
+    """Give a kept item with no cover the first merged-away one that can be copied.
+
+    ``merged_covers`` is what ``merge_into`` returned, in merge order. Call it
+    last: a copied cover commits the caller's transaction, so that the file
+    and the path naming it land together. With nothing to copy, the commit is
+    still the caller's.
+
+    The file is copied, never shared: the kept item's cover belongs under its
+    own id, where the archive export looks for it. The old file stays on disk,
+    as every delete leaves it. A cover that cannot be read or stored never
+    fails the merge.
+    """
+    if not merged_covers:
+        return
+    kept = db.execute("SELECT cover_path FROM items_live WHERE id = ?", (keep_id,)).fetchone()
+    if not is_empty(kept["cover_path"]):
+        return
+    for cover in merged_covers:
+        if not is_empty(cover["cover_path"]) and _copy_one_cover(db, keep_id, cover):
+            return
+
+
+def _copy_one_cover(db, keep_id: int, cover: dict) -> bool:
+    """Copy one cover file and commit; False, with nothing written, if it cannot be.
+
+    Raises when the database write or the commit fails. ``store_cover`` has
+    put the old file back by then, and the caller's transaction must roll back.
+    """
+    begun = committed = False
+
+    def commit():
+        nonlocal begun, committed
+        begun = True
+        # One write for all three columns: a path written alone clears the
+        # edition it came from (G143).
+        item_write.update_item_fields(
+            db, keep_id, {**cover, "cover_path": f"covers/{keep_id}.jpg"})
+        db.commit()
+        committed = True
+
+    try:
+        source = covers.cover_file(cover["cover_path"])
+        if source is None:
+            return False
+        with source.open("rb") as f:
+            # One byte past the limit, so an oversized file is refused, not cut.
+            content = f.read(covers.MAX_COVER_SIZE + 1)
+        return covers.store_cover(f"{keep_id}.jpg", content, commit=commit) is not None
+    except Exception as e:
+        if committed:
+            # Only the tidying up failed. The merge is permanent, so it must
+            # not be reported as a failure (G118).
+            return True
+        if begun or not isinstance(e, OSError):
+            raise
+        return False

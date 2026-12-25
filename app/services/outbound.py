@@ -1,12 +1,16 @@
 """Shared politeness layer for outbound metadata and cover requests.
 
-Two pieces, both used by the metadata/cover clients in this package:
+The pieces the metadata/cover clients in this package use:
 
 - `acquire(host)` — a per-host rate limiter. Holds a lock *across* the sleep
   so two concurrent callers for the same host serialise rather than both
   reading a stale timestamp and firing together.
 - `fetch(client, method, url, ...)` — `acquire()` plus bounded retries for
   transient failures, with jittered backoff and `Retry-After` support.
+  `fetch_capped` is the same with the body bounded while it streams.
+- `follow(client, resp)` — walks a redirect chain with an `acquire()` before
+  every hop. httpx's own `follow_redirects=True` sends the next hop at once,
+  past the limiter, so nothing in this package passes that on to a client.
 
 **This module throttles; it does not validate.** It must never grow
 RFC1918/loopback/DNS checks — Shelf is self-hosted and LAN endpoints are the
@@ -162,6 +166,37 @@ def _retry_delay(
     return delay
 
 
+async def follow(
+    client: httpx.AsyncClient, resp: httpx.Response, *, stream: bool = False
+) -> httpx.Response:
+    """Follow `resp`'s redirects, waiting for each hop's own host.
+
+    `resp` must have been requested with `follow_redirects=False`. Every
+    response but the returned one is closed; with `stream=True` the returned
+    one is open and the caller closes it. The limit is the client's own
+    `max_redirects`; passing it raises `httpx.TooManyRedirects`, as httpx does.
+
+    It checks no address (see the module docstring), and logs none: a
+    `Location` can carry a credential (G76). `auth=None` because httpx has
+    already kept or dropped the `Authorization` header for the next host, and
+    `send` would otherwise add the client's own credential to it again.
+    """
+    hops = 0
+    while resp.next_request is not None:
+        request = resp.next_request
+        await resp.aclose()
+        hops += 1
+        if hops > client.max_redirects:
+            raise httpx.TooManyRedirects(
+                "Exceeded maximum allowed redirects.", request=request
+            )
+        await acquire(request.url.host)
+        resp = await client.send(
+            request, stream=stream, auth=None, follow_redirects=False
+        )
+    return resp
+
+
 async def fetch(
     client: httpx.AsyncClient,
     method: str,
@@ -195,10 +230,17 @@ async def fetch(
     branch on `except httpx.TimeoutException` / `status_code != 200`, and
     wrapping would break those.
 
+    `follow_redirects=True` goes through `follow`, so each hop is paced too.
+    The whole chain is one attempt: a transient failure on any hop starts it
+    again from `url`, and the retry decision reads the last response.
+
     `retries` and `retry_timeouts` are consumed here; every other keyword is
     passed through to `client.request` untouched.
     """
     host = httpx.URL(url).host
+    follows = kwargs.get("follow_redirects") is True
+    if follows:
+        kwargs["follow_redirects"] = False
     transient_excs: tuple[type[Exception], ...] = (httpx.ConnectError,)
     if retry_timeouts:
         transient_excs += (httpx.TimeoutException,)
@@ -208,6 +250,8 @@ async def fetch(
         await acquire(host)
         try:
             resp = await client.request(method, url, **kwargs)
+            if follows:
+                resp = await follow(client, resp)
         except transient_excs as exc:
             if last:
                 raise
@@ -252,10 +296,15 @@ async def fetch_capped(
     status and headers only.
 
     `follow_redirects` is split from the `build_request` keywords (`headers`,
-    `params`) and handed to `send`. Retry semantics match `fetch`.
+    `params`) and handed to `send`, except that `True` goes through `follow`:
+    each hop is paced and closed, and the cap applies to the last body only.
+    Retry semantics match `fetch`.
     """
     host = httpx.URL(url).host
-    follow = kwargs.pop("follow_redirects", httpx.USE_CLIENT_DEFAULT)
+    redirect_option = kwargs.pop("follow_redirects", httpx.USE_CLIENT_DEFAULT)
+    follows = redirect_option is True
+    if follows:
+        redirect_option = False
     transient_excs: tuple[type[Exception], ...] = (httpx.ConnectError,)
     if retry_timeouts:
         transient_excs += (httpx.TimeoutException,)
@@ -265,7 +314,11 @@ async def fetch_capped(
         await acquire(host)
         try:
             request = client.build_request("GET", url, **kwargs)
-            resp = await client.send(request, stream=True, follow_redirects=follow)
+            resp = await client.send(
+                request, stream=True, follow_redirects=redirect_option
+            )
+            if follows:
+                resp = await follow(client, resp, stream=True)
         except transient_excs as exc:
             if last:
                 raise

@@ -10,7 +10,8 @@ the wishlist.
 
 Put an item on the wishlist by:
 
-- **Wishlist** scan mode — in a bookstore, scan what you want.
+- **Wishlist** scan mode — in a bookstore, scan what you want, or add it from a
+  [title search](scanning.md#title-search-no-barcode).
 - **Series → Check completeness → + Wishlist** for missing volumes, on the
   Series page or on a series' own page. A volume you already track but
   neither own nor want counts as missing here, and the button adds that item
@@ -26,10 +27,25 @@ select → Wishlist: Remove from wishlist**. Removing an item from the wishlist
 does not delete it or its reading history.
 
 Browse → **Owned: Wishlist** shows the list, and **Owned: Not owned or
-wishlisted** shows the neither items. Buying one later? Scan it in **Add**
-mode: Shelf marks the existing record owned and takes it off the wishlist
-(the scan card says *Now owned — was on your wishlist*) instead of
-duplicating it. Scanning it in **Wishlist** mode changes nothing.
+wishlisted** shows the neither items.
+
+**Buying one later?** Add it as you would add anything else, and Shelf marks
+the existing record owned and takes it off the wishlist instead of
+duplicating it. Any of these will do:
+
+- scan it in **Add** mode, or type it in with **Add by hand** and its ISBN or
+  barcode;
+- add it from a [title search](scanning.md#title-search-no-barcode) in **Add**
+  mode;
+- add the release on the [Music](music.md#add-a-release) page;
+- scan or confirm the [magazine issue](periodicals.md#scan-a-magazine);
+- photograph the shelf it is on with [Photo Intake](photo-intake.md#using-it).
+  If the photo gives a printed ISBN, it must not be that of another edition.
+
+A result card says *Now owned — was on your wishlist*. The item goes on the
+location you chose for the add. If you chose none, it goes on the location
+saved with the wish, if there is one. Scanning it in **Wishlist** mode, or
+adding it from a title search in that mode, changes nothing.
 
 Share it as a gift list with a public link — see [Sharing](sharing.md). Or
 let chosen viewers of your library see it as [gift ideas](#gift-ideas) and
@@ -134,8 +150,12 @@ a server admin owns or is a member of the library. Viewers get no digest. It
 uses the same ntfy or webhook format as [loan reminders](lending.md#reminders).
 On a server with more than one library, the title names the library, like
 `Shelf · Riverside: 2 wishlist price drops`. Two people who saved the same URL
-get one message. With no URL that applies, prices are still recorded; you
-just get no message.
+get one message. With no URL that applies, prices are still recorded, and
+nothing is sent.
+
+Owners and members also see each drop in [the notice bell](home.md#the-notice-bell)
+for 14 days, with or without a URL. It goes sooner if the price rises again or
+the book leaves the wishlist.
 
 On a wishlisted book's page, a line under the title shows the latest price
 and, if it has changed, the previous one: *List price $8.49 · was $12.99 on
@@ -221,8 +241,17 @@ book was already on your shelf and the device's cache had not caught up yet.
 
 Scans made offline wait in the queue and sync the next time you open the
 page online, or when you tap **Sync now**. A long queue syncs in batches of
-50, one after another, with no further taps. Nothing is lost if you close the
-tab; the queue lives in the browser.
+50, one after another, with no further taps. The queue is saved in the browser,
+so you can close the tab and the scans are still there next time.
+
+The exception is a browser that is out of storage or does not allow any. The
+queue then shows *This browser could not save these scans. Keep this page open
+until they sync.* The scans are safe while the page stays open. If you close or
+reload it, sign out or switch library first, they are lost. Get back online and
+let them sync, or tap **Sync now**. The line goes away once they have synced, or
+once the browser can save them. In such a browser Store Mode still answers from
+the list it fetched when you opened the page, but it may not have that list
+the next time you open it offline.
 
 A barcode the scanner misreads is kept too. If a queued code fails its check
 digit it can't be looked up, so instead of dropping it Shelf saves a wishlist
@@ -277,7 +306,8 @@ on another page, open Store now and then while online.
 ### Signing out
 
 **Sign out** removes the offline list from the device, so the next person to
-use it cannot read your titles. Scans you have not sent yet stay in the queue.
+use it cannot read your titles. Scans you have not sent yet stay in the queue,
+unless the page says the browser [could not save them](#how-it-works).
 After you sign in again, open the store page once while online. That fills the
 list, and Store Mode works offline again.
 
@@ -305,8 +335,8 @@ in.
   library. The scan is still queued for your wishlist here, because owning it
   there does not put it on this shelf. Other libraries' private items never
   count. This part of the cache refreshes with the rest of it. If the device
-  runs out of storage, Shelf keeps your own library's cache and drops the
-  note.
+  runs out of storage, Shelf drops the note to make room for your own library's
+  cache or for a queued scan.
 - Two people who share one phone each get their own cache: signing in as
   someone else does not show them your titles, and
   [signing out](#signing-out) removes them from the phone.

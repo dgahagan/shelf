@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import httpx
 
-from app import config
+from app import config, i18n
 from app.services import outbound, provider_result
 
 TMDB_SEARCH_URL = f"{config.TMDB_URL_DEFAULT}/search/movie"
@@ -574,10 +574,12 @@ async def test_key(api_key: str, client: httpx.AsyncClient) -> dict:
         )
         if resp.status_code == 200:
             count = resp.json().get("total_results", 0)
-            return {"ok": True, "message": f"Key is valid ({count} results)"}
+            return {"ok": True, "message": i18n.ngettext(
+                "Key is valid (%(count)s result)", "Key is valid (%(count)s results)",
+                count if isinstance(count, int) else 0) % {"count": count}}
         elif resp.status_code in _AUTH_STATUSES:
-            return {"ok": False, "message": "Invalid API key"}
+            return {"ok": False, "message": i18n.gettext("Invalid API key")}
         else:
-            return {"ok": False, "message": f"Unexpected response: HTTP {resp.status_code}"}
+            return {"ok": False, "message": i18n.gettext("Unexpected response: HTTP %(code)s") % {"code": resp.status_code}}
     except Exception:
-        return {"ok": False, "message": "Connection failed — check network"}
+        return {"ok": False, "message": i18n.gettext("Connection failed — check network")}

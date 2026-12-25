@@ -25,6 +25,9 @@
   reply also carries this item's places and would put the old ones back.
   Queue, never drop: a dropped request would lose what the user entered.
 
+  Every answer names the control that takes the focus next, by its id
+  (items_common.with_focus): `copy-edit-N`, `copy-add-location`, `item-left`.
+
   HTMX only, no Alpine: no x-data anywhere here, so G4 and G5 do not apply.
   The CSRF token rides along on every request through the global HTMX hook in
   base.html; nothing here uses raw fetch().
@@ -53,7 +56,12 @@
   "I own two of these" starts, so the empty state has to offer Add copy
   rather than hide.
 
-  An item with one copy whose location_id is NULL renders no location line:
+  Whether a copy has a place is decided by its location_name, never by its
+  location_id: a copy saved before 0.154.1 can name another library's location,
+  which the join leaves without a name. That counts as no location, so there is
+  no link and no shelf position either.
+
+  An item with one copy that has no location renders no location line:
   clearing an item's location keeps its primary copy and nulls the location,
   so an unconditional single-copy branch would print the false string
   "Location: None" where the page used to show a clean empty state. An editor
@@ -88,8 +96,8 @@
 {%- endmacro %}
 {% set may_edit = user and user.role in ('admin', 'editor') %}
 {% set single_details = detail_suffix(copies[0]) if copies|length == 1 else '' %}
-{% set placed = copies|length == 1 and copies[0].location_id %}
-{% set detailed = copies|length == 1 and not copies[0].location_id and (may_edit or single_details|trim or copies[0].copy_barcode or copies[0].missing_since) %}
+{% set placed = copies|length == 1 and copies[0].location_name %}
+{% set detailed = copies|length == 1 and not copies[0].location_name and (may_edit or single_details|trim or copies[0].copy_barcode or copies[0].missing_since) %}
 {% set listed = copies|length > 1 %}
 {% set legacy = not copies and item.location_name %}
 <div id="item-copies"{% if listed or departed_copies %} class="col-span-2"{% elif not copies and not legacy and not may_edit %} class="hidden"{% endif %}>
@@ -97,15 +105,15 @@
     <span class="text-shelf-muted">{{ _('Location:') }}</span> <a href="{{ base_path }}/browse?location_filter={{ item.location_id }}" class="wrap-anywhere hover:text-shelf-accent transition-colors">{{ item.location_name }}</a>
     {%- elif placed %}
     {%- set copy = copies[0] %}
-    <span class="text-shelf-muted">{{ _('Location:') }}</span> <a href="{{ base_path }}/browse?location_filter={{ copy.location_id }}" class="wrap-anywhere hover:text-shelf-accent transition-colors">{{ copy.location_name }}</a>{% if copy.position_order is not none %} · {{ _('position %(n)s', n=copy.position_order) }}{% endif %}{{ single_details }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}
+    <span class="text-shelf-muted">{{ _('Location:') }}</span> <a href="{{ base_path }}/browse?location_filter={{ copy.location_id }}" class="wrap-anywhere hover:text-shelf-accent transition-colors">{{ copy.location_name }}</a>{% if copy.position_order is not none %} · {{ _('position %(n)s', n=copy.position_order) }}{% endif %}{{ single_details }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" id="copy-edit-{{ copy.id }}" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}
     {%- elif detailed %}
     {%- set copy = copies[0] %}
-    <span class="text-shelf-muted">{{ _('No location') }}</span>{{ single_details }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}
+    <span class="text-shelf-muted">{{ _('No location') }}</span>{{ single_details }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" id="copy-edit-{{ copy.id }}" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}
     {%- elif listed %}
     <p class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Copies') }}</p>
     <div class="space-y-1">
         {%- for copy in copies %}
-        <div><span class="text-shelf-muted">#{{ copy.copy_number }}</span> {% if copy.location_id %}<a href="{{ base_path }}/browse?location_filter={{ copy.location_id }}" class="wrap-anywhere hover:text-shelf-accent transition-colors">{{ copy.location_name }}</a>{% else %}<span class="text-shelf-muted">{{ _('No location') }}</span>{% endif %}{% if copy.position_order is not none %} · {{ _('position %(n)s', n=copy.position_order) }}{% endif %}{{ detail_suffix(copy) }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}</div>
+        <div><span class="text-shelf-muted">#{{ copy.copy_number }}</span> {% if copy.location_name %}<a href="{{ base_path }}/browse?location_filter={{ copy.location_id }}" class="wrap-anywhere hover:text-shelf-accent transition-colors">{{ copy.location_name }}</a>{% if copy.position_order is not none %} · {{ _('position %(n)s', n=copy.position_order) }}{% endif %}{% else %}<span class="text-shelf-muted">{{ _('No location') }}</span>{% endif %}{{ detail_suffix(copy) }}{% if copy.copy_barcode %} · <code>{{ copy.copy_barcode }}</code>{% endif %}{{ missing_mark(copy, may_edit) }}{% if may_edit %} <button type="button" id="copy-edit-{{ copy.id }}" data-testid="edit-copy-{{ copy.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/edit" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button>{% endif %}</div>
         {%- endfor %}
     </div>
     {%- endif %}
@@ -120,7 +128,7 @@
         <p class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('No longer here') }}</p>
         <ul class="space-y-1">
             {%- for copy in departed_copies %}
-            <li data-testid="departed-copy-{{ copy.id }}"><span class="text-shelf-muted">#{{ copy.copy_number }}</span> · {{ copy.reason_label }} · {{ copy.left_on }}{% if may_edit %} <button type="button" data-testid="edit-departure-{{ copy.id }}" aria-label="{{ _('Edit the departure of copy #%(n)s', n=copy.copy_number) }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/departure" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button> <button type="button" data-testid="put-back-copy-{{ copy.id }}" aria-label="{{ _('Put back copy #%(n)s', n=copy.copy_number) }}" hx-post="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/departure/return" hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML" class="ml-2 text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Put back') }}</button>{% endif %}
+            <li data-testid="departed-copy-{{ copy.id }}"><span class="text-shelf-muted">#{{ copy.copy_number }}</span> · {{ copy.reason_label }} · {{ copy.left_on }}{% if may_edit %} <button type="button" id="copy-edit-{{ copy.id }}" data-testid="edit-departure-{{ copy.id }}" aria-label="{{ _('Edit the departure of copy #%(n)s', n=copy.copy_number) }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/departure" hx-target="#item-copies" hx-swap="outerHTML" class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Edit') }}</button> <button type="button" data-testid="put-back-copy-{{ copy.id }}" aria-label="{{ _('Put back copy #%(n)s', n=copy.copy_number) }}" hx-post="{{ base_path }}/api/items/{{ item_id }}/copies/{{ copy.id }}/departure/return" hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML" class="ml-2 text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('Put back') }}</button>{% endif %}
                 {%- if copy.left_note %}<p data-testid="departed-note-{{ copy.id }}" class="text-shelf-muted whitespace-pre-wrap wrap-anywhere">{{ copy.left_note }}</p>{% endif %}</li>
             {%- endfor %}
         </ul>
@@ -130,7 +138,7 @@
     <form hx-post="{{ base_path }}/api/items/{{ item_id }}/copies"
           hx-sync="#related-media-actions:queue all" hx-target="#item-copies" hx-swap="outerHTML"
           class="flex flex-wrap items-center gap-2 mt-2">
-        <select name="location_id" aria-label="{{ _('Location for the new copy') }}" data-narrow-ok
+        <select id="copy-add-location" name="location_id" aria-label="{{ _('Location for the new copy') }}" data-narrow-ok
                 class="min-w-0 max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-xs text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">
             <option value="">{{ _('No location') }}</option>
             {% for loc in locations %}
@@ -141,7 +149,7 @@
                 class="text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('+ Add copy') }}</button>
     </form>
     {%- if can_record_without_copy %}
-    <button type="button" data-testid="item-left"
+    <button type="button" id="item-left" data-testid="item-left"
             hx-get="{{ base_path }}/api/items/{{ item_id }}/departure"
             hx-target="#item-copies" hx-swap="outerHTML"
             class="mt-2 text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors">{{ _('This item has left…') }}</button>

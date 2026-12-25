@@ -533,7 +533,7 @@ def test_an_unparseable_number_or_a_numeric_text_never_500s(client, token, db, l
 
 @pytest.mark.parametrize("stored, year", [
     (1999, 1999), ("1999", 1999), ("2025-10-09", 2025), (" 2001 ", 2001),
-    ("19999", None), ("c1999", None), ("", None), (None, None),
+    ("19999", None), ("0000-01-01", None), ("c1999", None), ("", None), (None, None),
 ])
 def test_year_derivation(stored, year):
     from app.routers.api_v1 import _year

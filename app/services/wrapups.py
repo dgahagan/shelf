@@ -8,6 +8,8 @@ app/routers/pages.py:
 - `finished` and `finished_total` count reads. The tiles and the top author
   count items, so a book read twice shows one cover and cannot make its
   author "top" alone.
+- added: the day by the server's clock (`local_day.local_stamp`), as in the
+  growth chart on Stats.
 - top author: the first entry of the comma-joined `authors` string, counted
   over the period's finished items, or over the period's additions when
   nothing was finished.
@@ -32,7 +34,7 @@ from datetime import date
 from app import i18n
 from app.i18n import N_
 from app.config import PLAY_LABELS, READ_LABELS, WATCH_LABELS, status_labels
-from app.services import finishes, journal, reading_goals
+from app.services import finishes, journal, local_day, reading_goals
 
 # [0-9], not \d: \d accepts digits of other scripts. Used with fullmatch, not an
 # anchored match: `$` accepts a trailing line feed.
@@ -40,6 +42,9 @@ _PERIOD_RE = re.compile(r"[0-9]{4}(-(0[1-9]|1[0-2]))?")
 
 # read/watch/play order, matching finished_this_year in stats() (pages.py).
 _VERB_ORDER = (("read", READ_LABELS), ("watch", WATCH_LABELS), ("play", PLAY_LABELS))
+
+#: SQL: when an item was added, by the server's clock.
+_ADDED = local_day.local_stamp("created_at")
 
 _MONTH_NAMES = (
     N_("January"), N_("February"), N_("March"), N_("April"), N_("May"), N_("June"),
@@ -119,7 +124,7 @@ def parse_period(raw: str | None, today: date) -> Period:
 def summarize(db, period: Period, cap: int = 24) -> Summary:
     """Build the wrap-up `Summary` for `period` from the caller's open connection."""
     key = period.key
-    created_at_prefix = f"substr(created_at, 1, {len(key)}) = ?"
+    created_at_prefix = f"substr({_ADDED}, 1, {len(key)}) = ?"
 
     by_verb_key: dict[str, int] = {}
     for media_type, count in finishes.by_type(db, key).items():
@@ -241,8 +246,8 @@ def latest_period(db, today: date) -> Period:
     """
     this_month = today.strftime("%Y-%m")
     added = db.execute(
-        "SELECT MAX(substr(created_at, 1, 7)) AS m FROM items_live "
-        f"WHERE {finishes.names_month('created_at')} AND substr(created_at, 1, 7) <= ?",
+        f"SELECT MAX(substr({_ADDED}, 1, 7)) AS m FROM items_live "
+        f"WHERE {finishes.names_month(_ADDED)} AND substr({_ADDED}, 1, 7) <= ?",
         (this_month,),
     ).fetchone()["m"]
     months = [m for m in (added, finishes.latest_month(db, this_month)) if m]
@@ -269,8 +274,8 @@ def filled_periods(db, *, with_journal: bool = False) -> set[str]:
     stored text, so `0999` keeps its zero.
     """
     prefixes = {row["p"] for row in db.execute(
-        "SELECT DISTINCT substr(created_at, 1, 7) AS p FROM items_live "
-        f"WHERE {finishes.names_year('created_at')}"
+        f"SELECT DISTINCT substr({_ADDED}, 1, 7) AS p FROM items_live "
+        f"WHERE {finishes.names_year(_ADDED)}"
     )}
     prefixes |= finishes.periods(db) | finishes.stopped_periods(db)
     if with_journal:
@@ -290,8 +295,9 @@ def period_options(today: date, filled: set[str], chosen: Period) -> list[tuple[
     years = sorted((k for k in keys if len(k) == 4 and int(k) <= today.year), reverse=True)
     options: list[tuple[str, str]] = []
     for year in years:
-        options.append((year, f"{int(year)} — whole year"))
+        options.append((year, i18n.gettext("%(year)s — whole year") % {"year": int(year)}))
         for month in sorted((k for k in keys if len(k) == 7 and k[:4] == year
                              and k <= this_month), reverse=True):
-            options.append((month, f"{_MONTH_NAMES[int(month[5:]) - 1]} {int(year)}"))
+            month_name = _MONTH_NAMES[int(month[5:]) - 1]
+            options.append((month, f"{i18n.gettext(month_name)} {int(year)}"))
     return options

@@ -6,12 +6,16 @@ and the route census never see it.
 """
 
 import asyncio
+import json
 
 import pytest
 
 from app import household
 from app.database import get_db
 from app.services import api_tokens
+
+# The event static/js/app.js words as "You no longer have access here …".
+ACCESS = {"shelfRefused": {"target": "body", "kind": "access"}}
 
 
 def _scope_on_a_connection():
@@ -88,12 +92,15 @@ def test_a_user_with_no_membership_is_refused(admin_client, admin_user, db, prob
     assert resp.status_code == 403
     assert 'data-testid="no-library"' in resp.text
     assert "You are not in any library yet. Ask an owner for an invite." in resp.text
+    assert "hx-trigger" not in resp.headers
     api = admin_client.get("/api/items/suggest?q=x", follow_redirects=False)
     assert api.status_code == 403
     assert api.text == "No library membership"
+    assert json.loads(api.headers["hx-trigger"]) == ACCESS
     htmx = admin_client.get("/browse", headers={"HX-Request": "true"}, follow_redirects=False)
     assert htmx.status_code == 403
     assert htmx.text == "No library membership"
+    assert json.loads(htmx.headers["hx-trigger"]) == ACCESS
     assert admin_client.post("/logout", follow_redirects=False).status_code in (302, 303)
 
 

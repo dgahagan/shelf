@@ -9,7 +9,7 @@
     <dl class="space-y-2">
         <div><dt class="inline text-shelf-muted">{{ _('Location:') }}</dt> <dd class="inline">{% if location %}<a class="text-shelf-accent hover:underline wrap-anywhere" href="{{ base_path }}/location/{{ location.id }}" data-testid="locate-location-link">{{ location.name }}</a>{% else %}{{ _('No recorded location') }}{% endif %}</dd></div>
         <div><dt class="inline text-shelf-muted">{{ _('Copy barcode') }}:</dt> <dd class="inline wrap-anywhere">{{ copy.copy_barcode or '—' }}</dd></div>
-        <div><dt class="inline text-shelf-muted">{{ _('Recorded position') }}:</dt> <dd class="inline">{{ copy.position_order if copy.position_order is not none else _('Not recorded') }}</dd></div>
+        <div><dt class="inline text-shelf-muted">{{ _('Recorded position') }}:</dt> <dd class="inline">{{ copy.position_order if location and copy.position_order is not none else _('Not recorded') }}</dd></div>
         {% if copy.missing_since %}<div class="text-shelf-error">{{ _('missing since %(date)s', date=copy.missing_since) }}</div>{% endif %}
     </dl>
     {% if not hierarchy_complete %}<p role="status" class="text-shelf-warning">{{ _('The location hierarchy is incomplete, cyclic or too deep to display in full.') }}</p>{% endif %}

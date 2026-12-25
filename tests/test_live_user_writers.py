@@ -13,7 +13,7 @@ decline that trashing an item makes (`decline_pending_for_items`, codex-R1).
 
 The personal writers (T10): ask to borrow, cancel a request (404, see its
 test), mint an API token, save the Hardcover token and the notify settings,
-set a reading status, import finished Audiobookshelf books, rate an item (the funnel's `_personal_user`), a CSV
+set a reading status, turn on finished sharing, import finished Audiobookshelf books, rate an item (the funnel's `_personal_user`), a CSV
 import (checked once, before the first row, codex-R3), and an archive import,
 direct and staged (checked once, at the top of the apply, codex-B1).
 
@@ -263,7 +263,8 @@ def test_minting_an_api_token_as_a_deleted_viewer_answers_401_and_writes_nothing
                              "notify_format": "ntfy"}),
     ("/api/account/start-page", {"start_page": "browse"}),
     ("/api/account/audiobookshelf", {"abs_token": "abs-personal-secret-0123456789"}),
-], ids=["hardcover", "notify", "start-page", "audiobookshelf"])
+    ("/api/account/theme", {"theme": "light"}),
+], ids=["hardcover", "notify", "start-page", "audiobookshelf", "theme"])
 def test_saving_account_settings_as_a_deleted_user_answers_401_and_writes_nothing(
         client, admin_user, ghost_user, monkeypatch, path, data):
     # With no Audiobookshelf address its route refuses, and would write nothing anyway.
@@ -304,6 +305,18 @@ def test_importing_finished_books_as_a_deleted_reader_answers_401_and_writes_not
     assert _count("user_reads") == 0
     assert _count("user_item_state") == 0
     assert _gone(reader)
+
+
+def test_sharing_finished_items_as_a_deleted_member_answers_401(client, admin_user, ghost_user):
+    """The membership goes with the account (G210), so the row count proves
+    nothing here: only the sign-in answer does."""
+    member = _create_user("sharer", "password123", "Sharer", "editor")
+    signed_in(client, member)
+    ghost_user(member)
+    resp = client.post("/api/account/share-finished/1", data={"on": "1"}, follow_redirects=False)
+    _assert_expired_api(resp)
+    assert _gone(member)
+    assert not _rows("household_members", "share_finished = 1")
 
 
 def test_marking_an_item_read_as_a_deleted_viewer_answers_401_and_writes_nothing(

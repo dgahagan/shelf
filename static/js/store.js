@@ -2,7 +2,9 @@
  *
  * Library data lives in localStorage (fetched from /api/store/data whenever
  * online); scans are matched against it entirely client-side. Unknown scans
- * queue in localStorage and flush to /api/store/queue when back online.
+ * queue in localStorage and flush to /api/store/queue when back online. If
+ * the browser refuses the write, the queue lives in memory until it syncs or
+ * a later write succeeds, and the queue block says so.
  *
  * The cache holds two things: the active library's dataset (titles, authors,
  * owned/wishlist) under DATA_KEY, and — under ELSEWHERE_KEY — the owned codes
@@ -45,6 +47,7 @@
     var lastScan = { code: null, at: 0 };
     var deferredInstall = null;
     var currentCode = null;    // the code the verdict card is showing
+    var unsavedQueue = null;   // the queue, while storage lags behind it
 
     function $(id) { return document.getElementById(id); }
 
@@ -155,32 +158,36 @@
                 var others = data.elsewhere || [];
                 var own = {};
                 Object.keys(data).forEach(function (k) { if (k !== 'elsewhere') own[k] = data[k]; });
-                // The own dataset first, failing as it always has (into the
-                // catch below). The other libraries' codes come second and,
-                // if storage is full, are the ones dropped: a later offline
-                // reload then shows no note rather than a stale one.
-                // The quota is one budget for the whole origin, so the other
-                // libraries' codes stored by an earlier visit can be what
-                // makes this write throw. Those are the expendable bytes:
-                // free them and retry once, or the own dataset would stay
-                // stale on every later refresh while the note kept its space.
-                // A second throw goes to the catch below, as before.
-                var ownJson = JSON.stringify(own);
-                try { localStorage.setItem(DATA_KEY, ownJson); }
-                catch (e) {
-                    localStorage.removeItem(ELSEWHERE_KEY);
-                    localStorage.setItem(DATA_KEY, ownJson);
-                }
+                // Index the answer before storing it: a refused write then
+                // costs only the offline copy.
                 buildIndex(own);
-                // A fresh answer for this page's life, even if storing it fails.
                 buildElsewhere(others);
-                if (others.length) {
-                    try { localStorage.setItem(ELSEWHERE_KEY, JSON.stringify(others)); }
+                // The own dataset is stored first. The other libraries' codes
+                // come second and, if storage is full, are the ones dropped: a
+                // later offline reload then shows no note rather than a stale
+                // one. The quota is one budget for the whole origin, so the
+                // codes stored by an earlier visit can be what makes the own
+                // write throw. Those are the expendable bytes: free them and
+                // retry once, or the own dataset would stay stale on every
+                // later refresh while the note kept its space.
+                var ownJson = JSON.stringify(own);
+                var ownStored = false;
+                try {
+                    try { localStorage.setItem(DATA_KEY, ownJson); }
                     catch (e) {
-                        try { localStorage.removeItem(ELSEWHERE_KEY); } catch (e2) { /* storage unavailable */ }
+                        localStorage.removeItem(ELSEWHERE_KEY);
+                        localStorage.setItem(DATA_KEY, ownJson);
                     }
-                } else {
-                    localStorage.removeItem(ELSEWHERE_KEY);
+                    ownStored = true;
+                } catch (e) { /* storage full or unavailable */ }
+                try {
+                    if (ownStored && others.length) {
+                        localStorage.setItem(ELSEWHERE_KEY, JSON.stringify(others));
+                    } else if (!others.length) {
+                        localStorage.removeItem(ELSEWHERE_KEY);
+                    }
+                } catch (e) {
+                    try { localStorage.removeItem(ELSEWHERE_KEY); } catch (e2) { /* storage unavailable */ }
                 }
                 if (switched && currentCode) renderVerdict(currentCode);
                 updateStatus();
@@ -190,14 +197,47 @@
 
     // --- Queue ------------------------------------------------------------
 
-    function getQueue() {
+    function storedQueue() {
         try { return JSON.parse(localStorage.getItem(QUEUE_KEY)) || []; }
-        catch (e) { return []; }
+        catch (e) { return []; }   // corrupted, blocked, or no localStorage at all
     }
 
+    function getQueue() {
+        return unsavedQueue || storedQueue();
+    }
+
+    // Never throws: a scan must not be lost because storage is full or
+    // blocked. A scan matters more than the other libraries' codes, so those
+    // are freed for one retry; after that the queue is kept in memory, and
+    // every later write tries storage again.
     function setQueue(q) {
-        localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+        var json = JSON.stringify(q);
+        try {
+            try { localStorage.setItem(QUEUE_KEY, json); }
+            catch (e) {
+                localStorage.removeItem(ELSEWHERE_KEY);
+                localStorage.setItem(QUEUE_KEY, json);
+            }
+            unsavedQueue = null;
+        } catch (e) {
+            unsavedQueue = q;
+        }
         renderQueue();
+    }
+
+    // Whether a queued scan exists only in memory. A refused removal leaves
+    // extra entries in storage, which is not that. A stored entry with no
+    // library is from before libraries and belongs to this one.
+    function hasUnsavedScan() {
+        if (!unsavedQueue) return false;
+        var saved = storedQueue();
+        return unsavedQueue.some(function (e) {
+            return !saved.some(function (s) {
+                var hid = (s.household_id === undefined || s.household_id === null)
+                    ? HOUSEHOLD_ID : s.household_id;
+                return s.isbn === e.isbn && hid === e.household_id;
+            });
+        });
     }
 
     // Queue identity is (household_id, isbn): the same book scanned in two
@@ -375,6 +415,9 @@
             li.textContent = e.isbn;
             list.appendChild(li);
         });
+        // Absent when the service worker serves an older copy of the page.
+        var unsaved = $('queue-unsaved');
+        if (unsaved) unsaved.classList.toggle('hidden', !hasUnsavedScan());
     }
 
     // --- Verdict ----------------------------------------------------------
@@ -526,7 +569,7 @@
         dot.classList.remove('bg-shelf-muted');
 
         var parts = [];
-        parts.push(dataMeta.count > 0 ? t('{count} titles cached').replace('{count}', dataMeta.count) : t('No library data cached yet'));
+        parts.push(dataMeta.count > 0 ? (dataMeta.count === 1 ? t('{count} title cached') : t('{count} titles cached')).replace('{count}', dataMeta.count) : t('No library data cached yet'));
         if (dataMeta.generated_at) {
             parts.push(t('synced {when}').replace('{when}', new Date(dataMeta.generated_at).toLocaleString()));
         }

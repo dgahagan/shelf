@@ -16,7 +16,7 @@
     {% else %}
     <input type="text" id="cover-query-{{ item_id }}" name="query" value="{{ query or '' }}"
            placeholder="{{ _('Search covers…') }}"
-           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50 mb-2"
+           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden mb-2"
            hx-get="{{ base_path }}{{ action_prefix }}/cover-search"
            hx-target="{{ search_target }}" hx-swap="{{ search_swap }}"
            hx-trigger="keyup changed delay:400ms"
@@ -116,7 +116,7 @@
                 {% endif %}
                 <input type="url" name="url" required inputmode="url" autocomplete="url"
                        placeholder="https://example.com/cover.jpg"
-                       class="min-w-48 flex-1 bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
+                       class="min-w-48 flex-1 bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1.5 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
                 <button type="submit"
                         class="px-3 py-1.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors whitespace-nowrap">
                     {{ _('Use image') }}
@@ -152,7 +152,7 @@
             </form>
         </div>
         {% if cover_path %}
-        <button hx-post="{{ base_path }}/api/items/{{ item_id }}/cover-remove" hx-swap="none" hx-confirm="Remove this cover?"
+        <button hx-post="{{ base_path }}/api/items/{{ item_id }}/cover-remove" hx-swap="none" hx-confirm="{{ _('Remove this cover?') }}"
                 data-testid="cover-remove"
                 class="px-3 py-1.5 bg-shelf-hover text-shelf-error rounded-lg text-sm hover:bg-shelf-border transition-colors">
             {{ _('Remove cover') }}

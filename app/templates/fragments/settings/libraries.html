@@ -12,13 +12,13 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-shelf-bg rounded-lg px-4 py-3" data-testid="libraries-row" :data-library-id="l.id">
                     <span class="font-medium text-shelf-text truncate" x-text="l.name"></span>
                     <span class="text-shelf-muted text-xs whitespace-nowrap">
-                        <span x-text="l.members"></span> {{ _('members') }} · <span x-text="l.owners"></span> {{ _('owners') }}
+                        <span x-text="memberCount(l.members)"></span> · <span x-text="ownerCount(l.owners)"></span>
                     </span>
                     <span class="flex flex-wrap items-center gap-2">
                         <button type="button" x-show="l.owners === 0" :disabled="busy" @click="reissue(l.id, l.name)" data-testid="libraries-reissue"
                                 class="px-3 min-h-8 text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors disabled:opacity-50">{{ _('New owner link') }}</button>
                         <button type="button" x-show="l.members === 0" :disabled="busy" @click="remove(l.id, l.name)" data-testid="libraries-delete"
-                                class="px-3 min-h-8 text-xs text-shelf-error/60 hover:text-shelf-error transition-colors disabled:opacity-50">{{ _('Delete') }}</button>
+                                class="px-3 min-h-8 text-xs text-shelf-error hover:underline transition-colors disabled:opacity-50">{{ _('Delete') }}</button>
                     </span>
                 </div>
             </template>

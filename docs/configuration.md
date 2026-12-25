@@ -26,9 +26,10 @@ Set these in your `.env` file next to `docker-compose.yml`, or with `-e` on
 | `SECRET_KEY` | *(auto)* | JWT signing key. If unset, generated at `data/signing.key` (0600) on first start; an existing key from before 0.30 is moved there from the database on the first start after upgrading, so sessions survive. Set it explicitly to run several instances against one database |
 | `SHELF_SESSION_DAYS` | `7` | How long a login lasts, in whole days, `1`–`365`. The window slides: a session in use is renewed once it is past half its length, so someone who opens Shelf every few days is never logged out. A value that is not a whole number in range logs a warning at startup and uses 7. Existing sessions keep their old expiry until their next renewal |
 | `SHELF_ENCRYPTION_KEY` | *(auto)* | Key for API credentials stored in the database. If unset, generated at `data/encryption.key`. Set it (`openssl rand -hex 32`) so the data directory alone can't decrypt credentials |
+| `TZ` | *(unset — UTC)* | The server's time zone, as a name such as `Europe/Berlin`. It decides which day Shelf calls today: when a loan becomes overdue, and which month an added item counts in on Stats and in a wrap-up. Compose passes only the variables its file names, so `.env` alone is not enough: add `- TZ=Europe/Berlin` under `environment:` in `docker-compose.yml` |
 | `DATA_DIR` | `/data` | Where the database, covers and certs live. Only relevant outside Docker |
 | `SHELF_I18N` | *(unset — on)* | The translated interface is on: each user's Language choice on the Account page, else the browser's language, else `SHELF_DEFAULT_LANGUAGE`. Text not yet translated shows in English. `off` (or `0`, `false`, `no`) keeps Shelf in English for everyone and hides the picker |
-| `SHELF_DEFAULT_LANGUAGE` | *(unset)* | The language for a user who has not picked one and whose browser asks for none Shelf has (`de`, `it`, `zh_Hans`). Unset means English. |
+| `SHELF_DEFAULT_LANGUAGE` | *(unset)* | The language for a user who has not picked one and whose browser asks for none Shelf has (`de`, `fr`, `it`, `zh_Hans`). Unset means English. |
 | `SHELF_DISABLE_RATE_LIMIT` | *(unset)* | Turns off rate limiting — the per-IP limit, the sign-in limit and the per-token limit on `/api/v1`. For tests and local development only |
 | `SHELF_DISABLE_PRICE_ALERTS` | *(unset)* | Stops the nightly wishlist price-alert check from starting, so it never calls ISBNdb. For tests only — the test suite sets it; leave it unset in production |
 | `SHELF_DISABLE_RELEASE_RADAR` | *(unset)* | Stops the daily release-radar check from starting, so it never calls Hardcover. For tests only — the test suite sets it; leave it unset in production |
@@ -36,9 +37,13 @@ Set these in your `.env` file next to `docker-compose.yml`, or with `-e` on
 | `SHELF_UPC_LOOKUP_URL` | *(unset)* | Overrides the UPC Item DB lookup endpoint. For the test suite only — the E2E gate points it at a local stub. Leave it unset in production; the trial endpoint is used and paced when it is |
 | `SHELF_MUSICBRAINZ_URL` | *(unset)* | Overrides the MusicBrainz API root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used and paced when it is |
 | `SHELF_TMDB_URL` | *(unset)* | Overrides the TMDb API root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used and paced when it is |
+| `SHELF_UPDATE_CHECK_URL` | *(unset)* | Overrides the address the optional update check asks. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; GitHub is asked when it is, and only while the check is on |
 | `SHELF_COVERART_URL` | *(unset)* | Overrides the Cover Art Archive root. For the test suite only — every E2E server points it at a local stub. Leave it unset in production; the public service is used when it is |
 | `SHELF_ISSN_PORTAL_URL` | *(unset)* | Overrides the ISSN Portal resource URL (a template with an `{issn}` placeholder). For the test suite only — the E2E gate points it at a local stub. Leave it unset in production |
 | `SHELF_CROSSREF_JOURNAL_URL` | *(unset)* | Overrides the fixed Crossref journal endpoint (an `{issn}` template) for isolated local tests. Every E2E server points this fallback at a local stub too. Leave it unset in production |
+
+No variable turns the optional update check on or off. A server admin sets it on
+the version page: see [Settings → Updates](user-guide/settings.md#updates).
 
 ### Serving under a sub-path
 
@@ -195,7 +200,7 @@ Export. A tab you cannot see is ignored.
 | **Collection Valuation** | server; **valuate all**: library | ISBNdb API key, valuate all / test key. Its **Price alerts** block sets the drop threshold (`price_alert_threshold_pct`, 1–100, default 15) and books checked per night (`price_alert_nightly_cap`, 1–500, default 100), and shows the last run. See [Price alerts](user-guide/wishlist-and-store-mode.md#price-alerts) |
 | **Google Books** | server | Optional API key, **Test Key**. Authenticates the Google Books requests Shelf already makes; keyless access stays enabled without it |
 | **Movie Database (TMDb)** | server | API key for DVD / Blu-ray lookups, for **Find cover** on a DVD, and for the lookup a Photo Intake row typed DVD runs when you confirm it |
-| **Photo Intake (Vision)** | server | Provider: Anthropic (API key + model), OpenAI-compatible (base URL, optional key, model, ingest long-edge), or Ollama (URL, model, ingest long-edge) |
+| **Photo Intake (Vision)** | server | Provider: Anthropic (API key + model), OpenAI-compatible (base URL, optional key, model, image size), or Ollama (URL, model, image size). Image size is the long edge in pixels, a whole number from 256 to 100000; blank means the default, 2048 for OpenAI-compatible and 1024 for Ollama |
 | **BoardGameGeek (Board Games)** | server | BGG XML API token, for board game lookups (barcode scan, title search), **Find cover** on a board game (each printing's box art) and **Update from BGG**; an optional GameUPC key alongside it (see `GAMEUPC_API_KEY` above) |
 | **IGDB (Video Games)** | server | Twitch client ID + secret, for game lookups, for **Find cover** on a video game, and for the lookup a Photo Intake row typed Video Game runs when you confirm it |
 | **LibraryThing** | server | API token for the English related-edition cover fallback: a book whose own ISBN has no cover gets one from a verified English edition, in **Retry Missing Covers** and as extra **Find cover** tiles. Non-commercial use unless LibraryThing grants permission |
@@ -229,14 +234,15 @@ Server admins only. A switch applies to every library on the server.
 Turn optional parts of Shelf on or off: Lending, Series, Statistics, Reading
 journal, Store Mode, Gift ideas, Sharing, Valuation, Price alerts, Buy links, Music, Periodicals, Shelf Fill, Photo
 Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM,
-Digitization, Collector tools and API tokens. An
+Trip list, Digitization, Collector tools and API tokens. An
 upgrade leaves every existing feature as it was. A feature new in a release
 starts on, except where an upgrade would switch on something the install's
 profile left out: Price alerts, Buy links, Digitization and Collector tools
 start off on an upgrade where Valuation is off, and Release radar starts off on an upgrade where
 Hardcover is off. Reading journal starts off on an upgrade where Statistics is
-off. API tokens start off on every upgrade: turn them on to use
-[Homelab integration](homelab-integration.md). Release radar also needs
+off. API tokens and Trip list start off on every upgrade: turn API tokens on to use
+[Homelab integration](homelab-integration.md), and Trip list for its
+[page](user-guide/trip-list.md). Release radar also needs
 Hardcover on to do anything. A new
 install starts with the profile chosen in the
 setup wizard. **Help me choose**, below, can suggest a better fit afterwards.
@@ -256,7 +262,7 @@ everyone else `/gifts` is *not found*, whether the feature is on or off. See
 |---|---|
 | **Minimal** | None — only the core above |
 | **Standard** | Lending, Series, Statistics, Reading journal, Store Mode, Gift ideas, Music, Periodicals, Shelf Fill |
-| **Everything** | Standard, plus Sharing, Valuation, Price alerts, Buy links, Photo Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM, Digitization, Collector tools and API tokens |
+| **Everything** | Standard, plus Sharing, Valuation, Price alerts, Buy links, Photo Intake, Hardcover, Release radar, Audiobookshelf sync, Komga, RomM, Trip list, Digitization, Collector tools and API tokens |
 
 The **Profiles** row at the top of Features applies one in a single step and
 shows which one the install matches. After you turn one feature on or off by
@@ -284,12 +290,18 @@ It asks nothing more first. Instead, when Sharing or Lending would go off, the
 preview says beside the clear box what would stop. To undo a save, apply a
 profile or change the switches.
 
+The preview also has the box for the optional
+[update check](user-guide/settings.md#updates), as it is set now. It is not a
+feature: it belongs to the server, no answer ticks it, and the count of switches
+that would change leaves it out. A profile does not change it either. To turn it
+off again, clear the box here or on the version page.
+
 The guide opens with the boxes that match the switches in use, as closely as
 its questions allow. Some answers cover more than one feature. If only some of
 those are on, such as Price alerts without Buy links, the preview can suggest
 turning them off, so look for **Now on** beside a clear box before you save.
 
-Shelf saves only the switches. Your answers are in the page address, so your
+Shelf saves only the switches and that box. Your answers are in the page address, so your
 browser history and the server's logs can keep them.
 
 A feature that is off:
@@ -320,6 +332,9 @@ the feature is back on.
 tape, the action in Browse's bulk bar and the Browse filter. With the feature
 off, a bookmark or saved search that uses the filter still works. See
 [Items → Digitization](user-guide/items.md#digitization).
+
+**Trip list** covers the [Trip list](user-guide/trip-list.md) page, for owners and
+members. Turning it off keeps the packing list for when it is back on.
 
 **Collector tools** covers copy labels, the **Audits** pages and the
 **Duplicates** page (owners only). Location labels are not part of it. The audit

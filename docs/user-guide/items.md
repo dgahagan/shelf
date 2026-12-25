@@ -49,7 +49,8 @@ its home.
   series and position, platform (games), [disc format](#disc-formats) (films),
   synopsis. **Fetch synopsis** pulls
   a description from Open Library, Google Books or Hardcover if one wasn't
-  captured on add.
+  captured on add. It never replaces one you typed, even if you save yours
+  while the search is running.
 
   **Series #** keeps what you type: `44a`, `3.10` and `3.6-8` stay exactly
   as written. It must start with a number, which Shelf uses to find gaps
@@ -161,10 +162,51 @@ its home.
   An item set to Want to read, or with no status, keeps its status: its
   reads stay as history and are not turned back into a status.
 
+  **Record a finish**, below the history, records one finish for several
+  people at once, such as a bedtime story you read to a child. It is on books,
+  audiobooks, ebooks, comics and manga, and only for someone who looks after a
+  [reader](users-and-roles.md#readers) in this library.
+
+  1. Open **Record a finish** and tick who finished it: you, and any reader you
+     look after. You start ticked, and so does the reader if there is only one
+     or you are reading as them.
+  2. Choose **Read together** or **Each on their own**. Books read together do
+     not count toward your own reading goal unless you want them to, but they
+     do count for a reader. See
+     [Books read together](stats-and-valuation.md#books-read-together).
+  3. Check **Finished on**. It starts as today and cannot be in the future.
+  4. Press **Record**.
+
+  A message names who was recorded. The history opens to show the new read if
+  the person whose page you are on, you or the reader you read as, was one of
+  them.
+
+  Each person gets a finished read in their own history. If they were in the
+  middle of the book, that read is finished, and keeps its start date and
+  journal entries. If they started it after the day you gave, that read stays
+  open and the finish is added as an earlier one. The book becomes **Read**
+  for each person whose latest read this is.
+
+  - **Together** marks the read in each person's history when you chose
+    **Read together** and ticked at least two people. With one person ticked,
+    it is an ordinary read.
+  - **To record the same book again**, even on the same day, open the panel and
+    record it again. Each time adds another read.
+  - **If you forgot someone**, record it again with only them ticked. Theirs is
+    an ordinary read, without the **Together** mark, so if it is yours it
+    counts toward your goal.
+  - **To correct a date or delete a read**, use the history. It changes that
+    one person's read only. For a reader's, [read as](users-and-roles.md#reading-as)
+    them first.
+  - **To change Together to on their own**, delete the reads and record them
+    again.
+
   **A finished read counts until you delete it.** Setting Want to read or Did
   not finish afterwards, or clearing the status, leaves the finished read in
   the history and in the [Stats](stats-and-valuation.md#what-counts-as-finished)
-  counts. If you marked the item finished by mistake, delete that read.
+  counts. If you marked the item finished by mistake, delete that read. A read
+  marked **Together** counts only if you
+  [count books read together](stats-and-valuation.md#books-read-together).
 
   **Setting Want to read, or clearing the status, ends a read in progress.**
   A read in progress with no journal entries is deleted. One that has
@@ -179,15 +221,22 @@ its home.
   no stop date; add one by editing that read.
 
   The status, its dates and the reading history under it are **yours**:
-  each member of the library sees and sets their own. Viewers can set theirs
+  each member of the library sees and sets their own. The one exception is the
+  **Finished by** line below, for people who chose to share. Viewers can set theirs
   too: their status, their reads, their rating, their
   [journal](journal.md) and their [Up Next list](home.md#your-up-next-list)
   are the only things on this page they can change.
   To record for a [reader](users-and-roles.md#readers) — a child with no
   login of their own — a guardian [reads as](users-and-roles.md#reading-as)
-  them from the account menu. While the banner at the top names the reader,
+  them from the account menu. To record only that they finished a book,
+  **Record a finish** does it without switching. While the banner at the top names the reader,
   the status, reads, rating, journal and Up Next list on this page are the
   reader's, and your own are untouched.
+
+  **Finished by** names the people in the library whose status for this item is
+  Read, Watched or Played and who chose to show that. Owners and members see the
+  line; viewers do not. A missing name says nothing. See
+  [Share what you have finished](libraries-and-sharing.md#share-what-you-have-finished).
   Music and magazines don't carry one; the section appears on them only while
   a status or a rating is still set, so it can be cleared.
 - **Your rating** — five stars under the status, in half-stars, on every item
@@ -210,7 +259,8 @@ its home.
   not while the item is in progress. Adding an item does not change its
   status, so a book you have read can wait there for a re-read. Once it is in
   the list, the button reads **Remove from Up Next**, and **Added to Up Next**
-  beside it opens the list. The list holds 20 items. When it is full, Shelf
+  beside it opens the list. [Its series' page](series.md#your-next-volume) has the
+  same button when the item is the volume named there. The list holds 20 items. When it is full, Shelf
   says so and adds nothing until you remove one.
 
   **Starting, finishing or stopping an item takes it off your list.** That is
@@ -315,9 +365,10 @@ its home.
   shows the whole connected group, so an item reached only through a third item
   still appears, marked apart from a direct link. Members and owners search the
   catalogue here to add a relationship; viewers see the group and nothing else.
-  Links are made by hand, except that an Audiobookshelf sync links an audiobook
-  to the book it matches and an album's other pressings are linked to each
-  other — see [Related Media](../related-media.md).
+  Links are made by hand, with two exceptions. An Audiobookshelf sync and an
+  Audible import link an item to the same work in another format, by ISBN, or
+  else by title and author, in any script. An album's other pressings are linked
+  to each other. See [Related Media](../related-media.md).
 - **Your editions** — appears when the item has another format linked to it.
   It lists every edition reachable over **Format** links, this one marked, with
   whether you own it, where it sits and who has it on loan. Items linked as
@@ -347,7 +398,7 @@ reach — and nothing is dropped on save either way. Changing the ISBN does *not
 automatically — use **Retry cover** / **Fetch synopsis** afterwards. If the
 record was wrong from the start, delete it, have an owner **Delete
 permanently** from Trash, and rescan: rescanning an item that is still in
-Trash restores it as it was rather than adding a fresh record.
+Trash restores it with its old details rather than adding a fresh record.
 
 **Your rating** has a field beside the status: *Not rated*, or ½ to 5 in
 half-stars. Choosing *Not rated* clears it. The form saves the rating only if
@@ -411,6 +462,9 @@ cover-less items — but **only book-shaped ones** (books, comics, manga). It
 deliberately never touches a DVD, a game, a CD or a record: the automatic
 chain's fallback is a book-catalogue title search, and turning it loose on a
 disc once wrote a novel's cover and ISBN onto it.
+
+An automatic search only fills in what is missing. A cover, ISBN or title you
+save while it runs is kept.
 
 For a book with an ISBN, **Find cover** checks that exact edition in Google
 Books and Open Library first. When Open Library knows the edition, the picker
@@ -524,6 +578,12 @@ push. A read you add, edit or delete in the history is not pushed by
 itself. See [Integrations](integrations.md#hardcover) for what each push
 sends and when.
 
+**A book read together sends no finish date.** Recording it with **Record a
+finish** sends nothing to Hardcover, whichever choice you make. A later push
+sends the book's status and rating, but no finish date while your latest read
+is marked **Together**. If Hardcover has another status for the book, the next
+sync may put that one back. The finished read stays in the history.
+
 **Books you finish in Audiobookshelf come in another way.** You import them
 yourself from your Account page, and the import sends nothing to Hardcover. If
 Hardcover has another status for the book, the next sync may put that one back.
@@ -533,7 +593,8 @@ The finished read stays in the history. See
 ## Duplicates and merging
 
 Scanning an owned ISBN again opens the existing item rather than creating a
-twin. Duplicates still happen — the same book once with its ISBN-10 and once
+twin, also when that item holds the ISBN-10 or an ISBN with hyphens. Duplicates
+still happen — a book that an earlier version added once with its ISBN-10 and once
 with its ISBN-13, a disc whose barcode an early version filed as an ISBN, or a
 manual add before a scan — and the **Duplicates** page (account menu →
 Library) finds them. It is for owners, and part of
@@ -545,22 +606,51 @@ The page has two lists:
   is the same number once both are written as 13 digits. These are certain.
 - **Same title and author** — records with **no** ISBN or barcode at all whose
   titles match once case, punctuation, accents and a leading *The*, *A* or *An*
-  are ignored, and whose first author is the same. These are only probable, so
-  check before merging. Two editions with different ISBNs are never offered:
-  owning both is not a duplicate.
+  are ignored, and whose first author is the same. This works for titles in
+  every script. These are only probable, so check before merging. Two editions
+  with different ISBNs are never offered: owning both is not a duplicate.
 
 A group never mixes media types — a paperback and its ebook are formats of one
 work, which [Related Media](../related-media.md) links. Magazines and music are
 left out; their identity lives on the issue or release.
 
 In each group, pick the record to **keep** (the oldest is picked for you) and
-press **Merge**. The fields the kept record lacks — subtitle, authors,
-publisher, year, pages, description, series, narrator, ISBN, disc format — are
-copied from the others, first by age; the page marks each value that *will be copied*
-before you press. A [digitization](#digitization) state and its note are copied
-together, and only when the kept record has neither. Everything else comes across too: **every physical copy**,
-tags, loans, lists, reading history and audit history. Each member's reading
-status, dates and rating are merged on their own, one field at a time: where
+press **Merge**. What the kept record already says stands, and the others fill
+its gaps, oldest first:
+
+- **Details it lacks are copied** — subtitle, authors, publisher, year, pages,
+  description, language, original title, narrator, running time, players and
+  age, platform, disc format, ISBN, barcode, ASIN, BoardGameGeek ID, and the
+  value you typed.
+- **The cover is copied** when the kept record has none.
+- **Different notes are joined.** The kept record's notes come first and the
+  other's follow after a blank line. Notes the kept record already has are not
+  added again.
+- **A series is copied with its number.** When both records name the same
+  series and the kept one has no number, only the number is filled in.
+- **A [digitization](#digitization) state and its note are copied together**,
+  and only when the kept record has neither. The links to Audiobookshelf and
+  to Hardcover each follow the same rule.
+- **The kept record is owned if any of them was.** It then leaves your
+  wishlist.
+- **Its location is its primary copy's.** The kept record's own primary copy
+  stays primary; if it has none, the merged-away record's takes over.
+
+The page marks what a merge will take before you press: *will be copied* beside
+a value or cover, and *will be added to the notes* beside notes that will be
+joined. Ownership, location and privacy carry no mark. A group of more than 50 records
+shows no marks, and says so; it merges by the same rules.
+
+An ISBN or barcode that another item in your catalogue also holds is left out,
+even if the page marked it, and the rest of the merge goes ahead.
+
+**Every physical copy** comes across too, with tags, loans, lists, reading
+history and audit history. What stays behind is the merged-away record's title,
+the date it was added, its fetched value estimate and price history, any link
+to RomM or Komga, and any detail the kept record has its own answer for.
+
+Each member's reading status, dates and rating are merged on their own, one
+field at a time: where
 the kept record has a value for someone, theirs is kept; where that field is
 empty, the merged-away record's value fills it. So a kept record that has
 only your rating still takes your status and dates from the other. Only
@@ -576,7 +666,9 @@ this would delete but that has journal entries is closed as did not finish
 and kept instead. An item in a member's
 [Up Next list](home.md#your-up-next-list) stays there as the kept record; if
 both records were in it, the earlier place is kept. It leaves the list of a
-member whose merged status is in progress.
+member whose merged status is in progress. On the library's
+[packing list](trip-list.md) the kept record is listed if either record was, and
+packed if either was.
 If any merged-away record is
 [private](users-and-roles.md#private-items), the kept record becomes private
 too, so a merge never shows viewers what was hidden from them. Shelf asks first,
@@ -592,8 +684,9 @@ Media can tie the others to it instead of merging them.
 A group of more than 200 records can be merged but not dismissed. The page
 says so in place of the **Not duplicates** button.
 
-A merge that would copy an invalid ISBN is refused and both records are left in
-place. The message names the record it stopped on, by title and id, so a merge
+A merge that would copy an invalid ISBN is refused, and so is one that would
+copy an ISBN or barcode held by an item in [Trash](#trash). Every record is left
+in place. The message names the record it stopped on, by title and id, so a merge
 of several records tells you which one to fix.
 
 Merging two records that were filed in **different** places keeps both physical
@@ -652,7 +745,12 @@ you can record the departure, and the loan does not change.
 
 ### An item with no copy recorded
 
-You can own an item that has no copy recorded, often because it never had a
+An item you do not own can have a location, such as the shelf you plan to put it
+on. Shelf saves the location but records no copy, because there is no object
+yet. When you mark the item as owned, Shelf adds one copy at that location. You
+can also record a copy yourself with **+ Add copy**.
+
+You can also own an item that has no copy recorded, often because it never had a
 location. **This item has left…** under **+ Add copy** opens the same form and
 asks whether you still own it. The button is not shown for an ebook, for an
 item linked to Audiobookshelf, or once a copy of the item has left.
@@ -710,15 +808,20 @@ Nothing is deleted on a timer. Once rows pass the window, the library's owners s
 across the top of every page saying how many; **Dismiss** hides it until more
 rows expire. See [Settings](settings.md).
 
-Scanning or adding something that is in Trash restores it rather than making a
-duplicate. The existing-item scan modes do not: they report it as *In Trash*
-and offer **Restore** — see [Scanning](scanning.md).
+Scanning something that is in Trash, or adding it again by its ISBN or barcode,
+restores it rather than making a duplicate. An item you owned comes back as it
+was. One you did not own, such as a wishlist item, becomes owned and goes on the
+location you chose, unless you add it in **Wishlist** mode. A film,
+video game or board game added by title alone is not looked for in Trash, so it
+becomes a new item. The existing-item scan modes do not restore: they report the
+item as *In Trash* and offer **Restore** — see [Scanning](scanning.md).
 
 Trash is carried by every export. The database backup (Settings → Data)
 carries everything; the CSV export marks items in Trash with its `deleted`
 column; and the portable archive carries items and copies in Trash with the
-dates they were deleted. Importing a CSV or an archive puts them back in
-Trash, and never moves a live item there — see
+dates they were deleted. Importing an archive puts them back in Trash, and so
+does a CSV, except where a deleted row matches an item you have. Neither
+moves a live item there — see
 [Import & export](import-and-export.md#what-an-import-does-with-trash).
 
 ## Video games
@@ -796,7 +899,8 @@ can set the format for all of them in Browse:
 1. Filter by the tag, and set **Type** to **DVD / Blu-ray**.
 2. Scroll down until every match has loaded. **Select All** takes only the
    items that are loaded.
-3. Press **Select**, then **Select All**, and check the number selected.
+3. Press **Select**, then **Select All**, and check the number selected. On a
+   phone or in a narrow window, press **Actions**.
 4. In the bar, choose a **Disc format** and press **Apply**.
 
 **Apply** replaces the whole value, so do combo packs separately. It changes
@@ -862,7 +966,8 @@ member or owner can set the state for all of them in Browse:
 1. Filter by the tag.
 2. Scroll down until every match has loaded. **Select All** takes only the
    items that are loaded.
-3. Press **Select**, then **Select All**, and check the number selected.
+3. Press **Select**, then **Select All**, and check the number selected. On a
+   phone or in a narrow window, press **Actions**.
 4. In the bar, choose **Digitized** under **Digitization (every disc)** and
    press **Apply**.
 

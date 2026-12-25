@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Trip list') }} — Shelf{% endblock %}
+{% macro pick(row, ticked=false) %}
+        <li>
+            <label class="flex items-center gap-3 bg-shelf-card border border-shelf-border rounded-lg px-4 py-3 cursor-pointer hover:bg-shelf-hover">
+                <input type="checkbox" name="item_ids" value="{{ row.id }}" autocomplete="off" {% if ticked %}checked {% endif %}class="w-5 h-5 shrink-0" data-testid="trip-pick-{{ row.id }}">
+                <span class="min-w-0">
+                    <span class="block text-sm font-medium wrap-anywhere">{{ row.title }}</span>
+                    <span class="block text-xs text-shelf-muted wrap-anywhere">{% include "fragments/trip_byline.html" %}</span>
+                    {% if row.missing %}<span class="block text-xs text-shelf-warning" data-testid="trip-missing-{{ row.id }}">{{ _('#%(n)s is missing', n=row.missing) }}</span>{% endif %}
+                </span>
+            </label>
+        </li>
+{% endmacro %}
+{% macro section(key, heading) %}
+{% set part = sections[key] %}
+{% if part.rows %}
+<fieldset class="mb-6" data-testid="trip-section-{{ key }}">
+    <legend class="text-lg font-bold mb-2">{{ heading }}</legend>
+    {% if part.total > part.rows | length %}
+    <p class="text-xs text-shelf-muted mb-2">{{ _('Showing %(shown)s of %(total)s. Search to find the others.', shown=part.rows | length, total=part.total) }}</p>
+    {% endif %}
+    <ul class="space-y-2">
+        {% for row in part.rows %}
+        {{ pick(row) }}
+        {% endfor %}
+    </ul>
+</fieldset>
+{% endif %}
+{% endmacro %}
+{% block content %}
+<div class="max-w-3xl mx-auto" data-testid="trip-page">
+    <h1 class="text-2xl font-bold mb-6">{{ _('Trip list') }}</h1>
+    {% if sections is none %}
+    {#- The packing list. Each press replaces its own row and the count (trip_row.html). -#}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        {% include "fragments/trip_progress.html" %}
+        {% if rows %}
+        <div class="flex flex-wrap gap-2">
+            {#- An installed app has no reload button, and somebody else may be packing too. -#}
+            <a href="{{ base_path }}/trip" data-testid="trip-refresh" class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Refresh') }}</a>
+            <a href="{{ base_path }}/trip?plan=1" data-testid="trip-plan" class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Add more books') }}</a>
+            <button type="button" hx-post="{{ base_path }}/api/trip/clear" hx-vals='{"household_id": "{{ user.household_id }}"}' hx-swap="none"
+                    hx-confirm="{{ _('Clear the packing list for everyone in this library?') }}" data-testid="trip-clear"
+                    class="inline-flex items-center min-h-11 px-4 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Clear list') }}</button>
+        </div>
+        {% endif %}
+    </div>
+    {% if rows %}
+    <ul class="space-y-2" data-testid="trip-rows">
+        {% for row in rows %}{% include "fragments/trip_row.html" %}{% endfor %}
+    </ul>
+    {% else %}
+    <div data-testid="trip-empty">
+        <p class="text-sm text-shelf-muted mb-4">{{ _('Nothing to pack yet. Shelf can suggest books you own and have not read.') }}</p>
+        <a href="{{ base_path }}/trip?plan=1" data-testid="trip-plan" class="inline-flex items-center min-h-11 px-4 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Plan a trip') }}</a>
+    </div>
+    {% endif %}
+    {% else %}
+    <div>
+        <p class="text-sm text-shelf-muted mb-4">{{ _('Books you own, have not read and have at home. Tick the ones to take.') }} {{ _('Search also finds books you have read.') }}</p>
+        {#- One form, so that a search sends the ticks and the page can keep them, with no
+            script. Search is its first submit button, so Enter searches. Add posts the same
+            fields and swaps nothing: it opens the list, and a refusal keeps the ticks.
+            autocomplete: a reload must not bring back other ticks than the server drew. -#}
+        <form method="get" action="{{ base_path }}/trip" autocomplete="off">
+            <input type="hidden" name="plan" value="1">
+            <div class="flex gap-2 mb-6">
+                <input type="search" name="q" value="{{ q }}" aria-label="{{ _('Search title, creator or series…') }}" placeholder="{{ _('Search title, creator or series…') }}" data-testid="trip-search"
+                       class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
+                <button type="submit" class="px-4 py-2 border border-shelf-border rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Search') }}</button>
+            </div>
+            {% if chosen %}
+            {#- Closed when it is long, so that the results are in sight. A closed box is still sent. -#}
+            <details class="mb-6" data-testid="trip-chosen"{% if chosen | length <= 5 %} open{% endif %}>
+                <summary class="py-3 text-sm font-medium cursor-pointer">{{ _('Ticked before you searched: %(n)s', n=chosen | length) }}</summary>
+                <ul class="space-y-2">
+                    {% for row in chosen %}{{ pick(row, ticked=true) }}{% endfor %}
+                </ul>
+            </details>
+            {% endif %}
+            {% if q %}
+            {{ section('found', _('Found')) }}
+            {% else %}
+            {% if sections.next %}{{ section('next', _('Next in series you have started')) }}{% endif %}
+            {{ section('want', _('Want to Read')) }}
+            {{ section('other', _('Other unread books, newest first')) }}
+            {% endif %}
+            {% set offered = sections.values() | sum(attribute='total') %}
+            {% if not offered %}
+            <p class="text-sm text-shelf-muted" data-testid="trip-nothing">{{ _('No book fits.') }} <a href="{{ base_path }}/trip" class="text-shelf-accent2 hover:underline">{{ _('Back to the list') }}</a></p>
+            {% endif %}
+            {% if offered or chosen %}
+            <div class="sticky bottom-0 py-3 bg-shelf-bg flex flex-wrap items-center gap-3">
+                <button type="button" hx-post="{{ base_path }}/api/trip/add" hx-swap="none" data-testid="trip-add" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Add to packing list') }}</button>
+                <a href="{{ base_path }}/trip" class="text-sm text-shelf-muted hover:underline">{{ _('Cancel') }}</a>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

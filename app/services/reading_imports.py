@@ -63,7 +63,7 @@ import math
 import re
 import unicodedata
 
-from app import config
+from app import config, i18n
 from app.row_ids import fits_sqlite_int
 from app.services import bib_normalize
 from app.services import digitization
@@ -362,7 +362,8 @@ def _generic_series_number(row: dict) -> tuple[float | None, str | None]:
     try:
         return series_number.parse(raw)
     except ValueError:
-        raise ValueError(f'series_position "{raw}" is not a number') from None
+        raise ValueError(i18n.gettext('%(column)s "%(value)s" is not a number')
+                         % {"column": "series_position", "value": raw}) from None
 
 
 def _generic_price(row: dict, column: str) -> float | None:
@@ -371,7 +372,7 @@ def _generic_price(row: dict, column: str) -> float | None:
         return None
     price = parse_price(raw)
     if price is None:
-        raise ValueError(f'{column} "{raw}" is not a price')
+        raise ValueError(i18n.gettext('%(column)s "%(value)s" is not a price') % {"column": column, "value": raw})
     return price
 
 
@@ -766,7 +767,7 @@ def _libib_media_type(raw: str | None) -> str:
     normalized = re.sub(r"[\s_-]+", "", value.strip().lower())
     media_type = _LIBIB_MEDIA_TYPE_MAP.get(normalized)
     if media_type is None:
-        raise ValueError(f"Unknown media type: {value!r}")
+        raise ValueError(i18n.gettext("Unknown media type: %(value)r") % {"value": value})
     return media_type
 
 
@@ -920,7 +921,7 @@ def normalize_libation(row: dict) -> dict:
     placeholders, which are a row error like Libib's unknown types."""
     content_type = (row.get("content_type") or "").strip()
     if content_type.lower() != "product":
-        raise ValueError(f"Not a book: {content_type!r}")
+        raise ValueError(i18n.gettext("Not a book: %(value)r") % {"value": content_type})
 
     out = _audible_base(row, row.get("audible_product_id"), row.get("description"))
 

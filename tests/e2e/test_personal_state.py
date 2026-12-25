@@ -33,8 +33,8 @@ def test_a_reading_status_is_one_readers_alone(live_server, browser, authed_page
     # B joins the same library through the admin UI.
     authed_page.goto(f"{base}/settings")
     authed_page.get_by_role("button", name="Users").click()
-    authed_page.fill('input[placeholder="Username"]', B_USER)
-    authed_page.fill('input[placeholder="Password (min 8 chars)"]', B_PASS)
+    authed_page.get_by_test_id("new-user-form").get_by_label("Username", exact=True).fill(B_USER)
+    authed_page.get_by_test_id("new-user-form").get_by_label("Password (min 8 chars)", exact=True).fill(B_PASS)
     authed_page.locator('select[x-model="newRole"]').select_option("viewer")
     authed_page.get_by_role("button", name="Add User").click()
     expect(authed_page.locator("span.text-shelf-success")).to_contain_text("created")

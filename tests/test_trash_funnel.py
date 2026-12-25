@@ -576,9 +576,11 @@ class TestNoRouteCallsThem:
             ("services/csv_import.py", "trash_item"),
         }, f"the routes that put rows into Trash changed: {sorted(callers)}"
 
-        # And the restore side is exactly these five routers, no more.
+        # And the restore side is exactly these, no more. `item_add.py` holds
+        # the rule every add path answers a held item with, so it is scanned
+        # too: left out, a direct restore there would be pinned by nothing.
         restorers = set()
-        for path in scanned:
+        for path in [*scanned, app_dir / "services" / "item_add.py"]:
             for node in ast.walk(ast.parse(path.read_text())):
                 if not isinstance(node, ast.Call):
                     continue
@@ -590,12 +592,10 @@ class TestNoRouteCallsThem:
                 if called in {"restore_item", "restore_copy"}:
                     restorers.add(path.relative_to(app_dir).as_posix())
         # trash.py is Trash's own Restore buttons (soft-delete-trash T2).
-        # items_music_scan.py is the scan's release-holder guard (plan
-        # issue-251 decision 10), music.py's early guard on the scan path.
-        assert restorers == {"routers/music.py", "routers/items_music_scan.py",
-                             "routers/periodicals.py", "services/csv_import.py",
-                             "routers/hardcover.py", "routers/trash.py"}, (
-            "the direct restores are music's (Explore and scan), periodicals', the CSV import's, "
-            "Hardcover add-to-shelf's and Trash's own — every other add path restores "
-            f"through insert_item's funnel, found: {sorted(restorers)}"
+        assert restorers == {"services/csv_import.py",
+                             "routers/hardcover.py", "routers/trash.py",
+                             "services/item_add.py"}, (
+            "the direct restores are the CSV import's, "
+            "Hardcover add-to-shelf's, Trash's own and the shared holder function's — every other "
+            f"add path restores through insert_item's funnel, found: {sorted(restorers)}"
         )

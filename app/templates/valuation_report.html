@@ -66,9 +66,10 @@
     <!-- Per-location tables -->
     {% if total_items %}
     {% for group in location_groups %}
+    {% set display_name = group.name if group.name is not none else _('No location') %}
     <div class="mb-6">
         <div class="flex items-baseline justify-between mb-2">
-            <h2 class="text-lg font-semibold">{{ group.name }}</h2>
+            <h2 class="text-lg font-semibold">{{ display_name }}</h2>
             <p class="text-sm text-shelf-muted">{{ ngettext('%(num)s item', '%(num)s items', group['items']|length) }}{% if group.priced_count %} &middot; <span class="text-shelf-text font-mono">{{ group.subtotal|money }}</span>{% endif %}</p>
         </div>
         <div class="bg-shelf-card rounded-xl border border-shelf-border overflow-hidden">
@@ -94,7 +95,7 @@
                         <td class="px-3 py-1.5">{{ item.title }}{% if item.publish_year %} <span class="text-shelf-muted">({{ item.publish_year }})</span>{% endif %}</td>
                         <td class="px-3 py-1.5 text-shelf-muted">{{ item.authors or '' }}</td>
                         <td class="px-3 py-1.5 font-mono text-xs text-shelf-muted">{{ item.isbn or item.upc or '' }}</td>
-                        <td class="px-3 py-1.5 text-shelf-muted">{{ media_types.get(item.media_type, item.media_type) }}</td>
+                        <td class="px-3 py-1.5 text-shelf-muted">{{ _(media_types[item.media_type]) if item.media_type in media_types else item.media_type }}</td>
                         <td class="px-3 py-1.5 text-right font-mono">
                             {% if item.effective_value is not none %}{{ item.effective_value|money }}{% else %}&mdash;{% endif %}
                             {% if item.manual_value is not none %}
@@ -106,7 +107,7 @@
                 </tbody>
                 <tfoot class="bg-shelf-hover font-semibold">
                     <tr>
-                        <td class="px-3 py-2.5" colspan="5">{{ _('%(group)s subtotal (%(n)s priced)', group=group.name, n=group.priced_count) }}</td>
+                        <td class="px-3 py-2.5" colspan="5">{{ _('%(group)s subtotal (%(n)s priced)', group=display_name, n=group.priced_count) }}</td>
                         <td class="px-3 py-2.5 text-right font-mono">{{ group.subtotal|money }}</td>
                     </tr>
                 </tfoot>

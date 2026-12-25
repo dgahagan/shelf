@@ -17,6 +17,7 @@ import pytest
 from app.database import get_db
 from app.services import komga_records, komga_sync, romm_records, romm_sync
 from app.services.item_write import insert_item, trash_item
+from tests.conftest import cover_download
 
 ISBN = "9780441013593"
 
@@ -154,7 +155,7 @@ class TestResolveMissingCoverSkipsATrashedIsbn:
         with patch.object(items_common, "_search_isbn_for_item",
                           new=AsyncMock(return_value=(ISBN, "http://x/c.jpg"))), \
              patch.object(items_common.covers, "download_cover",
-                          new=AsyncMock(return_value=f"covers/{live}.jpg")):
+                          new=cover_download(f"covers/{live}.jpg")):
             out = asyncio.run(items_common.resolve_missing_cover(live, None))
 
         assert out == f"covers/{live}.jpg"

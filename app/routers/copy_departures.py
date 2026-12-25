@@ -106,15 +106,21 @@ def _refused(request: Request, db, item_id: int, copy_id: int | None,
     return _form(request, db, item_id, copy_id, typed=typed, error=error)
 
 
-def _saved(request: Request, db, item_id: int, message: str, *,
-           places_changed: bool = True, owned_changed: bool = False):
-    """The block again, with the toast; or the toast and a reload."""
-    resp = copies_router._render_block(request, db, item_id, places_changed=places_changed)
-    if owned_changed:
+def _saved(request: Request, db, item_id: int, copy_id: int, message: str, *,
+           places_changed: bool = True, reload: bool = False):
+    """The block again, with the toast, and the focus on the Edit of the copy it
+    was about: the control that was pressed is gone by then. `reload`, when the
+    item's ownership changed, loads the page again, and that event carries the
+    toast and the focus itself."""
+    focus = f"copy-edit-{copy_id}"
+    resp = copies_router._render_block(request, db, item_id, places_changed=places_changed,
+                                       focus=None if reload else focus)
+    if reload:
         # On `body`: a swap that removed the control would swallow the event,
         # and the page would keep saying what the item was before.
         resp.headers["HX-Trigger"] = json.dumps({"shelfReloadWithToast": {
-            "target": "body", "message": message, "type": "success"}})
+            "target": "body", "message": message, "type": "success",
+            "focus": focus}})
     else:
         resp.headers["HX-Trigger"] = items_common._toast_header(message)
     return resp
@@ -125,7 +131,8 @@ def _recorded(request: Request, db, item_id: int, result: dict):
         i18n.gettext("Copy #%(n)s recorded as gone. The item is no longer marked as owned.")
         if result["became_unowned"] else i18n.gettext("Copy #%(n)s recorded as gone")
     ) % {"n": result["copy_number"]}
-    return _saved(request, db, item_id, message, owned_changed=result["became_unowned"])
+    return _saved(request, db, item_id, result["copy_id"], message,
+                  reload=result["became_unowned"])
 
 
 @router.get("/items/{item_id}/departure")
@@ -200,7 +207,7 @@ async def correct_copy(request: Request, item_id: row_ids.RowId, copy_id: row_id
         if not corrected:
             db.rollback()
             return _no_copy()
-        return _saved(request, db, item_id, i18n.gettext("Departure saved"),
+        return _saved(request, db, item_id, copy_id, i18n.gettext("Departure saved"),
                       places_changed=False)
 
 
@@ -218,4 +225,4 @@ async def return_copy(request: Request, item_id: row_ids.RowId, copy_id: row_ids
             i18n.gettext("Copy #%(n)s is back, and the item is marked as owned again.")
             if result["became_owned"] else i18n.gettext("Copy #%(n)s is back")
         ) % {"n": result["copy_number"]}
-        return _saved(request, db, item_id, message, owned_changed=result["became_owned"])
+        return _saved(request, db, item_id, copy_id, message, reload=result["became_owned"])

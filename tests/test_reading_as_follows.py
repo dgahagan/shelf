@@ -128,6 +128,20 @@ def test_reads_are_added_edited_and_deleted_on_the_reader(client, world):
     assert _reads(reader, item) == []
 
 
+def test_a_finish_for_several_people_follows_the_guardian_and_shows_the_readers_history(
+        client, world):
+    reader, owner, item = world["reader"], world["owner"]["id"], world["blank"]
+    _reading_as(client, reader)
+    resp = client.post(f"/api/items/{item}/finish", data={
+        "who": [str(owner), str(reader)], "ended": "2026-03-10", "how": "own", "key": "k" * 22})
+    assert resp.status_code == 200, resp.text
+    [(read_id, *read)], [(_, *mine)] = _reads(reader, item), _reads(owner, item)
+    assert read == mine == [None, "2026-03-10", "finished"]
+    # The people offered are the guardian's own; the reads listed are Mia's.
+    assert "Olive (you)" in resp.text
+    assert re.findall(r'data-read-id="(\d+)"', resp.text) == [str(read_id)]
+
+
 def test_a_journal_entry_lands_on_the_readers_read(client, world):
     _reading_as(client, world["reader"])
     resp = client.post("/api/journal/entries", data={
@@ -146,6 +160,54 @@ def test_up_next_lands_on_the_reader(client, world):
                      (world["blank"],)) == [(world["reader"],)]
 
 
+def test_the_next_volume_in_a_series_is_the_readers(client, world):
+    """Olive has finished two volumes and Mia one, so each is at another place."""
+    reader, owner = world["reader"], world["owner"]["id"]
+    with get_db() as db:
+        one, two, three = (
+            _insert_item(db, title=f"Saga {n}", isbn=f"97800000004{n}0", series_name="Saga", series_position=n,
+                         **({"reading_status": "read", "state_user": owner} if n < 3 else {}))
+            for n in (1, 2, 3))
+
+    def line(page):
+        return page.split('data-testid="series-next-volume"')[1].split("</p>")[0]
+
+    assert "#3 Saga 3" in line(client.get("/series/Saga").text)
+    _reading_as(client, reader)
+    assert client.post(f"/api/items/{one}/reading-status", data={"status": "read"}).status_code == 200
+    assert "#2 Saga 2" in line(client.get("/series").text)
+    page = client.get("/series/Saga").text
+    assert "#2 Saga 2" in line(page) and "Saga 3" not in line(page)
+
+    address = re.search(r'id="up-next-toggle".*?hx-post="([^"]+)"', page, re.S)[1]
+    assert address == f"/api/items/{two}/up-next"
+    assert client.post(address, data={"queued": "1"}).status_code == 200
+    assert _physical("SELECT user_id, item_id FROM user_up_next") == [(reader, two)]
+
+    _back_to_me(client)
+    assert "#3 Saga 3" in line(client.get("/series/Saga").text)
+
+
+def test_the_trip_suggestions_are_the_readers_and_the_list_is_the_librarys(client, world):
+    """Olive picks as Mia: Mia's unread books, on the one list of the library."""
+    blank = world["blank"]
+
+    def picks():
+        return set(re.findall(r'data-testid="trip-pick-(\d+)"', client.get("/trip?plan=1").text))
+
+    with get_db() as db:
+        db.execute("UPDATE items SET owned = 1, media_type = 'book'")
+    assert client.post(f"/api/items/{blank}/reading-status", data={"status": "read"}).status_code == 200
+    mine = picks()
+    assert str(blank) not in mine and str(world["mia_book"]) in mine
+    _reading_as(client, world["reader"])
+    assert str(blank) in picks() and str(world["mia_book"]) not in picks()
+    assert client.post("/api/trip/add", data={"item_ids": [blank]}).status_code == 200
+    _back_to_me(client)
+    assert _physical("SELECT item_id, household_id FROM trip_items") == [(blank, 1)]
+    assert f'data-testid="trip-row-{blank}"' in client.get("/trip").text
+
+
 def test_the_reading_goal_is_the_readers(client, world):
     _reading_as(client, world["reader"])
     resp = client.post("/api/stats/reading-goal",
@@ -154,6 +216,14 @@ def test_the_reading_goal_is_the_readers(client, world):
     key = f"reading_goal.1.{THIS_YEAR}"
     assert _physical("SELECT user_id, value FROM user_settings WHERE key = ?", (key,)) == [
         (world["reader"], "12")]
+
+
+def test_the_shared_reads_choice_is_the_readers(client, world):
+    _reading_as(client, world["reader"])
+    resp = client.post("/api/stats/count-shared-reads", data={"household_id": "1"})
+    assert resp.status_code == 200, resp.text
+    assert _physical("SELECT user_id, value FROM user_settings WHERE key = 'count_shared_reads'") == [
+        (world["reader"], "0")]
 
 
 def test_the_quick_rate_scan_mode_lands_on_the_reader(client, world):
@@ -491,13 +561,16 @@ def test_account_writes_are_the_guardians(client, world):
     _reading_as(client, reader)
     assert client.post("/api/account/hardcover", data={"hardcover_token": "olive-token"}).json()["ok"]
     assert client.post("/api/account/start-page", data={"start_page": "browse"}).json()["ok"]
+    assert client.post("/api/account/theme", data={"theme": "light"}).json()["ok"]
+    assert client.post("/api/account/share-finished/1", data={"on": "1"}).json()["ok"]
+    assert _physical("SELECT user_id FROM household_members WHERE share_finished = 1") == [(owner,)]
     # Last: it re-mints the session and rotates the CSRF token.
     assert client.post("/api/account/display-name", data={"display_name": "Olive B"}).status_code == 200
     names = dict(_physical("SELECT id, display_name FROM users WHERE id IN (?, ?)", (owner, reader)))
     assert names == {owner: "Olive B", reader: "Mia"}
     settings = _physical("SELECT user_id, key FROM user_settings WHERE key IN "
-                         "('hardcover_token', 'start_page') ORDER BY key")
-    assert settings == [(owner, "hardcover_token"), (owner, "start_page")]
+                         "('hardcover_token', 'start_page', 'theme') ORDER BY key")
+    assert settings == [(owner, "hardcover_token"), (owner, "start_page"), (owner, "theme")]
 
 
 def test_the_start_page_is_the_guardians(client, world):
@@ -506,6 +579,18 @@ def test_the_start_page_is_the_guardians(client, world):
     _reading_as(client, world["reader"])
     resp = client.get("/start", follow_redirects=False)
     assert resp.status_code == 303 and resp.headers["location"].endswith("/browse")
+
+
+def test_dismissing_a_newer_shelf_is_the_guardians(client, world):
+    """A tab opened before the switch still holds the card's form."""
+    with get_db() as db:
+        set_setting(db, "update_check", "1")
+        set_setting(db, "update_check_answer", json.dumps({"version": "999.0.0", "notes": ""}))
+    _reading_as(client, world["reader"])
+    resp = client.post("/settings/version/dismiss", data={"version": "999.0.0"}, follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/"
+    assert _physical("SELECT user_id, value FROM user_settings WHERE key = 'update_check_dismissed'") == [
+        (world["owner"]["id"], "999.0.0")]
 
 
 def test_the_account_page_is_the_guardians(client, world):
@@ -621,6 +706,18 @@ def hc_world(world):
     with get_db() as db:
         user_settings.put(db, world["owner"]["id"], "hardcover_token", "olive-token")
     return world
+
+
+def test_opening_the_bell_is_refused_while_reading_as(client, world):
+    """The notices are the guardian's: opening would mark them as seen."""
+    _reading_as(client, world["reader"])
+    resp = client.post("/api/notices/open", data={"household_id": "1"})
+    assert resp.status_code == 403
+    assert resp.json() == {"ok": False, "message": REFUSAL}
+    assert _physical("SELECT key FROM user_settings") == []
+    _back_to_me(client)
+    assert client.post("/api/notices/open", data={"household_id": "1"}).status_code == 200
+    assert _physical("SELECT user_id, key FROM user_settings") == [(world["owner"]["id"], "bell_seen.1")]
 
 
 def test_the_hardcover_push_is_refused_while_reading_as(client, hc_world):

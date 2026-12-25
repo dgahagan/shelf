@@ -17,6 +17,7 @@ from app import i18n
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
+from app.services import membership
 from app.services import rating as rating_svc
 from app.services.item_write import ItemValueError, update_item_fields
 
@@ -51,8 +52,10 @@ async def set_rating(request: Request, item_id: RowId, rating: str = Form(""),
         db.execute("BEGIN IMMEDIATE")
         # The visibility gate: the funnel writes physical rows, so a private
         # item a viewer cannot see, a trashed item or another library's item
-        # must be refused here, before the write.
-        if not db.execute("SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        # must be refused here, before the write. So must a person removed from
+        # the library since the request was admitted.
+        if not membership.actor_is_member(db) or not db.execute(
+                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         try:

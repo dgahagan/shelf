@@ -6,6 +6,7 @@ save must not point a kept credential at another server. The OpenAI-compatible
 vision card follows the save rule too. Every case runs through the HTTP routes,
 with the real client recorded at its transport.
 """
+import json
 import re
 import sqlite3
 from html import unescape
@@ -422,6 +423,11 @@ class TestMalformedAddress:
         assert _rows(service) == before
 
 
+def _all_settings():
+    with get_db() as db:
+        return dict(db.execute("SELECT key, value FROM settings").fetchall())
+
+
 class TestAbsSettingsPage:
     def test_the_refusal_is_shown_by_the_address_field(self, admin_client):
         _store_service(ABS)
@@ -440,6 +446,129 @@ class TestAbsSettingsPage:
         plain = admin_client.get("/settings").text
         assert 'data-testid="abs-url-error"' not in plain
         assert ABS.save_refusal not in unescape(plain)
+
+    REFUSALS = {
+        "token_needed": ({"abs_url": "https://third.example", "abs_public_url": "https://audio.new"},
+                         ABS.save_refusal, "abs-url-error"),
+        "invalid": ({"abs_url": "foo", "abs_token": TYPED},
+                    "Audiobookshelf URL must be a valid http:// or https:// URL. Nothing was saved.",
+                    "abs-url-error"),
+        "public_invalid": ({"abs_url": PATH_URL, "abs_public_url": "ftp://third.example",
+                            "abs_token": TYPED, "clear_abs_token": "on"},
+                           "Browser URL must be a valid http:// or https:// URL.", "abs-public-url-error"),
+    }
+
+    @pytest.mark.parametrize("case", list(REFUSALS))
+    def test_an_htmx_save_gets_the_refusal_alone(self, admin_client, monkeypatch, case):
+        """No token comes back, nothing is stored, and the answer is drawn when
+        the write lock is gone: the page's own reads must not run inside it."""
+        _store_service(ABS)
+        before = _all_settings()
+        data, says, testid = self.REFUSALS[case]
+        templates = admin_client.app.state.templates
+        real, seen = templates.TemplateResponse, []
+
+        def probe(*args, **kwargs):
+            rival = sqlite3.connect(app.config.DATABASE_PATH, timeout=0)
+            try:
+                rival.execute("BEGIN IMMEDIATE")
+                rival.rollback()
+                seen.append(True)
+            finally:
+                rival.close()
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(templates, "TemplateResponse", probe)
+        resp = admin_client.post("/api/settings", data=data,
+                                 headers={"HX-Request": "true"}, follow_redirects=False)
+
+        assert resp.status_code == 200
+        assert seen == [True]
+        assert "location" not in resp.headers and "hx-redirect" not in resp.headers
+        text = unescape(resp.text)
+        assert says in text
+        assert text.count('role="alert"') == 1 and f'data-testid="{testid}"' in text
+        for word in (STORED, TYPED, before["abs_token"], "third.example", "audio.new", "foo", "<input"):
+            assert word not in text
+        assert _all_settings() == before
+
+    def test_an_htmx_save_that_works_loads_settings_again(self, admin_client):
+        _store_service(ABS)
+        resp = admin_client.post(
+            "/api/settings",
+            data={"abs_url": "https://third.example", "abs_public_url": "https://audio.new/",
+                  "abs_token": TYPED},
+            headers={"HX-Request": "true"}, follow_redirects=False)
+        assert resp.status_code == 200
+        assert resp.headers["hx-redirect"] == "/settings"
+        assert "location" not in resp.headers and resp.text == ""
+        with get_db() as db:
+            assert [get_setting(db, k) for k in ("abs_url", "abs_public_url", "abs_token")] == [
+                "https://third.example", "https://audio.new", TYPED]
+
+    # What the card on screen is told after a save: an address, a token. The page
+    # load after the save may be stopped, and Sync Now stands on that card.
+    @pytest.mark.parametrize("row,env,data,url,token", [
+        (None, {}, {"abs_url": PATH_URL, "abs_token": TYPED}, True, True),
+        (None, {}, {"abs_url": PATH_URL, "abs_token": ""}, True, False),
+        (STORED, {}, {"abs_url": PATH_URL, "abs_token": ""}, True, True),
+        (STORED, {}, {"abs_url": "", "abs_token": "", "clear_abs_token": "on"}, False, False),
+        (STORED, {}, {"abs_url": PATH_URL, "abs_token": "", "clear_abs_token": "on"}, True, False),
+        (None, {"ABS_URL": PATH_URL}, {"abs_url": "", "abs_token": TYPED}, True, True),
+        (None, {"ABS_TOKEN": STORED}, {"abs_url": PATH_URL, "abs_token": ""}, True, True),
+        (STORED, {"ABS_TOKEN": TYPED}, {"abs_url": PATH_URL, "abs_token": "", "clear_abs_token": "on"}, True, True),
+        ("undecryptable", {}, {"abs_url": PATH_URL, "abs_token": ""}, True, False),
+    ], ids=["both", "address-only", "token-kept", "both-removed", "token-removed", "address-from-env",
+            "token-from-env", "removed-but-in-env", "token-does-not-decrypt"])
+    def test_a_save_tells_the_card_what_is_available(
+            self, admin_client, monkeypatch, row, env, data, url, token):
+        if row == "undecryptable":
+            _store(abs_url=PATH_URL, abs_token=encrypt_value(STORED, "some-other-secret-key"))
+        elif row:
+            _store_service(ABS)
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        resp = admin_client.post("/api/settings", data=data, headers={"HX-Request": "true"},
+                                 follow_redirects=False)
+        assert resp.headers["hx-redirect"] == "/settings"
+        assert json.loads(resp.headers["hx-trigger"]) == {
+            "shelf-abs-saved": {"target": "body", "url": url, "token": token}}
+        for word in (PATH_URL, "media.example", STORED, TYPED):
+            assert word not in resp.text and word not in str(resp.headers)
+        # The page says the same when it does load.
+        card = re.search(r'x-data="absSync".*?data-abs-saved="[^"]*"', admin_client.get("/settings").text, re.S)[0]
+        assert ('data-abs-url-present="1"' in card, 'data-abs-saved="1"' in card) == (url, token)
+
+    def test_only_a_save_of_this_card_by_htmx_tells_it(self, admin_client):
+        _store_service(ABS)
+        for data, headers in (
+            ({"abs_url": "foo"}, {"HX-Request": "true"}),
+            ({"abs_url": "https://third.example"}, {"HX-Request": "true"}),
+            ({"abs_url": PATH_URL}, {}),
+            ({"hardcover_token": "tok"}, {"HX-Request": "true"}),
+        ):
+            resp = admin_client.post("/api/settings", data=data, headers=headers, follow_redirects=False)
+            assert "hx-trigger" not in resp.headers, data
+
+    def test_another_form_on_the_route_still_gets_its_redirect(self, admin_client):
+        resp = admin_client.post("/api/settings", data={"hardcover_token": "tok"},
+                                 follow_redirects=False)
+        assert (resp.status_code, resp.headers["location"]) == (303, "/settings")
+        assert "hx-redirect" not in resp.headers
+
+    def test_only_this_card_and_the_vision_card_are_sent_by_htmx(self, admin_client):
+        page = admin_client.get("/settings").text
+        forms = re.findall(r'<form action="/api/settings(?:/vision)?"[^>]*>', page)
+        kept = [f for f in forms if "hx-post" in f]
+        assert len(kept) == 2 and all("data-keep-edits" in f for f in kept)
+        assert len(forms) > 2
+        assert sum("novalidate" in f for f in forms) == 1
+
+    @pytest.mark.parametrize("query", ["abs_url_error=other", "abs_public_url_error=token_needed",
+                                       "abs_url_error=public_invalid"])
+    def test_an_unknown_query_value_shows_nothing(self, admin_client, query):
+        page = admin_client.get(f"/settings?{query}").text
+        assert "abs-url-error" not in page and "abs-public-url-error" not in page
 
     def test_remove_is_offered_for_a_token_that_does_not_decrypt(self, admin_client):
         _store(abs_url=PATH_URL, abs_token=encrypt_value(STORED, "some-other-secret-key"))
@@ -626,6 +755,45 @@ class TestVisionSave:
         plain = unescape(admin_client.get("/settings").text)
         assert 'data-testid="openai-url-error"' not in plain
         assert OPENAI_REFUSAL not in plain
+
+
+    def test_an_htmx_save_gets_the_refusal_alone(self, admin_client, monkeypatch):
+        """No key comes back, and the answer is drawn after the write lock is
+        gone: the page's own reads must not run inside it."""
+        self._store(OPENAI_OTHER)
+        before = self._rows()
+        templates = admin_client.app.state.templates
+        real, seen = templates.TemplateResponse, []
+
+        def probe(*args, **kwargs):
+            rival = sqlite3.connect(app.config.DATABASE_PATH, timeout=0)
+            try:
+                rival.execute("BEGIN IMMEDIATE")
+                rival.rollback()
+                seen.append(True)
+            finally:
+                rival.close()
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(templates, "TemplateResponse", probe)
+        resp = admin_client.post(
+            "/api/settings/vision",
+            data={"vision_provider": "openai", "anthropic_api_key": TYPED,
+                  "openai_base_url": "https://third.example/v1"},
+            headers={"HX-Request": "true"}, follow_redirects=False,
+        )
+
+        assert resp.status_code == 200
+        assert seen == [True]
+        assert "location" not in resp.headers and "hx-redirect" not in resp.headers
+        text = unescape(resp.text)
+        assert OPENAI_REFUSAL in text
+        assert text.count('role="alert"') == 1
+        assert 'data-testid="openai-url-error"' in text
+        for word in (STORED, TYPED, "anthropic-old", "third.example", "llm.example",
+                     before["openai_api_key"], before["anthropic_api_key"]):
+            assert word not in text
+        assert self._rows() == before
 
 
 class TestPredicates:

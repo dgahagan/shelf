@@ -186,6 +186,15 @@ def test_setup_gives_both_names_back_and_no_password(full, typed, shown):
     assert fields["display_name"] == shown
 
 
+@pytest.mark.parametrize("box, kept", [({"updates": "1"}, "1"), ({}, None)])
+def test_setup_keeps_the_update_check_tick(full, box, kept):
+    resp = full.post("/setup", data={
+        "username": "root", "password": "password123", "password_confirm": "password123", **box},
+        follow_redirects=False)
+    _assert_waits(resp)
+    assert SetupForm(resp.text).fields.get("updates") == kept
+
+
 def test_setup_on_a_configured_server_gets_the_plain_refusal(full, admin_user):
     resp = full.post("/setup", data={
         "username": "root", "password": "password123", "password_confirm": "password123"},
