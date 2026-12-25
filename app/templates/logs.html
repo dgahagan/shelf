@@ -87,12 +87,12 @@
                 <tbody class="block lg:table-row-group divide-y divide-shelf-border/50">
                     {% for entry in entries %}
                     <tr class="log-row flex flex-wrap items-baseline gap-x-3 px-4 py-2 lg:table-row hover:bg-shelf-hover/50 transition-colors">
-                        <td class="lg:px-4 lg:py-2 text-shelf-muted text-xs whitespace-nowrap">{{ entry.timestamp }}</td>
-                        <td class="lg:px-4 lg:py-2">
+                        <td class="lg:align-baseline lg:px-4 lg:py-2 text-shelf-muted text-xs whitespace-nowrap">{{ entry.timestamp }}</td>
+                        <td class="lg:align-baseline lg:px-4 lg:py-2">
                             <span class="level-{{ entry.level }} text-xs font-semibold">{{ entry.level }}</span>
                         </td>
-                        <td class="min-w-0 wrap-anywhere lg:truncate lg:max-w-[200px] lg:px-4 lg:py-2 text-shelf-muted text-xs" title="{{ entry.module }}">{{ entry.module }}</td>
-                        <td class="basis-full min-w-0 lg:px-4 lg:py-2 text-shelf-text text-xs whitespace-pre-wrap break-all">{{ entry.message }}</td>
+                        <td class="lg:align-baseline min-w-0 wrap-anywhere lg:truncate lg:max-w-[200px] lg:px-4 lg:py-2 text-shelf-muted text-xs" title="{{ entry.module }}">{{ entry.module }}</td>
+                        <td class="lg:align-baseline basis-full min-w-0 lg:px-4 lg:py-2 text-shelf-text text-xs whitespace-pre-wrap break-all">{{ entry.message }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

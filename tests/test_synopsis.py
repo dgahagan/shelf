@@ -6,6 +6,7 @@ import httpx
 import pytest
 import respx
 
+from app.database import get_db
 from app.services import provider_result, synopsis
 from tests.conftest import _insert_item
 
@@ -350,3 +351,161 @@ class TestBackfillStream:
     def test_admin_only(self, editor_client):
         resp = editor_client.get("/api/synopses/backfill/stream")
         assert resp.status_code in (401, 403)
+
+
+# ── The item changes while the lookup runs ──────────────────────────────────
+
+OLD = "2001-01-01 00:00:00"
+#: What happens to the item during the lookup -> whether it has a synopsis after.
+MEANWHILE = {
+    "typed": ("UPDATE items SET description = 'Mine' WHERE id = ?", True),
+    "retitled": ("UPDATE items SET title = 'Emma' WHERE id = ?", False),
+    "other-author": ("UPDATE items SET authors = 'J. Austen' WHERE id = ?", False),
+    "other-isbn": ("UPDATE items SET isbn = '9780306406157' WHERE id = ?", False),
+    "other-type": ("UPDATE items SET media_type = 'ebook' WHERE id = ?", False),
+    "trashed": ("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", False),
+    "deleted": ("DELETE FROM items WHERE id = ?", False),
+}
+changes = pytest.mark.parametrize("sql,has_one", MEANWHILE.values(), ids=MEANWHILE.keys())
+
+
+def _waiting(db, title="Dune", **fields):
+    item_id = _insert_item(db, title=title, isbn=fields.pop("isbn", None), authors="F. Herbert",
+                           updated_at=OLD, **fields)
+    db.commit()
+    return item_id
+
+
+def _stub_fetch(monkeypatch, during=lambda title: None):
+    """Every lookup finds "Fetched"; `during(title)` runs while it is out."""
+    asked = []
+
+    async def fetch(isbn, title, authors, client, **keys):
+        asked.append(title)
+        during(title)
+        return "Fetched"
+
+    monkeypatch.setattr(synopsis, "fetch_description", fetch)
+    return asked
+
+
+def _write(sql, *params):
+    """A rival on its own connection: the stub runs on the portal thread (G223)."""
+    with get_db() as rival:
+        rival.execute(sql, params)
+
+
+def _row(db, item_id):
+    row = db.execute("SELECT description, updated_at FROM items WHERE id = ?", (item_id,)).fetchone()
+    return row and tuple(row)
+
+
+def _backfill(client):
+    lines = client.get("/api/synopses/backfill/stream").text.splitlines()
+    return [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
+
+
+def _after(name_sql):
+    """What the item must look like: as the change left it."""
+    if name_sql.startswith("DELETE"):
+        return None
+    return ("Mine" if "description" in name_sql else None, OLD)
+
+
+@changes
+def test_the_button_writes_nothing_to_an_item_that_changed(sql, has_one, editor_client, db, monkeypatch):
+    item_id = _waiting(db)
+    asked = _stub_fetch(monkeypatch, lambda title: _write(sql, item_id))
+
+    answer = editor_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
+
+    assert asked == ["Dune"] and answer["ok"] is has_one
+    assert _row(db, item_id) == _after(sql)
+
+
+@changes
+def test_the_backfill_writes_nothing_to_an_item_that_changed(sql, has_one, admin_client, db, monkeypatch):
+    item_id = _waiting(db)
+    asked = _stub_fetch(monkeypatch, lambda title: _write(sql, item_id))
+
+    done = _backfill(admin_client)[-1]
+
+    assert asked == ["Dune"]
+    assert (done["success"], done["failed"]) == ((1, 0) if has_one else (0, 1))
+    assert _row(db, item_id) == _after(sql)
+
+
+@pytest.mark.parametrize("empty", [None, ""])
+@pytest.mark.parametrize("how", ["button", "backfill"])
+def test_an_unchanged_item_gets_the_synopsis(how, empty, admin_client, db, monkeypatch):
+    item_id = _waiting(db, description=empty)
+    _stub_fetch(monkeypatch)
+
+    if how == "button":
+        assert admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json() == {"ok": True}
+    else:
+        assert _backfill(admin_client)[-1]["success"] == 1
+
+    description, updated_at = _row(db, item_id)
+    assert description == "Fetched" and updated_at > OLD
+
+
+@pytest.mark.parametrize("sql,status", [
+    (MEANWHILE["typed"][0], "found"),
+    (MEANWHILE["trashed"][0], "not found"),
+    (MEANWHILE["deleted"][0], "not found"),
+    ("UPDATE items SET media_type = 'dvd' WHERE id = ?", "not found"),
+])
+def test_the_backfill_asks_nothing_for_an_item_changed_before_its_turn(
+        sql, status, admin_client, db, monkeypatch):
+    _waiting(db, title="First")
+    second = _waiting(db, title="Second")
+    _waiting(db, title="Third")
+    asked = _stub_fetch(monkeypatch, lambda title: title == "First" and _write(sql, second))
+
+    events = _backfill(admin_client)
+
+    assert asked == ["First", "Third"]
+    assert [(e["title"], e["status"]) for e in events[:-1]] == [
+        ("First", "found"), ("Second", status), ("Third", "found")]
+    assert _row(db, second) == _after(sql)
+
+
+def test_the_backfill_looks_up_the_details_of_the_moment(admin_client, db, monkeypatch):
+    _waiting(db, title="First")
+    second = _waiting(db, title="Second")
+    asked = _stub_fetch(monkeypatch, lambda title: title == "First" and _write(
+        "UPDATE items SET title = 'Corrected' WHERE id = ?", second))
+
+    assert _backfill(admin_client)[-1]["success"] == 2
+    assert asked == ["First", "Corrected"]
+
+
+def test_a_store_that_fails_does_not_end_the_backfill(admin_client, db, monkeypatch):
+    first, second = _waiting(db, title="First"), _waiting(db, title="Second")
+    _stub_fetch(monkeypatch)
+    real = synopsis.store_if_empty
+
+    def store(item_id, seen, text):
+        if item_id == first:
+            raise RuntimeError("disk full")
+        return real(item_id, seen, text)
+
+    monkeypatch.setattr(synopsis, "store_if_empty", store)
+
+    done = _backfill(admin_client)[-1]
+
+    assert (done["type"], done["success"], done["failed"]) == ("done", 1, 1)
+    assert _row(db, second)[0] == "Fetched"
+
+
+def test_no_rival_writes_between_the_second_reading_and_the_store(db, monkeypatch):
+    from tests.test_intake import _install_lock_probe
+
+    item_id = _waiting(db)
+    seen = synopsis.read(item_id)
+    probes = []
+    _install_lock_probe(monkeypatch, synopsis, lambda sql: "FROM items_live WHERE id = ?" in sql, probes)
+
+    assert synopsis.store_if_empty(item_id, seen, "Fetched") is True
+    assert probes and all(probe.startswith("locked") for probe in probes), probes

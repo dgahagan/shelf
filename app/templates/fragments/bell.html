@@ -1,0 +1,29 @@
+{#- The notice bell. base.html includes it only when `bell.shown`
+    (`_NoticeBell` in app/main.py). A disclosure, not a menu: the panel is a
+    heading and a plain list of links, right after the button, so Tab goes
+    into it. Escape is taken in the capture phase, before Browse's own Escape
+    on `document`. The list is empty until the bell is opened; the answer is
+    fragments/notices.html.
+
+    Below `sm` the panel is fixed to the window: hung from the button it would
+    leave the screen on the left (G299). -#}
+<div class="relative" x-data="noticeBell" data-testid="notice-bell"
+     data-fresh="{{ '1' if bell.new else '' }}"
+     data-name="{{ _('Notices') }}" data-name-new="{{ _('Notices, something new') }}"
+     data-loading="{{ _('Loading…') }}" data-failed="{{ _('Could not load the notices. Close this and open it again.') }}"
+     @click.outside="close()" @keydown.escape.window.capture="escape($event)" @focusout="leave($event)">
+    <button type="button" @click="toggle()" x-ref="button" data-testid="notice-bell-button"
+            aria-label="{{ _('Notices') }}" :aria-label="name" :aria-expanded="open" aria-controls="notice-bell-panel"
+            class="relative block p-2 rounded-md text-shelf-muted hover:text-white hover:bg-shelf-hover transition-colors">
+        <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+        <span x-show="fresh" x-cloak data-testid="notice-bell-dot" class="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-shelf-accent2 border-2 border-shelf-card"></span>
+    </button>
+    <div id="notice-bell-panel" x-show="open" x-cloak data-testid="notice-bell-panel"
+         class="fixed inset-x-4 top-14 mt-2 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-80 bg-shelf-card border border-shelf-border rounded-xl shadow-2xl z-50 max-h-[calc(100dvh-4.5rem)] overflow-y-auto">
+        <h2 class="px-4 pt-3 pb-2 text-sm font-medium text-shelf-text border-b border-shelf-border">{{ _('Notices') }}</h2>
+        <p role="status" x-text="message" data-testid="notice-bell-status" class="px-4 text-sm text-shelf-muted wrap-anywhere not-empty:py-3"></p>
+        <div id="notice-bell-list" x-ref="list" data-testid="notice-bell-list"
+             hx-post="{{ base_path }}/api/notices/open" hx-trigger="bell-open" hx-target="this" hx-swap="innerHTML" hx-sync="this:drop"
+             hx-vals='{"household_id": "{{ bell.household_id }}"}' @htmx:after-request="answered($event)"></div>
+    </div>
+</div>

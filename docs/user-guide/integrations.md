@@ -124,12 +124,37 @@ valid ISBN-10 and stores the ISBN-13 for it. An ISBN-10 that fails its check
 digit is passed over there, without a line in the log.
 
 **Import library** looks for each book among your items by its Hardcover link,
-then by ISBN, then by title and the first author's surname. The title is read
+then by ISBN, in any form it was stored in, then by title and the first author's
+surname. The title is read
 without a leading *The*, *A* or *An* and without its subtitle, and accents in it
 do not matter: *Les Misérables* matches *Les Miserables*. If several of your
 items fit, the one with exactly the same title comes first, then one with the
 same accents. A title with no letter or digit, such as *???*, is never matched
 by title, and neither is a book with no author.
+
+If items with one title have authors with the same surname, the first name
+decides: a *Dune* by B. Martin goes to that item and not to the one by A. Martin.
+An initial fits a full name, so *A. Martin* and *Andrew Martin* are the same
+author. If no first name fits, only an item that is not linked to Hardcover is
+matched. A linked one belongs to the other author, and the book is added as a new
+item. An item that is not linked comes before one that is.
+
+Numbers after the title keep the volumes of a series apart, whether they are in
+the title or in the item's subtitle field: *Saga: Volume 2* never matches
+*Saga: Volume 1*, and *Saga: Vol. 1* does. A title that goes on with a volume
+number does not match the title alone either, so *Saga: Volume 2* is added
+beside *Saga*. Another number that only one of the two has, such as a year or
+an edition (*Dune: 50th Anniversary Edition*), does not stop a match with *Dune*,
+unless your items show that the title has several volumes or the item is linked
+to Hardcover already. Numbers written as words are not read, so *Book One* and
+*Book Two* after the same title still match each other.
+
+An import before this rule may have put two volumes into one item. The next
+**Import library** that brings both adds the missing one as an item of its own,
+or the one after it does, so import again if a volume is still missing. The new
+item gets that volume's reads from Hardcover. If several people in the library
+use Hardcover, each of them runs the import for their own reads. The old item
+keeps everything it was given, so check its details, rating and reading dates.
 
 ## Audiobookshelf
 
@@ -157,7 +182,9 @@ stays the same. To test or save a different URL, enter the token too, or tick
 **Remove saved token** and save the URL without one. Otherwise Shelf contacts
 nothing and saves nothing. When Shelf refuses to save the card, the message is
 directly above **Save**, and the card keeps what you typed, the token included.
-Correct it and press **Save** again. A token that comes only from the `ABS_TOKEN`
+Correct it and press **Save** again. After a save, **Sync Now** follows the
+new state even if Settings did not load again: it is on when there is an address
+and a token, and off when either is missing. A token that comes only from the `ABS_TOKEN`
 environment variable does not block saving a new URL, and Shelf sends that
 token to the new URL at the next sync. While the `ABS_URL` environment variable
 is set, saving the card with that address and a blank token field keeps the URL
@@ -211,7 +238,8 @@ exactly as before.
 changed since the last sync is left alone, and the summary on the card counts
 it under **Unchanged**, beside Added, Updated and Skipped. An audiobook or
 eBook whose ISBN you had already catalogued by hand in the same format is
-adopted and linked rather than added a second time; a duplicate of the same
+adopted and linked rather than added a second time, also when your item holds
+the ISBN-10 or an ISBN with hyphens; a duplicate of the same
 ISBN inside ABS is skipped with a reason. So is an item that changed format in
 ABS, from audiobook to eBook for example, when another item already has its
 ISBN or its barcode in the new format.

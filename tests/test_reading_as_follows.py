@@ -541,6 +541,8 @@ def test_account_writes_are_the_guardians(client, world):
     _reading_as(client, reader)
     assert client.post("/api/account/hardcover", data={"hardcover_token": "olive-token"}).json()["ok"]
     assert client.post("/api/account/start-page", data={"start_page": "browse"}).json()["ok"]
+    assert client.post("/api/account/share-finished/1", data={"on": "1"}).json()["ok"]
+    assert _physical("SELECT user_id FROM household_members WHERE share_finished = 1") == [(owner,)]
     # Last: it re-mints the session and rotates the CSRF token.
     assert client.post("/api/account/display-name", data={"display_name": "Olive B"}).status_code == 200
     names = dict(_physical("SELECT id, display_name FROM users WHERE id IN (?, ?)", (owner, reader)))
@@ -683,6 +685,18 @@ def hc_world(world):
     with get_db() as db:
         user_settings.put(db, world["owner"]["id"], "hardcover_token", "olive-token")
     return world
+
+
+def test_opening_the_bell_is_refused_while_reading_as(client, world):
+    """The notices are the guardian's: opening would mark them as seen."""
+    _reading_as(client, world["reader"])
+    resp = client.post("/api/notices/open", data={"household_id": "1"})
+    assert resp.status_code == 403
+    assert resp.json() == {"ok": False, "message": REFUSAL}
+    assert _physical("SELECT key FROM user_settings") == []
+    _back_to_me(client)
+    assert client.post("/api/notices/open", data={"household_id": "1"}).status_code == 200
+    assert _physical("SELECT user_id, key FROM user_settings") == [(world["owner"]["id"], "bell_seen.1")]
 
 
 def test_the_hardcover_push_is_refused_while_reading_as(client, hc_world):

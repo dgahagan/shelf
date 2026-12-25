@@ -449,8 +449,8 @@ def test_viewer_sees_copies_block_with_no_controls(live_server, browser, authed_
     # same shape as test_lending.py's viewer smoke test.
     authed_page.goto(f"{base}/settings")
     authed_page.get_by_role("button", name="Users").click()
-    authed_page.fill('input[placeholder="Username"]', username)
-    authed_page.fill('input[placeholder="Password (min 8 chars)"]', password)
+    authed_page.get_by_test_id("new-user-form").get_by_label("Username", exact=True).fill(username)
+    authed_page.get_by_test_id("new-user-form").get_by_label("Password (min 8 chars)", exact=True).fill(password)
     authed_page.locator('select[x-model="newRole"]').select_option("viewer")
     authed_page.get_by_role("button", name="Add User").click()
     expect(authed_page.locator("span.text-shelf-success")).to_contain_text("created")

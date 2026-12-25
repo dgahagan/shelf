@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sqlite3
+from typing import NamedTuple
 
 import httpx
 from fastapi import APIRouter, Depends, Form, Query, Request
@@ -16,6 +17,7 @@ from app.auth import require_role
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
+from app.routers import items_common
 from app.services import cover_fill, covers, discogs, discogs_selection, music_catalog, music_match, musicbrainz
 from app.services import upc as upc_svc
 from app.services import item_add, item_write
@@ -76,11 +78,11 @@ def _discogs_error(result) -> str | None:
     if result is None or result.found:
         return None
     return {
-        "rate_limited": "Discogs is rate-limiting requests. Try again shortly.",
-        "transport_failed": "Discogs could not be reached.",
-        "rejected": "Discogs rejected the request. Check the configured token.",
-        "no_match": "No matching Discogs releases were found.",
-    }.get(result.outcome, "Discogs lookup failed.")
+        "rate_limited": i18n.gettext("Discogs is rate-limiting requests. Try again shortly."),
+        "transport_failed": i18n.gettext("Discogs could not be reached."),
+        "rejected": i18n.gettext("Discogs rejected the request. Check the configured token."),
+        "no_match": i18n.gettext("No matching Discogs releases were found."),
+    }.get(result.outcome, i18n.gettext("Discogs lookup failed."))
 
 
 def _music_types_sql() -> tuple[str, tuple[str, ...]]:
@@ -144,23 +146,6 @@ async def music_page(
     barcode = upc_svc.normalize_barcode(barcode)[:32]
     catalog_number = catalog_number.strip()[:100]
 
-    placeholders, music_types = _music_types_sql()
-    with get_db() as db:
-        items = db.execute(
-            f"""SELECT i.id, i.title, i.authors, i.media_type, i.cover_path,
-                       i.publish_year, mr.format_summary, mr.catalog_number,
-                       mr.release_date
-                FROM items_live i
-                LEFT JOIN music_releases mr ON mr.item_id = i.id
-                WHERE i.media_type IN ({placeholders})
-                ORDER BY i.authors COLLATE NOCASE, i.title COLLATE NOCASE, i.id
-                LIMIT 250""",
-            music_types,
-        ).fetchall()
-        locations = db.execute(
-            "SELECT id, name FROM locations_live ORDER BY sort_order, name"
-        ).fetchall()
-
     results: list[dict] = []
     error = None
     if q or artist or barcode or catalog_number:
@@ -185,6 +170,30 @@ async def music_page(
                     release["shelf_media_label"] = i18n.gettext("Choose format")
         else:
             error = _provider_error(result)
+    return _music_page(request, q=q, artist=artist, barcode=barcode,
+                       catalog_number=catalog_number, results=results, error=error)
+
+
+def _music_page(request, *, q="", artist="", barcode="", catalog_number="",
+                results=(), error=None, refused_add=False, status_code=200):
+    """The Music page as it is now. Opens its own connection, so call it only
+    after a write block has closed (G112)."""
+    placeholders, music_types = _music_types_sql()
+    with get_db() as db:
+        items = db.execute(
+            f"""SELECT i.id, i.title, i.authors, i.media_type, i.cover_path,
+                       i.publish_year, mr.format_summary, mr.catalog_number,
+                       mr.release_date
+                FROM items_live i
+                LEFT JOIN music_releases mr ON mr.item_id = i.id
+                WHERE i.media_type IN ({placeholders})
+                ORDER BY i.authors COLLATE NOCASE, i.title COLLATE NOCASE, i.id
+                LIMIT 250""",
+            music_types,
+        ).fetchall()
+        locations = db.execute(
+            "SELECT id, name FROM locations_live ORDER BY sort_order, name"
+        ).fetchall()
 
     return request.app.state.templates.TemplateResponse(
         request,
@@ -193,6 +202,7 @@ async def music_page(
             "items": items,
             "results": results,
             "error": error,
+            "refused_add": refused_add,
             "q": q,
             "artist": artist,
             "barcode": barcode,
@@ -204,9 +214,15 @@ async def music_page(
                 if key in MUSIC_MEDIA_TYPES
             },
         },
+        status_code=status_code,
     )
 
 
+def _add_refused(request, status_code, sentence):
+    """The Music page with why nothing was added, and no search results: a new
+    search could be refused as well. The browser's Back returns to the search
+    and runs it again."""
+    return _music_page(request, error=sentence, refused_add=True, status_code=status_code)
 
 
 def _release_holder(db, release_id: str):
@@ -279,13 +295,6 @@ def insert_release_item(
     return item_id
 
 
-def _held_elsewhere() -> HTMLResponse:
-    return HTMLResponse(
-        i18n.gettext("This release is already in another library on this server."),
-        status_code=400,
-    )
-
-
 def _release_taken() -> str:
     """The refusal for a release another item holds. The holder may be in Trash
     or in another household, so it says no more than that (G176)."""
@@ -299,7 +308,8 @@ def _held_item_page(item_id: int, answer: item_add.Answer) -> RedirectResponse:
 
 @router.post("/api/music/add")
 async def add_music_release(
-    release_id: str = Form(...),
+    request: Request,
+    release_id: str = Form(""),
     media_type: str = Form(""),
     location_id: StoredInt | None = Form(None),
     owned: FormInt = 1,
@@ -317,30 +327,31 @@ async def add_music_release(
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")  # G18: the read and the purchase see one state
         existing = _release_holder(db, release_id)
-        if existing is not None:
-            if not existing["ours"]:
-                return _held_elsewhere()
+        if existing is not None and existing["ours"]:
             answer = item_add.answer_holder(
                 db, existing["item_id"], owned=bool(owned), location_id=location_id)
     if existing is not None:
+        if not existing["ours"]:
+            return _add_refused(
+                request, 400, i18n.gettext("This release is already in another library on this server."))
         return _held_item_page(existing["item_id"], answer)
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await musicbrainz.lookup_release(release_id, client)
     if not result.found:
-        return HTMLResponse(_provider_error(result) or "Release lookup failed", status_code=502)
+        return _add_refused(request, 502, _provider_error(result))
 
     release = result.payload
     if media_type not in MUSIC_MEDIA_TYPES:
         media_type = _infer_media_type(release) or ""
     if not media_type:
-        return HTMLResponse(i18n.gettext("Choose a music format before adding this release"), status_code=400)
+        return _add_refused(request, 400, i18n.gettext("Choose a music format before adding this release"))
 
     provider_barcode = upc_svc.normalize_upc(release.get("barcode") or "") or None
     # MusicBrainz answers a merged release with the one that replaced it.
     found_id = release.get("musicbrainz_release_id") or release_id
 
-    answer = None
+    answer = refusal = None
     try:
         with get_db() as db:
             # G18: no rival can file the release between these reads and the insert.
@@ -348,14 +359,16 @@ async def add_music_release(
             loc_id = validated_location_id(db, location_id)
             holder = _release_holder(db, found_id)
             if holder is not None and not holder["ours"]:
-                return HTMLResponse(_release_taken(), status_code=400)
-            if holder is None and provider_barcode:
+                refusal = _release_taken()
+            elif holder is None and provider_barcode:
                 # A trashed one is left to the insert, which restores it.
                 holder = db.execute(
                     "SELECT id AS item_id FROM items_live WHERE upc = ? AND media_type = ?",
                     (provider_barcode, media_type),
                 ).fetchone()
-            if holder is not None:
+            if refusal:
+                pass  # answered below, once the write block has closed (G112)
+            elif holder is not None:
                 item_id = holder["item_id"]
                 answer = item_add.answer_holder(
                     db, item_id, owned=bool(owned), location_id=loc_id)
@@ -365,9 +378,11 @@ async def add_music_release(
                     location_id=loc_id, owned=bool(owned),
                 )
     except UnknownLocationError:
-        return HTMLResponse(i18n.gettext("Selected location no longer exists"), status_code=400)
+        refusal = i18n.gettext("Selected location no longer exists")
     except ItemValueError as e:  # e.g. a barcode held by this household's Trash
-        return HTMLResponse(str(e), status_code=400)
+        refusal = str(e)
+    if refusal:
+        return _add_refused(request, 400, refusal)
     if answer is not None:
         return _held_item_page(item_id, answer)
 
@@ -408,6 +423,13 @@ def _item_page(request, item, release, *, status_code=200, **context):
     )
 
 
+class _Refusal(NamedTuple):
+    """Why a match goes no further. The caller answers with `_match_refused`
+    after its `with get_db()` block has closed (G112)."""
+    status_code: int
+    sentence: str
+
+
 def _match_item(db, request, item_id):
     # Request entry is not sufficient: the body, provider or writer lock can
     # take time. Resolve the original cookie/proxy again before private reads.
@@ -418,13 +440,13 @@ def _match_item(db, request, item_id):
             or any(user[k] != request.state.user[k]
                    for k in ("id", "username", "token_version", "household_id"))
             or get_setting(db, features.setting_key("music")) == "0"):
-        return HTMLResponse(i18n.gettext("Editor role required"), status_code=403)
+        return _Refusal(403, i18n.gettext("Editor role required"))
     item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
     if not item or item["media_type"] not in MUSIC_MEDIA_TYPES:
-        return HTMLResponse(i18n.gettext("Music release not found"), status_code=404)
+        return _Refusal(404, i18n.gettext("Music release not found"))
     release = music_catalog.get_release(db, item_id)
     if release and release["musicbrainz_release_id"]:
-        return HTMLResponse(i18n.gettext("This item already has a MusicBrainz release."), status_code=409)
+        return _Refusal(409, i18n.gettext("This item already has a MusicBrainz release."))
     metadata = release or {
         "media": music_catalog.get_media(db, item_id),
         "identifiers": music_catalog.get_identifiers(db, item_id),
@@ -463,14 +485,14 @@ async def match_music_release(
     """Search or preview a pressing. Neither action changes the catalogue."""
     with get_db() as db:
         initial = _match_item(db, request, item_id)
-        if isinstance(initial, HTMLResponse):
-            return initial
+    if isinstance(initial, _Refusal):
+        return _match_refused(request, item_id, initial)
     item, release, state = initial
     query = dict(q=q.strip()[:200], artist=artist.strip()[:200],
                  barcode=upc_svc.normalize_barcode(barcode[:64])[:32],
                  catalog_number=catalog_number.strip()[:100])
     if (release_id and not music_match.valid_id(release_id)) or (not release_id and not any(query.values())):
-        return HTMLResponse(i18n.gettext("Choose a release or enter a search term."), status_code=400)
+        return _item_refused(request, item_id, 400, i18n.gettext("Choose a release or enter a search term."))
 
     context = {"match_open": True, "query": None if release_id else query}
     try:
@@ -506,11 +528,12 @@ async def match_music_release(
 
     with get_db() as db:
         current = _match_item(db, request, item_id)
-        if isinstance(current, HTMLResponse):
-            return current
-        if current[2] != state:
-            return _stale_match()
-        if candidate := context.get("candidate"):
+        refusal = None
+        if isinstance(current, _Refusal):
+            refusal = current
+        elif current[2] != state:
+            refusal = _stale_match()
+        if refusal is None and (candidate := context.get("candidate")):
             context["match_error"] = _match_conflict(db, item, candidate)
             if not context["match_error"]:
                 try:
@@ -519,11 +542,43 @@ async def match_music_release(
                     context["review"] = music_match.sign(state, candidate)
                 except ValueError:
                     context["match_error"] = i18n.gettext("MusicBrainz returned invalid release details.")
+    if refusal:
+        return _match_refused(request, item_id, refusal)
     return _item_page(request, item, release, **context)
 
 
 def _stale_match():
-    return HTMLResponse(i18n.gettext("This review is no longer valid. Review the release again."), status_code=409)
+    return _Refusal(409, i18n.gettext("This review is no longer valid. Review the release again."))
+
+
+def _match_refused(request, item_id, refusal):
+    """Somebody who signed out or lost the role meanwhile gets the bare 403: the
+    item's page would show them a library they may have lost."""
+    if refusal.status_code == 403:
+        return HTMLResponse(refusal.sentence, status_code=403)
+    return _item_refused(request, item_id, *refusal)
+
+
+def _save_reviewed(db, request, item_id, key, review, fields):
+    """Save the reviewed release under the caller's write lock, or say why not.
+    A refusal has written nothing."""
+    current = _match_item(db, request, item_id)
+    if isinstance(current, _Refusal):
+        return current
+    item, _, state = current
+    candidate = music_match.reviewed_release(key, review, state)
+    if candidate is None:
+        return _stale_match()
+    conflict = _match_conflict(db, item, candidate)
+    if conflict:
+        return _Refusal(409, conflict)
+    changes = _changes(item, candidate)
+    if not set(fields) <= changes.keys():
+        return _stale_match()
+    if fields:
+        update_item_fields(db, item_id, {k: changes[k] for k in fields})
+    music_catalog.save_release(db, item_id, candidate)
+    return None
 
 
 @router.post("/api/music/items/{item_id}/match/save")
@@ -535,29 +590,16 @@ async def save_music_match(
     try:
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")
-            current = _match_item(db, request, item_id)
-            if isinstance(current, HTMLResponse):
-                return current
-            item, _, state = current
-            candidate = music_match.reviewed_release(key, review, state)
-            if candidate is None:
-                return _stale_match()
-            conflict = _match_conflict(db, item, candidate)
-            if conflict:
-                return HTMLResponse(conflict, status_code=409)
-            changes = _changes(item, candidate)
-            if not set(fields) <= changes.keys():
-                return _stale_match()
-            if fields:
-                update_item_fields(db, item_id, {k: changes[k] for k in fields})
-            music_catalog.save_release(db, item_id, candidate)
+            refusal = _save_reviewed(db, request, item_id, key, review, fields)
     except (sqlite3.IntegrityError, ItemValueError):
-        return HTMLResponse(i18n.gettext("The release could not be saved. No changes were made."), status_code=409)
+        refusal = _Refusal(409, i18n.gettext("The release could not be saved. No changes were made."))
+    if refusal:
+        return _match_refused(request, item_id, refusal)
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)
 
 
-def _refresh_refused(request, item_id, status_code, sentence):
-    """The item's page as it is now, with why a refresh changed nothing.
+def _item_refused(request, item_id, status_code, sentence):
+    """The item's page as it is now, with why nothing changed.
 
     An item that is gone or no longer music is `/music/item/{id}`'s to answer,
     whatever the sentence. Opens its own connection, so call it only after the
@@ -568,7 +610,7 @@ def _refresh_refused(request, item_id, status_code, sentence):
         release = music_catalog.get_release(db, item_id) if item else None
     if not item or item["media_type"] not in MUSIC_MEDIA_TYPES:
         return RedirectResponse(f"/music/item/{item_id}", status_code=303)
-    return _item_page(request, item, release, status_code=status_code, refresh_error=sentence)
+    return _item_page(request, item, release, status_code=status_code, refusal=sentence)
 
 
 @router.post("/api/music/items/{item_id}/refresh")
@@ -585,7 +627,7 @@ async def refresh_music_release(
         release = music_catalog.get_release(db, item_id) if item else None
     release_id = release["musicbrainz_release_id"] if release else None
     if not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not release_id:
-        return _refresh_refused(
+        return _item_refused(
             request, item_id, 400, i18n.gettext("This item has no MusicBrainz release to refresh."))
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -593,7 +635,7 @@ async def refresh_music_release(
     if not result.found:
         sentence = (i18n.gettext("MusicBrainz has no release with this id.")
                     if result.outcome == "no_match" else _provider_error(result))
-        return _refresh_refused(request, item_id, 502, sentence)
+        return _item_refused(request, item_id, 502, sentence)
 
     refreshed = result.payload
     # MusicBrainz answers a merged release with the one that replaced it.
@@ -620,10 +662,16 @@ async def refresh_music_release(
             else:
                 music_catalog.save_release(db, item_id, refreshed)
     if refusal:
-        return _refresh_refused(request, item_id, 409, refusal)
+        return _item_refused(request, item_id, 409, refusal)
 
     await _apply_release_artwork(item_id, found_id)
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)
+
+
+def _panel_refused(status_code, sentence):
+    """htmx loads the panel and shows no 4xx, so the sentence is a toast too (G145)."""
+    return HTMLResponse(sentence, status_code=status_code,
+                        headers={"HX-Trigger": items_common._toast_header(sentence, "error")})
 
 
 @router.get("/api/music/items/{item_id}/discogs")
@@ -649,7 +697,7 @@ async def discogs_panel(
         selected_id = discogs_selection.get_selected_release_id(db, item_id)
 
     if not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not release:
-        return HTMLResponse(i18n.gettext("Music release not found"), status_code=404)
+        return _panel_refused(404, i18n.gettext("Music release not found"))
 
     user = getattr(request.state, "user", None)
     # AuthMiddleware stores the current user as the same dict shape returned by
@@ -657,7 +705,7 @@ async def discogs_panel(
     # of Shelf rather than treating it like an object.
     can_edit = bool(user and user.get("role") in ("admin", "editor"))
     if (search or details) and not can_edit:
-        return HTMLResponse(i18n.gettext("Editor role required"), status_code=403)
+        return _panel_refused(403, i18n.gettext("Editor role required"))
 
     fields = {
         "q": q.strip()[:200] or item["title"],
@@ -672,7 +720,7 @@ async def discogs_panel(
     error = None
 
     if (search or details) and not token:
-        error = "Discogs is not configured. Add a token in Settings → Integrations."
+        error = i18n.gettext("Discogs is not configured. Add a token in Settings → Integrations.")
     elif search:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             result = await discogs.search_releases(
@@ -715,6 +763,7 @@ async def discogs_panel(
 
 @router.post("/api/music/items/{item_id}/discogs/select")
 async def select_discogs_release(
+    request: Request,
     item_id: RowId,
     release_id: str = Form(...),
     _=Depends(require_role("editor")),
@@ -728,43 +777,61 @@ async def select_discogs_release(
         release = music_catalog.get_release(db, item_id) if item else None
         token = get_setting(db, "discogs_token")
     if not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not release:
-        return HTMLResponse(i18n.gettext("Music release not found"), status_code=404)
+        return _item_refused(request, item_id, 404, i18n.gettext("Music release not found"))
     if not token:
-        return HTMLResponse(i18n.gettext("Discogs is not configured"), status_code=400)
+        return _item_refused(request, item_id, 400, i18n.gettext("Discogs is not configured"))
 
     try:
         candidate_id = int(release_id.strip())
     except (TypeError, ValueError):
-        return HTMLResponse(i18n.gettext("Invalid Discogs release id"), status_code=400)
+        return _item_refused(request, item_id, 400, i18n.gettext("Invalid Discogs release id"))
     if candidate_id <= 0:
-        return HTMLResponse(i18n.gettext("Invalid Discogs release id"), status_code=400)
+        return _item_refused(request, item_id, 400, i18n.gettext("Invalid Discogs release id"))
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         result = await discogs.lookup_release(candidate_id, client, token=token)
     if not result.found:
-        return HTMLResponse(_discogs_error(result) or "Discogs lookup failed", status_code=502)
+        return _item_refused(request, item_id, 502, _discogs_error(result))
 
     concrete_id = (result.payload or {}).get("discogs_release_id")
     if not concrete_id:
-        return HTMLResponse(i18n.gettext("Discogs did not return a concrete release"), status_code=502)
+        return _item_refused(request, item_id, 502, i18n.gettext("Discogs did not return a concrete release"))
 
+    refusal = None
     with get_db() as db:
-        discogs_selection.set_selected_release_id(db, item_id, concrete_id)
+        # G18: the item and its release may have changed during the lookup.
+        db.execute("BEGIN IMMEDIATE")
+        item = db.execute(
+            "SELECT media_type FROM items_live WHERE id = ?", (item_id,)
+        ).fetchone()
+        now = music_catalog.get_release(db, item_id) if item else None
+        if not item or item["media_type"] not in MUSIC_MEDIA_TYPES or not now:
+            refusal = 404, i18n.gettext("Music release not found")
+        elif now["musicbrainz_release_id"] != release["musicbrainz_release_id"]:
+            refusal = 409, i18n.gettext("The release could not be saved. No changes were made.")
+        else:
+            discogs_selection.set_selected_release_id(db, item_id, concrete_id)
+    if refusal:
+        return _item_refused(request, item_id, *refusal)
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)
 
 
 @router.post("/api/music/items/{item_id}/discogs/clear")
 async def clear_discogs_release(
+    request: Request,
     item_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("music")),
 ):
     """Remove only the optional Discogs pressing selection."""
     with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")  # G18: the check and the write see one state
         item = db.execute(
             "SELECT id, media_type FROM items_live WHERE id = ?", (item_id,)
         ).fetchone()
-        if not item or item["media_type"] not in MUSIC_MEDIA_TYPES:
-            return HTMLResponse(i18n.gettext("Music release not found"), status_code=404)
-        discogs_selection.clear_selected_release_id(db, item_id)
+        is_music = item and item["media_type"] in MUSIC_MEDIA_TYPES
+        if is_music:
+            discogs_selection.clear_selected_release_id(db, item_id)
+    if not is_music:
+        return _item_refused(request, item_id, 404, i18n.gettext("Music release not found"))
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)

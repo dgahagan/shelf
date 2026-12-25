@@ -21,7 +21,7 @@ from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_game_platforms, get_setting
 from app.routers import items_board_games, items_common, items_film_scan
-from app.services import audnexus, covers, igdb, item_add, item_write, openlibrary, restore_report, scan_outcome, title_lookup, tmdb
+from app.services import audnexus, covers, igdb, isbn_holder, item_add, item_write, openlibrary, restore_report, scan_outcome, title_lookup, tmdb
 from app.services import tags as tags_svc
 from app.services import isbn as isbn_svc
 from app.services import upc as upc_svc
@@ -335,10 +335,7 @@ async def add_book_from_search(
             location_id = validated_location_id(db, location_id)
         except ItemValueError as e:
             location_error = str(e)
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-            (isbn13, media_type),
-        ).fetchone()
+        existing = isbn_holder.live_item(db, isbn13, media_type)
         if existing and mode == "wishlist":
             location_error = location_id = None  # a held wish uses no shelf
         if existing and not location_error:
@@ -385,10 +382,7 @@ async def add_book_from_search(
             # reach the caller as a 500 (F-BUG-1).
             with get_db() as db:
                 db.execute("BEGIN IMMEDIATE")
-                existing = db.execute(
-                    "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-                    (isbn13, media_type),
-                ).fetchone()
+                existing = isbn_holder.live_item(db, isbn13, media_type)
                 if existing:
                     bought = item_add.answer_holder(
                         db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought

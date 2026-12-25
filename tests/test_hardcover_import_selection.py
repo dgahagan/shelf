@@ -17,7 +17,9 @@ from starlette.requests import Request
 from app import household
 from app.database import get_db
 from app.services import hardcover, item_write, provider_result, user_settings
-from tests.conftest import _insert_item, hardcover_bound
+from tests.conftest import _create_user, _insert_item, hardcover_bound
+from tests.test_hardcover_push_state import _Fake, _push
+from tests.test_title_match import volume_pairs
 
 
 async def _stream(db, admin_user, monkeypatch, query):
@@ -262,3 +264,495 @@ def test_the_id_and_the_isbn_match_whatever_the_title(reader, db, held, sent, ti
     assert _import_title(db, "!!!", "Frank Herbert", publisher="Ace", **sent) == "updated"
     [row] = _rows()
     assert (row["title"], row["publisher"]) == (title, "Ace")
+
+
+# --- volumes named in the subtitle ------------------------------------------------
+
+AUTHOR = "A. Kumar"
+GRAPHIC = "Mistborn: The Graphic Edition, Volume {}"
+
+
+def _hold(db, title, subtitle=None, **item):
+    return _insert_item(db, title=title, subtitle=subtitle, isbn=None, authors=AUTHOR, **item)
+
+
+def _import_run(db, *books, overwrite=False):
+    """Import `books`, each a title or a dict, as one run: one title index, made
+    before the first. A title alone gets a Hardcover id no other book has."""
+    from app.routers import hardcover as hc_router
+
+    db.commit()
+    bound = hardcover_bound(household.current_user.get())
+    index = hc_router._build_title_index()
+    return [hc_router._import_single_book_metadata(
+        {"authors": AUTHOR, "hardcover_book_id": 100 + n,
+         **(book if isinstance(book, dict) else {"title": book})},
+        overwrite, index, **bound)[0] for n, book in enumerate(books, start=1)]
+
+
+def _held():
+    """(title, Hardcover id) of every item, oldest first."""
+    return [(r["title"], r["hardcover_book_id"]) for r in _rows()]
+
+
+@overwrites
+@pytest.mark.parametrize("ours,theirs", volume_pairs(one_book=False))
+def test_another_volume_is_added(reader, db, ours, theirs, overwrite):
+    _hold(db, *ours)
+    db.commit()
+    [before] = _rows()
+    assert _import_title(db, theirs[0], AUTHOR, overwrite, subtitle=theirs[1],
+                         publisher="Other") == "added"
+    first, second = _rows()
+    assert first == before
+    # Two rows called "Saga" differ by the subtitle alone.
+    assert (second["title"], second["subtitle"], second["hardcover_book_id"]) == (*theirs, 12)
+
+
+@overwrites
+@pytest.mark.parametrize("ours,theirs", volume_pairs(one_book=True))
+def test_a_subtitle_that_names_no_other_volume_still_matches(reader, db, ours, theirs, overwrite):
+    """A pin: these matched before the volumes were read."""
+    _hold(db, *ours)
+    assert _import_title(db, theirs[0], AUTHOR, overwrite, subtitle=theirs[1]) == "updated"
+    [row] = _rows()
+    assert row["hardcover_book_id"] == 12
+
+
+@overwrites
+@pytest.mark.parametrize("order", [(1, 2, 3), (3, 2, 1)])
+def test_a_bare_title_takes_no_volume(reader, db, order, overwrite):
+    _hold(db, "Saga")
+    volumes = [f"Saga: Volume {n}" for n in order]
+    assert _import_run(db, *volumes, overwrite=overwrite) == ["added"] * 3
+    assert _held() == [("Saga", None), *zip(volumes, (101, 102, 103))]
+
+
+@overwrites
+@pytest.mark.parametrize("order", [(1, 2), (2, 1)])
+@pytest.mark.parametrize("title,subtitle", [(GRAPHIC, None), ("Saga", "Volume {}")],
+                         ids=["late-number", "stored-subtitle"])
+def test_a_bare_title_takes_one_volume_at_most(reader, db, title, subtitle, order, overwrite):
+    """The index is older than the first volume's id, so the id is read again."""
+    bare = title.split(":")[0]
+    _hold(db, bare)
+    books = [{"title": title.format(n), "subtitle": subtitle and subtitle.format(n)}
+             for n in order]
+    assert _import_run(db, *books, overwrite=overwrite) == ["updated", "added"]
+    assert _held() == [(bare, 101), (books[1]["title"], 102)]
+
+
+@overwrites
+@pytest.mark.parametrize("title,subtitle", [(GRAPHIC, None), ("Saga", "Volume {}")],
+                         ids=["late-number", "stored-subtitle"])
+def test_a_volume_without_a_hardcover_id_does_not_take_the_bare_title(
+        reader, db, title, subtitle, overwrite):
+    """It would leave no id behind, and the next volume would join it there. With
+    two volumes known, the bare title takes neither."""
+    bare = title.split(":")[0]
+    _hold(db, bare)
+    first, second = ({"title": title.format(n), "subtitle": subtitle and subtitle.format(n)}
+                     for n in (1, 2))
+    first["hardcover_book_id"] = None
+    assert _import_run(db, first, second, overwrite=overwrite) == ["added", "added"]
+    assert _held() == [(bare, None), (first["title"], None), (second["title"], 102)]
+
+
+@overwrites
+@pytest.mark.parametrize("title,subtitle", [(GRAPHIC, None), ("Saga", "Volume {}")],
+                         ids=["late-number", "stored-subtitle"])
+def test_a_volume_this_run_added_counts_for_the_next_book(reader, db, title, subtitle, overwrite):
+    """The index is older than volume 2, and the bare title would take volume 1."""
+    _hold(db, title.format(1), subtitle and subtitle.format(1))
+    db.commit()
+    [before] = _rows()
+    bare = title.split(":")[0]
+    sent = {"title": title.format(2), "subtitle": subtitle and subtitle.format(2)}
+    assert _import_run(db, sent, bare, overwrite=overwrite) == ["added", "added"]
+    assert _rows()[0] == before
+    assert _held()[1:] == [(sent["title"], 101), (bare, 102)]
+
+
+def test_a_book_this_run_added_is_no_match_for_the_next(reader, db):
+    """A pin: two records of one title stay two items on a first import."""
+    assert _import_run(db, "Dune", "Dune: A Novel") == ["added", "added"]
+
+
+def test_a_volume_without_a_hardcover_id_still_finds_its_own_item(reader, db):
+    """A pin: only the match that cannot be told is refused."""
+    _hold(db, "Saga: Volume 1")
+    sent = {"title": "Saga: Vol. 1", "hardcover_book_id": None, "publisher": "Image"}
+    assert _import_run(db, sent) == ["updated"]
+    assert len(_rows()) == 1
+
+
+@overwrites
+def test_a_bare_title_is_not_placed_among_two_volumes(reader, db, overwrite):
+    for n in (1, 2):
+        _hold(db, GRAPHIC.format(n))
+    db.commit()
+    before = _rows()
+    assert _import_run(db, "Mistborn", overwrite=overwrite) == ["added"]
+    assert _rows()[:2] == before
+
+
+@overwrites
+def test_the_same_volume_wins_over_the_bare_title(reader, db, overwrite):
+    for title in ("Saga", "Saga: Volume 1", "Saga: Volume 2"):
+        _hold(db, title)
+    assert _import_run(db, "Saga: Vol. 2", overwrite=overwrite) == ["updated"]
+    assert _held() == [("Saga", None), ("Saga: Volume 1", None), ("Saga: Volume 2", 101)]
+
+
+def test_the_same_volume_wins_over_one_that_cannot_be_told(reader, db):
+    _hold(db, "Saga")
+    _hold(db, "Saga", "Volume 2")
+    assert _import_run(db, {"title": "Saga", "subtitle": "Vol. 2"}) == ["updated"]
+    assert _held() == [("Saga", None), ("Saga", 101)]
+
+
+def test_two_records_of_an_unnumbered_book_still_share_one_item(reader, db):
+    """A pin: an id on the item stops only a match that cannot be told."""
+    _hold(db, "Dune", hardcover_book_id=11)
+    assert _import_title(db, "Dune: A Novel", AUTHOR) == "updated"
+    assert _held() == [("Dune", 12)]
+
+
+@pytest.mark.parametrize("held", [{"isbn": None, "hardcover_book_id": 12}, {"isbn": THIRTEEN}],
+                         ids=["hardcover-id", "isbn"])
+def test_the_id_and_the_isbn_match_whatever_the_volume(reader, db, held):
+    """A pin: both are looked at before any title."""
+    _insert_item(db, title="Saga: Volume 1", authors=AUTHOR, **held)
+    assert _import_title(db, "Saga: Volume 2", AUTHOR, isbn=THIRTEEN) == "updated"
+    assert len(_rows()) == 1
+
+
+# --- two volumes that an earlier import put in one item ---------------------------
+
+def _hc_read(read_id, start, end):
+    return {"id": read_id, "started_at": start, "finished_at": end, "precision": None}
+
+
+VOLUME_1 = {"title": "Saga: Volume 1", "hardcover_book_id": 9001, "hardcover_user_book_id": 51}
+VOLUME_2 = {"title": "Saga: Volume 2", "hardcover_book_id": 9002, "hardcover_user_book_id": 52,
+            "reading_status": "read", "reads": [_hc_read(700, "2026-01-02", "2026-01-05")]}
+ORDERS = pytest.mark.parametrize("first,then,runs", [
+    (VOLUME_1, VOLUME_2, [["updated", "added"], ["updated", "updated"]]),
+    # Volume 2 is found by its id first, so its own item comes a run later.
+    (VOLUME_2, VOLUME_1, [["updated", "updated"], ["added", "updated"]]),
+], ids=["1-then-2", "2-then-1"])
+
+
+def _reads(item_id, user_id=None):
+    """(start, end, outcome, Hardcover id) of a reader's reads of an item, oldest first."""
+    with get_db() as db:
+        return [tuple(r) for r in db.execute(
+            "SELECT started_at, ended_at, outcome, hardcover_read_id FROM user_reads "
+            "WHERE user_id = ? AND item_id = ? ORDER BY id",
+            (user_id or household.current_user.get(), item_id))]
+
+
+def _merged(db):
+    """Volume 1's item as the old import left it: volume 2's ids, read and dates."""
+    item = _hold(db, "Saga: Volume 1", description="Mine", hardcover_book_id=9002,
+                 hardcover_user_book_id=52, rating=8, reading_status="read",
+                 date_started="2026-01-02", date_finished="2026-01-05")
+    db.execute("UPDATE user_reads SET hardcover_read_id = 700 WHERE item_id = ?", (item,))
+    db.commit()
+    return item
+
+
+def _undated_rows():
+    """`_rows` without `updated_at`, which every import writes."""
+    return [{k: v for k, v in row.items() if k != "updated_at"} for row in _rows()]
+
+
+def _state(item_id):
+    with get_db() as db:
+        return tuple(db.execute(
+            "SELECT rating, reading_status, date_started, date_finished FROM user_item_state "
+            "WHERE user_id = ? AND item_id = ?", (household.current_user.get(), item_id)).fetchone())
+
+
+@ORDERS
+def test_a_merged_volume_gets_its_own_item_and_its_read(reader, db, first, then, runs):
+    old = _merged(db)
+    state = _state(old)
+    assert [_import_run(db, first, then) for _ in range(2)] == runs
+    one, two = _rows()
+    assert (one["id"], one["title"], one["hardcover_book_id"]) == (old, "Saga: Volume 1", 9001)
+    assert (two["title"], two["hardcover_book_id"]) == ("Saga: Volume 2", 9002)
+    assert one["description"] == "Mine"
+    assert _state(old) == state == (8, "read", "2026-01-02", "2026-01-05")
+    # The old item keeps the read and its dates, and only volume 2's has the link.
+    assert _reads(old) == [("2026-01-02", "2026-01-05", "finished", None)]
+    assert _reads(two["id"]) == [("2026-01-02", "2026-01-05", "finished", 700)]
+    assert _state(two["id"])[1:] == ("read", "2026-01-02", "2026-01-05")
+    # Nothing more changes, in either order.
+    done = _undated_rows(), _reads(old), _reads(two["id"])
+    assert _import_run(db, then, first) == ["updated", "updated"]
+    assert (_undated_rows(), _reads(old), _reads(two["id"])) == done
+
+
+def test_a_push_of_the_old_item_leaves_the_other_volumes_read_alone(reader, db, monkeypatch):
+    old = _merged(db)
+    user_settings.put(db, reader["id"], "hardcover_token", "tok")
+    assert _import_run(db, VOLUME_1, VOLUME_2) == ["updated", "added"]
+    fake = _Fake(monkeypatch)
+    _push(reader["id"], old)
+    assert "update_user_book(id: 51" in fake.sent("update_user_book")[0][1]
+    assert not fake.sent("update_user_book_read")
+
+
+def _assert_only_volume_2_holds_the_read(old, new):
+    assert _reads(old) == [("2026-01-02", "2026-01-05", "finished", None)]
+    assert [r[3] for r in _reads(new)] == [700]
+    assert _state(new)[1:] == ("read", "2026-01-02", "2026-01-05")
+
+
+def test_a_second_member_repairs_their_own_read(reader, db, monkeypatch):
+    """The first member's import made volume 2's item, so this one only updates it."""
+    old = _merged(db)
+    other = _create_user("other", "password123", "Other", "editor")["id"]
+    user_settings.put(db, reader["id"], "hardcover_token", "tok")
+    with household.user_scope(other):
+        assert _import_run(db, VOLUME_1, {**VOLUME_2, "reads": None}) == ["updated", "added"]
+    assert _import_run(db, VOLUME_1, VOLUME_2) == ["updated", "updated"]
+    _assert_only_volume_2_holds_the_read(old, _rows()[1]["id"])
+    # A new finish date for volume 1 does not go to volume 2's read.
+    with get_db() as conn:
+        item_write.update_item_fields(conn, old, {"date_finished": "2026-02-09"})
+    fake = _Fake(monkeypatch)
+    _push(reader["id"], old)
+    assert "update_user_book(id: 51" in fake.sent("update_user_book")[0][1]
+    assert not fake.sent("update_user_book_read")
+
+
+def test_reads_that_come_a_run_later_move_too(reader, db):
+    old = _merged(db)
+    assert _import_run(db, VOLUME_1, {**VOLUME_2, "reads": None}) == ["updated", "added"]
+    assert _import_run(db, VOLUME_1, VOLUME_2) == ["updated", "updated"]
+    _assert_only_volume_2_holds_the_read(old, _rows()[1]["id"])
+
+
+def test_a_read_leaves_the_bare_title_for_its_volume(reader, db):
+    """The numbers cannot tell these two apart. The volume was found by its id."""
+    old = _merged(db)
+    db.execute("UPDATE items SET title = 'Mistborn', hardcover_book_id = 9001 WHERE id = ?", (old,))
+    new = _hold(db, GRAPHIC.format(2), hardcover_book_id=9002)
+    assert _import_run(db, {**VOLUME_2, "title": GRAPHIC.format(2)}) == ["updated"]
+    _assert_only_volume_2_holds_the_read(old, new)
+
+
+def test_another_readers_link_stays_on_the_old_item(reader, db):
+    old = _merged(db)
+    other = _create_user("other", "password123", "Other", "editor")["id"]
+    db.execute("INSERT INTO user_reads (user_id, item_id, ended_at, outcome, hardcover_read_id) "
+               "VALUES (?, ?, '2026-01-05', 'finished', 700)", (other, old))
+    assert _import_run(db, VOLUME_1, VOLUME_2) == ["updated", "added"]
+    assert _reads(old, other) == [(None, "2026-01-05", "finished", 700)]
+    assert _reads(old)[0][3] is None
+
+
+def test_a_link_in_another_household_stays_there(reader, db):
+    db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+    away = _hold(db, "Saga: Volume 2", household_id=2)
+    db.execute("INSERT INTO user_reads (user_id, item_id, ended_at, outcome, hardcover_read_id) "
+               "VALUES (?, ?, '2026-01-05', 'finished', 700)", (reader["id"], away))
+    assert _import_run(db, VOLUME_2) == ["added"]
+    assert _reads(away) == [(None, "2026-01-05", "finished", 700)]
+
+
+def test_only_the_added_books_reads_are_released(reader, db):
+    """A read of volume 1's own stays linked, and so does one on another book."""
+    old = _merged(db)
+    dune = _hold(db, "Dune")
+    for item, read_id in ((old, 600), (dune, 800)):
+        db.execute("INSERT INTO user_reads (user_id, item_id, ended_at, outcome, "
+                   "hardcover_read_id) VALUES (?, ?, '2025-01-05', 'finished', ?)",
+                   (reader["id"], item, read_id))
+    assert _import_run(db, VOLUME_1, VOLUME_2) == ["updated", "added"]
+    assert [r[3] for r in _reads(old)] == [None, 600]
+    assert [r[3] for r in _reads(dune)] == [800]
+
+
+def test_two_records_of_one_book_do_not_add_a_read_each_time(reader, db):
+    """A pin: they swap ids at each import, and an update must release no link."""
+    _hold(db, "Dune")
+    books = [{"title": title, "hardcover_book_id": n, "reading_status": "dnf",
+              "reads": [_hc_read(700 + n, "2026-01-02", None)]}
+             for n, title in enumerate(("Dune", "Dune: A Novel"), start=1)]
+    for _ in range(3):
+        assert _import_run(db, *books) == ["updated", "updated"]
+    [row] = _rows()
+    assert sorted(r[3] for r in _reads(row["id"])) == [701, 702]
+
+
+# --- whose book it is, and what changed since the run began ------------------------
+
+A, B, ANDREW = "A. Martin", "B. Martin", "Andrew Martin"
+
+
+def _dune(db, authors, linked=None, title="Dune"):
+    return _insert_item(db, title=title, isbn=None, authors=authors, hardcover_book_id=linked)
+
+
+@overwrites
+@pytest.mark.parametrize("held,theirs,chosen", [
+    ([(A, 11), (B, None)], B, 1),
+    ([(A, 11)], B, None),
+    ([(A, 11)], ANDREW, 0),
+    ([(A, 11), (A, None)], A, 1),
+    ([(A, None), (B, None)], B, 1),
+    ([(A, None)], B, 0),
+    ([(f"{A}, {B}", 11)], B, None),
+    ([(f"{A}, {B}", None)], B, 0),
+    ([(A, 11), (ANDREW, 13), (B, None)], "Bea Martin", 2),
+], ids=["linked-and-free", "linked-only", "same-person", "free-before-linked", "both-free",
+        "free-only", "co-author-linked", "co-author-free", "three"])
+def test_the_given_name_decides_between_items_of_one_title(
+        reader, db, held, theirs, chosen, overwrite):
+    """`chosen` is the place of the held item that is updated, None for a new one."""
+    ids = [_dune(db, *item) for item in held]
+    db.commit()
+    before = _rows()
+
+    status = _import_title(db, "Dune", theirs, overwrite, publisher="Ace")
+
+    after = _rows()
+    assert status == ("added" if chosen is None else "updated")
+    assert len(after) == len(held) + (chosen is None)
+    written = after[-1] if chosen is None else after[chosen]
+    assert (written["hardcover_book_id"], written["publisher"]) == (12, "Ace")
+    for item_id, old, new in zip(ids, before, after):
+        if new is not written:
+            assert new == old, item_id
+
+
+@overwrites
+def test_a_longer_title_still_updates_the_linked_item_of_its_author(reader, db, overwrite):
+    _dune(db, A, 11)
+    assert _import_title(db, "Dune: A Novel", A, overwrite) == "updated"
+    assert _held() in ([("Dune", 12)], [("Dune: A Novel", 12)])
+
+
+def _import_after(db, change, overwrite=False, **book):
+    """Import "Dune" by A. Martin. `change(db)` is saved after the run read the
+    titles and before it comes to the book."""
+    from app.routers import hardcover as hc_router
+
+    db.commit()
+    bound = hardcover_bound(household.current_user.get())
+    index = hc_router._build_title_index()
+    with get_db() as other:
+        change(other)
+    before = _rows()
+    status, cover_job = hc_router._import_single_book_metadata(
+        {"title": "Dune", "authors": A, "hardcover_book_id": 12, "publisher": "Ace", **book},
+        overwrite, index, **bound)
+    return status, before, _rows(), cover_job
+
+
+@overwrites
+@pytest.mark.parametrize("sql", [
+    "UPDATE items SET title = 'Emma'",
+    "UPDATE items SET authors = 'J. Austen'",
+    "UPDATE items SET authors = 'B. Martin', hardcover_book_id = 11",
+    "UPDATE items SET deleted_at = datetime('now')",
+    "DELETE FROM items",
+], ids=["renamed", "other-author", "linked-to-another", "trashed", "deleted"])
+def test_an_item_that_changed_during_the_run_is_not_the_book(reader, db, sql, overwrite):
+    _dune(db, A)
+    status, before, after, _ = _import_after(db, lambda other: other.execute(sql), overwrite)
+    assert status == "added"
+    assert after[:-1] == before
+    assert (after[-1]["title"], after[-1]["hardcover_book_id"]) == ("Dune", 12)
+
+
+@overwrites
+def test_an_item_linked_during_the_run_comes_after_a_free_one(reader, db, overwrite):
+    first = _dune(db, A)
+    _dune(db, A)
+    status, before, after, _ = _import_after(
+        db, lambda other: other.execute("UPDATE items SET hardcover_book_id = 11 WHERE id = ?",
+                                        (first,)), overwrite)
+    assert status == "updated"
+    assert after[0] == before[0] and after[1]["hardcover_book_id"] == 12
+
+
+@overwrites
+@pytest.mark.parametrize("held", [0, 1], ids=["empty-library", "with-another-book"])
+def test_an_item_added_during_the_run_is_found(reader, db, held, overwrite):
+    if held:
+        _dune(db, A, title="Emma")
+    status, _, after, _ = _import_after(db, lambda other: _dune(other, A), overwrite)
+    assert status == "updated"
+    assert [r["hardcover_book_id"] for r in after] == [None] * held + [12]
+
+
+def test_an_item_linked_and_added_during_the_run_stays_its_own_book(reader, db):
+    status, before, after, _ = _import_after(db, lambda other: _dune(other, A, 11))
+    assert status == "added" and after[:-1] == before
+
+
+def test_a_cover_saved_during_the_run_needs_no_cover_job(reader, db):
+    _dune(db, A)
+    status, _, _, cover_job = _import_after(
+        db, lambda other: other.execute("UPDATE items SET cover_path = 'covers/1.jpg'"))
+    assert (status, cover_job) == ("updated", None)
+
+
+@overwrites
+@pytest.mark.parametrize("first_id", [11, None], ids=["linked", "no-usable-id"])
+@pytest.mark.parametrize("held", [0, 1], ids=["empty-library", "with-another-book"])
+def test_a_book_the_run_added_does_not_take_the_next_record_of_its_title(
+        reader, db, held, first_id, overwrite):
+    """Hardcover can send a book with an id Shelf cannot use. It is no item a
+    person added during the run."""
+    if held:
+        _dune(db, A, title="Emma")
+    books = [{"title": "Dune", "authors": A, "isbn": THIRTEEN, "hardcover_book_id": first_id},
+             {"title": "Dune", "authors": A, "isbn": "9780306406157", "hardcover_book_id": 12}]
+    assert _import_run(db, *books, overwrite=overwrite) == ["added", "added"]
+    assert [(r["isbn"], r["hardcover_book_id"]) for r in _rows()[held:]] == [
+        (THIRTEEN, first_id), ("9780306406157", 12)]
+
+
+def test_an_item_added_early_in_the_run_is_found_for_a_later_book(reader, db):
+    """The books in between take in the new items; none may be dropped."""
+    from app.routers import hardcover as hc_router
+
+    db.commit()
+    bound = hardcover_bound(household.current_user.get())
+    index = hc_router._build_title_index()
+
+    def run(title, book_id):
+        return hc_router._import_single_book_metadata(
+            {"title": title, "authors": A, "hardcover_book_id": book_id}, False, index, **bound)[0]
+
+    with get_db() as other:
+        _dune(other, A)
+    assert [run("Emma", 1), run("Persuasion", 2), run("Dune", 12)] == ["added", "added", "updated"]
+    assert _held() == [("Dune", 12), ("Emma", 1), ("Persuasion", 2)]
+
+
+@overwrites
+@pytest.mark.parametrize("first_id", [11, None], ids=["linked", "no-usable-id"])
+def test_an_added_volume_counts_and_is_no_match_itself(reader, db, first_id, overwrite):
+    """Volume 1 is held. The run adds volume 2, then meets a second record of it
+    and the bare title: each gets its own item."""
+    _hold(db, "Saga: Volume 1")
+    db.commit()
+    [before] = _rows()
+    volume = {"title": "Saga: Volume 2", "hardcover_book_id": first_id}
+    assert _import_run(db, volume, {"title": "Saga: Volume 2"}, "Saga",
+                       overwrite=overwrite) == ["added"] * 3
+    assert _rows()[0] == before
+    assert _held()[1:] == [("Saga: Volume 2", first_id), ("Saga: Volume 2", 102), ("Saga", 103)]
+
+
+@pytest.mark.parametrize("other,status", [("B. Kumar", "updated"), ("Anil Kumar", "added")])
+def test_only_the_authors_own_added_volume_counts(reader, db, other, status):
+    _hold(db, "Mistborn: The Graphic Edition, Volume 1")
+    assert _import_run(db, {"title": "Mistborn: The Graphic Edition, Volume 2", "authors": other},
+                       "Mistborn") == ["added", status]

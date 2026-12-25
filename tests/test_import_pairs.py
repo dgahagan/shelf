@@ -5,6 +5,7 @@ same file would get the same answers.
 The rule for one title is `test_title_pairs.py`'s.
 """
 
+import itertools
 import random
 from dataclasses import replace
 
@@ -345,6 +346,39 @@ class TestRowsAnIdentifierDecides:
         assert _short(pairs.answers) == [1]
         pairs.failed(0)
         assert pairs.answers[1].item.id == 1
+
+    @staticmethod
+    def _asins(count, items=(), *, keys=None):
+        """`count` rows with one new ASIN, then a row with the title alone."""
+        rows = [FileRow(n, (keys or {}).get(n, KEY), Row(says({"asin": "B0AAAAAAA1"}), stamps=True),
+                        follows=n - 1 if n else None) for n in range(count)]
+        [alone] = _rows(P)
+        alone.pos = count
+        return FilePairs(_library(items), [*rows, alone], (), each=True, project=_update)
+
+    @pytest.mark.parametrize("count, failing", [
+        (count, failing) for count in (3, 4) for size in range(count + 1)
+        for failing in itertools.combinations(range(count), size)])
+    def test_a_repeated_new_asin_waits_for_every_earlier_row(self, count, failing):
+        """The rows that are left are one book, whichever of them fail, so the
+        title alone is the other book. Once they all fail it is the only one."""
+        pairs, held = self._asins(count), self._asins(count, _items(Q))
+        for pos in failing:
+            pairs.failed(pos)
+            held.failed(pos)
+        assert pairs.answers[count].verdict == "new"
+        assert held.answers[count].verdict == ("match" if len(failing) == count else "new")
+
+    def test_a_second_title_on_the_asin_waits_for_the_first_titles_rows(self):
+        other = ("other", "a", "book")
+        for failing in ([1], [0, 1]):  # rows fail in the order of the file
+            pairs = self._asins(3, keys={0: other, 1: other})
+            for pos in failing:
+                assert 2 not in pairs.answers
+                pairs.failed(pos)
+            # While the other title's first row stands, it makes the ASIN's item.
+            assert (2 in pairs.answers) == (failing == [0, 1])
+        assert pairs.answers[2].verdict == "new"
 
 
 def test_alike_rows_may_change_places_where_a_match_writes_nothing():

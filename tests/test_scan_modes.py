@@ -121,14 +121,14 @@ class TestAddModePromotesWishlisted:
     def test_the_guard_reads_under_the_write_lock(self, admin_client, db, monkeypatch):
         """G18 — see `_install_lock_probe` in tests/test_intake.py."""
         from app.routers import items as items_router
-        from tests.test_intake import _install_lock_probe
+        from tests.test_intake import ISBN_GUARD, _install_lock_probe
 
         _insert_item(db, title="Probe Dune", isbn=self.ISBN, owned=0, wishlisted=True)
         db.commit()
         probe_results = []
         _install_lock_probe(
             monkeypatch, items_router,
-            lambda sql: "FROM items_live WHERE isbn = ? AND media_type = ?" in sql,
+            lambda sql: ISBN_GUARD in sql,
             probe_results,
         )
 

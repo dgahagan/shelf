@@ -465,7 +465,8 @@ def _find_upc_row(db, upc_key: str, media_type: str):
 
 
 def _find_barcode_row(db, upc_key: str, media_type: str):
-    """The row a scanned barcode is already on, whatever its type.
+    """The row a scanned barcode is already on, whatever its type: the picked
+    type first, then an owned one, then the oldest.
 
     A music pick takes a music row first, and passes over a row that was
     changed from music to another type: it keeps the barcode, but it is no
@@ -473,7 +474,8 @@ def _find_barcode_row(db, upc_key: str, media_type: str):
     `music_catalog.save_release` clears when the disc is filed again.
     """
     rows = db.execute(
-        "SELECT id, title, media_type FROM items_live WHERE upc = ?", (upc_key,)
+        "SELECT id, title, media_type FROM items_live WHERE upc = ? "
+        "ORDER BY media_type IS NOT ?, owned = 0, id", (upc_key, media_type)
     ).fetchall()
     if media_type not in MUSIC_MEDIA_TYPES:
         return rows[0] if rows else None

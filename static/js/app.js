@@ -93,8 +93,9 @@ function scansOnlyInMemory() {
     return !!document.querySelector('form[data-scan-queue-memory-only]');
 }
 
-// The server answered a scan, a pick or a camera scan with "signed out".
-// scan-queue.js listens, and asks who is signed in before it sends again.
+// The server answered a scan, a pick or a camera scan with "signed out", or any
+// request while unsent scans exist only in memory. scan-queue.js listens, and asks
+// who is signed in before it sends again.
 function announceSignedOut() {
     document.dispatchEvent(new CustomEvent('shelf:signed-out'));
 }
@@ -389,6 +390,63 @@ document.body.addEventListener('showToast', function(e) {
     } catch (err) {}
 })();
 
+// --- `autofocus` in an answer ---
+// htmx focuses the first [autofocus] in what it swaps in, whatever the person is
+// doing by then. The rule: an answer may take the focus only if the person has not
+// moved on since its request was sent. If they have, the attribute comes off what
+// was swapped in, and nothing else about the answer changes.
+// - "Moved on" is another element with the focus, or other text in the same field.
+//   <body> has no focus to lose, and an empty field no text. The busy handler below
+//   disables the pressed button before htmx:beforeSend, so what is remembered is
+//   often <body>.
+// - Remembered by XHR, so that each answer is judged by its own request (G252).
+// - A scan is sent by scan-queue.js, which emptied the barcode field when the scan
+//   was made. A scan that had to wait goes out later, with the next code perhaps
+//   half typed already, so any text in that field counts.
+// - Decided at the swap, not when htmx settles 20 ms later. By then htmx may have
+//   given the focus back to a new element with the old id, and the two cases look
+//   alike. Somebody who moves in those 20 ms can still lose the focus.
+(function() {
+    var sent = new WeakMap(); // XHR -> the element with the focus, and its text
+    var late = new WeakMap(); // XHR -> the [autofocus] elements on the page before its swap
+
+    function xhrOf(evt) { return evt.detail && evt.detail.xhr; }
+    function textOf(el) { return el && 'value' in el ? el.value : ''; }
+
+    document.body.addEventListener('htmx:beforeSend', function(evt) {
+        var xhr = xhrOf(evt);
+        if (!xhr) return;
+        var form = evt.detail.elt;
+        if (form && form.matches && form.matches('form[data-scan-queue]')) {
+            sent.set(xhr, { el: form.querySelector('input[name="isbn"]'), text: '' });
+        } else {
+            sent.set(xhr, { el: document.activeElement, text: textOf(document.activeElement) });
+        }
+    });
+    document.body.addEventListener('htmx:beforeSwap', function(evt) {
+        var xhr = xhrOf(evt);
+        var before = xhr && sent.get(xhr);
+        var now = document.activeElement;
+        if (!before || !now || now === document.body) return;
+        var text = textOf(now);
+        if (now === before.el && (!text || text === before.text)) return;
+        late.set(xhr, new Set(document.querySelectorAll('[autofocus]')));
+    });
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        var xhr = xhrOf(evt);
+        var others = xhr && late.get(xhr);
+        if (!others) return;
+        late.delete(xhr);
+        // What they moved to was in the part just replaced, so nobody has the focus.
+        if (document.activeElement === document.body) return;
+        // The whole document, because an out-of-band part is not under evt.target.
+        // Another answer's part that has not settled yet keeps its own.
+        document.querySelectorAll('.htmx-added[autofocus], .htmx-added [autofocus]').forEach(function(el) {
+            if (!others.has(el)) el.removeAttribute('autofocus');
+        });
+    });
+})();
+
 // Listen for the shelfRefused event that the rate limiter (429), the body limit
 // (413) and the auth stage (403, `access`: the person is in no library any more,
 // or the proxy's sign-in is refused) attach to an htmx refusal. They send only
@@ -498,6 +556,9 @@ document.body.addEventListener('showToast', function(e) {
 //   the header is left to clear-scan-input, which words it: one toast, not two.
 // - A page drawn for another person gets a 409 with HX-Refresh. The reload would
 //   lose unsent scans kept only in memory, so it is refused while there are any.
+//   scan-queue.js is told, and asks who is signed in before it sends again.
+// - While there are such scans, both answers are refused for every request on the
+//   page, not only for a scan.
 // - Any other reply without a card is refused at htmx:beforeSwap.
 //   preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
 //   marks the request successful (G237).
@@ -517,9 +578,10 @@ document.body.addEventListener('showToast', function(e) {
     });
     document.body.addEventListener('htmx:beforeOnLoad', function(evt) {
         var xhr = evt.detail && evt.detail.xhr;
-        if (!xhr || !scans.has(xhr)) return;
+        if (!xhr || !(scans.has(xhr) || scansOnlyInMemory())) return;
         if (xhr.status === 409 && xhr.getResponseHeader('HX-Refresh') && scansOnlyInMemory()) {
             evt.preventDefault();
+            document.dispatchEvent(new CustomEvent('shelf:drawn-for-another'));
             showToast(t('Sign in as the same person, in the same library, to send these scans.'), 'error');
             return;
         }
@@ -937,4 +999,12 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') checkReadingAs();
     });
+})();
+
+// A page that answers a refused form stands at the form's address, and a reload
+// would send the form again. Such a page names its own address, always from the
+// template and never from the query.
+(function () {
+    const box = document.querySelector('[data-page-address]');
+    if (box) history.replaceState(history.state, '', box.dataset.pageAddress);
 })();

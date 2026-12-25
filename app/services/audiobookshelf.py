@@ -16,6 +16,7 @@ from app.services import provider_fields
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
 from app.services import isbn as isbn_svc
+from app.services import isbn_holder
 
 logger = logging.getLogger(__name__)
 
@@ -254,11 +255,15 @@ def _sync_item(*, abs_id, lib_id, title: str, media_type: str, sent: dict) -> _I
                     (held_isbn, media_type, existing["id"]),
                 ).fetchone()
             else:
+                # A new book also finds an old row stored under the ISBN-10 or
+                # with hyphens. A linked item looks for its exact slot only:
+                # another item under an old form must not stop its updates.
+                forms = isbn_holder.stored_forms(db, isbn)
                 isbn_match = db.execute(
-                    """SELECT id, abs_id FROM items_live
-                       WHERE isbn = ? AND media_type = ?
-                       ORDER BY id LIMIT 1""",
-                    (isbn, media_type),
+                    f"""SELECT id, abs_id FROM items_live
+                       WHERE media_type = ? AND isbn IN ({", ".join("?" for _ in forms)})
+                       ORDER BY isbn IS NOT ?, id LIMIT 1""",
+                    (media_type, *forms, isbn),
                 ).fetchone()
 
         if isbn_match:
@@ -772,13 +777,9 @@ def get_playback_url(abs_url: str, abs_id: str, public_url: str | None = None) -
     return f"{base_url}/item/{abs_id}"
 
 
-def _normalize_title(title: str) -> str:
-    """The key a title is linked by: `title_match.title_key`, without a leading
-    English article and without the subtitle.
-
-    A title with no letter or digit has an empty key and never title-matches
-    (see `auto_link`).
-    """
+def _split_title(title: str) -> tuple[str, str]:
+    """The title in one form, without a leading English article, as its main
+    part and the subtitle part that follows (with its mark, or empty)."""
     import re
     import unicodedata
     # NFKC first, because it makes a full-width colon a subtitle colon. It would
@@ -787,8 +788,23 @@ def _normalize_title(title: str) -> str:
     title = (title or "").replace("\u309b", "\u3099").replace("\u309c", "\u309a")
     title = unicodedata.normalize("NFKC", title).casefold().strip()
     title = re.sub(r"^(the|a|an)\s+", "", title)
-    title = re.sub(r"\s*[:—–\-]\s.*$", "", title)  # strip subtitle
-    return title_match.title_key(title)
+    main = re.sub(r"\s*[:—–\-]\s.*$", "", title)
+    return main, title[len(main):]
+
+
+def _normalize_title(title: str) -> str:
+    """The key a title is linked by: `title_match.title_key`, without a leading
+    English article and without the subtitle.
+
+    A title with no letter or digit has an empty key and never title-matches
+    (see `auto_link`).
+    """
+    return title_match.title_key(_split_title(title)[0])
+
+
+def _subtitle_key(title: str, subtitle: str | None) -> tuple[str, str]:
+    """`title_match.subtitle_keys` of the part `_normalize_title` drops, and `subtitle`."""
+    return title_match.subtitle_keys(_split_title(title)[1], subtitle)
 
 
 def _authors_compatible(a: str | None, b: str | None) -> bool:
@@ -807,17 +823,25 @@ def auto_link(origin_ids) -> int:
 
     A candidate is a live row that is not itself an origin and has a
     different ``media_type``. A shared ISBN matches first; otherwise
-    normalized-title equality plus compatible authors. Returns the number of
-    links inserted. Opens its own connection, so call it only after the
-    caller's write transaction has committed (G112).
+    normalized-title equality plus compatible authors, and then the numbers
+    after the main title must not name another volume
+    (`title_match.same_volume`). When those cannot tell, the link is made only
+    if the origin and every item of that title and author, whatever its type
+    and other origins included, hold one set of numbers: "Mistborn" is linked
+    to neither of two volumes. When the origin is the one with the number, the
+    items that fit the other item's author must hold one set too, because an
+    item with no author fits volumes whose authors do not fit each other.
+    Returns the number of links inserted. Opens its own connection, so call it
+    only after the caller's write transaction has committed (G112).
     """
     import functools
     origin_set = {int(i) for i in origin_ids}
     if not origin_set:
         return 0
     inserted = 0
-    # Every origin is compared with every item, so each title's key is kept for this call.
+    # Every origin is compared with every item, so each title's keys are kept for this call.
     key_of = functools.cache(_normalize_title)
+    subtitle_of = functools.cache(_subtitle_key)
     with get_db() as db:
         # Batched: an ABS library can hold more ids than SQLite binds at once.
         ordered = sorted(origin_set)
@@ -825,7 +849,7 @@ def auto_link(origin_ids) -> int:
         for start in range(0, len(ordered), 500):
             batch = ordered[start:start + 500]
             origins += db.execute(
-                "SELECT id, title, authors, isbn, media_type FROM items_live "
+                "SELECT id, title, subtitle, authors, isbn, media_type FROM items_live "
                 f"WHERE id IN ({','.join('?' * len(batch))})",
                 batch,
             ).fetchall()
@@ -846,16 +870,29 @@ def auto_link(origin_ids) -> int:
             # An empty normalized title (punctuation only) cannot tell: no match.
             if not matches and norm_title:
                 all_items = db.execute(
-                    "SELECT id, title, authors, media_type FROM items_live WHERE id != ?",
+                    "SELECT id, title, subtitle, authors, media_type FROM items_live WHERE id != ?",
                     (origin["id"],),
                 ).fetchall()
-                matches = [
-                    i for i in all_items
-                    if i["id"] not in origin_set
-                    and key_of(i["title"]) == norm_title
-                    and i["media_type"] != origin["media_type"]
-                    and _authors_compatible(origin["authors"], i["authors"])
-                ]
+                same_title = [i for i in all_items if key_of(i["title"]) == norm_title]
+                ours = subtitle_of(origin["title"], origin["subtitle"])
+                theirs = {i["id"]: subtitle_of(i["title"], i["subtitle"]) for i in same_title}
+
+                def one_volume(authors) -> bool:
+                    """Whether the origin and the items that fit `authors` hold one set."""
+                    keys = [theirs[i["id"]] for i in same_title
+                            if _authors_compatible(authors, i["authors"])]
+                    return len({title_match.subtitle_numbers(k) for k in (ours, *keys)} - {()}) == 1
+
+                clear = one_volume(origin["authors"])
+                numbered = bool(title_match.subtitle_numbers(ours))
+                for i in same_title:
+                    if (i["id"] in origin_set or i["media_type"] == origin["media_type"]
+                            or not _authors_compatible(origin["authors"], i["authors"])):
+                        continue
+                    same = title_match.same_volume(ours, theirs[i["id"]])
+                    if same or (same is None and clear
+                                and (not numbered or one_volume(i["authors"]))):
+                        matches.append(i)
 
             for match in matches:
                 match_id = match["id"] if isinstance(match, dict) else match[0]

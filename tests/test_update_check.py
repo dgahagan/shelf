@@ -486,6 +486,29 @@ def test_a_stored_answer_that_is_not_usable_shows_nothing(value):
     assert _state(None).newest is None
 
 
+def test_newest_compares_numbers_and_leaves_the_notes_alone(monkeypatch):
+    _store(update_check="1", update_check_answer=_answer("1.10.0"))
+    monkeypatch.setattr(update_check.release_notes, "reduce_notes",
+                        lambda notes: pytest.fail("the notes were reduced"))
+    with get_db() as db:
+        assert update_check.newest(db, _build("1.9.0")) == "1.10.0"
+        assert update_check.newest(db, _build("1.10.0")) is None
+        assert update_check.newest(db, _build(None)) is None
+    _switch(False)
+    with get_db() as db:
+        assert update_check.newest(db, _build("1.9.0")) is None
+
+
+def test_a_dismissal_covers_that_version_and_older_ones(admin_user):
+    _store(update_check="1", update_check_answer=_answer("1.10.0"))
+    with get_db() as db:
+        assert update_check.is_dismissed(db, admin_user["id"], "1.10.0") is False
+    _dismiss(admin_user, "1.10.0")
+    with get_db() as db:
+        asked = {v: update_check.is_dismissed(db, admin_user["id"], v) for v in ("1.9.0", "1.10.0", "1.11.0")}
+    assert asked == {"1.9.0": True, "1.10.0": True, "1.11.0": False}
+
+
 def test_an_update_takes_the_notice_away(monkeypatch, update_check_calls):
     _store(update_check="1", update_check_answer=_answer("1.2.0"))
 

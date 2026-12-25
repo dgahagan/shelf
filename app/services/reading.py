@@ -60,8 +60,10 @@ are inserted, an unfinished read that is not current as a `dnf` read with no
 end. It never runs the status hook: the caller then writes the summary from
 `remote_projection` inside `writing_back`, so the summary projects one of the
 merged reads and the hook makes none. The push links the summary's read to
-the Hardcover read it wrote (`link_hardcover_read`), and a rebind forgets
-every link (`clear_hardcover_read_ids`). `idx_user_reads_hardcover` allows
+the Hardcover read it wrote (`link_hardcover_read`), Import library moves a
+link that another item holds to the item it matched or added for the read's
+entry (`release_hardcover_read_ids`), and a rebind forgets every link
+(`clear_hardcover_read_ids`). `idx_user_reads_hardcover` allows
 one read per Hardcover read id per user; every write of an id predicts it
 first.
 
@@ -1083,6 +1085,26 @@ def link_hardcover_read(db, user_id: int, read_id: int, hardcover_read_id: int) 
         "WHERE id = ? AND user_id = ? AND hardcover_read_id IS NULL",
         (hardcover_read_id, read_id, user_id),
     ).rowcount > 0
+
+
+def release_hardcover_read_ids(db, user_id: int, item_id: int, remote) -> int:
+    """Forget the links of the user's reads to the `remote` reads where another
+    live item of the household holds them, before `item_id`, the item that
+    Import library matched or added for their entry, takes them in. A Hardcover
+    read belongs to one entry, so a link elsewhere is left from an import that
+    put two books in one item, and a push of that item would write to the wrong
+    entry.
+
+    Only the links go: the reads keep their dates, outcomes and journal. The
+    links on `item_id` itself stay: two records of one book share an item, and
+    an unfinished read that lost its link would be inserted again at every
+    import. Returns the rows cleared."""
+    return sum(db.execute(
+        "UPDATE user_reads SET hardcover_read_id = NULL "
+        "WHERE user_id = ? AND hardcover_read_id = ? "
+        "AND item_id IN (SELECT id FROM items_live WHERE id != ?)",
+        (user_id, read["id"], item_id),
+    ).rowcount for read in _remote_reads(remote))
 
 
 def clear_hardcover_read_ids(db, user_id: int) -> int:

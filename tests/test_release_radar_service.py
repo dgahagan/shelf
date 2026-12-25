@@ -457,6 +457,54 @@ A = ("http://a.test/x", "ntfy")
 B = ("http://b.test/y", "webhook")
 
 
+class TestIterRecent:
+    def _announce(self, db, wid, n, days=1, **cols):
+        cols = {"watch_id": wid, "hc_book_id": n, "title": f"New {n}", **cols}
+        rid = db.execute(
+            f"INSERT INTO upcoming_releases ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+            list(cols.values())).lastrowid
+        db.execute("UPDATE upcoming_releases SET created_at = datetime('now', ?) WHERE id = ?",
+                   (f"-{days} days", rid))
+        return rid
+
+    def test_only_what_upcoming_shows_and_only_recent(self, db):
+        wid = _seed_watched(db)
+        _series_item(db, "Dune", 2, title="New 2")
+        _insert_item(db, title="Elsewhere", isbn=None, wishlisted=True, owned=0, hardcover_book_id=3)
+        first = self._announce(db, wid, 1)
+        self._announce(db, wid, 2)
+        self._announce(db, wid, 3)
+        self._announce(db, wid, 4, dismissed=1)
+        self._announce(db, wid, 5, days=15)
+        last = self._announce(db, wid, 6, days=13)
+        assert [r["id"] for r in release_radar.iter_recent(db)] == [last, first]
+        assert [r["id"] for r in release_radar.iter_recent(db, after_id=first)] == [last]
+        assert [r["title"] for r in release_radar.iter_recent(db, days=30)] == ["New 6", "New 5", "New 1"]
+
+    def test_it_looks_up_no_series_after_the_reader_stops(self, db, monkeypatch):
+        for n, series in enumerate(("Dune", "Emma", "Foundation"), start=1):
+            self._announce(db, _seed_watched(db, series), n)
+        asked = []
+        real = release_radar.held_keys
+        monkeypatch.setattr(release_radar, "held_keys",
+                            lambda db, series: asked.append(series) or real(db, series))
+        assert next(release_radar.iter_recent(db))["title"] == "New 3"
+        assert asked == ["Foundation"]
+
+    def test_another_library_never_shows(self, db):
+        from app import household
+        from app.database import get_db
+
+        db.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        wid = db.execute(
+            "INSERT INTO release_watches (series_name, household_id) VALUES ('Dune', 2)").lastrowid
+        self._announce(db, wid, 1)
+        db.commit()
+        assert list(release_radar.iter_recent(db)) == []
+        with household.household_scope(2), get_db() as other:
+            assert len(list(release_radar.iter_recent(other))) == 1
+
+
 class TestRunPassTargets:
     """Households 3 (notify routing): one digest to each of the library's
     targets; stamped when any accepted or when there are none. Pins record the

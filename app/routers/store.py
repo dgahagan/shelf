@@ -25,6 +25,7 @@ from app.json_body import json_object
 from app.services import covers
 from app.services import cross_library
 from app.services import isbn as isbn_svc
+from app.services import isbn_holder
 from app.services import lists
 from app.services import restore_report
 from app.services import upc as upc_svc
@@ -127,10 +128,13 @@ def _existing_row_result(raw, isbn13):
     # be acted on blind.
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
+        forms = isbn_holder.stored_forms(db, isbn13)
         existing = db.execute(
             f"SELECT i.id, i.title, i.owned, {lists.WISHLISTED_SQL} AS wishlisted "
-            "FROM items_live i WHERE i.isbn = ? AND i.media_type = 'book'",
-            (isbn13,),
+            "FROM items_live i WHERE i.media_type = 'book' "
+            f"AND i.isbn IN ({', '.join('?' for _ in forms)}) "
+            "ORDER BY i.isbn IS NOT ?, i.id LIMIT 1",
+            (*forms, isbn13),
         ).fetchone()
         if existing and not existing["owned"] and not existing["wishlisted"]:
             # No `logger.*`/`_log_scan` in here — G3.

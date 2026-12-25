@@ -2577,6 +2577,10 @@ class TestTheResolvedTitleIsReChecked:
             "SELECT COUNT(*) c FROM items WHERE media_type = 'dvd'").fetchone()["c"] == 1
 
 
+#: The read of `isbn_holder.live_item`, which every add route's ISBN guard is.
+ISBN_GUARD = "FROM items_live WHERE media_type = ? AND isbn IN ("
+
+
 def _install_lock_probe(monkeypatch, module, predicate, probe_results):
     """Wrap `module.get_db` so a rival writer probes the lock at guard time.
 
@@ -2678,7 +2682,7 @@ class TestConfirmGuardsReadUnderTheWriteLock:
         else:
             # The step-4 query, on an ISBN that came from the weak-path lookup.
             def predicate(sql):
-                return "isbn = ?" in sql
+                return ISBN_GUARD in sql
 
             respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [{
                 "title": "Dune", "author_name": ["Frank Herbert"], "isbn": [ISBN13],
@@ -2722,7 +2726,7 @@ class TestConfirmGuardsReadUnderTheWriteLock:
 
         monkeypatch.setattr(items_common, "_lookup_metadata", cascade)
         probes = []
-        _install_lock_probe(monkeypatch, intake_mod, lambda sql: "isbn = ?" in sql, probes)
+        _install_lock_probe(monkeypatch, intake_mod, lambda sql: ISBN_GUARD in sql, probes)
 
         resp = admin_client.post("/api/intake/confirm", json={
             "books": [{"title": "Dune", "isbn": ISBN13}]})
@@ -2730,7 +2734,7 @@ class TestConfirmGuardsReadUnderTheWriteLock:
         assert resp.json()["skipped"][0]["reason"] == "ISBN already in library"
         assert [p.split(":")[0] for p in probes] == ["locked", "locked"]
 
-    @pytest.mark.parametrize("read,count", [("items_live WHERE isbn = ?", 2), ("IFNULL(authors", 3)])
+    @pytest.mark.parametrize("read,count", [(ISBN_GUARD, 2), ("IFNULL(authors", 3)])
     def test_the_printed_path_asks_again_under_the_insert_lock(
             self, read, count, admin_client, monkeypatch):
         """Before the cascade, and again in the block that inserts: by ISBN, by
@@ -2811,6 +2815,8 @@ def _install_blind_once(monkeypatch, module, predicate):
     Models a race tighter than the write lock: the guard reads empty even
     though a rival row already sits there, so the second defensive layer
     (the `except sqlite3.IntegrityError:` handler) is what has to catch it.
+
+    Returns the state; `["blinded"]` says whether a statement matched (G106).
     """
     from contextlib import contextmanager
 
@@ -2843,6 +2849,7 @@ def _install_blind_once(monkeypatch, module, predicate):
             yield BlindingConnection(conn)
 
     monkeypatch.setattr(module, "get_db", blinding_get_db)
+    return state
 
 
 class TestConfirmRaces:
@@ -2904,7 +2911,7 @@ class TestConfirmRaces:
         reads = []
 
         def second_isbn_read(sql):
-            if "isbn = ?" in sql:
+            if ISBN_GUARD in sql:
                 reads.append(sql)
                 return len(reads) == 2
             return False
@@ -2939,12 +2946,13 @@ class TestConfirmRaces:
                       "languages": []}]
 
         monkeypatch.setattr(openlibrary, "search_by_title_author", fake_search)
-        _install_blind_once(monkeypatch, intake_mod, lambda sql: "isbn = ?" in sql)
+        blind = _install_blind_once(monkeypatch, intake_mod, lambda sql: ISBN_GUARD in sql)
 
         resp = admin_client.post("/api/intake/confirm", json={
             "books": [{"title": "Dune", "authors": "Frank Herbert", "media_type": "book"}],
         })
 
+        assert blind["blinded"], "the guard query never ran"
         data = resp.json()
         assert data["added"] == []
         assert data["skipped"][0]["reason"] == "ISBN already in library"

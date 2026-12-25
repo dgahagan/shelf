@@ -20,7 +20,7 @@ CHANGED = "The release could not be saved. No changes were made."
 
 def _alert(resp):
     """The sentence in the one alert box, which stands above the item's card."""
-    (box,) = re.finditer(r'<div data-testid="music-refresh-error" role="alert"[^>]*>(.*?)</div>',
+    (box,) = re.finditer(r'<div data-testid="music-refusal" data-page-address="[^"]*" role="alert"[^>]*>(.*?)</div>',
                          resp.text, re.S)
     assert box.start() < resp.text.index("<h1")
     return box[1].strip()
@@ -113,4 +113,4 @@ def test_a_release_changed_meanwhile_is_named_first(
 
 
 def test_a_page_that_is_not_a_refusal_has_no_alert(editor_client):
-    assert "music-refresh-error" not in editor_client.get(f"/music/item/{_file(ASKED)}").text
+    assert "music-refusal" not in editor_client.get(f"/music/item/{_file(ASKED)}").text

@@ -17,8 +17,10 @@ from app.features import require_feature
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.json_body import json_object
-from app.services import hardcover, cover_fill, covers, lists, publish_year, restore_report, title_match, user_settings
+from app.services import hardcover, cover_fill, covers, lists, publish_year, reading, restore_report, title_match, user_settings
+from app.services import authors as authors_svc
 from app.services import isbn as isbn_svc
+from app.services import isbn_holder
 from app.services import rating as rating_svc
 from app.services import item_write
 from app import live_user
@@ -692,17 +694,42 @@ def _normalize_title(title: str) -> str:
     return title_match.title_key(_main_title(title))
 
 
-def _build_title_index() -> dict:
-    """Build a lookup dict of normalized_title -> [(id, authors, cover_path, title)] for fuzzy matching."""
-    index: dict[str, list] = {}
+def _subtitle_key(title: str, subtitle: str | None) -> tuple[str, str]:
+    """`title_match.subtitle_keys` of the part `_main_title` drops, and `subtitle`."""
+    whole = re.sub(r"^(the|a|an)\s+", "", _whole_title(title))
+    return title_match.subtitle_keys(whole[len(_main_title(title)):], subtitle)
+
+
+class _TitleIndex(dict):
+    """The ids of the live items by `_normalize_title`, lowest first. It only says
+    where to look: `_title_candidates` reads the items again under the lock."""
+
+    def __init__(self, rows=()):
+        super().__init__()
+        self.newest = 0  # the highest id read so far
+        self.added: set[int] = set()  # the items this run made
+        for row in rows:
+            self._take(row)
+
+    def _take(self, row) -> None:
+        self.setdefault(_normalize_title(row["title"] or ""), []).append(row["id"])
+        self.newest = row["id"]
+
+    def read_on(self, db) -> None:
+        """Take in the items added since the last read, by a person or a sync.
+        One that is linked to a Hardcover book, or that this run made, is left
+        out: two records of one title stay two items on a first import."""
+        for row in db.execute(
+                "SELECT id, title, hardcover_book_id FROM items_live WHERE id > ? ORDER BY id",
+                (self.newest,)).fetchall():
+            if row["hardcover_book_id"] is None and row["id"] not in self.added:
+                self._take(row)
+            self.newest = row["id"]
+
+
+def _build_title_index() -> _TitleIndex:
     with get_db() as db:
-        rows = db.execute("SELECT id, title, authors, cover_path FROM items_live WHERE title IS NOT NULL").fetchall()
-    for row in rows:
-        norm = _normalize_title(row["title"])
-        if norm not in index:
-            index[norm] = []
-        index[norm].append({"id": row["id"], "title": row["title"], "authors": row["authors"], "cover_path": row["cover_path"]})
-    return index
+        return _TitleIndex(db.execute("SELECT id, title FROM items_live ORDER BY id").fetchall())
 
 
 # What a cover found for a Hardcover book depends on; the id because a later
@@ -772,15 +799,16 @@ def _trashed_by_hardcover_id(db, hc_book_id) -> int | None:
 def _find_by_isbn(db, raw, columns: str):
     """The live item holding this ISBN in any of its forms, or None.
 
-    Older rows can hold an ISBN-10 or unclean text, so compare the ISBN-13,
-    the ISBN-10 and the text as sent; the ISBN-13 holder wins, then the
+    Older rows can hold an ISBN-10 or unclean text, so compare every form the
+    library stores and the text as sent; the ISBN-13 holder wins, then the
     lowest id. A value that is no valid ISBN is compared only as sent.
     """
-    isbn13, isbn10 = isbn_svc.canonical_isbn_pair(raw) or (None, None)
+    pair = isbn_svc.canonical_isbn_pair(raw)
+    forms = [raw, *(isbn_holder.stored_forms(db, pair[0]) if pair else ())]
     return db.execute(
-        f"SELECT {columns} FROM items_live i WHERE isbn IN (?, ?, ?) "
+        f"SELECT {columns} FROM items_live i WHERE isbn IN ({', '.join('?' for _ in forms)}) "
         "ORDER BY isbn IS NOT ?, id LIMIT 1",
-        (isbn13, isbn10, raw, isbn13),
+        (*forms, pair[0] if pair else None),
     ).fetchone()
 
 
@@ -793,6 +821,78 @@ def _first_surname(authors: str) -> str | None:
     """The last word of the first author, in lower case, or None if there is none."""
     words = authors.split(",")[0].split()
     return words[-1].lower() if words else None
+
+
+def _of_the_same_volume(book: dict, candidates: list, added: list) -> list:
+    """The candidates that may be `book`, by the numbers after the main title
+    (`title_match.same_volume`).
+
+    Items that agree stand alone. Without one, an item stays when the numbers
+    cannot tell ("Dune" and "Dune: 50th Anniversary Edition"), but only when
+    - the book, all candidates and the items this run `added` hold one set of
+      numbers at most, or a bare title could be any of the volumes;
+    - the item has no Hardcover id. Its id would be another book's, because the
+      look-up by id came first;
+    - a numbered book brings an id, or nothing would keep the next volume off
+      the same item.
+    """
+    ours = _subtitle_key(book["title"], book.get("subtitle"))
+    keys = [_subtitle_key(row["title"], row["subtitle"]) for row in candidates]
+    answers = [title_match.same_volume(ours, key) for key in keys]
+    if True in answers:
+        return [row for row, answer in zip(candidates, answers) if answer]
+    keys += [_subtitle_key(row["title"], row["subtitle"]) for row in added]
+    numbers = {title_match.subtitle_numbers(key) for key in (ours, *keys)} - {()}
+    if len(numbers) > 1:
+        return []
+    if title_match.subtitle_numbers(ours) and not book.get("hardcover_book_id"):
+        return []
+    return [row for row, answer in zip(candidates, answers)
+            if answer is None and row["hardcover_book_id"] is None]
+
+
+def _title_candidates(db, book: dict, title_index: dict) -> tuple[list, list]:
+    """The live items that share the book's title key and its author's surname, and
+    may be by the same person.
+
+    The index is older than the first book of the run, so the items are read
+    again here, under the caller's write lock (G18): one that was renamed or
+    trashed since is no candidate, and one that a person added is.
+
+    An author spelled another way ("A. Martin", "Andrew Martin") is the same
+    person, "B. Martin" is not. If no item is by the same person, one that is
+    linked to a Hardcover book is that other person's, and is left alone. An
+    unlinked item comes before a linked one.
+
+    The second list is the items this run added. They only show which volumes
+    the title has (`_of_the_same_volume`) and are no match by title.
+    """
+    # An empty title key or an author with no name cannot tell, so neither matches.
+    surname = _first_surname(book["authors"]) if book.get("authors") else None
+    key = _normalize_title(book["title"]) if surname else ""
+    if not key:
+        return [], []
+    if isinstance(title_index, _TitleIndex):
+        title_index.read_on(db)
+    ids = title_index.get(key, [])
+    rows = [row for row in db.execute(
+        "SELECT id, title, subtitle, authors, cover_path, hardcover_book_id FROM items_live "
+        f"WHERE id IN ({', '.join('?' for _ in ids)}) ORDER BY hardcover_book_id IS NOT NULL, id", ids)
+        if row["authors"] and _first_surname(row["authors"]) == surname
+        and _normalize_title(row["title"] or "") == key]
+    added_ids = getattr(title_index, "added", ())
+    added = [row for row in rows if row["id"] in added_ids]
+    rows = [row for row in rows if row["id"] not in added_ids]
+
+    def by_the_author(some: list) -> list:
+        # The item's first author only: a co-author's own book is another book.
+        return [row for row in some
+                if authors_svc.matches(book["authors"], row["authors"].split(",")[0])]
+
+    same = by_the_author(rows)
+    if same:
+        return same, by_the_author(added)  # another author's volumes say nothing here
+    return [row for row in rows if row["hardcover_book_id"] is None], added
 
 
 def _find_existing_item(db, book: dict, title_index: dict):
@@ -812,14 +912,12 @@ def _find_existing_item(db, book: dict, title_index: dict):
         if existing:
             return existing
 
-    # Match by title and first surname, using the pre-built title index. An empty
-    # title key or an author with no name cannot tell, so neither matches.
-    surname = _first_surname(book["authors"]) if book.get("authors") else None
-    norm_title = _normalize_title(book["title"]) if surname else ""
-    if not norm_title:
+    # By title and author. The key drops the subtitle, and that is where a
+    # volume may be named.
+    candidates, added = _title_candidates(db, book, title_index)
+    if not candidates:
         return None
-    candidates = [row for row in title_index.get(norm_title, [])
-                  if row["authors"] and _first_surname(row["authors"]) == surname]
+    candidates = _of_the_same_volume(book, candidates, added)
     # The key drops the article, the subtitle and the accents. An item with the
     # whole title comes first, then one that has its accents, then any other.
     for form in (_whole_title, _main_title):
@@ -871,6 +969,8 @@ def _merge_reads(db, item_id: int, book: dict, updates: dict, *, user_id: int,
         return False
     fields = {k: v for k, v in updates.items() if k != "reading_status"}
     _apply_updates(db, item_id, fields)
+    # An import that took this book for another one left its reads there.
+    reading.release_hardcover_read_ids(db, user_id, item_id, reads)
     target = updates.get("reading_status", current)
     return hardcover.apply_remote_reads(db, user_id, item_id, reads,
                                         current=current, target=target)
@@ -1011,10 +1111,16 @@ def _import_single_book_metadata(book: dict, overwrite: bool, title_index: dict,
             outcome = ("in_trash", None)
         else:
             if with_reads:
+                # As in `_merge_reads`.
+                reading.release_hardcover_read_ids(db, user_id, item_id, book["reads"])
                 hardcover.apply_remote_reads(db, user_id, item_id, book["reads"], current=None,
                                              target=book.get("reading_status"))
             outcome = ("added", _cover_job(item_id, book))
 
+    # After the commit: an insert that was rolled back gives its id away again.
+    if outcome[0] == "added" and isinstance(title_index, _TitleIndex):
+        title_index.added.add(item_id)
+        title_index.setdefault(_normalize_title(book["title"]), []).append(item_id)
     if bad_isbn is not None:
         logger.warning(
             "%s: %r is not a valid ISBN — stored without one",

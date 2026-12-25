@@ -372,8 +372,9 @@ server-wide ones. See [Configuration → The Settings page](../configuration.md#
 
 ## The Account page
 
-Account menu → **Account** opens your own page, for every role. Nothing on it
-belongs to a library.
+Account menu → **Account** opens your own page, for every role. What you set here
+is yours, not a library's. One switch, **Share what you have finished**, is set
+for each library you belong to.
 
 - **Profile** — display name and language. Your role in the library you are
   looking at is shown, but an owner changes it on the Sharing page.
@@ -385,6 +386,10 @@ belongs to a library.
   in the library you are looking at, the app opens Store instead, or Home when
   Store Mode is off. Your choice is kept.
 - **Password** — change your own.
+- **Share what you have finished** — one box for each of your libraries, off until
+  you tick it. It shows your name to that library's owners and members on the
+  items you have finished. See
+  [Libraries & members → Share what you have finished](libraries-and-sharing.md#share-what-you-have-finished).
 - **API tokens** — with the API tokens feature on. See below.
 - **Hardcover** — your own Hardcover API token, with **Test**, **Save** and
   **Remove**. Reading-status sync, **Push to Hardcover**, and Hardcover import

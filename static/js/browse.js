@@ -76,6 +76,8 @@ function browsePage() {
                 // this does not run today. It stops a future reply body from
                 // rewriting the address and dropping an explicit sort (G247).
                 if (event.detail.target && event.detail.target.id === 'browse-random') return;
+                // Nor does the header's notice bell.
+                if (event.detail.target && event.detail.target.id === 'notice-bell-list') return;
                 // htmx does not re-process the filter selects swapped in via
                 // hx-swap-oob — their change triggers die with the replaced
                 // node, so every dropdown change after the first would

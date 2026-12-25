@@ -170,10 +170,13 @@ can tell you when a new book in a series is announced.
   and to the server-wide URL on Settings → Library → Lending only when a
   server admin owns or is a member of the library. Viewers get none. On a
   server with more than one library, the title names the library. With no
-  URL that applies, the page still fills in. The number of
+  URL that applies, the page still fills in. Owners and members also see
+  new volumes in [the notice bell](home.md#the-notice-bell) for 14 days, with
+  or without a URL. The number of
   series checked per day is set in Settings → Integrations → Hardcover →
   **Release radar**; with more watches than that, they are checked in turn
-  over several days.
+  over several days. When Shelf refuses to save that number, the reason is
+  directly above **Save**, and what you typed stays.
 
 Announcements come from Hardcover. If none is found for a series, that does
 not mean nothing is coming — Hardcover may not list the next volume yet.

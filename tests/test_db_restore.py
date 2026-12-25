@@ -19,7 +19,7 @@ from app import config, currency, database, household
 from app.auth import create_token
 from app.services import db_restore, trash
 from tests import test_backup_passphrase
-from tests.conftest import _insert_item
+from tests.conftest import _add_member, _insert_item
 
 EVERY_VERSION = {v for v, _, _ in database.MIGRATIONS}
 NEXT = max(EVERY_VERSION) + 1
@@ -256,6 +256,36 @@ def test_an_old_backup_ends_at_the_newest_version(admin_client, tmp_path, caplog
         f"Applied migration {v}: {description}"
         for v, description, _ in database.MIGRATIONS if v > 14
     ]
+
+
+def _sharing():
+    return _query("SELECT household_id, user_id FROM household_members WHERE share_finished = 1 ORDER BY 1")
+
+
+def test_a_restore_turns_finished_sharing_off_in_every_library(admin_client, admin_user):
+    """A backup from before a person opted out must not opt them in again."""
+    with database.get_db() as conn:
+        conn.execute("INSERT INTO households (id, name) VALUES (2, 'Second')")
+        _add_member(conn, admin_user["id"], household_id=2)
+    for library in (1, 2):
+        assert admin_client.post(f"/api/account/share-finished/{library}", data={"on": "1"}).json()["ok"]
+    content = _backup(admin_client)
+    assert _sharing() == [(1, admin_user["id"]), (2, admin_user["id"])]
+    for library in (1, 2):
+        assert admin_client.post(f"/api/account/share-finished/{library}").json()["ok"]
+
+    assert _restore(admin_client, content)["ok"] is True
+
+    assert KEPT not in _titles()  # the backup is in place
+    assert _query("SELECT COUNT(*) FROM household_members WHERE user_id = 1") == [(2,)]
+    assert _sharing() == []
+
+
+def test_a_backup_from_before_the_switch_restores_with_sharing_off(admin_client, tmp_path):
+    backup = _legacy_backup(tmp_path)
+    assert _restore(admin_client, backup)["ok"] is True
+    flags = _query("SELECT share_finished FROM household_members")
+    assert flags and set(flags) == {(0,)}
 
 
 def test_the_migration_runs_with_no_household_and_no_user(admin_client, admin_user, monkeypatch):

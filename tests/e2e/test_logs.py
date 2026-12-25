@@ -309,3 +309,41 @@ def test_a_log_entry_uses_the_whole_width_until_the_table_fits(server_factory, b
 
     assert_page_clean(pg)
     context.close()
+
+
+# The top of the first line of text in each cell, from the top of the row.
+_FIRST_LINES = """() => {
+    const row = document.querySelector('.log-row');
+    return Array.from(row.cells).map(cell => {
+        const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        let text = walk.nextNode();
+        while (!text.data.trim()) text = walk.nextNode();
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getClientRects()[0].top - row.getBoundingClientRect().top;
+    });
+}"""
+
+
+def test_the_first_lines_of_a_long_entry_stand_level_in_the_table(live_server, authed_page):
+    """With a message of 60 lines the short cells must not stand halfway down."""
+    pg = authed_page
+    message = "level-log first\n" + "\n".join(f"  line {n} of the report" for n in range(60))
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        entry = conn.execute(
+            "INSERT INTO log_entries (timestamp, level, module, message) "
+            "VALUES ('2099-01-01 10:00:00', 'ERROR', 'shelf.test', ?)", (message,)).lastrowid
+        conn.commit()
+        pg.goto(f"{live_server['url']}/logs?q=level-log")
+        expect(pg.locator(".log-row")).to_have_count(1)
+        for width in (1024, 1280):
+            pg.set_viewport_size({"width": width, "height": 800})
+            expect(pg.locator("#log-panel thead")).to_be_visible()
+            tops = pg.evaluate(_FIRST_LINES)
+            assert len(tops) == 4 and max(tops) - min(tops) <= 2, (width, tops)
+        assert_page_clean(pg)
+    finally:
+        conn.execute("DELETE FROM log_entries WHERE id = ?", (entry,))
+        conn.commit()
+        conn.close()

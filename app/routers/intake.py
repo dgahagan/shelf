@@ -23,6 +23,7 @@ from app.config import (
 from app.database import get_db, get_all_settings, get_setting
 from app.services import cover_queue, covers, openlibrary, restore_report, tiling, title_lookup, vision
 from app.services import isbn as isbn_svc
+from app.services import isbn_holder
 from app.services import authors as authors_svc
 from app.services import national
 from app.services import item_add, item_write
@@ -162,11 +163,8 @@ class IntakeConfirm(BaseModel):
 
 
 def _isbn_holder(db, isbn13: str, media_type: str) -> int | None:
-    """The live item stored under (isbn13, media_type), if any."""
-    row = db.execute(
-        "SELECT id FROM items_live WHERE isbn = ? AND media_type = ?",
-        (isbn13, media_type),
-    ).fetchone()
+    """The live item of this type stored under any form of the ISBN, if any."""
+    row = isbn_holder.live_item(db, isbn13, media_type)
     return row["id"] if row else None
 
 

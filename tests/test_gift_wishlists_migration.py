@@ -138,7 +138,8 @@ _DESIGNED_FKS = sorted([
     ("items", "item_id", "id", "CASCADE"),
     ("users", "claimed_by", "id", "CASCADE"),
 ])
-_MEMBER_COLUMNS = ["household_id", "user_id", "role", "created_at", "can_see_wishlist"]
+_MEMBER_COLUMNS = ["household_id", "user_id", "role", "created_at", "can_see_wishlist",
+                   "share_finished"]
 
 
 def test_migrations_112_to_114_are_the_gift_entries():
@@ -239,7 +240,7 @@ def test_the_bootstrap_create_alone_carries_the_flag():
         assert "can_see_wishlist" in cols
         # type 2, notnull 3, dflt_value 4: the ALTER's own shape.
         assert tuple(cols["can_see_wishlist"][2:5]) == ("INTEGER", 1, "0")
-        assert list(cols)[-1] == "can_see_wishlist"
+        assert list(cols)[-2:] == ["can_see_wishlist", "share_finished"]
     finally:
         conn.close()
 

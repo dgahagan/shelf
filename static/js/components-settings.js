@@ -129,6 +129,9 @@ document.addEventListener('alpine:init', function () {
                 this.absUrlPresent = this.$root.dataset.absUrlPresent === '1';
                 this.absSaved = this.$root.dataset.absSaved === '1';
             },
+            // The answer to a save says what is stored now. The page load after it
+            // may be stopped, and then this card is still the one on screen.
+            stored(d) { this.absUrlPresent = d.url; this.absSaved = d.token; },
             get syncPct() { return Math.round(this.syncCurrent / this.syncTotal * 100) + '%'; },
             // Wording a CSP-build expression can't build: it can't call t().
             get syncLogToggle() { return this.logToggle(this.showSyncLog, this.syncLog.length); },

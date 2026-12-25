@@ -20,12 +20,20 @@ MAX_OVERDUE_DAYS = 36500
 # out longer than the configured fallback window. One ? param: fallback days.
 # A due date is a local day, so it is compared with the local day; the time out
 # is between two UTC moments and needs no zone.
-OVERDUE_CONDITION = (
-    "c.checked_in IS NULL AND ("
-    f"  (c.due_date IS NOT NULL AND c.due_date < {local_day.TODAY})"
-    "  OR (c.due_date IS NULL AND julianday('now') - julianday(c.checked_out) > ?)"
-    ")"
-)
+def _overdue_sql(day: str, moment: str) -> str:
+    return (
+        "c.checked_in IS NULL AND ("
+        f"  (c.due_date IS NOT NULL AND c.due_date < {day})"
+        f"  OR (c.due_date IS NULL AND {moment} - julianday(c.checked_out) > ?)"
+        ")"
+    )
+
+
+OVERDUE_CONDITION = _overdue_sql(local_day.TODAY, "julianday('now')")
+
+# The same rule asked for a given UTC moment, for loans still out now. Three
+# ? params: the moment, the moment again, fallback days.
+OVERDUE_AT_CONDITION = _overdue_sql("date(?, 'localtime')", "julianday(?)")
 
 
 def get_overdue_days(db) -> int:

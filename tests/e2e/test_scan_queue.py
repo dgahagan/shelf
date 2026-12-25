@@ -1176,6 +1176,7 @@ def test_send_again_asks_after_a_signed_out_pick(scan_at, where, live_server, se
     with pg.expect_response(lambda r: r.request.method == "POST" and r.status == 401):
         _fail(pg, held, "401")
     _sign_in_again(pg, live_server["url"], second_user)
+    expect(_line(pg)).to_be_hidden()  # the list is stored, so the line is about its own scans
     _refuses_the_second_person(pg, held, 3)
 
 
@@ -1343,3 +1344,165 @@ def test_the_sign_in_link_is_reached_with_tab(scan_at, where):
     expect(link).to_be_focused()
     pg.keyboard.press("Enter")
     pg.wait_for_url("**/login")
+
+
+# --- Another request on the page is refused while scans are not sent ---
+
+
+def _search_by_title(pg, shelf):
+    pg.locator("#title-search-input").press_sequentially("dune")
+
+
+def _change_shelf(pg, shelf):
+    pg.select_option("#shelf-fill-location", shelf)
+
+
+def _start_session(pg, shelf):
+    pg.fill("#fill-start-name", "Refused session")
+    pg.select_option("#fill-start-location", shelf)
+    pg.get_by_test_id("fill-session-start").locator("button[type=submit]").click()
+
+
+ANOTHER_REQUEST = pytest.mark.parametrize("where, act", [
+    (SCAN, _search_by_title), (FILL, _change_shelf), (FILL, _start_session),
+], ids=["title_search", "shelf_change", "session_form"])
+
+
+def _refused_elsewhere(pg, act, shelf, status):
+    """Do something other than a scan, and wait for the server to refuse it."""
+    pg.evaluate("window.__samePage = true; window.__toasts = []")
+    with pg.expect_response(lambda r: r.status == status):
+        act(pg, shelf)
+
+
+@ANOTHER_REQUEST
+def test_signed_out_elsewhere_the_page_keeps_scans_only_in_memory(
+        scan_at, live_server, setup_admin, other_shelf, where, act):
+    pg = scan_at(where)
+    _without_storage(pg, _WRITES_REFUSED)
+    held = Held(pg, where)
+    _fail_one(pg, held, where, A)
+    pg.context.clear_cookies()
+    _refused_elsewhere(pg, act, other_shelf, 401)
+    assert _toasts(pg) == [[SIGNED_OUT, "bg-shelf-error"]]
+    assert pg.evaluate("window.__samePage") is True
+    _listed(pg, A)
+    expect(_line(pg).locator("p:visible")).to_have_text([NOT_KEPT])
+    _sign_in_beside(pg, live_server["url"], setup_admin)
+    held.wait(1)
+    _send_again(pg)
+    held.wait(2)
+    held.answer()
+    _shown(pg, where, A)
+    assert held.sent() == [A, A]
+    _listed(pg)
+
+
+@ANOTHER_REQUEST
+def test_signed_out_elsewhere_the_page_goes_to_sign_in_when_the_list_is_stored(
+        scan_at, live_server, setup_admin, other_shelf, where, act):
+    pg = scan_at(where)
+    held = Held(pg, where)
+    _fail_one(pg, held, where, A)
+    pg.context.clear_cookies()
+    act(pg, other_shelf)
+    pg.wait_for_url("**/login")
+    _fill_sign_in(pg, live_server["url"], setup_admin)
+    pg.goto(live_server["url"] + where["path"])
+    pg.wait_for_load_state("networkidle")
+    _listed(pg, A)
+    held.wait(1)
+
+
+def test_signed_out_elsewhere_with_nothing_unsent_the_page_goes_to_sign_in(scan_at, other_shelf):
+    pg = scan_at(SCAN)
+    _without_storage(pg, _WRITES_REFUSED)
+    held = Held(pg, SCAN)
+    _scan(pg, SCAN, A)
+    held.wait(1)
+    held.answer()
+    _shown(pg, SCAN, A)
+    pg.context.clear_cookies()
+    _search_by_title(pg, other_shelf)
+    pg.wait_for_url("**/login")
+
+
+def test_a_form_refused_for_another_reader_keeps_a_list_in_memory(
+        scan_at, live_server, setup_admin, reader, other_shelf):
+    pg = scan_at(FILL)
+    _drawn_for_a_reader(pg, live_server["url"], setup_admin, reader, _WRITES_REFUSED)
+    held = Held(pg, FILL)
+    _fail_one(pg, held, FILL, A)
+    _refused_elsewhere(pg, _start_session, other_shelf, 409)
+    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
+    assert pg.evaluate("window.__samePage") is True
+    _listed(pg, A)
+    expect(_line(pg)).to_be_hidden()  # somebody is signed in
+    _send_again(pg)
+    assert _toasts(pg) == [[SAME_PERSON, "bg-shelf-error"]]
+    held.wait(1)
+    _listed(pg, A)
+
+
+def test_a_form_refused_for_another_reader_reloads_when_the_list_is_stored(
+        scan_at, live_server, setup_admin, reader, other_shelf):
+    """The new page is the other person's, so the list waits for its own reader."""
+    pg = scan_at(FILL)
+    base = live_server["url"]
+    _drawn_for_a_reader(pg, base, setup_admin, reader)
+    held = Held(pg, FILL)
+    _fail_one(pg, held, FILL, A)
+    with pg.expect_navigation():
+        _start_session(pg, other_shelf)
+    pg.wait_for_load_state("networkidle")
+    _listed(pg)
+    pg.context.add_cookies([{"name": "shelf_reading_as", "value": str(reader), "url": base}])
+    pg.reload()
+    pg.wait_for_load_state("networkidle")
+    _listed(pg, A)
+    held.wait(1)
+
+
+@pytest.mark.parametrize("where, act", [(SCAN, _search_by_title), (FILL, _change_shelf)],
+                         ids=["scan", "shelf_fill"])
+def test_a_late_answer_does_not_take_the_sign_in_line_away(
+        scan_at, live_server, setup_admin, other_shelf, where, act):
+    """The second scan went out while the person was still signed in. Its card says
+    nothing about the refusal that came after."""
+    pg = scan_at(where)
+    _without_storage(pg, _WRITES_REFUSED)
+    held = Held(pg, where)
+    _fail_one(pg, held, where, A)
+    _scan(pg, where, B)
+    held.wait(2)
+    pg.context.clear_cookies()
+    _refused_elsewhere(pg, act, other_shelf, 401)
+    expect(_line(pg)).to_be_visible()
+    held.answer()
+    _shown(pg, where, B)
+    _listed(pg, A)
+    expect(_line(pg)).to_be_visible()
+    _sign_in_beside(pg, live_server["url"], setup_admin)
+    _send_again(pg)
+    held.wait(3)
+    held.answer()
+    _shown(pg, where, A)
+    _listed(pg)
+    expect(_line(pg)).to_be_hidden()  # this scan went out after the refusal
+
+
+def test_send_again_shows_the_sign_in_line_when_it_learns_of_the_sign_out(scan_at):
+    """The refusal it follows came from another person's page, so no line was
+    drawn then."""
+    pg = scan_at(FILL)
+    _without_storage(pg, _WRITES_REFUSED)
+    held = Held(pg, FILL)
+    _fail_one(pg, held, FILL, A)
+    pg.evaluate("document.dispatchEvent(new CustomEvent('shelf:drawn-for-another'))")
+    pg.context.clear_cookies()
+    expect(_line(pg)).to_be_hidden()
+    _send_again(pg)
+    expect(_line(pg)).to_be_visible()
+    assert _toasts(pg) == [[SIGNED_OUT, "bg-shelf-error"]]
+    _listed(pg, A)
+    held.wait(1)

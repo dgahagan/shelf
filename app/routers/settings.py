@@ -96,6 +96,17 @@ def _abs_refused(request: Request, refusal: str, plain_url: str):
         request, "fragments/settings/abs_refusal.html", {"abs_refusal": refusal})
 
 
+def _abs_saved_event() -> str:
+    """Tells the card on screen whether an address and a token are available, as
+    Sync Now needs both. The page load that follows a save may be stopped, and
+    then the card stays (G287). Yes or no only, never the values. Read as the
+    page reads them: a token that does not decrypt is not available. That read
+    may log, so call this after the write block has closed (G3)."""
+    with get_db() as db:
+        url, token = (bool(get_setting(db, key)) for key in ("abs_url", "abs_token"))
+    return json.dumps({"shelf-abs-saved": {"target": "body", "url": url, "token": token}})
+
+
 @router.post("")
 async def update_settings(request: Request):
     """Save integration settings.
@@ -150,7 +161,10 @@ async def update_settings(request: Request):
     invalidate_nav_cache()  # hardcover_token gates the Discover tab
     if request.headers.get("HX-Request") == "true":
         # A new page, so the token field is empty again.
-        return Response(headers={"HX-Redirect": "/settings"})
+        headers = {"HX-Redirect": "/settings"}
+        if "abs_url" in form or "abs_token" in form:
+            headers["HX-Trigger"] = _abs_saved_event()
+        return Response(headers=headers)
     return RedirectResponse(url="/settings", status_code=303)
 
 
@@ -261,8 +275,27 @@ async def update_vision_settings(
     return RedirectResponse(url="/settings", status_code=303)
 
 
+def _card_answer(request: Request, refusal: str | None = None):
+    """The answer of a card whose refusal is one sentence: Lending, Trash, Buy
+    links, Price alerts and Release radar. Call it after the write block has
+    closed. htmx gets a refusal as a fragment with a 200, because it swaps no
+    4xx, and the card keeps its edits; a save loads Settings again. The plain
+    form gets JSON or a redirect. `refusal` never holds a typed value: the
+    notification address is a secret."""
+    htmx = request.headers.get("HX-Request") == "true"
+    if refusal is None:
+        if htmx:
+            return Response(headers={"HX-Redirect": "/settings"})
+        return RedirectResponse(url="/settings", status_code=303)
+    if htmx:
+        return request.app.state.templates.TemplateResponse(
+            request, "fragments/settings/form_refusal.html", {"refusal": refusal})
+    return {"ok": False, "message": refusal}
+
+
 @router.post("/lending")
 async def update_lending_settings(
+    request: Request,
     lending_overdue_days: str = Form("28"),
     notify_url: str = Form(""),
     notify_format: str = Form("ntfy"),
@@ -278,15 +311,15 @@ async def update_lending_settings(
 
     days = numbers.whole(lending_overdue_days.strip() or "28", 0, checkouts.MAX_OVERDUE_DAYS)
     if days is None:
-        return {"ok": False, "message": i18n.gettext("Overdue days must be a whole number from 0 to 36,500")}
+        return _card_answer(request, i18n.gettext("Overdue days must be a whole number from 0 to 36,500"))
     fmt = (notify_format or "").strip()
     if fmt not in FORMATS:
-        return {"ok": False, "message": i18n.gettext("Unknown notification format")}
+        return _card_answer(request, i18n.gettext("Unknown notification format"))
     # A blank URL keeps the saved one; a typed one must be http(s) with a
     # host (D18). Refused before anything is written.
     url = notify_url.strip()
     if url and clear_notify_url != "on" and (url_err := validate_url(url)):
-        return {"ok": False, "message": url_err}
+        return _card_answer(request, url_err)
 
     with get_db() as db:
         for key, value in [
@@ -295,11 +328,11 @@ async def update_lending_settings(
             ("notify_format", fmt),
         ]:
             _upsert_setting(db, key, value, cleared=clear_notify_url == "on" and key == "notify_url")
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/trash")
-async def update_trash_settings(trash_retention_days: str = Form("180")):
+async def update_trash_settings(request: Request, trash_retention_days: str = Form("180")):
     """Save the Trash retention window.
 
     Separate from POST /api/settings on purpose, same as /lending: a partial
@@ -315,17 +348,18 @@ async def update_trash_settings(trash_retention_days: str = Form("180")):
     except ValueError:
         days = -1
     if not 0 <= days <= trash.MAX_TRASH_RETENTION_DAYS:
-        return {"ok": False, "message": i18n.gettext("Retention days must be a whole number")}
+        return _card_answer(request, i18n.gettext("Retention days must be a whole number"))
 
     with get_db() as db:
         _upsert_setting(db, "trash_retention_days", str(days))
         trash.settle_marker(db)
     trash.invalidate()
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/price-alerts")
 async def update_price_alert_settings(
+    request: Request,
     price_alert_threshold_pct: str = Form("15"),
     price_alert_nightly_cap: str = Form("100"),
 ):
@@ -347,18 +381,19 @@ async def update_price_alert_settings(
     threshold = _whole(price_alert_threshold_pct)
     cap = _whole(price_alert_nightly_cap)
     if not 1 <= threshold <= price_alerts.MAX_THRESHOLD_PCT:
-        return {"ok": False, "message": i18n.gettext("Drop threshold must be a whole number from 1 to %(max)s") % {"max": price_alerts.MAX_THRESHOLD_PCT}}
+        return _card_answer(request, i18n.gettext("Drop threshold must be a whole number from 1 to %(max)s") % {"max": price_alerts.MAX_THRESHOLD_PCT})
     if not 1 <= cap <= price_alerts.MAX_NIGHTLY_CAP:
-        return {"ok": False, "message": i18n.gettext("Books per night must be a whole number from 1 to %(max)s") % {"max": price_alerts.MAX_NIGHTLY_CAP}}
+        return _card_answer(request, i18n.gettext("Books per night must be a whole number from 1 to %(max)s") % {"max": price_alerts.MAX_NIGHTLY_CAP})
 
     with get_db() as db:
         _upsert_setting(db, "price_alert_threshold_pct", str(threshold))
         _upsert_setting(db, "price_alert_nightly_cap", str(cap))
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/buy-links")
 async def update_buy_links_settings(
+    request: Request,
     buy_links_bookshop_id: str = Form(""),
     buy_links_bookshop_host: str = Form(""),
     buy_links_amazon_tag: str = Form(""),
@@ -380,13 +415,13 @@ async def update_buy_links_settings(
     bookshop_host = buy_links_bookshop_host.strip() or buy_links.DEFAULT_BOOKSHOP_HOST
     amazon_host = buy_links_amazon_host.strip() or buy_links.DEFAULT_AMAZON_HOST
     if bookshop_id and not buy_links.BOOKSHOP_ID_RE.fullmatch(bookshop_id):
-        return {"ok": False, "message": i18n.gettext("Bookshop.org affiliate id is digits only, up to 12")}
+        return _card_answer(request, i18n.gettext("Bookshop.org affiliate id is digits only, up to 12"))
     if amazon_tag and not buy_links.AMAZON_TAG_RE.fullmatch(amazon_tag):
-        return {"ok": False, "message": i18n.gettext("Amazon tag may use letters, digits and hyphens, up to 40 characters")}
+        return _card_answer(request, i18n.gettext("Amazon tag may use letters, digits and hyphens, up to 40 characters"))
     if bookshop_host not in buy_links.BOOKSHOP_HOSTS:
-        return {"ok": False, "message": i18n.gettext("Unknown Bookshop.org site")}
+        return _card_answer(request, i18n.gettext("Unknown Bookshop.org site"))
     if amazon_host not in buy_links.AMAZON_HOSTS:
-        return {"ok": False, "message": i18n.gettext("Unknown Amazon marketplace")}
+        return _card_answer(request, i18n.gettext("Unknown Amazon marketplace"))
 
     with get_db() as db:
         _upsert_setting(db, "buy_links_bookshop_id", bookshop_id)
@@ -395,11 +430,11 @@ async def update_buy_links_settings(
         _upsert_setting(db, "buy_links_amazon_host", amazon_host)
         _upsert_setting(db, "buy_links_open_library",
                         "1" if buy_links_open_library.strip() == "1" else "")
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/release-radar")
-async def update_release_radar_settings(release_radar_cap: str = Form("50")):
+async def update_release_radar_settings(request: Request, release_radar_cap: str = Form("50")):
     """Save the release-radar daily series cap.
 
     Separate from POST /api/settings for the same reason as /price-alerts: a
@@ -414,11 +449,11 @@ async def update_release_radar_settings(release_radar_cap: str = Form("50")):
     except ValueError:
         cap = -1
     if not 1 <= cap <= release_radar.MAX_CAP:
-        return {"ok": False, "message": i18n.gettext("Series per day must be a whole number from 1 to %(max)s") % {"max": release_radar.MAX_CAP}}
+        return _card_answer(request, i18n.gettext("Series per day must be a whole number from 1 to %(max)s") % {"max": release_radar.MAX_CAP})
 
     with get_db() as db:
         _upsert_setting(db, "release_radar_cap", str(cap))
-    return RedirectResponse(url="/settings", status_code=303)
+    return _card_answer(request)
 
 
 @router.post("/labels")

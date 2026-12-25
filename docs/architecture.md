@@ -249,8 +249,9 @@ Routes live in `app/routers/`, one module per feature. Pages render full
 templates; HTMX endpoints render fragments from `app/templates/fragments/`.
 `TemplateResponse` is wrapped to inject `user`, `nav_tabs`, `trash_nag`,
 `borrow_nav`, `household` (the active library, with a translatable `role_label`),
-`households` (every membership), `reading_as` and `readers_nav` into every
-context (the last two under *Managed readers and Reading as*, below).
+`households` (every membership), `reading_as`, `readers_nav` and `bell` into
+every context (`reading_as` and `readers_nav` under *Managed readers and
+Reading as*, below).
 `household` and `households` are built
 from the user dict Auth already resolved, with no second query and no Jinja
 global, and are `None` and `[]` with no library. `trash_nag` is the owner's
@@ -276,6 +277,30 @@ linked to them), read on the same connection as the count. So a viewer's
 render runs no query, and an owner's or member's render of the account menu
 opens one connection for at most two statements. Neither value is cached (G13) or a Jinja global (G92). A failed read
 logs one warning and answers 0 and false: a count never fails a page.
+
+`bell` (`_NoticeBell`, same file) is the header's notice bell, and lazy in the
+same way. The rules are `app/services/notices.py`. `.shown` asks the role and
+the feature flags, with no query of its own; it is false for a viewer who is
+not a server admin, and while reading as a managed reader, because opening the
+bell marks the guardian's notices as seen. `.new` decides the dot on one
+connection per full page: `notices.has_new` stops at the first notice that is
+new, in the order requests, overdue loans, version, price drops, new volumes.
+Trash and missing covers are never asked, since they never light it. Two reads
+are shaped for this. `price_alerts.recent_drops` starts from the wishlist and
+walks `idx_price_history_item`. `release_radar.iter_recent` looks up one series
+at a time and stops at the first volume that counts; `visible_rows` looks up
+every watched series and must not run on a page load. There is no cache: with
+everything seen a page of a 5,000-item library pays about 4 ms, half of it for
+opening the connection, and a cache would have to be cleared for each person by
+every writer of a loan, a request, a price or an announcement. A failed read logs one warning and gives no dot.
+
+`POST /api/notices/open` returns the list and marks it as seen in one
+`BEGIN IMMEDIATE`. It is a POST because a GET must not write, and because a GET
+followed by a POST could mark a notice that arrived in between and was never
+shown. The page posts the library it was drawn for; another active library
+writes nothing. The notices are derived on each opening and stored nowhere, so
+one goes when its cause goes. What each person has seen is two `user_settings`
+keys (*Data*, below).
 
 ### The installed app's start page
 
@@ -540,15 +565,19 @@ with the cookie set.
 | stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
 | stays the guardian's | who **Record a finish** offers and may record for; the reads go to the people ticked, and the history drawn afterwards is the reader's | `household.actor()` in `finish_together` |
 | stays the guardian's | dismissing the card about a newer Shelf (`POST /settings/version/dismiss`); Home does not show the card while reading as | `request.state.user["id"]` in `version_page` |
-| stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL), the app start page | `user["id"]`, never the scope |
+| stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL, finished sharing), the app start page | `user["id"]`, never the scope |
 | stays the guardian's | the Audiobookshelf finished-listens import on the Account page, and the cross-library reads (search elsewhere, Store Mode's other-library codes) | they open their own connections under `user_scope(user["id"])`, which clears the actor |
+| stays the guardian's | who the **Finished by** line is shown to | `ACTOR_SQL` in `finished_by_live` |
 | stays the guardian's | the role every gate checks, and the role that decides `sees_private` | `request.state.user`; the actor's membership |
 | refused while reading as | `POST /api/hardcover/push/{item_id}`, `GET /api/hardcover/export/stream`, `GET /api/hardcover/import/stream`, `POST /api/import/archive` | `auth.require_self` |
 | refused while reading as | a write whose `X-Shelf-Reading-As` marker names someone else | `AuthMiddleware`, `409` |
 
 **History stays private.** An owner who is not a guardian cannot set the
 cookie (`POST /reading-as` answers `404`), and the Readers card lists names
-and guardians only, so no route shows them a reader's reads.
+and guardians only, so no route shows them a reader's reads. There is one
+exception to a private history: `finished_by_live` shows that a person finished
+an item, never a read, to the library's owners and members, and only for a person
+who turned it on. A managed reader cannot.
 
 ### The `/api/v1` surface
 
@@ -1082,7 +1111,7 @@ unscoped connection reads nothing.**
   `authors_live` (global rows, visible where one of this household's items
   uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
   also take the item visibility predicate (see *Item visibility* below).
-  The two exceptions have a predicate of their own. `wishlist_claims_live` adds to the
+  Three exceptions have a predicate of their own. `wishlist_claims_live` adds to the
   household filter that the actor (`ACTOR_SQL`: the signed-in person, even
   while they read as a reader) is a viewer of that household with
   `can_see_wishlist = 1`. Owners and members read it empty. It is built in
@@ -1091,7 +1120,15 @@ unscoped connection reads nothing.**
   win. See *The claim-secrecy invariant* below. `saved_searches_live` adds that
   the row's `user_id` is the actor, and is built there for the same
   reason: the stock view would show every member's searches to the whole
-  library.
+  library. `finished_by_live` is the one view that shows another person's
+  status, and only as pairs of item and person: the person named has
+  `share_finished = 1` in this library and their status for the item is `read`,
+  the actor is an owner or member of the library, and `sees_private = 1`, which
+  keeps `public_scope()` (share pages, API tokens) out. It follows the status and
+  not `user_reads`, so a Read set back to something else takes the name away,
+  though the finished read stays in the person's history. Its one reader is
+  `membership.finished_by`, called by the item page alone;
+  `tests/test_finished_by_privacy.py` pins both and walks every page.
   Three views are personal as well as scoped, and inherit their household
   through the item: `user_reads_live` holds the scope user's own reads of
   untrashed items this connection may see, `reading_entries_live` joins
@@ -1436,7 +1473,13 @@ any of them. The archive has one exception: it never carries
   years, then an undated finished read, then the open read); else a read is
   inserted — and then writes `reading.remote_projection` as the summary
   inside `reading.writing_back()`, so the status hook finds nothing left to
-  do. Fill, never overwrite: no present date is replaced. A Hardcover finish
+  do. A remote id held by a read of another item is left there and skipped,
+  except in Import library, for the item it matched or added:
+  `reading.release_hardcover_read_ids` first clears that link on the user's
+  reads of other live items in the household, because an earlier import had
+  put two volumes in one item. The old read keeps its dates. The scheduled
+  sync leaves such a link alone.
+  Fill, never overwrite: no present date is replaced. A Hardcover finish
   of precision 2 or 3 is stored as `YYYY-MM` or `YYYY`, which `finishes.py`
   reads by prefix (`names_month`, `names_year`), so it counts in its month
   or year and asserts no day; the read editor keeps such a stored value
@@ -1791,7 +1834,9 @@ it; `db_restore.restore` does the rest, in this order:
 4. Migrate it with `prepare_database(path)`, the code `init_db()` runs at a
    start, with no household and no user in scope, as at a start.
 5. Lift every `token_version` in it above the live maximum. If the live
-   database is too damaged to read, the current Unix time stands in.
+   database is too damaged to read, the current Unix time stands in. Set
+   `household_members.share_finished` to 0 in every library, so that an older
+   backup cannot undo a person's opting out.
 6. Save the live database as `shelf_before_restore_<YYYYMMDD_HHMMSS>.db` in
    `DATA_DIR`, mode 0600. It is written under a temp name and renamed when
    complete.
@@ -1879,7 +1924,12 @@ the reader's stored user-book ids belong to, `count_shared_reads` (whether
 shared reads count, written only through `app/services/shared_reads.py`), and
 `reading_goal.<household id>.<year>`, the yearly reading goal, written only
 through `app/services/reading_goals.py` and keyed by library because its count
-is — see *Households → Personal state*; `app/services/user_settings.py`), `users` (with
+is — see *Households → Personal state*, `bell_seen.<household id>`, JSON with
+the highest request, loan, price and announcement id the bell has listed to
+this person in that library and the time of the last opening, and
+`bell_seen_version`, the newest version it has listed, both written only by
+`app/services/notices.py`, which reads a damaged row as nothing seen;
+`app/services/user_settings.py`), `users` (with
 `is_server_admin`, the instance flag, `managed`, set on a managed reader that
 can never sign in, and `role`, a legacy mirror; see *Households* and
 *Request path → Managed readers and Reading as*), `reader_guardians` (who may
@@ -1890,7 +1940,9 @@ their library, and `created_at`; indexed on `guardian_id`; read only through
 `reader_guardians_live`; not in the portable archive), `households` +
 `household_members` + `household_invites` (libraries, who is in each in which
 role — plus `household_members.can_see_wishlist`, the gift-ideas flag, read
-as true only with `role = 'viewer'` — and single-use invite links stored as a SHA-256 hash with `role`,
+as true only with `role = 'viewer'`, and `household_members.share_finished`,
+the person's own choice to show what they have finished, written only by
+`membership.set_share_finished` for the signed-in person and set to 0 by a restore — and single-use invite links stored as a SHA-256 hash with `role`,
 `label`, `expires_at`, `used_at`, and `created_by`/`used_by`
 `ON DELETE SET NULL`), `settings` (k/v, secrets encrypted),
 `share_links` (a public link's token, scope and library, plus an optional
@@ -2355,7 +2407,12 @@ corrected repeat still lands. Of the rows that share a new barcode only one make
 an item: a later one counts once every row before it has failed. An archive record that renames the item its barcode
 found counts for the new title only when its update would pass every check the
 preview knows; otherwise the item stays under its old title. A second record
-that an ISBN or a barcode leads to the same item is a `repeat`. Rows are
+that an ISBN or a barcode leads to the same item is a `repeat`, and so is a
+second record with the ISBN of a book the import is about to add. A record that
+the create checks refuse does not count as that first one. A deleted record is out
+of date, so it is the `repeat` when the file holds a live record of the same ISBN
+and type, wherever each stands. If that live record cannot be added, the deleted
+one may still land in Trash, but it is never written over a live item. Rows are
 an item each in an archive, an Audible file and Shelf's own CSV, which is known by
 its `source` column; in any other CSV a repeated title is one book
 (`csv_pairs.rows_are_items`), and its second row takes an item of its own only when
@@ -2748,10 +2805,37 @@ household's scope and after that household's libraries are written, so a
 type that shares its ISBN, or else its normalized title and first author.
 The title is compared by `title_match.title_key`, after a leading English
 article and the subtitle are dropped, and a title that normalises to nothing
-never title-matches. `auto_link` keeps each title's key for the length of one
+never title-matches. `title_match.same_volume` then compares the numbers of the
+dropped part or, when that has none, of the stored subtitle. On `True` (the
+same numbers, or none) the two are linked. On `False` (other numbers, or one
+title goes on with a volume number) they are not. On `None` (one side alone has
+a number, which may be a year or an edition) they are linked only when all
+items with that title and a compatible author, the origin included, hold one
+set of numbers. When the origin has the number, the same must hold for the
+authors that fit the other item: one with no author fits two volumes whose
+authors are spelled differently. Import library asks the same function
+(`routers/hardcover._of_the_same_volume`). It takes an item on `None` only when
+the book, the items with that title and author, and those this run added hold
+one set of numbers, that item has no Hardcover id, and a numbered book brings one.
+`auto_link` keeps each title's keys for the length of one
 call, because it compares every origin with every item.
+
 The Related Media panel never infers one: a `related` or `adaptation` link
 exists because someone made it.
+
+**Import library matches a title under the write lock, and by its author.** The
+title index (`_TitleIndex`) is read before the first book and says only which
+ids to look at. `_title_candidates` takes in the items added since, then reads
+the candidates again under the lock that covers the write, and compares title
+and surname again. So an item that was renamed or trashed during the run is not
+written to, and one that a person added is found. Left out of the items added
+since are those linked to a Hardcover book. An item the run itself made is never a
+match by title, so two records of one title stay two items on a first import. It
+only shows the volume rule which volumes exist. Among the candidates,
+`authors.matches` compares the book's first author with the item's first author.
+If any agrees, only those stay; if none does, the ones linked to a Hardcover
+book drop out, since they are another person's book. An unlinked item comes
+before a linked one. Then the volume rule above decides.
 
 Secrets in `settings` are encrypted with a key kept *outside* the database
 (`data/encryption.key` or `SHELF_ENCRYPTION_KEY`), so a DB backup contains
@@ -3372,6 +3456,14 @@ Two kinds of writer stay outside the rule: a person's own choice, where the last
 request that adds the item and downloads its cover itself. A Hardcover import
 set to overwrite replaces covers on purpose.
 
+**A fetched synopsis follows the same idea** (`services/synopsis.py`), for the
+item page's button and for the bulk fill. `synopsis.read` gives what the lookup
+searches by, and `synopsis.store_if_empty` reads the item again under the write
+lock. It writes only when the item is live, has no synopsis, and has the same
+`isbn`, `title`, `authors` and `media_type`. An item that got a synopsis meanwhile
+counts as found and keeps it. The bulk fill reads each item just before its
+lookup, so one filled earlier in the run is not searched for.
+
 Misses are retried by a background **cover queue**
 (`services/cover_queue.py`). For an **audiobook with an ASIN**,
 `resolve_missing_cover` asks Audnexus for the Audible edition's cover after
@@ -3449,13 +3541,18 @@ than being shown as a genuine miss.
 item acts on the item or reports.** `app/services/barcode_resolve.resolve` is
 the one resolver for every existing-item mode: an exact copy-barcode match
 first (physical tables, so a trashed copy, a departed copy or a copy of a
-trashed item is still found and reported), then the ISBN and UPC reads. Its result is the item row
+trashed item is still found and reported), then the ISBN and UPC reads. The ISBN
+read looks for every form an old row may hold (`isbn_holder`, see the write
+funnels below). Its result is the item row
 plus `copy_id`, `copy_number`, `copy_location_id`, `copy_location_name`,
 `copy_in_trash`, `copy_left_on` and `copy_left_reason`, all empty unless a copy barcode matched. Inventory and Move
 relocate that copy alone (and clear its `missing_since` mark), Lookup names it, Add and Wishlist report the
 existing item before any provider lookup, and Lend, Return and Quick Rate act
 on the item. The ISBN read orders its rows live before trashed, then a row that
-can sit on a shelf before an `ebook` or a row with an `abs_id`, then by id. It
+can sit on a shelf before an `ebook` or a row with an `abs_id`, then the row
+stored under the ISBN-13, then by id. The UPC read orders live before trashed,
+then owned before not owned, then by id, because items of two types can share a
+barcode; Add's own look puts the chosen type before all of that. It
 is an order and not a filter, so an ebook alone still resolves. Shelf Fill passes
 `shelf_hint`, its media-type choice, and the read then picks by type instead,
 live before trashed. It may answer "no match", and Add then files the physical
@@ -3513,7 +3610,9 @@ paths and is never inserted. An expired session is the usual cause, and each
 path sees it differently. A typed scan goes through htmx and gets the 401 with
 `HX-Redirect`. `app.js` refuses it at `htmx:beforeOnLoad`, before htmx reads that
 header, so the page, its results and an open choice card stay. A pick on a card
-and Shelf Fill's **Look up again** are treated the same. The camera uses
+and Shelf Fill's **Look up again** are treated the same. While unsent scans exist
+only in memory, so is every other htmx request on the page (the scan queue,
+below). The camera uses
 `fetch()`, which follows the 303 to the sign-in page's 200, so both `onScan`
 functions test `resp.redirected` (or a 401) before `resp.ok`. Every path says
 *You are signed out. Sign in and try again.*, and the camera overlay adds a link
@@ -4241,7 +4340,31 @@ Shelf Fill barcode forms are the exception.** Their buttons are never disabled,
 and the scan queue puts focus in the barcode field when a scan is submitted,
 because a barcode scanner types into whatever has focus. Nothing moves focus when
 the reply lands: the next code may be half typed, or the user may be in another
-field.
+field. The one thing that may take it is a card with `autofocus`, by the next
+rule.
+
+**An answer may take the focus only if the user has not moved on since the
+request was sent.** htmx focuses the first `[autofocus]` in what it swaps in,
+whatever the user is doing. A listener in `static/js/app.js` applies the rule to
+every htmx answer, so a fragment only marks its control and needs nothing else:
+
+- At `htmx:beforeSend` it remembers which element has the focus, and its text.
+- At `htmx:beforeSwap` the user has moved on if another element has the focus, or
+  if the same field holds other text. The page body and an empty field do not
+  count.
+- At `htmx:afterSwap` it then takes `autofocus` off what was swapped in,
+  out-of-band parts included. Another answer's part that has not settled yet
+  keeps its own.
+
+The state is kept by the request's `xhr`, so with two requests out each answer is
+judged by its own. There are two special cases. A queued scan (below) is sent
+after its field was emptied, perhaps with the next code half typed already, so
+any text in the barcode field counts as moving on, even if it was there when the
+request went out. And if the answer replaced the element the user had moved to,
+nobody has the focus after the swap, so the new control still gets it. The
+decision is made at the swap because htmx may put the focus back on a new element
+with the old id before it settles, 20 ms later, and the two cases then look the
+same. A user who moves in those 20 ms can still lose the focus.
 
 **A client-side queue owns sending on Scan and Shelf Fill.**
 `static/js/scan-queue.js` serves each `form[data-scan-queue]`. It stops the
@@ -4261,22 +4384,32 @@ the queue.
 Two flags in the queue follow the session:
 
 - `signedOut` is true while the latest answer to a queued scan was the 401 with
-  `HX-Redirect`. A lost connection does not change it; any other answer clears
-  it, and so does a return from the browser's page cache. It shows the line with
-  the **Sign in** link above the buttons.
-- `askWho` is set by any signed-out answer on the page: a queued scan, a camera
-  scan, a pick or Look up again. Each raises `shelf:signed-out` on `document`.
-  Only a "same person" answer clears it. While it is set, Send again first reads the page again with a plain GET and compares
+  `HX-Redirect`. With the list only in memory, that 401 to any other request on
+  the page sets it too. So does Send again when it finds nobody signed in. A lost
+  connection does not change it. Any other answer clears it, but only to a scan
+  that went out after the last signed-out answer on the page (`signOuts` counts
+  them): an older one says nothing about the session now. A return from the
+  browser's page cache clears it too. It shows the line with the **Sign in** link
+  above the buttons.
+- `askWho` is set by two events on `document`. `shelf:signed-out` is raised by
+  any signed-out answer to a queued scan, a camera scan, a pick or Look up
+  again. `shelf:drawn-for-another` is raised when `app.js` refuses a 409 with
+  `HX-Refresh`, the answer to a page drawn for another person. With the list only
+  in memory, any htmx request on the page can raise either one. Only a "same
+  person" answer clears the flag. While it is set, Send again first reads the
+  page again with a plain GET and compares
   `data-scan-owner` (library, user, reader). A different owner, a sign-in page or
   no usable answer sends nothing and keeps the list. It outlives `signedOut`
   because an answered scan does not say who is signed in now.
 
 When the browser refuses `sessionStorage`, the list exists only in the page. The
 queue then marks its form `data-scan-queue-memory-only` while a scan is unsent.
-With the mark, every sign-in link on the page opens a new tab, and three reloads
-for a page drawn for another person do not happen: `checkReadingAs()`, the 409
-with `HX-Refresh` on a scan (which also sets `askWho`), and the camera's 409 on
-Scan. The refused scan writes nothing either way.
+With the mark, every sign-in link on the page opens a new tab, and `app.js`
+refuses at `htmx:beforeOnLoad` the two answers that would leave the page: the 401
+with `HX-Redirect` and the 409 with `HX-Refresh`. It does so for every htmx
+request on the page, such as a title search or a change of shelf. Two more
+reloads for a page drawn for another person do not happen: `checkReadingAs()`
+and the camera's 409 on Scan. The refused request writes nothing either way.
 
 **`GET /api/tags` is the one source for every tag datalist** on the add
 surfaces (Scan, Shelf Fill, Photo Intake). `static/js/tag-suggest.js` — a
@@ -5098,8 +5231,24 @@ template, keyed on the code), a `{"ok": false, "message": …}` body, a
 per-row `errors` line on CSV import. Two provider-backed boundaries also
 check the ISBN digit and the location *before* their lookup (`/api/scan`'s
 add mode, `/api/books/add`), so a mistyped value never costs a network call;
-lookup modes keep the permissive `to_isbn13`, so an old row whose stored
-ISBN fails the check is still found by a scan.
+lookup modes compare a code that fails the check only as it was scanned, so an
+old row that holds the same text is still found, and a computed digit never
+names a book nobody scanned.
+
+**An ISBN is looked for in every form a row may hold.** New rows store the
+ISBN-13, but an old one can hold the ISBN-10, or a text with hyphens or spaces,
+and the unique key takes that for another book. `services/isbn_holder.py` answers
+for both: `stored_forms` lists the texts this household holds a valid ISBN under,
+in Trash too, and `live_item` names the live item of one media type, the one
+stored under the ISBN-13 first. The adds (`/api/scan`, `/api/books/add`, manual
+add), Photo Intake, Store Mode, the barcode resolver, Import library and the
+Audiobookshelf sync's look for a new book all use it.
+Both functions run on the caller's connection, so they are safe under its write
+lock, and they never rewrite the stored text. `stored_forms` reads the whole ISBN
+index, about 2 ms for 20,000 items. The archive import therefore builds its own
+map once (`archive_match.old_isbn_forms`), and keeps the library's ISBN text when
+it updates such an item. CSV import and the Komga sync do not look for the old
+forms.
 
 **A user's value is refused; a provider's is dropped.** The funnel is strict
 in both cases. A value typed into a form, a CSV row, or the store queue is

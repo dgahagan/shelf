@@ -101,6 +101,20 @@
     </section>
     </div>
 
+    <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-share-finished" x-data="shareFinished">
+        <h2 class="text-lg font-bold">{{ _('Share what you have finished') }}</h2>
+        <p class="text-sm text-shelf-muted mt-1">{{ _("Tick a library to show your name to its owners and members on every item there whose status is Read, Watched or Played for you. If you used Shelf before version 0.103.0, check your statuses first: that upgrade gave every member a copy of the library's statuses. Your name also appears on items you finished before today and on finishes that a scheduled Hardcover sync brings in. People who join the library later see them too. Viewers do not see names. Your ratings, dates, journal and unfinished items stay private.") }}</p>
+        <div class="mt-4 space-y-2">
+            {% for h in user.households %}
+            <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" value="{{ h.id }}" autocomplete="off" @change="save($event)" disabled :disabled="saving" data-testid="share-finished-{{ h.id }}"
+                       {% if h.id in share_finished %}checked{% endif %} class="accent-shelf-accent">
+                <span class="wrap-anywhere">{{ h.name }}</span>
+            </label>
+            {% endfor %}
+        </div>
+    </section>
+
     {% if feature_on('api') %}
     <section class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6" data-testid="account-section-tokens">
         <h2 class="text-lg font-bold">{{ _('API tokens') }}</h2>

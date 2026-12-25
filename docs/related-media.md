@@ -17,7 +17,9 @@ Relationships are manual-first. Shelf adds only **Format** links by itself, and 
 
 For the title check, titles are compared in any script, without a leading *The*, *A* or *An* and without the subtitle, and accents on Latin and Greek letters do not matter. A title with no letter or digit matches nothing.
 
-If you remove a wrong link, it stays removed when the titles differ in that check and the items share no ISBN. Otherwise the next sync or import adds it again. The [item page guide](user-guide/items.md) shows where links appear.
+Numbers after the title must agree too, in the title or in the item's subtitle field, so *Saga: Volume 1* is not linked to *Saga: Volume 2*. A title that goes on with a volume number is not linked to the title alone (*Saga*). Another number that only one of the two has, such as a year or an edition, does not stop a link, unless your items show that the title has several volumes. Numbers written as words (*Book Two*) are not read.
+
+If you remove a wrong link, it stays removed when the titles or these numbers differ in that check and the items share no ISBN. Otherwise the next sync or import adds it again. A sync or import never removes a link, so a wrong one that is already there stays until you remove it. The [item page guide](user-guide/items.md) shows where links appear.
 
 ## Using Related Media
 

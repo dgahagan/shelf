@@ -150,8 +150,12 @@ a server admin owns or is a member of the library. Viewers get no digest. It
 uses the same ntfy or webhook format as [loan reminders](lending.md#reminders).
 On a server with more than one library, the title names the library, like
 `Shelf · Riverside: 2 wishlist price drops`. Two people who saved the same URL
-get one message. With no URL that applies, prices are still recorded; you
-just get no message.
+get one message. With no URL that applies, prices are still recorded, and
+nothing is sent.
+
+Owners and members also see each drop in [the notice bell](home.md#the-notice-bell)
+for 14 days, with or without a URL. It goes sooner if the price rises again or
+the book leaves the wishlist.
 
 On a wishlisted book's page, a line under the title shows the latest price
 and, if it has changed, the previous one: *List price $8.49 · was $12.99 on

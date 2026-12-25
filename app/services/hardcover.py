@@ -1,6 +1,7 @@
 """Hardcover.app GraphQL API client for book metadata and library sync."""
 
 import asyncio
+import json
 import logging
 import re
 from datetime import date
@@ -11,11 +12,12 @@ import httpx
 from app import live_user
 from urllib.parse import urlsplit
 
-from app import config
+from app import config, numbers
 from app.config import BOOK_MEDIA_TYPES
+from app.row_ids import SQLITE_INT_MAX, SQLITE_INT_MIN
 from app.services import authors as authors_svc
 from app.services import item_write, outbound, provider_result, reading, user_settings
-from app.services.provider_fields import number, objects, record, text, whole
+from app.services.provider_fields import first_text, number, objects, record, text, whole
 from app.services.isbn import canonical_isbn_pair, isbn13_to_isbn10, validate_isbn10
 from app.services import rating as rating_svc
 from app.services.item_write import fill_personal_if_unset, update_item_fields
@@ -500,6 +502,19 @@ def _parse_reads(raw) -> list[dict] | None:
     ]
 
 
+# The results page posts the id back through the browser, which rounds a whole
+# number above this one.
+_MAX_BOOK_ID = 2**53 - 1
+
+
+def _whole_or_text(value, low: int = SQLITE_INT_MIN, high: int = SQLITE_INT_MAX) -> int | None:
+    """A whole number, or one written in text: the search index sends its ids so."""
+    if isinstance(value, str):
+        return numbers.whole(value, low, high)
+    value = whole(value)
+    return value if value is not None and low <= value <= high else None
+
+
 async def search_books(query_str: str, client: httpx.AsyncClient, token: str | None = None) -> list[dict]:
     """Search Hardcover for books by title/author. Returns list of book summaries."""
     query = """
@@ -510,74 +525,52 @@ async def search_books(query_str: str, client: httpx.AsyncClient, token: str | N
     }
     """
     data = await _graphql(query, {"q": query_str}, token=token, client=client)
-    if not data or not data.get("search"):
-        return []
-
-    results = data["search"].get("results") or {}
     # Results is a Typesense-style response with hits[].document
+    results = record(record(data).get("search")).get("results")
     if isinstance(results, str):
-        import json
         try:
             results = json.loads(results)
-        except Exception:
+        except (ValueError, RecursionError):
             return []
 
-    hits = results.get("hits", []) if isinstance(results, dict) else results
-
     books = []
-    for hit in hits:
-        doc = hit.get("document", hit) if isinstance(hit, dict) else {}
-        if not doc.get("title"):
+    for hit in objects(results.get("hits") if isinstance(results, dict) else results):
+        doc = record(hit.get("document", hit))
+        title = text(doc.get("title"))
+        if not title:
             continue
 
-        # Extract cover URL from image object
-        cover_url = None
+        # The cover is an object with the address, or the address itself
         img = doc.get("image")
-        if isinstance(img, dict):
-            cover_url = img.get("url")
-        elif isinstance(img, str):
-            cover_url = img
+        cover_url = text(img.get("url") if isinstance(img, dict) else img)
 
         # Authors — this search index's author_names is a list for most docs
         # but a bare string for some, so wrap the string case before the funnel.
-        # Any other shape is dropped here: this loop has no parse guard, so a
-        # TypeError from join_names would reach the caller as a 500.
-        raw = doc.get("author_names") or []
-        if isinstance(raw, str):
-            names = [raw]
-        elif isinstance(raw, (list, tuple)):
-            names = raw
-        else:
-            names = []
-        authors = authors_svc.join_names(names)
+        # Any other shape is dropped here: join_names raises on it.
+        names = doc.get("author_names")
+        if isinstance(names, str):
+            names = [names]
+        authors = authors_svc.join_names(names if isinstance(names, list) else [])
 
         # Series
         series = doc.get("featured_series")
-        series_name = None
-        series_position = None
         if isinstance(series, dict):
-            series_name = series.get("name")
-            series_position = series.get("position")
-        elif doc.get("series_names"):
-            sn = doc["series_names"]
-            series_name = sn[0] if isinstance(sn, list) and sn else None
-
-        # ISBNs
-        isbns = doc.get("isbns", [])
-        isbn = isbns[0] if isbns else None
+            series_name, series_position = text(series.get("name")), number(series.get("position"))
+        else:
+            series_name, series_position = first_text(doc.get("series_names")), None
 
         books.append({
-            "hardcover_book_id": int(doc["id"]) if doc.get("id") else None,
-            "title": doc["title"],
+            "hardcover_book_id": _whole_or_text(doc.get("id"), 1, _MAX_BOOK_ID),
+            "title": title,
             "authors": authors,
             "cover_url": cover_url,
-            "year": doc.get("release_year"),
-            "description": doc.get("description"),
+            "year": _whole_or_text(doc.get("release_year")),
+            "description": text(doc.get("description")),
             "series_name": series_name,
             "series_position": series_position,
-            "isbn": isbn,
-            "rating": doc.get("rating"),
-            "pages": doc.get("pages"),
+            "isbn": first_text(doc.get("isbns")),
+            "rating": number(doc.get("rating")),
+            "pages": whole(doc.get("pages")),
         })
     return books
 
@@ -1334,11 +1327,9 @@ async def get_series_description(series_name: str, token: str, client: httpx.Asy
     }
     """
     data = await _graphql(query, {"name": series_name}, token=token, client=client)
-    if not data or not data.get("series"):
-        return None
-    for entry in data["series"]:
-        description = (entry or {}).get("description")
-        if isinstance(description, str) and description.strip():
+    for entry in objects(record(data).get("series")):
+        description = text(entry.get("description"))
+        if description:
             return description.strip()
     return None
 

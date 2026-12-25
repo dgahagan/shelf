@@ -126,7 +126,13 @@
                 {% if user %}
                 <div class="flex items-center gap-1">
                 <button id="page-launcher-trigger" type="button" hidden aria-controls="page-launcher" aria-haspopup="dialog"
-                        title="{{ _('Go to page (Ctrl/Cmd+K)') }}" class="px-2 py-2 text-xs text-shelf-muted hover:text-white">{{ _('Go to page') }}</button>
+                        title="{{ _('Go to page (Ctrl/Cmd+K)') }}" class="px-2 py-2 text-xs text-shelf-muted hover:text-white">
+                    {# An icon below xl: with the bell, the words wrap there in German. #}
+                    <svg class="w-5 h-5 xl:hidden" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                    <span class="sr-only xl:not-sr-only">{{ _('Go to page') }}</span>
+                </button>
+                {# Guarded for a hand-built environment without the key (G92). #}
+                {% if bell is defined and bell and bell.shown %}{% include "fragments/bell.html" %}{% endif %}
                 {% include "fragments/account_menu.html" %}
                 </div>
                 {% endif %}

@@ -91,8 +91,8 @@ def test_owner_hides_and_reveals_items_for_viewers(live_server, browser, authed_
     # The viewer, through the same admin UI a library would use.
     owner.goto(f"{base}/settings")
     owner.get_by_role("button", name="Users").click()
-    owner.fill('input[placeholder="Username"]', username)
-    owner.fill('input[placeholder="Password (min 8 chars)"]', password)
+    owner.get_by_test_id("new-user-form").get_by_label("Username", exact=True).fill(username)
+    owner.get_by_test_id("new-user-form").get_by_label("Password (min 8 chars)", exact=True).fill(password)
     owner.locator('select[x-model="newRole"]').select_option("viewer")
     owner.get_by_role("button", name="Add User").click()
     expect(owner.locator("span.text-shelf-success")).to_contain_text("created")

@@ -56,12 +56,47 @@ def test_add_user_succeeds(live_server, authed_page):
     """Filling in the Add User form creates the user and lists it."""
     _open_users_tab(authed_page, live_server)
 
-    authed_page.fill('input[placeholder="Username"]', "e2enewuser")
-    authed_page.fill('input[placeholder="Password (min 8 chars)"]', "password123")
+    authed_page.get_by_test_id("new-user-form").get_by_label("Username", exact=True).fill("e2enewuser")
+    authed_page.get_by_test_id("new-user-form").get_by_label("Password (min 8 chars)", exact=True).fill("password123")
     authed_page.get_by_role("button", name="Add User").click()
 
     expect(authed_page.locator("span.text-shelf-success")).to_contain_text("created")
     expect(authed_page.locator("text=@e2enewuser")).to_be_visible()
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_every_field_for_a_new_account_has_a_visible_label(live_server, authed_page, width):
+    """A hint inside a field goes with the first letter, so it is no label."""
+    pg = authed_page
+    pg.set_viewport_size({"width": width, "height": 800})
+    pg.goto(f"{live_server['url']}/settings")
+    pg.get_by_test_id("tab-users").click()
+    form = pg.get_by_test_id("new-user-form")
+    username = f"e2elabelled{width}"
+
+    fields = {name: form.get_by_label(name, exact=True) for name in (
+        "Username", "Display Name (optional)", "Password (min 8 chars)", "Library", "Role")}
+    fields["Username"].fill(username)
+    fields["Display Name (optional)"].fill(f"Labelled {width}")
+    fields["Password (min 8 chars)"].fill("password123")
+    # The options are drawn after the libraries have been fetched.
+    expect(fields["Library"].locator("option")).not_to_have_count(0)
+    fields["Role"].select_option("viewer")
+    for name, field in fields.items():
+        label = form.locator(f'label[for="{field.get_attribute("id")}"]')
+        expect(label).to_have_text(name)
+        expect(label).to_be_visible()
+        above, box = label.bounding_box(), field.bounding_box()
+        assert above["y"] + above["height"] <= box["y"] + 1, (name, above, box)
+        assert abs(above["x"] - box["x"]) < 2, (name, above, box)
+
+    with pg.expect_response(lambda r: r.url.endswith("/api/users") and r.request.method == "POST") as made:
+        pg.get_by_role("button", name="Add User").click()
+    assert made.value.json()["ok"]
+    expect(pg.get_by_text(f"@{username}")).to_be_visible()
+    # The form is empty again, and every field still says what it is.
+    expect(fields["Username"]).to_have_value("")
+    expect(form.locator("label")).to_have_count(5)
 
 
 def test_add_user_surfaces_server_rejection(live_server, authed_page):
@@ -80,8 +115,8 @@ def test_add_user_surfaces_server_rejection(live_server, authed_page):
     )
 
     _open_users_tab(authed_page, live_server)
-    authed_page.fill('input[placeholder="Username"]', "e2erejecteduser")
-    authed_page.fill('input[placeholder="Password (min 8 chars)"]', "password123")
+    authed_page.get_by_test_id("new-user-form").get_by_label("Username", exact=True).fill("e2erejecteduser")
+    authed_page.get_by_test_id("new-user-form").get_by_label("Password (min 8 chars)", exact=True).fill("password123")
     authed_page.get_by_role("button", name="Add User").click()
 
     expect(authed_page.locator("text=Request failed (403)")).to_be_visible()
@@ -945,6 +980,162 @@ def test_an_old_audiobookshelf_message_goes_when_a_save_starts(abs_card):
     with page.expect_navigation(url=f"{server['url']}/settings"):
         page.click("#abs-save")
     expect(page.locator("#abs_public_url")).to_have_value("https://second.example")
+
+
+def _save_with_the_load_stopped(page, server):
+    """Save the card. Settings loads again after it, and a 204 stops that load,
+    so the old page stays on screen."""
+    address, stopped = f"{server['url']}/settings", []
+
+    def stop(route):
+        route.fulfill(status=204)
+        stopped.append(route)
+
+    page.route(address, stop)
+    page.click("#abs-save")
+    for _ in range(100):
+        if stopped:
+            break
+        page.wait_for_timeout(50)
+    assert stopped, "the save did not load Settings again"
+    page.unroute(address)
+
+
+def test_sync_now_goes_on_when_the_load_after_a_save_is_stopped(own_settings):
+    server, page = own_settings
+    page.goto(f"{server['url']}/settings?tab=integrations")
+    sync = page.get_by_test_id("abs-sync-now")
+    page.fill("#abs_url", "http://saved.example:13378")
+    page.fill("#abs_token", "abs-typed-token")
+    expect(sync).to_contain_text("Save your settings to sync")
+    expect(sync).to_be_disabled()
+    _save_with_the_load_stopped(page, server)
+    expect(sync).to_contain_text("Sync Now")
+    expect(sync).to_be_enabled()
+    expect(page.locator("#abs_token")).to_have_value("abs-typed-token")  # the old page
+
+
+def test_sync_now_goes_off_after_the_token_is_removed(abs_card):
+    server, page, _ = abs_card
+    sync = page.get_by_test_id("abs-sync-now")
+    expect(sync).to_contain_text("Sync Now")
+    expect(sync).to_be_enabled()
+    page.locator("[name=clear_abs_token]").check()
+    _save_with_the_load_stopped(page, server)
+    expect(sync).to_contain_text("Save your settings to sync")
+    expect(sync).to_be_disabled()
+    assert _abs_rows(server)["abs_token"] == ""
+
+
+# --- Lending, Trash, Buy links, Price alerts and Release radar ----------------
+
+# A card: its tab, a value the browser accepts and Shelf refuses, the other
+# fields as the person left them, a value that is fine, and Shelf's sentence.
+SENTENCE_CARDS = {
+    "lending": ("library", {"lending_overdue_days": "1e2"},
+                {"notify-format-input": "webhook", "notify-url-input": "https://ntfy.example/typed"},
+                {"lending_overdue_days": "30"}, "Overdue days must be a whole number from 0 to 36,500"),
+    "trash": ("library", {"trash_retention_days": "5.0"}, {},
+              {"trash_retention_days": "90"}, "Retention days must be a whole number"),
+    "buy-links": ("library", {"buy_links_bookshop_id": "abc"},
+                  {"buy_links_amazon_tag": "typed-20", "buy_links_amazon_host": "www.amazon.co.uk"},
+                  {"buy_links_bookshop_id": "513"}, "Bookshop.org affiliate id is digits only, up to 12"),
+    "price-alerts": ("integrations", {"price_alert_threshold_pct": "1e1"}, {"price_alert_nightly_cap": "70"},
+                     {"price_alert_threshold_pct": "20"}, "Drop threshold must be a whole number from 1 to 100"),
+    "release-radar": ("integrations", {"release_radar_cap": "5.0"}, {},
+                      {"release_radar_cap": "30"}, "Series per day must be a whole number from 1 to 200"),
+}
+
+
+def _settings_rows(server):
+    conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
+    try:
+        return dict(conn.execute("SELECT key, value FROM settings").fetchall())
+    finally:
+        conn.close()
+
+
+@pytest.fixture
+def own_settings(server_factory, browser):
+    """A signed-in page on a server of the test's own."""
+    server = server_factory()
+    page = _sign_in(browser, server["url"], _run_setup_wizard(browser, server["url"]))
+    yield server, page
+    assert_page_clean(page)
+    page.context.close()
+
+
+def _fill_card(page, values):
+    for name, value in values.items():
+        field = page.locator(f"#{name}")
+        if field.evaluate("el => el.tagName") == "SELECT":
+            field.select_option(value)
+        else:
+            field.fill(value)
+
+
+@pytest.mark.parametrize("card", SENTENCE_CARDS)
+def test_a_refused_card_keeps_its_edits_and_shows_why_above_save(own_settings, card):
+    server, page = own_settings
+    tab, bad, others, good, says = SENTENCE_CARDS[card]
+    before = _settings_rows(server)
+    typed = {**others, **bad}
+    message = page.locator(f"#{card}-message").get_by_role("alert")
+    for width, height in ((390, 844), (1280, 560)):
+        page.set_viewport_size({"width": width, "height": height})
+        for edge in ("bottom", "top"):
+            page.goto(f"{server['url']}/settings?tab={tab}")
+            if edge == "top":
+                # Trash is the last card of its tab: without room below it, its
+                # Save cannot be scrolled up to the bar.
+                page.locator("main").evaluate("el => { el.style.paddingBottom = '100vh'; }")
+            _fill_card(page, typed)
+            seen = {}
+            for turn in ("first", "second"):
+                seen[turn] = _refusal_at_the_edge(page, card, edge)
+                expect(message).to_have_text(says)
+                for name, value in typed.items():
+                    expect(page.locator(f"#{name}")).to_have_value(value)
+            assert not _hidden(seen), (width, edge, _hidden(seen))
+    assert _settings_rows(server) == before
+
+    _fill_card(page, good)
+    with page.expect_navigation(url=f"{server['url']}/settings"):  # G83
+        page.click(f"#{card}-save")
+    expect(message).to_have_count(0)
+    shown = {**others, **good}
+    shown.pop("notify-url-input", None)  # a secret: its field is empty again
+    for name, value in shown.items():
+        expect(page.locator(f"#{name}")).to_have_value(value)
+    after = _settings_rows(server)
+    assert {k: after[k] for k in good} == good
+    if card == "lending":
+        assert after["notify_url"] and "ntfy.example" not in after["notify_url"]
+
+
+@pytest.mark.parametrize("card,name", [
+    ("lending", "lending_overdue_days"), ("trash", "trash_retention_days"),
+    ("price-alerts", "price_alert_threshold_pct"), ("price-alerts", "price_alert_nightly_cap"),
+    ("release-radar", "release_radar_cap"),
+])
+def test_an_unreadable_number_is_stopped_by_the_browser(own_settings, card, name):
+    """Sent, it would arrive blank, and blank is saved as the default."""
+    server, page = own_settings
+    before = _settings_rows(server)
+    page.goto(f"{server['url']}/settings?tab={SENTENCE_CARDS[card][0]}")
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if r.method == "POST" else None)
+    field = page.locator(f"#{name}")
+    field.fill("")
+    field.press("e")
+    assert field.evaluate("el => el.validity.badInput")
+    page.locator(f"#{card}-save").focus()
+    page.keyboard.press("Enter")
+    # The browser shows its own message at the field and puts the focus there.
+    expect(field).to_be_focused()
+    page.evaluate(TWO_FRAMES)
+    assert not sent
+    assert _settings_rows(server) == before
 
 
 # --- Backup & Restore -------------------------------------------------------

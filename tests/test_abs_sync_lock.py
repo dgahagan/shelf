@@ -142,7 +142,7 @@ def test_a_conflict_is_logged_after_the_lock_is_released(client, db, monkeypatch
 READS = {
     "abs_id": "FROM items WHERE abs_id = ?",
     "isbn of a linked item": "WHERE isbn = ? AND media_type = ? AND id != ?",
-    "isbn of a new item": "WHERE isbn = ? AND media_type = ?\n",
+    "isbn of a new item": "WHERE media_type = ? AND isbn IN (",
     "adopted item": "FROM items_live WHERE id = ?",
     "barcode": "JOIN items_live other ON other.upc = mine.upc",
 }

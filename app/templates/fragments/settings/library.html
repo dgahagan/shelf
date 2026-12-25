@@ -263,7 +263,11 @@
         {{ feature_notes.feature_off_note('lending') }}
         <p class="text-sm text-shelf-muted mb-4">{{ _('Loans past their due date — or, when no due date was set, out longer than the window below — show an') }} <span class="text-shelf-error">{{ _('Overdue') }}</span> {{ _('badge. Configure a notification URL to get a daily digest of overdue loans.') }}</p>
         <p class="text-xs text-shelf-muted mb-4">{{ _('This server-wide URL receives a library\'s reminders and digests only when a server admin owns or is a member of that library.') }}</p>
-        <form method="POST" action="{{ base_path }}/api/settings/lending" class="space-y-4">
+        {# Sent by htmx, so a refusal swaps only the message above Save. No
+           `novalidate`, here or on the four cards like it: the browser would send an
+           unreadable number as blank, and blank is saved as the default (G270). #}
+        <form method="POST" action="{{ base_path }}/api/settings/lending" class="space-y-4" data-keep-edits
+              hx-post="{{ base_path }}/api/settings/lending" hx-target="#lending-message" hx-swap="innerHTML" hx-sync="this:replace">
             <div>
                 <label for="lending_overdue_days" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Overdue after (days, for loans without a due date — 0 disables)') }}</label>
                 <input type="number" id="lending_overdue_days" name="lending_overdue_days" min="0" max="36500" step="1"
@@ -298,7 +302,8 @@
                 </label>
                 {% endif %}
             </div>
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <div id="lending-message" data-form-message class="empty:hidden"></div>
+            <button type="submit" id="lending-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save Lending Settings') }}
             </button>
         </form>
@@ -365,7 +370,8 @@
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6">
         <h2 class="text-lg font-semibold mb-1">{{ _('Trash') }}</h2>
         <p class="text-sm text-shelf-muted mb-4">{{ _('Deleted items and copies stay in Trash until someone restores them or an admin deletes them permanently. Nothing is deleted on a timer: past this window, an admin is prompted to empty them.') }}</p>
-        <form method="POST" action="{{ base_path }}/api/settings/trash" class="space-y-4">
+        <form method="POST" action="{{ base_path }}/api/settings/trash" class="space-y-4" data-keep-edits
+              hx-post="{{ base_path }}/api/settings/trash" hx-target="#trash-message" hx-swap="innerHTML" hx-sync="this:replace">
             <div>
                 <label for="trash_retention_days" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Prompt to empty Trash after (days — 0 never prompts)') }}</label>
                 <input type="number" id="trash_retention_days" name="trash_retention_days" min="0" max="36500" step="1" required
@@ -373,7 +379,8 @@
                        class="w-32 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             </div>
             <p class="text-xs text-shelf-muted">{{ _('Browse the deleted items and copies themselves from the account menu → Library → Trash.') }}</p>
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <div id="trash-message" data-form-message class="empty:hidden"></div>
+            <button type="submit" id="trash-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>
         </form>

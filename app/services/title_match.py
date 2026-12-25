@@ -39,6 +39,11 @@ all the words it was given, so the wrong answer usually has *more* words, and
 stripping decoration or allowing a near match would accept it ("Dune" for
 *Dune: House Atreides*). It looks at every name of the record instead, and
 fails closed.
+
+`same_volume` keeps **volumes** apart where a caller drops the subtitle before
+it compares titles: the Hardcover import and the format links. It looks only at
+the numbers after the main title, and it can answer "cannot tell". Numbers
+written as words ("Book Two") are not read.
 """
 
 import difflib
@@ -213,6 +218,58 @@ def key_numbers(key: str) -> list[str]:
         else:
             numbers.extend(run.lstrip("0") or "0" for run in re.findall("[0-9]+", word))
     return numbers
+
+
+def _starts_with_volume(subtitle: str) -> bool:
+    """True when a subtitle key starts with a volume number: one of its first
+    two words is a number of at most three digits, or a roman numeral.
+
+    So "volume 2", "band 2" and "2" do, in any language. A year has four
+    digits, and in "50th anniversary" the number does not stand alone. The word
+    "i" counts only as the last word: "volume i", not "how i found myself".
+    """
+    words = subtitle.split()
+    for at, word in enumerate(words[:2]):
+        if word == "i":
+            if at == len(words) - 1:
+                return True
+        elif word in _ROMAN or (word.isdigit() and len(word.lstrip("0")) <= 3):
+            return True
+    return False
+
+
+def subtitle_keys(dropped: str, stored: str | None) -> tuple[str, str]:
+    """What `same_volume` compares: the `title_key` of the part of the title the
+    caller dropped, and that of the item's stored subtitle."""
+    return title_key(dropped), title_key(stored or "")
+
+
+def subtitle_numbers(keys: tuple[str, str]) -> tuple[str, ...]:
+    """The numbers of the dropped part, or of the stored subtitle if it has none."""
+    dropped, stored = keys
+    return tuple(key_numbers(dropped) or key_numbers(stored))
+
+
+def same_volume(a: tuple[str, str], b: tuple[str, str]) -> bool | None:
+    """Whether two books are one volume, by the `subtitle_keys` of each.
+
+    The caller has already found that they have the same main title.
+
+    - True: both have the same numbers in the same order, or neither has any.
+    - False: both have numbers and they differ, or only one has and its title
+      goes on with a volume number ("Saga" and "Saga: Volume 2").
+    - None, cannot tell: only one has numbers, and they may be a year, an
+      edition or a place in a series. A number that is only in the stored
+      subtitle is always this case, because providers store "Book 1 of The
+      Wheel of Time" there for an ordinary book.
+    """
+    ours, theirs = subtitle_numbers(a), subtitle_numbers(b)
+    if ours == theirs:
+        return True
+    if ours and theirs:
+        return False
+    dropped = (a if ours else b)[0]
+    return False if _starts_with_volume(dropped) else None
 
 
 def keys_match(a: str, b: str, threshold: float) -> bool:

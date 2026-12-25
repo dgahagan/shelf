@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 from app.config import MEDIA_TYPES, BOOK_MEDIA_TYPES, HTTP_TIMEOUT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGE, BULK_VISIBILITY_MAX, canonical_media_type, status_labels
 from app.database import get_db, get_setting, gc_orphaned_series_meta
 from app.json_body import json_object
-from app.services import finish_together, membership, reading
+from app.services import finish_together, isbn_holder, membership, reading
 from app.routers.series import MAX_SERIES_NAME
 from app.routers import items_browse, items_common
 from app.routers import items_scan_modes, scan_copy_left, scan_inventory
@@ -71,10 +71,7 @@ def _find_duplicate_item(db, isbn13: str | None, upc_code: str | None, media_typ
     caller can report a duplicate instead of letting IntegrityError escape.
     """
     if isbn13:
-        row = db.execute(
-            "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-            (isbn13, media_type),
-        ).fetchone()
+        row = isbn_holder.live_item(db, isbn13, media_type)
         if row:
             return dict(row)
     if upc_code:
@@ -503,10 +500,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
     promoted = False
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        existing = db.execute(
-            "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-            (isbn13, media_type),
-        ).fetchone()
+        existing = isbn_holder.live_item(db, isbn13, media_type)
         if existing and mode != "wishlist":
             promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
     if existing:
@@ -606,10 +600,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
             # reach the caller as a 500 (F-BUG-1).
             with get_db() as db:
                 db.execute("BEGIN IMMEDIATE")
-                existing = db.execute(
-                    "SELECT id, title FROM items_live WHERE isbn = ? AND media_type = ?",
-                    (isbn13, media_type),
-                ).fetchone()
+                existing = isbn_holder.live_item(db, isbn13, media_type)
                 promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
             if existing is None:
                 raise
@@ -1452,10 +1443,8 @@ async def _push_status_to_hardcover(item_id: int, status: str):
 @router.post("/items/{item_id}/fetch-synopsis")
 async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"))):
     """Look up a description for an item that's missing one."""
+    item = synopsis_svc.read(item_id)
     with get_db() as db:
-        item = db.execute(
-            "SELECT isbn, title, authors FROM items_live WHERE id = ?", (item_id,)
-        ).fetchone()
         hc_token = get_setting(db, "hardcover_token")
         google_api_key = get_setting(db, "google_books_api_key")
     if not item:
@@ -1466,12 +1455,7 @@ async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"
             item["isbn"], item["title"], item["authors"], client,
             hc_token=hc_token, google_api_key=google_api_key)
 
-    if desc:
-        with get_db() as db:
-            db.execute(
-                "UPDATE items SET description = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
-                (desc, item_id),
-            )
+    if desc and synopsis_svc.store_if_empty(item_id, item, desc):
         return {"ok": True}
     return {"ok": False, "message": i18n.gettext("No synopsis found")}
 
@@ -1482,7 +1466,7 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
     placeholders = ",".join("?" * len(synopsis_svc.SYNOPSIS_MEDIA_TYPES))
     with get_db() as db:
         items = db.execute(
-            f"SELECT id, isbn, title, authors FROM items_live "
+            f"SELECT id, isbn, title FROM items_live "
             f"WHERE (description IS NULL OR description = '') "
             f"AND media_type IN ({placeholders}) ORDER BY id",
             synopsis_svc.SYNOPSIS_MEDIA_TYPES,
@@ -1500,31 +1484,30 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
     async def run_backfill():
         results = {"success": 0, "failed": 0, "total": len(items)}
         try:
-            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-                for i, item in enumerate(items, 1):
-                    desc = None
-                    try:
-                        desc = await synopsis_svc.fetch_description(
-                            item["isbn"], item["title"], item["authors"], client,
-                            hc_token=hc_token, google_api_key=google_api_key)
-                    except Exception:
-                        logger.exception("Synopsis fetch failed for item %d", item["id"])
-                    if desc:
-                        with get_db() as db:
-                            db.execute(
-                                "UPDATE items SET description = ?, updated_at = datetime('now') WHERE id = ? AND household_id = (SELECT household_id FROM temp._scope)",
-                                (desc, item["id"]),
-                            )
-                        results["success"] += 1
-                        status = "found"
-                    else:
-                        results["failed"] += 1
-                        status = "not found"
-
-                    await queue.put({
-                        "type": "progress", "current": i, "total": len(items),
-                        "title": item["title"] or item["isbn"], "status": status,
-                    })
+            # The idle connection keeps the WAL open between the items (G264).
+            with get_db():
+                async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+                    for i, listed in enumerate(items, 1):
+                        found, item = False, None
+                        try:
+                            # Read at its turn: the run is long, and the item may
+                            # have a synopsis by now, or be gone.
+                            item = synopsis_svc.read(listed["id"])
+                            if item and item["description"]:
+                                found = True
+                            elif item and item["media_type"] in synopsis_svc.SYNOPSIS_MEDIA_TYPES:
+                                desc = await synopsis_svc.fetch_description(
+                                    item["isbn"], item["title"], item["authors"], client,
+                                    hc_token=hc_token, google_api_key=google_api_key)
+                                found = bool(desc) and synopsis_svc.store_if_empty(listed["id"], item, desc)
+                        except Exception:
+                            logger.exception("Synopsis fetch failed for item %d", listed["id"])
+                        results["success" if found else "failed"] += 1
+                        shown = item or listed
+                        await queue.put({
+                            "type": "progress", "current": i, "total": len(items),
+                            "title": shown["title"] or shown["isbn"], "status": "found" if found else "not found",
+                        })
 
             await queue.put({"type": "done", **results})
         except Exception:

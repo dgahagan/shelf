@@ -304,7 +304,7 @@ number beside the heading is the total.
 
 | Reason | What it means | What you can do |
 |---|---|---|
-| the same item as another row | The file lists it twice: one ISBN, barcode or ASIN in two rows, one title twice in a file that Shelf did not write, or two archive records whose ISBN and barcode are on one item | Nothing, or give the rows different ISBNs if they are two books |
+| the same item as another row | The file lists it twice: one ISBN, barcode or ASIN in two rows, one title twice in a file that Shelf did not write, or two archive records of one book: the same ISBN, or an ISBN and a barcode that are on one item | Nothing, or give the rows different ISBNs if they are two books |
 | it could be one of several items with this title | More than one item has the title, and the row's details do not say which it is, or fit none of them | Add a detail to the row, such as the year or publisher of the right item, or make the change by hand |
 | marked deleted, and you have an item with this title | The row was in Trash when the file was made, and the item with that title is live here | Nothing: an import never moves a live item to Trash |
 
@@ -779,7 +779,9 @@ deleted item matches a live one by ISBN or barcode, Skip or Update works as usua
 **A live item and a deleted one with the same title both come back** from an
 archive and from Shelf's own CSV: one live, one in Trash. In a CSV that Shelf did
 not write, the deleted row is left out and named, because there a repeated title
-is one book.
+is one book. When the two also have the same ISBN and type, they are one book in
+an archive too: the live record is used, whichever comes first, and the deleted
+one is listed as skipped.
 
 ## Database backup & restore
 

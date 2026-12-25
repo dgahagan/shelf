@@ -66,11 +66,6 @@ RAW_UPDATE_ALLOWLIST: dict[str, set[str]] = {
         # user types into a field.
         "cover_review_dismissed = 1, ",
     },
-    "app/routers/items.py": {
-        # Synopsis fetch: backfills a missing description from a provider
-        # lookup, not a user edit — user edits go through item_write.
-        "description = ?, updated_at",
-    },
     # ISBNdb price lookup for the insurance valuation report — a computed
     # estimate, not a user-entered value.
     "app/routers/valuation.py": {"estimated_value = ?, value_updated_at"},

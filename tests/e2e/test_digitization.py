@@ -236,6 +236,45 @@ def test_an_unbroken_500_character_note_never_widens_the_page(live_server, authe
     assert_page_quiet(page)
 
 
+@pytest.fixture
+def long_name(live_server):
+    """The signed-in person shares what they finished in library 1, under a
+    100-letter name with no space. Both go back (G253)."""
+    conn = _db(live_server["data_dir"])
+    try:
+        user, name = conn.execute("SELECT id, display_name FROM users ORDER BY id LIMIT 1").fetchone()
+
+        def put(display_name, on):
+            conn.execute("UPDATE users SET display_name = ? WHERE id = ?", (display_name, user))
+            conn.execute("UPDATE household_members SET share_finished = ? "
+                         "WHERE household_id = 1 AND user_id = ?", (on, user))
+            conn.commit()
+        put("N" * 100, 1)
+        yield "N" * 100
+        put(name, 0)
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("width", [320, 390, 768, 1280])
+def test_a_long_name_in_the_finished_by_line_never_widens_the_page(
+        live_server, authed_page, own_rows, long_name, width):
+    page = authed_page
+    page.set_viewport_size({"width": width, "height": 800})
+    item = insert_item(live_server["data_dir"], title=f"{PREFIX} Finished {width}", owned=1,
+                       reading_status="read")
+    page.goto(f"{live_server['url']}/item/{item}")
+    line = page.get_by_test_id("finished-by")
+    expect(line).to_be_visible()
+    expect(line).to_have_text(f"Finished by {long_name}")
+    page.wait_for_load_state("networkidle")
+    widths = page.evaluate(
+        "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+    )
+    assert widths[0] <= widths[1], widths
+    assert_page_quiet(page)
+
+
 def test_a_note_over_500_characters_is_refused_each_time_and_kept(live_server, authed_page, own_rows):
     page, data = authed_page, live_server["data_dir"]
     item = _cd(data, "Long")

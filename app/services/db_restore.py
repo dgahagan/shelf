@@ -6,7 +6,7 @@ Everything that can fail comes before the one step that changes the library:
 2. check its schema
 3. check it for damage
 4. migrate it to this release
-5. end every session in it
+5. end every session in it, and turn off everyone's finished-items sharing
 6. save a copy of the live database in the data folder
 7. copy the backup over the live database, in one SQLite transaction
 8. clear the caches, delete old saved copies, log what the migration did
@@ -191,7 +191,8 @@ def _live_session_version() -> int:
 
 
 def _migrate(path: Path) -> list[str]:
-    """Bring the backup to this release's schema and end every session in it.
+    """Bring the backup to this release's schema, end every session in it,
+    and turn off everyone's finished-items sharing.
 
     Returns the migration's log lines. Runs with no household and no user in
     scope, as a start does; the scopes must enclose the connections (G174).
@@ -218,6 +219,10 @@ def _migrate(path: Path) -> list[str]:
                     "UPDATE users SET token_version = MAX(token_version, ?) + 1, updated_at = datetime('now')",
                     (live_max,),
                 )
+                # Off for everyone, in every library: this backup may be older
+                # than the moment a person opted out, and a restore must not
+                # show their name again. Whoever wants it ticks the box again.
+                db.execute("UPDATE household_members SET share_finished = 0")
         return migration_logs
     except Exception as e:
         logger.exception("Restore refused, the backup could not be migrated")

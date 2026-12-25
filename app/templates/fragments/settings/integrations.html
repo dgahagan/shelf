@@ -18,7 +18,7 @@
     {% if user.is_server_admin %}
     <!-- Audiobookshelf Sync -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6"
-         x-data="absSync"
+         x-data="absSync" @shelf-abs-saved.window="stored($event.detail)"
          data-abs-url="{{ settings.get('abs_url', '') }}"
          data-abs-url-present="{{ '1' if abs_url_present else '' }}"
          data-abs-saved="{{ '1' if secrets_present['abs_token'] else '' }}">

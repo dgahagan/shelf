@@ -6,6 +6,8 @@ An add answers our own holder like any other held item. A refresh changes
 nothing and says so. Neither says anything about another library's item.
 """
 
+import re
+from html import unescape
 from typing import NamedTuple
 
 import pytest
@@ -93,6 +95,14 @@ def _add(client, shelf=None, **data):
                        follow_redirects=False)
 
 
+def _refused_add(resp):
+    """The sentence in the Music page's one error box, which names that page."""
+    (box,) = re.finditer(r'<div data-testid="music-error" data-page-address="([^"]*)" role="alert"[^>]*>'
+                         r"(.*?)</div>", resp.text, re.S)
+    assert box[1] == "/music" and "Your music" in resp.text
+    return unescape(box[2])
+
+
 def _refresh(client, item_id):
     return client.post(f"/api/music/items/{item_id}/refresh", follow_redirects=False)
 
@@ -141,7 +151,8 @@ def test_an_add_names_nothing_of_another_librarys_holder(state, trashed, two_hou
 
     resp = _add(two_households["client"])
 
-    assert (resp.status_code, resp.text) == (400, TAKEN)
+    assert (resp.status_code, _refused_add(resp)) == (400, TAKEN)
+    assert HELD_TITLE not in resp.text and f"/{held}" not in resp.text
     assert HELD_TITLE not in str(resp.headers) and f"/{held}" not in str(resp.headers)
     assert _everything() == before
 
@@ -154,7 +165,7 @@ def test_a_deleted_shelf_is_still_refused_after_the_lookup(editor_client, db, sh
 
     resp = _add(editor_client, shelf)
 
-    assert (resp.status_code, resp.text) == (400, "Selected location no longer exists")
+    assert (resp.status_code, _refused_add(resp)) == (400, "Selected location no longer exists")
     assert _everything() == before
 
 
@@ -267,7 +278,7 @@ def test_another_librarys_book_still_refuses_the_release(two_households):
 
     resp = _add(two_households["client"])
 
-    assert (resp.status_code, resp.text) == (400, TAKEN)
+    assert (resp.status_code, _refused_add(resp)) == (400, TAKEN)
     assert _everything() == before
 
 

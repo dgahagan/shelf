@@ -6,6 +6,7 @@ save must not point a kept credential at another server. The OpenAI-compatible
 vision card follows the save rule too. Every case runs through the HTTP routes,
 with the real client recorded at its transport.
 """
+import json
 import re
 import sqlite3
 from html import unescape
@@ -504,6 +505,50 @@ class TestAbsSettingsPage:
         with get_db() as db:
             assert [get_setting(db, k) for k in ("abs_url", "abs_public_url", "abs_token")] == [
                 "https://third.example", "https://audio.new", TYPED]
+
+    # What the card on screen is told after a save: an address, a token. The page
+    # load after the save may be stopped, and Sync Now stands on that card.
+    @pytest.mark.parametrize("row,env,data,url,token", [
+        (None, {}, {"abs_url": PATH_URL, "abs_token": TYPED}, True, True),
+        (None, {}, {"abs_url": PATH_URL, "abs_token": ""}, True, False),
+        (STORED, {}, {"abs_url": PATH_URL, "abs_token": ""}, True, True),
+        (STORED, {}, {"abs_url": "", "abs_token": "", "clear_abs_token": "on"}, False, False),
+        (STORED, {}, {"abs_url": PATH_URL, "abs_token": "", "clear_abs_token": "on"}, True, False),
+        (None, {"ABS_URL": PATH_URL}, {"abs_url": "", "abs_token": TYPED}, True, True),
+        (None, {"ABS_TOKEN": STORED}, {"abs_url": PATH_URL, "abs_token": ""}, True, True),
+        (STORED, {"ABS_TOKEN": TYPED}, {"abs_url": PATH_URL, "abs_token": "", "clear_abs_token": "on"}, True, True),
+        ("undecryptable", {}, {"abs_url": PATH_URL, "abs_token": ""}, True, False),
+    ], ids=["both", "address-only", "token-kept", "both-removed", "token-removed", "address-from-env",
+            "token-from-env", "removed-but-in-env", "token-does-not-decrypt"])
+    def test_a_save_tells_the_card_what_is_available(
+            self, admin_client, monkeypatch, row, env, data, url, token):
+        if row == "undecryptable":
+            _store(abs_url=PATH_URL, abs_token=encrypt_value(STORED, "some-other-secret-key"))
+        elif row:
+            _store_service(ABS)
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        resp = admin_client.post("/api/settings", data=data, headers={"HX-Request": "true"},
+                                 follow_redirects=False)
+        assert resp.headers["hx-redirect"] == "/settings"
+        assert json.loads(resp.headers["hx-trigger"]) == {
+            "shelf-abs-saved": {"target": "body", "url": url, "token": token}}
+        for word in (PATH_URL, "media.example", STORED, TYPED):
+            assert word not in resp.text and word not in str(resp.headers)
+        # The page says the same when it does load.
+        card = re.search(r'x-data="absSync".*?data-abs-saved="[^"]*"', admin_client.get("/settings").text, re.S)[0]
+        assert ('data-abs-url-present="1"' in card, 'data-abs-saved="1"' in card) == (url, token)
+
+    def test_only_a_save_of_this_card_by_htmx_tells_it(self, admin_client):
+        _store_service(ABS)
+        for data, headers in (
+            ({"abs_url": "foo"}, {"HX-Request": "true"}),
+            ({"abs_url": "https://third.example"}, {"HX-Request": "true"}),
+            ({"abs_url": PATH_URL}, {}),
+            ({"hardcover_token": "tok"}, {"HX-Request": "true"}),
+        ):
+            resp = admin_client.post("/api/settings", data=data, headers=headers, follow_redirects=False)
+            assert "hx-trigger" not in resp.headers, data
 
     def test_another_form_on_the_route_still_gets_its_redirect(self, admin_client):
         resp = admin_client.post("/api/settings", data={"hardcover_token": "tok"},

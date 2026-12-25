@@ -177,17 +177,34 @@ class Newer:
     upgrade_url: str
 
 
-def newer(db, build: Build) -> Newer | None:
-    """The stored version when it is newer than this copy, else None.
-
-    Compared each time it is shown, so an update takes the notice away.
-    """
+def _newer_answer(db, build: Build) -> tuple[str, str] | None:
+    """The stored version and notes when the version is newer than this copy."""
     answer = _answer(db)
     if answer is None or build.number is None:
         return None
-    version, notes = answer
-    if release_notes.parts(version) <= release_notes.parts(build.number):
+    if release_notes.parts(answer[0]) <= release_notes.parts(build.number):
         return None
+    return answer
+
+
+def newest(db, build: Build) -> str | None:
+    """The stored version when it is newer than this copy, else None.
+
+    For a page load: it leaves the release notes alone.
+    """
+    answer = _newer_answer(db, build)
+    return answer[0] if answer else None
+
+
+def newer(db, build: Build) -> Newer | None:
+    """`newest`, with its notes and links.
+
+    Compared each time it is shown, so an update takes the notice away.
+    """
+    answer = _newer_answer(db, build)
+    if answer is None:
+        return None
+    version, notes = answer
     return Newer(
         version=version,
         running_version=build.number,
@@ -228,12 +245,15 @@ def state(db, build: Build) -> State:
 def home_notice(db, user_id: int, build: Build) -> Newer | None:
     """`newer()`, unless this person dismissed that version or a later one."""
     notice = newer(db, build)
-    if notice is None:
-        return None
-    dismissed = _dismissed(db, user_id)
-    if dismissed is not None and release_notes.parts(notice.version) <= dismissed:
+    if notice is None or is_dismissed(db, user_id, notice.version):
         return None
     return notice
+
+
+def is_dismissed(db, user_id: int, version: str) -> bool:
+    """Did this person take the card for `version`, or a later one, off Home?"""
+    dismissed = _dismissed(db, user_id)
+    return dismissed is not None and release_notes.parts(version) <= dismissed
 
 
 def dismiss(db, user_id: int, version: str) -> None:

@@ -26,6 +26,30 @@ Members and owners also get **Scan item** and **Add by hand** shortcuts. Viewers
 
 Home stores nothing of its own. The page is built from the catalogue, loans, covers, your status, your reading goal, your journal and your Up Next list each time it is opened, and for server admins from the newest version the update check found. Opening Home never asks GitHub.
 
+## The notice bell
+
+The bell at the top of every page gathers what may need your attention in the library you are looking at. A **dot** on it means that something is new since you last opened it. Open the bell to see the list; each line leads to its page.
+
+| Notice | Who sees it | Can light the dot |
+|---|---|---|
+| [Borrow requests](lending.md#borrow-requests) waiting for an answer | owners and members | yes |
+| [Overdue loans](lending.md#reminders) | owners and members | yes |
+| [Price drops](wishlist-and-store-mode.md#price-alerts) on your wishlist, from the last 14 days | owners and members | yes |
+| [New volumes](series.md#watching-for-new-volumes) announced in the last 14 days, in the series you watch | owners and members | yes |
+| [A newer version of Shelf](settings.md#updates), while the update check is on | server admins | yes |
+| Items that have been in Trash longer than the retention window | owners | no |
+| Items with [no cover](items.md#the-review-queue) | owners and members | no |
+
+- Opening the bell marks everything in it as seen, for you and in this library only. Other people keep their own dot, and so do your other libraries. The version notice is the exception: once seen, it is seen in all your libraries.
+- What is new carries the word **New** the first time you open the bell. A notice stays in the list, without the word, until its cause is gone: the request is answered, the loan is back, the price has risen again or the book has left the wishlist, or the 14 days are over.
+- Up to five price drops are named; the rest are counted in one line that leads to the wishlist.
+- The dot changes when a page loads. A page you leave open does not update by itself.
+- A feature that is switched off in Settings has no notice. A page that is only hidden from the navigation bar still has one.
+- Trash and missing covers never light the dot. Trash has its own banner, and covers are a long job.
+- The first time you see the bell, the dot may be lit for things you already know about. Open it once and it goes.
+
+A viewer has no bell, unless they are a server admin. It is also away while you are [reading as](users-and-roles.md#reading-as) someone. Opening the bell changes nothing else: the digests, the Trash banner, the number in the account menu and the version card on Home stay as they are. A version you dismissed on Home stays in the list, without a dot.
+
 ## Your Up Next list
 
 Your **Up Next** list is what you mean to read, watch or play next, in the order you choose. Want to read is the whole pile; Up Next is the short list you take from it. The two are separate. Adding an item to Up Next does not change its status, and marking an item want to read does not add it to Up Next.

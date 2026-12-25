@@ -192,7 +192,8 @@ a library that a server admin owns or is a member of:
   library, or not in it, does not count.
 
 A loan with neither route is in no digest. It still shows its **Overdue**
-badge and appears under Browse → **Lent out**. To get its reminders, the
+badge, appears under Browse → **Lent out**, and is counted in
+[the notice bell](home.md#the-notice-bell) of every owner and member. To get its reminders, the
 person who lent it can set their own URL, or a server admin can join the
 library as an owner or member. A loan with no lender recorded has only the
 server-wide route.
@@ -213,6 +214,9 @@ set, a daily digest lists the overdue loans for that URL; each URL gets at
 most one a day, and only when something is overdue. Both URLs are stored
 encrypted (an ntfy topic is effectively a secret) and are never shown again
 after you save them.
+
+When Shelf refuses to save the **Lending** card, the reason is directly above
+**Save**, nothing is saved, and what you typed stays, the URL included.
 
 When they are on, each library's wishlist
 [price-drop digest](wishlist-and-store-mode.md#price-alerts) and

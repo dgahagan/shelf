@@ -34,6 +34,19 @@ class AddPath(NamedTuple):
     attach: Callable = lambda db, item_id: None
 
 
+@pytest.fixture(autouse=True)
+def every_blinded_guard_was_reached(monkeypatch):
+    """A path that blinds a guard tests nothing if no statement matched (G106)."""
+    states, real = [], globals()["_install_blind_once"]
+
+    def _install(*args):
+        states.append(real(*args))
+
+    monkeypatch.setitem(globals(), "_install_blind_once", _install)
+    yield
+    assert all(state["blinded"] for state in states), "a guard query never ran"
+
+
 def _on_shelf(data: dict, shelf) -> dict:
     """A form's data, with the shelf picker's value when one was chosen."""
     return data if shelf is None else {**data, "location_id": shelf}
@@ -46,7 +59,7 @@ def _on_shelf(data: dict, shelf) -> dict:
 from app.routers import items, items_board_games, items_common  # noqa: E402
 from app.services import bgg, musicbrainz, provider_result, upcitemdb  # noqa: E402
 from app.services import upc as upc_svc  # noqa: E402
-from tests.test_intake import _install_blind_once  # noqa: E402
+from tests.test_intake import ISBN_GUARD, _install_blind_once  # noqa: E402
 
 ISBN = "9780441013593"
 DVD_UPC = "085391163121"
@@ -111,7 +124,7 @@ def _lost_isbn_race(monkeypatch):
 
     monkeypatch.setattr(items_common, "_lookup_metadata", _lookup)
     _install_blind_once(monkeypatch, items,
-                        lambda sql: "FROM items_live WHERE isbn = ? AND media_type = ?" in sql)
+                        lambda sql: ISBN_GUARD in sql)
 
 
 def _past_the_barcode_guard(monkeypatch):
@@ -228,7 +241,7 @@ def _lost_book_race(monkeypatch):
 
     monkeypatch.setattr(items_common, "_lookup_metadata", _lookup)
     _install_blind_once(monkeypatch, items_catalog,
-                        lambda sql: "FROM items_live WHERE isbn = ? AND media_type = ?" in sql)
+                        lambda sql: ISBN_GUARD in sql)
 
 
 GAME = {"isbn": None, "media_type": "video_game", "platform": "switch"}
@@ -643,13 +656,13 @@ T4_PATHS: dict[str, AddPath] = {
     "photo-title-and-authors": AddPath(BY_AUTHOR, _photo(authors="A. Author"),
                                        _photo_lookup_finds()),
     # The later guards, each reached with the one before it blinded.
-    "photo-isbn-lost-race": AddPath(BY_ISBN, _photo(isbn=ISBN), _blind_photo("isbn = ?")),
+    "photo-isbn-lost-race": AddPath(BY_ISBN, _photo(isbn=ISBN), _blind_photo(ISBN_GUARD)),
     "photo-title-re-check": AddPath(BY_AUTHOR, _photo(authors="A. Author"),
                                     _blind_photo("IFNULL(authors")),
     "photo-looked-up-isbn": AddPath(BY_ISBN, _photo(authors="A. Author"),
                                     _photo_lookup_finds(ISBN)),
     "photo-looked-up-isbn-lost-race": AddPath(BY_ISBN, _photo(authors="A. Author"),
-                                              _blind_photo("isbn = ?", ISBN)),
+                                              _blind_photo(ISBN_GUARD, ISBN)),
 }
 
 BOUGHT = "was on your wishlist, now marked owned"
@@ -700,7 +713,7 @@ def test_a_photo_with_no_authors_read_buys_the_only_item_of_that_title(
     assert _state(db, item_id) == (1, False, shelves.b, [shelves.b])
 
 
-@pytest.mark.parametrize("blind", [None, "isbn = ?"], ids=["looked-up", "looked-up-lost-race"])
+@pytest.mark.parametrize("blind", [None, ISBN_GUARD], ids=["looked-up", "looked-up-lost-race"])
 def test_a_looked_up_isbn_buys_nothing_for_a_photo_with_no_authors_read(
         blind, editor_client, db, monkeypatch, shelves):
     """The item has another title, so only what the search made of ours finds it."""

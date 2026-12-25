@@ -49,7 +49,8 @@ its home.
   series and position, platform (games), [disc format](#disc-formats) (films),
   synopsis. **Fetch synopsis** pulls
   a description from Open Library, Google Books or Hardcover if one wasn't
-  captured on add.
+  captured on add. It never replaces one you typed, even if you save yours
+  while the search is running.
 
   **Series #** keeps what you type: `44a`, `3.10` and `3.6-8` stay exactly
   as written. It must start with a number, which Shelf uses to find gaps
@@ -220,7 +221,8 @@ its home.
   no stop date; add one by editing that read.
 
   The status, its dates and the reading history under it are **yours**:
-  each member of the library sees and sets their own. Viewers can set theirs
+  each member of the library sees and sets their own. The one exception is the
+  **Finished by** line below, for people who chose to share. Viewers can set theirs
   too: their status, their reads, their rating, their
   [journal](journal.md) and their [Up Next list](home.md#your-up-next-list)
   are the only things on this page they can change.
@@ -230,6 +232,11 @@ its home.
   **Record a finish** does it without switching. While the banner at the top names the reader,
   the status, reads, rating, journal and Up Next list on this page are the
   reader's, and your own are untouched.
+
+  **Finished by** names the people in the library whose status for this item is
+  Read, Watched or Played and who chose to show that. Owners and members see the
+  line; viewers do not. A missing name says nothing. See
+  [Share what you have finished](libraries-and-sharing.md#share-what-you-have-finished).
   Music and magazines don't carry one; the section appears on them only while
   a status or a rating is still set, so it can be cleared.
 - **Your rating** — five stars under the status, in half-stars, on every item
@@ -586,7 +593,8 @@ The finished read stays in the history. See
 ## Duplicates and merging
 
 Scanning an owned ISBN again opens the existing item rather than creating a
-twin. Duplicates still happen — the same book once with its ISBN-10 and once
+twin, also when that item holds the ISBN-10 or an ISBN with hyphens. Duplicates
+still happen — a book that an earlier version added once with its ISBN-10 and once
 with its ISBN-13, a disc whose barcode an early version filed as an ISBN, or a
 manual add before a scan — and the **Duplicates** page (account menu →
 Library) finds them. It is for owners, and part of

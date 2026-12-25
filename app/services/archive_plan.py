@@ -323,6 +323,7 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *,
         return {"fields": fields, "copies": copies, "visibility": visibility}
 
     updates = _update_fields(item_norm)
+    archive_match.keep_stored_isbn(db, item_id, updates)
     # The collision-with-Trash check, while `updates` still holds every identifier
     # the record carries, so one a trashed row holds is refused, never dropped.
     item_write.refuse_trash_collision(db, "id = ?", [item_id], updates)

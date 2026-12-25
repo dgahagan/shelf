@@ -1837,3 +1837,26 @@ def test_a_repeated_barcode_still_makes_an_item_when_its_first_row_fails(
     assert result["set_aside"] == [{"row": 4, "title": "Album", "reason": "unsure"}]
     assert [tuple(r) for r in db.execute("SELECT id, publisher, publish_year FROM items ORDER BY id")] == [
         (held, "Kept", 1999), (held + 1, "Two", 2002)]
+
+
+@pytest.mark.parametrize("mode", ["skip", "update"])
+def test_a_repeated_asin_is_one_item_when_a_middle_row_fails(admin_client, db, monkeypatch, mode):
+    """The first row made the item, so the third finds it, and a last row with
+    the title alone is the title's other book. Skip mode was always right."""
+    from app.services import csv_import
+    real, reached = csv_import.match_audiobook, []
+
+    def failing(conn, asin):
+        reached.append(asin)
+        if len(reached) == 2:
+            raise ValueError("no answer")
+        return real(conn, asin)
+
+    monkeypatch.setattr(csv_import, "match_audiobook", failing)
+    result = _import(admin_client, _cli_tsv({}, {}, {}, {"asin": ""}), mode=mode)
+
+    assert result["format"] == "audible_cli"
+    assert reached == [ASIN_A] * 3
+    assert result["errors"] == ["Row 3: no answer"]
+    assert [(r["row"], r["reason"]) for r in result["set_aside"]] == [(4, "repeat")]
+    assert [r[0] for r in db.execute("SELECT asin FROM items ORDER BY id")] == [ASIN_A, None]

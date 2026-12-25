@@ -70,8 +70,16 @@
         var kept = true;      // false once storage has refused the latest write
         var sending = false;  // true while the queue itself submits the form
         var stopped = false;  // the page is going away: send nothing more into it
-        var signedOut = false; // the latest answer to a scan was the signed-out 401
-        var askWho = false;   // set by any signed-out answer on the page; only "same person" clears it
+        // The latest answer to a scan was the signed-out 401. With the list in
+        // memory only, any such answer on the page sets it: the page stays, and
+        // the line has the one sign-in link that keeps it.
+        var signedOut = false;
+        // How many "signed out" answers the page has had. A scan that went out
+        // before the last of them cannot say that the session is good again.
+        var signOuts = 0;
+        // Set by any answer on the page that says "signed out" or "drawn for
+        // another person"; only "same person" clears it.
+        var askWho = false;
         var checking = false; // Send again is asking who is signed in
 
         // Headers the page wants on this scan each time it is sent. Shelf Fill puts
@@ -149,7 +157,7 @@
         // htmx's own queue.
         form.addEventListener('htmx:beforeSend', function (evt) {
             if (evt.detail.elt !== form || !current) return;
-            var scan = current, xhr = evt.detail.xhr;
+            var scan = current, xhr = evt.detail.xhr, before = signOuts;
             scan.started = true;
             xhr.addEventListener('loadend', function () {
                 // The page was drawn for another person. htmx is reloading it,
@@ -159,8 +167,10 @@
                     else stopped = true;
                 }
                 // Before settle(), which draws the line. A lost connection says
-                // nothing about the session.
-                if (xhr.status) signedOut = xhr.status === 401 && !!xhr.getResponseHeader('HX-Redirect');
+                // nothing about the session, and neither does a good answer to a
+                // scan that is older than the last refusal.
+                if (xhr.status === 401 && xhr.getResponseHeader('HX-Redirect')) signedOut = true;
+                else if (xhr.status && signOuts === before) signedOut = false;
                 settle(scan, xhr.status >= 200 && xhr.status < 300 && !!scanReplyCard(xhr.responseText));
             }, { once: true });
         });
@@ -221,7 +231,14 @@
         }
 
         // The camera, a pick and Look up again do not go through the queue.
-        document.addEventListener('shelf:signed-out', function () { askWho = true; });
+        // Nor do the page's other requests, which app.js refuses to follow while
+        // the list is in memory only.
+        document.addEventListener('shelf:signed-out', function () {
+            askWho = true;
+            signOuts++;
+            if (memoryOnly()) { signedOut = true; draw(); }
+        });
+        document.addEventListener('shelf:drawn-for-another', function () { askWho = true; });
 
         // Every sign-in link on the page, the camera overlay's too.
         document.addEventListener('click', function (evt) {
@@ -277,7 +294,11 @@
                 if (!failed.length) return; // discarded meanwhile
                 if (who === 'same') { askWho = false; sendAgain(); }
                 else if (who === 'other') showToast(t('Sign in as the same person, in the same library, to send these scans.'), 'error');
-                else if (who === 'signed-out') showToast(t('You are signed out. Sign in and try again.'), 'error');
+                else if (who === 'signed-out') {
+                    signedOut = true;
+                    draw();
+                    showToast(t('You are signed out. Sign in and try again.'), 'error');
+                }
                 else showToast(t('Scan failed'), 'error');
             });
         });

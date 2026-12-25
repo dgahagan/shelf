@@ -84,6 +84,9 @@ than your retention window* — linking to the expired rows, where **Empty
 expired** deletes them permanently. **Dismiss** hides the banner on every
 device until more rows expire. Changing the setting takes effect at once.
 
+When Shelf refuses to save the card, the reason is directly above **Save**, and
+what you typed stays.
+
 ## Copy labels
 
 Settings → Library → **Copy labels** sets the prefix generated copy codes use:
@@ -122,7 +125,9 @@ missing series volumes:
   default. It adds an untagged link to an Open Library search for the book.
 
 A blank tag turns that store off. A value that breaks a rule is refused with
-the rule named, and nothing on the card is saved, the checkbox included. The tags are not secrets:
+the rule named directly above **Save**, and nothing on the card is saved, the
+checkbox included. What you typed stays, so you can correct it and press
+**Save** again. The tags are not secrets:
 they appear in every link, so the card shows them as saved. The feature itself
 is the **Buy links** row in Features.
 
@@ -137,6 +142,9 @@ lookups ISBNdb did not answer and why (a refused key, a rate limit):
   **15**.
 - **Books checked per night** — how many wishlisted books one nightly check
   looks up, 1–500, default **100**. Each lookup is one ISBNdb request.
+
+When Shelf refuses to save them, the reason is directly above **Save**, nothing
+is saved, and what you typed stays.
 
 The block reminds you that it tracks the publisher's list price, not
 used-market prices. It says where alerts go: to each owner and member of a

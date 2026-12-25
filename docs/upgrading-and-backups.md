@@ -57,6 +57,32 @@ the newest version, and a card on Home says when there is one. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.158.0
+
+**There is a bell in the header.** It lists what needs your attention, such as
+borrow requests and overdue loans, and a dot says that something is new. The
+first time, the dot may be lit for things you already know about: open the bell
+once and it goes. To make room, **Go to page** is an icon on screens narrower than
+1280 pixels. See
+[Home → The notice bell](user-guide/home.md#the-notice-bell).
+
+**People can show their library what they have finished.** Each person has a
+switch on their Account page, one for each library. Nobody shares anything until
+they turn it on. See
+[Libraries & members → Share what you have finished](user-guide/libraries-and-sharing.md#share-what-you-have-finished).
+
+**If you used Shelf before version 0.103.0, check your statuses before you turn it
+on.** That upgrade gave every member a copy of the library's statuses, so an item
+can be Read for you that you never marked yourself. Your name shows on every item
+whose status is Read, Watched or Played for you, also on items you finished before
+you turned the switch on. To check, open **Browse** and choose **Finished** in the
+status filter. With a media type chosen, the word there is **Read**, **Watched** or
+**Played**.
+
+**One migration runs.** Migration 146 adds one column to the memberships, which
+says whether the person shares, and it is off for everyone. There is nothing to
+do. Take a backup first, as before any upgrade that migrates the database.
+
 ### After upgrading to 0.149.3
 
 **Shelf now stores a publication year, never a full date.** Audiobookshelf can
@@ -1161,6 +1187,12 @@ This backup was made by a newer version of Shelf (database version X; this versi
 Your current data stays as it is, and everyone stays signed in. Update Shelf,
 then restore the backup again. This check is also new in 0.128.3.
 
+**A restore turns [finished sharing](user-guide/libraries-and-sharing.md#share-what-you-have-finished)
+off for everyone**, in every library. The backup may be older than the day a
+person turned it off, and a restore must not show their name again. Whoever wants
+it ticks the box again on the Account page. Copying a database file into the data
+folder by hand does not do this: sharing is then as it was in that file.
+
 **Scan your location labels after you restore an older backup.** A restore
 brings back the number each location had in that backup. Locations made since
 then are gone, and a new location can get one of their numbers. A printed label
@@ -1327,6 +1359,8 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
 - **Related-media links** (`item_links`) — the links that tie an item to its
   other formats, related items and adaptations. Link them again on the new
   server.
+- **Who shares what they have finished** — an archive carries no accounts and no
+  memberships. After a move, everyone starts with sharing off.
 - **Reading goals** — set this year's again on Stats after a move.
 - **Up Next lists** (`user_up_next`) — add the items again from their pages
   after a move.

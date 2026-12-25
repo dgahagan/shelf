@@ -152,6 +152,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 3: seam definition, boot or migration step over every household]
         # [visibility: predicate]
         "SELECT r.* FROM user_reads r JOIN items i ON i.id = r.item_id": 1,
+        # The finished_by_live view CREATE in get_db(): who finished an item,
+        # of the people who share it. Hides a trashed item, and shows nothing
+        # at all to a connection that may not see private items.
+        # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
+        "SELECT st.item_id, st.user_id FROM user_item_state st JOIN items i ON i.id = st.item_id": 1,
         # The user_up_next_live view CREATE in get_db() (Up Next): the same
         # four predicates as user_reads_live, spelled on the physical join.
         # [class 3: seam definition, boot or migration step over every household]
@@ -484,6 +490,16 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id FROM items WHERE hardcover_book_id = ? "
         "AND deleted_at IS NOT NULL AND household_id = (SELECT household_id FROM temp._scope) LIMIT 1": 1,
     },
+    "app/services/isbn_holder.py": {
+        # stored_forms: the texts with hyphens or spaces under which a row may
+        # hold an ISBN. It finds rows and predicts no UNIQUE key. Trash too,
+        # because resolve() reports a trashed row. It gives out texts only; the
+        # caller's own read decides which rows count.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
+        "SELECT DISTINCT isbn FROM items WHERE isbn GLOB ? "
+        "AND household_id = (SELECT household_id FROM temp._scope)": 1,
+    },
     "app/services/barcode_resolve.py": {
         # resolve() (moved from items_scan_modes._find_item_by_barcode) —
         # the existing-item scan modes must find a row in Trash so they can report it and offer Restore instead of
@@ -492,7 +508,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, probe]
         "SELECT i.*, l.name as location_name FROM items i "
-        "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn = ?": 1,
+        "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn IN ({marks})": 1,
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, probe]
         "SELECT i.*, l.name as location_name FROM items i "
@@ -1189,6 +1205,12 @@ WRITE_ALLOWLIST: dict[str, dict[str, int]] = {
         # delete_platform — game platforms are instance-wide until 14, so
         # clearing a deleted platform's slug from every item is too.
         "UPDATE items SET platform = NULL WHERE platform = ?": 1,
+    },
+    "app/services/db_restore.py": {
+        # _migrate — a restored backup shares nobody's finished items, in any
+        # library: an old one must not undo a person's opting out.
+        # [class 3: seam definition, boot or migration step over every household]
+        "UPDATE household_members SET share_finished = 0": 1,
     },
 }
 

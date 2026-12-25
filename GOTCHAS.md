@@ -7612,9 +7612,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   (`4e123613`, 2026-12-12), pinned by
   `tests/e2e/test_up_next.py::test_second_press_after_a_lost_move_reply_moves_once`.
 - **Verify:** `grep -rln "data-busy-keep-enabled" static/js/app.js app/templates`
-  (expect the listener in `app.js`; eight fragments: `rating_control`,
+  (expect the listener in `app.js`; twelve fragments: `rating_control`,
   `gift_row`, `reading_goal`, `reading_status`, `up_next_control`,
-  `up_next_list`, `digitization_control`, `settings/integrations`; and the
+  `up_next_list`, `digitization_control`, and under `settings/` `integrations`,
+  `library`, `buy_links`, `price_alerts`, `release_radar`; and the
   barcode forms in `scan.html` and `shelf_fill.html`. `finish_panel` matches
   too, but only in a comment that says why it goes without. Each must be
   idempotent or check a precondition; the barcode forms are safe because
@@ -7622,7 +7623,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Status:** documented. The item page's copies block is solved another way: its
   answer removes the pressed control, so the server names the next one
   (`items_common.with_focus`, event `shelfFocus`), and `app.js` focuses it only
-  while `<body>` has the focus. Other self-swapping keyboard controls were not
+  while `<body>` has the focus. `autofocus` in an answer acts only if the person
+  has not moved on since the request was sent, or if the swap removed what they
+  had moved to; a listener in `app.js` takes it off otherwise
+  (`tests/e2e/test_late_focus.py`). Other self-swapping keyboard controls were not
   audited.
 
 ## G189 — When an E2E test acts on a button right after an htmx swap inserted it
@@ -9775,8 +9779,8 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 - **Evidence:** the Audiobookshelf and vision cards, 2026-12-24: the second
   message began at 13 to 29 px under a bar that ends at 57 px, at 390 and at
   1280 px.
-- **Verify:** `python -m pytest tests/e2e/test_settings.py -q -m e2e -k at_the_window_edge`
-- **Status:** pinned on both cards that carry `data-keep-edits`.
+- **Verify:** `python -m pytest tests/e2e/test_settings.py -q -m e2e -k "at_the_window_edge or shows_why_above_save"`
+- **Status:** pinned on all seven cards that carry `data-keep-edits`.
 
 ## G301 — When a provider's answer supplies evidence for a duplicate check
 
@@ -9834,3 +9838,48 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   German at 320x610. The page walk in `test_responsive.py` opens no dialog.
 - **Verify:** `python -m pytest tests/e2e/test_responsive.py -q -m e2e -k dialog`
 - **Status:** pinned for the two longest of the six dialogs in Settings.
+
+## G305 — When several records of one file compete for a new identifier
+
+- **Rule:** let a record claim an identifier only if it could be written, asked
+  with the same check the import uses. Settle a live record and its deleted twin
+  before any claim, by reading all records first, never by their order in the file.
+- **Why:** the pairing decides every repeat before the first insert. A record that
+  is refused later leaves its claim behind, and the good record after it is dropped.
+  A deleted twin that comes first gives a live book its old details.
+- **Evidence:** 2026-12-25, at `787e4ede`: a record with bad `copies` before a good
+  one of the same ISBN added no book, and a deleted record's title and publisher
+  were written over a held book.
+- **Verify:** `python -m pytest tests/test_archive_isbn_forms.py -q -k "gives_the_details or cannot_be_added"`
+- **Status:** pinned for the portable archive. A record that passes the check and
+  then fails in the database still keeps its claim.
+
+## G306 — When answers to several requests set one message about the session
+
+- **Rule:** order them by when the requests went out. Count the refusals, note the
+  count when a request is sent, and let its good answer clear the message only if
+  the count has not moved since.
+- **Why:** the answer that arrives last is not the newest fact. A good answer to a
+  request from before the sign-out took away the only sign-in link that keeps the
+  page, beside scans that were still not sent.
+- **Evidence:** 2026-12-25, at `787e4ede`, in `static/js/scan-queue.js` with storage
+  refused, on Scan and Shelf Fill.
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k late_answer`
+- **Status:** pinned for the scan queue.
+
+## G307 — When a native checkbox saves through a deferred Alpine listener
+
+- **Rule:** render a switch that saves on change with the plain `disabled`
+  attribute beside its `:disabled` binding. Alpine removes it when it binds the
+  box, so the box shows the saved state and cannot be changed before then.
+- **Why:** a browser toggles a native checkbox at once. A listener attached
+  afterwards gets no change event for that click, so the box can say sharing is
+  off while the server still shows the name.
+- **Evidence:** `finished-by`, 2026-12-25 (`0550241e`). An early click left an
+  empty, enabled box, no POST and a saved value of 1.
+- **Verify:** with the setting on, hold `**/alpinejs-csp-*.min.js` with
+  `page.route`, open the page with `wait_until="commit"` and expect the box
+  checked and disabled. Release it, untick, and expect one POST and an empty box
+  after a reload.
+- **Status:** enforced for the sharing switch by
+  `tests/e2e/test_account_page.py::test_the_box_waits_for_its_script`.

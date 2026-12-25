@@ -52,6 +52,59 @@ document.addEventListener('alpine:init', function () {
         };
     });
 
+    // fragments/bell.html — the notice bell. The words are server-rendered
+    // data attributes. `fresh` is the dot, `message` the status line.
+    Alpine.data('noticeBell', function () {
+        return {
+            open: false,
+            fresh: false,
+            message: '',
+            words: {},
+            init() {
+                this.words = Object.assign({}, this.$el.dataset);
+                this.fresh = !!this.words.fresh;
+            },
+            get name() { return this.fresh ? this.words.nameNew : this.words.name },
+            toggle() {
+                this.open = !this.open;
+                if (!this.open) return;
+                this.$refs.list.replaceChildren();
+                this.message = this.words.loading;
+                // While an earlier answer is still on its way, hx-sync drops
+                // this request, and that answer fills the list: it is the one
+                // that says what is new.
+                htmx.trigger(this.$refs.list, 'bell-open');
+            },
+            close() { this.open = false },
+            // Runs before every other Escape handler. While the bell is open,
+            // the press belongs to it alone: Browse would leave Select mode.
+            escape(e) {
+                if (!this.open || e.defaultPrevented) return;
+                e.preventDefault();
+                var inside = this.$root.contains(document.activeElement);
+                this.open = false;
+                if (inside) this.$refs.button.focus();
+            },
+            // As accountMenu.leave.
+            leave(e) {
+                if (e.relatedTarget && !this.$root.contains(e.relatedTarget)) this.open = false;
+            },
+            // The status, not detail.successful, which htmx can leave unset
+            // (G237). The dot goes only when the server wrote what was seen.
+            answered(e) {
+                var list = this.$refs.list;
+                var answer = e.detail.xhr.status === 200 && list.querySelector('[data-bell-answer]');
+                if (!answer) {
+                    list.replaceChildren();
+                    this.message = this.words.failed;
+                    return;
+                }
+                if (answer.hasAttribute('data-bell-seen')) this.fresh = false;
+                this.message = answer.dataset.bellMessage;
+            }
+        };
+    });
+
     // base.html — user menu. Settings belongs with the signed-in user rather
     // than consuming one of the library's primary navigation tabs. Account is
     // a link to the /account page.
@@ -65,6 +118,47 @@ document.addEventListener('alpine:init', function () {
             leave(e) {
                 if (e.relatedTarget && !this.$root.contains(e.relatedTarget)) this.open = false;
             }
+        };
+    });
+
+    // account.html — "Share what you have finished", one box per library.
+    // Only a clear answer decides the box: JSON with a true or false `ok`.
+    // After anything else the server may have saved either state, so the box is
+    // ticked: a wrong tick costs a reload, a wrong empty box hides that the
+    // person's name is showing.
+    Alpine.data('shareFinished', function () {
+        return {
+            saving: false,
+            async save(event) {
+                const box = event.target;
+                const wanted = box.checked;
+                // Disabling the box drops its focus, so ask before (G237).
+                const hadFocus = document.activeElement === box;
+                this.saving = true;
+                const form = new FormData();
+                form.append('on', wanted ? '1' : '');
+                let result = null;
+                try {
+                    const r = await fetch(shelfUrl('/api/account/share-finished/' + box.value), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
+                    result = await r.json();
+                } catch (e) {
+                    // No reply, or not JSON: unclear, handled below.
+                }
+                if (result && result.ok === true) {
+                    box.checked = wanted;
+                    showToast(result.message, 'success');
+                } else if (result && result.ok === false) {
+                    box.checked = !wanted;
+                    showToast(result.message || t('Could not save. Try again.'), 'error');
+                } else {
+                    box.checked = true;
+                    showToast(t('Shelf could not confirm this change. The box is ticked to be safe. Reload the page to see what is saved.'), 'error');
+                }
+                this.saving = false;
+                this.$nextTick(() => {
+                    if (hadFocus && document.activeElement === document.body) box.focus();
+                });
+            },
         };
     });
 

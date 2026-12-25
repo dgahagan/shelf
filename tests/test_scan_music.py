@@ -15,8 +15,8 @@ from app.database import get_db
 from app.services import musicbrainz, provider_result, upcitemdb
 from app.services import lists
 from app.services import upc as upc_svc
-from app.services.item_write import update_item_fields
-from tests.conftest import _assert_ownership_partition, _insert_item
+from app.services.item_write import trash_item, update_item_fields
+from tests.conftest import _assert_ownership_partition, _insert_borrower, _insert_item, _insert_location
 from tests.test_scan_upc_enrichment import _stub_tmdb_search
 
 CODE = "0098707418228"
@@ -496,6 +496,63 @@ class TestAReleaseThisHouseholdHolds:
         assert 'data-scan-status="promoted"' in resp.text and f"/item/{book}" in resp.text
         assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
         assert mb["search_calls"] == [] and upc["calls"] == []
+
+    @pytest.mark.parametrize("cd_first", [True, False])
+    @pytest.mark.parametrize("pick,answer", [
+        ("auto", "cd"), ("book", "book"), ("cd", "cd"), ("dvd", "cd")])
+    def test_an_owned_cd_and_a_wished_book_share_a_barcode(
+            self, editor_client, db, mb, upc, pick, answer, cd_first):
+        """The picked type answers, else the owned item. A wish is bought only
+        when its own type is picked."""
+        ids = self._share_a_barcode(editor_client, db, mb, upc, cd_first)
+
+        resp = _scan(editor_client, pick)
+
+        status = "promoted" if answer == "book" else "duplicate"
+        assert f'data-scan-status="{status}"' in resp.text and f"/item/{ids[answer]}" in resp.text
+        owned = {r["media_type"]: r["owned"] for r in db.execute("SELECT media_type, owned FROM items")}
+        assert owned == {"cd": 1, "book": 1 if answer == "book" else 0}
+        assert lists.is_member(db, lists.WISHLIST, ids["book"]) is (answer != "book")
+        assert mb["search_calls"] == [] and upc["calls"] == []
+
+    @pytest.mark.parametrize("cd_first", [True, False])
+    def test_the_modes_for_an_item_you_have_name_the_owned_one(
+            self, editor_client, db, mb, upc, cd_first):
+        ids = self._share_a_barcode(editor_client, db, mb, upc, cd_first)
+        fields = {"borrower_id": _insert_borrower(db), "location_id": _insert_location(db, "Loft")}
+        db.commit()
+
+        for mode in ("lookup", "lend", "return", "move"):
+            resp = editor_client.post("/api/scan", data={"isbn": CODE, "mode": mode, **fields})
+            assert f"/item/{ids['cd']}" in resp.text, mode
+        assert [r["item_id"] for r in db.execute("SELECT item_id FROM checkouts")] == [ids["cd"]]
+
+    def test_a_live_wish_is_named_before_an_owned_item_in_trash(self, editor_client, db, mb, upc):
+        ids = self._share_a_barcode(editor_client, db, mb, upc, cd_first=True)
+        trash_item(db, ids["cd"])
+        db.commit()
+
+        resp = editor_client.post("/api/scan", data={"isbn": CODE, "mode": "lookup"})
+
+        assert f"/item/{ids['book']}" in resp.text
+
+    def _share_a_barcode(self, client, db, mb, upc, cd_first):
+        """A CD changed to a book keeps its barcode, and the CD filed again takes
+        the same one (G303). `cd_first` gives the owned CD the lower id."""
+        if cd_first:
+            cd = _insert_item(db, title="Sap", isbn=None, media_type="cd", upc=KEY)
+            book = _insert_item(db, title="Sap", isbn=None, media_type="book", upc=KEY,
+                                owned=0, wishlisted=True)
+            db.commit()
+        else:
+            book = self._wished_then_a_book(client, db, mb)
+            _scan(client, "cd")
+            cd = db.execute("SELECT id FROM items WHERE media_type = 'cd'").fetchone()["id"]
+        rows = db.execute("SELECT id, upc, owned FROM items ORDER BY id").fetchall()
+        assert [tuple(r) for r in rows] == sorted([(cd, KEY, 1), (book, KEY, 0)])
+        mb["search_calls"].clear()
+        upc["calls"].clear()
+        return {"book": book, "cd": cd}
 
     def test_a_row_that_never_held_a_release_still_answers_a_music_pick(self, editor_client, db, mb, upc):
         dvd = _insert_item(db, title="Concert", isbn=None, media_type="dvd", upc=KEY)

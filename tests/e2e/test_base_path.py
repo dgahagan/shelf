@@ -17,6 +17,7 @@ from tests.e2e.conftest import (
     open_bulk_actions,
 )
 from tests.e2e.test_location_labels import decode, set_address
+from tests.e2e.test_music_match import assert_reload_is_a_get, bind_release, refuse_an_add
 from tests.e2e.test_sign_out import (
     _cuttable, assert_device_cleared, cached, leave_more_on_the_device, open_store,
 )
@@ -539,6 +540,28 @@ def test_an_audiobookshelf_save_loads_settings_under_the_prefix(server, browser)
     ctx.close()
 
 
+def test_a_trash_window_save_loads_settings_under_the_prefix(server, browser):
+    """One of the five cards that share their answer; as the card above."""
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings?tab=library")
+    days = pg.locator("#trash_retention_days")
+    was = days.input_value()
+    days.fill("5.0")
+    pg.click("#trash-save")
+    expect(pg.locator("#trash-message").get_by_role("alert")).to_be_visible()
+    expect(days).to_have_value("5.0")
+    # The file shares this server, so the last save puts the old value back.
+    for value in ("90", was):
+        days.fill(value)
+        with pg.expect_navigation(url=f"{server['url']}/settings"):
+            pg.click("#trash-save")
+        pg.get_by_test_id("tab-library").click()
+        expect(days).to_have_value(value)
+    assert_page_clean(pg)
+    ctx.close()
+
+
 def test_a_vision_save_loads_settings_under_the_prefix(server, browser):
     """The save answers htmx with a redirect header, which carries the prefix."""
     ctx = browser.new_context()
@@ -553,5 +576,44 @@ def test_a_vision_save_loads_settings_under_the_prefix(server, browser):
     with pg.expect_navigation(url=f"{server['url']}/settings"):
         form.get_by_role("button", name="Save").click()
     expect(form.locator("#ollama_ingest_long_edge")).to_have_value("896")
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_a_refused_refresh_leaves_the_items_address_under_the_prefix(server, browser):
+    item = insert_item(server["data_dir"], title="Refused under a prefix", media_type="cd")
+    bind_release(server["data_dir"], item)
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    address = f"{server['url']}/music/item/{item}"
+    pg.goto(address)
+    with pg.expect_navigation():
+        pg.get_by_role("button", name="Refresh metadata").click()
+    assert_reload_is_a_get(pg, address, pg.get_by_test_id("music-refusal"))
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_a_refused_add_leaves_the_music_address_under_the_prefix(server, browser):
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    refuse_an_add(pg, server["url"], server["data_dir"])
+    assert_reload_is_a_get(pg, f"{server['url']}/music", pg.get_by_test_id("music-error"))
+    assert_page_clean(pg)
+    ctx.close()
+
+
+def test_the_sharing_switch_posts_under_the_prefix(server, browser):
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/account")
+    pg.wait_for_load_state("networkidle")
+    box = pg.get_by_test_id("share-finished-1")
+    for ticked in (True, False):  # off again: the file shares this server
+        with pg.expect_response("**/api/account/share-finished/1") as answer:
+            box.set_checked(ticked)
+        assert answer.value.url == f"{server['origin']}{PREFIX}/api/account/share-finished/1"
+        assert answer.value.json()["ok"] is True
+        expect(box).to_be_enabled()
     assert_page_clean(pg)
     ctx.close()

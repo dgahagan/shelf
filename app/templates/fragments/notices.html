@@ -1,0 +1,31 @@
+{#- What POST /api/notices/open answers, swapped into the bell's list
+    (fragments/bell.html). `entries` is `notices.open_bell`'s list, or None
+    when the page was drawn for another library and nothing was written.
+    `noticeBell` reads the root: `data-bell-seen` says the notices were marked
+    as seen, so the dot may go; `data-bell-message` is the status line. -#}
+<div data-bell-answer{% if entries is not none %} data-bell-seen{% endif %}
+     data-bell-message="{% if entries is none %}{{ _('You switched to another library in the meantime. Reload the page to see its notices.') }}{% elif not entries %}{{ _('Nothing needs your attention.') }}{% endif %}">
+    {% if entries %}
+    <ul class="py-1">
+        {% for e in entries %}
+        <li>
+            <a href="{{ base_path }}{{ e.path }}" data-testid="notice" data-notice="{{ e.kind }}"
+               class="flex items-start justify-between gap-3 px-4 py-2.5 text-sm text-shelf-text hover:bg-shelf-hover transition-colors">
+                <span class="min-w-0 wrap-anywhere">
+                    {%- if e.kind == 'requests' %}{{ ngettext('%(num)s borrow request is waiting for an answer.', '%(num)s borrow requests are waiting for an answer.', e.count) }}
+                    {%- elif e.kind == 'overdue' %}{{ ngettext('%(num)s loan is overdue.', '%(num)s loans are overdue.', e.count) }}
+                    {%- elif e.kind == 'price' %}{{ _('%(title)s: %(before)s → %(now)s', title=e.title, before=e.previous|money, now=e.price|money) }}
+                    {%- elif e.kind == 'more_prices' %}{{ ngettext('and %(num)s more price drop', 'and %(num)s more price drops', e.count) }}
+                    {%- elif e.kind == 'releases' %}{{ ngettext('%(num)s new volume was announced in the last 14 days.', '%(num)s new volumes were announced in the last 14 days.', e.count) }}
+                    {%- elif e.kind == 'version' %}{{ _('Shelf %(version)s is available. You run %(running)s.', version=e.version, running=e.running) }}
+                    {%- elif e.kind == 'trash' %}{{ ngettext('%(num)s item in Trash has been there longer than your retention window.', '%(num)s items in Trash have been there longer than your retention window.', e.count) }}
+                    {%- elif e.kind == 'covers' %}{{ ngettext('%(num)s item has no cover.', '%(num)s items have no cover.', e.count) }}
+                    {%- endif -%}
+                </span>
+                {% if e.new %}<span data-testid="notice-new" class="shrink-0 text-xs font-medium text-shelf-accent2">{{ _('New') }}</span>{% endif %}
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>

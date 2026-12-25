@@ -1,11 +1,12 @@
 """Existing-item matches use the real client, editor gates and SQLite transaction."""
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from html import unescape
 import json
 from pathlib import Path
 import re
+import sqlite3
 from threading import Event
 
 import httpx
@@ -13,6 +14,7 @@ import pytest
 import respx
 
 from app import auth, features
+from app.database import get_db
 from app.services import lists, music_catalog, music_match
 from tests.conftest import _insert_item, _insert_location
 
@@ -188,7 +190,7 @@ def test_stale_or_unavailable_review(editor_client, db, item, provider, change, 
     db.commit()
     before = music_catalog.get_release(db, item)
     response = _save(editor_client, item, token, "title")
-    assert response.status_code == {"trashed": 404, "feature": 403}.get(change, 409)
+    assert response.status_code == {"trashed": 303, "feature": 403}.get(change, 409)
     assert music_catalog.get_release(db, item) == before
     assert db.execute("SELECT title FROM items WHERE id=?", (item,)).fetchone()[0] == "My pressing"
 
@@ -226,8 +228,9 @@ def test_cannot_match_item_in_another_library(editor_client, db, item, provider)
     second = db.execute("INSERT INTO households (name) VALUES ('Other library')").lastrowid
     db.execute("UPDATE items SET household_id=? WHERE id=?", (second, item))
     db.commit()
-    response = editor_client.post(_url(item), data={"release_id": RID})
-    assert response.status_code == 404 and "My pressing" not in response.text
+    response = editor_client.post(_url(item), data={"release_id": RID}, follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (303, f"/music/item/{item}")
+    assert "My pressing" not in response.text
     assert not provider.calls
 
 
@@ -522,3 +525,155 @@ def test_refresh_after_a_match_keeps_the_fields_the_editor_kept(editor_client, d
                        (item,)).fetchone()
     assert tuple(after) == tuple(before)
     assert music_catalog.get_release(db, item)["media"][0]["tracks"][0]["title"] == "Lantern Song"
+
+
+# ── A refused match answers on the item's page ──────────────────────────────
+
+STALE = "This review is no longer valid. Review the release again."
+BOUND = "This item already has a MusicBrainz release."
+HELD = "This release is already in a library or in Trash."
+UNSAVED = "The release could not be saved. No changes were made."
+
+
+def _stored(db):
+    db.commit()
+    return {table: [tuple(r) for r in db.execute(f"SELECT * FROM {table} ORDER BY 1, 2")]
+            for table in ("items", "music_releases", "music_media", "music_tracks", "music_identifiers")}
+
+
+def _bind(db, item):
+    music_catalog.save_release(db, item, {"musicbrainz_release_id": "already-bound"})
+    db.commit()
+
+
+def _hold(db, **fields):
+    other = _insert_item(db, isbn=None, media_type="cd", title="Holder title", **fields)
+    music_catalog.save_release(db, other, {"musicbrainz_release_id": RID})
+    db.commit()
+
+
+def _edit(db, item):
+    db.execute("UPDATE items SET notes='Edited meanwhile' WHERE id=?", (item,))
+    db.commit()
+
+
+def _refuse_tracks(db, item):
+    db.execute("""CREATE TRIGGER refuse_track BEFORE INSERT ON music_tracks
+                  BEGIN SELECT RAISE(ABORT, 'simulated failure'); END""")
+    db.commit()
+
+
+# What happens before the refused request, the request, and its answer.
+REFUSED = {
+    "match-bound": (_bind, lambda c, i, t: c.post(_url(i), data={"release_id": RID}), 409, BOUND),
+    "match-nothing-to-search": (None, lambda c, i, t: c.post(_url(i), data={"q": "  "}), 400,
+                                "Choose a release or enter a search term."),
+    "match-bad-id": (None, lambda c, i, t: c.post(_url(i), data={"release_id": "nope"}), 400,
+                     "Choose a release or enter a search term."),
+    "save-bound": (_bind, lambda c, i, t: _save(c, i, t), 409, BOUND),
+    "save-stale": (_edit, lambda c, i, t: _save(c, i, t, "title"), 409, STALE),
+    "save-tampered": (None, lambda c, i, t: _save(c, i, t + "x"), 409, STALE),
+    "save-unknown-field": (None, lambda c, i, t: _save(c, i, t, "notes"), 409, STALE),
+    "save-held": (lambda db, i: _hold(db), lambda c, i, t: _save(c, i, t), 409, HELD),
+    "save-held-in-trash": (lambda db, i: _hold(db, deleted_at="2026-01-01"),
+                           lambda c, i, t: _save(c, i, t), 409, HELD),
+    "save-failed": (_refuse_tracks, lambda c, i, t: _save(c, i, t, "title"), 409, UNSAVED),
+}
+
+
+def _refusal(response):
+    """The sentence in the one refusal box, which names the item's own address."""
+    (box,) = re.finditer(r'<div data-testid="music-refusal" data-page-address="([^"]*)" role="alert"[^>]*>'
+                         r"(.*?)</div>", response.text, re.S)
+    return box[1], unescape(box[2].strip())
+
+
+def _probe_the_lock(client, monkeypatch):
+    """What another writer finds when a page is drawn."""
+    from app import config
+
+    templates, seen = client.app.state.templates, []
+    real = templates.TemplateResponse
+
+    def probe(*args, **kwargs):
+        with closing(sqlite3.connect(config.DATABASE_PATH, timeout=0)) as rival:
+            try:
+                rival.execute("BEGIN IMMEDIATE")
+                rival.rollback()
+                seen.append("free")
+            except sqlite3.OperationalError:
+                seen.append("locked")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(templates, "TemplateResponse", probe)
+    return seen
+
+
+@pytest.mark.parametrize("case", REFUSED)
+def test_a_refused_match_keeps_the_items_page(editor_client, db, item, provider, monkeypatch, case):
+    before_it, send, status, sentence = REFUSED[case]
+    token = _preview(editor_client, item)
+    if before_it:
+        before_it(db, item)
+    stored, calls = _stored(db), len(provider.calls)
+    seen = _probe_the_lock(editor_client, monkeypatch)
+
+    response = send(editor_client, item, token)
+
+    assert response.status_code == status
+    assert _refusal(response) == (f"/music/item/{item}", sentence)
+    assert "My pressing</h1>" in response.text and "Holder title" not in response.text
+    assert 'name="review"' not in response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert _stored(db) == stored and len(provider.calls) == calls
+    # The page is drawn after the write block: it reads what is committed (G112).
+    assert seen == ["free"]
+
+
+def test_a_release_of_another_format_is_refused_on_the_page(editor_client, db, item, provider, monkeypatch):
+    """The preview refuses it too, so the reviewed release is changed here."""
+    token = _preview(editor_client, item)
+    real = music_match.reviewed_release
+    monkeypatch.setattr(music_match, "reviewed_release", lambda *a: {
+        **real(*a), "media": [{"position": 1, "format": "Cassette", "tracks": []}]})
+    stored = _stored(db)
+
+    response = _save(editor_client, item, token, "title")
+
+    assert response.status_code == 409
+    assert _refusal(response)[1] == "The release format does not match this item."
+    assert _stored(db) == stored
+
+
+def test_an_item_edited_during_the_lookup_makes_the_match_stale(editor_client, db, item, pressing):
+    def edit(request):
+        with get_db() as other:  # on the server's thread, so not `db`
+            _edit(other, item)
+        return httpx.Response(200, json=pressing)
+
+    with respx.mock() as stub:
+        stub.get(ROOT + RID).mock(side_effect=edit)
+        response = editor_client.post(_url(item), data={"release_id": RID})
+    assert response.status_code == 409
+    assert _refusal(response) == (f"/music/item/{item}", STALE)
+
+
+@pytest.mark.parametrize("change", ["deleted_at=CURRENT_TIMESTAMP", "media_type='book'"], ids=["trashed", "retyped"])
+@pytest.mark.parametrize("action", ["match", "save"])
+def test_a_match_on_an_item_that_is_gone_goes_to_its_page(editor_client, db, item, provider, change, action):
+    token = _preview(editor_client, item)
+    db.execute(f"UPDATE items SET {change} WHERE id=?", (item,))
+    stored = _stored(db)
+    response = (_save(editor_client, item, token, "title") if action == "save" else
+                editor_client.post(_url(item), data={"release_id": RID}, follow_redirects=False))
+    assert (response.status_code, response.headers["location"]) == (303, f"/music/item/{item}")
+    assert "My pressing" not in response.text and _stored(db) == stored
+
+
+def test_a_refused_save_names_nothing_of_another_librarys_holder(editor_client, db, item, provider):
+    token = _preview(editor_client, item)
+    second = db.execute("INSERT INTO households (name) VALUES ('Hidden library')").lastrowid
+    _hold(db, household_id=second)
+    response = _save(editor_client, item, token)
+    assert (response.status_code, _refusal(response)[1]) == (409, HELD)
+    assert "Holder title" not in response.text and "Hidden library" not in response.text

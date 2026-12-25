@@ -10,14 +10,14 @@
    whatever follows it in the same block.
 #}
 {% macro row(line, note='') %}
-<div class="flex items-center gap-3 py-2" data-audit-row>
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2" data-audit-row>
     {% if line.item_id and line.cover_path %}
     <img src="{{ base_path }}/covers/{{ line.item_id }}.jpg" class="w-8 h-12 object-cover rounded-sm shrink-0" alt="" data-cover-shape="{{ cover_shape(line.media_type) }}">
     {% else %}
     <div class="w-8 h-12 bg-shelf-hover rounded-sm shrink-0 flex items-center justify-center text-shelf-muted text-xs" data-cover-shape="{{ cover_shape(line.media_type) }}">?</div>
     {% endif %}
     <div class="flex-1 min-w-0">
-        <p class="text-sm font-medium truncate">
+        <p class="text-sm font-medium wrap-anywhere">
             {% if line.deleted %}
             <span class="text-shelf-muted">{{ _('a record since deleted') }}</span>
             {% elif line.item_id %}
@@ -27,7 +27,7 @@
             {% endif %}
             {% if line.count > 1 %}<span class="text-xs text-shelf-muted">{% if line.kind == 'not_owned' %}{{ ngettext('(%(num)s scan)', '(%(num)s scans)', line.count) }}{% else %}{{ ngettext('(%(num)s copy)', '(%(num)s copies)', line.count) }}{% endif %}</span>{% endif %}
         </p>
-        <p class="text-xs text-shelf-muted truncate">
+        <p class="text-xs text-shelf-muted wrap-anywhere">
             {% if line.authors %}{{ line.authors }}{% endif %}
             {% for c in line.copies %}
             &middot; {{ _('Copy %(n)s', n=c.copy_number) }}{% if c.copy_barcode %} <span class="font-mono">{{ c.copy_barcode }}</span>{% endif %}{% if c.missing_since %} &middot; <span class="text-shelf-error">{{ _('missing since %(date)s', date=c.missing_since) }}</span>{% endif %}
@@ -73,13 +73,16 @@
 {% for line in report.elsewhere %}
 {% set places = [] %}{% for c in line.item_copies %}{% set added = places.append(_('Copy %(n)s at %(place)s', n=c.copy_number, place=c.location_name) if c.location_name else _('Copy %(n)s at no location', n=c.copy_number)) %}{% endfor %}
 {% call row(line, places|join(', ')) %}
-<div class="flex flex-col gap-1 shrink-0">
+{# On a line of their own at every width: a button names a location, so its text
+   has no longest length and no breakpoint is right for it (G43). pl-11 is the
+   cover and its gap, so the buttons start where the title does. #}
+<div class="basis-full pl-11 flex flex-wrap gap-2" data-audit-actions>
     {% for c in line.item_copies %}
     <button type="button" data-testid="audit-resolve-{{ c.copy_id }}"
             hx-post="{{ base_path }}/api/audits/{{ session.id }}/resolve"
             hx-vals='{"entry_id": {{ line.entry_id }}, "copy_id": {{ c.copy_id }}}'
             hx-target="#audit-report" hx-swap="innerHTML"
-            class="px-2 py-1 rounded-lg border border-shelf-border text-xs hover:bg-shelf-hover transition-colors">
+            class="px-2 py-1 rounded-lg border border-shelf-border text-xs text-left wrap-anywhere hover:bg-shelf-hover transition-colors">
         {{ _('It was this one &mdash; move it here (Copy %(n)s, now at %(place)s)', n=c.copy_number, place=c.location_name or _('no location')) }}
     </button>
     {% endfor %}
@@ -104,7 +107,7 @@
 {% for line in report.missing %}
 {% call row(line, '' if line.copies else _('no copy record')) %}
 {% if line.copies and not session.location_deleted %}
-<form hx-post="{{ base_path }}/api/audits/{{ session.id }}/missing" hx-target="#audit-report" hx-swap="innerHTML" class="shrink-0">
+<form hx-post="{{ base_path }}/api/audits/{{ session.id }}/missing" hx-target="#audit-report" hx-swap="innerHTML" class="basis-full pl-11 sm:basis-auto sm:pl-0" data-audit-actions>
     {% for c in line.copies %}<input type="hidden" name="copy_id" value="{{ c.copy_id }}">{% endfor %}
     <button type="submit" data-testid="audit-mark-missing-{{ line.item_id }}-{{ line.location_id }}" class="px-2 py-1 rounded-lg border border-shelf-border text-xs hover:bg-shelf-hover transition-colors">{{ _('Mark missing') }}</button>
 </form>
@@ -117,9 +120,9 @@
 {% for line in report.unexpected %}
 {% call row(line, '' if line.deleted else _('(in Trash)') if line.kind == 'in_trash' else _('(no longer here)') if line.kind == 'copy_left' else _('not in the collection')) %}
 {% if line.kind == 'not_owned' %}
-<a href="{{ base_path }}/scan?mode=add&amp;code={{ line.raw_code|urlencode }}" data-testid="audit-add-{{ loop.index }}" class="px-2 py-1 rounded-lg border border-shelf-border text-xs hover:bg-shelf-hover transition-colors">{{ _('Add') }}</a>
+<div class="basis-full pl-11 sm:basis-auto sm:pl-0" data-audit-actions><a href="{{ base_path }}/scan?mode=add&amp;code={{ line.raw_code|urlencode }}" data-testid="audit-add-{{ loop.index }}" class="inline-block px-2 py-1 rounded-lg border border-shelf-border text-xs hover:bg-shelf-hover transition-colors">{{ _('Add') }}</a></div>
 {% elif line.kind == 'in_trash' and not line.deleted %}
-<a href="{{ base_path }}/trash" data-testid="audit-trash-{{ loop.index }}" class="px-2 py-1 rounded-lg border border-shelf-border text-xs hover:bg-shelf-hover transition-colors">{{ _('Open Trash') }}</a>
+<div class="basis-full pl-11 sm:basis-auto sm:pl-0" data-audit-actions><a href="{{ base_path }}/trash" data-testid="audit-trash-{{ loop.index }}" class="inline-block px-2 py-1 rounded-lg border border-shelf-border text-xs hover:bg-shelf-hover transition-colors">{{ _('Open Trash') }}</a></div>
 {% endif %}
 {% endcall %}
 {% endfor %}

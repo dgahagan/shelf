@@ -436,6 +436,33 @@ class TestOpenLoans:
         db.commit()
         assert {r["id"]: r["overdue"] for r in get_open_loans(db)}[lid] is False
 
+    def test_overdue_at_a_moment(self, db):
+        """Each branch: overdue at a later moment, not at an earlier one, and
+        at this moment the same loans as `count_overdue`."""
+        from app.routers.checkouts import (OVERDUE_AT_CONDITION, count_overdue,
+                                           get_overdue_days, get_overdue_loans)
+
+        bid = _insert_borrower(db, "Kit")
+        ids = {}
+        for n, (key, out, due) in enumerate([
+            ("due", "-10 days", "-3 days"), ("window", "-30 days", None), ("fine", "-1 days", None),
+        ]):
+            it = _insert_item(db, title=key, isbn=f"978000000225{n}")
+            ids[key] = self._loan(db, it, bid, out=out, due=due)
+        self._loan(db, it, bid, out="-90 days", checked_in=True)
+        db.commit()
+
+        def at(shift):
+            moment = db.execute("SELECT strftime('%Y-%m-%d %H:%M:%f', 'now', ?)", (shift,)).fetchone()[0]
+            return {r[0] for r in db.execute(
+                f"SELECT c.id FROM checkouts_live c WHERE {OVERDUE_AT_CONDITION}",
+                (moment, moment, get_overdue_days(db)))}
+
+        assert at("-5 days") == set()
+        assert at("+0 days") == {ids["due"], ids["window"]} == {r["id"] for r in get_overdue_loans(db)}
+        assert count_overdue(db) == 2
+        assert at("+40 days") == set(ids.values())
+
     def test_overdue_subset_matches_overdue_loans(self, db):
         from app.routers.checkouts import get_open_loans, get_overdue_loans
 

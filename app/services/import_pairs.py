@@ -160,7 +160,7 @@ class FilePairs:
         self._deleted = {r.pos: r.row.deleted for r in rows}
         settled = [*settled, *(Settled(r.pos, library.keys[r.in_trash.id], r.in_trash)
                                for r in rows if r.in_trash is not None)]
-        self._follows = {s.pos: s.follows for s in settled}
+        self._follows = {r.pos: r.follows for r in (*rows, *settled)}
         for r in rows:
             self._title(r.key, r.pos).rows.append(r)
             if r.follows is not None:
@@ -198,7 +198,7 @@ class FilePairs:
 
     def _solve(self, title: _Title, before: int = -1) -> None:
         active = [r for r in title.rows if not r.doomed and r.pos not in self._failed
-                  and (r.follows is None or r.follows in self._failed)]
+                  and self._first_left(r.follows)]
         ran = {r.pos: self.answers[r.pos] for r in active
                if r.pos < before and r.pos in self.answers}
         answers = self._pass(title, active, title.items, ran)
@@ -218,9 +218,11 @@ class FilePairs:
     def _counts(self, s: Settled) -> bool:
         """Whether the row's item is one it found or made. A failed row's item,
         if it found one, is in the pairing again."""
-        if s.pos in self._failed:
-            return False
-        before = s.follows
+        return s.pos not in self._failed and self._first_left(s.follows)
+
+    def _first_left(self, before: int | None) -> bool:
+        """Whether `before`, the earlier row with the same new identifier, and
+        every one before it have failed. True where there is none."""
         while before in self._failed:
             before = self._follows[before]
         return before is None

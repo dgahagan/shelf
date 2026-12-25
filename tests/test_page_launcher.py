@@ -22,6 +22,16 @@ def test_launcher_uses_existing_role_filtered_navigation(request, fixture):
             assert f'data-nav-menu-tab="{key}"' not in html
 
 
+def test_the_launcher_button_keeps_its_words_as_an_icon(admin_client):
+    """Below 1280 px the words are for screen readers only, never gone."""
+    html = admin_client.get('/').text
+    button = re.search(r'<button id="page-launcher-trigger".*?</button>', html, re.S)[0]
+    assert 'title="Go to page (Ctrl/Cmd+K)"' in button
+    assert re.search(r'<svg [^>]*xl:hidden"[^>]* aria-hidden="true"', button)
+    assert re.sub(r'<[^>]*>', '', button).strip() == 'Go to page'
+    assert '<span class="sr-only xl:not-sr-only">' in button
+
+
 def test_hidden_disabled_and_unconfigured_nav_stays_absent(db, admin_client):
     set_setting(db, 'nav_hidden_tabs', '["stats"]')
     db.commit()

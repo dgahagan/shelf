@@ -62,7 +62,9 @@ If your sign-in has expired, the message is **You are signed out. Sign in and
 try again.** and a **Sign in** link appears above the list. Sign in, open the
 page again and choose **Send again**. If the browser cannot store the list, the
 link opens a new tab instead: sign in there, then come back to the first tab and
-choose **Send again**.
+choose **Send again**. Until the list is sent or discarded, a title search, a
+change of shelf and the other actions on that page do not take you to the sign-in
+page either: they show the same message, and the page and the list stay.
 
 Sign in as the same person, in the same library. If you stay on the page, Shelf
 checks this before Send again sends anything. When someone else is signed in,
@@ -116,7 +118,7 @@ device last left in one of them opens in **Add**.
 
 | Mode | What happens on each scan |
 |---|---|
-| **Add** | Look up metadata, download the cover, add the item as owned. Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish. Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
+| **Add** | Look up metadata, download the cover, add the item as owned. Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. If a barcode belongs to something you own and to a wish, **Auto** answers with the one you own (see [Media types](#media-types)). Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish. Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
 | **Wishlist** | Same lookup, but the item is added to your wishlist, not as owned. A [title search](#title-search-no-barcode) result you add goes on the wishlist too. An item already in your library is left as it is |
 | **Lend** | Pick a borrower first; each scan checks that item out to them. Optional due date |
 | **Return** | Each scan checks the item back in, whoever had it |
@@ -419,6 +421,12 @@ no product database knows.
 A 977 prefix is a periodical (GS1's ISSN prefix), and that is just as certain.
 In Add and Wishlist mode it opens the periodical confirmation card, whatever the
 dropdown says — see [Periodicals](periodicals.md#scan-a-magazine).
+
+Two of your items can share a barcode when their types differ, such as a CD you
+own and a DVD on your wishlist. On **Auto**, a scan answers with the one you own
+and leaves the wish alone. To mark the wish as bought, choose its type in the
+dropdown and scan again. The modes that act on an existing item, such as
+**Lend**, **Move** and **Lookup**, always take the one you own.
 
 ### Legacy price-point book barcodes
 

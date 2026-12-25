@@ -13,10 +13,15 @@ from app.services.title_match import (
     film_title_agrees,
     game_title_agrees,
     has_subtitle,
+    key_numbers,
+    same_volume,
     search_title_agrees,
+    subtitle_keys,
+    title_key,
     titles_agree,
     titles_match_exactly,
 )
+from tests.test_title_scripts import DIFFERENT
 
 
 # Matrix row label -> (row title, catalog title, must accept).
@@ -460,3 +465,123 @@ class TestSearchTitleAgrees:
 ])
 def test_a_subtitle_follows_a_colon_and_a_space(title, expected):
     assert has_subtitle(title) is expected
+
+
+# --- volumes named after the main title --------------------------------------------
+
+# (a, b, one book?), each side as (title, stored subtitle or None). The Hardcover
+# import and the format links run every row, both ways round, and must agree.
+# The last column is what the rule answers, so do not "correct" a row marked below.
+VOLUME_PAIRS = [
+    (("Saga: Volume 1", None), ("Saga: Volume 2", None), False),
+    (("Saga: Volume I", None), ("Saga: Volume II", None), False),
+    (("Saga - Vol. 1", None), ("Saga - Vol. 2", None), False),
+    (("Мёртвые души: Том 1", None), ("Мёртвые души: Том 2", None), False),
+    (("One Piece: Vol. 1: Romance Dawn", None), ("One Piece: Vol. 2: Buggy the Clown", None), False),
+    (("Saga", None), ("Saga: Volume 2", None), False),
+    (("One Piece", None), ("One Piece: Vol. 3: Don't Get Fooled Again", None), False),
+    (("Saga", "Volume 1"), ("Saga", "Volume 2"), False),
+    (("Guinness World Records: 2019", None), ("Guinness World Records: 2020", None), False),
+    (("Capital: Volume 1 Part 2", None), ("Capital: Volume 2 Part 1", None), False),
+    (("三体: 第1巻", None), ("三体: 第2巻", None), False),
+    # Two books that still match: nothing tells these from an edition or a series
+    # place, or the number is a word.
+    (("Mistborn", None), ("Mistborn: The Graphic Edition, Volume 2", None), True),
+    (("Mistborn: Book One", None), ("Mistborn: Book Two", None), True),
+    (("三体", None), ("三体: 第2巻", None), True),
+    (("Saga", None), ("Saga", "Volume 2"), True),
+    (("Dune", None), ("Dune: A Novel", None), True),
+    (("Dune", None), ("Dune: 50th Anniversary Edition", None), True),
+    (("Dune", None), ("Dune", "Volume 1"), True),
+    (("Dune: A Novel", None), ("Dune: Deluxe Edition", None), True),
+    (("Postwar", None), ("Postwar: A History of Europe Since 1945", None), True),
+    (("Stalingrad", None), ("Stalingrad: The Fateful Siege: 1942-1943", None), True),
+    (("Stalingrad", None), ("Stalingrad: 1942-1943", None), True),
+    (("Campbell Biology", None), ("Campbell Biology: 9th Edition", None), True),
+    (("The Guns of August", None),
+     ("The Guns of August: The Outbreak of World War I", None), True),
+    (("Wild", None), ("Wild: How I Found Myself", None), True),
+    (("Saga: Volume 1", None), ("Saga: Vol. 1", None), True),
+    (("Saga: Volume 1", None), ("Saga: Volume I", None), True),
+    (("Saga: Volume 01", None), ("Saga", "Volume 1"), True),
+    (("The Hobbit: There and Back Again", None), ("Hobbit", None), True),
+    (("Leviathan Wakes", None), ("Leviathan Wakes: The Expanse, Book 1", None), True),
+    (("The Eye of the World", None),
+     ("The Eye of the World: Book One of The Wheel of Time", None), True),
+    (("The Eye of the World", None),
+     ("The Eye of the World", "Book 1 of The Wheel of Time"), True),
+    # One book that no longer matches: its numbers look like a volume's.
+    (("The Eye of the World", None),
+     ("The Eye of the World: Book 1 of The Wheel of Time", None), False),
+    (("Rework", None), ("Rework: 10 Years Later", None), False),
+    (("Dune: 40th Anniversary Edition", None), ("Dune: 50th Anniversary Edition", None), False),
+    (("Postwar: A History of Europe Since 1945", None), ("Postwar: 2nd Edition", None), False),
+]
+
+
+def volume_pairs(*, one_book):
+    """The `VOLUME_PAIRS` with that answer, each both ways round."""
+    return [pair for a, b, one in VOLUME_PAIRS if one is one_book for pair in ((a, b), (b, a))]
+
+
+def _same_volume(a, b):
+    """`same_volume` for two (dropped part, stored subtitle); one answer both ways."""
+    ours, theirs = subtitle_keys(*a), subtitle_keys(*b)
+    answer = same_volume(ours, theirs)
+    assert same_volume(theirs, ours) is answer
+    return answer
+
+
+class TestSameVolume:
+    @pytest.mark.parametrize("a,b,expected", [
+        # the same numbers, or none
+        ("Volume 1", "Vol. 1: The Beginning", True),
+        ("", "", True),
+        ("A Novel", "", True),
+        ("Volume 01", "Volume 1", True),
+        ("Volume 1", "Volume I", True),
+        ("Volume 01", "Volume I", True),
+        # other numbers, or in another order
+        ("Volume 1", "Volume 2", False),
+        ("Volume 1 Part 2", "Volume 2 Part 1", False),
+        ("Volume 1", "Volume 1 Part 2", False),
+    ])
+    def test_numbers_on_both_sides_or_on_none(self, a, b, expected):
+        assert _same_volume((a, None), (b, None)) is expected
+        assert _same_volume(("", a), ("", b)) is expected
+
+    @pytest.mark.parametrize("dropped", [
+        "Volume 2", "Том 2", "Band 2", "2", "Volume I", "I", "Volume II", "Volume 999",
+        "Volume 0999", "Vol. 3: Don't Get Fooled Again",
+    ])
+    def test_a_title_that_goes_on_with_a_volume_is_not_the_bare_one(self, dropped):
+        assert _same_volume((dropped, None), ("", None)) is False
+        assert _same_volume((dropped, None), ("A Novel", "A Story")) is False
+
+    @pytest.mark.parametrize("dropped", [
+        "Volume 1000", "1942-1943", "Since 1945", "50th Anniversary Edition", "9th Edition",
+        "How I Found Myself", "I Am Alive", "The Graphic Edition, Volume 2", "第2巻",
+    ])
+    def test_another_number_on_one_side_cannot_tell(self, dropped):
+        assert _same_volume((dropped, None), ("", None)) is None
+
+    def test_a_stored_subtitle_on_one_side_cannot_tell(self):
+        assert _same_volume(("", "Volume 2"), ("", None)) is None
+
+    def test_the_title_is_read_before_the_stored_subtitle(self):
+        assert _same_volume(("Volume 1", "Book 7"), ("Volume 1", None)) is True
+        assert _same_volume(("Volume 1", "Book 7"), ("Volume 7", None)) is False
+        assert _same_volume(("A Novel", "Volume 1"), ("Volume 1", None)) is True
+
+    def test_the_table_is_whole(self):
+        assert [one for *_, one in VOLUME_PAIRS].count(True) == 21
+        assert len(VOLUME_PAIRS) == 36
+
+    @pytest.mark.parametrize("start", ["", "The Story Goes On, "])
+    def test_every_way_to_write_a_volume_keeps_two_apart(self, start):
+        pairs = [(a, b) for a, b in DIFFERENT
+                 if key_numbers(title_key(a)) and key_numbers(title_key(b))
+                 and key_numbers(title_key(a)) != key_numbers(title_key(b))]
+        assert len(pairs) >= 13
+        for a, b in pairs:
+            assert _same_volume((start + a, None), (start + b, None)) is False, (a, b)

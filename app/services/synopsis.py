@@ -10,8 +10,9 @@ import unicodedata
 
 import httpx
 
+from app.database import get_db
 from app.services import authors as authors_svc
-from app.services import googlebooks, hardcover, openlibrary, title_match
+from app.services import googlebooks, hardcover, item_write, openlibrary, title_match
 
 logger = logging.getLogger(__name__)
 
@@ -169,3 +170,36 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
         logger.debug("Google Books synopsis search failed for %r", title)
 
     return None
+
+
+_READ = ("SELECT isbn, title, authors, media_type, description "
+         "FROM items_live WHERE id = ?")
+
+
+def read(item_id: int):
+    """What a lookup for the item needs and `store_if_empty` compares, or `None`
+    when the item is gone or in Trash. Opens its own connection."""
+    with get_db() as db:
+        return db.execute(_READ, (item_id,)).fetchone()
+
+
+def store_if_empty(item_id: int, seen, text: str) -> bool:
+    """Store a found synopsis, if the item still has none and is still the one
+    `seen` (`read`'s answer) looked up. True when the item has a synopsis
+    afterwards, a person's own included.
+
+    The lookup takes seconds, so the item is read again under the write lock
+    that covers the write (G18). It opens its own connection: call it outside
+    any other `get_db()` block with a statement on it (G112).
+    """
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        now = db.execute(_READ, (item_id,)).fetchone()
+        if now is None:
+            return False
+        if now["description"]:
+            return True
+        if any(now[c] != seen[c] for c in ("isbn", "title", "authors", "media_type")):
+            return False  # the text belongs to the old values
+        item_write.update_item_fields(db, item_id, {"description": text})
+    return True

@@ -14,8 +14,25 @@ def refused_isbn(item: dict, isbn_val: str | None) -> str | None:
     return None if isbn_val else (item.get("isbn") or "").strip() or None
 
 
+def old_isbn_forms(library) -> dict[tuple[str, str], int]:
+    """The live items stored under another form of a valid ISBN (the ISBN-10, or
+    hyphens or spaces in it): `(ISBN-13, type)` to the lowest id.
+
+    Read once from the library in memory. `isbn_holder` looks through the whole
+    index, which is too slow for each record of a large archive."""
+    out: dict[tuple[str, str], int] = {}
+    for item in library.items.values():  # in id order
+        text = (item.isbn or "").strip()
+        if item.trashed or not text or (len(text) == 13 and text.isdigit()):
+            continue
+        pair = isbn_svc.canonical_isbn_pair(text)
+        if pair:
+            out.setdefault((pair[0], library.keys[item.id][2]), item.id)
+    return out
+
+
 def _dedupe_lookup(db, *, isbn_val: str | None, upc: str | None, media: str, max_id: int,
-                   library):
+                   paired):
     """The live item an archive record's ISBN or barcode names, plus the path
     that found it: `(row_or_None, basis)`, basis "isbn" or "upc".
 
@@ -30,16 +47,20 @@ def _dedupe_lookup(db, *, isbn_val: str | None, upc: str | None, media: str, max
     Each row carries its `isbn`, so the caller can tell whether the match
     already holds a refused text.
 
-    `library` (`import_pairs.Library`, under the same bound) finds an old row
-    whose valid ISBN is stored with white space around it."""
+    `paired` (`archive_pairs.Paired`, under the same bound) finds an old row
+    whose valid ISBN is stored with white space around it, and then one that
+    holds another form of it."""
     if isbn_val:
         row = db.execute(
             "SELECT id, isbn FROM items_live WHERE isbn = ? AND media_type = ? AND id <= ?",
             (isbn_val, media, max_id),
         ).fetchone()
         if row is None:
-            held = library.holding("isbn", isbn_val, media)
+            held = paired.library.holding("isbn", isbn_val, media)
             row = _paired_row(db, held.id) if held is not None and not held.trashed else None
+        if row is None:
+            row = db.execute("SELECT id, isbn FROM items_live WHERE id = ?",
+                             (paired.old_isbns.get((isbn_val, media)),)).fetchone()
         if row is not None:
             return row, "isbn"
     if upc is not None:
@@ -157,7 +178,7 @@ def _classify(db, item: dict, *, isbn_val: str | None, media: str, mode: str,
     if answer is not None and answer.aside:
         return _Verdict("skip", None, None, deleted, False, answer.aside)
     row, basis = _dedupe_lookup(db, isbn_val=isbn_val, upc=upc, media=media, max_id=max_id,
-                                library=paired.library)
+                                paired=paired)
     by_title = answer.item if answer is not None else None
     if row is None and by_title is not None and not by_title.trashed and not deleted:
         row, basis = _paired_row(db, by_title.id), "title_authors"
@@ -196,6 +217,19 @@ def withheld_columns(row, item_norm: dict, updates: dict, same_title: int) -> se
     return kept | refused | digitization.withheld(
         row, item_norm, same_title, same_release=match[0],
         different_release=match[1], format_refused="upc" in refused)
+
+
+def keep_stored_isbn(db, item_id, updates: dict) -> None:
+    """Drop the ISBN from `updates` when the item holds the same one in another
+    form. It is no new identifier, so the item in Trash that holds the ISBN-13
+    must not refuse the update: called before that check. White space round the
+    ISBN-13 is still cleaned."""
+    row = db.execute("SELECT isbn FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    text = ((row["isbn"] if row else None) or "").strip()
+    pair = isbn_svc.canonical_isbn_pair(text)
+    if pair and text != pair[0] and pair[0] == updates.get("isbn"):
+        del updates["isbn"]
+        updates.pop("isbn10", None)
 
 
 def withhold_doubtful(db, item_id, item_norm: dict, updates: dict, same_title: int) -> None:

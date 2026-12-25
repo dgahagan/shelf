@@ -147,17 +147,21 @@ def mark_watch(db, watch_id: int, state: str) -> None:
     )
 
 
-def _unheld(db, rows) -> list[dict]:
+def _iter_unheld(db, rows):
+    """The rows the library does not hold, one at a time. A series is looked up
+    when its first row is reached, so a caller that stops early pays no more."""
     keys_by_series: dict = {}
-    out = []
     for r in rows:
         series = r["series_name"]
         key = series_names.key(series)
         if key not in keys_by_series:
             keys_by_series[key] = held_keys(db, series)
         if not _is_held(keys_by_series[key], r["hc_book_id"], r["title"]):
-            out.append(dict(r))
-    return out
+            yield dict(r)
+
+
+def _unheld(db, rows) -> list[dict]:
+    return list(_iter_unheld(db, rows))
 
 
 _ROW_SELECT = (
@@ -250,6 +254,20 @@ def visible_rows(db, limit: int | None = VISIBLE_LIMIT) -> list[dict]:
         "w.series_name COLLATE NOCASE, u.series_position, u.id"
     ).fetchall()
     return _unheld(db, rows)[:limit]
+
+
+def iter_recent(db, *, days: int = 14, after_id: int = 0):
+    """The `/upcoming` rows recorded in the last `days` days with an id above
+    `after_id`, newest first and lazily.
+
+    For a page load, where `visible_rows` is too slow: `next(..., None)` checks
+    only the series it has to.
+    """
+    return _iter_unheld(db, db.execute(
+        _ROW_SELECT + "AND u.id > ? AND u.created_at > datetime('now', ?) "
+        "ORDER BY u.id DESC",
+        (after_id, f"-{int(days)} days"),
+    ))
 
 
 def next_release_date(rows: list[dict], today: date) -> str | None:
