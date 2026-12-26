@@ -209,6 +209,18 @@ class TestWho:
         assert _new(people["chief"]) is False
         assert _open(people["chief"]) == []
 
+    def test_a_version_found_by_hand_waits_for_the_daily_check(self, people, update_check_calls):
+        """A press leaves its answer and no switch row."""
+        _version()
+        _run("DELETE FROM settings WHERE key = 'update_check'")
+        assert _new(people["chief"]) is False
+        assert _open(people["chief"]) == []
+        with _seed() as db:
+            update_check.set_enabled(db, True)
+        assert _new(people["chief"]) is True
+        assert _new_kinds(_open(people["chief"])) == {"version"}
+        assert update_check_calls == []
+
 
 # --- New, seen, new again. ---
 
@@ -702,6 +714,26 @@ class TestBellObject:
             bell = self._bell(people["owner"])
             assert bell.shown is True and bell.new is False and bell.new is False
         assert [r.getMessage() for r in caplog.records if r.name.startswith("app")] == ["Could not read the notices"]
+
+    def test_the_dot_reads_one_moment(self, as_, monkeypatch):
+        """Another process switches the check off and a press finds a version,
+        both between the header's read of the switch and its read of the answer."""
+        with _seed() as db:
+            update_check.set_enabled(db, True)
+        chief, real, asked = as_("chief"), update_check.is_on, []
+
+        def then_changed(db):
+            on = real(db)
+            if not asked:
+                with _seed() as other:
+                    update_check.set_enabled(other, False)
+                    set_setting(other, "update_check_answer", json.dumps({"version": "999.0.0", "notes": ""}))
+            asked.append(on)
+            return on
+
+        monkeypatch.setattr(update_check, "is_on", then_changed)
+        assert 'data-fresh=""' in chief.get("/browse").text
+        assert asked == [True]
 
     def test_a_fragment_asks_nothing(self, as_, everything, monkeypatch):
         monkeypatch.setattr(notices, "has_new", lambda *a: pytest.fail("a fragment asked for the dot"))

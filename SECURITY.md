@@ -54,8 +54,9 @@ it weren't:
   URL at all: the HTTP client's per-request line is silenced, and a failed
   notification names only the target's scheme and host. Any URL that does reach
   a log has its userinfo stripped and its credential-named query values blanked
-- The optional update check is off by default. While it is on, Shelf sends one
-  request a day to GitHub, and one for each **Check now**. It names Shelf, but
+- The optional daily update check is off by default. While it is on, Shelf sends
+  one request a day to GitHub. A server admin who presses **Check now** sends one
+  request, whether the daily check is on or off. Each request names Shelf, but
   carries no installed version, no token and nothing about the library
 - Optional passphrase-encrypted (AES) backup downloads
 - HTTPS by default (self-signed certs generated on first run)

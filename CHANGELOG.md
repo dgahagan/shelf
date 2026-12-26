@@ -4,6 +4,21 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.161.0] - 2026-12-25
+
+Until now, the only way to ask for a newer Shelf was to switch on a check that runs every
+day. Now you can ask once.
+
+### Changed
+
+- **Check now works while the daily update check is off.** A server admin can look for a
+  newer Shelf once, and the daily check stays off. The answer shows on the version page
+  only: Home and the bell stay quiet. As with the daily check, GitHub sees your server's
+  address and the time, and nothing about your library. See
+  [Settings → Updates](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#updates).
+
 ## [0.160.3] - 2026-12-25
 
 The last known faults on the scan page are gone, and more pages say why a press failed.
@@ -10586,6 +10601,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.161.0]: https://github.com/dgahagan/shelf/releases/tag/v0.161.0
 [0.160.3]: https://github.com/dgahagan/shelf/releases/tag/v0.160.3
 [0.160.2]: https://github.com/dgahagan/shelf/releases/tag/v0.160.2
 [0.160.1]: https://github.com/dgahagan/shelf/releases/tag/v0.160.1

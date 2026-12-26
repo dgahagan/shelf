@@ -76,11 +76,12 @@ def test_the_keyboard_reaches_and_opens_an_older_version(authed_page, live_serve
     page.goto(f"{live_server['url']}/settings/version")
     page.get_by_role("link", name="Back to Settings").focus()
     older = page.locator(RELEASES).nth(1)
-    # The update check's box and its Save button, the newest version's own summary
-    # and its link, then the older summary.
+    # The update check's box, its Save button and Check now, the newest version's
+    # own summary and its link, then the older summary.
     for stop in (
         page.get_by_test_id("updates-box"),
         page.get_by_test_id("updates-save"),
+        page.get_by_test_id("updates-check-now"),
         page.locator(RELEASES).first.locator("summary"),
         page.locator(RELEASES).first.get_by_role("link"),
         older.locator("summary"),

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import version
 from app.database import get_db, set_setting
+from app.services import update_check
 from app.version import Build, Release
 from tests.test_base_path_render import _escapes
 from tests.test_update_check import BROKEN_ANSWERS
@@ -221,16 +222,35 @@ def test_the_check_is_off_and_says_what_it_would_send(admin_client, running):
     assert _form(page, UPDATES) == {}
     assert ("Once a day Shelf asks GitHub for the newest version. GitHub sees this server's address "
             "and the time, and nothing about your library.") in page
-    for testid in ("updates-state", "updates-check-now", "updates-wait", "updates-notice"):
+    assert _part(page, "updates-once") == (
+        "Check now asks GitHub once. It does not turn the daily check on. GitHub sees this server's "
+        "address and the time, and nothing about your library.")
+    button = re.search(r'<button [^>]*data-testid="updates-check-now"[^>]*>', page)[0]
+    assert 'aria-describedby="updates-once"' in button
+    # With the space: the test id ends in the same text.
+    assert page.count(' id="updates-once"') == 1
+    assert page.index('<p id="updates-once"') < page.index(button)
+    for testid in ("updates-state", "updates-wait", "updates-notice"):
         assert testid not in page
 
 
-def test_check_now_sends_nothing_while_off(admin_client, update_check_calls):
-    _store(on=False, tried="1700000000", answer=_answer("9.0.0"))
-    before = _rows()
+def test_check_now_asks_once_while_off(admin_client, running, monkeypatch):
+    calls = []
+
+    async def answers():
+        calls.append(True)
+        return 200, json.dumps({"tag_name": "v9.0.0", "draft": False, "prerelease": False, "body": "- New"}).encode()
+
+    monkeypatch.setattr(update_check, "_ask", answers)
+    running()
     assert _sent(admin_client, CHECK) == f"{PAGE}#updates"
-    assert update_check_calls == [] and _rows() == before
-    assert "updates-notice" not in _get(admin_client)
+    assert _sent(admin_client, CHECK) == f"{PAGE}?wait=1#updates"
+    assert len(calls) == 1
+    rows = _rows()
+    assert "update_check" not in rows and rows["update_check_result"] == "ok"
+    page = _get(admin_client)
+    assert "Shelf 9.0.0 is available. You run 1.7.0." in page.split('data-testid="updates-notice"')[1]
+    assert _form(page, UPDATES) == {}  # the box is still not ticked
 
 
 def test_the_switch_saves_what_the_form_sends(admin_client, running):
@@ -263,16 +283,21 @@ def test_only_the_boxs_own_value_turns_it_on(admin_client, value):
     ({"tried": "1700000000", "result": "ok", "answer": _answer("1.8.0")}, None,
      f"{TRIED} The newest version is 1.8.0."),
 ], ids=["never", "open", "unreachable", "unusable", "nothing newer", "newer", "unknown version"])
-def test_the_state(admin_client, running, rows, number, text):
+@pytest.mark.parametrize("on", [True, False])
+def test_the_state(admin_client, running, rows, number, text, on):
     running(number=number)
-    _store(**rows)
+    _store(on=on, **rows)
     page = _get(admin_client)
-    assert _part(page, "updates-state") == text
+    # While off there is nothing to say until Shelf has asked once.
+    assert _part(page, "updates-state") == (text if on or rows else None)
+    assert "updates-check-now" in page
+    assert ("updates-once" in page) == (not on)
     assert ("updates-notice" in page) == (number is not None and "1.8.0" in str(rows))
 
 
-def test_pressing_twice_says_to_wait(admin_client, update_check_calls):
-    _store()
+@pytest.mark.parametrize("on", [True, False])
+def test_pressing_twice_says_to_wait(admin_client, on, update_check_calls):
+    _store(on=on)
     assert _sent(admin_client, CHECK) == f"{PAGE}#updates"
     refused = _sent(admin_client, CHECK)
     assert refused == f"{PAGE}?wait=1#updates"
@@ -282,18 +307,21 @@ def test_pressing_twice_says_to_wait(admin_client, update_check_calls):
     assert "updates-wait" not in _get(admin_client)
 
 
-@pytest.mark.parametrize("on, wait", [(False, "1"), (True, ""), (True, "2"), (True, "<script>alert(2)</script>")])
+@pytest.mark.parametrize("on, wait", [
+    (False, ""), (False, "2"), (True, ""), (True, "2"), (True, "<script>alert(2)</script>"),
+])
 def test_other_words_in_the_address_show_nothing(admin_client, on, wait):
     _store(on=on)
     page = _get(admin_client, f"{PAGE}?wait={wait}")
     assert "updates-wait" not in page and "alert(2)" not in page
 
 
+@pytest.mark.parametrize("on", [True, False])
 @pytest.mark.parametrize("result", ["ok", "unreachable", "unusable"])
-def test_a_newer_version(admin_client, running, result):
+def test_a_newer_version(admin_client, running, result, on):
     """It stays while a later attempt fails."""
     running()
-    _store(tried=str(time.time()), result=result, answer=_answer("1.10.0", NOTES))
+    _store(on=on, tried=str(time.time()), result=result, answer=_answer("1.10.0", NOTES))
     page = _get(admin_client)
     notice = page.split('data-testid="updates-notice"')[1].split("</section>")[0]
     assert "Shelf 1.10.0 is available. You run 1.7.0." in notice
@@ -309,9 +337,10 @@ def test_a_newer_version(admin_client, running, result):
         "p", "h2", "ul", "li", "li", "li", "/ul", "p", "ul", "li", "/ul"]
 
 
+@pytest.mark.parametrize("on", [True, False])
 @pytest.mark.parametrize("value", BROKEN_ANSWERS)
-def test_a_broken_stored_answer_leaves_the_page_whole(admin_client, value):
-    _store(tried="1700000000", result="ok", answer=value)
+def test_a_broken_stored_answer_leaves_the_page_whole(admin_client, value, on):
+    _store(on=on, tried="1700000000", result="ok", answer=value)
     page = _get(admin_client)
     assert _part(page, "updates-state") == TRIED
     assert "updates-notice" not in page
@@ -334,14 +363,16 @@ def test_dismissing_anything_else_changes_nothing(admin_client, data):
     assert _rows() == before
 
 
+@pytest.mark.parametrize("on", [True, False])
 @pytest.mark.parametrize("fixture", ["owner_only_client", "editor_client", "viewer_client"])
-def test_nobody_else_may_use_the_check(request, fixture, update_check_calls):
+def test_nobody_else_may_use_the_check(request, fixture, on, update_check_calls):
     client = request.getfixturevalue(fixture)
-    _store(answer=_answer("999.0.0"))
+    _store(on=on, answer=_answer("999.0.0"))
     before = _rows()
-    for path, data in ((UPDATES, {}), (CHECK, {}), (DISMISS, {"version": "999.0.0"})):
-        assert _sent(client, path, **data) == "/browse"
-    assert _rows() == before and update_check_calls == []
+    sent = [_sent(client, path, **data)
+            for path, data in ((UPDATES, {}), (CHECK, {}), (DISMISS, {"version": "999.0.0"}))]
+    assert update_check_calls == []
+    assert _rows() == before and sent == ["/browse"] * 3
 
 
 def test_the_check_under_a_base_path(admin_client, with_base_path, running):

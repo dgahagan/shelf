@@ -52,7 +52,8 @@ server admin can read what changed since the version before it in Shelf itself:
 
 **To be told about a new version**, a server admin can turn on the optional update
 check on that page. It is off by default. Once a day Shelf then asks GitHub for
-the newest version, and a card on Home says when there is one. See
+the newest version, and a card on Home says when there is one. To look once
+without the daily check, press **Check now** on that page. See
 [Settings → Updates](user-guide/settings.md#updates). The image can appear some
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.

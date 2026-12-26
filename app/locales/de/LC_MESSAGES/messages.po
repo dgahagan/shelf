@@ -6865,7 +6865,7 @@ msgid "Add by hand"
 msgstr "Von Hand hinzufügen"
 
 #: app/templates/fragments/notices.html:40 app/templates/home.html:45
-#: app/templates/version.html:69
+#: app/templates/version.html:76
 #, python-format
 msgid "Shelf %(version)s is available. You run %(running)s."
 msgstr "Shelf %(version)s ist verfügbar. Bei dir läuft %(running)s."
@@ -6874,7 +6874,7 @@ msgstr "Shelf %(version)s ist verfügbar. Bei dir läuft %(running)s."
 msgid "What is new"
 msgstr "Was ist neu"
 
-#: app/templates/home.html:48 app/templates/version.html:72
+#: app/templates/home.html:48 app/templates/version.html:79
 msgid "How to update"
 msgstr "So aktualisierst du"
 
@@ -9452,41 +9452,45 @@ msgstr "Aktualisiert von %(version)s"
 msgid "Updates"
 msgstr "Aktualisierungen"
 
-#: app/templates/version.html:49
+#: app/templates/version.html:51
 msgid "Shelf has not asked yet. The first check runs within a few minutes."
 msgstr "Shelf hat noch nicht nachgefragt. Die erste Prüfung läuft innerhalb weniger Minuten."
 
-#: app/templates/version.html:50
+#: app/templates/version.html:52
 #, python-format
 msgid "Last tried %(time)s."
 msgstr "Zuletzt versucht: %(time)s."
 
-#: app/templates/version.html:51
+#: app/templates/version.html:53
 msgid "GitHub could not be reached."
 msgstr "GitHub war nicht erreichbar."
 
-#: app/templates/version.html:52
+#: app/templates/version.html:54
 msgid "GitHub gave no answer that Shelf can use."
 msgstr "GitHub hat keine Antwort gegeben, mit der Shelf etwas anfangen kann."
 
-#: app/templates/version.html:53
+#: app/templates/version.html:55
 #, python-format
 msgid "The newest version is %(version)s."
 msgstr "Die neueste Version ist %(version)s."
 
-#: app/templates/version.html:54
+#: app/templates/version.html:56
 msgid "There is no newer version."
 msgstr "Es gibt keine neuere Version."
 
-#: app/templates/version.html:59
+#: app/templates/version.html:62
 msgid "Shelf asked GitHub less than a minute ago. Wait a minute, then try again."
 msgstr "Shelf hat GitHub vor weniger als einer Minute gefragt. Warte eine Minute und versuch es dann noch einmal."
 
-#: app/templates/version.html:62
+#: app/templates/version.html:67
+msgid "Check now asks GitHub once. It does not turn the daily check on. GitHub sees this server's address and the time, and nothing about your library."
+msgstr "„Jetzt prüfen“ fragt GitHub einmal. Die tägliche Prüfung wird dadurch nicht eingeschaltet. GitHub sieht die Adresse dieses Servers und die Uhrzeit, aber nichts über deine Bibliothek."
+
+#: app/templates/version.html:70
 msgid "Check now"
 msgstr "Jetzt prüfen"
 
-#: app/templates/version.html:71 app/templates/version.html:91
+#: app/templates/version.html:78 app/templates/version.html:98
 #, python-format
 msgid "Version %(version)s on GitHub"
 msgstr "Version %(version)s auf GitHub"
@@ -9494,11 +9498,11 @@ msgstr "Version %(version)s auf GitHub"
 #: app/templates/fragments/item_card.html:25
 #: app/templates/fragments/item_copy_edit.html:61
 #: app/templates/fragments/item_row.html:68
-#: app/templates/fragments/notices.html:10 app/templates/version.html:87
+#: app/templates/fragments/notices.html:10 app/templates/version.html:94
 msgid "New"
 msgstr "Neu"
 
-#: app/templates/version.html:97
+#: app/templates/version.html:104
 msgid "All versions on GitHub"
 msgstr "Alle Versionen auf GitHub"
 

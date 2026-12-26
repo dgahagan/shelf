@@ -1,13 +1,17 @@
-"""The optional check for a newer Shelf. Off unless a server admin turned it on.
+"""The check for a newer Shelf: once a day by itself, or when a person asks.
 
-Once a day Shelf asks GitHub for its newest release. The request carries no
-installed version, no token and nothing about the library.
+The daily check is off unless a server admin turned it on. Only then does Shelf
+ask GitHub for its newest release by itself, and only then do Home and the bell
+name a newer version. **Check now** asks once, whether the daily check is on or
+off, and leaves the switch as it was. The request carries no installed version,
+no token and nothing about the library.
 
 Four rows in `settings`, for the whole server:
 
-- `update_check`: `1` is on. Anything else, or no row, is off.
-- `update_check_tried`: when Shelf last asked, in seconds since the epoch. It
-  is written before the request, so a crash or a second caller repeats nothing.
+- `update_check`: the daily check. `1` is on. Anything else, or no row, is off.
+- `update_check_tried`: when Shelf last asked, for either reason, in seconds
+  since the epoch. It is written before the request, so a crash or a second
+  caller repeats nothing.
 - `update_check_result`: `ok`, `unreachable` or `unusable`. No row while a
   request is open.
 - `update_check_answer`: the last usable answer, as JSON with `version` and
@@ -69,12 +73,13 @@ async def run_if_due() -> None:
     await check(DAY)
 
 
-async def check(min_age: int) -> str:
-    """Ask GitHub, unless the check is off or was tried less than `min_age` ago.
+async def check(min_age: int, *, pressed: bool = False) -> str:
+    """Ask GitHub, unless Shelf asked less than `min_age` ago or the daily check
+    is off. `pressed` means that a person asked: then the switch does not matter.
 
     Returns `claimed` when it asked, else `off` or `wait`.
     """
-    word, stamp = claim(min_age)
+    word, stamp = claim(min_age, pressed=pressed)
     if word == "claimed":
         try:
             answer = _read_answer(*await _ask())
@@ -83,19 +88,20 @@ async def check(min_age: int) -> str:
             answer, result = None, "unusable"
         except (httpx.TransportError, TimeoutError):
             answer, result = None, "unreachable"
-        _save(stamp, result, answer)
+        _save(stamp, result, answer, pressed=pressed)
     return word
 
 
-def claim(min_age: int) -> tuple[str, str]:
+def claim(min_age: int, *, pressed: bool = False) -> tuple[str, str]:
     """Take the right to ask once: `(word, stamp)`.
 
-    The word is `claimed`, `off` or `wait`. Only the caller that wrote the time
-    may ask, and it passes the stamp back to `_save`.
+    The word is `claimed`, `off` or `wait`; a press never gets `off`. Only the
+    caller that wrote the time may ask, and it passes the stamp back to `_save`.
+    Never writes the switch.
     """
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if not is_on(db):
+        if not pressed and not is_on(db):
             return "off", ""
         now = time.time()
         tried = _seconds(_stored(db, "update_check_tried"))
@@ -108,12 +114,15 @@ def claim(min_age: int) -> tuple[str, str]:
     return "claimed", stamp
 
 
-def _save(stamp: str, result: str, answer: tuple[str, str] | None) -> None:
-    """Store what came back, unless the check was switched off or a backup was
-    restored in the meantime. Then the rows no longer belong to this attempt."""
+def _save(stamp: str, result: str, answer: tuple[str, str] | None, *, pressed: bool = False) -> None:
+    """Store what came back, unless a backup was restored in the meantime: then
+    the rows no longer belong to this attempt. The answer of a daily check is
+    also dropped when that check was switched off; the answer of a press is not."""
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if not is_on(db) or _stored(db, "update_check_tried") != stamp:
+        if not pressed and not is_on(db):
+            return
+        if _stored(db, "update_check_tried") != stamp:
             return
         set_setting(db, "update_check_result", result)
         if answer:
@@ -188,16 +197,20 @@ def _newer_answer(db, build: Build) -> tuple[str, str] | None:
 
 
 def newest(db, build: Build) -> str | None:
-    """The stored version when it is newer than this copy, else None.
+    """The stored version when it is newer than this copy, for the bell. None
+    while the daily check is off.
 
     For a page load: it leaves the release notes alone.
     """
+    if not is_on(db):
+        return None
     answer = _newer_answer(db, build)
     return answer[0] if answer else None
 
 
 def newer(db, build: Build) -> Newer | None:
-    """`newest`, with its notes and links.
+    """The newer version with its notes and links, for the version page. It does
+    not ask whether the daily check is on: a press may have found it.
 
     Compared each time it is shown, so an update takes the notice away.
     """
@@ -216,34 +229,37 @@ def newer(db, build: Build) -> Newer | None:
 
 @dataclass(frozen=True)
 class State:
-    """What the version page says about the check. The template owns the words."""
+    """What the version page says about the last check, daily or by hand. The
+    template owns the words."""
 
-    is_on: bool
+    is_on: bool  # the daily check
     tried: str | None = None  # the time of the last attempt, as text
     result: str | None = None  # `ok`, `unreachable`, `unusable`, or not known
     newest: str | None = None  # only when this copy's own version is unknown
 
 
 def state(db, build: Build) -> State:
-    if not is_on(db):
-        return State(is_on=False)
+    on = is_on(db)
     try:
         tried = datetime.fromtimestamp(
             _seconds(_stored(db, "update_check_tried")), timezone.utc
         ).strftime("%Y-%m-%d %H:%M UTC")
     except (TypeError, ValueError, OverflowError, OSError):
-        return State(is_on=True)
+        return State(is_on=on)
     result = _stored(db, "update_check_result")
     answer = _answer(db)
     # `ok` stands for the stored answer, so without one it says nothing.
     if result not in ("ok", "unreachable", "unusable") or (result == "ok" and answer is None):
         result = None
     newest = answer[0] if result == "ok" and build.number is None else None
-    return State(is_on=True, tried=tried, result=result, newest=newest)
+    return State(is_on=on, tried=tried, result=result, newest=newest)
 
 
 def home_notice(db, user_id: int, build: Build) -> Newer | None:
-    """`newer()`, unless this person dismissed that version or a later one."""
+    """`newer()` for Home. None while the daily check is off, or when this person
+    dismissed that version or a later one."""
+    if not is_on(db):
+        return None
     notice = newer(db, build)
     if notice is None or is_dismissed(db, user_id, notice.version):
         return None
@@ -259,9 +275,12 @@ def is_dismissed(db, user_id: int, version: str) -> bool:
 def dismiss(db, user_id: int, version: str) -> None:
     """Take the card for `version` off this person's Home.
 
-    Call it inside `BEGIN IMMEDIATE`. The version comes from a form: one that is
+    Call it inside `BEGIN IMMEDIATE`. While the daily check is off Home has no
+    card, so this saves nothing. The version comes from a form: one that is
     malformed, newer than the stored answer or already covered saves nothing.
     """
+    if not is_on(db):
+        return
     answer = _answer(db)
     if answer is None or _checked(version, "") is None:
         return
@@ -282,10 +301,11 @@ def _dismissed(db, user_id: int) -> tuple[int, ...] | None:
 
 
 def _answer(db) -> tuple[str, str] | None:
-    """The stored version and notes, or None when the check is off or the row
-    does not hold a usable answer. The row is checked like a fresh answer."""
+    """The stored version and notes, or None when the row does not hold a usable
+    answer. The row is checked like a fresh answer. The switch is not read here:
+    whoever feeds a notice does that."""
     value = _stored(db, "update_check_answer")
-    if not is_on(db) or value is None:
+    if value is None:
         return None
     try:
         data = json.loads(value)

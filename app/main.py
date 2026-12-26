@@ -1689,6 +1689,9 @@ class _NoticeBell:
                 try:
                     build = version.current()
                     with get_db() as db:
+                        # One read snapshot (G228): the update check's switch and
+                        # its answer must come from the same moment.
+                        db.execute("BEGIN")
                         self._new = notice_rules.has_new(db, self._user, allowed, build)
                 except Exception:
                     logger.warning("Could not read the notices", exc_info=True)

@@ -1,5 +1,5 @@
 """The check for a newer Shelf, walked in a browser: turn it on, ask, read the
-answer, find it on Home, and hide it.
+answer, find it on Home, and hide it. Or ask once while it is off.
 
 The switch belongs to the whole server, so every test boots its own. The local
 stub answers for GitHub with version 999.0.0.
@@ -50,7 +50,7 @@ def test_the_update_check_from_the_switch_to_the_dismissed_card(server_factory, 
 
     page.goto(f"{url}/settings/version")
     expect(page.get_by_test_id("updates-box")).not_to_be_checked()
-    expect(page.get_by_test_id("updates-check-now")).to_have_count(0)
+    expect(page.get_by_test_id("updates-check-now")).to_be_visible()
     page.get_by_test_id("updates-box").check()
     _press(page, "updates-save")
     expect(page.get_by_test_id("updates-box")).to_be_checked()
@@ -126,6 +126,49 @@ def test_the_tick_in_the_setup_wizard_and_every_page_on_a_phone(server_factory, 
     expect(page.get_by_test_id("home-update-card")).to_contain_text(NOTICE)
     expect(page.get_by_test_id("home-update-dismiss")).to_be_in_viewport()
     assert page.evaluate(_FITS)
+    assert_page_quiet(page)
+    assert_page_clean(page)
+    ctx.close()
+
+
+def test_check_now_asks_once_while_the_daily_check_is_off(server_factory, browser, upc_stub):
+    start = len(upc_stub["requests"])
+    url = server_factory()["url"]
+    _run_setup_wizard(browser, url)
+    ctx = browser.new_context(viewport={"width": 360, "height": 800}, is_mobile=True, has_touch=True)
+    page = attach_page_guard(ctx.new_page())
+    _sign_in(page, url)
+
+    page.goto(f"{url}/settings/version")
+    box = page.get_by_test_id("updates-box")
+    expect(box).not_to_be_checked()
+    expect(page.get_by_test_id("updates-once")).to_be_visible()
+    assert page.evaluate(_FITS)
+
+    _press(page, "updates-check-now")
+    assert page.url == f"{url}/settings/version#updates"
+    expect(page.get_by_test_id("updates-notice")).to_contain_text(NOTICE)
+    assert page.evaluate(_FITS)
+    expect(page.get_by_test_id("updates-state")).to_have_text(re.compile(r"^Last tried "))
+    expect(box).not_to_be_checked()
+
+    _press(page, "updates-check-now")
+    expect(page.get_by_test_id("updates-wait")).to_contain_text("less than a minute ago")
+
+    page.goto(f"{url}/")
+    # Home first, so that an absent card is not the page still loading.
+    expect(page.get_by_role("heading", name="Home", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("home-summary")).to_be_visible()
+    card = page.get_by_test_id("home-update-card")
+    expect(card).to_have_count(0)
+
+    page.goto(f"{url}/settings/version")
+    box.check()
+    _press(page, "updates-save")
+    expect(box).to_be_checked()
+    page.goto(f"{url}/")
+    expect(card).to_contain_text(NOTICE)
+    assert _asked(upc_stub, start) == 1
     assert_page_quiet(page)
     assert_page_clean(page)
     ctx.close()

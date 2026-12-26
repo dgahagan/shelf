@@ -43,8 +43,10 @@
             <button type="submit" data-testid="updates-save" class="px-4 py-2 bg-shelf-accent hover:bg-shelf-accent2 text-white text-sm font-medium rounded-lg transition-colors">{{ _('Save') }}</button>
         </form>
 
-        {% if updates.is_on %}
         <div class="pt-4 border-t border-shelf-border space-y-3">
+            {# While the daily check is off, "not asked yet, the first check runs
+               soon" would be false, so the line waits for a time to name. #}
+            {% if updates.is_on or updates.tried %}
             <p class="text-sm" data-testid="updates-state">
                 {%- if not updates.tried %}{{ _('Shelf has not asked yet. The first check runs within a few minutes.') }}
                 {%- else %}{{ _('Last tried %(time)s.', time=updates.tried) }}
@@ -55,14 +57,19 @@
                     {%- endif %}
                 {%- endif -%}
             </p>
+            {% endif %}
             {% if pressed_too_early %}
             <p class="text-sm" data-testid="updates-wait">{{ _('Shelf asked GitHub less than a minute ago. Wait a minute, then try again.') }}</p>
             {% endif %}
+            {# What a press sends, for while the daily check is off. While it is on,
+               the line under the box already says it. #}
+            {% if not updates.is_on %}
+            <p id="updates-once" data-testid="updates-once" class="text-sm text-shelf-muted">{{ _("Check now asks GitHub once. It does not turn the daily check on. GitHub sees this server's address and the time, and nothing about your library.") }}</p>
+            {% endif %}
             <form method="post" action="{{ base_path }}/settings/version/check">
-                <button type="submit" data-testid="updates-check-now" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text text-sm rounded-lg hover:bg-shelf-hover transition-colors">{{ _('Check now') }}</button>
+                <button type="submit" data-testid="updates-check-now"{% if not updates.is_on %} aria-describedby="updates-once"{% endif %} class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text text-sm rounded-lg hover:bg-shelf-hover transition-colors">{{ _('Check now') }}</button>
             </form>
         </div>
-        {% endif %}
 
         {% if update_notice %}
         <div class="pt-4 border-t border-shelf-border space-y-3" data-testid="updates-notice">

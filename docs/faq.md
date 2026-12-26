@@ -3,8 +3,8 @@
 **Does Shelf need an internet connection?**
 For metadata and covers, yes — lookups go to Open Library and friends. The
 catalog itself, Browse, Stats, lending and Store Mode's scan verdicts all work
-offline. Nothing phones home, unless a server admin turns on the optional update
-check, which is off by default.
+offline. Nothing phones home, unless a server admin turns on the optional daily
+update check, which is off by default, or presses **Check now**.
 
 **Is my data sent anywhere?**
 Only the ISBN/UPC being looked up goes to metadata providers — plus the title,
@@ -12,10 +12,11 @@ where that is all Shelf has: a title search, or a Photo Intake row typed DVD or
 Video Game, whose title goes to TMDb or IGDB when you confirm it. Photo Intake
 also sends the photo to whichever vision provider you configured — choose
 Ollama for fully local. Share links are served by *your* server.
-The optional update check, off by default, asks GitHub once a day for the newest
-version of Shelf. GitHub sees this server's address, the time, and that the
-request comes from Shelf. It does not see which version you run, or anything
-about your library.
+The optional daily update check, off by default, asks GitHub once a day for the
+newest version of Shelf. A server admin can also press **Check now**, which asks
+once, even while the daily check is off. Both times GitHub sees this server's
+address, the time, and that the request comes from Shelf. It does not see which
+version you run, or anything about your library.
 
 **Do I need any API keys?**
 No. Books, covers, DVD titles (via UPC Item DB) and everything else core work

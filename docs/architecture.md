@@ -715,7 +715,8 @@ be turned off.
   prints them with its normal escaping. Nothing is marked safe, and these notes
   need no network call. The link pattern must stay linear on hostile text, because
   the notes of a newer version come from outside.
-- **The update check is off unless a server admin turned it on.**
+- **Shelf asks for a newer version by itself only while a server admin has the
+  daily check on. A press on Check now asks once, whatever the switch says.**
   `app/services/update_check.py` holds all of it: the rows, the one request, the
   validation and what the pages show. Four server-wide `settings` rows:
   `update_check` (only `1` is on; an absent row is off, so it is not a feature
@@ -729,10 +730,19 @@ be turned off.
   - **An attempt is claimed in the database before the request.** `claim()` reads
     the switch and the time under `BEGIN IMMEDIATE`, and writes the new time. Only
     the caller that wrote it asks: the daily job after a day, **Check now** after a
-    minute. A crash repeats nothing, and a time in the future counts as due.
-    `_save()` writes only while the switch is on and the stored time is still its
-    own, so an answer that arrives after a switch-off or a restored backup is
-    dropped.
+    minute. Both share the one time, so the next daily check comes a day after a
+    press. A crash repeats nothing, and a time in the future counts as due.
+    `_save()` takes the same lock and writes only while the stored time is still
+    its own, so an answer that arrives after a restored backup is dropped.
+  - **A press does not need the switch.** The route passes `pressed=True`, the job
+    never does. Without it, `claim()` refuses while the switch is off, and
+    `_save()` drops an answer that arrives after a switch-off. With it, neither
+    looks at the switch. The switch itself is never written here.
+  - **The notices belong to the daily check.** `newest()` (the bell),
+    `home_notice()` (the Home card) and `dismiss()` do nothing while the switch is
+    off. `newer()` and `state()` (the version page) do not ask, so an answer found
+    by a press shows there only. Saving the switch as off deletes the result and
+    the answer and keeps the time.
   - **The request** is one GET to `api.github.com` with a fixed User-Agent: no
     retry, no redirect, 64 KB, ten seconds in total. It carries no installed
     version. `config.update_check_url()` names the address. It has no row in
@@ -5806,7 +5816,7 @@ token's pushes and syncs in E2E land on the stub, never on Hardcover. Pacing
 is keyed on the URL's host, so the stub is unpaced.
 `SHELF_UPDATE_CHECK_URL` (`config.update_check_url()`) is in that block too. The
 stub answers the update check with version 999.0.0, but no server asks until a
-test turns the check on.
+test turns the check on or presses **Check now**.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a
 third party is marked `live` and lives in `tests/contract/`, which every
