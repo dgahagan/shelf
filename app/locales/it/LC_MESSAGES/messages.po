@@ -10673,7 +10673,7 @@ msgstr ""
 #: app/templates/fragments/item_copy_edit.html:126
 #, python-format
 msgid "Move copy #%(number)s to Trash? Restore it from Trash to get it back."
-msgstr ""
+msgstr "Spostare la copia n. %(number)s nel Cestino? Puoi ripristinarla dal Cestino."
 
 #: app/templates/fragments/item_copy_edit.html:127
 msgid "Remove copy"

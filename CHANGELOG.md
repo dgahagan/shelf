@@ -6,6 +6,11 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Browse cover size control, several MusicBrainz and Discogs search messages
+  and the prompt to move a copy to Trash now appear in Italian and Simplified Chinese.
+
 ## [0.161.2] - 2026-12-26
 
 A restore first saves a copy of your current library, as large as the library itself. A
