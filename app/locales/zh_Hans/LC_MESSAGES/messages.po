@@ -2419,11 +2419,11 @@ msgstr "Discogs 正在限制请求频率。请稍后重试。"
 
 #: app/routers/music.py:82
 msgid "Discogs could not be reached."
-msgstr ""
+msgstr "无法连接到 Discogs。"
 
 #: app/routers/music.py:83
 msgid "Discogs rejected the request. Check the configured token."
-msgstr ""
+msgstr "Discogs 拒绝了请求。请检查已配置的令牌。"
 
 #: app/routers/music.py:84
 msgid "No matching Discogs releases were found."
@@ -2500,7 +2500,7 @@ msgstr ""
 
 #: app/routers/music.py:723
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
-msgstr ""
+msgstr "尚未配置 Discogs。请在「设置 → 集成」中添加令牌。"
 
 #: app/routers/music.py:782
 msgid "Discogs is not configured"

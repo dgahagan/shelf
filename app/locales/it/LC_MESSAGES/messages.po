@@ -2428,11 +2428,11 @@ msgstr "Discogs sta limitando il numero di richieste. Riprova tra poco."
 
 #: app/routers/music.py:82
 msgid "Discogs could not be reached."
-msgstr ""
+msgstr "Impossibile contattare Discogs."
 
 #: app/routers/music.py:83
 msgid "Discogs rejected the request. Check the configured token."
-msgstr ""
+msgstr "Discogs ha rifiutato la richiesta. Controlla il token configurato."
 
 #: app/routers/music.py:84
 msgid "No matching Discogs releases were found."
@@ -2509,7 +2509,7 @@ msgstr ""
 
 #: app/routers/music.py:723
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
-msgstr ""
+msgstr "Discogs non è configurato. Aggiungi un token in Impostazioni → Integrazioni."
 
 #: app/routers/music.py:782
 msgid "Discogs is not configured"
