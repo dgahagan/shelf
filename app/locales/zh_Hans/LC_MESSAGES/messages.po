@@ -8211,7 +8211,7 @@ msgstr "自动排序："
 
 #: app/templates/location_order.html:42
 msgid "Creator"
-msgstr ""
+msgstr "创作者"
 
 #: app/templates/location_order.html:42
 msgctxt "sort order"
@@ -9530,7 +9530,7 @@ msgstr ""
 
 #: app/templates/fragments/abs_finished_preview.html:63
 msgid "No status"
-msgstr ""
+msgstr "无状态"
 
 #: app/templates/fragments/abs_finished_preview.html:69
 #, python-format

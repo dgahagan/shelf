@@ -314,7 +314,7 @@ msgstr "finito"
 
 #: app/config.py:93
 msgid "Start again"
-msgstr ""
+msgstr "Ricomincia"
 
 #: app/config.py:160
 msgid "Author(s)"
@@ -6604,7 +6604,7 @@ msgstr ""
 
 #: app/templates/copy_locator.html:2 app/templates/copy_locator.html:6
 msgid "Find this copy"
-msgstr ""
+msgstr "Trova questa copia"
 
 #: app/templates/copy_locator.html:5 app/templates/item_edit.html:9
 msgid "Back to item"
@@ -6631,7 +6631,7 @@ msgstr "Codice a barre della copia"
 
 #: app/templates/copy_locator.html:12 app/templates/copy_locator.html:32
 msgid "Recorded position"
-msgstr ""
+msgstr "Posizione registrata"
 
 #: app/templates/copy_locator.html:12 app/templates/copy_locator.html:32
 msgid "Not recorded"
@@ -6654,7 +6654,7 @@ msgstr ""
 
 #: app/templates/copy_locator.html:23
 msgid "Browse this location"
-msgstr ""
+msgstr "Sfoglia questa collocazione"
 
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:134
@@ -8232,7 +8232,7 @@ msgstr "Ordine automatico:"
 
 #: app/templates/location_order.html:42
 msgid "Creator"
-msgstr ""
+msgstr "Autore"
 
 #: app/templates/location_order.html:42
 msgctxt "sort order"
@@ -9561,7 +9561,7 @@ msgstr ""
 
 #: app/templates/fragments/abs_finished_preview.html:63
 msgid "No status"
-msgstr ""
+msgstr "Nessuno stato"
 
 #: app/templates/fragments/abs_finished_preview.html:69
 #, python-format
@@ -9980,7 +9980,7 @@ msgstr "Nessun libro trovato per \"%(query)s\". Prova una ricerca diversa."
 #: app/templates/fragments/card_credit.html:9
 #, python-format
 msgid "Full credit: %(credit)s"
-msgstr ""
+msgstr "Crediti completi: %(credit)s"
 
 #. the two parts are whole counts, as in "12 items, 14 copies here". "Here" is
 #. the chosen location.
@@ -11001,7 +11001,7 @@ msgstr ""
 
 #: app/templates/fragments/page_launcher.html:5
 msgid "Close"
-msgstr ""
+msgstr "Chiudi"
 
 #: app/templates/fragments/page_launcher.html:7
 msgid "Filter page names"
