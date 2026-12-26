@@ -2403,7 +2403,7 @@ msgstr "无法连接到 MusicBrainz。"
 
 #: app/routers/music.py:72
 msgid "MusicBrainz rejected the request."
-msgstr ""
+msgstr "MusicBrainz 拒绝了请求。"
 
 #: app/routers/music.py:73 app/routers/music.py:513
 msgid "No matching releases were found."
@@ -2411,11 +2411,11 @@ msgstr "未找到匹配的发行版。"
 
 #: app/routers/music.py:74
 msgid "MusicBrainz search failed."
-msgstr ""
+msgstr "MusicBrainz 搜索失败。"
 
 #: app/routers/music.py:81
 msgid "Discogs is rate-limiting requests. Try again shortly."
-msgstr ""
+msgstr "Discogs 正在限制请求频率。请稍后重试。"
 
 #: app/routers/music.py:82
 msgid "Discogs could not be reached."
@@ -2427,11 +2427,11 @@ msgstr ""
 
 #: app/routers/music.py:84
 msgid "No matching Discogs releases were found."
-msgstr ""
+msgstr "未找到匹配的 Discogs 发行版。"
 
 #: app/routers/music.py:85
 msgid "Discogs lookup failed."
-msgstr ""
+msgstr "Discogs 查询失败。"
 
 #: app/routers/music.py:170 app/templates/music.html:70
 msgid "Choose format"

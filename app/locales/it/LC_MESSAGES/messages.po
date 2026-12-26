@@ -2412,7 +2412,7 @@ msgstr "Impossibile contattare MusicBrainz."
 
 #: app/routers/music.py:72
 msgid "MusicBrainz rejected the request."
-msgstr ""
+msgstr "MusicBrainz ha rifiutato la richiesta."
 
 #: app/routers/music.py:73 app/routers/music.py:513
 msgid "No matching releases were found."
@@ -2420,11 +2420,11 @@ msgstr "Nessuna uscita corrisponde alla ricerca."
 
 #: app/routers/music.py:74
 msgid "MusicBrainz search failed."
-msgstr ""
+msgstr "Ricerca su MusicBrainz non riuscita."
 
 #: app/routers/music.py:81
 msgid "Discogs is rate-limiting requests. Try again shortly."
-msgstr ""
+msgstr "Discogs sta limitando il numero di richieste. Riprova tra poco."
 
 #: app/routers/music.py:82
 msgid "Discogs could not be reached."
@@ -2436,11 +2436,11 @@ msgstr ""
 
 #: app/routers/music.py:84
 msgid "No matching Discogs releases were found."
-msgstr ""
+msgstr "Nessuna uscita su Discogs corrisponde alla ricerca."
 
 #: app/routers/music.py:85
 msgid "Discogs lookup failed."
-msgstr ""
+msgstr "Consultazione di Discogs non riuscita."
 
 #: app/routers/music.py:170 app/templates/music.html:70
 msgid "Choose format"
