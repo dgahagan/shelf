@@ -10058,15 +10058,15 @@ msgstr "移除封面"
 
 #: app/templates/fragments/cover_size_control.html:5
 msgid "Cover size"
-msgstr ""
+msgstr "封面大小"
 
 #: app/templates/fragments/cover_size_control.html:9
 msgid "Browse grid size, for this account in this browser."
-msgstr ""
+msgstr "“浏览”页面的网格大小，仅适用于此浏览器中的当前账号。"
 
 #: app/templates/fragments/cover_size_control.html:10
 msgid "Enable JavaScript to change cover size."
-msgstr ""
+msgstr "请启用 JavaScript 以调整封面大小。"
 
 #: app/templates/fragments/digitization_control.html:37
 msgid "Mark as digitized"

@@ -10094,15 +10094,15 @@ msgstr "Rimuovi copertina"
 
 #: app/templates/fragments/cover_size_control.html:5
 msgid "Cover size"
-msgstr ""
+msgstr "Dimensione delle copertine"
 
 #: app/templates/fragments/cover_size_control.html:9
 msgid "Browse grid size, for this account in this browser."
-msgstr ""
+msgstr "Dimensione della griglia in Sfoglia per questo account e questo browser."
 
 #: app/templates/fragments/cover_size_control.html:10
 msgid "Enable JavaScript to change cover size."
-msgstr ""
+msgstr "Attiva JavaScript per cambiare la dimensione delle copertine."
 
 #: app/templates/fragments/digitization_control.html:37
 msgid "Mark as digitized"
