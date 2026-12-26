@@ -314,7 +314,7 @@ msgstr "finito"
 
 #: app/config.py:93
 msgid "Start again"
-msgstr ""
+msgstr "Ricomincia"
 
 #: app/config.py:160
 msgid "Author(s)"
@@ -2412,7 +2412,7 @@ msgstr "Impossibile contattare MusicBrainz."
 
 #: app/routers/music.py:72
 msgid "MusicBrainz rejected the request."
-msgstr ""
+msgstr "MusicBrainz ha rifiutato la richiesta."
 
 #: app/routers/music.py:73 app/routers/music.py:513
 msgid "No matching releases were found."
@@ -2420,27 +2420,27 @@ msgstr "Nessuna uscita corrisponde alla ricerca."
 
 #: app/routers/music.py:74
 msgid "MusicBrainz search failed."
-msgstr ""
+msgstr "Ricerca su MusicBrainz non riuscita."
 
 #: app/routers/music.py:81
 msgid "Discogs is rate-limiting requests. Try again shortly."
-msgstr ""
+msgstr "Discogs sta limitando il numero di richieste. Riprova tra poco."
 
 #: app/routers/music.py:82
 msgid "Discogs could not be reached."
-msgstr ""
+msgstr "Impossibile contattare Discogs."
 
 #: app/routers/music.py:83
 msgid "Discogs rejected the request. Check the configured token."
-msgstr ""
+msgstr "Discogs ha rifiutato la richiesta. Controlla il token configurato."
 
 #: app/routers/music.py:84
 msgid "No matching Discogs releases were found."
-msgstr ""
+msgstr "Nessuna uscita su Discogs corrisponde alla ricerca."
 
 #: app/routers/music.py:85
 msgid "Discogs lookup failed."
-msgstr ""
+msgstr "Consultazione di Discogs non riuscita."
 
 #: app/routers/music.py:170 app/templates/music.html:70
 msgid "Choose format"
@@ -2509,7 +2509,7 @@ msgstr ""
 
 #: app/routers/music.py:723
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
-msgstr ""
+msgstr "Discogs non è configurato. Aggiungi un token in Impostazioni → Integrazioni."
 
 #: app/routers/music.py:782
 msgid "Discogs is not configured"
@@ -6604,7 +6604,7 @@ msgstr ""
 
 #: app/templates/copy_locator.html:2 app/templates/copy_locator.html:6
 msgid "Find this copy"
-msgstr ""
+msgstr "Trova questa copia"
 
 #: app/templates/copy_locator.html:5 app/templates/item_edit.html:9
 msgid "Back to item"
@@ -6631,7 +6631,7 @@ msgstr "Codice a barre della copia"
 
 #: app/templates/copy_locator.html:12 app/templates/copy_locator.html:32
 msgid "Recorded position"
-msgstr ""
+msgstr "Posizione registrata"
 
 #: app/templates/copy_locator.html:12 app/templates/copy_locator.html:32
 msgid "Not recorded"
@@ -6654,7 +6654,7 @@ msgstr ""
 
 #: app/templates/copy_locator.html:23
 msgid "Browse this location"
-msgstr ""
+msgstr "Sfoglia questa collocazione"
 
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:134
@@ -8232,7 +8232,7 @@ msgstr "Ordine automatico:"
 
 #: app/templates/location_order.html:42
 msgid "Creator"
-msgstr ""
+msgstr "Autore"
 
 #: app/templates/location_order.html:42
 msgctxt "sort order"
@@ -9561,7 +9561,7 @@ msgstr ""
 
 #: app/templates/fragments/abs_finished_preview.html:63
 msgid "No status"
-msgstr ""
+msgstr "Nessuno stato"
 
 #: app/templates/fragments/abs_finished_preview.html:69
 #, python-format
@@ -9980,7 +9980,7 @@ msgstr "Nessun libro trovato per \"%(query)s\". Prova una ricerca diversa."
 #: app/templates/fragments/card_credit.html:9
 #, python-format
 msgid "Full credit: %(credit)s"
-msgstr ""
+msgstr "Crediti completi: %(credit)s"
 
 #. the two parts are whole counts, as in "12 items, 14 copies here". "Here" is
 #. the chosen location.
@@ -10094,15 +10094,15 @@ msgstr "Rimuovi copertina"
 
 #: app/templates/fragments/cover_size_control.html:5
 msgid "Cover size"
-msgstr ""
+msgstr "Dimensione delle copertine"
 
 #: app/templates/fragments/cover_size_control.html:9
 msgid "Browse grid size, for this account in this browser."
-msgstr ""
+msgstr "Dimensione della griglia in Sfoglia per questo account e questo browser."
 
 #: app/templates/fragments/cover_size_control.html:10
 msgid "Enable JavaScript to change cover size."
-msgstr ""
+msgstr "Attiva JavaScript per cambiare la dimensione delle copertine."
 
 #: app/templates/fragments/digitization_control.html:37
 msgid "Mark as digitized"
@@ -10673,7 +10673,7 @@ msgstr ""
 #: app/templates/fragments/item_copy_edit.html:126
 #, python-format
 msgid "Move copy #%(number)s to Trash? Restore it from Trash to get it back."
-msgstr ""
+msgstr "Spostare la copia n. %(number)s nel Cestino? Puoi ripristinarla dal Cestino."
 
 #: app/templates/fragments/item_copy_edit.html:127
 msgid "Remove copy"
@@ -11001,7 +11001,7 @@ msgstr ""
 
 #: app/templates/fragments/page_launcher.html:5
 msgid "Close"
-msgstr ""
+msgstr "Chiudi"
 
 #: app/templates/fragments/page_launcher.html:7
 msgid "Filter page names"

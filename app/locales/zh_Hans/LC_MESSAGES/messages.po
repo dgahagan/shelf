@@ -2403,7 +2403,7 @@ msgstr "无法连接到 MusicBrainz。"
 
 #: app/routers/music.py:72
 msgid "MusicBrainz rejected the request."
-msgstr ""
+msgstr "MusicBrainz 拒绝了请求。"
 
 #: app/routers/music.py:73 app/routers/music.py:513
 msgid "No matching releases were found."
@@ -2411,27 +2411,27 @@ msgstr "未找到匹配的发行版。"
 
 #: app/routers/music.py:74
 msgid "MusicBrainz search failed."
-msgstr ""
+msgstr "MusicBrainz 搜索失败。"
 
 #: app/routers/music.py:81
 msgid "Discogs is rate-limiting requests. Try again shortly."
-msgstr ""
+msgstr "Discogs 正在限制请求频率。请稍后重试。"
 
 #: app/routers/music.py:82
 msgid "Discogs could not be reached."
-msgstr ""
+msgstr "无法连接到 Discogs。"
 
 #: app/routers/music.py:83
 msgid "Discogs rejected the request. Check the configured token."
-msgstr ""
+msgstr "Discogs 拒绝了请求。请检查已配置的令牌。"
 
 #: app/routers/music.py:84
 msgid "No matching Discogs releases were found."
-msgstr ""
+msgstr "未找到匹配的 Discogs 发行版。"
 
 #: app/routers/music.py:85
 msgid "Discogs lookup failed."
-msgstr ""
+msgstr "Discogs 查询失败。"
 
 #: app/routers/music.py:170 app/templates/music.html:70
 msgid "Choose format"
@@ -2500,7 +2500,7 @@ msgstr ""
 
 #: app/routers/music.py:723
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
-msgstr ""
+msgstr "尚未配置 Discogs。请在「设置 → 集成」中添加令牌。"
 
 #: app/routers/music.py:782
 msgid "Discogs is not configured"
@@ -8211,7 +8211,7 @@ msgstr "自动排序："
 
 #: app/templates/location_order.html:42
 msgid "Creator"
-msgstr ""
+msgstr "创作者"
 
 #: app/templates/location_order.html:42
 msgctxt "sort order"
@@ -9530,7 +9530,7 @@ msgstr ""
 
 #: app/templates/fragments/abs_finished_preview.html:63
 msgid "No status"
-msgstr ""
+msgstr "无状态"
 
 #: app/templates/fragments/abs_finished_preview.html:69
 #, python-format
@@ -10058,15 +10058,15 @@ msgstr "移除封面"
 
 #: app/templates/fragments/cover_size_control.html:5
 msgid "Cover size"
-msgstr ""
+msgstr "封面大小"
 
 #: app/templates/fragments/cover_size_control.html:9
 msgid "Browse grid size, for this account in this browser."
-msgstr ""
+msgstr "“浏览”页面的网格大小，仅适用于此浏览器中的当前账号。"
 
 #: app/templates/fragments/cover_size_control.html:10
 msgid "Enable JavaScript to change cover size."
-msgstr ""
+msgstr "请启用 JavaScript 以调整封面大小。"
 
 #: app/templates/fragments/digitization_control.html:37
 msgid "Mark as digitized"
@@ -10634,7 +10634,7 @@ msgstr ""
 #: app/templates/fragments/item_copy_edit.html:126
 #, python-format
 msgid "Move copy #%(number)s to Trash? Restore it from Trash to get it back."
-msgstr ""
+msgstr "要将第 %(number)s 册移至回收站吗？你可以从回收站恢复该册。"
 
 #: app/templates/fragments/item_copy_edit.html:127
 msgid "Remove copy"
