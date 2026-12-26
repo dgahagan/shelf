@@ -6,6 +6,21 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.161.2] - 2026-12-26
+
+A restore first saves a copy of your current library, as large as the library itself. A
+restore that did not finish left that copy behind, so trying again on a disk that was
+nearly full made the disk fuller each time.
+
+### Changed
+
+- **Trying a failed restore again no longer adds a copy each time.** When a restore does
+  not finish, Shelf looks at the copies that earlier attempts left. It deletes one only if
+  the new copy holds everything in it. New lines on the **Logs** page do not count as a
+  change. If anything else changed in between, or Shelf cannot tell, both copies stay. The
+  log names each copy it deleted and the one that holds the same. After a restore that
+  succeeds, the newest three copies stay, as before.
+
 ## [0.161.1] - 2026-12-26
 
 Four small faults around an ISBN are gone: a film that was taken for a Hardcover book,
@@ -10629,6 +10644,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.161.2]: https://github.com/dgahagan/shelf/releases/tag/v0.161.2
 [0.161.1]: https://github.com/dgahagan/shelf/releases/tag/v0.161.1
 [0.161.0]: https://github.com/dgahagan/shelf/releases/tag/v0.161.0
 [0.160.3]: https://github.com/dgahagan/shelf/releases/tag/v0.160.3

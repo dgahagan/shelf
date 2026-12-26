@@ -1900,7 +1900,8 @@ it; `db_restore.restore` does the rest, in this order:
 6. Save the live database as `shelf_before_restore_<YYYYMMDD_HHMMSS>.db` in
    `DATA_DIR`, mode 0600. It is written under a temp name and renamed when
    complete.
-7. Copy the temp file over the live database.
+7. Copy the temp file over the live database. If this fails, delete the
+   earlier saved copies that the one from step 6 makes redundant (below).
 8. Clear the nav, feature, currency and Trash-count caches, delete old saved
    copies, and log what the migrations did. Earlier, those rows would go into the replaced database.
 
@@ -1921,9 +1922,27 @@ whose text is the message on the card.
   because SQLite otherwise waits that timeout out before each callback.
 - **Three saved copies stay** (`KEEP_SAVED`): the one just made, whatever its
   name says, because local time goes back an hour once a year, and the newest
-  two others. Only a regular file whose whole name fits the pattern is ever
-  deleted, and only after a restore succeeded. If step 7 fails, the copy from
-  step 6 stays and the log names it.
+  two others. This rule runs only after a restore succeeded. Only a regular
+  file whose whole name fits the pattern is ever deleted, by this rule or the
+  next.
+- **A failed step 7 deletes only redundant copies.** The copy from step 6 stays
+  and the log names it. An earlier copy goes when the new one passes
+  `PRAGMA integrity_check` and holds everything the earlier one holds:
+  `sqlite_master` is equal, every table has the same rows, value by value and
+  type by type, and `log_entries` may only have gained rows (every older row is
+  still there). `sqlite_sequence` is equal but for the `log_entries` row.
+  Without this, each retry on a full disk leaves another full-size file.
+  - The rows are compared in Python. SQL `EXCEPT` and `=` follow the column's
+    collation (`users.username` is `NOCASE`, so `dan` and `Dan` would match),
+    and `EXCEPT` ignores repeated rows. Python's `1 == 1.0` is why the type is
+    compared too.
+  - Both files are opened `mode=ro&immutable=1`, so that no `-wal` or `-shm`
+    appears beside them on a disk that may be full. `immutable` ignores a WAL,
+    so a `-wal`, `-shm` or `-journal` file beside either copy keeps the earlier
+    one.
+  - Doubt keeps the copy: a damaged new copy deletes nothing, and an earlier
+    copy that cannot be read or compared stays. An error in the clean-up is
+    logged and does not change the refusal.
 
 `app/main.py` attaches `SQLiteHandler`, which writes the `app` logger's records
 to `log_entries`, **below** its app imports. `app.config` can log a warning

@@ -8460,6 +8460,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   Not `mode=ro`, and not `get_db()`. And when the inspection decides whether
   Shelf may write at all, nothing may log through the `app` logger before it
   with `SQLiteHandler` attached, which includes a warning logged at import.
+  **One exception:** a file that nobody writes, such as a saved copy, opens with
+  `mode=ro&immutable=1` and leaves nothing beside it. `immutable` ignores a WAL
+  or a journal, so check first that no side file is there
+  (`_open_saved` in `app/services/db_restore.py`).
 - **Why:** `mode=ro` cannot replay the rollback journal a crash leaves, so it
   raises `attempt to write a readonly database` on a healthy file, and it
   leaves `-wal` and `-shm` beside a cleanly closed WAL one. `get_db()` sets

@@ -17,6 +17,8 @@ in step 7 leaves the library as it was and raises `RestoreRefused`, whose text
 is the translated message for the page. Only log rows are written earlier.
 
 A saved copy is an ordinary Shelf database: restoring it undoes the restore.
+When step 7 fails, the copy from step 6 stays, and earlier copies go if it
+holds everything they held. So trying again does not fill the disk.
 
 Paths resolve from `app.config` at call time, never at import (G134).
 """
@@ -27,6 +29,7 @@ import sqlite3
 import time
 from contextlib import closing
 from datetime import datetime
+from itertools import zip_longest
 from pathlib import Path
 
 from app import config, currency, features, household, i18n
@@ -44,6 +47,9 @@ COPY_BUSY_SECONDS = 10
 # are ever deleted.
 KEEP_SAVED = 3
 _SAVED_NAME = re.compile(r"shelf_before_restore_(\d{8}_\d{6})(?:_(\d+))?\.db")
+
+# What SQLite may leave beside a database that somebody opened.
+_SIDE_FILES = ("-wal", "-shm", "-journal")
 
 _REQUIRED_COLUMNS = {
     "items": {"id", "title", "media_type"},
@@ -66,7 +72,11 @@ def restore(content: bytes) -> str:
         _check_damage(tmp)
         migration_logs = _migrate(tmp)
         saved = _save_library()
-        _replace_library(tmp, saved)
+        try:
+            _replace_library(tmp, saved)
+        except RestoreRefused:
+            _delete_redundant_copies(saved)
+            raise
     finally:
         backup_tmp.discard(tmp)
 
@@ -262,6 +272,16 @@ def _free_name() -> Path:
     return path
 
 
+def _saved_copies(latest: Path) -> list[tuple[str, int, Path]]:
+    """The time stamp, number and path of every saved copy but `latest`."""
+    others = []
+    for path in config.DATA_DIR.iterdir():
+        match = _SAVED_NAME.fullmatch(path.name)
+        if match and path != latest and path.is_file() and not path.is_symlink():
+            others.append((match[1], int(match[2] or 1), path))
+    return others
+
+
 def _delete_old_copies(latest: Path) -> None:
     """Keep `latest` and the newest `KEEP_SAVED - 1` other saved copies.
 
@@ -269,11 +289,7 @@ def _delete_old_copies(latest: Path) -> None:
     back an hour once a year.
     """
     try:
-        others = []
-        for path in config.DATA_DIR.iterdir():
-            match = _SAVED_NAME.fullmatch(path.name)
-            if match and path != latest and path.is_file() and not path.is_symlink():
-                others.append((match[1], int(match[2] or 1), path))
+        others = _saved_copies(latest)
     except OSError:
         logger.exception("Could not look for old copies of replaced libraries")
         return
@@ -285,9 +301,124 @@ def _delete_old_copies(latest: Path) -> None:
             logger.exception("Could not delete %s, an old copy of a replaced library", path.name)
 
 
+def _delete_redundant_copies(latest: Path) -> None:
+    """After a failed restore, delete the earlier copies whose whole content is
+    in `latest` too. In doubt a copy stays.
+
+    Never raises: the person must see why the restore failed, not this.
+    """
+    try:
+        others = sorted(_saved_copies(latest))
+        if not others:
+            return
+        if not _is_undamaged(latest):
+            logger.warning("%s is damaged, so no earlier copy of the library was deleted", latest.name)
+            return
+        deleted, unclear = [], []
+        for _stamp, _number, path in others:
+            try:
+                redundant = _holds_all_of(path, latest)
+            except Exception as e:
+                unclear.append(f"{path.name} ({e})")
+                continue
+            if not redundant:
+                continue
+            try:
+                path.unlink()
+            except OSError:
+                logger.exception("Could not delete %s, an earlier copy of the library", path.name)
+            else:
+                deleted.append(path.name)
+        # One record for all: each can wait five seconds for a locked database.
+        if deleted:
+            logger.info(
+                "Deleted earlier copies of the library: %s. %s holds everything they held",
+                ", ".join(deleted), latest.name,
+            )
+        if unclear:
+            logger.warning(
+                "Kept earlier copies of the library that could not be compared: %s", ", ".join(unclear))
+    except Exception:
+        logger.exception("Could not clean up the earlier copies of the library")
+
+
+def _is_undamaged(path: Path) -> bool:
+    try:
+        with closing(_open_saved(path)) as conn:
+            return [row[0] for row in conn.execute("PRAGMA integrity_check")] == ["ok"]
+    except sqlite3.DatabaseError:
+        # Bad damage raises instead of being listed.
+        return False
+
+
+def _holds_all_of(older: Path, newer: Path) -> bool:
+    """Whether the saved copy `newer` holds everything `older` does, so that
+    `older` can go. Only log lines may have been added in between.
+
+    Raises when it cannot tell, for example on a damaged file.
+    """
+    # Before opening anything: a side file may hold changes that the main file
+    # lacks, and `_open_saved` does not read it.
+    for path in (older, newer):
+        if any(os.path.lexists(f"{path}{side}") for side in _SIDE_FILES):
+            return False
+    with closing(_open_saved(older)) as old, closing(_open_saved(newer)) as new:
+        schema = "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
+        if not _same_rows(_rows(old, schema), _rows(new, schema)):
+            return False
+        tables = [row[0] for row in old.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+        return all(_table_is_held(old, new, table) for table in tables)
+
+
+def _open_saved(path: Path) -> sqlite3.Connection:
+    """Open a saved copy for reading, without leaving a file beside it.
+
+    A copy carries the WAL flag, so an ordinary connection writes `-wal` and
+    `-shm` files, perhaps on a full disk, and so does `mode=ro` alone.
+    `immutable=1` does not, but it ignores a WAL or journal that is there. It
+    is safe only because nobody writes these files and `_holds_all_of` refuses
+    a copy with a side file (G235).
+    """
+    conn = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro&immutable=1", uri=True)
+    # Never fails on invalid UTF-8 and loses none of it. Plain bytes would make
+    # a text equal to a blob.
+    conn.text_factory = lambda raw: raw.decode("utf-8", "surrogateescape")
+    return conn
+
+
+def _table_is_held(old: sqlite3.Connection, new: sqlite3.Connection, table: str) -> bool:
+    # These read every household's rows on purpose: a copy is the whole
+    # instance. `make check-deleted` cannot see a computed table name (G221).
+    where = ""
+    if table == "sqlite_sequence":
+        where = "WHERE name IS NOT 'log_entries'"  # moves with every log line
+    name = table.replace('"', '""')
+    sql = f'SELECT * FROM "{name}" {where} ORDER BY rowid'
+    old_rows, new_rows = _rows(old, sql), _rows(new, sql)
+    if table == "log_entries":
+        # Both run in the same order, so each search goes on where the last
+        # one stopped.
+        return all(row in new_rows for row in old_rows)
+    return _same_rows(old_rows, new_rows)
+
+
+def _rows(conn: sqlite3.Connection, sql: str):
+    """Each row as (type, value) pairs, because Python has `1 == 1.0`."""
+    for row in conn.execute(sql):
+        yield tuple((type(value), value) for value in row)
+
+
+def _same_rows(old_rows, new_rows) -> bool:
+    """Compared here and not in SQL, which follows a column's collation: in
+    `users.username`, `dan` equals `Dan`."""
+    # A missing row reads as None, which no row equals.
+    return all(old == new for old, new in zip_longest(old_rows, new_rows))
+
+
 def _replace_library(path: Path, saved: Path) -> None:
-    """Copy the checked backup over the live database. A failure keeps the
-    saved copy: this is the wrong moment to delete the only spare."""
+    """Copy the checked backup over the live database. A failure keeps
+    `saved`: this is the wrong moment to delete the only spare. `restore` then
+    deletes the earlier copies that `saved` makes redundant."""
     try:
         _copy_database(path, config.DATABASE_PATH)
     except Exception as e:

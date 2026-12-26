@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.161.1](https://github.com/dgahagan/shelf/releases/tag/v0.161.1) | **A film no longer stands in for a Hardcover book.** The import and Add to Wishlist look at your books, audiobooks, ebooks, comics and manga only. An archive import does what its preview said in two more cases, and a synopsis you type during a search counts. |
 | [0.161.0](https://github.com/dgahagan/shelf/releases/tag/v0.161.0) | **Ask for a newer Shelf once.** A server admin can press **Check now** while the daily update check is off. The answer shows on the version page, and the daily check stays off. |
 | [0.160.3](https://github.com/dgahagan/shelf/releases/tag/v0.160.3) | **Scanning on without a lost code.** After you add an item by title or by hand, the next barcode is taken as a scan, and an ended sign-in no longer takes the page away after a scan. The edit form refuses "5 to 4 players" and keeps what you typed. |
 | [0.160.2](https://github.com/dgahagan/shelf/releases/tag/v0.160.2) | **The right synopsis, and pages that say what went wrong.** Fetch synopsis and Photo Intake refuse an answer about another book. A press that fails says so, messages are easier to read, and many small faults on the pages are gone. |
 | [0.160.1](https://github.com/dgahagan/shelf/releases/tag/v0.160.1) | **Scans no longer go astray.** A scan is never filed for another person or library, and the next book can be scanned right after you answer a card. Books that share a series name stay separate when you import, link or fetch a synopsis. |
-| [0.160.0](https://github.com/dgahagan/shelf/releases/tag/v0.160.0) | **A light theme.** Shelf follows your device, or your own choice under Account → Theme, thanks to GpsM2. Messages after an action can now be translated, and are in German. |
 ---
 
 ## Suggesting something

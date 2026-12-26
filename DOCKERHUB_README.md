@@ -85,7 +85,7 @@ data/
                     (unless SHELF_ENCRYPTION_KEY is set)
   signing.key     — signs login sessions (unless SECRET_KEY is set)
   shelf_before_restore_*.db
-                  — libraries a restore replaced, newest three
+                  — libraries saved before a restore
 ```
 
 Keep both key files out of anything you share. The database itself holds no

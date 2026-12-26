@@ -471,7 +471,10 @@ Your library is unchanged after every message here.
   something else was using the database, or the disk filled up. Wait for any
   import or sync to end, then try again. `docker logs` for the Shelf container
   has the cause: the **Logs** page is kept in the same database, so it cannot
-  record anything while that is busy.
+  record anything while that is busy. While your library stays the same, trying
+  again does not add another saved copy of it each time.
+  [Undo a restore](upgrading-and-backups.md#undo-a-restore) says when Shelf
+  keeps both copies.
 - **"This backup was made by a newer version of Shelf …"** — update Shelf,
   then restore it. See
   [Database backup from Settings](upgrading-and-backups.md#2-database-backup-from-settings).

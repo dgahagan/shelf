@@ -11,6 +11,7 @@ import stat
 import time
 from contextlib import closing
 from datetime import datetime
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -616,6 +617,333 @@ def test_a_restore_forgets_what_the_old_library_had_cached(admin_client):
 
     assert currency.get_currency().code == "GBP"
     assert trash._cache == {}
+
+
+# --- Does one saved copy hold all of another? --------------------------------
+
+
+@pytest.fixture
+def copies(admin_user):
+    """Two saved copies of one library, the older first."""
+    _add_books(2)
+    with database.get_db() as conn:
+        database.set_setting(conn, "last", "text")
+        for message in ("first", "second"):
+            conn.execute("INSERT INTO log_entries (level, message) VALUES ('INFO', ?)", (message,))
+    return db_restore._save_library(), db_restore._save_library()
+
+
+def _change(path, sql, params=()):
+    """Run one statement on a copy, and leave no side file behind."""
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute(sql, params)
+    assert not any(path.with_name(path.name + side).exists() for side in SIDES)
+
+
+def test_an_equal_copy_holds_all_of_the_other(copies):
+    before = _folder()
+    assert set(before) >= {path.name for path in copies}
+
+    assert db_restore._holds_all_of(*copies) is True
+
+    assert _folder() == before
+
+
+def test_added_log_lines_do_not_count(copies):
+    older, newer = copies
+    _change(newer, "INSERT INTO log_entries (level, message) VALUES ('ERROR', 'third')")
+    counter = "SELECT seq FROM sqlite_sequence WHERE name = 'log_entries'"
+    assert _query(counter, older) != _query(counter, newer)
+
+    assert db_restore._holds_all_of(older, newer) is True
+    # The other way round, a line would be lost.
+    assert db_restore._holds_all_of(newer, older) is False
+
+
+_COUNTER = "SELECT seq, typeof(seq) FROM sqlite_sequence WHERE name = 'items'"
+_LOG = "SELECT * FROM log_entries ORDER BY id"
+_SCHEMA = "SELECT name, sql FROM sqlite_master ORDER BY name"
+
+
+@pytest.mark.parametrize("change, look", [
+    pytest.param("UPDATE items SET title = 'Other' WHERE id = (SELECT MIN(id) FROM items)",
+                 "SELECT title FROM items ORDER BY id", id="value"),
+    pytest.param("UPDATE users SET username = 'Admin'",
+                 "SELECT username FROM users", id="letter case"),
+    pytest.param("UPDATE settings SET value = CAST(value AS BLOB) WHERE key = 'last'",
+                 "SELECT typeof(value) FROM settings WHERE key = 'last'", id="text to blob"),
+    pytest.param("UPDATE sqlite_sequence SET seq = CAST(seq AS REAL) WHERE name = 'items'",
+                 _COUNTER, id="integer to real"),
+    pytest.param("INSERT INTO settings (key, value) VALUES ('zzz', '1')",
+                 "SELECT COUNT(*) FROM settings", id="row added at the end"),
+    pytest.param("DELETE FROM settings WHERE rowid = (SELECT MAX(rowid) FROM settings)",
+                 "SELECT COUNT(*) FROM settings", id="row removed at the end"),
+    pytest.param("ALTER TABLE settings ADD COLUMN extra TEXT", _SCHEMA, id="column added"),
+    pytest.param("DROP INDEX idx_items_title", _SCHEMA, id="index dropped"),
+    pytest.param("UPDATE sqlite_sequence SET seq = seq + 1 WHERE name = 'items'",
+                 _COUNTER, id="counter of another table"),
+    pytest.param("DELETE FROM log_entries WHERE message = 'first'", _LOG, id="log line gone"),
+    pytest.param("UPDATE log_entries SET message = 'other' WHERE message = 'first'",
+                 _LOG, id="log line changed"),
+])
+def test_any_one_difference_keeps_the_older_copy(copies, change, look):
+    older, newer = copies
+    assert _query(look, older) == _query(look, newer)
+    _change(newer, change)
+    # As text, because `1 == 1.0`.
+    assert repr(_query(look, older)) != repr(_query(look, newer))
+
+    assert db_restore._holds_all_of(older, newer) is False
+
+
+@pytest.mark.parametrize("newer_bytes, held", [("ff", True), ("fe", False)])
+def test_invalid_utf8_is_compared(copies, newer_bytes, held):
+    for path, raw in zip(copies, ("ff", newer_bytes), strict=True):
+        _change(path, f"UPDATE settings SET value = CAST(x'{raw}' AS TEXT) WHERE key = 'last'")
+        look = "SELECT typeof(value), hex(value) FROM settings WHERE key = 'last'"
+        assert _query(look, path) == [("text", raw.upper())]
+
+    assert db_restore._holds_all_of(*copies) is held
+
+
+@pytest.mark.parametrize("side", SIDES)
+@pytest.mark.parametrize("which", [0, 1], ids=["older", "newer"])
+def test_a_side_file_keeps_the_older_copy(copies, which, side):
+    path = copies[which]
+    path.with_name(path.name + side).write_bytes(b"")
+
+    assert db_restore._holds_all_of(*copies) is False
+
+
+def test_a_file_that_is_not_a_database_cannot_be_compared(copies):
+    older, newer = copies
+    older.write_bytes(b"not a database " * 100)
+
+    with pytest.raises(sqlite3.DatabaseError):
+        db_restore._holds_all_of(older, newer)
+
+
+def test_copies_in_a_relative_folder_can_be_compared(copies, monkeypatch):
+    monkeypatch.chdir(config.DATA_DIR)
+
+    assert db_restore._holds_all_of(*(Path(path.name) for path in copies)) is True
+
+
+# --- After a failed restore, redundant copies go -----------------------------
+
+OLD = "shelf_before_restore_20200101_000000.db"
+OLD_2 = "shelf_before_restore_20200102_000000.db"
+
+
+def _attempts(monkeypatch):
+    """Give each attempt its own second. Returns the names they will use."""
+    clock = Mock()
+    clock.now.side_effect = [datetime(2026, 12, 23, 8, 15, second) for second in range(3)]
+    monkeypatch.setattr(db_restore, "datetime", clock)
+    return [f"shelf_before_restore_20261223_08150{second}.db" for second in range(3)]
+
+
+def _fail_the_last_step(monkeypatch):
+    real = db_restore._copy_database
+
+    def copy(src, dest):
+        if dest == config.DATABASE_PATH:
+            raise sqlite3.OperationalError("disk I/O error")
+        real(src, dest)
+
+    monkeypatch.setattr(db_restore, "_copy_database", copy)
+
+
+def _save_as(name):
+    """A saved copy of the library as it is now, under `name`."""
+    return db_restore._save_library().rename(config.DATA_DIR / name)
+
+
+def _logged(level):
+    return [row[0] for row in _query(
+        f"SELECT message FROM log_entries WHERE level = '{level}' AND module = 'app.services.db_restore'")]
+
+
+def test_failed_restores_leave_one_copy_after_a_write_error(admin_client, monkeypatch):
+    content = _backup(admin_client)
+    names = _attempts(monkeypatch)
+    _fail_the_last_step(monkeypatch)
+    before = _state()
+
+    for name in names:
+        assert _restore(admin_client, content) == {"ok": False, "message": NOT_FINISHED}
+        # The list holds side files too, so none was left behind.
+        assert _saved() == [name]
+
+    assert _integrity(config.DATA_DIR / names[-1]) == "ok"
+    assert KEPT in _titles(config.DATA_DIR / names[-1])
+    folder, rows = _state()
+    assert (sorted({*folder} - {names[-1]}), rows) == before
+
+
+def test_failed_restores_leave_one_copy_of_a_locked_library(admin_client, monkeypatch):
+    content = _backup(admin_client)
+    names = _attempts(monkeypatch)
+    monkeypatch.setattr(db_restore, "COPY_BUSY_SECONDS", 0.1)
+    # The real handler would wait five seconds for the same lock.
+    monkeypatch.setattr(db_restore, "logger", Mock())
+    before = _state()
+
+    with closing(sqlite3.connect(config.DATABASE_PATH)) as other:
+        other.execute("BEGIN IMMEDIATE")
+        for name in names:
+            assert _restore(admin_client, content) == {"ok": False, "message": NOT_FINISHED}
+            assert _saved() == [name]
+
+    assert _integrity(config.DATA_DIR / names[-1]) == "ok"
+    assert KEPT in _titles(config.DATA_DIR / names[-1])
+    folder, rows = _state()
+    assert (sorted({*folder} - {names[-1]}), rows) == before
+
+
+def test_a_book_added_between_two_attempts_keeps_both_copies(admin_client, monkeypatch):
+    content = _backup(admin_client)
+    first, second, third = _attempts(monkeypatch)
+    _fail_the_last_step(monkeypatch)
+
+    _restore(admin_client, content)
+    _add_books(1, title="Between")
+    _restore(admin_client, content)
+    assert _saved() == [first, second]
+
+    _restore(admin_client, content)
+    assert _saved() == [first, third]
+
+
+def test_only_a_saved_copy_that_can_be_compared_is_deleted(admin_client, monkeypatch):
+    content = _backup(admin_client)
+    _fail_the_last_step(monkeypatch)
+    _save_as(OLD)
+    damaged = _save_as("shelf_before_restore_20200103_000000.db")
+    damaged.write_bytes(_damaged(damaged.read_bytes()))
+    opened = _save_as("shelf_before_restore_20200104_000000.db")
+    opened.with_name(opened.name + "-wal").write_bytes(b"")
+    near_miss = _save_as(f"{OLD}.bak")
+    (config.DATA_DIR / "shelf_before_restore_20200105_000000.db").symlink_to(near_miss)
+    (config.DATA_DIR / "shelf_before_restore_20200106_000000.db").mkdir()
+    before = set(_folder())
+
+    assert _restore(admin_client, content) == {"ok": False, "message": NOT_FINISHED}
+
+    after = set(_folder())
+    assert before - after == {OLD}
+    assert len(after - before) == 1
+    [message] = _logged("WARNING")
+    assert damaged.name in message and message.count("shelf_before_restore_") == 1
+
+
+def _restore_a_damaged_library(content, caplog):
+    """Fail to restore over it, with an equal copy there. The older one stays."""
+    older = _save_as(OLD)
+    caplog.clear()
+
+    # The service, not the route: a request may write a log row first.
+    with pytest.raises(db_restore.RestoreRefused):
+        db_restore.restore(content)
+
+    [new] = set(_saved()) - {OLD}
+    latest = config.DATA_DIR / new
+    # SQLite updates counters in the 100-byte file header of a copy.
+    assert older.read_bytes()[100:] == latest.read_bytes()[100:]
+    [warning] = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warning == f"{new} is damaged, so no earlier copy of the library was deleted"
+    return older, latest
+
+
+def test_a_new_copy_with_a_wrong_index_deletes_nothing(admin_client, monkeypatch, caplog):
+    content = _backup(admin_client)
+    _with_a_wrong_index(config.DATABASE_PATH.read_bytes(), config.DATABASE_PATH)
+    _fail_the_last_step(monkeypatch)
+
+    older, latest = _restore_a_damaged_library(content, caplog)
+
+    # Every row reads as equal, so only the damage check kept the older one.
+    assert db_restore._holds_all_of(older, latest) is True
+
+
+def test_a_new_copy_that_is_malformed_deletes_nothing(admin_client, monkeypatch, caplog):
+    """Here the check raises instead of listing the damage."""
+    content = _backup(admin_client)
+    _add_books(3000)
+    _damage_live()
+    _fail_the_last_step(monkeypatch)
+
+    _older, latest = _restore_a_damaged_library(content, caplog)
+
+    with pytest.raises(sqlite3.DatabaseError):
+        _query("PRAGMA integrity_check", latest)
+
+
+def test_a_library_that_cannot_be_saved_deletes_no_redundant_copy(admin_client, monkeypatch):
+    content = _backup(admin_client)
+    _save_as(OLD)
+    before = _state()
+    monkeypatch.setattr(db_restore, "_copy_database", Mock(side_effect=OSError(28, "No space left")))
+    clean_up = Mock(wraps=db_restore._delete_redundant_copies)
+    monkeypatch.setattr(db_restore, "_delete_redundant_copies", clean_up)
+
+    reply = _restore(admin_client, content)
+
+    assert reply["ok"] is False and "could not save a copy" in reply["message"]
+    assert _state() == before
+    clean_up.assert_not_called()
+
+
+def test_a_redundant_copy_that_will_not_go_does_not_keep_the_next(admin_client, monkeypatch):
+    content = _backup(admin_client)
+    _fail_the_last_step(monkeypatch)
+    _save_as(OLD)
+    _save_as(OLD_2)
+    real = type(config.DATA_DIR).unlink
+
+    def unlink(path, *args, **kwargs):
+        if path.name == OLD:
+            raise PermissionError(13, "Permission denied")
+        real(path, *args, **kwargs)
+
+    monkeypatch.setattr("pathlib.Path.unlink", unlink)
+
+    assert _restore(admin_client, content) == {"ok": False, "message": NOT_FINISHED}
+
+    assert OLD in _saved() and OLD_2 not in _saved()
+    assert len(_saved()) == 2
+    assert any(OLD in m and "Permission denied" in m for m in _logged("ERROR"))
+
+
+def test_an_error_in_the_clean_up_changes_nothing(admin_client, monkeypatch):
+    content = _backup(admin_client)
+    _fail_the_last_step(monkeypatch)
+    _save_as(OLD)
+    before = _state()
+    listing = Mock(side_effect=RuntimeError("listing broke"))
+    monkeypatch.setattr(db_restore, "_saved_copies", listing)
+
+    assert _restore(admin_client, content) == {"ok": False, "message": NOT_FINISHED}
+
+    [new] = set(_saved()) - {OLD}
+    listing.assert_called_once_with(config.DATA_DIR / new)
+    folder, rows = _state()
+    assert (sorted({*folder} - {new}), rows) == before
+    assert any("listing broke" in m for m in _logged("ERROR"))
+
+
+def test_the_log_names_the_deleted_copies_and_the_new_one(admin_client, monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="app")
+    content = _backup(admin_client)
+    _fail_the_last_step(monkeypatch)
+    _save_as(OLD)
+    _save_as(OLD_2)
+
+    _restore(admin_client, content)
+
+    [new] = _saved()
+    assert _logged("INFO") == [
+        f"Deleted earlier copies of the library: {OLD}, {OLD_2}. {new} holds everything they held"]
 
 
 # --- The copy ----------------------------------------------------------------
