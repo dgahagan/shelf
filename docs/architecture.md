@@ -1482,7 +1482,13 @@ any of them. The archive has one exception: it never carries
   meanwhile is sent last; a refused finish (`FINISH_REFUSED`) is answered as
   a partial success with the entry still linked. The export stream sends
   status and rating through `push_item_to_hardcover` and never reconciles
-  dates. Bulk edit and the read routes push nothing. Coming in is
+  dates. **Only books go out.** Every way out checks `BOOK_MEDIA_TYPES` on
+  the row it is about to send: the export's snapshot, the single push,
+  `push_reading_state` and `_push_finish`. The check is not in
+  `push_item_to_hardcover`, because a caller's dict may carry no type, and a
+  missing one would have to mean "allowed". The stored Hardcover ids stay, so
+  an item changed back to a book is linked as before. Bulk edit and the read
+  routes push nothing. Coming in is
   fill-only (`fill_personal_if_unset` for the rating,
   `reading.merge_remote_reads` for reads, below), so a value set in both
   places converges on Shelf's at the next push.

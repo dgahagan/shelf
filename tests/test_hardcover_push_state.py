@@ -11,11 +11,12 @@ from datetime import date
 
 import pytest
 
-from app import household
+from app import config, household
 from app.database import get_db
 from app.services import hardcover as hc
 from app.services import provider_result, reading, user_settings
-from tests.conftest import _insert_item
+from app.services.item_write import update_item_fields
+from tests.conftest import _insert_item, personal_state
 
 TODAY = date.today().isoformat()
 
@@ -84,9 +85,9 @@ def _user_with_token(admin_user):
     return uid
 
 
-def _linked(uid, *, ubid=55, isbn="9780441013593", **state):
+def _linked(uid, *, ubid=55, isbn="9780441013593", title="Linked", **state):
     with get_db() as db:
-        item = _insert_item(db, title="Linked", isbn=isbn, hardcover_book_id=5,
+        item = _insert_item(db, title=title, isbn=isbn, hardcover_book_id=5,
                             hardcover_user_book_id=ubid, state_user=uid, **state)
         db.commit()
     return item
@@ -299,6 +300,41 @@ def test_the_export_sends_ratings_never_a_null_and_reads_nothing(
     assert updates == {55: {"rating": 4.5}, 56: None}
     assert all(not (v and "rating" in v and v["rating"] is None) for _, _, v in fake.calls)
     assert not {"user_books_by_pk", "insert_user_book_read", "update_user_book_read"} & set(fake.ops)
+
+
+@pytest.mark.parametrize("query", ["", "?owned=1"], ids=["all", "owned"])
+def test_the_export_sends_books_and_no_film(admin_client, admin_user, monkeypatch, query):
+    """A film stays out even with a book's ISBN or a stored Hardcover link."""
+    uid = _user_with_token(admin_user)
+    state = {"reading_status": "read", "rating": 8}
+    _linked(uid, ubid=55, title="Book", isbn="9780441013593", **state)
+    _linked(uid, ubid=56, title="Ebook", isbn="9780441013594", media_type="ebook", **state)
+    _linked(uid, ubid=57, title="Linked film", isbn="9780441013595", media_type="dvd", **state)
+    with get_db() as db:
+        _insert_item(db, title="Film with the book's ISBN", isbn="9780441013593",
+                     media_type="dvd", state_user=uid, **state)
+        db.commit()
+    if query:
+        _linked(uid, ubid=58, title="Unowned book", isbn="9780441013596", owned=0, **state)
+    fake = _Fake(monkeypatch)
+    events = _events(admin_client.get(f"/api/hardcover/export/stream{query}"))
+    assert events[-1]["type"] == "done", events
+    assert (events[-1]["total"], events[-1]["errors"]) == (2, 0), events
+    assert [e["title"] for e in events if e["type"] == "progress"] == ["Book", "Ebook"]
+    assert [int(re.search(r"update_user_book\(id: (\d+)", q).group(1))
+            for _, q, _ in fake.sent("update_user_book")] == [55, 56]
+    assert not fake.sent("insert_user_book")
+
+
+@pytest.mark.parametrize("media_type", sorted(config.MEDIA_TYPES))
+def test_the_export_takes_each_book_type_and_no_other(
+        admin_client, admin_user, monkeypatch, media_type):
+    uid = _user_with_token(admin_user)
+    _linked(uid, media_type=media_type)
+    _Fake(monkeypatch)
+    events = _events(admin_client.get("/api/hardcover/export/stream"))
+    assert events[-1]["type"] == "done", events
+    assert events[-1]["total"] == (1 if media_type in config.BOOK_MEDIA_TYPES else 0)
 
 
 def test_the_item_push_never_sends_a_null_rating(monkeypatch):
@@ -607,3 +643,72 @@ def test_a_refused_item_push_warns_with_the_item_id(monkeypatch, caplog, stored)
     warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
     assert len(warnings) == 1 and "item 42" in warnings[0]
     assert not any("Pushed" in r.getMessage() for r in caplog.records)
+
+
+# --- only books are sent ------------------------------------------------------
+
+_ONLY_BOOKS = {"ok": False, "message": "Only books can be sent to Hardcover"}
+
+
+@pytest.mark.parametrize("linked", [True, False], ids=["linked", "unlinked"])
+def test_the_single_push_refuses_a_film(admin_client, admin_user, monkeypatch, linked):
+    uid = _user_with_token(admin_user)
+    state = {"media_type": "dvd", "reading_status": "read", "rating": 8}
+    if linked:
+        item = _linked(uid, **state)
+    else:
+        with get_db() as db:
+            item = _insert_item(db, isbn="9780441013593", state_user=uid, **state)
+            db.commit()
+    fake = _Fake(monkeypatch)
+    assert admin_client.post(f"/api/hardcover/push/{item}").json() == _ONLY_BOOKS
+    assert fake.ops == ["me"]
+    with get_db() as db:
+        book_id = db.execute("SELECT hardcover_book_id FROM items WHERE id = ?",
+                             (item,)).fetchone()[0]
+        user_book_id = personal_state(db, item)["hardcover_user_book_id"]
+    assert (book_id, user_book_id) == ((5, 55) if linked else (None, None))
+
+
+def test_the_single_push_of_a_missing_item_still_says_not_found(
+        admin_client, admin_user, monkeypatch):
+    _user_with_token(admin_user)
+    _Fake(monkeypatch)
+    assert admin_client.post("/api/hardcover/push/999999").json() == {
+        "ok": False, "message": "Item not found"}
+
+
+def test_the_background_push_sends_nothing_for_a_film(admin_user, monkeypatch):
+    uid = _user_with_token(admin_user)
+    item = _linked(uid, media_type="dvd", reading_status="read", date_finished=TODAY, rating=8)
+    fake = _Fake(monkeypatch)
+    _push(uid, item)
+    assert fake.ops == ["me"]
+
+
+def _retype_while_answering(monkeypatch, fake, item, during):
+    """The book becomes a film while Hardcover answers `during`."""
+    async def answer(query, variables=None, token=None, client=None):
+        if _op(query) == during:
+            with get_db() as db:
+                update_item_fields(db, item, {"media_type": "dvd"})
+        return await fake._answer(query, variables, token, client)
+    monkeypatch.setattr(hc, "_graphql_outcome", answer)
+
+
+@pytest.mark.parametrize("during, ops", [
+    ("me", ["me"]),                                     # after the push was scheduled
+    ("update_user_book", ["me", "update_user_book"]),   # before the finish date
+])
+def test_a_book_that_becomes_a_film_mid_push_sends_no_more(
+        admin_user, monkeypatch, caplog, during, ops):
+    uid = _user_with_token(admin_user)
+    item = _linked(uid, reading_status="read", date_finished=TODAY)
+    fake = _Fake(monkeypatch)
+    _retype_while_answering(monkeypatch, fake, item, during)
+    _push(uid, item)
+    assert fake.ops == ops
+    with get_db() as db:
+        stored = db.execute("SELECT media_type FROM items WHERE id = ?", (item,)).fetchone()[0]
+    assert stored == "dvd"
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]

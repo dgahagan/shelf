@@ -1590,93 +1590,97 @@ msgstr ""
 msgid "Invalid sync interval"
 msgstr ""
 
-#: app/routers/hardcover.py:318 app/routers/hardcover.py:521
-#: app/routers/hardcover.py:655
+#: app/routers/hardcover.py:318 app/routers/hardcover.py:524
+#: app/routers/hardcover.py:659
 #: app/templates/fragments/settings/hardcover_connect.html:10
 msgid "Connect your Hardcover account"
 msgstr ""
 
-#: app/routers/hardcover.py:325 app/routers/hardcover.py:546
-#: app/routers/hardcover.py:692
+#: app/routers/hardcover.py:325 app/routers/hardcover.py:549
+#: app/routers/hardcover.py:696
 msgid "Could not get Hardcover user ID"
 msgstr ""
 
-#: app/routers/hardcover.py:361
+#: app/routers/hardcover.py:340
+msgid "Only books can be sent to Hardcover"
+msgstr ""
+
+#: app/routers/hardcover.py:364
 msgid "Status and rating synced, but Hardcover did not take the finish date. Push again to retry."
 msgstr ""
 
-#: app/routers/hardcover.py:439
+#: app/routers/hardcover.py:442
 msgid "The active library has changed. Reload Settings to start the series lookup."
 msgstr ""
 
-#: app/routers/hardcover.py:453
+#: app/routers/hardcover.py:456
 msgid "Shelf has no Hardcover token. A server admin can save one under Settings → Integrations."
 msgstr ""
 
-#: app/routers/hardcover.py:454
+#: app/routers/hardcover.py:457
 msgid "Hardcover refused the token. A server admin can check it under Settings → Integrations."
 msgstr ""
 
-#: app/routers/hardcover.py:455
+#: app/routers/hardcover.py:458
 msgid "Hardcover asked Shelf to slow down. Try again later; what was found is saved."
 msgstr ""
 
-#: app/routers/hardcover.py:458
+#: app/routers/hardcover.py:461
 msgid "Hardcover did not answer five times in a row. Try again later; what was found is saved."
 msgstr ""
 
-#: app/routers/hardcover.py:459
+#: app/routers/hardcover.py:462
 msgid "Series lookup failed — check server logs"
 msgstr ""
 
-#: app/routers/hardcover.py:461
+#: app/routers/hardcover.py:464
 msgid "A series lookup is already running in this library."
 msgstr ""
 
-#: app/routers/hardcover.py:553 app/routers/hardcover.py:707
+#: app/routers/hardcover.py:556 app/routers/hardcover.py:711
 #: app/services/hardcover.py:892
 msgid "Could not read your Hardcover library"
 msgstr ""
 
-#: app/routers/hardcover.py:571
+#: app/routers/hardcover.py:575
 msgid "Your Hardcover account changed during the export — start it again"
 msgstr ""
 
-#: app/routers/hardcover.py:629
+#: app/routers/hardcover.py:633
 msgid "Export failed — check server logs"
 msgstr ""
 
-#: app/routers/hardcover.py:673
+#: app/routers/hardcover.py:677
 #: app/templates/fragments/hardcover_import.html:33
 msgid "Choose at least one status to import."
 msgstr ""
 
-#: app/routers/hardcover.py:696
+#: app/routers/hardcover.py:700
 msgid "Fetching library from Hardcover..."
 msgstr ""
 
-#: app/routers/hardcover.py:743
+#: app/routers/hardcover.py:747
 msgid "Your Hardcover account changed during the import. The books already imported are kept. Start the import again."
 msgstr ""
 
-#: app/routers/hardcover.py:750
+#: app/routers/hardcover.py:754
 #, python-format
 msgid "error: %(error)s"
 msgstr ""
 
-#: app/routers/hardcover.py:758
+#: app/routers/hardcover.py:762
 #, python-format
 msgid "Downloading %(count)s cover..."
 msgid_plural "Downloading %(count)s covers..."
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/routers/hardcover.py:792
+#: app/routers/hardcover.py:796
 #, python-format
 msgid "Covers: %(done)s/%(total)s"
 msgstr ""
 
-#: app/routers/hardcover.py:804
+#: app/routers/hardcover.py:808
 msgid "Import failed — check server logs"
 msgstr ""
 
@@ -4370,58 +4374,58 @@ msgstr ""
 msgid "the row could not be compared with the library"
 msgstr ""
 
-#: app/services/db_restore.py:97
+#: app/services/db_restore.py:107
 msgid "Shelf could not store the uploaded backup, so nothing was restored. Your library is unchanged. Check that the disk has free space."
 msgstr ""
 
-#: app/services/db_restore.py:113
+#: app/services/db_restore.py:123
 #, python-format
 msgid "This backup was made by a newer version of Shelf (database version %(found)s; this version supports up to %(supported)s). Update Shelf, then restore it."
 msgstr ""
 
-#: app/services/db_restore.py:118
+#: app/services/db_restore.py:128
 msgid "Invalid database file — must be a valid Shelf SQLite database"
 msgstr ""
 
-#: app/services/db_restore.py:126
+#: app/services/db_restore.py:136
 msgid "Database contains triggers — not allowed"
 msgstr ""
 
-#: app/services/db_restore.py:129
+#: app/services/db_restore.py:139
 msgid "Database contains views — not allowed"
 msgstr ""
 
-#: app/services/db_restore.py:135
+#: app/services/db_restore.py:145
 msgid "Database contains virtual tables — not allowed"
 msgstr ""
 
-#: app/services/db_restore.py:137
+#: app/services/db_restore.py:147
 msgid "Database has attached databases — not allowed"
 msgstr ""
 
-#: app/services/db_restore.py:148
+#: app/services/db_restore.py:158
 #, python-format
 msgid "Not a valid Shelf database (missing tables: %(tables)s)"
 msgstr ""
 
-#: app/services/db_restore.py:156
+#: app/services/db_restore.py:166
 #, python-format
 msgid "Incompatible schema: '%(table)s' table is missing columns: %(columns)s"
 msgstr ""
 
-#: app/services/db_restore.py:172
+#: app/services/db_restore.py:182
 msgid "This backup is damaged, so it was not restored. Your library is unchanged. Try another backup."
 msgstr ""
 
-#: app/services/db_restore.py:230
+#: app/services/db_restore.py:240
 msgid "This backup could not be updated to this version of Shelf, so it was not restored. Your library is unchanged. The log has the details."
 msgstr ""
 
-#: app/services/db_restore.py:249
+#: app/services/db_restore.py:259
 msgid "Shelf could not save a copy of your current library, so nothing was restored. Check that the disk has free space."
 msgstr ""
 
-#: app/services/db_restore.py:299
+#: app/services/db_restore.py:430
 msgid "The restore did not finish. Your library is unchanged. The details are in the container's log (docker logs). The Logs page may not have them."
 msgstr ""
 

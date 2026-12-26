@@ -6,6 +6,30 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.161.3] - 2026-12-26
+
+**Export to Hardcover** sent every item that has an ISBN, whatever its type. A film, a CD or
+a magazine that held a book's ISBN changed the status and rating of that book on your
+Hardcover shelf.
+
+### Changed
+
+- **Only books are exported to Hardcover.** That means books, audiobooks, ebooks, comics
+  and manga that have an ISBN. The totals on the export card count only these. Films,
+  music, games and magazines stay out, also when one is still linked to a Hardcover book.
+  A change of status or rating already left them out.
+
+  Shelf cannot undo what an earlier export sent. If you exported before, look on Hardcover
+  at the books that share an ISBN or a link with a film, CD, game or magazine in your
+  library: their status or rating may be that of the other item.
+
+### Fixed
+
+- **A page left open no longer sends a film to Hardcover.** If a book became a film while
+  its page was open, **Push** still sent it. Now Shelf answers "Only books can be sent to
+  Hardcover". A change of status or rating that is still on its way at that moment is
+  dropped.
+
 ## [0.161.2] - 2026-12-26
 
 A restore first saves a copy of your current library, as large as the library itself. A
@@ -10644,6 +10668,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.161.3]: https://github.com/dgahagan/shelf/releases/tag/v0.161.3
 [0.161.2]: https://github.com/dgahagan/shelf/releases/tag/v0.161.2
 [0.161.1]: https://github.com/dgahagan/shelf/releases/tag/v0.161.1
 [0.161.0]: https://github.com/dgahagan/shelf/releases/tag/v0.161.0

@@ -10,7 +10,7 @@ from app.services import (bgg, googlebooks, hardcover, igdb, integration_url, ko
                           outbound, provider_result, romm_client, romm_sync, tmdb, vision)
 from tests.conftest import _insert_item, in_language
 from tests.test_abs_sync_keeps_values import _record, _run, _seed
-from tests.test_hardcover_push_state import _user_with_token
+from tests.test_hardcover_push_state import _Fake, _linked, _user_with_token
 
 ISBN = "9780306406157"
 
@@ -131,6 +131,13 @@ def test_a_refused_push_is_german_on_the_page_and_english_in_the_log(german, boo
     assert (answer["ok"], answer["message"]) == (False, "Das Buch konnte nicht zu Hardcover hinzugefügt werden")
     assert "Failed to add book to Hardcover" in caplog.text
     assert german.post(f"/api/hardcover/push/{books[1]}").json()["message"] == "Buch auf Hardcover nicht gefunden"
+
+
+def test_the_refusal_of_a_film_is_german(german, admin_user, monkeypatch):
+    item = _linked(_user_with_token(admin_user), media_type="dvd")
+    _Fake(monkeypatch)
+    assert german.post(f"/api/hardcover/push/{item}").json()["message"] == (
+        "Nur Bücher können an Hardcover gesendet werden")
 
 
 # ── The syncs ─────────────────────────────────────────────────────────────────

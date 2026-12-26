@@ -804,8 +804,10 @@ date you already gave is never replaced. **Overwrite existing items with Hardcov
 rule — it overwrites the book's details and status, never your rating or
 your reads' dates.
 
-**Export to Hardcover** sends each book's status and your rating. A book
-you have not rated in Shelf sends no rating, so it keeps the one you gave it
-on Hardcover. The export does not send finish dates; a status change, a
-rating or **Push to Hardcover** on a single book does. See
+**Export to Hardcover** sends each book's status and your rating. It covers
+books, audiobooks, ebooks, comics and manga that have an ISBN. An item of
+another type is left out, even when it holds a book's ISBN or is still linked
+to a Hardcover book. A book you have not rated in Shelf sends no rating, so it
+keeps the one you gave it on Hardcover. The export does not send finish dates;
+a status change, a rating or **Push to Hardcover** on a single book does. See
 [Integrations → Hardcover](integrations.md#hardcover).
