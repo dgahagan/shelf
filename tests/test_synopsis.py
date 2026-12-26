@@ -1,6 +1,8 @@
 """Tests for synopsis lookup and backfill (services/synopsis.py + endpoints)."""
 import itertools
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from unittest.mock import AsyncMock, patch
 
@@ -1093,14 +1095,15 @@ def _waiting(db, title="Dune", **fields):
     return item_id
 
 
-def _stub_fetch(monkeypatch, during=lambda title: None):
-    """Every lookup finds "Fetched"; `during(title)` runs while it is out."""
+def _stub_fetch(monkeypatch, during=lambda title: None, answer="Fetched", closest=()):
+    """Every lookup finds `answer`; `during(title)` runs while it is out."""
     asked = []
 
     async def fetch(isbn, title, authors, client, **keys):
         asked.append(title)
         during(title)
-        return "Fetched"
+        keys.get("refused", []).extend(closest)
+        return answer
 
     monkeypatch.setattr(synopsis, "fetch_description", fetch)
     return asked
@@ -1165,6 +1168,73 @@ def test_an_unchanged_item_gets_the_synopsis(how, empty, admin_client, db, monke
 
     description, updated_at = _row(db, item_id)
     assert description == "Fetched" and updated_at > OLD
+
+
+misses = pytest.mark.parametrize("nothing", [None, ""])
+
+
+@misses
+@changes
+def test_the_button_looks_again_after_a_miss(sql, has_one, nothing, editor_client, db, monkeypatch):
+    item_id = _waiting(db)
+    _stub_fetch(monkeypatch, lambda title: _write(sql, item_id), answer=nothing)
+
+    answer = editor_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
+
+    assert answer == ({"ok": True} if has_one else {"ok": False, "message": "No synopsis found"})
+    assert _row(db, item_id) == _after(sql)
+
+
+@misses
+@changes
+def test_the_backfill_looks_again_after_a_miss(sql, has_one, nothing, admin_client, db, monkeypatch):
+    item_id = _waiting(db)
+    _stub_fetch(monkeypatch, lambda title: _write(sql, item_id), answer=nothing)
+
+    line, done = _backfill(admin_client)
+
+    assert line["status"] == ("found" if has_one else "not found")
+    assert (done["success"], done["failed"]) == ((1, 0) if has_one else (0, 1))
+    assert _row(db, item_id) == _after(sql)
+
+
+@pytest.mark.parametrize("typed", [True, False])
+def test_the_closest_answer_is_named_only_while_there_is_no_synopsis(typed, editor_client, db, monkeypatch):
+    item_id = _waiting(db)
+    _stub_fetch(monkeypatch, lambda title: typed and _write(MEANWHILE["typed"][0], item_id),
+                answer=None, closest=["Emma"])
+
+    answer = editor_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
+
+    assert answer == ({"ok": True} if typed else {
+        "ok": False, "message": "No synopsis found", "closest": _closest("Emma")})
+
+
+def test_a_miss_does_not_wait_for_a_writer(editor_client, db, monkeypatch):
+    """One thread owns the rival's connection from its lock to its close (G223)."""
+    item_id = _waiting(db)
+    seen = synopsis.read(item_id)
+    locked, release = threading.Event(), threading.Event()
+
+    def hold():
+        with get_db() as rival:
+            rival.execute("BEGIN IMMEDIATE")
+            locked.set()
+            release.wait(30)
+
+    with ThreadPoolExecutor(1) as pool:
+        def during(title):
+            pool.submit(hold)
+            assert locked.wait(5)
+
+        _stub_fetch(monkeypatch, during, answer=None)
+        try:
+            answer = editor_client.post(f"/api/items/{item_id}/fetch-synopsis")
+            assert locked.is_set() and synopsis.store_if_empty(item_id, seen, None) is False
+        finally:
+            release.set()
+
+    assert answer.json() == {"ok": False, "message": "No synopsis found"}
 
 
 def test_a_series_name_given_during_the_lookup_does_not_count(admin_client, db, monkeypatch):

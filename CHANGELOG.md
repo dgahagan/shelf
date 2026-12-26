@@ -6,6 +6,34 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.161.1] - 2026-12-26
+
+Four small faults around an ISBN are gone: a film that was taken for a Hardcover book,
+two archive imports that did not do what their preview said, and a synopsis that was
+saved but reported as not found.
+
+### Changed
+
+- **A film no longer stands in for a Hardcover book.** **Import library** and
+  **Add to Wishlist** took any item with the book's ISBN for the book, and the import also
+  any item with its title and author. So a film, a CD or a magazine could get the book's
+  Hardcover link, and the book was never added. Now only a book, audiobook, ebook, comic or manga
+  counts, and a book comes first. An item that is linked to the Hardcover book already is
+  still found, whatever its type.
+
+### Fixed
+
+- **An archive updates a book whose ISBN has a space beside it.** If an item in Trash
+  held the same ISBN without the space, the preview promised an update and the import
+  refused it. Now the book is updated and its ISBN stays as it was stored.
+- **The archive preview counts a book once when its barcode finds it.** With **Update**,
+  a record that matched an item by barcode also gave it an ISBN. The preview then listed
+  a second record of that ISBN as a new book, and the import skipped it. Now both say that
+  it is a repeat. A deleted record of that ISBN no longer gets in the way of the update.
+- **A synopsis you type during a search counts, also when the search finds nothing.**
+  **Fetch synopsis** said "No synopsis found" although yours was saved, and **Fetch Missing
+  Synopses** counted the item as failed.
+
 ## [0.161.0] - 2026-12-25
 
 Until now, the only way to ask for a newer Shelf was to switch on a check that runs every
@@ -10601,6 +10629,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.161.1]: https://github.com/dgahagan/shelf/releases/tag/v0.161.1
 [0.161.0]: https://github.com/dgahagan/shelf/releases/tag/v0.161.0
 [0.160.3]: https://github.com/dgahagan/shelf/releases/tag/v0.160.3
 [0.160.2]: https://github.com/dgahagan/shelf/releases/tag/v0.160.2

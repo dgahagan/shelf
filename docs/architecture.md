@@ -2473,11 +2473,13 @@ an item: a later one counts once every row before it has failed. An archive reco
 found counts for the new title only when its update would pass every check the
 preview knows; otherwise the item stays under its old title. A second record
 that an ISBN or a barcode leads to the same item is a `repeat`, and so is a
-second record with the ISBN of a book the import is about to add. A record that
-the create checks refuse does not count as that first one. A deleted record is out
+second record with the ISBN of a book the import is about to add, or with one that an
+update is about to write on the item its barcode found. A record that
+the create or update checks refuse does not count as that first one, and the update
+checks are asked only where several records share the ISBN. A deleted record is out
 of date, so it is the `repeat` when the file holds a live record of the same ISBN
-and type, wherever each stands. If that live record cannot be added, the deleted
-one may still land in Trash, but it is never written over a live item. Rows are
+and type, wherever each stands. If that live record can neither be added nor write
+the ISBN by its barcode, the deleted one may still land in Trash, but it is never written over a live item. Rows are
 an item each in an archive, an Audible file and Shelf's own CSV, which is known by
 its `source` column; in any other CSV a repeated title is one book
 (`csv_pairs.rows_are_items`), and its second row takes an item of its own only when
@@ -2927,7 +2929,8 @@ ids to look at. `_title_candidates` takes in the items added since, then reads
 the candidates again under the lock that covers the write, and compares title
 and surname again. So an item that was renamed or trashed during the run is not
 written to, and one that a person added is found. Left out of the items added
-since are those linked to a Hardcover book. An item the run itself made is never a
+since are those linked to a Hardcover book, and of all candidates those that are not
+of the book family (`BOOK_MEDIA_TYPES`) at that moment. An item the run itself made is never a
 match by title, so two records of one title stay two items on a first import. It
 only shows the volume rule which volumes exist. Among the candidates,
 `authors.matches` compares the book's first author with the item's first author.
@@ -3559,7 +3562,9 @@ item page's button and for the bulk fill. `synopsis.read` gives what the lookup
 searches by and checks answers with, and `synopsis.store_if_empty` reads the item
 again under the write lock. It writes only when the item is live, has no synopsis,
 and has the same `isbn`, `title`, `subtitle`, `authors` and `media_type`. An item
-that got a synopsis meanwhile counts as found and keeps it. The bulk fill reads each
+that got a synopsis meanwhile counts as found and keeps it. After a search that found
+nothing, `store_if_empty` is called without a text and only reads the item again. It
+writes nothing then, so it does not wait for the write lock. The bulk fill reads each
 item just before its lookup, so one filled earlier in the run is not searched for.
 
 **What a search answer must prove** depends on what is taken from it. The author
@@ -5461,7 +5466,10 @@ Both functions run on the caller's connection, so they are safe under its write
 lock, and they never rewrite the stored text. `stored_forms` reads the whole ISBN
 index, about 2 ms for 20,000 items. The archive import therefore builds its own
 map once (`archive_match.old_isbn_forms`), and keeps the library's ISBN text when
-it updates such an item. CSV import and the Komga sync do not look for the old
+it updates such an item. White space round the ISBN-13 is cleaned then, unless an item
+in Trash holds the clean one. Import library and `POST /api/hardcover/add-to-shelf` ask for the whole book
+family and not for one type (`_find_by_isbn` in `routers/hardcover.py`): a `book` comes
+first, then the ISBN-13, then the oldest item. CSV import and the Komga sync do not look for the old
 forms.
 
 **A user's value is refused; a provider's is dropped.** The funnel is strict

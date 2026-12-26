@@ -3,7 +3,7 @@ what an update must not write onto it. Matching only, no planning."""
 
 from typing import NamedTuple
 
-from app.services import digitization, disc_format
+from app.services import digitization, disc_format, item_write
 from app.services import isbn as isbn_svc
 
 
@@ -223,13 +223,21 @@ def keep_stored_isbn(db, item_id, updates: dict) -> None:
     """Drop the ISBN from `updates` when the item holds the same one in another
     form. It is no new identifier, so the item in Trash that holds the ISBN-13
     must not refuse the update: called before that check. White space round the
-    ISBN-13 is still cleaned."""
+    ISBN-13 is cleaned, unless an item in Trash holds the clean one."""
     row = db.execute("SELECT isbn FROM items_live WHERE id = ?", (item_id,)).fetchone()
-    text = ((row["isbn"] if row else None) or "").strip()
+    held = (row["isbn"] if row else None) or ""
+    text = held.strip()
     pair = isbn_svc.canonical_isbn_pair(text)
-    if pair and text != pair[0] and pair[0] == updates.get("isbn"):
-        del updates["isbn"]
-        updates.pop("isbn10", None)
+    if not pair or held == pair[0] or pair[0] != updates.get("isbn"):
+        return
+    if text == pair[0]:
+        try:
+            item_write.refuse_trash_collision(db, "id = ?", [item_id], {"isbn": text})
+            return
+        except item_write.IdentifierInTrash:
+            pass
+    del updates["isbn"]
+    updates.pop("isbn10", None)
 
 
 def withhold_doubtful(db, item_id, item_norm: dict, updates: dict, same_title: int) -> None:

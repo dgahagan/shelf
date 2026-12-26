@@ -55,15 +55,23 @@ def pair_records(db, records: Iterable[tuple[int, Callable[[], tuple[dict, dict]
     out = Paired(import_pairs.read_library(db, max_id))
     rows: list[FileRow] = []
     settled: list[Settled] = []
-    claimed: set = set()  # ids of items found, barcodes, and ISBNs of new books
+    claimed: set = set()  # ids of items found, barcodes, and ISBNs that will be written
 
-    def lands(item: dict, item_id: int) -> bool:
-        """Whether an update of the item would get past its refusals."""
-        try:
-            preflight(db, "update", item, item_id, same_title=out.same_title(item))
-        except Exception:
-            return False
-        return platform(item)[0] != "refused"
+    asked: dict[tuple[int, int], dict | None] = {}
+
+    def written(item: dict, item_id: int) -> dict | None:
+        """What an update of the item would write, or None when it is refused.
+        Asked once for each record: nothing is written meanwhile."""
+        key = (id(item), item_id)
+        if key not in asked:
+            asked[key] = None
+            try:
+                updates = preflight(db, "update", item, item_id,
+                                    same_title=out.same_title(item))["updates"]
+                asked[key] = None if platform(item)[0] == "refused" else updates
+            except Exception:
+                pass
+        return asked[key]
 
     def creates(item: dict) -> bool:
         """Whether the record could be written as a new item."""
@@ -80,20 +88,35 @@ def pair_records(db, records: Iterable[tuple[int, Callable[[], tuple[dict, dict]
         except Exception as e:
             out.malformed[pos] = e
 
+    def brings(item: dict) -> bool:
+        """Whether a live record could be a new item, or write its ISBN on the
+        item its barcode finds."""
+        if creates(item):
+            return True
+        if mode != "update" or item.get("upc") is None:
+            return False
+        try:
+            live, basis = archive_match._dedupe_lookup(
+                db, isbn_val=item["isbn"], upc=item["upc"], media=item["media_type"],
+                max_id=max_id, paired=out)
+        except Exception:
+            return False  # `_place` meets it too, and reports it
+        return basis == "upc" and _writes_isbn(item, written(item, live["id"]))
+
     # Only an ISBN that several records hold needs a rule. `alive` has those with a
-    # live record, and says whether one of these could be a new item.
+    # live record, and says whether one of these brings the book.
     count = Counter(_slot(item) for _, item, _ in taken if item["isbn"])
     shared = {slot for slot, n in count.items() if n > 1}
     alive: dict[tuple, bool] = {}
     for _, item, _ in taken:
         slot = _slot(item)
         if slot in shared and item.get("deleted_at") is None:
-            alive[slot] = alive.get(slot) or creates(item)
+            alive[slot] = alive.get(slot) or brings(item)
 
     for pos, item, updates in taken:
         try:
             _place(db, out, pos, item, updates, mode=mode, max_id=max_id, rows=rows,
-                   settled=settled, claimed=claimed, lands=lands,
+                   settled=settled, claimed=claimed, written=written,
                    creates=creates, shared=shared, alive=alive)
         except Exception as e:
             out.malformed[pos] = e
@@ -113,8 +136,12 @@ def _slot(item: dict) -> tuple:
     return ("isbn", item["isbn"], item["media_type"])
 
 
+def _writes_isbn(item: dict, updates: dict | None) -> bool:
+    return updates is not None and updates.get("isbn") == item["isbn"]
+
+
 def _place(db, out: Paired, pos: int, item: dict, updates: dict, *, mode: str, max_id: int,
-           rows: list, settled: list, claimed: set, lands: Callable[[dict, int], bool],
+           rows: list, settled: list, claimed: set, written: Callable[[dict, int], dict | None],
            creates: Callable[[dict], bool], shared: set, alive: dict) -> None:
     """Hand one record to the pairing, or settle it by what identifies it."""
     media, isbn, upc = item["media_type"], item["isbn"], item.get("upc")
@@ -142,7 +169,9 @@ def _place(db, out: Paired, pos: int, item: dict, updates: dict, *, mode: str, m
     if not (deleted and isbn and live is None):
         claimed |= claims
         # A record that cannot be added must not cost the next one its place.
-        if found is None and slot in shared and creates(item):
+        if slot in shared and (
+                creates(item) if found is None else basis == "upc" and mode == "update"
+                and _writes_isbn(item, written(item, live["id"]))):
             claimed.add(slot)
     held = out.library.items.get(found["id"]) if found is not None else None
     if live is not None or (held is not None and (isbn or deleted)):
@@ -153,7 +182,7 @@ def _place(db, out: Paired, pos: int, item: dict, updates: dict, *, mode: str, m
             becomes = None if isbn else title_pairs.title_key(
                 item["title"], item.get("authors") or None, media)
             # An update that is refused leaves the item under its old title.
-            if becomes != key and lands(item, held.id):
+            if becomes != key and written(item, held.id) is not None:
                 key = becomes
         settled.append(Settled(pos, key, held, live=not (held.trashed and deleted)))
         return

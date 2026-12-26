@@ -9867,15 +9867,20 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 ## G305 — When several records of one file compete for a new identifier
 
 - **Rule:** let a record claim an identifier only if it could be written, asked
-  with the same check the import uses. Settle a live record and its deleted twin
-  before any claim, by reading all records first, never by their order in the file.
+  with the same check the import uses. There are two ways to write one: a new item,
+  and an update of the item that another identifier found. Ask for both. Settle a
+  live record and its deleted twin before any claim, by reading all records first,
+  never by their order in the file, and with the same question.
 - **Why:** the pairing decides every repeat before the first insert. A record that
   is refused later leaves its claim behind, and the good record after it is dropped.
   A deleted twin that comes first gives a live book its old details.
 - **Evidence:** 2026-12-25, at `787e4ede`: a record with bad `copies` before a good
   one of the same ISBN added no book, and a deleted record's title and publisher
-  were written over a held book.
-- **Verify:** `python -m pytest tests/test_archive_isbn_forms.py -q -k "gives_the_details or cannot_be_added"`
+  were written over a held book. 2026-12-26, at `64c92ed0`: a record matched by its
+  barcode wrote the ISBN, and the preview still listed the next record of that ISBN as
+  new. With bad `copies`, which an update never reads, a deleted twin went first and
+  the live book lost its update.
+- **Verify:** `python -m pytest tests/test_archive_isbn_forms.py -q -k "gives_the_details or cannot_be_added or barcode_match"`
 - **Status:** pinned for the portable archive. A record that passes the check and
   then fails in the database still keeps its claim.
 

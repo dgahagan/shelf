@@ -251,7 +251,7 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
                 # A lost race for the ISBN slot: answer with the holder. With
                 # none, the error is about something else.
                 existing = db.execute(
-                    "SELECT id FROM items_live WHERE isbn = ?", (isbn_clean,)
+                    "SELECT id FROM items_live WHERE isbn = ? AND media_type = 'book'", (isbn_clean,)
                 ).fetchone() if isbn_clean else None
                 if existing is None:
                     raise
@@ -942,19 +942,26 @@ def _trashed_by_hardcover_id(db, hc_book_id) -> int | None:
     return row["id"] if row else None
 
 
+# What may stand for a Hardcover book, for a query on `items_live`. An ebook or an
+# audiobook is the same book; a film or a CD only carries its number or its title.
+# The family is named, not what is left out, so a new media type stays out.
+_IS_BOOK = f"media_type IN ({', '.join('?' for _ in BOOK_MEDIA_TYPES)})"
+
+
 def _find_by_isbn(db, raw, columns: str):
-    """The live item holding this ISBN in any of its forms, or None.
+    """The live item of the book family holding this ISBN in any of its forms, or None.
 
     Older rows can hold an ISBN-10 or unclean text, so compare every form the
-    library stores and the text as sent; the ISBN-13 holder wins, then the
-    lowest id. A value that is no valid ISBN is compared only as sent.
+    library stores and the text as sent. A `book` wins over an ebook or another
+    of the family, then the ISBN-13 holder, then the lowest id. A value that is
+    no valid ISBN is compared only as sent.
     """
     pair = isbn_svc.canonical_isbn_pair(raw)
     forms = [raw, *(isbn_holder.stored_forms(db, pair[0]) if pair else ())]
     return db.execute(
         f"SELECT {columns} FROM items_live i WHERE isbn IN ({', '.join('?' for _ in forms)}) "
-        "ORDER BY isbn IS NOT ?, id LIMIT 1",
-        (*forms, pair[0] if pair else None),
+        f"AND {_IS_BOOK} ORDER BY media_type IS NOT 'book', isbn IS NOT ?, id LIMIT 1",
+        (*forms, *BOOK_MEDIA_TYPES, pair[0] if pair else None),
     ).fetchone()
 
 
@@ -1004,8 +1011,8 @@ def _of_the_same_volume(book: dict, candidates: list, added: list) -> list:
 
 
 def _title_candidates(db, book: dict, title_index: dict) -> tuple[list, list]:
-    """The live items that share the book's title key and its author's surname, and
-    may be by the same person.
+    """The live items of the book family that share the book's title key and its
+    author's surname, and may be by the same person.
 
     The index is older than the first book of the run, so the items are read
     again here, under the caller's write lock (G18): one that was renamed or
@@ -1029,7 +1036,8 @@ def _title_candidates(db, book: dict, title_index: dict) -> tuple[list, list]:
     ids = title_index.get(key, [])
     rows = [row for row in db.execute(
         "SELECT id, title, subtitle, authors, cover_path, hardcover_book_id FROM items_live "
-        f"WHERE id IN ({', '.join('?' for _ in ids)}) ORDER BY hardcover_book_id IS NOT NULL, id", ids)
+        f"WHERE id IN ({', '.join('?' for _ in ids)}) AND {_IS_BOOK} "
+        "ORDER BY hardcover_book_id IS NOT NULL, id", (*ids, *BOOK_MEDIA_TYPES))
         if row["authors"] and _first_surname(row["authors"]) == surname
         and _normalize_title(row["title"] or "") == key]
     added_ids = getattr(title_index, "added", ())

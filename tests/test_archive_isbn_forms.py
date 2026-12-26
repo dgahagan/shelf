@@ -108,6 +108,56 @@ def test_white_space_round_the_isbn_13_is_still_cleaned(mode, db, tmp_path):
     assert [row[1] for row in _books(db)] == [I13 if mode == "update" else f" {I13} "]
 
 
+def _rows(db):
+    return [tuple(row) for row in db.execute(
+        "SELECT title, publisher, isbn, isbn10, deleted_at IS NULL FROM items ORDER BY id")]
+
+
+SPACED = pytest.mark.parametrize("stored", [f" {I13} ", f"{I13}\t", f"\u00a0{I13}"])
+
+
+@SPACED
+@MODES
+def test_white_space_stays_when_trash_holds_the_clean_isbn(mode, stored, db, tmp_path):
+    """Two items cannot hold the clean one, and the preview promised the update."""
+    _insert_item(db, title="Mine", isbn=stored, isbn10="as it was")
+    trash_item(db, _insert_item(db, title="Gone", isbn=I13))
+    title, publisher = ("Restorable", "Plenum") if mode == "update" else ("Mine", None)
+
+    for _ in range(2):  # and importing it again changes nothing more
+        verdicts, _ = _import(db, tmp_path, [_rec(isbn=I13, publisher="Plenum")], mode)
+        assert verdicts == [mode]
+        assert _rows(db) == [
+            (title, publisher, stored, "as it was", 1), ("Gone", None, I13, None, 0)]
+
+
+@MODES
+def test_an_ebook_in_trash_does_not_keep_the_white_space(mode, db, tmp_path):
+    _insert_item(db, title="Mine", isbn=f" {I13} ")
+    trash_item(db, _insert_item(db, title="Gone", isbn=I13, media_type="ebook"))
+
+    _import(db, tmp_path, [_rec(isbn=I13)], mode)
+
+    assert _books(db)[0][1] == (I13 if mode == "update" else f" {I13} ")
+
+
+def test_a_barcode_in_trash_still_refuses_an_isbn_with_white_space(db, tmp_path):
+    _insert_item(db, title="Mine", isbn=f" {I13} ")
+    trash_item(db, _insert_item(db, title="Gone", isbn=I13))
+    trash_item(db, _insert_item(db, title="Barcode", isbn=None, upc="0012345678905"))
+    db.commit()
+    before = _rows(db)
+
+    plan, report = _plan_apply(
+        db, _archive(tmp_path, {"items": [_rec(isbn=I13, upc="0012345678905")]}), "update")
+
+    assert [r["verdict"] for r in plan["items"]] == ["update"]
+    assert (report["updated"], report["drifted"]) == (0, 0)
+    [error] = report["errors"]
+    assert "“Barcode”" in error and "already uses this UPC" in error
+    assert _rows(db) == before
+
+
 @MODES
 def test_a_book_in_trash_under_the_isbn_10_is_still_restored(mode, db, tmp_path):
     trash_item(db, _insert_item(db, title="Mine", isbn=I10))
@@ -226,7 +276,8 @@ def test_a_record_that_cannot_be_added_does_not_cost_the_other(
         assert "`copies` is not a list" in report["errors"][0]
 
 
-def test_only_records_that_share_an_isbn_are_checked_beforehand(db, tmp_path, monkeypatch):
+@MODES
+def test_only_records_that_share_an_isbn_are_checked_beforehand(mode, db, tmp_path, monkeypatch):
     from app.services import archive_plan
 
     asked = []
@@ -237,8 +288,11 @@ def test_only_records_that_share_an_isbn_are_checked_beforehand(db, tmp_path, mo
         return real(db, verdict, item, *args, **kwargs)
 
     monkeypatch.setattr(archive_plan, "_record_preflight", spy)
-    _import(db, tmp_path, [_rec(id=1, title="Alone", isbn="9780441013593"),
-                           *({**r, "id": r["id"] + 1} for r in _pair(I10, I13))], "skip")
+    # Another valid ISBN, so no question about its old title comes on top.
+    _insert_item(db, title="Mine", isbn="9791090636071", upc=UPC)
+    _import(db, tmp_path, [_rec(id=1, title="Alone", isbn="9780441013593",
+                                upc=UPC if mode == "update" else None),
+                           *({**r, "id": r["id"] + 1} for r in _pair(I10, I13))], mode)
     # Once in the preview and once in the import, as before each write.
     assert asked.count("Alone") == 2 < asked.count("one")
 
@@ -267,16 +321,102 @@ def test_records_of_two_types_are_two_items(mode, db, tmp_path):
     assert verdicts == ["create", "create"]
 
 
-@MODES
-def test_a_record_matched_by_its_barcode_does_not_claim_its_isbn(mode, db, tmp_path):
-    """In skip mode nothing is written to the matched item, so the ISBN is free
-    and the second record is the only one that brings the book."""
-    _insert_item(db, title="Mine", isbn=None, upc="0012345678905")
-    records = _pair(I13, I10)
-    records[0]["upc"] = "0012345678905"
+UPC = "0012345678905"
+
+
+def _barcode_pair(*texts, **deleted):
+    """Two records of one ISBN. The barcode of the first is on an item here."""
+    records = _pair(*texts, **deleted)
+    records[0]["upc"] = UPC
+    return records
+
+
+def test_a_skipped_barcode_match_leaves_the_isbn_free(db, tmp_path):
+    """Nothing is written to the matched item, so the second record is the only
+    one that brings the book."""
+    _insert_item(db, title="Mine", isbn=None, upc=UPC)
+
+    verdicts, _ = _import(db, tmp_path, _barcode_pair(I13, I10), "skip")
+
+    assert verdicts == ["skip", "create"]
+    assert _books(db) == [("Mine", None, 1), ("two", I13, 1)]
+
+
+@pytest.mark.parametrize("held", [None, "9791090636071"])
+@BOTH_FORMS
+def test_an_updated_barcode_match_takes_the_isbn(texts, held, db, tmp_path):
+    """The update writes the ISBN, so the second record is the same book. The
+    preview has to say so, or the import takes its own write for a change."""
+    _insert_item(db, title="Mine", isbn=held, upc=UPC)
     db.commit()
 
-    plan, _ = _plan_apply(db, _archive(tmp_path, {"items": records}), mode)
+    for _ in range(2):  # and importing it again changes nothing
+        plan, report = _plan_apply(
+            db, _archive(tmp_path, {"items": _barcode_pair(*texts)}), "update")
+        assert [r["verdict"] for r in plan["items"]] == ["update", "skip"]
+        for said in (plan["summary"], report):
+            assert said["set_aside"] == [{"title": "two", "reason": "repeat"}]
+        assert (report["updated"], report["drifted"], report["errors"]) == (1, 0, [])
+        assert _books(db) == [("one", I13, 1)]
 
-    assert [r["verdict"] for r in plan["items"]] == [mode, "create"]
-    assert I13 in [isbn for _, isbn, _ in _books(db)]
+
+@pytest.mark.parametrize("why", ["rating", "trash", "platform"])
+def test_a_refused_barcode_match_leaves_the_isbn_free(why, db, tmp_path):
+    media = "video_game" if why == "platform" else "book"
+    _insert_item(db, title="Mine", isbn=None, upc=UPC, media_type=media)
+    records = _barcode_pair(I13, I13)
+    for record in records:
+        record["media_type"] = media
+    if why == "rating":
+        records[0]["rating"] = 99
+    elif why == "platform":
+        records[0]["platform"] = "not-registered-here"
+    else:
+        trash_item(db, _insert_item(db, title="Gone", isbn=I13))
+    db.commit()
+
+    plan, report = _plan_apply(db, _archive(tmp_path, {"items": records}), "update")
+
+    assert plan["items"][-1]["verdict"] == ("restore" if why == "trash" else "create")
+    assert (report["updated"], report["drifted"], len(report["errors"])) == (0, 0, 1)
+    assert _books(db) == [("Mine", None, 1), ("Gone" if why == "trash" else "two", I13, 1)]
+
+
+@pytest.mark.parametrize("trashed", ["one", "two"])
+@BOTH_FORMS
+def test_a_live_barcode_match_and_a_deleted_record(texts, trashed, db, tmp_path):
+    """The live record writes the book, wherever it stands. An update writes no
+    copies, so bad ones do not make it give way to the deleted one."""
+    _insert_item(db, title="Mine", isbn=None, upc=UPC)
+    records = _obsolete_and_current(texts, trashed)
+    next(r for r in records if r["title"] == "Current").update(upc=UPC, copies="bad")
+
+    _, report = _import(db, tmp_path, records, "update")
+
+    assert [aside["title"] for aside in report["set_aside"]] == ["Obsolete"]
+    [row] = db.execute("SELECT title, publisher, isbn, deleted_at FROM items").fetchall()
+    assert tuple(row) == ("Current", "Keep", I13, None)
+
+
+@pytest.mark.parametrize("live", [0, 1])
+def test_a_deleted_barcode_match_gives_way_to_the_live_record(live, db, tmp_path):
+    _insert_item(db, title="Mine", isbn=None, upc=UPC)
+    records = _barcode_pair(I13, I13, one=True)
+    if live == 0:
+        records.reverse()
+
+    _, report = _import(db, tmp_path, records, "update")
+
+    assert [aside["title"] for aside in report["set_aside"]] == ["one"]
+    assert _books(db) == [("Mine", None, 1), ("two", I13, 1)]
+
+
+@MODES
+def test_the_isbn_before_the_barcode_is_as_it_was(mode, db, tmp_path):
+    _insert_item(db, title="Mine", isbn=None, upc=UPC)
+
+    verdicts, report = _import(db, tmp_path, _barcode_pair(I13, I13)[::-1], mode)
+
+    assert verdicts == ["create", "skip"]
+    assert [aside["title"] for aside in report["set_aside"]] == ["one"]
+    assert _books(db) == [("Mine", None, 1), ("two", I13, 1)]

@@ -133,6 +133,13 @@ items fit, the one with exactly the same title comes first, then one with the
 same accents. A title with no letter or digit, such as *???*, is never matched
 by title, and neither is a book with no author.
 
+By ISBN and by title, only a book, audiobook, ebook, comic or manga is taken for
+the book. If several hold the same ISBN, a book comes first. A film, a CD or a
+magazine with that ISBN or title stays as it is, and the book is added beside it.
+An item that is linked to the Hardcover book is found whatever its type. **Add to
+Wishlist** on Discover, the **Wishlist** buttons of a series and those of the coming
+releases look by link and by ISBN in the same way.
+
 If items with one title have authors with the same surname, the first name
 decides: a *Dune* by B. Martin goes to that item and not to the one by A. Martin.
 An initial fits a full name, so *A. Martin* and *Andrew Martin* are the same
