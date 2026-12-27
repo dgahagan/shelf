@@ -1325,6 +1325,26 @@ class TestDnbRoutingAndLanguageCapture:
         assert metadata.get("series_name") == expected
         assert ebook_mock.await_count == asked
 
+    @pytest.mark.parametrize("hardcover, expected", [
+        ({"series_name": "Black Butler", "series_position": None}, ("Black Butler", 26)),
+        ({"series_name": "Black Butler", "series_position": 25}, ("Black Butler", 25)),
+        ({"series_name": "Kuroshitsuji", "series_position": None}, ("Kuroshitsuji", None)),
+    ])
+    async def test_a_volume_survives_hardcover_naming_the_same_series_without_one(
+        self, hardcover, expected
+    ):
+        """A volume belongs to its series: under another name it may count differently."""
+        from app.routers.items_common import _lookup_metadata
+
+        own = {"series_name": "Black butler", "series_position": 26}
+        with patch("app.services.dnb.lookup", new=AsyncMock(
+                 return_value=provider_result.found("dnb", {**self.DNB_META, **own}))), \
+             patch("app.services.hardcover.lookup_by_isbn", new=AsyncMock(
+                 return_value=provider_result.found("hardcover", hardcover))):
+            metadata, _, _, _ = await _lookup_metadata("9783608963762", "tok", None)
+
+        assert (metadata["series_name"], metadata["series_position"]) == expected
+
     async def test_google_fallback_receives_optional_api_key(self):
         from app.routers.items_common import _lookup_metadata
 

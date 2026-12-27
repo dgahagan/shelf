@@ -137,8 +137,12 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
                 hc_data = hc_enrich_result.payload
                 # Hardcover's name wins: its completeness check looks a series up by it
                 if hc_data.get("series_name"):
+                    position = hc_data.get("series_position")
+                    known = metadata.get("series_name") or ""
+                    if position is None and known.casefold() == hc_data["series_name"].casefold():
+                        position = metadata.get("series_position")  # Hardcover has no volume for it
                     metadata["series_name"] = hc_data["series_name"]
-                    metadata["series_position"] = hc_data.get("series_position")
+                    metadata["series_position"] = position
                 if hc_data.get("description") and not metadata.get("description"):
                     metadata["description"] = hc_data["description"]
                 hc_ids = {
