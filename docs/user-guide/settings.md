@@ -42,34 +42,48 @@ The notes come with Shelf, in English.
 
 ### Updates
 
-Shelf can look for a newer version by itself. The check is **off** until a server
-admin turns it on: tick **Check for a newer Shelf once a day** on this page and
-press **Save**. The [setup wizard](getting-started.md#1-the-setup-wizard) and
+Shelf can look for a newer version once a day. This daily check is **off** until
+a server admin turns it on: tick **Check for a newer Shelf once a day** on this
+page and press **Save**. The [setup wizard](getting-started.md#1-the-setup-wizard) and
 [Help me choose](getting-started.md#help-me-choose) have the same box.
 
-Once a day Shelf asks GitHub for the newest version. GitHub sees this server's
+While the daily check is off, Shelf does not ask by itself. **Check now** asks
+once, whether the daily check is on or off. It does not turn the daily check on.
+
+Each time, Shelf asks GitHub for the newest version. GitHub sees this server's
 address and the time, and nothing about your library. The request does not say
-which version you run. While it is off, it sends nothing.
+which version you run. This is the same for the daily check and for **Check now**.
 
-While the check is on, this page also shows:
+Whether the daily check is on or off, this page has:
 
-- **when Shelf last asked**, and how it went. If GitHub could not be reached, or
-  gave no answer that Shelf can use, the line says so. Shelf asks again a day
-  later;
 - **Check now**, which asks at once. It works once a minute;
-- **the newer version**, if there is one, with its notes, a link to it on GitHub
-  and a link to the upgrade steps.
+- **when Shelf last asked**, once it has, and how it went. If GitHub could not be
+  reached, or gave no answer that Shelf can use, the line says so;
+- **the newer version**, if Shelf found one, with its notes, a link to it on
+  GitHub and a link to the upgrade steps.
 
-A newer version also puts a card at the top of [Home](home.md), for server admins
-only. **What is new** opens this page. **Dismiss** hides the card for you until a
-still newer version comes out. Other server admins keep theirs, and this page
-goes on showing the version. After you update Shelf, both go away by themselves.
+Only while the daily check is on:
+
+- Shelf asks again a day after it last asked;
+- a newer version puts a card at the top of [Home](home.md), for server admins
+  only. **What is new** opens this page. **Dismiss** hides the card for you until
+  a still newer version comes out. Other server admins keep theirs, and this page
+  goes on showing the version;
+- a newer version is also a line in [the bell](home.md#the-notice-bell), for
+  server admins only.
+
+So a version that **Check now** finds while the daily check is off shows on this
+page only. If you turn the daily check on later, Home and the bell show it at
+once. After you update Shelf, the version goes away everywhere by itself.
+
+Pressing **Save** with the box not ticked clears the last answer. The page then
+still says when Shelf last asked, but no longer what it found.
 
 Shelf never updates itself. See
 [Upgrading & backups](../upgrading-and-backups.md).
 
 The switch belongs to the whole server and travels with a database backup. If you
-restore a backup made while the check was on, the check is on again.
+restore a backup made while the daily check was on, the daily check is on again.
 
 ## Trash retention
 

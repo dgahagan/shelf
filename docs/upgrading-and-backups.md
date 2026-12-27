@@ -52,7 +52,8 @@ server admin can read what changed since the version before it in Shelf itself:
 
 **To be told about a new version**, a server admin can turn on the optional update
 check on that page. It is off by default. Once a day Shelf then asks GitHub for
-the newest version, and a card on Home says when there is one. See
+the newest version, and a card on Home says when there is one. To look once
+without the daily check, press **Check now** on that page. See
 [Settings → Updates](user-guide/settings.md#updates). The image can appear some
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
@@ -1169,7 +1170,7 @@ Everything is in the `data/` directory:
 | `certs/` | Self-signed TLS cert | Optional — regenerated if missing (re-trust on devices) |
 | `encryption.key` | Decrypts stored API credentials | Only if you want to keep them; otherwise re-enter keys in Settings |
 | `signing.key` | Signs login sessions | Optional — without it every user signs in again; nothing else is lost |
-| `shelf_before_restore_<date>_<time>.db` | A library that a restore replaced. Up to three of them, see [Undo a restore](#undo-a-restore) | No |
+| `shelf_before_restore_<date>_<time>.db` | A library saved before a restore, whether or not the restore finished. See [Undo a restore](#undo-a-restore) | No |
 
 ## Three kinds of backup
 
@@ -1241,6 +1242,12 @@ damaged too, and the card refuses it.
 Shelf keeps the newest three copies and deletes older ones after each
 successful restore. An undo is a restore too, so it also saves a copy. To keep
 one for longer, copy it somewhere else.
+
+A restore that does not finish keeps its copy too. When a later attempt also
+fails after it saves a new copy, Shelf deletes an earlier copy if the new one
+holds everything in it. New lines on the **Logs** page do not count as a change.
+If anything else changed, or Shelf cannot tell, both copies stay. So there can
+be more than three copies until a restore succeeds.
 
 Each copy is as large as `shelf.db` and holds the same private data, password
 hashes included. Delete the copies when you no longer need them.

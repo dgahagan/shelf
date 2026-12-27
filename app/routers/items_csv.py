@@ -159,6 +159,8 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     # Ids of existing audiobooks an Audible row matched by title and stamped
     # with its ASIN — the response's `matched`.
     matched_ids: list[int] = []
+    # By item id, the subtitle an Audible row gave for an existing item.
+    file_subtitles: dict[int, str] = {}
     errors = []
     new_item_ids: list[int] = []
     cover_hints: list[tuple[int, str]] = []  # (id, audible-cli cover URL)
@@ -241,6 +243,9 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                     refused_isbns.append((i, *outcome.refused_isbn))
                 if outcome.matched_id is not None:
                     matched_ids.append(outcome.matched_id)
+                if outcome.file_subtitle is not None:
+                    item_id, subtitle = outcome.file_subtitle
+                    file_subtitles[item_id] = subtitle
                 if outcome.audible_created is not None:
                     audible_created.append(outcome.audible_created)
                 if outcome.new_item_id is not None:
@@ -277,7 +282,7 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     # After the block has committed: auto_link opens its own connection (G112).
     # Only Audible-format rows need linking to their print editions.
     if audible_created or matched_ids:
-        audiobookshelf.auto_link(audible_created + matched_ids)
+        audiobookshelf.auto_link(audible_created + matched_ids, file_subtitles)
 
     return {
         # `imported`, `skipped`, `restored` and `trashed` partition every row

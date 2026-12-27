@@ -24,7 +24,7 @@ These three strips cover every media type that has a status. Each one appears on
 
 Members and owners also get **Scan item** and **Add by hand** shortcuts. Viewers see the same overview without them. They still have **Update** and **Arrange**: the journal and the Up Next list are personal, so a viewer keeps their own.
 
-Home stores nothing of its own. The page is built from the catalogue, loans, covers, your status, your reading goal, your journal and your Up Next list each time it is opened, and for server admins from the newest version the update check found. Opening Home never asks GitHub.
+Home stores nothing of its own. The page is built from the catalogue, loans, covers, your status, your reading goal, your journal and your Up Next list each time it is opened, and for server admins, while the daily update check is on, from the newest version Shelf found. Opening Home never asks GitHub.
 
 ## The notice bell
 

@@ -99,7 +99,7 @@ data/
                     (unless SHELF_ENCRYPTION_KEY is set)
   signing.key     — signs login sessions (unless SECRET_KEY is set)
   shelf_before_restore_*.db
-                  — libraries a restore replaced, newest three
+                  — libraries saved before a restore
 ```
 
 Back it up by copying the directory, or use Settings → Data → Backup &

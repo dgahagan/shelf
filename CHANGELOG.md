@@ -6,6 +6,14 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Browse cover size control, several MusicBrainz and Discogs search messages
+  and the prompt to move a copy to Trash now appear in Italian and Simplified Chinese.
+- Italian and Simplified Chinese now cover the Creator sort option, No status in
+  Audiobookshelf previews and three more Discogs messages. Italian also gains labels
+  for finding a copy, full creator credits, Start again and Close.
+
 ### Fixed
 
 - **A book added from the Hardcover search keeps the name of its series.** The search
@@ -13,6 +21,126 @@ All notable changes to Shelf are documented here. The format follows
   and a book you added from them got the volume number alone. For a book you added
   before, that has an ISBN, **Fetch Missing Series** (Settings → Data → Maintenance)
   fills in the name.
+
+## [0.161.5] - 2026-12-26
+
+When Photo Intake misread an ISBN, a photo of one book could mark another book on your
+wishlist as owned, and the book you photographed was not added.
+
+### Fixed
+
+- **A photo no longer buys a wish for another book.** One wrong digit can give the ISBN of
+  another volume. A photo of "Saga: Volume One" with the ISBN of your wish "Saga: Volume Two"
+  took volume two off your wishlist. Now the title in the photo must fit the wish. If it does
+  not, the wish stays as it is, and the photographed book stays in the list under **Not added
+  yet**, without that ISBN and with a link to the wish. Correct the row, or press **Add** again
+  to add the book without an ISBN.
+
+  Sometimes Shelf asks although it is the right book, because the two titles are written
+  differently: "Hobbit" and "The Hobbit", for example. A wish that is named like its whole
+  series can still be bought by another book of that series: "Dune" by "Dune: House Atreides".
+
+### Changed
+
+- **The rows of a photo are locked while they are being added.** What you typed during an add
+  was not used.
+
+## [0.161.4] - 2026-12-26
+
+After an Audible import, the page of a book could say that you also have the audiobook when
+you have the audiobook of another volume.
+
+### Fixed
+
+- **An Audible import in Skip mode no longer links an audiobook to another volume.** Skip
+  does not store the subtitle of an audiobook you already have, and the check for the print
+  edition did not know it either. So "Saga", which your Audible file calls "Volume 2", could
+  be linked to the print "Saga: Volume 1". Now the import uses the subtitle in the file for
+  this check. Skip still changes nothing on the audiobook except its ASIN.
+
+  If the subtitles in the file and in your library are worded differently, a correct link can
+  be left out now, as **Update** already did. You can add it on the item page. A link that an
+  earlier import made stays until you remove it there.
+
+## [0.161.3] - 2026-12-26
+
+**Export to Hardcover** sent every item that has an ISBN, whatever its type. A film, a CD or
+a magazine that held a book's ISBN changed the status and rating of that book on your
+Hardcover shelf.
+
+### Changed
+
+- **Only books are exported to Hardcover.** That means books, audiobooks, ebooks, comics
+  and manga that have an ISBN. The totals on the export card count only these. Films,
+  music, games and magazines stay out, also when one is still linked to a Hardcover book.
+  A change of status or rating already left them out.
+
+  Shelf cannot undo what an earlier export sent. If you exported before, look on Hardcover
+  at the books that share an ISBN or a link with a film, CD, game or magazine in your
+  library: their status or rating may be that of the other item.
+
+### Fixed
+
+- **A page left open no longer sends a film to Hardcover.** If a book became a film while
+  its page was open, **Push** still sent it. Now Shelf answers "Only books can be sent to
+  Hardcover". A change of status or rating that is still on its way at that moment is
+  dropped.
+
+## [0.161.2] - 2026-12-26
+
+A restore first saves a copy of your current library, as large as the library itself. A
+restore that did not finish left that copy behind, so trying again on a disk that was
+nearly full made the disk fuller each time.
+
+### Changed
+
+- **Trying a failed restore again no longer adds a copy each time.** When a restore does
+  not finish, Shelf looks at the copies that earlier attempts left. It deletes one only if
+  the new copy holds everything in it. New lines on the **Logs** page do not count as a
+  change. If anything else changed in between, or Shelf cannot tell, both copies stay. The
+  log names each copy it deleted and the one that holds the same. After a restore that
+  succeeds, the newest three copies stay, as before.
+
+## [0.161.1] - 2026-12-26
+
+Four small faults around an ISBN are gone: a film that was taken for a Hardcover book,
+two archive imports that did not do what their preview said, and a synopsis that was
+saved but reported as not found.
+
+### Changed
+
+- **A film no longer stands in for a Hardcover book.** **Import library** and
+  **Add to Wishlist** took any item with the book's ISBN for the book, and the import also
+  any item with its title and author. So a film, a CD or a magazine could get the book's
+  Hardcover link, and the book was never added. Now only a book, audiobook, ebook, comic or manga
+  counts, and a book comes first. An item that is linked to the Hardcover book already is
+  still found, whatever its type.
+
+### Fixed
+
+- **An archive updates a book whose ISBN has a space beside it.** If an item in Trash
+  held the same ISBN without the space, the preview promised an update and the import
+  refused it. Now the book is updated and its ISBN stays as it was stored.
+- **The archive preview counts a book once when its barcode finds it.** With **Update**,
+  a record that matched an item by barcode also gave it an ISBN. The preview then listed
+  a second record of that ISBN as a new book, and the import skipped it. Now both say that
+  it is a repeat. A deleted record of that ISBN no longer gets in the way of the update.
+- **A synopsis you type during a search counts, also when the search finds nothing.**
+  **Fetch synopsis** said "No synopsis found" although yours was saved, and **Fetch Missing
+  Synopses** counted the item as failed.
+
+## [0.161.0] - 2026-12-25
+
+Until now, the only way to ask for a newer Shelf was to switch on a check that runs every
+day. Now you can ask once.
+
+### Changed
+
+- **Check now works while the daily update check is off.** A server admin can look for a
+  newer Shelf once, and the daily check stays off. The answer shows on the version page
+  only: Home and the bell stay quiet. As with the daily check, GitHub sees your server's
+  address and the time, and nothing about your library. See
+  [Settings → Updates](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#updates).
 
 ## [0.160.3] - 2026-12-25
 
@@ -10596,6 +10724,12 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.161.5]: https://github.com/dgahagan/shelf/releases/tag/v0.161.5
+[0.161.4]: https://github.com/dgahagan/shelf/releases/tag/v0.161.4
+[0.161.3]: https://github.com/dgahagan/shelf/releases/tag/v0.161.3
+[0.161.2]: https://github.com/dgahagan/shelf/releases/tag/v0.161.2
+[0.161.1]: https://github.com/dgahagan/shelf/releases/tag/v0.161.1
+[0.161.0]: https://github.com/dgahagan/shelf/releases/tag/v0.161.0
 [0.160.3]: https://github.com/dgahagan/shelf/releases/tag/v0.160.3
 [0.160.2]: https://github.com/dgahagan/shelf/releases/tag/v0.160.2
 [0.160.1]: https://github.com/dgahagan/shelf/releases/tag/v0.160.1

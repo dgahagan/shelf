@@ -420,6 +420,9 @@ class RowOutcome:
     drops: set = field(default_factory=set)
     # An existing audiobook this Audible row matched by title and stamped.
     matched_id: int | None = None
+    # (item id, subtitle) of an existing item an Audible row matched, for
+    # auto_link. Skip mode does not store it.
+    file_subtitle: tuple[int, str] | None = None
     # A row with an ISBN that created an item: the cover hand-off.
     new_item_id: int | None = None
     cover_hint: tuple[int, str] | None = None  # (id, audible-cli cover URL)
@@ -577,6 +580,8 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
         # have several, and a flat row cannot say which one it
         # means. Its acquisition data is reported instead.
         out.drops.update((c, "existing_item") for c in acq_given)
+        if audible and norm.get("subtitle"):
+            out.file_subtitle = (existing["id"], norm["subtitle"])
         # A trashed hit is restored before anything else about
         # this row is decided. A later failure in the row rolls the
         # restore back with everything else: the row runs in its own

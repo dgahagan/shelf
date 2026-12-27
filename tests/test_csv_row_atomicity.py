@@ -300,7 +300,8 @@ class TestNothingStagedLeaks:
                             isbn="9780000000026", media_type="audiobook")
         db.execute("COMMIT")  # G48: the request must see the seed
         linked = []
-        monkeypatch.setattr(audiobookshelf, "auto_link", lambda ids: linked.append(list(ids)))
+        monkeypatch.setattr(audiobookshelf, "auto_link",
+                            lambda ids, subtitles: linked.append((list(ids), dict(subtitles))))
         real = csv_import.import_row
         staged = []
 
@@ -318,7 +319,7 @@ class TestNothingStagedLeaks:
         assert db.execute("SELECT asin FROM items WHERE id = ?", (dune,)).fetchone()[0] is None
         assert staged == [dune]  # the row did match, and stamp, before the raise
         [children] = _item_ids(db, "Children of Dune")
-        assert linked == [[children]]
+        assert linked == [([children], {})]
         assert data["matched"] == 0
         assert data["errors"] == ["Row 2: injected late failure"]
         assert data["imported"] == 1
@@ -341,7 +342,7 @@ class TestNothingStagedLeaks:
 
         monkeypatch.setattr(items_common, "_enrich_import_covers", enrich)
         monkeypatch.setattr(audiobookshelf, "auto_link",
-                            lambda ids: calls["link"].append(list(ids)))
+                            lambda ids, subtitles: calls["link"].append(list(ids)))
         return calls
 
     def test_a_failed_isbn_row_queues_no_cover_and_its_reused_id_queues_once(

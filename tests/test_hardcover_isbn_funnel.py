@@ -11,10 +11,11 @@ import asyncio
 
 import pytest
 
+from app import config
 from app.routers import hardcover as hc_router
 from app.services import covers, lists
 from app.services import hardcover as hc_svc
-from app.services.item_write import InvalidIsbn, READING_STATUSES
+from app.services.item_write import InvalidIsbn, READING_STATUSES, trash_item
 from tests.conftest import _assert_ownership_partition, _insert_item, hardcover_bound, personal_state
 from tests.test_intake import _install_blind_once, _install_lock_probe
 
@@ -304,6 +305,10 @@ def _import(**book):
     )
 
 
+def _row(db, item_id):
+    return dict(db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone())
+
+
 def _count(db):
     return db.execute("SELECT COUNT(*) AS c FROM items").fetchone()["c"]
 
@@ -438,6 +443,60 @@ class TestHeldBookInAnyIsbnForm:
             "ok": False, "message": "Already in your library", "item_id": held,
         }
         assert _count(db) == 1
+
+    def test_a_lost_race_names_the_book_and_not_an_older_audiobook(
+        self, editor_client, db, monkeypatch,
+    ):
+        _insert_item(db, title="Heard", isbn=ISBN13, media_type="audiobook")
+        held = _insert_item(db, title="Held", isbn=ISBN13)
+        db.commit()
+        _install_blind_once(monkeypatch, hc_router, lambda sql: "isbn IN" in sql)
+
+        assert _add(editor_client, ISBN13).json() == {
+            "ok": False, "message": "Already in your library", "item_id": held,
+        }
+
+    @pytest.mark.parametrize("media", config.MEDIA_TYPES)
+    def test_only_the_book_family_answers_for_a_book(self, editor_client, db, media):
+        held = _insert_item(db, title="Mine", isbn=ISBN13, media_type=media)
+        db.commit()
+        before = _row(db, held)
+
+        reply = _add(editor_client, ISBN13).json()
+
+        if media in {"book", "audiobook", "ebook", "comic", "manga"}:
+            assert reply == {"ok": False, "message": "Already in your library", "item_id": held}
+            assert _count(db) == 1
+        else:
+            assert reply["ok"] is True and reply["item_id"] != held
+            assert _count(db) == 2
+        assert _row(db, held) == before
+
+    @pytest.mark.parametrize("ebook_first", [True, False])
+    def test_a_book_answers_before_an_ebook(self, editor_client, db, ebook_first):
+        ids = {media: _insert_item(db, title="Held", isbn=isbn, media_type=media)
+               for media, isbn in sorted([("ebook", ISBN13), ("book", ISBN10)], reverse=ebook_first)}
+        db.commit()
+        assert _add(editor_client, ISBN13).json()["item_id"] == ids["book"]
+
+    def test_a_film_that_is_linked_still_answers(self, editor_client, db):
+        held = _insert_item(db, title="Film", isbn=None, media_type="dvd", hardcover_book_id=7)
+        db.commit()
+        assert _add(editor_client, ISBN13, hardcover_book_id=7).json()["item_id"] == held
+        assert _count(db) == 1
+
+    def test_a_film_does_not_stand_in_for_a_book_in_trash(self, editor_client, db):
+        film = _insert_item(db, title="Film", isbn=ISBN13, media_type="dvd")
+        book = _insert_item(db, title="Held", isbn=ISBN13)
+        trash_item(db, book)
+        db.commit()
+        before = _row(db, film)
+
+        reply = _add(editor_client, ISBN13).json()
+
+        assert (reply["ok"], reply["item_id"], reply["restored"]) == (True, book, True)
+        assert db.execute("SELECT deleted_at FROM items WHERE id = ?", (book,)).fetchone()[0] is None
+        assert _row(db, film) == before
 
 
 class TestImportMetadataIsbnPreclean:

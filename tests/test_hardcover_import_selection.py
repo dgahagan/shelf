@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock
 import pytest
 from starlette.requests import Request
 
-from app import household
+from app import config, household
 from app.database import get_db
 from app.services import hardcover, item_write, provider_result, title_match, user_settings
 from tests.conftest import _create_user, _insert_item, hardcover_bound
@@ -1060,3 +1060,89 @@ def test_only_the_authors_own_added_volume_counts(reader, db, other, status):
     _hold(db, "Mistborn: The Graphic Edition, Volume 1")
     assert _import_run(db, {"title": "Mistborn: The Graphic Edition, Volume 2", "authors": other},
                        "Mistborn") == ["added", status]
+
+
+# --- which media types answer for a book -------------------------------------------
+
+BOOK_FAMILY = {"book", "audiobook", "ebook", "comic", "manga"}
+media_types = pytest.mark.parametrize("media", config.MEDIA_TYPES)
+#: How an item can look like the book: by its number, or by title and author.
+LIKE_THE_BOOK = pytest.mark.parametrize("by", ["isbn", "title"])
+
+
+def _look_alike(db, by, media, **fields):
+    """An item and the Hardcover book that only `by` ties to it."""
+    held = {"isbn": {"title": "Mine", "authors": "S. Omeone", "isbn": THIRTEEN},
+            "title": {"title": "Dune", "authors": A, "isbn": None}}[by]
+    return _insert_item(db, media_type=media, **{**held, **fields})
+
+
+def _import_dune(db, by, overwrite=False):
+    return _import_title(db, "Dune", A, overwrite, **({"isbn": THIRTEEN} if by == "isbn" else {}))
+
+
+@LIKE_THE_BOOK
+@overwrites
+@media_types
+def test_only_the_book_family_answers_in_the_import(reader, db, media, overwrite, by):
+    _look_alike(db, by, media)
+    db.commit()
+    before = _rows()
+
+    status = _import_dune(db, by, overwrite)
+
+    if media in BOOK_FAMILY:
+        assert status == "updated"
+        assert [r["hardcover_book_id"] for r in _rows()] == [12]
+    else:
+        assert status == "added"
+        [old, new] = _rows()
+        assert [old] == before
+        assert (new["title"], new["media_type"], new["hardcover_book_id"]) == ("Dune", "book", 12)
+
+
+@LIKE_THE_BOOK
+def test_an_ebook_answers_before_an_older_film(reader, db, by):
+    _look_alike(db, by, "dvd")
+    _look_alike(db, by, "ebook")
+    assert _import_dune(db, by) == "updated"
+    assert [(r["media_type"], r["hardcover_book_id"]) for r in _rows()] == [("dvd", None), ("ebook", 12)]
+
+
+@pytest.mark.parametrize("held,chosen", [
+    ([("ebook", THIRTEEN), ("book", TEN)], 1),
+    ([("book", TEN), ("ebook", THIRTEEN)], 0),
+    ([("ebook", TEN), ("audiobook", THIRTEEN)], 1),
+    ([("ebook", THIRTEEN), ("audiobook", THIRTEEN)], 0),
+])
+def test_a_book_answers_first_then_the_isbn_13_then_the_oldest(reader, db, held, chosen):
+    for media, isbn in held:
+        _look_alike(db, "isbn", media, isbn=isbn)
+    assert _import_dune(db, "isbn") == "updated"
+    assert [r["hardcover_book_id"] for r in _rows()] == [12 if n == chosen else None for n in (0, 1)]
+
+
+@overwrites
+def test_a_film_that_is_linked_still_answers(reader, db, overwrite):
+    """The link was set by a person or an earlier import, not guessed."""
+    _insert_item(db, title="Mine", isbn=None, media_type="dvd", hardcover_book_id=12)
+    assert _import_dune(db, "isbn", overwrite) == "updated"
+    assert len(_rows()) == 1
+
+
+@LIKE_THE_BOOK
+def test_a_book_turned_into_a_film_during_the_run_no_longer_answers(reader, db, by):
+    _look_alike(db, by, "book", upc="0012345678905")
+    status, before, after, _job = _import_after(
+        db, lambda other: other.execute("UPDATE items SET media_type = 'dvd'"),
+        **({"isbn": THIRTEEN} if by == "isbn" else {}))
+    assert status == "added" and after[:-1] == before
+
+
+def test_a_film_does_not_hide_that_the_book_is_in_trash(reader, db):
+    _look_alike(db, "isbn", "dvd")
+    item_write.trash_item(db, _look_alike(db, "isbn", "book"))
+    db.commit()
+    before = _rows()
+    assert _import_dune(db, "isbn") == "in_trash"
+    assert _rows() == before

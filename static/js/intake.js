@@ -374,6 +374,9 @@ function intakePage() {
                     this.books = data.books.map(b => ({
                         title: b.title, authors: b.authors || '', isbn: b.isbn || '',
                         source: b.source || 'read', media_type: 'book', include: true,
+                        // Set when an add sends the row back: the wish that
+                        // holds its ISBN.
+                        wishId: null, wishTitle: '',
                     }));
                 } else {
                     this.error = data.message || t('Analysis failed');
@@ -425,6 +428,42 @@ function intakePage() {
             this.books.forEach(b => b.include = false);
         },
 
+        // The rows an add sent back, ready to correct. `row` is a place in
+        // the list that was sent: two rows can have one title.
+        rowsToCheck(sent, entries) {
+            return entries.map(entry => Object.assign({}, sent[entry.row], {
+                isbn: '', include: true,
+                wishId: entry.wish.id, wishTitle: entry.wish.title,
+            }));
+        },
+
+        // An add that only sent rows back has nothing to call done.
+        showsResult() {
+            if (!this.result) return false;
+            return !this.books.length || this.result.added.length + this.result.skipped.length > 0;
+        },
+
+        addNotice(data) {
+            var parts = [];
+            var back = data.to_check.length;
+            if (!back || data.added.length || data.skipped.length) {
+                const one = data.added.length === 1;
+                parts.push(data.skipped.length
+                    ? (one ? t('Added {added} item, skipped {skipped}') : t('Added {added} items, skipped {skipped}'))
+                        .replace('{added}', data.added.length).replace('{skipped}', data.skipped.length)
+                    : (one ? t('Added {count} item') : t('Added {count} items')).replace('{count}', data.added.length));
+            }
+            if (back) {
+                const titles = data.to_check.slice(0, 3).map(entry => entry.title).join('; ');
+                // The titles go in last and through a function: they are free
+                // text, and may hold "{count}" or "$&".
+                parts.push((back > 3
+                    ? t('Not added, needs a check: {titles} and {count} more').replace('{count}', back - 3)
+                    : t('Not added, needs a check: {titles}')).replace('{titles}', () => titles));
+            }
+            return parts.join(' · ');
+        },
+
         async confirm() {
             if (this.confirming) return;
             // The photo these rows came from. The page disables every control
@@ -433,6 +472,8 @@ function intakePage() {
             var gen = this.photoGeneration;
             this.confirming = true;
             this.error = false;
+            // Kept for the reply, which names a row by its place in this list.
+            var sent = this.books.filter(b => b.include);
             // Read synchronously, before the await, so a re-render mid-request
             // cannot leave this stale (G2).
             var tags = ((document.getElementById('default-tags') || {}).value || '').split(';');
@@ -446,7 +487,7 @@ function intakePage() {
                     body: JSON.stringify({
                         // `source` is deliberately not sent: it drives the
                         // review-row hint only, and the server has no use for it.
-                        books: this.books.filter(b => b.include).map(b => ({
+                        books: sent.map(b => ({
                             title: b.title, authors: b.authors || null,
                             isbn: b.isbn || null, media_type: b.media_type,
                         })),
@@ -467,13 +508,9 @@ function intakePage() {
                 } else if (data.ok) {
                     if (current) {
                         this.result = data;
-                        this.books = [];
+                        this.books = this.rowsToCheck(sent, data.to_check);
                     }
-                    const one = data.added.length === 1;
-                    showToast(data.skipped.length
-                        ? (one ? t('Added {added} item, skipped {skipped}') : t('Added {added} items, skipped {skipped}'))
-                            .replace('{added}', data.added.length).replace('{skipped}', data.skipped.length)
-                        : (one ? t('Added {count} item') : t('Added {count} items')).replace('{count}', data.added.length));
+                    showToast(this.addNotice(data), data.to_check.length ? 'warning' : undefined);
                 } else if (current) {
                     this.error = data.message || t('Add failed');
                 } else {

@@ -218,7 +218,18 @@ def test_bulk_bar_leaves_half_the_screen_and_reaches_its_last_control(
     expect(bar).to_be_visible()
     assert bar.bounding_box()["height"] <= height / 2 + 1
     delete.click(trial=True)
-    page.get_by_role("button", name="Done", exact=True).click()
+    # Playwright scrolls a button to an edge or the middle of the window, and the two
+    # sticky bars cover those. A person scrolls it into the space between them, which
+    # is needed when rows of earlier tests make the controls above it taller.
+    done = page.get_by_role("button", name="Done", exact=True)
+    for _ in range(2):  # the bulk bar can move with the first scroll
+        done.evaluate("""b => {
+            const top = document.querySelector('[data-top-bar]').getBoundingClientRect().bottom;
+            const bottom = document.querySelector('[data-testid="bulk-bar"]').getBoundingClientRect().top;
+            const box = b.getBoundingClientRect();
+            window.scrollBy(0, box.top + box.height / 2 - (top + bottom) / 2);
+        }""")
+    done.click()
     expect(bar).to_be_hidden()
     assert_page_quiet(page)
 

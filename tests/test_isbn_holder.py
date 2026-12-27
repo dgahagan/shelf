@@ -103,8 +103,9 @@ def test_a_held_book_is_not_added_again(route, stored, isbn13, admin_client, db,
 @each_form
 @pytest.mark.parametrize("route", ["scan", "manual", "add-by-isbn", "photo-intake"])
 def test_adding_a_wished_book_buys_it(route, stored, isbn13, admin_client, db, monkeypatch):
+    """The title is the photo's: a printed ISBN buys no wish with another one."""
     _stub_lookup(monkeypatch)
-    item_id = _insert_item(db, title="Held", authors="A. Author", isbn=stored, owned=0, wishlisted=True)
+    item_id = _insert_item(db, title="Found", authors="A. Author", isbn=stored, owned=0, wishlisted=True)
     db.commit()
 
     ROUTES[route][0](admin_client, isbn13)

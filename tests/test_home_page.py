@@ -282,6 +282,19 @@ def test_dismissing_the_update_card(admin_client, admin_user):
     assert CARD in admin_client.get("/").text
 
 
+def test_a_version_found_by_hand_waits_for_the_daily_check(admin_client, update_check_calls):
+    """A press leaves its answer and no switch row."""
+    _found()
+    with get_db() as db:
+        db.execute("DELETE FROM settings WHERE key = 'update_check'")
+    html = admin_client.get("/").text
+    assert 'data-testid="home-summary"' in html and CARD not in html
+    with get_db() as db:
+        update_check.set_enabled(db, True)
+    assert CARD in admin_client.get("/").text
+    assert update_check_calls == []
+
+
 @pytest.mark.parametrize("value", BROKEN_ANSWERS)
 def test_a_broken_stored_answer_leaves_home_whole(admin_client, value):
     with get_db() as db:
