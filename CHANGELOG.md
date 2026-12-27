@@ -14,6 +14,14 @@ All notable changes to Shelf are documented here. The format follows
   Audiobookshelf previews and three more Discogs messages. Italian also gains labels
   for finding a copy, full creator credits, Start again and Close.
 
+### Fixed
+
+- **A book added from the Hardcover search keeps the name of its series.** The search
+  read the name from the wrong place in Hardcover's answer. So the results showed none,
+  and a book you added from them got the volume number alone. For a book you added
+  before, that has an ISBN, **Fetch Missing Series** (Settings → Data → Maintenance)
+  fills in the name.
+
 ## [0.161.5] - 2026-12-26
 
 When Photo Intake misread an ISBN, a photo of one book could mark another book on your
