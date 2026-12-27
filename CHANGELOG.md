@@ -6,6 +6,14 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Browse cover size control, several MusicBrainz and Discogs search messages
+  and the prompt to move a copy to Trash now appear in Italian and Simplified Chinese.
+- Italian and Simplified Chinese now cover the Creator sort option, No status in
+  Audiobookshelf previews and three more Discogs messages. Italian also gains labels
+  for finding a copy, full creator credits, Start again and Close.
+
 ## [0.161.5] - 2026-12-26
 
 When Photo Intake misread an ISBN, a photo of one book could mark another book on your
