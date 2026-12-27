@@ -442,6 +442,49 @@ class TestVolumesInTheSubtitle:
         assert _links(db) == []
 
 
+class TestSubtitleFromAFile:
+    """A subtitle an import read for an item that stores none."""
+
+    @pytest.mark.parametrize("said,links", [("Volume 2", False), ("Volume 1", True)])
+    def test_the_files_volume_decides_for_a_bare_audiobook(self, db, said, links):
+        [book] = _seed(db, "book", ("Saga", "Volume 1"))
+        [audio] = _seed(db, "audiobook", "Saga")
+        assert auto_link([audio], {audio: said}) == int(links)
+        assert _linked(db) == ([(book, audio)] if links else [])
+
+    def test_a_blank_stored_subtitle_says_nothing(self, db):
+        _seed(db, "book", ("Saga", "Volume 1"))
+        [audio] = _seed(db, "audiobook", ("Saga", "  "))
+        assert auto_link([audio], {audio: "Volume 2"}) == 0
+
+    def test_a_stored_subtitle_wins(self, db):
+        [book] = _seed(db, "book", ("Saga", "Volume 1"))
+        [audio] = _seed(db, "audiobook", ("Saga", "Volume 1"))
+        assert auto_link([audio], {audio: "Volume 2"}) == 1
+        assert _linked(db) == [(book, audio)]
+
+    def test_a_shared_isbn_links_whatever_the_file_says(self, db):
+        book, audio = (_insert_item(db, title="Saga", subtitle=subtitle, isbn="9780441172719",
+                                    media_type=media_type, authors="A. Kumar")
+                       for media_type, subtitle in (("book", "Volume 1"), ("audiobook", None)))
+        db.commit()
+        assert auto_link([audio], {audio: "Volume 2"}) == 1
+        assert _linked(db) == [(book, audio)]
+
+    def test_without_the_file_both_audiobooks_are_linked(self, db):
+        _seed(db, "book", "Saga")
+        audios = _seed(db, "audiobook", "Saga", "Saga")
+        assert auto_link(audios) == 2
+
+    @pytest.mark.parametrize("origins", [2, 1], ids=["both", "one"])
+    def test_the_files_volume_of_one_counts_for_the_other(self, db, origins):
+        _seed(db, "book", "Saga")
+        first, second = _seed(db, "audiobook", "Saga", "Saga")
+        said = {first: "Volume 1", second: "Volume 2"}
+        assert auto_link([first, second][:origins], said) == 0
+        assert _links(db) == []
+
+
 RINGS = "The Lord of the Rings"
 FELLOWSHIP, TOWERS = f"{RINGS}: The Fellowship of the Ring", f"{RINGS}: The Two Towers"
 

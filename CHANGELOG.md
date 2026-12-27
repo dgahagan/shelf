@@ -6,6 +6,23 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.161.4] - 2026-12-26
+
+After an Audible import, the page of a book could say that you also have the audiobook when
+you have the audiobook of another volume.
+
+### Fixed
+
+- **An Audible import in Skip mode no longer links an audiobook to another volume.** Skip
+  does not store the subtitle of an audiobook you already have, and the check for the print
+  edition did not know it either. So "Saga", which your Audible file calls "Volume 2", could
+  be linked to the print "Saga: Volume 1". Now the import uses the subtitle in the file for
+  this check. Skip still changes nothing on the audiobook except its ASIN.
+
+  If the subtitles in the file and in your library are worded differently, a correct link can
+  be left out now, as **Update** already did. You can add it on the item page. A link that an
+  earlier import made stays until you remove it there.
+
 ## [0.161.3] - 2026-12-26
 
 **Export to Hardcover** sent every item that has an ISBN, whatever its type. A film, a CD or
@@ -10668,6 +10685,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.161.4]: https://github.com/dgahagan/shelf/releases/tag/v0.161.4
 [0.161.3]: https://github.com/dgahagan/shelf/releases/tag/v0.161.3
 [0.161.2]: https://github.com/dgahagan/shelf/releases/tag/v0.161.2
 [0.161.1]: https://github.com/dgahagan/shelf/releases/tag/v0.161.1

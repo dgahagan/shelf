@@ -371,3 +371,64 @@ class TestAutoLinkAfterImport:
         page = admin_client.get(f"/item/{book}")
         assert "Your editions" in page.text
         assert f'href="/item/{existing}' in page.text
+
+
+def _saga(db, media_type, **fields):
+    return _insert_item(db, title="Saga", authors="Frank Herbert", isbn=None,
+                        media_type=media_type, **fields)
+
+
+def _saga_row(**over):
+    return {"title": "Saga", "series_title": "", "series_sequence": "", **over}
+
+
+def _item_links(db):
+    return [tuple(r) for r in db.execute("SELECT item_a_id, item_b_id FROM item_links")]
+
+
+def _subtitle_of(db, item_id):
+    return db.execute("SELECT subtitle FROM items WHERE id = ?", (item_id,)).fetchone()[0]
+
+
+class TestAutoLinkReadsTheFilesSubtitle:
+    @pytest.mark.parametrize("said,links", [("Volume 2", False), ("Volume 1", True)])
+    @pytest.mark.parametrize("mode", ["skip", "update"])
+    def test_a_matched_audiobook_is_linked_only_to_its_own_volume(
+        self, admin_client, db, mode, said, links
+    ):
+        book = _saga(db, "book", subtitle="Volume 1")
+        audio = _saga(db, "audiobook")
+        db.commit()
+
+        result = _import(admin_client, _cli_tsv(_saga_row(subtitle=said)), mode=mode)
+
+        assert result["matched"] == 1
+        assert _item_links(db) == ([(book, audio)] if links else [])
+        [row] = _audiobooks(db)
+        assert row["asin"] == ASIN_A
+        assert row["subtitle"] == (said if mode == "update" else None)
+
+    def test_an_audiobook_matched_by_asin_hands_its_subtitle_over_too(self, admin_client, db):
+        _saga(db, "book")
+        first = _saga(db, "audiobook", asin=ASIN_A)
+        db.commit()
+
+        result = _import(admin_client, _cli_tsv(
+            _saga_row(subtitle="Volume 1"),
+            _saga_row(asin=ASIN_B, subtitle="Volume 2")))
+
+        assert (result["skipped"], result["imported"]) == (1, 1)
+        assert _item_links(db) == []
+        assert _subtitle_of(db, first) is None
+
+    def test_a_libation_subtitle_counts(self, admin_client, db):
+        _saga(db, "book", subtitle="Volume 1")
+        audio = _saga(db, "audiobook")
+        db.commit()
+
+        result = _import(admin_client, _libation_csv({"Title": "Saga", "Subtitle": "Volume 2"}),
+                         name="library.csv")
+
+        assert result["matched"] == 1
+        assert _item_links(db) == []
+        assert _subtitle_of(db, audio) is None

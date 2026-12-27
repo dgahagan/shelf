@@ -2945,6 +2945,14 @@ Volume One: Romance Dawn".
 `auto_link` keeps each title's keys for the length of one
 call, because it compares every origin with every item.
 
+**An Audible import also tells `auto_link` the subtitles in its file.** Skip mode does
+not store the subtitle of an audiobook it matched, so the stored fields alone could link
+the audio of volume 2 to the print of volume 1. The import hands over the file's subtitle
+for each existing audiobook it matched, by ASIN or by title (`RowOutcome.file_subtitle`).
+It counts for that call only, and only where the stored subtitle is empty, both when the
+audiobook is the origin and when it is another item of the title. A sync has no file and
+sees the stored fields only.
+
 The Related Media panel never infers one: a `related` or `adaptation` link
 exists because someone made it.
 
