@@ -324,7 +324,8 @@ def test_store_mode_keeps_the_choice_offline(live_server, setup_admin, browser):
             cut()
             ctx.set_offline(True)
             page.reload()
-            expect(page.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+            expect(page.get_by_test_id("status-line")).to_contain_text(
+                re.compile(r"\d titles? cached"), timeout=10_000)
             expect(page.locator("html")).to_have_class("light")
             expect(page.locator("body")).to_have_css("background-color", LIGHT)
             assert _bar_colour(page) == ["#f8fafc"]

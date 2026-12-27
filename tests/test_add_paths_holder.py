@@ -725,6 +725,7 @@ def test_a_looked_up_isbn_buys_nothing_for_a_photo_with_no_authors_read(
     data = _add(editor_client, db, monkeypatch, path, shelves.b).json()
 
     assert data["skipped"] == [{"title": "Held", "reason": "ISBN already in library"}]
+    assert data["to_check"] == []
     assert _everything(db, item_id) == before
 
 
@@ -748,9 +749,10 @@ def test_a_photo_matched_on_the_providers_title_buys_nothing(
 
 def test_a_printed_isbn_beats_a_title_match_in_a_photo(
         editor_client, db, monkeypatch, shelves):
-    """The ISBN names the copy in the photo, so another book of that title hides nothing."""
+    """The ISBN names the copy in the photo when its title fits, so another book
+    of that title hides nothing. Only the ISBN finds "Held!"."""
     other = _insert_item(db, title="Held", isbn=None, owned=0, wishlisted=True)
-    wish = _insert_item(db, title="Stored Spelling", isbn=ISBN, owned=0, wishlisted=True)
+    wish = _insert_item(db, title="Held!", isbn=ISBN, owned=0, wishlisted=True)
     db.commit()
     before = _everything(db, other)
 
@@ -832,7 +834,7 @@ def test_a_printed_isbn_beats_a_title_match_that_arrives_during_the_lookup(
 
     def _rival(conn):
         held["title"] = _wish_by_title(conn, None)
-        held["isbn"] = _insert_item(conn, title="Stored Spelling", isbn=ISBN, owned=int(owned),
+        held["isbn"] = _insert_item(conn, title="Held!", isbn=ISBN, owned=int(owned),
                                     wishlisted=not owned)
 
     _photo_lookup_misses(monkeypatch, _rival)
@@ -844,6 +846,240 @@ def test_a_printed_isbn_beats_a_title_match_that_arrives_during_the_lookup(
     assert _state(db, held["title"]) == (0, True, None, [])
     assert _state(db, held["isbn"]) == (
         (1, False, None, []) if owned else (1, False, shelves.b, [shelves.b]))
+
+
+# --- a printed ISBN that belongs to a wish for another book -----------------
+
+VOLUME_ONE, VOLUME_TWO = "Saga: Volume One", "Saga: Volume Two"
+
+
+class Look(NamedTuple):
+    """One place that asks who holds a printed ISBN, and how to get there.
+
+    `found_by`  the lookup that knows the book: "printed", or None when none does.
+    `blinded`   which looks before it miss the wish. `reads` counts them all.
+    """
+
+    found_by: str | None
+    blinded: tuple[int, ...]
+    reads: int
+
+
+FIRST_LOOK = Look(None, (), 1)
+LOOKS = {
+    "first-look": FIRST_LOOK,
+    "printed-re-check": Look("printed", (), 2),
+    "printed-lost-race": Look("printed", (2,), 3),
+    "weak-re-check": Look(None, (), 2),
+    "weak-by-isbn": Look(None, (2,), 3),
+    "weak-lost-race": Look(None, (2, 3), 4),
+}
+each_look = pytest.mark.parametrize("look", LOOKS.values(), ids=LOOKS.keys())
+
+
+def _volume_two(db, **columns):
+    return _insert_item(db, **{"title": "Saga", "subtitle": "Volume Two", "isbn": ISBN,
+                               "authors": "S. Tored", **WISH, **columns})
+
+
+def _count_lookups(monkeypatch):
+    """The lookups that ran. A raise would not do: the route survives a failed one."""
+    calls = []
+
+    async def _cascade(isbn13, hc_token, client, *, google_api_key=None):
+        calls.append(isbn13)
+        return None, None, {}, provider_result.no_match("openlibrary")
+
+    async def _search(title, author, client, *, lang="en"):
+        calls.append(title)
+        return []
+
+    monkeypatch.setattr(items_common, "_lookup_metadata", _cascade)
+    monkeypatch.setattr(openlibrary, "search_by_title_author", _search)
+    return calls
+
+
+def _reads_of_the_isbn(monkeypatch, blinded):
+    """Every look for the ISBN's holder; those numbered in `blinded` find nothing."""
+    from app.routers import intake
+    from tests import test_intake
+
+    reads = []
+
+    def _count_only(sql):
+        if ISBN_GUARD in sql:
+            reads.append(sql)
+        return False
+
+    for number in blinded:
+        _install_blind_once(monkeypatch, intake,
+                            lambda sql, n=number: ISBN_GUARD in sql and len(reads) == n)
+    # Installed last, so it sees a read before the blinds do.
+    test_intake._install_blind_once(monkeypatch, intake, _count_only)
+    return reads
+
+
+def _arrange(db, monkeypatch, look, shelf):
+    """File the wish for volume two: now for the first look, else during the lookup.
+
+    Returns its id, in a list that stays empty until then; the lookups that ran,
+    counted for the first look only, which allows none; and the ISBN reads.
+    """
+    wish = []
+
+    def _file(conn):
+        wish.append(_volume_two(conn, location_id=shelf))
+
+    if look is FIRST_LOOK:
+        _file(db)
+        lookups = _count_lookups(monkeypatch)
+    elif look.found_by:
+        lookups = []
+        _photo_lookups(monkeypatch, look.found_by, None, _file, title=VOLUME_ONE)
+    else:
+        lookups = []
+        _photo_lookup_misses(monkeypatch, _file)
+    db.commit()
+    return wish, lookups, _reads_of_the_isbn(monkeypatch, look.blinded)
+
+
+@each_look
+@pytest.mark.parametrize("mode", ["add", "wishlist"])
+def test_a_printed_isbn_of_a_wish_with_another_title_leaves_the_row_to_check(
+        mode, look, editor_client, db, monkeypatch, shelves, photo_covers):
+    wish, lookups, reads = _arrange(db, monkeypatch, look, shelves.a)
+
+    data = _photo(title=VOLUME_ONE, authors="A. Author", isbn=ISBN)(
+        editor_client, shelves.b, mode).json()
+
+    assert _state(db, wish[0]) == (0, True, shelves.a, [])
+    assert data == {"ok": True, "added": [], "skipped": [], "to_check": [
+        {"row": 0, "title": VOLUME_ONE, "wish": {"id": wish[0], "title": VOLUME_TWO}}]}
+    assert _count(db) == 1
+    assert photo_covers == []
+    assert lookups == []
+    assert len(reads) == look.reads
+
+
+TOWERS = "The Lord of the Rings: The Two Towers"
+KING = "The Lord of the Rings: The Return of the King"
+KING_STORED = {"title": "The Lord of the Rings", "subtitle": "The Return of the King"}
+
+
+@pytest.mark.parametrize("read,stored,named", [
+    (VOLUME_ONE, {}, VOLUME_TWO),
+    (VOLUME_ONE, {"title": "Stored Spelling", "subtitle": None}, "Stored Spelling"),
+    (TOWERS, KING_STORED, KING),
+    (TOWERS, {"title": KING, "subtitle": None}, KING),
+], ids=["another-volume", "another-title", "another-subtitle", "another-subtitle-in-the-title"])
+def test_a_row_to_check_changes_nothing_of_the_wish(
+        read, stored, named, editor_client, db, shelves):
+    wish = _volume_two(db, location_id=shelves.a, **stored)
+    db.commit()
+    before = _everything(db, wish)
+
+    data = _photo(title=read, isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert [row["wish"] for row in data["to_check"]] == [{"id": wish, "title": named}]
+    assert _everything(db, wish) == before
+
+
+@each_look
+def test_a_book_found_by_its_title_answers_before_the_other_wish(
+        look, editor_client, db, monkeypatch, shelves):
+    """The row has no author, so only without the printed ISBN does the title
+    alone find a book stored under another one."""
+    owned = _insert_item(db, title=VOLUME_ONE, authors="A. Author", isbn=OTHER_ISBN)
+    wish, lookups, reads = _arrange(db, monkeypatch, look, shelves.a)
+
+    data = _photo(title=VOLUME_ONE, isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert data == {"ok": True, "added": [], "to_check": [], "skipped": [
+        {"title": VOLUME_ONE, "reason": "already in library"}]}
+    assert _state(db, wish[0]) == (0, True, shelves.a, [])
+    assert _state(db, owned) == (1, False, None, [])
+    assert lookups == []
+    assert len(reads) == look.reads
+
+
+@pytest.mark.parametrize("stored", [None, OTHER_ISBN], ids=["no-isbn", "other-isbn"])
+def test_a_wish_with_the_rows_title_is_bought_before_the_other_wish(
+        stored, editor_client, db, monkeypatch, shelves):
+    two = _volume_two(db, location_id=shelves.a)
+    one = _insert_item(db, title=VOLUME_ONE, authors="A. Author", isbn=stored, **WISH)
+    db.commit()
+    before = _everything(db, two)
+    lookups = _count_lookups(monkeypatch)
+
+    data = _photo(title=VOLUME_ONE, authors="A. Author", isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [{"title": VOLUME_ONE, "reason": BOUGHT}]
+    assert (data["added"], data["to_check"], lookups) == ([], [], [])
+    assert _state(db, one) == (1, False, shelves.b, [shelves.b])
+    assert _everything(db, two) == before
+
+
+@pytest.mark.parametrize("read,stored", [
+    (VOLUME_TWO, {}),
+    ("Saga", {}),
+    ("The Lord of the Rings", KING_STORED),
+    ("Sapiens: A Brief History", {"title": "Sapiens", "subtitle": "A Brief History of Humankind"}),
+    ("Held", {"title": "Held!", "subtitle": None}),
+    ("Outliers: The Story of Success", {"title": "Outliers", "subtitle": None}),
+    ("Held", {"title": "Stored Spelling", "subtitle": None, "media_type": "dvd"}),
+], ids=["volume", "no-subtitle-read", "no-book-name-read", "short-subtitle", "spelling", "no-subtitle-stored", "not-a-book"])
+def test_a_printed_isbn_buys_the_wish_that_the_title_fits(
+        read, stored, editor_client, db, monkeypatch, shelves):
+    """Only the ISBN finds it: the authors differ. A film's title is not compared."""
+    wish = _volume_two(db, **stored)
+    db.commit()
+    lookups = _count_lookups(monkeypatch)
+
+    data = _photo(title=read, authors="A. Author", isbn=ISBN,
+                  media_type=stored.get("media_type", "book"))(
+        editor_client, shelves.b, "add").json()
+
+    assert [s["reason"] for s in data["skipped"]] == [BOUGHT]
+    assert (data["added"], data["to_check"], lookups) == ([], [], [])
+    assert _state(db, wish) == (1, False, shelves.b, [shelves.b])
+
+
+@pytest.mark.parametrize("state", [
+    {"owned": 1, "wishlisted": False}, {"owned": 0, "wishlisted": False}], ids=["owned", "neither"])
+def test_a_printed_isbn_of_an_item_that_is_no_wish_still_skips_the_row(
+        state, editor_client, db, shelves):
+    held = _volume_two(db, **state)
+    db.commit()
+    before = _everything(db, held)
+
+    data = _photo(title=VOLUME_ONE, authors="A. Author", isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data == {"ok": True, "added": [], "to_check": [], "skipped": [
+        {"title": VOLUME_ONE, "reason": "ISBN already in library"}]}
+    assert _everything(db, held) == before
+
+
+def test_a_row_to_check_is_named_by_its_place_in_the_request(
+        editor_client, db, monkeypatch, shelves, photo_covers):
+    """A blank row counts, and two rows can have one title."""
+    wish = _volume_two(db)
+    db.commit()
+    _count_lookups(monkeypatch)
+
+    data = editor_client.post("/api/intake/confirm", json={"location_id": shelves.b, "books": [
+        {"title": ""},
+        {"title": VOLUME_ONE, "authors": "A. Author", "isbn": ISBN},
+        {"title": VOLUME_ONE, "authors": "B. Writer"}]}).json()
+
+    assert data["to_check"] == [
+        {"row": 1, "title": VOLUME_ONE, "wish": {"id": wish, "title": VOLUME_TWO}}]
+    assert data["skipped"] == []
+    [added] = data["added"]
+    assert photo_covers == [added["id"]]
+    assert db.execute("SELECT authors, isbn FROM items WHERE id = ?",
+                      (added["id"],)).fetchone()[:] == ("B. Writer", None)
 
 
 def _trashed_wish(db, shelf):

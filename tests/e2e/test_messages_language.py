@@ -198,7 +198,8 @@ def _intake(server, page, n, words):
     added = [{"title": f"Book {i}", "id": i, "matched": True} for i in range(n)]
     for skipped, told in ((0, "intake"), (3, "skipped")):
         page.goto(f"{server['url']}/intake")
-        body = json.dumps({"ok": True, "added": added, "skipped": [{"title": "x", "reason": "y"}] * skipped})
+        body = json.dumps({"ok": True, "added": added, "skipped": [{"title": "x", "reason": "y"}] * skipped,
+                           "to_check": []})
         page.unroute("**/api/intake/confirm")
         page.route("**/api/intake/confirm",
                    lambda route: route.fulfill(content_type="application/json", body=body))

@@ -310,7 +310,7 @@ async def set_hardcover_schedule(interval: str = Form("off"), _=Depends(require_
 async def push_to_hardcover(item_id: RowId, user=Depends(require_role("editor")),
                             __=Depends(require_feature("hardcover")),
                             ___=Depends(require_self)):
-    """Push a single item to Hardcover, on the caller's own account. Returns JSON result."""
+    """Push a single book to Hardcover, on the caller's own account. Returns JSON result."""
     with get_db() as db:
         token = user_settings.effective_hardcover_token(db, user["id"])
 
@@ -335,6 +335,9 @@ async def push_to_hardcover(item_id: RowId, user=Depends(require_role("editor"))
             item = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
         if not item:
             return {"ok": False, "message": i18n.gettext("Item not found")}
+        # Checked here too: a page left open may still offer the push.
+        if item["media_type"] not in BOOK_MEDIA_TYPES:
+            return {"ok": False, "message": i18n.gettext("Only books can be sent to Hardcover")}
 
         async with httpx.AsyncClient(timeout=30) as client:
             result = await hardcover.push_item_to_hardcover(
@@ -524,9 +527,9 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
             yield f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
         return StreamingResponse(error_stream(), media_type="text/event-stream")
 
-    # Filter: only items with ISBN, optionally filter by owned
+    # Filter: only books with an ISBN, optionally filter by owned
     owned_filter = request.query_params.get("owned", "")
-    conditions = ["isbn IS NOT NULL"]
+    conditions = ["isbn IS NOT NULL", _IS_BOOK]
     if owned_filter == "1":
         conditions.append("owned = 1")
     where = " AND ".join(conditions)
@@ -562,7 +565,8 @@ async def export_hardcover_stream(request: Request, user=Depends(require_role("e
                 with get_db() as db:
                     items = db.execute(
                         "SELECT id, title, isbn, reading_status, rating, hardcover_book_id, hardcover_user_book_id "
-                        f"FROM items_live WHERE {where} ORDER BY title"
+                        f"FROM items_live WHERE {where} ORDER BY title",
+                        tuple(BOOK_MEDIA_TYPES),
                     ).fetchall()
                     bound = hardcover.ids_still_bound(db, user_id, hc_id)
                 if not bound:

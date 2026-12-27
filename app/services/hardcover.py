@@ -1433,7 +1433,7 @@ async def _push_finish(token: str, uid: int, hc_id: int, item_id: int,
     update succeed; this function never takes that lock itself (an
     `asyncio.Lock` is not re-entrant, so it would deadlock the caller).
     Reads the item's current summary on a short connection and does nothing
-    unless it is `read` with a full-day finish (R8). It also does nothing,
+    unless it is a book, `read` with a full-day finish (R8). It also does nothing,
     with no request, when the summary's read is shared: a finish recorded for
     several people is not sent to Hardcover. Then:
 
@@ -1461,11 +1461,13 @@ async def _push_finish(token: str, uid: int, hc_id: int, item_id: int,
     try:
         with get_db() as db:
             item = db.execute(
-                "SELECT reading_status, date_started, date_finished FROM items_live "
-                "WHERE id = ?", (item_id,)
+                "SELECT media_type, reading_status, date_started, date_finished "
+                "FROM items_live WHERE id = ?", (item_id,)
             ).fetchone()
             link = reading.summary_read_link(db, uid, item_id) if item else None
-        if not item or item["reading_status"] != "read" or not is_full_day(item["date_finished"]):
+        if not item or item["media_type"] not in BOOK_MEDIA_TYPES:
+            return FinishOutcome(FINISH_NOTHING)
+        if item["reading_status"] != "read" or not is_full_day(item["date_finished"]):
             return FinishOutcome(FINISH_NOTHING)
         if link and link["shared"]:
             return FinishOutcome(FINISH_NOTHING)
@@ -1530,7 +1532,8 @@ async def push_reading_state(item_id: int, *, rating_changed: bool = False) -> N
     `items_common.schedule_hardcover_push`, by the star control, quick rate
     and the edit form. `rating_changed=True` is for a
     caller that just changed the rating: only then does a missing Shelf
-    rating go out as a clear (`rating: null`).
+    rating go out as a clear (`rating: null`). An item that is no longer a
+    book sends nothing.
 
     Order matters (#285): the stored id is read only after `bind_account`
     has checked that the token's account is the one the id came from, so a
@@ -1563,10 +1566,11 @@ async def push_reading_state(item_id: int, *, rating_changed: bool = False) -> N
         async with _status_lock((uid, item_id)):
             with get_db() as db:
                 item = db.execute(
-                    "SELECT hardcover_user_book_id, reading_status, rating, "
+                    "SELECT media_type, hardcover_user_book_id, reading_status, rating, "
                     "date_started, date_finished FROM items_live WHERE id = ?", (item_id,)
                 ).fetchone()
-            if not item or not item["hardcover_user_book_id"]:
+            if (not item or not item["hardcover_user_book_id"]
+                    or item["media_type"] not in BOOK_MEDIA_TYPES):
                 return
             status = item["reading_status"]
             ubid = item["hardcover_user_book_id"]

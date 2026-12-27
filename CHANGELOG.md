@@ -14,6 +14,70 @@ All notable changes to Shelf are documented here. The format follows
   Audiobookshelf previews and three more Discogs messages. Italian also gains labels
   for finding a copy, full creator credits, Start again and Close.
 
+## [0.161.5] - 2026-12-26
+
+When Photo Intake misread an ISBN, a photo of one book could mark another book on your
+wishlist as owned, and the book you photographed was not added.
+
+### Fixed
+
+- **A photo no longer buys a wish for another book.** One wrong digit can give the ISBN of
+  another volume. A photo of "Saga: Volume One" with the ISBN of your wish "Saga: Volume Two"
+  took volume two off your wishlist. Now the title in the photo must fit the wish. If it does
+  not, the wish stays as it is, and the photographed book stays in the list under **Not added
+  yet**, without that ISBN and with a link to the wish. Correct the row, or press **Add** again
+  to add the book without an ISBN.
+
+  Sometimes Shelf asks although it is the right book, because the two titles are written
+  differently: "Hobbit" and "The Hobbit", for example. A wish that is named like its whole
+  series can still be bought by another book of that series: "Dune" by "Dune: House Atreides".
+
+### Changed
+
+- **The rows of a photo are locked while they are being added.** What you typed during an add
+  was not used.
+
+## [0.161.4] - 2026-12-26
+
+After an Audible import, the page of a book could say that you also have the audiobook when
+you have the audiobook of another volume.
+
+### Fixed
+
+- **An Audible import in Skip mode no longer links an audiobook to another volume.** Skip
+  does not store the subtitle of an audiobook you already have, and the check for the print
+  edition did not know it either. So "Saga", which your Audible file calls "Volume 2", could
+  be linked to the print "Saga: Volume 1". Now the import uses the subtitle in the file for
+  this check. Skip still changes nothing on the audiobook except its ASIN.
+
+  If the subtitles in the file and in your library are worded differently, a correct link can
+  be left out now, as **Update** already did. You can add it on the item page. A link that an
+  earlier import made stays until you remove it there.
+
+## [0.161.3] - 2026-12-26
+
+**Export to Hardcover** sent every item that has an ISBN, whatever its type. A film, a CD or
+a magazine that held a book's ISBN changed the status and rating of that book on your
+Hardcover shelf.
+
+### Changed
+
+- **Only books are exported to Hardcover.** That means books, audiobooks, ebooks, comics
+  and manga that have an ISBN. The totals on the export card count only these. Films,
+  music, games and magazines stay out, also when one is still linked to a Hardcover book.
+  A change of status or rating already left them out.
+
+  Shelf cannot undo what an earlier export sent. If you exported before, look on Hardcover
+  at the books that share an ISBN or a link with a film, CD, game or magazine in your
+  library: their status or rating may be that of the other item.
+
+### Fixed
+
+- **A page left open no longer sends a film to Hardcover.** If a book became a film while
+  its page was open, **Push** still sent it. Now Shelf answers "Only books can be sent to
+  Hardcover". A change of status or rating that is still on its way at that moment is
+  dropped.
+
 ## [0.161.2] - 2026-12-26
 
 A restore first saves a copy of your current library, as large as the library itself. A
@@ -10652,6 +10716,9 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.161.5]: https://github.com/dgahagan/shelf/releases/tag/v0.161.5
+[0.161.4]: https://github.com/dgahagan/shelf/releases/tag/v0.161.4
+[0.161.3]: https://github.com/dgahagan/shelf/releases/tag/v0.161.3
 [0.161.2]: https://github.com/dgahagan/shelf/releases/tag/v0.161.2
 [0.161.1]: https://github.com/dgahagan/shelf/releases/tag/v0.161.1
 [0.161.0]: https://github.com/dgahagan/shelf/releases/tag/v0.161.0

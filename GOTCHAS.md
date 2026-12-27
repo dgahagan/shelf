@@ -6214,8 +6214,12 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
   `test_komga_full_integration.py:123` pin the `<script>` tag lines in
   `item_detail.html`, so each tag was wrapped with its line unchanged
   (`8c31fef`). The impl plan's guard table had called for the extended form.
-- **Verify:** `grep -rln "read_text()" tests/ | xargs grep -lE "\.html"`
-  lists the tests that read template source.
+  The same holds for `static/js/*.js`: `tests/test_intake.py` pins lines of
+  `intake.js`, and a plan that rewrote `confirm()` did not list that file
+  (plan review of `photo-isbn-of-another-wish`, 2026-12-26; `ab964d5f`). There the
+  pinned line had to change, so the test was updated and still proves its fact.
+- **Verify:** `grep -rln "read_text()" tests/ | xargs grep -lE "\.(html|js)"`
+  lists the tests that read template or script source.
 - **Status:** documented.
 
 ## G129 — When a choice's explanation lives only in a `title` attribute

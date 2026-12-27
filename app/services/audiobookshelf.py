@@ -2,6 +2,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NamedTuple
@@ -820,7 +821,7 @@ def _authors_compatible(a: str | None, b: str | None) -> bool:
     return bool(first_a) and bool(first_b) and (first_a in b.casefold() or first_b in a.casefold())
 
 
-def auto_link(origin_ids) -> int:
+def auto_link(origin_ids, file_subtitles: Mapping[int, str] | None = None) -> int:
     """Link each origin item to the same work in another format.
 
     A candidate is a live row that is not itself an origin and has a
@@ -834,17 +835,28 @@ def auto_link(origin_ids) -> int:
     When the origin is the one that says more, the items that fit the other item's
     author are looked at too, because an item with no author fits books whose
     authors do not fit each other.
+    `file_subtitles` maps an item id to the subtitle an imported file gave it.
+    It stands in where the stored subtitle is blank, for the origin and for every
+    other item of the title; it is used for this call only and never stored.
     Returns the number of links inserted. Opens its own connection, so call it
     only after the caller's write transaction has committed (G112).
     """
     import functools
     origin_set = {int(i) for i in origin_ids}
+    file_subtitles = file_subtitles or {}
     if not origin_set:
         return 0
     inserted = 0
     # Every origin is compared with every item, so each title's keys are kept for this call.
     key_of = functools.cache(_normalize_title)
     subtitle_of = functools.cache(_subtitle_key)
+
+    def keys_of(item) -> tuple[str, str]:
+        stored = item["subtitle"]
+        if not (stored or "").strip():
+            stored = file_subtitles.get(item["id"])
+        return subtitle_of(item["title"], stored)
+
     with get_db() as db:
         # Batched: an ABS library can hold more ids than SQLite binds at once.
         ordered = sorted(origin_set)
@@ -877,8 +889,8 @@ def auto_link(origin_ids) -> int:
                     (origin["id"],),
                 ).fetchall()
                 same_title = [i for i in all_items if key_of(i["title"]) == norm_title]
-                ours = subtitle_of(origin["title"], origin["subtitle"])
-                theirs = {i["id"]: subtitle_of(i["title"], i["subtitle"]) for i in same_title}
+                ours = keys_of(origin)
+                theirs = {i["id"]: keys_of(i) for i in same_title}
 
                 def fitting(authors) -> list:
                     """The keys of the items that fit `authors`."""
