@@ -84,22 +84,16 @@ def _search_by_title(pg):
     pg.locator("#title-search-input").press_sequentially("dune")
 
 
-def _add_by_hand(pg):
-    form = pg.locator("[data-manual-open] form")
-    form.locator("input[name=title]").fill("Expired by hand")
-    form.locator("button[type=submit]").click()
-
-
 def _filter_browse(pg):
     pg.locator("#owned-filter").select_option("1")
 
 
 @pytest.mark.parametrize("path, act", [
     ("/scan", _search_by_title),
-    ("/scan?add=manual", _add_by_hand),
     ("/browse", _filter_browse),
-], ids=["title search", "add by hand", "browse filter"])
+], ids=["title search", "browse filter"])
 def test_an_expired_htmx_request_lands_on_the_sign_in_page(live_server, authed_page, path, act):
+    """An Add on Scan keeps its page instead: test_scan_queue.py."""
     pg = authed_page
     pg.goto(live_server["url"] + path)
     pg.wait_for_load_state("networkidle")

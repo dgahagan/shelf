@@ -8525,6 +8525,17 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   a barcode scanner types into whatever has focus. htmx leaves `detail.successful` unset when a listener
   cancels the swap. And a control removed during its request gets
   `htmx:afterRequest` itself; `<body>` never hears it.
+- **A new button on those two pages needs no focus rule of its own (2026-12-27).** A
+  `keydown` listener on `document` in `scan-queue.js` moves the focus to the barcode
+  field at the first letter or digit typed where nothing takes text. Keep what it
+  leaves alone: text fields, `<select>`, anything editable, dialogs and the shortcut
+  help, Ctrl, Meta and Alt, and small `s` and `b` (shortcuts in `app.js`). A new
+  one-letter shortcut must be added to that list. A `<select>` of the barcode form is
+  blurred after a pointer's choice; listen for its `change` on `document`, because
+  Shelf Fill's pickers are tied to the form by `form="…"` and do not bubble through it.
+- **To test `preventScroll`,** read `scrollY` right after a `keydown` dispatched by
+  hand. A real key also puts a character in, and the browser then scrolls the field
+  into view whatever the code did.
 - **To act after the busy release (2026-12-14):** listen for the kebab-case
   `htmx:after-request` on `window`. htmx sends it only after
   `htmx:afterRequest` has finished its whole journey, and the busy handler
@@ -8534,7 +8545,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   a text field is never disabled, so it passes with the wrong event.
 - **Evidence:** `e72c5f01` (2026-12-14, plan `defect-sweep-2026-12d` T7);
   htmx 2.0.4. Reading focus after the disable turned three tests red.
+  The catch: `ed878748`, `f73a2d54` (plan `scan-page-other-buttons`).
 - **Verify:** `python -m pytest tests/e2e/test_busy_controls.py -q -m e2e -k "focus or barcode or keyboard"`
+  and `python -m pytest tests/e2e/test_scan_without_click.py -q -m e2e`
 - **Status:** documented; pinned for the busy handler, Scan and Shelf Fill.
 
 ## G238 — When one timestamp covers several runs
@@ -9378,7 +9391,9 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   `beforeSend` and removed at `loadend`: a swap may take the sender off the page
   while its request is out, and then its events never reach `<body>`. On Scan and Shelf
   Fill a new card's cover check is stopped there too, without a message, known by its
-  sender's `data-cover-pending`. `detail.elt` can be absent on a test's
+  sender's `data-cover-pending`. An Add into the results list stays on the page at
+  such a 401 too (`isAddToResults`, `58736c16`), by a `WeakSet` apart from the one for
+  scans: that one also decides "Scan failed" at `beforeSwap`. `detail.elt` can be absent on a test's
   synthetic event.
 - **Why:** htmx sets `detail.elt` again for each event, and at `beforeSwap` it is
   the swap target. Two answers can overlap, so the first card in the list may
@@ -10111,3 +10126,21 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 ```
 
 - **Status:** documented, and held by that test for the magazine card.
+
+## G330 — When a script submits a form from inside that form's submit event
+
+- **Rule:** do not dispatch `submit` on a form (`htmx.trigger(form, 'submit')`) while
+  the browser is still sending that form's own `submit` event. Do it in a new task:
+  `setTimeout(send, 0)`. A microtask is still too early.
+- **Why:** Firefox drops the second event without an error. Chromium delivers it. The
+  browser suite runs in Chromium only, so it stays green.
+- **Evidence:** the scan queue (`b02970dc`) did this. From 0.148.0 on, no typed or
+  scanned code went out in Firefox, and only a test drive with Firefox found it
+  (2026-12-27, plan `scan-page-other-buttons`).
+- **To check in Firefox:** `python -m playwright install firefox` into a folder of its own
+  (`PLAYWRIGHT_BROWSERS_PATH`), then run the scan tests with a pytest plugin that makes
+  `Playwright.chromium` return `self.firefox` and drops the Chromium-only launch
+  arguments.
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k inside_the_submit`
+- **Status:** pinned for the scan queue, by a page script that drops a nested submit
+  as Firefox does.

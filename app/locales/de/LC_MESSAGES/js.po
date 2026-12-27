@@ -26,51 +26,51 @@ msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wu
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gespeichert. Lade die Seite neu, um mit der jetzigen Person und Bibliothek weiterzumachen."
 
-#: static/js/app.js:151 static/js/app.js:301 static/js/app.js:336
+#: static/js/app.js:162 static/js/app.js:312 static/js/app.js:347
 #: static/js/browse.js:38
 msgid "Done"
 msgstr "Erledigt"
 
-#: static/js/app.js:224
+#: static/js/app.js:235
 msgid "Copy this link:"
 msgstr "Diesen Link kopieren:"
 
-#: static/js/app.js:256
+#: static/js/app.js:267
 msgid "Number pad"
 msgstr "Zahlenblock"
 
-#: static/js/app.js:256
+#: static/js/app.js:267
 msgid "Full keyboard"
 msgstr "Vollständige Tastatur"
 
-#: static/js/app.js:506 static/js/browse.js:831
+#: static/js/app.js:517 static/js/browse.js:831
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
 
-#: static/js/app.js:509
+#: static/js/app.js:520
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Das überschreitet das Limit von {size} MB"
 
-#: static/js/app.js:512
+#: static/js/app.js:523
 msgid "You no longer have access here. Shelf refused this request. Reload the page to see why."
 msgstr "Du hast hier keinen Zugriff mehr. Shelf hat diese Anfrage abgelehnt. Lade die Seite neu, um den Grund zu sehen."
 
-#: static/js/app.js:610 static/js/components-item.js:30
+#: static/js/app.js:621 static/js/components-item.js:30
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr "Das hat nicht geklappt. Lade die Seite neu, um zu sehen, was gespeichert ist, und versuche es dann noch einmal."
 
-#: static/js/app.js:636 static/js/components-item.js:31
+#: static/js/app.js:647 static/js/components-item.js:31
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:699 static/js/browse.js:825 static/js/scan.js:521
+#: static/js/app.js:714 static/js/browse.js:825 static/js/scan.js:521
 #: static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "Du bist abgemeldet. Melde dich an und versuch es erneut."
 
-#: static/js/app.js:707 static/js/app.js:1055 static/js/scan-queue.js:181
+#: static/js/app.js:722 static/js/app.js:1070 static/js/scan-queue.js:192
 #: static/js/scan.js:585 static/js/shelf-fill.js:442
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
@@ -1111,24 +1111,24 @@ msgstr "RomM-Abgleich startet …"
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr "Angelegt: {created}, aktualisiert: {updated}, übersprungen: {skipped}"
 
-#: static/js/scan-queue.js:137
+#: static/js/scan-queue.js:148
 msgid "Taken as a new scan. The older book is still waiting for its five digits."
 msgstr "Als neuer Scan übernommen. Das ältere Buch wartet noch auf seine fünf Ziffern."
 
-#: static/js/scan-queue.js:272
+#: static/js/scan-queue.js:283
 msgid "1 scan waiting"
 msgstr "1 Scan wartet"
 
-#: static/js/scan-queue.js:272
+#: static/js/scan-queue.js:283
 #, python-brace-format
 msgid "{count} scans waiting"
 msgstr "{count} Scans warten"
 
-#: static/js/scan-queue.js:273
+#: static/js/scan-queue.js:284
 msgid "1 scan not sent"
 msgstr "1 Scan nicht gesendet"
 
-#: static/js/scan-queue.js:273
+#: static/js/scan-queue.js:284
 #, python-brace-format
 msgid "{count} scans not sent"
 msgstr "{count} Scans nicht gesendet"

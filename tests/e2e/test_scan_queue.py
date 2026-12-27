@@ -126,6 +126,45 @@ def _scan(pg, where, code):
     pg.keyboard.press("Enter")
 
 
+# --- Firefox ---
+
+# What Firefox does, for a suite that runs in Chromium: a submit triggered on a form
+# while its own submit event is under way is dropped without an error.
+_NO_NESTED_SUBMIT = """
+let under = null;
+window.addEventListener('submit', evt => {
+    under = evt.target;
+    setTimeout(() => { under = null; }, 0);
+}, true);
+const dispatch = EventTarget.prototype.dispatchEvent;
+EventTarget.prototype.dispatchEvent = function (evt) {
+    if (evt.type === 'submit' && this === under) { window.__dropped = true; return true; }
+    return dispatch.call(this, evt);
+};
+"""
+
+
+@pytest.mark.parametrize("by", ["enter", "button"])
+def test_a_scan_does_not_go_out_inside_the_submit_event(scan_at, where, by):
+    pg = scan_at(where)
+    pg.evaluate("() => {" + _NO_NESTED_SUBMIT + "}")
+    held = Held(pg, where)
+    if by == "enter":
+        _scan(pg, where, A)
+        _scan(pg, where, B)
+    else:
+        for code in (A, B):
+            pg.fill(where["field"], code)
+            pg.locator("form[data-scan-queue]").get_by_role("button", name="Scan", exact=True).click()
+    held.wait(1)
+    held.answer()
+    _shown(pg, where, A)
+    held.wait(2)
+    assert held.sent() == [A, B]
+    _listed(pg)
+    assert not pg.evaluate("window.__dropped")
+
+
 # --- Nothing is lost while a scan is out ---
 
 
@@ -1870,11 +1909,21 @@ def test_a_refused_add_whose_result_was_replaced_keeps_the_page(scan_at, live_se
     _without_storage(pg, _WRITES_REFUSED)
     held = Held(pg, SCAN)
     _fail_one(pg, held, SCAN, A)
+    add = _title_results(pg)
+    _somebody_else(pg, live_server["url"], second_user)
+    _press_and_search_again(pg, add).continue_()
+    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+    assert pg.evaluate("window.__samePage") is True
+    _listed(pg, A)
+    expect(_elsewhere(pg)).to_be_visible()
+
+
+def _press_and_search_again(pg, add):
+    """Press a result's Add, and replace that result by a second search while the
+    request is out. Returns the parked request."""
     adds = []
     pg.route("**/api/games/add", lambda route: adds.append(route))
-    add = _title_results(pg)
     old = pg.locator("#title-search-results form").element_handle()
-    _somebody_else(pg, live_server["url"], second_user)
     add.click()
     for _ in range(100):
         if adds:
@@ -1887,11 +1936,93 @@ def test_a_refused_add_whose_result_was_replaced_keeps_the_page(scan_at, live_se
             break
         pg.wait_for_timeout(50)
     assert not old.evaluate("el => el.isConnected")
-    adds[0].continue_()
-    assert _toasts(pg) == [[OTHER, "bg-shelf-error"]]
+    return adds[0]
+
+
+# --- An Add after the session ended ---
+
+
+def _ready_to_add(pg, by):
+    """The button that adds an item: a title search result's, or the panel's."""
+    if by == "title add":
+        return _title_results(pg)
+    pg.locator("[data-manual-toggle]").click()
+    panel = pg.locator("[data-manual-host=panel]")
+    panel.locator("input[name=title]").fill("Kept in the panel")
+    return panel.get_by_role("button", name="Add to Collection")
+
+
+ADDS = pytest.mark.parametrize("by", ["title add", "by hand"])
+
+
+@ADDS
+@pytest.mark.parametrize("stored", [True, False], ids=["stored", "memory"])
+def test_a_signed_out_add_keeps_the_page_and_the_next_scan(
+        scan_at, live_server, setup_admin, by, stored):
+    """Nothing is unsent when the Add is refused, so there is no list and no link yet."""
+    pg = scan_at(SCAN)
+    if not stored:
+        _without_storage(pg, _WRITES_REFUSED)
+    held = Held(pg, SCAN)
+    before = _filed(live_server)
+    button = _ready_to_add(pg, by)
+    pg.context.clear_cookies()
+    _refused_elsewhere(pg, lambda *_: button.click(), None, 401)
+    assert _toasts(pg) == [[SIGNED_OUT, "bg-shelf-error"]]
     assert pg.evaluate("window.__samePage") is True
-    _listed(pg, A)
-    expect(_elsewhere(pg)).to_be_visible()
+    expect(pg.locator("input[type=password]")).to_have_count(0)  # no sign-in form pasted in
+    _listed(pg)
+    if by == "by hand":
+        expect(pg.locator("[data-manual-host=panel] input[name=title]")).to_have_value("Kept in the panel")
+
+    pg.keyboard.type(B)  # with no click, as a scanner does
+    pg.keyboard.press("Enter")
+    held.wait(1)
+    _fail(pg, held, "401")
+    _listed(pg, B)
+    expect(_line(pg).locator("p:visible")).to_have_text([KEPT if stored else NOT_KEPT])
+    assert pg.evaluate("window.__samePage") is True
+    if stored:
+        pg.get_by_test_id("scan-queue-sign-in").click()
+        pg.wait_for_url("**/login")
+        _fill_sign_in(pg, live_server["url"], setup_admin)
+        pg.goto(live_server["url"] + SCAN["path"])
+        pg.wait_for_load_state("networkidle")
+        _listed(pg, B)
+    else:
+        _sign_in_beside(pg, live_server["url"], setup_admin)
+    _send_again(pg)
+    held.wait(2)
+    held.answer()
+    _shown(pg, SCAN, B)
+    assert held.sent() == [B, B]
+    _listed(pg)
+    assert _filed(live_server) == before
+
+
+def test_a_signed_out_add_whose_result_was_replaced_keeps_the_page(scan_at):
+    pg = scan_at(SCAN)
+    add = _title_results(pg)
+    pg.context.clear_cookies()
+    pg.evaluate("window.__samePage = true; window.__toasts = []")
+    _press_and_search_again(pg, add).continue_()
+    assert _toasts(pg) == [[SIGNED_OUT, "bg-shelf-error"]]
+    assert pg.evaluate("window.__samePage") is True
+
+
+@ADDS
+def test_an_add_answered_without_a_card_is_no_failed_scan(scan_at, by):
+    pg = scan_at(SCAN)
+    Held(pg, SCAN)
+    button = _ready_to_add(pg, by)
+    pg.route("**/api/games/add" if by == "title add" else "**/api/items/manual",
+             lambda route: route.fulfill(content_type="text/html", body="<p>No card here</p>"))
+    pg.evaluate("window.__toasts = []")
+    with pg.expect_response(lambda r: r.url.endswith(("/api/games/add", "/api/items/manual"))):
+        button.click()
+    pg.wait_for_timeout(300)  # time for a message that must not come
+    assert pg.evaluate("window.__toasts") == []
+    expect(pg.locator(SCAN["list"])).to_contain_text("No card here")
 
 
 # --- A cover check, which nobody pressed, is refused ---

@@ -7,6 +7,7 @@ before anything is filed. Without the header nothing changes.
 """
 
 import contextlib
+import json
 import re
 import sqlite3
 from unittest.mock import patch
@@ -159,6 +160,15 @@ class TestNoSession:
         assert _entries() == []
 
 
+def _assert_refusal_toast(resp, route, sentence):
+    """Save anyway says the refusal in a toast too; a board-game pick does not."""
+    if route == "pick":
+        assert "HX-Trigger" not in resp.headers
+        return
+    assert json.loads(resp.headers["HX-Trigger"]) == {
+        "showToast": {"message": sentence, "type": "error"}}
+
+
 class TestRefusals:
     def _assert_refused(self, resp, *, reopen):
         assert resp.status_code == 200
@@ -173,7 +183,9 @@ class TestRefusals:
         with _conn() as c:
             fs.finish(c, session)
         post = _save_anyway if route == "save" else _pick
-        self._assert_refused(post(editor_client, shelf, _headers(session)), reopen=True)
+        resp = post(editor_client, shelf, _headers(session))
+        self._assert_refused(resp, reopen=True)
+        _assert_refusal_toast(resp, route, "This session is finished, so nothing was filed.")
 
     @pytest.mark.parametrize("route", ["save", "pick"])
     def test_a_deleted_session_files_nothing(
@@ -181,7 +193,21 @@ class TestRefusals:
         with _conn() as c:
             fs.delete_session(c, session)
         post = _save_anyway if route == "save" else _pick
-        self._assert_refused(post(editor_client, shelf, _headers(session)), reopen=False)
+        resp = post(editor_client, shelf, _headers(session))
+        self._assert_refused(resp, reopen=False)
+        _assert_refusal_toast(resp, route, "This session no longer exists, so nothing was filed.")
+
+    def test_the_scan_routes_send_no_toast(self, editor_client, shelf, session):
+        # The page words a scan's card itself, so a header would say it twice (G62).
+        bad = editor_client.post("/api/scan", data={"isbn": "9780306406158"})
+        with _conn() as c:
+            fs.finish(c, session)
+        finished = editor_client.post(
+            "/api/shelf-fill/scan", headers=_headers(session),
+            data={"isbn": CODE, "location_id": shelf, "media_type": "book"})
+        for resp, sentence in ((bad, "Invalid ISBN"), (finished, "nothing was filed")):
+            assert sentence in resp.text
+            assert "HX-Trigger" not in resp.headers
 
     @pytest.mark.parametrize("module", ["items", "items_board_games"])
     def test_a_finished_session_refuses_before_the_insert(

@@ -65,6 +65,17 @@ def _added_toast(title: str, status: str, mode: str, *, cover_failed: bool = Fal
     return _toast_header(text % {"title": title[:50]}, "warning" if cover_failed else "success")
 
 
+def _refused_add(request: Request, code: str, message: str):
+    """A refused add by hand: its error card, and a toast of the same sentence,
+    because the card can be out of sight below the panel."""
+    resp = request.app.state.templates.TemplateResponse(
+        request, "fragments/scan_result.html",
+        {"status": "error", "isbn": code, "message": message},
+    )
+    resp.headers["HX-Trigger"] = _toast_header(message, "error")
+    return resp
+
+
 def _needs_settings(message: str) -> HTMLResponse:
     """The line in place of search results when a provider has no key.
 

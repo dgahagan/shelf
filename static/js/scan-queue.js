@@ -42,6 +42,16 @@
     // By length and never by speed: a slow Bluetooth scanner looks like a fast typist.
     var WHOLE_CODE = 8;
 
+    // The input types that take no letters or digits. Any other type counts as text.
+    var NO_TEXT = ['button', 'submit', 'reset', 'image', 'checkbox', 'radio', 'file', 'range', 'color'];
+
+    // Letters and digits typed while `el` has the focus are its own.
+    function takesText(el) {
+        if (!el) return false;
+        if (el.matches('input')) return NO_TEXT.indexOf(el.type) < 0;
+        return el.matches('textarea, select') || el.isContentEditable;
+    }
+
     // The stored text is not trusted: whatever is not a scan is dropped. Refused
     // or missing storage means the list lives in memory only.
     function load(key) {
@@ -85,8 +95,9 @@
         // library. Only the server knows who is signed in when a scan arrives, so
         // Send again just sends, and this is what it may be told.
         var elsewhere = false;
-        // The last scan on the page came from the camera. The next one will too, so
-        // the barcode field is left alone: focusing it opens a phone's keyboard.
+        // The last scan on the page came from the camera. The next one probably will
+        // too, so the barcode field is left alone: focusing it opens a phone's keyboard.
+        // A scanner needs no exception: its first key moves the focus there (below).
         var byCamera = false;
         // The camera is open and no typed scan has been made since. Its first scan is
         // still to come, so it counts as used.
@@ -160,8 +171,10 @@
             byCamera = cameraOpen = false;
             taken++;
             waiting.push({ fields: fields, headers: headersFor(fields), started: false, fromCard: from !== field });
-            pump();
-            draw();
+            save();
+            // Not at once: this runs inside the user's own submit event, and Firefox
+            // drops a submit that is triggered on the form before that one has ended.
+            setTimeout(function () { pump(); draw(); }, 0);
             return true;
         }
 
@@ -288,9 +301,9 @@
             form.toggleAttribute('data-scan-queue-memory-only', memoryOnly());
         }
 
-        // The camera, a pick and Look up again do not go through the queue. Nor do
-        // the page's other requests. app.js follows a signed-out answer to one of
-        // those unless the list is in memory only, and never follows the other.
+        // The camera, a pick, Look up again and an Add do not go through the queue. Nor
+        // do the page's other requests. app.js follows a signed-out answer to one of
+        // those others unless the list is in memory only, and never follows a 409.
         document.addEventListener('shelf:signed-out', function (evt) {
             refusals++;
             elsewhere = false;
@@ -326,25 +339,38 @@
         // The focus goes to the barcode field when the request is sent, as at a scan,
         // so a code scanned while the reply is out, or after it, joins the queue. The
         // page does not scroll, and the reply moves nothing.
-        // "From elsewhere" is any other form whose reply goes into this page's list:
-        // Add on a title search result, Add by hand, and Look up again in a Shelf Fill
-        // session. Not the barcode form itself: a scan that had to wait goes out
-        // later, when the person may be in another field.
+        // "From elsewhere" is any other form whose reply goes into this page's list
+        // (isAddToResults in app.js). Not the barcode form itself: a scan that had to
+        // wait goes out later, when the person may be in another field.
+        // Such an Add also selects a half-typed code, so that a scan replaces it. Not if
+        // the field had the focus already, and never for a card: somebody may be typing
+        // there, and their code would be cut in two.
+        // With the camera open, or used last, that field does not get the focus. An Add then
+        // only takes it from its own form: a phone's keyboard closes, and a scanner's
+        // next code is not typed behind the title, where its Enter would add again.
         // In the capture phase, so the focus has left the pressed button before
         // app.js disables it (G237).
         document.addEventListener('shelf:camera-scan', function () { byCamera = true; });
         document.addEventListener('shelf:camera-open', function (evt) { cameraOpen = evt.detail; });
         document.addEventListener('htmx:beforeRequest', function (evt) {
             var d = evt.detail;
-            if (byCamera || cameraOpen || !d || !d.xhr || !d.requestConfig || !d.target || !d.target.classList) return;
+            if (!d || !d.xhr || !d.requestConfig || !d.target || !d.target.classList) return;
             if (String(d.requestConfig.verb).toLowerCase() === 'get') return;
-            var added = d.elt !== form && d.target === document.querySelector(form.getAttribute('hx-target'));
+            var added = isAddToResults(d);
             if (!added && !d.target.classList.contains('scan-result')) return;
+            var at = document.activeElement;
+            if (byCamera || cameraOpen) {
+                if (added && at && d.elt.contains(at)) at.blur();
+                return;
+            }
             var card = d.target, xhr = d.xhr, before = ++taken;
             field.focus({ preventScroll: true });
             // The target is the whole list here, so the five digits found in it below
             // would be another book's.
-            if (added) return;
+            if (added) {
+                if (at !== field) field.select();
+                return;
+            }
             // No card came back, so the old one is still there to be answered. Only
             // the five digits get the focus again, selected: they can be typed anew,
             // and a barcode scanned there replaces them and is sent whole. On a button
@@ -360,6 +386,36 @@
                 digits.select();
             }, { once: true });
         }, true);
+
+        // --- A scan made after any other button ---
+        // A scanner types into whatever has the focus. Where that takes no text, the
+        // first letter or digit moves the focus to the barcode field, and the browser
+        // then puts that same character into it. A half-typed code there is replaced.
+        // Not a focus call after each button: that would throw a keyboard user out of
+        // the stars (G188) and open a phone's keyboard.
+        document.addEventListener('keydown', function (evt) {
+            if (evt.defaultPrevented || evt.isComposing || evt.ctrlKey || evt.metaKey || evt.altKey) return;
+            if (!/^[0-9A-Za-z]$/.test(evt.key)) return;
+            // The shortcuts for Scan and Browse in app.js. A copy label's SHF-… comes in capitals.
+            if (evt.key === 's' || evt.key === 'b') return;
+            if (takesText(document.activeElement)) return;
+            var help = document.getElementById('shortcut-modal'); // no <dialog>
+            if (document.querySelector('dialog[open]') || (help && !help.classList.contains('hidden'))) return;
+            field.focus({ preventScroll: true });
+            field.select();
+        });
+
+        // A list box uses letters and digits itself, to jump to an option, so it is left
+        // alone above. After a choice made with the pointer it gives up the focus, and
+        // the next scan is caught. With the keyboard each arrow is a change, and the
+        // person is still choosing. On document: Shelf Fill's pickers are outside the
+        // form and tied to it by form="…".
+        var byPointer = false;
+        document.addEventListener('pointerdown', function () { byPointer = true; }, true);
+        document.addEventListener('keydown', function () { byPointer = false; }, true);
+        document.addEventListener('change', function (evt) {
+            if (byPointer && evt.target.matches('select') && evt.target.form === form) evt.target.blur();
+        });
 
         // Every sign-in link on the page, the camera overlay's too.
         document.addEventListener('click', function (evt) {

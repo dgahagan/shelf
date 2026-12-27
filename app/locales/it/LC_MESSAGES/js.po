@@ -23,51 +23,51 @@ msgstr ""
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr ""
 
-#: static/js/app.js:151 static/js/app.js:301 static/js/app.js:336
+#: static/js/app.js:162 static/js/app.js:312 static/js/app.js:347
 #: static/js/browse.js:38
 msgid "Done"
 msgstr "Fatto"
 
-#: static/js/app.js:224
+#: static/js/app.js:235
 msgid "Copy this link:"
 msgstr ""
 
-#: static/js/app.js:256
+#: static/js/app.js:267
 msgid "Number pad"
 msgstr "Tastierino numerico"
 
-#: static/js/app.js:256
+#: static/js/app.js:267
 msgid "Full keyboard"
 msgstr "Tastiera completa"
 
-#: static/js/app.js:506 static/js/browse.js:831
+#: static/js/app.js:517 static/js/browse.js:831
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Troppe richieste: riprova tra {n} s"
 
-#: static/js/app.js:509
+#: static/js/app.js:520
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Supera il limite di {size} MB"
 
-#: static/js/app.js:512
+#: static/js/app.js:523
 msgid "You no longer have access here. Shelf refused this request. Reload the page to see why."
 msgstr ""
 
-#: static/js/app.js:610 static/js/components-item.js:30
+#: static/js/app.js:621 static/js/components-item.js:30
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr ""
 
-#: static/js/app.js:636 static/js/components-item.js:31
+#: static/js/app.js:647 static/js/components-item.js:31
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina per verificare se sono state salvate."
 
-#: static/js/app.js:699 static/js/browse.js:825 static/js/scan.js:521
+#: static/js/app.js:714 static/js/browse.js:825 static/js/scan.js:521
 #: static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/app.js:707 static/js/app.js:1055 static/js/scan-queue.js:181
+#: static/js/app.js:722 static/js/app.js:1070 static/js/scan-queue.js:192
 #: static/js/scan.js:585 static/js/shelf-fill.js:442
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
@@ -1108,24 +1108,24 @@ msgstr "Avvio della sincronizzazione RomM…"
 msgid "Created: {created}, updated: {updated}, skipped: {skipped}"
 msgstr "Creati: {created}, aggiornati: {updated}, saltati: {skipped}"
 
-#: static/js/scan-queue.js:137
+#: static/js/scan-queue.js:148
 msgid "Taken as a new scan. The older book is still waiting for its five digits."
 msgstr ""
 
-#: static/js/scan-queue.js:272
+#: static/js/scan-queue.js:283
 msgid "1 scan waiting"
 msgstr ""
 
-#: static/js/scan-queue.js:272
+#: static/js/scan-queue.js:283
 #, python-brace-format
 msgid "{count} scans waiting"
 msgstr ""
 
-#: static/js/scan-queue.js:273
+#: static/js/scan-queue.js:284
 msgid "1 scan not sent"
 msgstr ""
 
-#: static/js/scan-queue.js:273
+#: static/js/scan-queue.js:284
 #, python-brace-format
 msgid "{count} scans not sent"
 msgstr ""

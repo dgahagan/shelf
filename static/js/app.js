@@ -95,8 +95,8 @@ function scansOnlyInMemory() {
 
 // Two refusals that scan-queue.js listens for. `xhr` is the htmx request that was
 // refused; a camera scan has none.
-// The server answered a scan, a pick or a camera scan with "signed out", or any
-// request while unsent scans exist only in memory.
+// The server answered a scan, a pick, a camera scan or an Add into the results list
+// with "signed out", or any request while unsent scans exist only in memory.
 function announceSignedOut(xhr) {
     document.dispatchEvent(new CustomEvent('shelf:signed-out', { detail: { xhr: xhr } }));
 }
@@ -129,6 +129,17 @@ function isLookUpAgain(detail) {
     return !!cfg && String(cfg.verb).toLowerCase() === 'post' &&
         cfg.path === shelfUrl('/api/shelf-fill/scan') &&
         !!detail.target && detail.target.id === 'shelf-fill-results';
+}
+
+// Is this htmx request an item added from elsewhere on Scan or Shelf Fill: a change,
+// not sent by the barcode form, whose reply goes into that form's results list? Add on
+// a title search result, Add by hand, and Look up again. Ask at htmx:beforeRequest or
+// htmx:beforeSend only, as for isScanRequest.
+function isAddToResults(detail) {
+    var cfg = detail && detail.requestConfig;
+    var form = document.querySelector('form[data-scan-queue]');
+    return !!form && !!cfg && String(cfg.verb).toLowerCase() !== 'get' && detail.elt !== form &&
+        !!detail.target && detail.target === document.querySelector(form.getAttribute('hx-target'));
 }
 
 // A notice is a line, not a page: a title can run to 1,500 characters and
@@ -653,6 +664,9 @@ function sentByAPress(cfg) {
 //   the header is left to clear-scan-input, which words it: one toast, not two.
 //   While unsent scans exist only in memory, it is refused for every request on
 //   the page, not only for a scan.
+// - It is refused for an Add too (isAddToResults), or the text typed in Add by hand
+//   would be lost, and the next code would land on the sign-in page. Adds have a set of
+//   their own, because a reply to one without a card is no failed scan.
 // - A new card's cover check never follows that header either. It is the only
 //   request on these pages that a timer sends, so the page would leave in the middle
 //   of the next code. It is stopped without a message: ten new cards would raise
@@ -668,12 +682,13 @@ function sentByAPress(cfg) {
 //   preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
 //   marks the request successful (G237).
 (function() {
-    var scans = new WeakSet();
+    var scans = new WeakSet(), adds = new WeakSet();
     document.body.addEventListener('htmx:beforeSend', function(evt) {
         var d = evt.detail;
         if (!d || !d.xhr) return;
         var xhr = d.xhr, sender = d.elt;
         if (isScanRequest(d) || isLookUpAgain(d)) scans.add(xhr);
+        if (isAddToResults(d)) adds.add(xhr);
         if (!sender || !document.querySelector('form[data-scan-queue]')) return;
         function onAnswer(answer) {
             if (answer.detail.xhr === xhr) refuse(answer, xhr, sender);
@@ -690,7 +705,7 @@ function sentByAPress(cfg) {
             return;
         }
         if (xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
-        if (!(scans.has(xhr) || scansOnlyInMemory())) {
+        if (!(scans.has(xhr) || adds.has(xhr) || scansOnlyInMemory())) {
             if (sender.hasAttribute('data-cover-pending')) evt.preventDefault();
             return;
         }

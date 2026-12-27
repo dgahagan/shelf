@@ -3819,7 +3819,13 @@ paths and is never inserted. An expired session is the usual cause, and each
 path sees it differently. A typed scan goes through htmx and gets the 401 with
 `HX-Redirect`. `app.js` refuses it at `htmx:beforeOnLoad`, before htmx reads that
 header, so the page, its results and an open choice card stay. A pick on a card
-and Shelf Fill's **Look up again** are treated the same. While unsent scans exist
+and Shelf Fill's **Look up again** are treated the same. So is an Add from elsewhere
+on the page, **Add** on a title search result or **Add by hand**: otherwise the text
+in the panel would be lost and the next code would be typed into the sign-in page.
+`isAddToResults` recognises those requests at `htmx:beforeSend`: not a GET, not sent
+by the barcode form, and aimed at that form's results list. They are kept in a set of
+their own, because the set of scans also decides *Scan failed* at `htmx:beforeSwap`,
+and a reply to an Add without a card is no failed scan. While unsent scans exist
 only in memory, so is every other htmx request on the page (the scan queue,
 below). The camera uses
 `fetch()`, which follows the 303 to the sign-in page's 200, so both `onScan`
@@ -4589,18 +4595,43 @@ copy** or a magazine's **Add confirmed issue**. It also happens when anything bu
 whose reply goes into the page's results list: **Add** on a title search result,
 **Add by hand**, and **Look up again** in a Shelf Fill session. The barcode form is
 left out because a scan that had to wait goes out later, when the user may be in
-another field. None of this scrolls the page. After a camera scan, or while the camera
-is open, it does not happen, because it would open a phone's keyboard; the next typed
-scan ends that. Nothing
+another field. Such a request also selects what is in the barcode field, so that a
+scan replaces a half-typed code, but not if the field already had the focus: somebody
+may be typing there. The answer to a card never selects it, for the same reason. None
+of this scrolls the page. After a camera scan, or while the camera
+is open, the barcode field does not get the focus, because that would open a phone's
+keyboard; the next typed scan ends that. A request from elsewhere then only takes the
+focus off the form that sent it, so a phone's keyboard closes and a scanner's next
+code is not typed behind the title. Nothing
 moves focus when a card comes back: the next code may be half typed, or the user
 may be in another field. If no card comes back for the five digits, their field
 gets the focus again with the digits selected, unless the user has moved on or
 made another scan. After any other failed answer the focus stays in the barcode
 field: on a button or in the manual form the next code would be lost. A failed
 request into the results list never gives the focus to a card, because the five
-digits waiting there belong to another book. The one
-other thing that may take the focus is a card with `autofocus`, by the next
-rule.
+digits waiting there belong to another book. The two
+other things that may move the focus are the first key of a scan, described next, and
+a card with `autofocus`, by the rule after that.
+
+**Any other button needs no focus rule, because the first key of a scan finds the
+barcode field.** A `keydown` listener in `static/js/scan-queue.js` moves the focus to
+the field, without scrolling, and selects what is there, when a letter or digit is
+typed where nothing takes text. It does not cancel the key, so the browser puts that
+same character into the field. The stars keep their focus for a keyboard user, and a
+phone's keyboard stays closed. The listener leaves the key alone when:
+
+- the focus is in a text field, a text area, a `<select>` or anything editable;
+- Ctrl, Meta or Alt is held, an input method is composing, or another listener has
+  cancelled the key;
+- a `<dialog>` or the shortcut help is open;
+- the key is a lower-case `s` or `b`, the shortcuts for Scan and Browse. Generated
+  copy labels start with a capital `SHF-`.
+
+A `<select>` uses letters and digits itself, to jump to an option. So one that belongs
+to the barcode form gives up the focus after a change made with the pointer, and the
+next scan is caught. Shelf Fill's pickers stand outside the form and belong to it by
+`form="…"`, so the listener is on `document`. A change made with the keyboard leaves
+the focus, because each arrow key is a change and the user may still be choosing.
 
 **An answer may take the focus only if the user has not moved on since the
 request was sent.** htmx focuses the first `[autofocus]` in what it swaps in,
@@ -4631,7 +4662,9 @@ cut in two. A user who only moves the focus in those 20 ms can still lose it.
 `static/js/scan-queue.js` serves each `form[data-scan-queue]`. It stops the
 user's submit before htmx sees it, copies the form's values, empties the field,
 and sends the copies one at a time, in order, because each Shelf Fill scan takes
-the next position on the shelf. The request is still the form's own htmx request,
+the next position on the shelf. A scan goes out in a new task (`setTimeout`), never
+inside the user's own submit event, because Firefox drops a submit triggered there. The
+request is still the form's own htmx request,
 with the copied values put in place at `htmx:configRequest`, so the swap, the
 toast, the sound and the Shelf Fill request key work as for any other. The queue
 advances on the XHR's `loadend`, not on `htmx:afterRequest`: htmx still holds the
@@ -4675,7 +4708,7 @@ When the browser refuses `sessionStorage`, the list exists only in the page. The
 queue then marks its form `data-scan-queue-memory-only` while a scan is unsent.
 With the mark, every sign-in link on the page opens a new tab, and `app.js`
 refuses the 401 with `HX-Redirect` for every htmx request on the page, such as a
-title search or a change of shelf, not only for a scan. `checkReadingAs()` does
+title search or a change of shelf, not only for a scan or an Add. `checkReadingAs()` does
 not reload the page either. The 409 with `HX-Refresh` needs no mark: `app.js`
 never follows it on these two pages. A new card's cover check
 (`data-cover-pending`) never follows the 401 either, wherever the list is. A timer

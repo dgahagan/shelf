@@ -124,9 +124,9 @@ English.
 ## 3. Add your first book
 
 On a phone: open **Scan**, leave the mode on **Add**, tap the camera button,
-point it at the barcode. On a desktop with a USB scanner: click into the
-barcode field and scan. Or type the ISBN and send it with Enter or the
-**Scan** button beside the field. On a phone, use the button.
+point it at the barcode. On a desktop with a USB scanner: open
+**Scan** and scan, with no click first. Or type the ISBN and send it with Enter
+or the **Scan** button beside the field. On a phone, use the button.
 
 Shelf looks the ISBN up (Open Library, then Hardcover and Google Books as
 fallbacks; German ISBNs go to the Deutsche Nationalbibliothek first, Italian

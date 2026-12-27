@@ -65,7 +65,9 @@ above.
 
 ## USB scanner types nothing
 
-Click into the barcode field first. If the scanner types characters but no
+On Scan and Shelf Fill a scan reaches the barcode field by itself, unless a text
+field or a list has the focus. Then click into the barcode field first. On other
+pages, click into the field you want to fill. If the scanner types characters but no
 Enter, configure it to send a carriage-return suffix (every scanner manual
 has a barcode for this).
 

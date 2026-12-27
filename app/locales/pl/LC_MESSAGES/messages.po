@@ -211,7 +211,7 @@ msgid "Manga"
 msgstr ""
 
 #: app/config.py:27 app/routers/items_catalog.py:224
-#: app/routers/items_common.py:822
+#: app/routers/items_common.py:833
 msgid "Video Game"
 msgstr ""
 
@@ -890,7 +890,7 @@ msgstr ""
 #: app/main.py:1428 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
-#: app/routers/items.py:903 app/routers/items.py:1261 app/routers/items.py:1403
+#: app/routers/items.py:889 app/routers/items.py:1247 app/routers/items.py:1389
 #: app/routers/items_board_games.py:449 app/routers/items_covers.py:299
 #: app/routers/items_covers.py:347 app/routers/items_covers.py:381
 #: app/routers/items_covers.py:413 app/routers/items_covers.py:462
@@ -979,7 +979,7 @@ msgstr ""
 msgid "Duplicates"
 msgstr ""
 
-#: app/nav.py:80 app/routers/items_common.py:73
+#: app/nav.py:80 app/routers/items_common.py:84
 #: app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
@@ -1108,7 +1108,7 @@ msgstr ""
 #: app/routers/account.py:305 app/routers/account.py:370
 #: app/routers/account.py:375 app/routers/duplicates.py:65
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
-#: app/routers/items.py:989 app/routers/items.py:1090 app/routers/items.py:1588
+#: app/routers/items.py:975 app/routers/items.py:1076 app/routers/items.py:1574
 #: app/routers/journal.py:161 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
@@ -1376,7 +1376,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:215
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:337 app/routers/item_copies.py:183
-#: app/routers/item_copies.py:240 app/routers/items.py:1462
+#: app/routers/item_copies.py:240 app/routers/items.py:1448
 #: app/routers/items_catalog.py:698 app/routers/items_scan_modes.py:107
 #: app/routers/related_media.py:48 app/routers/related_media.py:86
 #: app/routers/related_media.py:110 app/routers/related_media.py:127
@@ -1483,12 +1483,12 @@ msgstr ""
 msgid "Digitization saved"
 msgstr ""
 
-#: app/routers/digitization.py:115 app/routers/items.py:994
-#: app/routers/items.py:1065 app/routers/items.py:1095 app/routers/tags.py:72
+#: app/routers/digitization.py:115 app/routers/items.py:980
+#: app/routers/items.py:1051 app/routers/items.py:1081 app/routers/tags.py:72
 msgid "Invalid item IDs"
 msgstr ""
 
-#: app/routers/digitization.py:117 app/routers/items.py:1067
+#: app/routers/digitization.py:117 app/routers/items.py:1053
 #: app/routers/tags.py:74
 msgid "No items selected"
 msgstr ""
@@ -1781,7 +1781,7 @@ msgstr ""
 msgid "Not in your collection"
 msgstr ""
 
-#: app/routers/items.py:475 app/routers/items.py:700
+#: app/routers/items.py:475 app/routers/items.py:695
 #: app/routers/items_catalog.py:324
 msgid "Invalid ISBN"
 msgstr ""
@@ -1791,7 +1791,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr ""
 
 #: app/routers/items.py:581 app/routers/items_board_games.py:302
-#: app/routers/items_common.py:704 app/routers/items_film_scan.py:181
+#: app/routers/items_common.py:715 app/routers/items_film_scan.py:181
 #: app/routers/items_music_scan.py:196
 msgid "Not found — add manually below"
 msgstr ""
@@ -1801,82 +1801,82 @@ msgctxt "tag"
 msgid "Unresolved"
 msgstr ""
 
-#: app/routers/items.py:671 app/routers/items_catalog.py:589
+#: app/routers/items.py:669 app/routers/items_catalog.py:589
 #: app/routers/items_film_scan.py:396
 msgid "Title is required"
 msgstr ""
 
-#: app/routers/items.py:710 app/routers/items_catalog.py:598
+#: app/routers/items.py:702 app/routers/items_catalog.py:598
 msgid "Invalid publish year"
 msgstr ""
 
-#: app/routers/items.py:728 app/routers/location_order.py:84
+#: app/routers/items.py:717 app/routers/location_order.py:84
 #: app/routers/location_order.py:107 app/routers/location_page.py:23
 #: app/services/item_copies.py:332 app/services/locations.py:77
 msgid "Location not found"
 msgstr ""
 
-#: app/routers/items.py:991
+#: app/routers/items.py:977
 msgid "No items or updates specified"
 msgstr ""
 
-#: app/routers/items.py:999
+#: app/routers/items.py:985
 msgid "No valid fields to update"
 msgstr ""
 
-#: app/routers/items.py:1008
+#: app/routers/items.py:994
 msgid "Series name cannot be empty"
 msgstr ""
 
-#: app/routers/items.py:1093
+#: app/routers/items.py:1079
 msgid "Specify keep_id and merge_ids"
 msgstr ""
 
-#: app/routers/items.py:1102
+#: app/routers/items.py:1088
 msgid "Cannot merge an item into itself"
 msgstr ""
 
-#: app/routers/items.py:1109
+#: app/routers/items.py:1095
 msgid "Primary item not found"
 msgstr ""
 
-#: app/routers/items.py:1125
+#: app/routers/items.py:1111
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr ""
 
-#: app/routers/items.py:1146
+#: app/routers/items.py:1132
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items.py:1435
+#: app/routers/items.py:1421
 msgid "Status: Cleared"
 msgstr ""
 
-#: app/routers/items.py:1437
+#: app/routers/items.py:1423
 #, python-format
 msgid "Status: %(status)s"
 msgstr ""
 
-#: app/routers/items.py:1474
+#: app/routers/items.py:1460
 msgid "No synopsis found"
 msgstr ""
 
-#: app/routers/items.py:1530
+#: app/routers/items.py:1516
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1554
+#: app/routers/items.py:1540
 msgid "Item"
 msgstr ""
 
-#: app/routers/items.py:1558
+#: app/routers/items.py:1544
 #, python-format
 msgid "Moved to Trash: %(title)s"
 msgstr ""
 
-#: app/routers/items.py:1595
+#: app/routers/items.py:1581
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -2011,15 +2011,15 @@ msgstr ""
 msgid "Added to wishlist: %(title)s"
 msgstr ""
 
-#: app/routers/items_common.py:540
+#: app/routers/items_common.py:551
 msgid "Metadata lookup failed — check connectivity"
 msgstr ""
 
-#: app/routers/items_common.py:851
+#: app/routers/items_common.py:862
 msgid "Set the disc format on its own, not with another field."
 msgstr ""
 
-#: app/routers/items_common.py:867
+#: app/routers/items_common.py:878
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr ""
 
@@ -3085,31 +3085,31 @@ msgstr ""
 msgid "Item no longer exists"
 msgstr ""
 
-#: app/routers/shelf_fill.py:326
+#: app/routers/shelf_fill.py:328
 msgid "This session is finished, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:327
+#: app/routers/shelf_fill.py:329
 msgid "This session no longer exists, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:494
+#: app/routers/shelf_fill.py:500
 msgid "Placed at the end of the shelf"
 msgstr ""
 
-#: app/routers/shelf_fill.py:632
+#: app/routers/shelf_fill.py:638
 msgid "Enter or scan a barcode"
 msgstr ""
 
-#: app/routers/shelf_fill.py:871
+#: app/routers/shelf_fill.py:877
 msgid "The session was deleted, so this scan is not in it."
 msgstr ""
 
-#: app/routers/shelf_fill.py:884
+#: app/routers/shelf_fill.py:890
 msgid "Shelf could not save its place on the shelf."
 msgstr ""
 
-#: app/routers/shelf_fill.py:974
+#: app/routers/shelf_fill.py:980
 msgid "Scan the disc's barcode again"
 msgstr ""
 
