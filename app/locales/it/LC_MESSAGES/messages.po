@@ -20,7 +20,7 @@ msgid "Switch back to yourself to do this."
 msgstr ""
 
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
-#: app/templates/intake.html:181 app/templates/item_edit.html:144
+#: app/templates/intake.html:216 app/templates/item_edit.html:144
 #: app/templates/location_order.html:42 app/templates/valuation_report.html:80
 msgid "Title"
 msgstr "Titolo"
@@ -39,7 +39,7 @@ msgstr "Tipo"
 #: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:162
-#: app/templates/intake.html:202 app/templates/item_edit.html:105
+#: app/templates/intake.html:245 app/templates/item_edit.html:105
 #: app/templates/item_edit.html:357 app/templates/item_edit.html:362
 msgid "Location"
 msgstr "Posizione"
@@ -90,7 +90,7 @@ msgstr "Pagine"
 msgid "Language"
 msgstr "Lingua"
 
-#: app/browse_columns.py:74 app/templates/intake.html:233
+#: app/browse_columns.py:74 app/templates/intake.html:149
 #: app/templates/stats_wrapup.html:41
 msgid "Added"
 msgstr "Aggiunto il"
@@ -1713,17 +1713,17 @@ msgstr "Il caricamento è troppo grande da analizzare (oltre 300 MB in totale)"
 msgid "No books were recognized in this photo"
 msgstr "Nessun libro riconosciuto in questa foto"
 
-#: app/routers/intake.py:256
+#: app/routers/intake.py:283
 msgid "was on your wishlist, now marked owned"
 msgstr ""
 
-#: app/routers/intake.py:278 app/routers/intake.py:304
-#: app/routers/intake.py:592
+#: app/routers/intake.py:296 app/routers/intake.py:325
+#: app/routers/intake.py:351 app/routers/intake.py:658
 msgid "already in library"
 msgstr "già in biblioteca"
 
-#: app/routers/intake.py:279 app/routers/intake.py:322
-#: app/routers/intake.py:599
+#: app/routers/intake.py:326 app/routers/intake.py:377
+#: app/routers/intake.py:671
 msgid "ISBN already in library"
 msgstr "ISBN già in biblioteca"
 
@@ -2076,7 +2076,7 @@ msgstr "File troppo grande (massimo 50 MB)"
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "Il file non è testo UTF-8. Esportalo di nuovo in UTF-8 (in un foglio di calcolo: Salva con nome → CSV UTF-8) e caricalo ancora."
 
-#: app/routers/items_csv.py:231
+#: app/routers/items_csv.py:233
 #, python-format
 msgid "Row %(row)s: %(reason)s"
 msgstr ""
@@ -2237,7 +2237,7 @@ msgstr "Nessuna posizione di destinazione selezionata"
 #: app/templates/fragments/item_copy_edit.html:49
 #: app/templates/fragments/trash_list.html:156
 #: app/templates/fragments/trip_row.html:33 app/templates/intake.html:56
-#: app/templates/intake.html:203 app/templates/music.html:77
+#: app/templates/intake.html:246 app/templates/music.html:77
 #: app/templates/valuation_report.html:69
 msgid "No location"
 msgstr "Nessuna posizione"
@@ -3529,35 +3529,35 @@ msgstr ""
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr ""
 
-#: app/services/audiobookshelf.py:273
+#: app/services/audiobookshelf.py:274
 #, python-format
 msgid "ISBN conflict with Shelf item %(id)s — %(title)s (%(isbn)s)"
 msgstr ""
 
-#: app/services/audiobookshelf.py:309
+#: app/services/audiobookshelf.py:310
 #, python-format
 msgid "Barcode conflict with Shelf item %(id)s — %(title)s (%(barcode)s)"
 msgstr ""
 
-#: app/services/audiobookshelf.py:408
+#: app/services/audiobookshelf.py:409
 #, python-format
 msgid "Failed to connect: HTTP %(code)s"
 msgstr ""
 
-#: app/services/audiobookshelf.py:481
+#: app/services/audiobookshelf.py:482
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 
-#: app/services/audiobookshelf.py:537
+#: app/services/audiobookshelf.py:538
 msgid "unknown item"
 msgstr ""
 
-#: app/services/audiobookshelf.py:540
+#: app/services/audiobookshelf.py:541
 #, python-format
 msgid "Missing title — Audiobookshelf item %(item)s"
 msgstr ""
 
-#: app/services/audiobookshelf.py:549
+#: app/services/audiobookshelf.py:550
 #, python-format
 msgid "Missing Audiobookshelf item ID — %(title)s"
 msgstr ""
@@ -4367,7 +4367,7 @@ msgstr ""
 msgid "location \"%(name)s\" not found"
 msgstr ""
 
-#: app/services/csv_import.py:546
+#: app/services/csv_import.py:549
 msgid "the row could not be compared with the library"
 msgstr ""
 
@@ -6297,7 +6297,7 @@ msgstr ""
 #: app/templates/fragments/settings/library.html:183
 #: app/templates/fragments/settings/library.html:226
 #: app/templates/fragments/settings/library.html:259
-#: app/templates/intake.html:223
+#: app/templates/intake.html:266
 msgid "Add"
 msgstr "Aggiungi"
 
@@ -7107,7 +7107,7 @@ msgstr "le foto vengono analizzate in memoria e non vengono salvate."
 msgid "Add books to"
 msgstr "Aggiungi i libri in"
 
-#: app/templates/intake.html:63 app/templates/intake.html:219
+#: app/templates/intake.html:63 app/templates/intake.html:262
 msgid "Owned (uncheck for wishlist)"
 msgstr "Posseduti (deseleziona per la lista desideri)"
 
@@ -7179,81 +7179,93 @@ msgstr "Aggiunta dei libri…"
 msgid "Looking up metadata for each selected book &mdash; a few seconds per book."
 msgstr "Ricerca dei dati per ogni libro selezionato: qualche secondo per libro."
 
+#: app/templates/intake.html:147
+msgid "Done"
+msgstr "Fatto"
+
+#: app/templates/intake.html:151
+msgid "skipped"
+msgstr "saltati"
+
+#: app/templates/intake.html:153
+msgid "&mdash; covers are fetched in the background."
+msgstr ": le copertine vengono scaricate in background."
+
+#: app/templates/intake.html:164
+msgid "&mdash; restored from Trash"
+msgstr " (ripristinato dal cestino)"
+
+#: app/templates/intake.html:164
+msgid "&mdash; title didn't match the catalogue, added title only &mdash; fix it on the item page"
+msgstr " (il titolo non corrisponde al catalogo, aggiunto solo il titolo: correggilo nella pagina dell'elemento)"
+
+#: app/templates/intake.html:164
+msgid "&mdash; no metadata found, added title only"
+msgstr " (nessun dato trovato, aggiunto solo il titolo)"
+
+#: app/templates/intake.html:172
+msgid "Scan Another Shelf"
+msgstr "Scansiona un altro scaffale"
+
 #: app/templates/fragments/audit_report.html:67
 #: app/templates/fragments/audit_strip.html:27
-#: app/templates/fragments/item_copies.html:95 app/templates/intake.html:147
+#: app/templates/fragments/item_copies.html:95 app/templates/intake.html:179
 #: app/templates/trip.html:104
 msgid "Found"
 msgstr "Ritrovato"
 
-#: app/templates/intake.html:147
+#: app/templates/intake.html:179
 msgid "books"
 msgstr "libri"
 
-#: app/templates/fragments/trash_list.html:66 app/templates/intake.html:149
+#: app/templates/intake.html:180
+msgid "Not added yet"
+msgstr ""
+
+#: app/templates/fragments/trash_list.html:66 app/templates/intake.html:182
 msgid "Select all"
 msgstr "Seleziona tutti"
 
-#: app/templates/intake.html:150
+#: app/templates/intake.html:183
 msgid "Deselect all"
 msgstr "Deseleziona tutti"
 
-#: app/templates/intake.html:184
+#: app/templates/intake.html:219
 msgid "Identified from the cover, not read — double-check"
 msgstr "Riconosciuto dalla copertina, non letto: controlla"
 
-#: app/templates/intake.html:185
+#: app/templates/intake.html:220
 msgid "recognized"
 msgstr "riconosciuto"
 
-#: app/templates/intake.html:194 app/templates/shelf_fill.html:36
+#: app/templates/intake.html:229 app/templates/shelf_fill.html:36
 msgid "Media type"
 msgstr "Tipo di media"
 
-#: app/templates/intake.html:212 app/templates/scan.html:209
+#: app/templates/intake.html:236
+msgid "Not added. The ISBN is that of a book on your wishlist:"
+msgstr ""
+
+#: app/templates/intake.html:238
+msgid "Correct this row, or press Add to add the book without an ISBN."
+msgstr ""
+
+#: app/templates/intake.html:255 app/templates/scan.html:209
 #: app/templates/shelf_fill.html:59
 msgid "Default tags"
 msgstr "Tag predefiniti"
 
-#: app/templates/intake.html:214
+#: app/templates/intake.html:257
 msgid "Default tags — e.g. Cookbook; Signed"
 msgstr "Tag predefiniti, es. Ricettario; Autografato"
 
-#: app/templates/intake.html:223
+#: app/templates/intake.html:266
 msgid "to Library"
 msgstr "alla biblioteca"
 
-#: app/templates/intake.html:224
+#: app/templates/intake.html:267
 msgid "Adding…"
 msgstr "Aggiunta in corso…"
-
-#: app/templates/intake.html:231
-msgid "Done"
-msgstr "Fatto"
-
-#: app/templates/intake.html:235
-msgid "skipped"
-msgstr "saltati"
-
-#: app/templates/intake.html:237
-msgid "&mdash; covers are fetched in the background."
-msgstr ": le copertine vengono scaricate in background."
-
-#: app/templates/intake.html:248
-msgid "&mdash; restored from Trash"
-msgstr " (ripristinato dal cestino)"
-
-#: app/templates/intake.html:248
-msgid "&mdash; title didn't match the catalogue, added title only &mdash; fix it on the item page"
-msgstr " (il titolo non corrisponde al catalogo, aggiunto solo il titolo: correggilo nella pagina dell'elemento)"
-
-#: app/templates/intake.html:248
-msgid "&mdash; no metadata found, added title only"
-msgstr " (nessun dato trovato, aggiunto solo il titolo)"
-
-#: app/templates/intake.html:255
-msgid "Scan Another Shelf"
-msgstr "Scansiona un altro scaffale"
 
 #: app/templates/fragments/hardcover_search_results.html:15
 #: app/templates/item_detail.html:27

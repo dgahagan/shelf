@@ -81,8 +81,10 @@ again.
    or another volume in the title or the subtitle, it was misread: Shelf does not
    use it and searches by title instead. It never adds an ISBN to that book later,
    so type the right one on the item page. This check needs the lookup. An ISBN
-   that is already in your library or on your wishlist is matched before it (see
-   *A book on your wishlist becomes owned*, below). A row without an ISBN goes to
+   that is already in your library or on your wishlist is matched before it. If it
+   belongs to a book on your wishlist with another title, Shelf does not use it,
+   looks nothing up, and leaves the row in the list for you to check (see
+   *A row that comes back*, below). A row without an ISBN goes to
    the title + author search (see *Which answer counts*, below). A row typed
    **DVD** or **Video Game** goes to TMDb or IGDB instead, and is matched on
    title alone — exactly, never approximately (see [Limitations](#limitations)).
@@ -112,11 +114,12 @@ again.
    answer with another title, because a later one could be a book about your
    book. Fill in the author to let it look further.
 
-   While the books are being added you cannot choose, take or read another
-   photo. **Cancel** still closes the camera. If a file picker that was
+   While the books are being added you cannot change the rows, or choose, take or
+   read another photo. **Cancel** still closes the camera. If a file picker that was
    already open hands over a new photo, that photo keeps its own preview and
    rows, and the result of the first add appears as a short notice. After every
-   add that notice says how many rows were added and how many were skipped.
+   add that notice says how many rows were added and how many were skipped, and
+   it names the rows that need a check.
 
    If the add ends with **the server did not answer as expected**, some books
    may already be in your library. Look there before you press **Add** again.
@@ -127,12 +130,22 @@ again.
    **Add books to**; with none chosen, it keeps the one saved with the wish.
    The Done panel lists it as skipped, with the reason *was on your wishlist,
    now marked owned*, because no new item was added. Shelf does this when the
-   printed ISBN matches, or when the title and one author do. If an item names
+   printed ISBN matches and the title fits, or when the title and one author match. If an item names
    two authors, either one is enough, and so is an initial ("N. Gaiman"). When
    the row or the item has no author, the title alone is enough only if it is
    the one item of that type with that title. With two or more, the row is
    skipped as *already in library* and nothing is marked as owned. Films and
    games need the same author text on both sides.
+
+   **A row that comes back** has the ISBN of a book on your wishlist, but another
+   title: the photo shows *Saga: Volume One*, and the ISBN is that of your wish
+   *Saga: Volume Two*. One of the two was misread, so Shelf adds nothing and leaves
+   the wish alone. The row stays in the list under **Not added yet**, still
+   ticked and without its ISBN, with the reason and a link to the wish. Correct the
+   row if it is wrong, then press **Add** again to add the book without an ISBN. If the photo
+   did show the book you wished for, untick the row, open the wish, press **Edit** and
+   tick **I own this item**. If your library already has a book with the row's own title and
+   author, that book answers instead and the row does not come back.
 
    **A book you already own is found the same way** and skipped, so a photo with
    one of its two authors does not add it again. A book with the same title by
@@ -194,6 +207,12 @@ sparse one at the same resolution. Ollama is free regardless.
 - An ISBN the model misreads is checksum-validated and dropped to blank
   rather than guessed at, so a bad row costs you the enrichment, not a wrong
   book. The model is never asked to recall an ISBN from memory.
+- A misread ISBN can still be a valid one. The lookup, or the title of the wish that
+  has it, usually shows that it belongs to another book. If a book you already
+  **own** has it, the row is skipped as *already in library*, whatever its title.
+- A row can come back for a check although the wish is the right book, when the
+  two titles are written differently: *Saga Volume 2* for *Saga: Volume Two*,
+  *Hobbit* for *The Hobbit*, or one title with two different subtitles.
 - A cover carrying **no text at all** is the hardest case, and often produces
   no row rather than a recognized one. Recognition leans on a printed title or
   byline to anchor itself; wholly textless art may be skipped.

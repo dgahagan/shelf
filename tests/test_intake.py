@@ -2429,7 +2429,7 @@ class TestIntakePage:
         # A check before the first write says nothing about the second one.
         guarded = re.search(r"if \(current\) \{([^{}]*)\}", after)
         assert guarded, "no `if (current) { ... }` block in the reply path"
-        for line in ("this.result = data;", "this.books = [];"):
+        for line in ("this.result = data;", "this.books = this.rowsToCheck(sent, data.to_check);"):
             assert line in guarded.group(1), f"{line} is outside `if (current)`"
         assert "this.confirming = false" in after[catch_block.end():], (
             "confirming must be cleared after the catch, on every path")
@@ -2439,11 +2439,12 @@ class TestIntakePage:
         import re
         from pathlib import Path
         js = Path(__file__).resolve().parent.parent.joinpath("static/js/intake.js").read_text()
-        block = re.search(r"books: this\.books\.filter\(.*?\}\)\),", js, re.S)
+        block = re.search(r"books: sent\.map\(.*?\}\)\),", js, re.S)
         assert block, "confirm payload block not found in static/js/intake.js"
         payload = block.group(0)
         assert "media_type" in payload and "isbn" in payload
         assert "source" not in payload
+        assert "wishId" not in payload and "wishTitle" not in payload
 
 
 # --- Photo intake looks up disc and game rows (issue #51) -------------------

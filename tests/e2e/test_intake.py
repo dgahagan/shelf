@@ -18,8 +18,10 @@ import time
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import APP_DIR, _wait_held, insert_item, wait_for_video_ready
+from tests.e2e.conftest import (APP_DIR, _wait_held, assert_page_quiet, attach_page_guard,
+                                insert_item, wait_for_video_ready)
 from tests.e2e.test_busy_controls import _hold
+from tests.e2e.test_scan_failures import _WATCH
 
 pytestmark = pytest.mark.e2e
 
@@ -900,6 +902,7 @@ PHOTO_A_ADDED = {
     "ok": True,
     "added": [{"id": 424243, "title": "Photo 1 book", "matched": False}],
     "skipped": [],
+    "to_check": [],
 }
 
 
@@ -1159,6 +1162,208 @@ def test_the_toast_after_an_add_counts_skipped_rows(
         _expect_photo_b_untouched(page)
 
 
+# --- a row that came back: its printed ISBN is that of another wish ----------
+
+NEEDS_CHECK = "Not added, needs a check: "
+
+
+def _read_rows(live_server, page, books):
+    """Read the fixture photo into `books`, with the toast recorder running."""
+    page.add_init_script(_WATCH)
+    page.route("**/api/intake/analyze", lambda route: route.fulfill(json={
+        "ok": True,
+        "books": [{"authors": None, "isbn": None, "source": "read", **b} for b in books]}))
+    page.goto(f"{live_server['url']}/intake")
+    page.wait_for_load_state("networkidle")
+    page.locator("[data-testid=intake-choose-input]").set_input_files(str(FIXTURE_PHOTO))
+    expect(page.locator("[data-testid=intake-low-res]")).to_be_visible()
+    page.locator("button", has_text="Read Photo").click()
+    expect(page.locator("[data-testid=intake-row]")).to_have_count(len(books))
+
+
+def _came_back(row, title):
+    """One `to_check` entry, for the tests that answer the confirm themselves."""
+    return {"row": row, "title": title, "wish": {"id": 1, "title": "Another Wish"}}
+
+
+def _reply(added=(), to_check=()):
+    return {"ok": True, "skipped": [], "to_check": list(to_check), "added": [
+        {"id": 424244 + i, "title": title, "matched": False} for i, title in enumerate(added)]}
+
+
+def _wish_state(data_dir, item_id):
+    """(owned, on the wishlist) of the seeded wish."""
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    try:
+        return conn.execute(
+            "SELECT i.owned, EXISTS(SELECT 1 FROM list_items li JOIN lists l ON l.id = li.list_id "
+            "WHERE li.item_id = i.id AND l.slug = 'wishlist') FROM items i WHERE i.id = ?",
+            (item_id,)).fetchone()
+    finally:
+        conn.close()
+
+
+# The second Add is a book without an ISBN, so the server asks Open Library.
+@pytest.mark.refuses("openlibrary.org")
+@pytest.mark.parametrize("label,width,isbn", [
+    ("Wide", 1280, "9781987000016"), ("Narrow", 390, "9781987000023")])
+def test_a_row_with_another_wishs_isbn_stays_to_be_checked(
+        live_server, intake_page, label, width, isbn):
+    page = intake_page
+    series = f"Shardfall {label}"
+    photographed, wished = f"{series}: Volume One", f"{series}: Volume Two"
+    first, third = f"{label} Gloamreach Disc", f"{label} Tidewrack Disc"
+    wish_id = insert_item(live_server["data_dir"], title=series, subtitle="Volume Two",
+                          isbn=isbn, owned=0, wishlisted=True)
+
+    page.set_viewport_size({"width": width, "height": 844})
+    _read_rows(live_server, page, [
+        {"title": first},
+        {"title": photographed, "authors": "Nadia Quist", "isbn": isbn},
+        {"title": third}])
+    rows = page.locator("[data-testid=intake-row]")
+    # A disc without credentials asks no provider.
+    for i in (0, 2):
+        rows.nth(i).locator("[data-testid=intake-media-type]").select_option("dvd")
+    _add_button(page).click()
+
+    reason = page.locator("[data-testid=intake-wish-reason]")
+    expect(reason).to_be_visible()
+    panel = page.locator("[data-testid=intake-result]")
+    expect(panel).to_be_visible()
+    expect(page.locator("[data-testid=intake-added-row] a")).to_have_text([first, third])
+    expect(rows).to_have_count(1)
+    expect(rows.locator("input[type=checkbox]")).to_be_checked()
+    expect(rows.locator("input[placeholder=Title]")).to_have_value(photographed)
+    expect(rows.locator("[data-testid=intake-authors]")).to_have_value("Nadia Quist")
+    expect(rows.locator("[data-testid=intake-isbn]")).to_have_value("")
+
+    link = reason.locator("a")
+    expect(link).to_have_text(wished)
+    expect(link).to_have_attribute("target", "_blank")
+    expect(link).to_have_attribute("rel", "noopener")
+    href = link.get_attribute("href")
+    assert href.endswith(f"/item/{wish_id}"), href
+    tab = attach_page_guard(page.context.new_page())
+    tab.goto(f"{live_server['url']}{href}")
+    expect(tab.get_by_role("heading", level=1)).to_contain_text(series)
+    assert_page_quiet(tab)
+    tab.close()
+
+    row_box, reason_box, panel_box = (
+        loc.bounding_box() for loc in (rows, reason, panel))
+    assert panel_box["y"] + panel_box["height"] <= row_box["y"], "Done is not above the list"
+    for selector in ("input[placeholder=Title]", "[data-testid=intake-authors]",
+                     "[data-testid=intake-isbn]", "[data-testid=intake-media-type]"):
+        control = rows.locator(selector).bounding_box()
+        assert reason_box["y"] >= control["y"] + control["height"], (
+            f"the reason shares a line with {selector}")
+    assert reason_box["x"] >= row_box["x"] - 1, (reason_box, row_box)
+    assert abs(reason_box["width"] - row_box["width"]) <= 1, (reason_box, row_box)
+    assert page.evaluate(
+        "document.documentElement.scrollWidth <= document.documentElement.clientWidth"), \
+        f"the page scrolls sideways at {width}px"
+    assert _wish_state(live_server["data_dir"], wish_id) == (0, 1)
+
+    with page.expect_response("**/api/intake/confirm") as resp:
+        _add_button(page).click()
+    sent = resp.value.request.post_data_json["books"]
+    assert [(b["title"], b["isbn"]) for b in sent] == [(photographed, None)]
+    expect(page.locator("[data-testid=intake-added-row] a")).to_have_text([photographed])
+    expect(rows).to_have_count(0)
+    expect(page.get_by_role("heading", name="Not added yet")).to_be_hidden()
+    assert _wish_state(live_server["data_dir"], wish_id) == (0, 1)
+    assert_page_quiet(page)
+
+
+def test_a_row_that_comes_back_alone_is_not_called_done(live_server, intake_page):
+    page = intake_page
+    title = "Gloamreach Alone"
+    page.route("**/api/intake/confirm",
+               lambda route: route.fulfill(json=_reply(to_check=[_came_back(0, title)])))
+    _read_rows(live_server, page, [{"title": title}])
+    _add_button(page).click()
+
+    expect(page.locator("[data-testid=intake-wish-reason]")).to_be_visible()
+    expect(page.get_by_role("heading", name="Not added yet")).to_be_visible()
+    page.evaluate("""() => new Promise(done => requestAnimationFrame(
+        () => requestAnimationFrame(() => setTimeout(done, 50))))""")
+    expect(_done_panel(page)).to_be_hidden()
+    assert page.evaluate("() => window.__toasts") == [[NEEDS_CHECK + title, "bg-shelf-warning"]]
+
+
+def test_of_two_rows_with_one_title_the_one_that_came_back_stays(live_server, intake_page):
+    page = intake_page
+    title = "Tidewrack Twin"
+    page.route("**/api/intake/confirm", lambda route: route.fulfill(
+        json=_reply(added=[title], to_check=[_came_back(1, title)])))
+    _read_rows(live_server, page, [{"title": title, "authors": "First Quist"},
+                                   {"title": title, "authors": "Second Quist"}])
+    _add_button(page).click()
+
+    expect(page.locator("[data-testid=intake-wish-reason]")).to_be_visible()
+    rows = page.locator("[data-testid=intake-row]")
+    expect(rows).to_have_count(1)
+    expect(rows.locator("[data-testid=intake-authors]")).to_have_value("Second Quist")
+
+
+def test_a_new_photo_during_an_add_is_told_of_the_row_to_check(live_server, intake_page):
+    page = intake_page
+    title = "Gloamreach Replaced"
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_rows(live_server, page, [{"title": "Tidewrack Replaced"}, {"title": title}])
+    _add_button(page).click()
+    _wait_held(page, held)
+    _deliver_photo_b(page)
+
+    held[0].fulfill(json=_reply(added=["Tidewrack Replaced"], to_check=[_came_back(1, title)]))
+    expect(_toast(page, f"Added 1 item · {NEEDS_CHECK}{title}")).to_be_visible()
+    _expect_photo_b_untouched(page)
+
+
+def test_the_rows_are_locked_during_an_add(live_server, intake_page):
+    """The reply replaces the rows, so a correction typed meanwhile would be lost."""
+    page = intake_page
+    title = "Shardfall Locked"
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_rows(live_server, page, [{"title": title, "isbn": "9781987000030"}])
+    row = page.locator("[data-testid=intake-row]")
+    controls = [row.locator(s) for s in (
+        "input[type=checkbox]", "input[placeholder=Title]", "[data-testid=intake-authors]",
+        "[data-testid=intake-isbn]", "[data-testid=intake-media-type]")]
+    controls += [page.get_by_role("button", name=name, exact=True)
+                 for name in ("Select all", "Deselect all")]
+    _add_button(page).click()
+    _wait_held(page, held)
+    for control in controls:
+        expect(control).to_be_disabled()
+
+    held[0].fulfill(json=_reply(to_check=[_came_back(0, title)]))
+    expect(page.locator("[data-testid=intake-wish-reason]")).to_be_visible()
+    for control in controls:
+        expect(control).to_be_enabled()
+    row.locator("[data-testid=intake-isbn]").fill("9781987000047")
+    _add_button(page).click()
+    _wait_held(page, held, 2)
+    sent = held[1].request.post_data_json["books"]
+    assert [(b["title"], b["isbn"]) for b in sent] == [(title, "9781987000047")]
+    held[1].fulfill(json=_reply(added=[title]))
+    expect(_done_panel(page)).to_be_visible()
+
+
+def test_the_toast_names_three_rows_to_check_and_counts_the_rest(live_server, intake_page):
+    page = intake_page
+    # "$&" means "the matched text" to String.replace.
+    titles = ["Shardfall One", "Shardfall $& Two", "Shardfall Three", "Shardfall Four"]
+    page.route("**/api/intake/confirm", lambda route: route.fulfill(
+        json=_reply(to_check=[_came_back(i, t) for i, t in enumerate(titles)])))
+    _read_rows(live_server, page, [{"title": t} for t in titles])
+    _add_button(page).click()
+
+    told = NEEDS_CHECK + "Shardfall One; Shardfall $& Two; Shardfall Three and 1 more"
+    expect(_toast(page, told)).to_be_visible()
+
+
 # ---------------------------------------------------------------------------
 # Issue #33 — the review row's declared layout, its width floors, and the
 # clean console. See .devdocs/plan-issue-33-intake-title-width.md.
@@ -1185,6 +1390,7 @@ CONFIRM_OK = {
     "ok": True,
     "added": [{"id": 424242, "title": "Edited Title 33", "matched": False}],
     "skipped": [],
+    "to_check": [],
 }
 
 # Widest media-type label (app/config.py:15) — the option the mobile select

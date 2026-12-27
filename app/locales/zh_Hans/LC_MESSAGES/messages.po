@@ -23,7 +23,7 @@ msgid "Switch back to yourself to do this."
 msgstr ""
 
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
-#: app/templates/intake.html:181 app/templates/item_edit.html:144
+#: app/templates/intake.html:216 app/templates/item_edit.html:144
 #: app/templates/location_order.html:42 app/templates/valuation_report.html:80
 msgid "Title"
 msgstr "标题"
@@ -42,7 +42,7 @@ msgstr "类型"
 #: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:162
-#: app/templates/intake.html:202 app/templates/item_edit.html:105
+#: app/templates/intake.html:245 app/templates/item_edit.html:105
 #: app/templates/item_edit.html:357 app/templates/item_edit.html:362
 msgid "Location"
 msgstr "位置"
@@ -93,7 +93,7 @@ msgstr "页数"
 msgid "Language"
 msgstr "语言"
 
-#: app/browse_columns.py:74 app/templates/intake.html:233
+#: app/browse_columns.py:74 app/templates/intake.html:149
 #: app/templates/stats_wrapup.html:41
 msgid "Added"
 msgstr "添加日期"
@@ -1707,17 +1707,17 @@ msgstr "上传内容过大，无法分析（总计超过 300 MB）"
 msgid "No books were recognized in this photo"
 msgstr "未能从这张照片中识别出任何图书"
 
-#: app/routers/intake.py:256
+#: app/routers/intake.py:283
 msgid "was on your wishlist, now marked owned"
 msgstr ""
 
-#: app/routers/intake.py:278 app/routers/intake.py:304
-#: app/routers/intake.py:592
+#: app/routers/intake.py:296 app/routers/intake.py:325
+#: app/routers/intake.py:351 app/routers/intake.py:658
 msgid "already in library"
 msgstr "已在书库中"
 
-#: app/routers/intake.py:279 app/routers/intake.py:322
-#: app/routers/intake.py:599
+#: app/routers/intake.py:326 app/routers/intake.py:377
+#: app/routers/intake.py:671
 msgid "ISBN already in library"
 msgstr "该 ISBN 已在书库中"
 
@@ -2069,7 +2069,7 @@ msgstr "文件过大（最大 50 MB）"
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr "该文件不是 UTF-8 文本。请重新导出为 UTF-8（在电子表格软件中：另存为 → CSV UTF-8）后再上传。"
 
-#: app/routers/items_csv.py:231
+#: app/routers/items_csv.py:233
 #, python-format
 msgid "Row %(row)s: %(reason)s"
 msgstr ""
@@ -2228,7 +2228,7 @@ msgstr "未选择目标位置"
 #: app/templates/fragments/item_copy_edit.html:49
 #: app/templates/fragments/trash_list.html:156
 #: app/templates/fragments/trip_row.html:33 app/templates/intake.html:56
-#: app/templates/intake.html:203 app/templates/music.html:77
+#: app/templates/intake.html:246 app/templates/music.html:77
 #: app/templates/valuation_report.html:69
 msgid "No location"
 msgstr "未指定位置"
@@ -3518,35 +3518,35 @@ msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项不�
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项的名称不是文本）。"
 
-#: app/services/audiobookshelf.py:273
+#: app/services/audiobookshelf.py:274
 #, python-format
 msgid "ISBN conflict with Shelf item %(id)s — %(title)s (%(isbn)s)"
 msgstr ""
 
-#: app/services/audiobookshelf.py:309
+#: app/services/audiobookshelf.py:310
 #, python-format
 msgid "Barcode conflict with Shelf item %(id)s — %(title)s (%(barcode)s)"
 msgstr ""
 
-#: app/services/audiobookshelf.py:408
+#: app/services/audiobookshelf.py:409
 #, python-format
 msgid "Failed to connect: HTTP %(code)s"
 msgstr ""
 
-#: app/services/audiobookshelf.py:481
+#: app/services/audiobookshelf.py:482
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 
-#: app/services/audiobookshelf.py:537
+#: app/services/audiobookshelf.py:538
 msgid "unknown item"
 msgstr ""
 
-#: app/services/audiobookshelf.py:540
+#: app/services/audiobookshelf.py:541
 #, python-format
 msgid "Missing title — Audiobookshelf item %(item)s"
 msgstr ""
 
-#: app/services/audiobookshelf.py:549
+#: app/services/audiobookshelf.py:550
 #, python-format
 msgid "Missing Audiobookshelf item ID — %(title)s"
 msgstr ""
@@ -4355,7 +4355,7 @@ msgstr ""
 msgid "location \"%(name)s\" not found"
 msgstr ""
 
-#: app/services/csv_import.py:546
+#: app/services/csv_import.py:549
 msgid "the row could not be compared with the library"
 msgstr ""
 
@@ -6282,7 +6282,7 @@ msgstr "这里还没有内容。要申请借阅，请在你能查看的书库中
 #: app/templates/fragments/settings/library.html:183
 #: app/templates/fragments/settings/library.html:226
 #: app/templates/fragments/settings/library.html:259
-#: app/templates/intake.html:223
+#: app/templates/intake.html:266
 msgid "Add"
 msgstr "添加"
 
@@ -7091,7 +7091,7 @@ msgstr "照片只在内存中分析，不会保存。"
 msgid "Add books to"
 msgstr "添加图书到"
 
-#: app/templates/intake.html:63 app/templates/intake.html:219
+#: app/templates/intake.html:63 app/templates/intake.html:262
 msgid "Owned (uncheck for wishlist)"
 msgstr "已拥有（取消勾选则加入心愿单）"
 
@@ -7163,81 +7163,93 @@ msgstr "正在添加图书…"
 msgid "Looking up metadata for each selected book &mdash; a few seconds per book."
 msgstr "正在为每本选中的书查找资料 &mdash; 每本需要几秒。"
 
+#: app/templates/intake.html:147
+msgid "Done"
+msgstr "完成"
+
+#: app/templates/intake.html:151
+msgid "skipped"
+msgstr "已跳过"
+
+#: app/templates/intake.html:153
+msgid "&mdash; covers are fetched in the background."
+msgstr "&mdash; 封面在后台获取。"
+
+#: app/templates/intake.html:164
+msgid "&mdash; restored from Trash"
+msgstr "&mdash; 已从回收站恢复"
+
+#: app/templates/intake.html:164
+msgid "&mdash; title didn't match the catalogue, added title only &mdash; fix it on the item page"
+msgstr "&mdash; 书名与目录不匹配，仅以书名添加 &mdash; 请在条目页修正"
+
+#: app/templates/intake.html:164
+msgid "&mdash; no metadata found, added title only"
+msgstr "&mdash; 未找到资料，仅以书名添加"
+
+#: app/templates/intake.html:172
+msgid "Scan Another Shelf"
+msgstr "再拍一层书架"
+
 #: app/templates/fragments/audit_report.html:67
 #: app/templates/fragments/audit_strip.html:27
-#: app/templates/fragments/item_copies.html:95 app/templates/intake.html:147
+#: app/templates/fragments/item_copies.html:95 app/templates/intake.html:179
 #: app/templates/trip.html:104
 msgid "Found"
 msgstr "已找到"
 
-#: app/templates/intake.html:147
+#: app/templates/intake.html:179
 msgid "books"
 msgstr "本书"
 
-#: app/templates/fragments/trash_list.html:66 app/templates/intake.html:149
+#: app/templates/intake.html:180
+msgid "Not added yet"
+msgstr ""
+
+#: app/templates/fragments/trash_list.html:66 app/templates/intake.html:182
 msgid "Select all"
 msgstr "全选"
 
-#: app/templates/intake.html:150
+#: app/templates/intake.html:183
 msgid "Deselect all"
 msgstr "取消全选"
 
-#: app/templates/intake.html:184
+#: app/templates/intake.html:219
 msgid "Identified from the cover, not read — double-check"
 msgstr "根据封面识别，并非读取所得 — 请再核对"
 
-#: app/templates/intake.html:185
+#: app/templates/intake.html:220
 msgid "recognized"
 msgstr "按封面识别"
 
-#: app/templates/intake.html:194 app/templates/shelf_fill.html:36
+#: app/templates/intake.html:229 app/templates/shelf_fill.html:36
 msgid "Media type"
 msgstr "媒体类型"
 
-#: app/templates/intake.html:212 app/templates/scan.html:209
+#: app/templates/intake.html:236
+msgid "Not added. The ISBN is that of a book on your wishlist:"
+msgstr ""
+
+#: app/templates/intake.html:238
+msgid "Correct this row, or press Add to add the book without an ISBN."
+msgstr ""
+
+#: app/templates/intake.html:255 app/templates/scan.html:209
 #: app/templates/shelf_fill.html:59
 msgid "Default tags"
 msgstr "默认标签"
 
-#: app/templates/intake.html:214
+#: app/templates/intake.html:257
 msgid "Default tags — e.g. Cookbook; Signed"
 msgstr "默认标签 — 例如：食谱；签名本"
 
-#: app/templates/intake.html:223
+#: app/templates/intake.html:266
 msgid "to Library"
 msgstr "本到书库"
 
-#: app/templates/intake.html:224
+#: app/templates/intake.html:267
 msgid "Adding…"
 msgstr "添加中…"
-
-#: app/templates/intake.html:231
-msgid "Done"
-msgstr "完成"
-
-#: app/templates/intake.html:235
-msgid "skipped"
-msgstr "已跳过"
-
-#: app/templates/intake.html:237
-msgid "&mdash; covers are fetched in the background."
-msgstr "&mdash; 封面在后台获取。"
-
-#: app/templates/intake.html:248
-msgid "&mdash; restored from Trash"
-msgstr "&mdash; 已从回收站恢复"
-
-#: app/templates/intake.html:248
-msgid "&mdash; title didn't match the catalogue, added title only &mdash; fix it on the item page"
-msgstr "&mdash; 书名与目录不匹配，仅以书名添加 &mdash; 请在条目页修正"
-
-#: app/templates/intake.html:248
-msgid "&mdash; no metadata found, added title only"
-msgstr "&mdash; 未找到资料，仅以书名添加"
-
-#: app/templates/intake.html:255
-msgid "Scan Another Shelf"
-msgstr "再拍一层书架"
 
 #: app/templates/fragments/hardcover_search_results.html:15
 #: app/templates/item_detail.html:27

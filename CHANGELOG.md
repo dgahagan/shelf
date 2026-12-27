@@ -6,6 +6,29 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.161.5] - 2026-12-26
+
+When Photo Intake misread an ISBN, a photo of one book could mark another book on your
+wishlist as owned, and the book you photographed was not added.
+
+### Fixed
+
+- **A photo no longer buys a wish for another book.** One wrong digit can give the ISBN of
+  another volume. A photo of "Saga: Volume One" with the ISBN of your wish "Saga: Volume Two"
+  took volume two off your wishlist. Now the title in the photo must fit the wish. If it does
+  not, the wish stays as it is, and the photographed book stays in the list under **Not added
+  yet**, without that ISBN and with a link to the wish. Correct the row, or press **Add** again
+  to add the book without an ISBN.
+
+  Sometimes Shelf asks although it is the right book, because the two titles are written
+  differently: "Hobbit" and "The Hobbit", for example. A wish that is named like its whole
+  series can still be bought by another book of that series: "Dune" by "Dune: House Atreides".
+
+### Changed
+
+- **The rows of a photo are locked while they are being added.** What you typed during an add
+  was not used.
+
 ## [0.161.4] - 2026-12-26
 
 After an Audible import, the page of a book could say that you also have the audiobook when
@@ -10685,6 +10708,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.161.5]: https://github.com/dgahagan/shelf/releases/tag/v0.161.5
 [0.161.4]: https://github.com/dgahagan/shelf/releases/tag/v0.161.4
 [0.161.3]: https://github.com/dgahagan/shelf/releases/tag/v0.161.3
 [0.161.2]: https://github.com/dgahagan/shelf/releases/tag/v0.161.2

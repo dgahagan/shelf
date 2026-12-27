@@ -3983,6 +3983,13 @@ takes a location id — a stale id is refused before settings, providers or
 inserts are touched, never surfaced as a foreign-key failure), then runs each
 row through the metadata pipeline. Photos are never stored.
 
+**The confirm reply has three lists**: `added`, `skipped` and `to_check`. A row is
+in `to_check` when its printed ISBN belongs to a wish with another title. The entry
+names the row by its place in the request, and the wish by id and full title;
+the sentence for the user is in the template. The page keeps those rows in the review
+list, without their ISBN, and drops all others. When a new photo has replaced the
+list meanwhile, the notice names them instead.
+
 **Every model answer becomes rows or a `VisionError`.** An empty list is a
 valid result: the model found nothing. Each adapter first checks its own
 provider's reply around the text (an "unexpected response" when that is not as
@@ -5401,7 +5408,13 @@ holder, and logs, renders and calls providers after its block has closed.
 worse than a duplicate card. A game or DVD matched by title is answered only
 when `item_add.years_agree` accepts the two years; a missing year contradicts
 nothing. Photo intake answers a match on a printed ISBN, or the item that
-`intake._title_holder` finds. For a book type that is an item with the row's
+`intake._title_holder` finds. A printed ISBN buys a book wish only when the row's title fits it
+(`titles_agree`, and neither `record_names_another_volume` nor
+`another_of_the_series`): a misread digit can give the valid ISBN of another volume. `intake._isbn_holder` compares them, so every look by
+ISBN gets the same answer. When they do not fit, the row is treated as one without an ISBN: an
+item found by title answers it, and otherwise it goes back to the user (`to_check`)
+with nothing written. A looked-up ISBN is not compared here, because the lookup has
+checked its title. For a book type `_title_holder` finds an item with the row's
 title and one author in common, compared by `authors.matches`. When the row or
 the item has no author the title alone finds it, but buys it only when no other
 item of that type has the title. Among items that share an author an owned one
