@@ -19,7 +19,7 @@ ways (see [Reading status vs. Hardcover](items.md#reading-status-vs-hardcover))
 — with your ratings and finish dates going both ways and your Hardcover
 reads coming in with their dates; richer metadata and synopses on lookup,
 series completeness checks and one-click "add missing volumes to
-wishlist", import of your Hardcover library, export of your Shelf library to
+wishlist", import of your Hardcover library, export of your Shelf books to
 Hardcover, the **Discover** tab (recommendations), and the **release radar**
 — watch a series and get a daily digest when a new volume is announced (see
 [Series](series.md#watching-for-new-volumes)).
@@ -58,6 +58,8 @@ account is pushed at once when you:
 **Push to Hardcover** on the item page sends the same, and links the book
 first when it is not linked yet. If Hardcover takes the status and rating but
 refuses the finish date, the button says so in red; press it again to retry.
+It also refuses an item that is no longer a book, audiobook, ebook, comic or
+manga, for example on a page left open while the item's type was changed.
 
 Each push sends the book's current status and your rating. A book with no
 rating in Shelf sends none, so it keeps the rating you gave it on
@@ -69,9 +71,10 @@ Hardcover's latest read for the book, or else a new one. Only a full-day
 date is sent; a month- or year-precise date that came from Hardcover is not
 sent back. No finish date is sent for a
 [book read together](items.md#reading-status-vs-hardcover) either, only its
-status and rating. **Export to Hardcover** sends status and rating for every book,
-but no finish dates: up to two more requests per finished book would run a
-large library past Hardcover's daily limit.
+status and rating. **Export to Hardcover** sends status and rating for every
+book, audiobook, ebook, comic and manga that has an ISBN, and for no other
+type. It sends no finish dates: up to two more requests per finished book would
+run a large library past Hardcover's daily limit.
 
 **Reads come in with their dates.** Each sync and **Import library** brings
 in the reads Hardcover holds for a linked book, and links each one to a read
@@ -132,6 +135,13 @@ do not matter: *Les Misérables* matches *Les Miserables*. If several of your
 items fit, the one with exactly the same title comes first, then one with the
 same accents. A title with no letter or digit, such as *???*, is never matched
 by title, and neither is a book with no author.
+
+By ISBN and by title, only a book, audiobook, ebook, comic or manga is taken for
+the book. If several hold the same ISBN, a book comes first. A film, a CD or a
+magazine with that ISBN or title stays as it is, and the book is added beside it.
+An item that is linked to the Hardcover book is found whatever its type. **Add to
+Wishlist** on Discover, the **Wishlist** buttons of a series and those of the coming
+releases look by link and by ISBN in the same way.
 
 If items with one title have authors with the same surname, the first name
 decides: a *Dune* by B. Martin goes to that item and not to the one by A. Martin.

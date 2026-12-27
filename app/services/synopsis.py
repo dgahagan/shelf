@@ -298,16 +298,22 @@ def read(item_id: int):
         return db.execute(_READ, (item_id,)).fetchone()
 
 
-def store_if_empty(item_id: int, seen, text: str) -> bool:
+def store_if_empty(item_id: int, seen, text: str | None) -> bool:
     """Store a found synopsis, if the item still has none and is still the one
     `seen` (`read`'s answer) looked up. True when the item has a synopsis
     afterwards, a person's own included.
+
+    Call it after a search that found nothing too, without a `text`: a person may
+    have typed one meanwhile. That writes nothing, so it does not wait for the lock.
 
     The lookup takes seconds, so the item is read again under the write lock
     that covers the write (G18). A changed series name does not count: it names no
     other book. It opens its own connection: call it outside any other `get_db()`
     block with a statement on it (G112).
     """
+    if not text:
+        now = read(item_id)
+        return bool(now and now["description"])
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         now = db.execute(_READ, (item_id,)).fetchone()

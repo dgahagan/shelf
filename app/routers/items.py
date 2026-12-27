@@ -1468,7 +1468,7 @@ async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"
             hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"],
             series_name=item["series_name"], refused=refused)
 
-    if desc and synopsis_svc.store_if_empty(item_id, item, desc):
+    if synopsis_svc.store_if_empty(item_id, item, desc):
         return {"ok": True}
     closest = None if desc else synopsis_svc.closest_answer(refused)
     return {"ok": False, "message": i18n.gettext("No synopsis found"), **({"closest": closest} if closest else {})}
@@ -1514,7 +1514,7 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
                                     item["isbn"], item["title"], item["authors"], client,
                                     hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"],
                                     series_name=item["series_name"])
-                                found = bool(desc) and synopsis_svc.store_if_empty(listed["id"], item, desc)
+                                found = synopsis_svc.store_if_empty(listed["id"], item, desc)
                         except Exception:
                             logger.exception("Synopsis fetch failed for item %d", listed["id"])
                         results["success" if found else "failed"] += 1

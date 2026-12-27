@@ -94,6 +94,9 @@ Library, and thinner otherwise.
 
 - **New-release alerts for authors** you follow, beyond the series you watch
   (series watching and the Upcoming releases page shipped in 0.73.0).
+- **A notice when an integration stops working**
+  ([#327](https://github.com/dgahagan/shelf/issues/327)), such as a token the
+  service no longer accepts, in the notice bell.
 
 ---
 
@@ -107,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
-| [0.160.2](https://github.com/dgahagan/shelf/releases/tag/v0.160.2) | **The right synopsis, and pages that say what went wrong.** Fetch synopsis and Photo Intake refuse an answer about another book. A press that fails says so, messages are easier to read, and many small faults on the pages are gone. |
-| [0.160.1](https://github.com/dgahagan/shelf/releases/tag/v0.160.1) | **Scans no longer go astray.** A scan is never filed for another person or library, and the next book can be scanned right after you answer a card. Books that share a series name stay separate when you import, link or fetch a synopsis. |
-| [0.160.0](https://github.com/dgahagan/shelf/releases/tag/v0.160.0) | **A light theme.** Shelf follows your device, or your own choice under Account → Theme, thanks to GpsM2. Messages after an action can now be translated, and are in German. |
-| [0.159.0](https://github.com/dgahagan/shelf/releases/tag/v0.159.0) | **Choose books for a trip, and fetch the series of older books.** The trip list suggests unread books and keeps one packing list; it is off until you turn it on. Fetch Missing Series asks Hardcover about the books you already have. Both thanks to GpsM2. |
-| [0.158.0](https://github.com/dgahagan/shelf/releases/tag/v0.158.0) | **A bell for what needs you, and who has finished a book.** The bell lists borrow requests, price drops, new volumes and updates. Finished by is off until you turn it on, thanks to GpsM2. Many small faults in adding and importing are gone. |
+| [0.161.4](https://github.com/dgahagan/shelf/releases/tag/v0.161.4) | **An Audible import in Skip mode links the right volume.** The audiobook of volume 2 no longer shows up as the audiobook of your print volume 1, because the import now uses the subtitle in the file. |
+| [0.161.3](https://github.com/dgahagan/shelf/releases/tag/v0.161.3) | **Export to Hardcover sends books only.** A film, CD or magazine that holds a book's ISBN no longer changes that book's status and rating on your Hardcover shelf. |
+| [0.161.2](https://github.com/dgahagan/shelf/releases/tag/v0.161.2) | **Trying a failed restore again no longer fills the disk.** A restore that does not finish deletes the copy an earlier attempt left, if the new copy holds everything in it. If your library changed in between, both copies stay. |
+| [0.161.1](https://github.com/dgahagan/shelf/releases/tag/v0.161.1) | **A film no longer stands in for a Hardcover book.** The import and Add to Wishlist look at your books, audiobooks, ebooks, comics and manga only. An archive import does what its preview said in two more cases, and a synopsis you type during a search counts. |
+| [0.161.0](https://github.com/dgahagan/shelf/releases/tag/v0.161.0) | **Ask for a newer Shelf once.** A server admin can press **Check now** while the daily update check is off. The answer shows on the version page, and the daily check stays off. |
 ---
 
 ## Suggesting something

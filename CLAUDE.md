@@ -26,6 +26,7 @@ python -m pytest tests/e2e/test_scan.py -v -m e2e            # single E2E file
 make css                   # rebuild committed Tailwind stylesheet + restamp SW_VERSION (required after template/JS changes; right on a monorepo branch, refused on a GitHub PR)
 make check-csrf            # lint: raw fetch() calls must send X-CSRF-Token
 make check-base-path       # lint: every emitted URL carries SHELF_BASE_PATH — {{ base_path }}/… in templates, shelfUrl('/…') in JS
+make check-colours         # lint: every colour follows the light and the dark theme — shelf-* classes, var(--shelf-…) in a style or SVG
 make check-deleted         # lint: every tenant read goes through its scoped *_live view; writes to a household table carry household_id
 make check-alpine          # lint: templates stay compatible with Alpine CSP build
 make check-sw-version      # lint: SW_VERSION matches the precache digest (generated, never hand-edited)
@@ -35,7 +36,7 @@ make badges                # restamp README's test-count badges (generated — r
 make check-badges          # lint: README test-count badges match what pytest collects, and neither suite lost over 5%
 make check-tests           # lint: test conventions — app.main import isolation, CSP-safe waits, page guards, no networkidle wait after a click, no assertion that is always true
 make check-ruff            # lint: ruff (E9 + F — unused imports/variables, redefinitions, syntax errors)
-make checks-fast           # instant offline lints (secrets, csrf, alpine, sw-version, tests, ruff, badges, workflows) — the inner-loop target
+make checks-fast           # instant offline lints (secrets, csrf, colours, alpine, sw-version, tests, ruff, badges, workflows) — the inner-loop target
 make checks                # everything, incl. network check-lock + check-lock-selftest + pip-audit + licenses + check-base-image + check-actions — before a release
 make lock                  # regenerate the hashed requirements*.txt locks from requirements*.in (generated — never hand-edit a .txt)
 make lock-upgrade          # same, taking new versions of indirect dependencies on purpose
@@ -128,6 +129,7 @@ Paths live in `app/config.py` (`DATA_DIR`, `DATABASE_PATH`, `COVERS_DIR`). `from
 - **CSP is strict**: no inline `<script>`, no `eval`. All JS lives in `static/` (vendored — never add a CDN reference).
 - **Alpine is the CSP build**: expressions must be simple/parseable; nested or bracketed `x-model` bindings silently drop input — keep bindings flat (`make check-alpine` enforces).
 - **Never emit a root-relative URL** (Shelf may run under `SHELF_BASE_PATH`): `{{ base_path }}/…` in templates, `shelfUrl('/…')` in JS; `make check-base-path` enforces. Server path variables stay prefix-free and the template prepends `{{ base_path }}`.
+- **Name the theme's colours, never a fixed one**: `shelf-*` classes, or `var(--shelf-…)` in a style or SVG; the values are one list in `static/css/input.css`. Emphasis on a neutral surface is `text-shelf-strong`; `text-white` only on a solid coloured fill in the same class list; never fade text or colour a placeholder (`make check-colours` enforces). Browser tests get a dark device unless they ask for light.
 - **Raw `fetch()` must send the `X-CSRF-Token` header** (`make check-csrf` enforces; HTMX is configured globally in base.html).
 - Tailwind output (`static/css/app.css`) is built locally and committed — run `make css` after changing templates or classes. It also restamps `static/sw.js`'s `SW_VERSION` from the precache digest, so commit both; never hand-edit that constant. **Committing the build is correct on a monorepo branch and refused on a GitHub pull request** — the `generated-output` job rejects a PR carrying `app.css`, the `SW_VERSION` value, a README badge count or a compiled catalog (`app/locales/**/*.mo`), because those collide across a batch of PRs. The same holds for `make i18n`: commit its `.po` and `.mo` output here, while a GitHub PR carries the `.po` only and CI's `restamp` job compiles the `.mo` on `main`. Work here produces no `pull_request` build, so nothing changes for plan tasks, the absorb branch or a release.
 

@@ -27,11 +27,11 @@ from app.services import isbn as isbn_svc
 from app.services import isbn_holder
 from app.services import authors as authors_svc
 from app.services import national
-from app.services import item_add, item_write
+from app.services import item_add, item_write, lists
 from app.services import tags as tags_svc
 from app.services.title_match import (
-    has_subtitle, key_numbers, record_names_another_volume, title_key, titles_agree,
-    titles_match_exactly)
+    another_of_the_series, has_subtitle, key_numbers, names, record_names_another_volume,
+    title_key, titles_agree, titles_match_exactly)
 from app.services.item_write import ItemValueError, insert_item
 from app.services.write_targets import UnknownLocationError, validated_location_id
 
@@ -164,10 +164,37 @@ class IntakeConfirm(BaseModel):
     tags: list[str] = []
 
 
-def _isbn_holder(db, isbn13: str, media_type: str) -> int | None:
-    """The live item of this type stored under any form of the ISBN, if any."""
+class _OtherWish(NamedTuple):
+    """A wish that holds a row's printed ISBN but is called something else."""
+    id: int
+    title: str  # with its separate subtitle
+
+
+def _isbn_holder(db, isbn13: str, media_type: str, *,
+                 printed_beside: str | None) -> int | _OtherWish | None:
+    """The live item of this type stored under any form of the ISBN, if any.
+
+    `printed_beside` is the row's title when the ISBN was printed on the book,
+    and None when a lookup supplied it. Printed digits can be misread, so a
+    wished book that the title does not name comes back as an `_OtherWish`,
+    which must not be bought. The titles are compared as a catalogue record's
+    are after the lookup, and more strictly in one point: two different subtitles
+    are two books, because a wish bought by mistake is worse than a question.
+    """
     row = isbn_holder.live_item(db, isbn13, media_type)
-    return row["id"] if row else None
+    if row is None:
+        return None
+    if (printed_beside is None or media_type not in BOOK_SEARCH_MEDIA_TYPES
+            or not lists.is_member(db, lists.WISHLIST, row["id"])):
+        return row["id"]
+    title, subtitle = db.execute(
+        "SELECT title, subtitle FROM items_live WHERE id = ?", (row["id"],)).fetchone()
+    full_title = names(title, subtitle)[-1]
+    if (titles_agree(printed_beside, title)
+            and not record_names_another_volume(printed_beside, title, subtitle)
+            and not another_of_the_series(printed_beside, full_title)):
+        return row["id"]
+    return _OtherWish(row["id"], full_title)
 
 
 class _TitleHolder(NamedTuple):
@@ -257,20 +284,40 @@ def _skip_reason(db, item_id: int, reason: str, *, firm: bool, owned: bool,
     return reason
 
 
+def _answer_other_wish(db, wish: _OtherWish, title: str, authors: str, media_type: str, *,
+                       lookup_authors: str | None, owned: bool,
+                       location_id: int | None) -> str | _OtherWish:
+    """Answer a row whose printed ISBN is that of `wish`, as if none had been
+    printed: the reason to skip it when its title and authors find an item, else
+    `wish`, and the person checks the row."""
+    holder = _title_holder(db, title, authors, media_type, None, lookup_authors=lookup_authors)
+    if holder is None:
+        return wish
+    return _skip_reason(db, holder.id, i18n.gettext("already in library"), firm=holder.may_buy,
+                        owned=owned, location_id=location_id)
+
+
 def _answer_held(db, title: str, authors: str, media_type: str, printed_isbn13: str | None,
                  *, owned: bool, location_id: int | None,
-                 lookup_authors: str | None = None) -> str | None:
+                 lookup_authors: str | None = None) -> str | _OtherWish | None:
     """Answer a row the library already holds, by printed ISBN or by title and
-    authors, and return why it is skipped; None when neither finds an item.
+    authors, and return why it is skipped; None when neither finds an item. An
+    `_OtherWish` when only the ISBN finds one, and it is a wish for another book.
 
     Asked before the lookups and again before each insert, and declared once so
     the two cannot drift. The second time, `lookup_authors` is what the lookup
     knows of a row whose author was not read. The title's reason comes first,
-    but the ISBN names the copy in the photo, so it says which item to answer.
-    For the same reason a title match does not buy an item that is stored under
-    another ISBN: it is another edition than the one in the photo.
+    but an ISBN whose item the title fits names the copy in the photo, so it
+    says which item to answer. For the same reason a title match does not buy an
+    item that is stored under another ISBN: it is another edition than the one
+    in the photo.
     """
-    by_isbn = _isbn_holder(db, printed_isbn13, media_type) if printed_isbn13 else None
+    by_isbn = (_isbn_holder(db, printed_isbn13, media_type, printed_beside=title)
+               if printed_isbn13 else None)
+    if isinstance(by_isbn, _OtherWish):
+        return _answer_other_wish(db, by_isbn, title, authors, media_type,
+                                  lookup_authors=lookup_authors, owned=owned,
+                                  location_id=location_id)
     by_title = _title_holder(db, title, authors, media_type, printed_isbn13,
                              lookup_authors=lookup_authors)
     if by_isbn is None and by_title is None:
@@ -305,10 +352,12 @@ def _answer_held_as_catalogued(
         owned=owned, location_id=location_id)
 
 
-def _answer_lost_race(isbn13: str | None, media_type: str, *, firm: bool, owned: bool,
-                      location_id: int | None) -> str | None:
+def _answer_lost_race(isbn13: str | None, title: str, authors: str, media_type: str, *,
+                      printed: bool, lookup_authors: str | None, firm: bool, owned: bool,
+                      location_id: int | None) -> str | _OtherWish | None:
     """Why an insert that raised `IntegrityError` is a skip, or None when no
-    other item holds its ISBN and the error must propagate.
+    other item holds its ISBN and the error must propagate. An `_OtherWish` as
+    in `_answer_held`, when the ISBN was `printed` on the book.
 
     Call it after the insert's own block has closed: that block's rollback
     removes the row's own partial write, which this would otherwise find and
@@ -318,9 +367,22 @@ def _answer_lost_race(isbn13: str | None, media_type: str, *, firm: bool, owned:
         return None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        holder = _isbn_holder(db, isbn13, media_type)
-        return holder and _skip_reason(db, holder, i18n.gettext("ISBN already in library"),
-                                       firm=firm, owned=owned, location_id=location_id)
+        holder = _isbn_holder(db, isbn13, media_type, printed_beside=title if printed else None)
+        if holder is None:
+            return None
+        if isinstance(holder, _OtherWish):
+            return _answer_other_wish(db, holder, title, authors, media_type,
+                                      lookup_authors=lookup_authors, owned=owned,
+                                      location_id=location_id)
+        return _skip_reason(db, holder, i18n.gettext("ISBN already in library"),
+                            firm=firm, owned=owned, location_id=location_id)
+
+
+def _not_added(title: str, answer: str | _OtherWish) -> tuple[str, dict, None]:
+    """What `_confirm_one` returns for a row that a held item answered."""
+    if isinstance(answer, _OtherWish):
+        return "to_check", {"title": title, "wish": answer._asdict()}, None
+    return "skipped", {"title": title, "reason": answer}, None
 
 
 async def _confirm_one(
@@ -328,12 +390,13 @@ async def _confirm_one(
     location_id: int | None, owned: bool, hc_token: str | None,
     google_api_key: str | None, creds: dict[str, str | None],
 ) -> tuple[str, dict, int | None]:
-    """Resolve one confirmed row to an ``added``/``skipped`` entry.
+    """Resolve one confirmed row to an ``added``/``skipped``/``to_check`` entry.
 
-    Returns (status, entry, item_id) where status is "added" or "skipped"
-    and item_id is the new row's id (None when skipped). Numbered steps
-    below match the plan; step 2 is deliberately left empty for T6's
-    ISBN-first cascade.
+    Returns (status, entry, item_id) where status is "added", "skipped" or
+    "to_check" and item_id is the new row's id (None unless added). "to_check"
+    is a row whose printed ISBN is that of a wish for another book: nothing is
+    written, and the person decides. Numbered steps below match the plan; step 2
+    is deliberately left empty for T6's ISBN-first cascade.
     """
     title = book.title.strip()
     media_type = book.media_type
@@ -353,13 +416,15 @@ async def _confirm_one(
     # would stall every other writer, so the re-check inside the insert block
     # below is the guard that decides that. Do not collapse the two. A book row
     # with a printed ISBN but no author goes on to the lookup when the title's
-    # item has another ISBN: only the lookup's author says whose book it is.
+    # item has another ISBN: only the lookup's author says whose book it is. A
+    # row whose printed ISBN is that of a wish with another title ends here too,
+    # without a lookup.
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        reason = _answer_held(db, title, book.authors or "", media_type, printed_isbn13,
+        answer = _answer_held(db, title, book.authors or "", media_type, printed_isbn13,
                               owned=owned, location_id=location_id)
-        if reason is not None:
-            return "skipped", {"title": title, "reason": reason}, None
+        if answer is not None:
+            return _not_added(title, answer)
 
     # 2. A printed ISBN, if one survived re-validation, buys the full scan
     # cascade.
@@ -389,22 +454,22 @@ async def _confirm_one(
                 (record for record in (metadata, hc_ids) if record.get("title")
                  and record_names_another_volume(title, record["title"], record.get("subtitle"))), None)
             if titles_agree(title, metadata.get("title")) and another_volume is None:
+                found = metadata.get("authors")
                 try:
                     with get_db() as db:
                         # G18, as at step 4-pre below: ask again under the lock
                         # that the insert uses, on the title in the photo and
                         # then on the one about to be stored.
                         db.execute("BEGIN IMMEDIATE")
-                        found = metadata.get("authors")
-                        reason = _answer_held(
+                        answer = _answer_held(
                             db, title, book.authors or "", media_type, printed_isbn13,
                             owned=owned, location_id=location_id, lookup_authors=found)
-                        if reason is None:
-                            reason = _answer_held_as_catalogued(
+                        if answer is None:
+                            answer = _answer_held_as_catalogued(
                                 db, title, metadata["title"], book.authors or "", media_type,
                                 printed_isbn13, lookup_authors=found, owned=owned,
                                 location_id=location_id)
-                        if reason is None:
+                        if answer is None:
                             item_id = items_common._save_item(
                                 metadata, printed_isbn13, media_type, location_id,
                                 "photo_intake", hc_ids, owned=bool(owned), db=db)
@@ -412,12 +477,13 @@ async def _confirm_one(
                     # A location deleted after the boundary check can still
                     # raise the same FK exception; classify ISBN races before
                     # allowing the invariant failure to propagate.
-                    reason = _answer_lost_race(printed_isbn13, media_type, firm=True,
-                                               owned=owned, location_id=location_id)
-                    if reason is None:
+                    answer = _answer_lost_race(
+                        printed_isbn13, title, book.authors or "", media_type, printed=True,
+                        lookup_authors=found, firm=True, owned=owned, location_id=location_id)
+                    if answer is None:
                         raise
-                if reason is not None:
-                    return "skipped", {"title": title, "reason": reason}, None
+                if answer is not None:
+                    return _not_added(title, answer)
                 # Read the restore flag before item_id is used for anything
                 # else. No cover guard needed here: this row's cover, if any,
                 # comes off the cover queue below (confirm_books ->
@@ -571,11 +637,11 @@ async def _confirm_one(
             # committed during the lookup window is visible to these queries and
             # was not visible to those. This is the guard that decides. A book row
             # without an author now has the accepted answer's, if there is one.
-            reason = _answer_held(db, book.title.strip(), book.authors or "", media_type,
+            answer = _answer_held(db, book.title.strip(), book.authors or "", media_type,
                                   printed_isbn13, owned=owned, location_id=location_id,
                                   lookup_authors=meta.get("authors"))
-            if reason is not None:
-                return "skipped", {"title": book.title.strip(), "reason": reason}, None
+            if answer is not None:
+                return _not_added(book.title.strip(), answer)
 
             # 4a. The dupe check at step 1 ran on the row's *read* title. A lookup
             # that resolved 'SPIDER-MAN 2' to *Marvel's Spider-Man 2* has moved the
@@ -589,15 +655,21 @@ async def _confirm_one(
                     (title, media_type),
                 ).fetchone()
                 if resolved_dupe:
-                    return "skipped", {"title": title, "reason": i18n.gettext("already in library")}, None
+                    return _not_added(title, i18n.gettext("already in library"))
 
             # 4. ISBN dupe check, scoped to media type.
             if isbn13:
-                holder = _isbn_holder(db, isbn13, media_type)
+                holder = _isbn_holder(
+                    db, isbn13, media_type,
+                    printed_beside=book.title.strip() if printed_isbn13 else None)
+                if isinstance(holder, _OtherWish):
+                    return _not_added(title, _answer_other_wish(
+                        db, holder, book.title.strip(), book.authors or "", media_type,
+                        lookup_authors=meta.get("authors"), owned=owned, location_id=location_id))
                 if holder is not None:
-                    return "skipped", {"title": title, "reason": _skip_reason(
+                    return _not_added(title, _skip_reason(
                         db, holder, i18n.gettext("ISBN already in library"),
-                        firm=isbn_is_firm, owned=owned, location_id=location_id)}, None
+                        firm=isbn_is_firm, owned=owned, location_id=location_id))
 
             # 5. Insert.
             item_id = insert_item(
@@ -632,11 +704,13 @@ async def _confirm_one(
         # A location deleted after the boundary check can still fail the FK
         # invariant here; an ISBN race is classified separately. The block has
         # closed, so what the insert wrote is gone.
-        reason = _answer_lost_race(isbn13, media_type, firm=isbn_is_firm, owned=owned,
-                                   location_id=location_id)
-        if reason is None:
+        answer = _answer_lost_race(
+            isbn13, book.title.strip(), book.authors or "", media_type,
+            printed=bool(printed_isbn13), lookup_authors=meta.get("authors"),
+            firm=isbn_is_firm, owned=owned, location_id=location_id)
+        if answer is None:
             raise
-        return "skipped", {"title": title, "reason": reason}, None
+        return _not_added(title, answer)
 
     # Read the restore flag before item_id is used for anything else.
     restored = item_write.was_restored(item_id)
@@ -672,7 +746,7 @@ async def confirm_books(payload: IntakeConfirm):
     except UnknownLocationError:
         return {"ok": False, "message": i18n.gettext(_LOCATION_ERROR)}
 
-    added, skipped = [], []
+    added, skipped, to_check = [], [], []
     new_item_ids: list[int] = []
 
     with get_db() as db:
@@ -692,7 +766,7 @@ async def confirm_books(payload: IntakeConfirm):
 
     with tags_svc.default_tags(";".join(payload.tags)):
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-            for book in payload.books:
+            for row, book in enumerate(payload.books):
                 title = book.title.strip()
                 if not title:
                     continue
@@ -710,6 +784,9 @@ async def confirm_books(payload: IntakeConfirm):
                 if status == "added":
                     added.append(entry)
                     new_item_ids.append(item_id)
+                elif status == "to_check":
+                    # By its place: two rows can have one title.
+                    to_check.append({"row": row, **entry})
                 else:
                     skipped.append(entry)
 
@@ -717,4 +794,4 @@ async def confirm_books(payload: IntakeConfirm):
         from app.routers import items_common
         background.spawn(items_common._enrich_import_covers(new_item_ids))
 
-    return {"ok": True, "added": added, "skipped": skipped}
+    return {"ok": True, "added": added, "skipped": skipped, "to_check": to_check}

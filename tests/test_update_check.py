@@ -77,20 +77,20 @@ def github(monkeypatch):
 
 
 @pytest.mark.parametrize("switch", [None, "0", "", "true", b"1", "1 "])
-async def test_off_sends_nothing_and_writes_nothing(switch, update_check_calls):
+async def test_off_the_daily_check_sends_nothing_and_writes_nothing(switch, update_check_calls):
     rows = {"update_check_tried": "5", "update_check_result": "ok", "update_check_answer": OLD}
     if switch is not None:
         rows["update_check"] = switch
     _store(**rows)
     await update_check.run_if_due()
-    assert await update_check.check(update_check.MINUTE) == "off"
+    assert await update_check.check(update_check.DAY) == "off"
     assert update_check_calls == []
     assert _rows() == rows
 
 
 async def test_a_new_database_is_off(update_check_calls):
     await update_check.run_if_due()
-    assert await update_check.check(update_check.MINUTE) == "off"
+    assert await update_check.check(update_check.DAY) == "off"
     assert update_check_calls == [] and _rows() == {}
 
 
@@ -110,15 +110,58 @@ async def test_off_and_on_again_buys_no_second_request(answers):
     assert len(calls) == 1
 
 
+# --- A press while the daily check is off ---
+
+
+def _press():
+    return update_check.check(update_check.MINUTE, pressed=True)
+
+
+@pytest.mark.parametrize("switch", [None, "0", "", "true", b"1", "1 "])
+async def test_a_press_while_off_asks_once_and_leaves_the_switch(answers, switch):
+    calls = answers()
+    before = {} if switch is None else {"update_check": switch}
+    _store(**before)
+    assert await _press() == "claimed"
+    assert await _press() == "wait"
+    assert len(calls) == 1
+    rows = _rows()
+    assert abs(time.time() - float(rows.pop("update_check_tried"))) < 60
+    assert json.loads(rows.pop("update_check_answer")) == {"version": "9.8.7", "notes": "- New"}
+    assert rows == {**before, "update_check_result": "ok"}
+
+
+async def test_the_first_daily_check_comes_a_day_after_the_press(answers, monkeypatch):
+    now = 1_800_000_000.0
+    monkeypatch.setattr(update_check.time, "time", lambda: now)
+    calls = answers()
+    await _press()
+    _switch(True)
+    now += 86399
+    await update_check.run_if_due()
+    assert len(calls) == 1
+    now += 1
+    await update_check.run_if_due()
+    assert len(calls) == 2
+
+
+async def test_saving_as_off_after_a_press_keeps_only_the_time(answers):
+    answers()
+    await _press()
+    assert set(_rows()) == {"update_check_tried", "update_check_result", "update_check_answer"}
+    _switch(False)
+    assert set(_rows()) == {"update_check_tried"}
+
+
 # --- One request at a time ---
 
 
-@pytest.mark.parametrize("other", ["press", "job"])
-async def test_two_at_once_make_one_request(answers, other):
+@pytest.mark.parametrize("on, other", [(True, "press"), (True, "job"), (False, "press")])
+async def test_two_at_once_make_one_request(answers, on, other):
     calls = answers()
-    _switch(True)
-    second = update_check.check(update_check.MINUTE) if other == "press" else update_check.run_if_due()
-    words = await asyncio.gather(update_check.check(update_check.MINUTE), second)
+    _switch(on)
+    second = _press() if other == "press" else update_check.run_if_due()
+    words = await asyncio.gather(_press(), second)
     assert words[0] == "claimed" and words[1] in ("wait", None)
     assert len(calls) == 1
 
@@ -162,8 +205,20 @@ async def test_when_the_next_request_is_due(answers, monkeypatch, who, age, asks
     if who == "job":
         await update_check.run_if_due()
     else:
-        await update_check.check(update_check.MINUTE)
+        await _press()
     assert len(calls) == asks
+
+
+def _is_locked():
+    """Does another connection hold the write lock?"""
+    rival = sqlite3.connect(config.DATABASE_PATH, timeout=0)
+    try:
+        rival.execute("BEGIN IMMEDIATE")
+        return False
+    except sqlite3.OperationalError:
+        return True
+    finally:
+        rival.close()
 
 
 async def test_the_switch_is_read_under_the_write_lock(answers, monkeypatch):
@@ -173,18 +228,26 @@ async def test_the_switch_is_read_under_the_write_lock(answers, monkeypatch):
     locked = []
 
     def is_on(db, real=update_check.is_on):
-        rival = sqlite3.connect(config.DATABASE_PATH, timeout=0)
-        try:
-            rival.execute("BEGIN IMMEDIATE")
-            locked.append(False)
-        except sqlite3.OperationalError:
-            locked.append(True)
-        finally:
-            rival.close()
+        locked.append(_is_locked())
         return real(db)
 
     monkeypatch.setattr(update_check, "is_on", is_on)
     assert await update_check.check(update_check.MINUTE) == "claimed"
+    assert locked == [True, True]
+
+
+async def test_a_press_reads_the_time_under_the_write_lock(answers, monkeypatch):
+    """A press never reads the switch, so the test above says nothing about it."""
+    answers()
+    locked = []
+
+    def stored(db, key, real=update_check._stored):
+        if key == "update_check_tried":
+            locked.append(_is_locked())
+        return real(db, key)
+
+    monkeypatch.setattr(update_check, "_stored", stored)
+    assert await _press() == "claimed"
     assert locked == [True, True]
 
 
@@ -350,21 +413,33 @@ async def test_a_bug_is_not_hidden(monkeypatch):
 # --- The switch or the database changed while the request was open ---
 
 
-async def test_an_answer_after_switching_off_is_not_saved(answers):
+async def test_a_daily_answer_after_switching_off_is_not_saved(answers):
     calls = answers(during=lambda: _switch(False))
     _store(update_check="1", update_check_answer=OLD)
-    assert await update_check.check(update_check.MINUTE) == "claimed"
+    await update_check.run_if_due()  # the job's own call, so that its flag counts
     assert len(calls) == 1
     assert set(_rows()) == {"update_check_tried"}
 
 
-async def test_an_answer_after_a_restored_backup_is_not_saved(answers):
+async def test_the_answer_of_a_press_after_switching_off_is_saved(answers):
+    calls = answers(during=lambda: _switch(False))
+    _store(update_check="1", update_check_answer=OLD)
+    assert await _press() == "claimed"
+    assert len(calls) == 1
+    rows = _rows()
+    assert set(rows) == {"update_check_tried", "update_check_result", "update_check_answer"}
+    assert rows["update_check_result"] == "ok"
+    assert json.loads(rows["update_check_answer"])["version"] == "9.8.7"
+
+
+@pytest.mark.parametrize("pressed", [False, True])
+async def test_an_answer_after_a_restored_backup_is_not_saved(answers, pressed):
     """The backup has the check on too, so only its time tells them apart."""
     restored = {"update_check": "1", "update_check_tried": "1700000000.5",
                 "update_check_result": "unreachable", "update_check_answer": OLD}
     calls = answers(during=lambda: _store(**restored))
     _switch(True)
-    assert await update_check.check(update_check.MINUTE) == "claimed"
+    assert await update_check.check(update_check.MINUTE, pressed=pressed) == "claimed"
     assert len(calls) == 1
     assert _rows() == restored
 
@@ -455,10 +530,14 @@ def test_a_newer_version_comes_with_its_notes_and_links():
     )
 
 
-def test_nothing_is_newer_while_the_check_is_off():
-    _store(update_check="0", update_check_answer=_answer("1.2.0"))
-    assert _newer("1.1.0") is None
-    assert _state() == update_check.State(is_on=False)
+def test_while_off_home_and_the_bell_are_quiet_and_the_version_page_is_not(admin_user):
+    _store(update_check="0", update_check_tried="1700000000", update_check_result="ok",
+           update_check_answer=_answer("1.2.0"))
+    assert _newer("1.1.0").version == "1.2.0"
+    assert _state() == update_check.State(False, "2023-11-14 22:13 UTC", "ok")
+    with get_db() as db:
+        assert update_check.newest(db, _build("1.1.0")) is None
+    assert _on_home(admin_user) is None
 
 
 BROKEN_ANSWERS = [
@@ -477,12 +556,13 @@ BROKEN_ANSWERS = [
 ]
 
 
+@pytest.mark.parametrize("on", [True, False])
 @pytest.mark.parametrize("value", BROKEN_ANSWERS)
-def test_a_stored_answer_that_is_not_usable_shows_nothing(value):
-    _store(update_check="1", update_check_tried="1700000000", update_check_result="ok",
+def test_a_stored_answer_that_is_not_usable_shows_nothing(value, on):
+    _store(update_check="1" if on else "0", update_check_tried="1700000000", update_check_result="ok",
            update_check_answer=value)
     assert _newer("1.0.0") is None
-    assert _state() == update_check.State(is_on=True, tried="2023-11-14 22:13 UTC")
+    assert _state() == update_check.State(is_on=on, tried="2023-11-14 22:13 UTC")
     assert _state(None).newest is None
 
 
@@ -523,11 +603,12 @@ def test_an_update_takes_the_notice_away(monkeypatch, update_check_calls):
     assert update_check_calls == []
 
 
+@pytest.mark.parametrize("on", [True, False])
 @pytest.mark.parametrize("result", ["ok", "unreachable", "unusable"])
-def test_the_state_after_an_attempt(result):
-    _store(update_check="1", update_check_tried="1700000000.25", update_check_result=result,
+def test_the_state_after_an_attempt(result, on):
+    _store(update_check="1" if on else "0", update_check_tried="1700000000.25", update_check_result=result,
            update_check_answer=_answer("1.2.0"))
-    assert _state() == update_check.State(True, "2023-11-14 22:13 UTC", result)
+    assert _state() == update_check.State(on, "2023-11-14 22:13 UTC", result)
     assert _state(None).newest == ("1.2.0" if result == "ok" else None)
 
 
@@ -538,6 +619,8 @@ def test_the_state_after_an_attempt(result):
 def test_an_unreadable_time_reads_as_never_tried(rows):
     _store(update_check="1", update_check_result="ok", update_check_answer=_answer("1.2.0"), **rows)
     assert _state() == update_check.State(is_on=True)
+    _store(update_check="0")
+    assert _state() == update_check.State(is_on=False)
 
 
 @pytest.mark.parametrize("result", [None, "", "<b>", b"ok"])
@@ -593,6 +676,15 @@ def test_nothing_is_dismissed_without_a_stored_answer(admin_user):
     _store(update_check="1")
     _dismiss(admin_user, "1.0.0")
     assert _dismissed_rows() == {}
+
+
+def test_nothing_is_dismissed_while_the_check_is_off(admin_user):
+    _store(update_check_answer=_answer("1.2.0"))
+    _dismiss(admin_user, "1.2.0")
+    assert _dismissed_rows() == {}
+    _store(update_check="1")
+    _dismiss(admin_user, "1.2.0")
+    assert _dismissed_rows() == {admin_user["id"]: "1.2.0"}
 
 
 @pytest.mark.parametrize("stored", ["soon", "1.9", b"1.9.0"])

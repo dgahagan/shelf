@@ -6214,8 +6214,12 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
   `test_komga_full_integration.py:123` pin the `<script>` tag lines in
   `item_detail.html`, so each tag was wrapped with its line unchanged
   (`8c31fef`). The impl plan's guard table had called for the extended form.
-- **Verify:** `grep -rln "read_text()" tests/ | xargs grep -lE "\.html"`
-  lists the tests that read template source.
+  The same holds for `static/js/*.js`: `tests/test_intake.py` pins lines of
+  `intake.js`, and a plan that rewrote `confirm()` did not list that file
+  (plan review of `photo-isbn-of-another-wish`, 2026-12-26; `ab964d5f`). There the
+  pinned line had to change, so the test was updated and still proves its fact.
+- **Verify:** `grep -rln "read_text()" tests/ | xargs grep -lE "\.(html|js)"`
+  lists the tests that read template or script source.
 - **Status:** documented.
 
 ## G129 — When a choice's explanation lives only in a `title` attribute
@@ -8460,6 +8464,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   Not `mode=ro`, and not `get_db()`. And when the inspection decides whether
   Shelf may write at all, nothing may log through the `app` logger before it
   with `SQLiteHandler` attached, which includes a warning logged at import.
+  **One exception:** a file that nobody writes, such as a saved copy, opens with
+  `mode=ro&immutable=1` and leaves nothing beside it. `immutable` ignores a WAL
+  or a journal, so check first that no side file is there
+  (`_open_saved` in `app/services/db_restore.py`).
 - **Why:** `mode=ro` cannot replay the rollback journal a crash leaves, so it
   raises `attempt to write a readonly database` on a healthy file, and it
   leaves `-wal` and `-shm` beside a cleanly closed WAL one. `get_db()` sets
@@ -9867,15 +9875,20 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 ## G305 — When several records of one file compete for a new identifier
 
 - **Rule:** let a record claim an identifier only if it could be written, asked
-  with the same check the import uses. Settle a live record and its deleted twin
-  before any claim, by reading all records first, never by their order in the file.
+  with the same check the import uses. There are two ways to write one: a new item,
+  and an update of the item that another identifier found. Ask for both. Settle a
+  live record and its deleted twin before any claim, by reading all records first,
+  never by their order in the file, and with the same question.
 - **Why:** the pairing decides every repeat before the first insert. A record that
   is refused later leaves its claim behind, and the good record after it is dropped.
   A deleted twin that comes first gives a live book its old details.
 - **Evidence:** 2026-12-25, at `787e4ede`: a record with bad `copies` before a good
   one of the same ISBN added no book, and a deleted record's title and publisher
-  were written over a held book.
-- **Verify:** `python -m pytest tests/test_archive_isbn_forms.py -q -k "gives_the_details or cannot_be_added"`
+  were written over a held book. 2026-12-26, at `64c92ed0`: a record matched by its
+  barcode wrote the ISBN, and the preview still listed the next record of that ISBN as
+  new. With bad `copies`, which an update never reads, a deleted twin went first and
+  the live book lost its update.
+- **Verify:** `python -m pytest tests/test_archive_isbn_forms.py -q -k "gives_the_details or cannot_be_added or barcode_match"`
 - **Status:** pinned for the portable archive. A record that passes the check and
   then fails in the database still keeps its claim.
 

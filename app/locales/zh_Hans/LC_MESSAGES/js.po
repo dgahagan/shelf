@@ -302,7 +302,7 @@ msgstr "连接失败"
 msgid "Failed"
 msgstr "失败"
 
-#: static/js/components-item.js:657 static/js/intake.js:417
+#: static/js/components-item.js:657 static/js/intake.js:420
 msgid "Author(s)"
 msgstr "作者"
 
@@ -892,35 +892,45 @@ msgstr ""
 msgid "Analysis failed: the server did not answer as expected. Try again."
 msgstr ""
 
-#: static/js/intake.js:379 static/js/intake.js:383
+#: static/js/intake.js:382 static/js/intake.js:386
 msgid "Analysis failed"
 msgstr "分析失败"
 
-#: static/js/intake.js:464
-msgid "Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again."
-msgstr ""
-
-#: static/js/intake.js:474
+#: static/js/intake.js:452
 #, python-brace-format
 msgid "Added {added} item, skipped {skipped}"
 msgstr ""
 
-#: static/js/intake.js:474
+#: static/js/intake.js:452
 #, python-brace-format
 msgid "Added {added} items, skipped {skipped}"
 msgstr ""
 
-#: static/js/intake.js:476
+#: static/js/intake.js:454
 #, python-brace-format
 msgid "Added {count} item"
 msgstr "已添加 {count} 个条目"
 
-#: static/js/intake.js:476
+#: static/js/intake.js:454
 #, python-brace-format
 msgid "Added {count} items"
 msgstr "已添加 {count} 个条目"
 
-#: static/js/intake.js:478 static/js/intake.js:480 static/js/intake.js:483
+#: static/js/intake.js:461
+#, python-brace-format
+msgid "Not added, needs a check: {titles} and {count} more"
+msgstr ""
+
+#: static/js/intake.js:462
+#, python-brace-format
+msgid "Not added, needs a check: {titles}"
+msgstr ""
+
+#: static/js/intake.js:505
+msgid "Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again."
+msgstr ""
+
+#: static/js/intake.js:515 static/js/intake.js:517 static/js/intake.js:520
 msgid "Add failed"
 msgstr "添加失败"
 

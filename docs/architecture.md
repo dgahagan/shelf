@@ -715,7 +715,8 @@ be turned off.
   prints them with its normal escaping. Nothing is marked safe, and these notes
   need no network call. The link pattern must stay linear on hostile text, because
   the notes of a newer version come from outside.
-- **The update check is off unless a server admin turned it on.**
+- **Shelf asks for a newer version by itself only while a server admin has the
+  daily check on. A press on Check now asks once, whatever the switch says.**
   `app/services/update_check.py` holds all of it: the rows, the one request, the
   validation and what the pages show. Four server-wide `settings` rows:
   `update_check` (only `1` is on; an absent row is off, so it is not a feature
@@ -729,10 +730,19 @@ be turned off.
   - **An attempt is claimed in the database before the request.** `claim()` reads
     the switch and the time under `BEGIN IMMEDIATE`, and writes the new time. Only
     the caller that wrote it asks: the daily job after a day, **Check now** after a
-    minute. A crash repeats nothing, and a time in the future counts as due.
-    `_save()` writes only while the switch is on and the stored time is still its
-    own, so an answer that arrives after a switch-off or a restored backup is
-    dropped.
+    minute. Both share the one time, so the next daily check comes a day after a
+    press. A crash repeats nothing, and a time in the future counts as due.
+    `_save()` takes the same lock and writes only while the stored time is still
+    its own, so an answer that arrives after a restored backup is dropped.
+  - **A press does not need the switch.** The route passes `pressed=True`, the job
+    never does. Without it, `claim()` refuses while the switch is off, and
+    `_save()` drops an answer that arrives after a switch-off. With it, neither
+    looks at the switch. The switch itself is never written here.
+  - **The notices belong to the daily check.** `newest()` (the bell),
+    `home_notice()` (the Home card) and `dismiss()` do nothing while the switch is
+    off. `newer()` and `state()` (the version page) do not ask, so an answer found
+    by a press shows there only. Saving the switch as off deletes the result and
+    the answer and keeps the time.
   - **The request** is one GET to `api.github.com` with a fixed User-Agent: no
     retry, no redirect, 64 KB, ten seconds in total. It carries no installed
     version. `config.update_check_url()` names the address. It has no row in
@@ -1472,7 +1482,13 @@ any of them. The archive has one exception: it never carries
   meanwhile is sent last; a refused finish (`FINISH_REFUSED`) is answered as
   a partial success with the entry still linked. The export stream sends
   status and rating through `push_item_to_hardcover` and never reconciles
-  dates. Bulk edit and the read routes push nothing. Coming in is
+  dates. **Only books go out.** Every way out checks `BOOK_MEDIA_TYPES` on
+  the row it is about to send: the export's snapshot, the single push,
+  `push_reading_state` and `_push_finish`. The check is not in
+  `push_item_to_hardcover`, because a caller's dict may carry no type, and a
+  missing one would have to mean "allowed". The stored Hardcover ids stay, so
+  an item changed back to a book is linked as before. Bulk edit and the read
+  routes push nothing. Coming in is
   fill-only (`fill_personal_if_unset` for the rating,
   `reading.merge_remote_reads` for reads, below), so a value set in both
   places converges on Shelf's at the next push.
@@ -1890,7 +1906,8 @@ it; `db_restore.restore` does the rest, in this order:
 6. Save the live database as `shelf_before_restore_<YYYYMMDD_HHMMSS>.db` in
    `DATA_DIR`, mode 0600. It is written under a temp name and renamed when
    complete.
-7. Copy the temp file over the live database.
+7. Copy the temp file over the live database. If this fails, delete the
+   earlier saved copies that the one from step 6 makes redundant (below).
 8. Clear the nav, feature, currency and Trash-count caches, delete old saved
    copies, and log what the migrations did. Earlier, those rows would go into the replaced database.
 
@@ -1911,9 +1928,27 @@ whose text is the message on the card.
   because SQLite otherwise waits that timeout out before each callback.
 - **Three saved copies stay** (`KEEP_SAVED`): the one just made, whatever its
   name says, because local time goes back an hour once a year, and the newest
-  two others. Only a regular file whose whole name fits the pattern is ever
-  deleted, and only after a restore succeeded. If step 7 fails, the copy from
-  step 6 stays and the log names it.
+  two others. This rule runs only after a restore succeeded. Only a regular
+  file whose whole name fits the pattern is ever deleted, by this rule or the
+  next.
+- **A failed step 7 deletes only redundant copies.** The copy from step 6 stays
+  and the log names it. An earlier copy goes when the new one passes
+  `PRAGMA integrity_check` and holds everything the earlier one holds:
+  `sqlite_master` is equal, every table has the same rows, value by value and
+  type by type, and `log_entries` may only have gained rows (every older row is
+  still there). `sqlite_sequence` is equal but for the `log_entries` row.
+  Without this, each retry on a full disk leaves another full-size file.
+  - The rows are compared in Python. SQL `EXCEPT` and `=` follow the column's
+    collation (`users.username` is `NOCASE`, so `dan` and `Dan` would match),
+    and `EXCEPT` ignores repeated rows. Python's `1 == 1.0` is why the type is
+    compared too.
+  - Both files are opened `mode=ro&immutable=1`, so that no `-wal` or `-shm`
+    appears beside them on a disk that may be full. `immutable` ignores a WAL,
+    so a `-wal`, `-shm` or `-journal` file beside either copy keeps the earlier
+    one.
+  - Doubt keeps the copy: a damaged new copy deletes nothing, and an earlier
+    copy that cannot be read or compared stays. An error in the clean-up is
+    logged and does not change the refusal.
 
 `app/main.py` attaches `SQLiteHandler`, which writes the `app` logger's records
 to `log_entries`, **below** its app imports. `app.config` can log a warning
@@ -2463,11 +2498,13 @@ an item: a later one counts once every row before it has failed. An archive reco
 found counts for the new title only when its update would pass every check the
 preview knows; otherwise the item stays under its old title. A second record
 that an ISBN or a barcode leads to the same item is a `repeat`, and so is a
-second record with the ISBN of a book the import is about to add. A record that
-the create checks refuse does not count as that first one. A deleted record is out
+second record with the ISBN of a book the import is about to add, or with one that an
+update is about to write on the item its barcode found. A record that
+the create or update checks refuse does not count as that first one, and the update
+checks are asked only where several records share the ISBN. A deleted record is out
 of date, so it is the `repeat` when the file holds a live record of the same ISBN
-and type, wherever each stands. If that live record cannot be added, the deleted
-one may still land in Trash, but it is never written over a live item. Rows are
+and type, wherever each stands. If that live record can neither be added nor write
+the ISBN by its barcode, the deleted one may still land in Trash, but it is never written over a live item. Rows are
 an item each in an archive, an Audible file and Shelf's own CSV, which is known by
 its `source` column; in any other CSV a repeated title is one book
 (`csv_pairs.rows_are_items`), and its second row takes an item of its own only when
@@ -2908,6 +2945,14 @@ Volume One: Romance Dawn".
 `auto_link` keeps each title's keys for the length of one
 call, because it compares every origin with every item.
 
+**An Audible import also tells `auto_link` the subtitles in its file.** Skip mode does
+not store the subtitle of an audiobook it matched, so the stored fields alone could link
+the audio of volume 2 to the print of volume 1. The import hands over the file's subtitle
+for each existing audiobook it matched, by ASIN or by title (`RowOutcome.file_subtitle`).
+It counts for that call only, and only where the stored subtitle is empty, both when the
+audiobook is the origin and when it is another item of the title. A sync has no file and
+sees the stored fields only.
+
 The Related Media panel never infers one: a `related` or `adaptation` link
 exists because someone made it.
 
@@ -2917,7 +2962,8 @@ ids to look at. `_title_candidates` takes in the items added since, then reads
 the candidates again under the lock that covers the write, and compares title
 and surname again. So an item that was renamed or trashed during the run is not
 written to, and one that a person added is found. Left out of the items added
-since are those linked to a Hardcover book. An item the run itself made is never a
+since are those linked to a Hardcover book, and of all candidates those that are not
+of the book family (`BOOK_MEDIA_TYPES`) at that moment. An item the run itself made is never a
 match by title, so two records of one title stay two items on a first import. It
 only shows the volume rule which volumes exist. Among the candidates,
 `authors.matches` compares the book's first author with the item's first author.
@@ -3563,7 +3609,9 @@ item page's button and for the bulk fill. `synopsis.read` gives what the lookup
 searches by and checks answers with, and `synopsis.store_if_empty` reads the item
 again under the write lock. It writes only when the item is live, has no synopsis,
 and has the same `isbn`, `title`, `subtitle`, `authors` and `media_type`. An item
-that got a synopsis meanwhile counts as found and keeps it. The bulk fill reads each
+that got a synopsis meanwhile counts as found and keeps it. After a search that found
+nothing, `store_if_empty` is called without a text and only reads the item again. It
+writes nothing then, so it does not wait for the write lock. The bulk fill reads each
 item just before its lookup, so one filled earlier in the run is not searched for.
 
 **What a search answer must prove** depends on what is taken from it. The author
@@ -3948,6 +3996,13 @@ location first (`services/write_targets.py`, shared with any writer that
 takes a location id — a stale id is refused before settings, providers or
 inserts are touched, never surfaced as a foreign-key failure), then runs each
 row through the metadata pipeline. Photos are never stored.
+
+**The confirm reply has three lists**: `added`, `skipped` and `to_check`. A row is
+in `to_check` when its printed ISBN belongs to a wish with another title. The entry
+names the row by its place in the request, and the wish by id and full title;
+the sentence for the user is in the template. The page keeps those rows in the review
+list, without their ISBN, and drops all others. When a new photo has replaced the
+list meanwhile, the notice names them instead.
 
 **Every model answer becomes rows or a `VisionError`.** An empty list is a
 valid result: the model found nothing. Each adapter first checks its own
@@ -5367,7 +5422,13 @@ holder, and logs, renders and calls providers after its block has closed.
 worse than a duplicate card. A game or DVD matched by title is answered only
 when `item_add.years_agree` accepts the two years; a missing year contradicts
 nothing. Photo intake answers a match on a printed ISBN, or the item that
-`intake._title_holder` finds. For a book type that is an item with the row's
+`intake._title_holder` finds. A printed ISBN buys a book wish only when the row's title fits it
+(`titles_agree`, and neither `record_names_another_volume` nor
+`another_of_the_series`): a misread digit can give the valid ISBN of another volume. `intake._isbn_holder` compares them, so every look by
+ISBN gets the same answer. When they do not fit, the row is treated as one without an ISBN: an
+item found by title answers it, and otherwise it goes back to the user (`to_check`)
+with nothing written. A looked-up ISBN is not compared here, because the lookup has
+checked its title. For a book type `_title_holder` finds an item with the row's
 title and one author in common, compared by `authors.matches`. When the row or
 the item has no author the title alone finds it, but buys it only when no other
 item of that type has the title. Among items that share an author an owned one
@@ -5465,7 +5526,10 @@ Both functions run on the caller's connection, so they are safe under its write
 lock, and they never rewrite the stored text. `stored_forms` reads the whole ISBN
 index, about 2 ms for 20,000 items. The archive import therefore builds its own
 map once (`archive_match.old_isbn_forms`), and keeps the library's ISBN text when
-it updates such an item. CSV import and the Komga sync do not look for the old
+it updates such an item. White space round the ISBN-13 is cleaned then, unless an item
+in Trash holds the clean one. Import library and `POST /api/hardcover/add-to-shelf` ask for the whole book
+family and not for one type (`_find_by_isbn` in `routers/hardcover.py`): a `book` comes
+first, then the ISBN-13, then the oldest item. CSV import and the Komga sync do not look for the old
 forms.
 
 **A user's value is refused; a provider's is dropped.** The funnel is strict
@@ -5820,7 +5884,7 @@ token's pushes and syncs in E2E land on the stub, never on Hardcover. Pacing
 is keyed on the URL's host, so the stub is unpaced.
 `SHELF_UPDATE_CHECK_URL` (`config.update_check_url()`) is in that block too. The
 stub answers the update check with version 999.0.0, but no server asks until a
-test turns the check on.
+test turns the check on or presses **Check now**.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a
 third party is marked `live` and lives in `tests/contract/`, which every

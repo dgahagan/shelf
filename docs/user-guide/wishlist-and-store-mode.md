@@ -40,7 +40,8 @@ duplicating it. Any of these will do:
 - add the release on the [Music](music.md#add-a-release) page;
 - scan or confirm the [magazine issue](periodicals.md#scan-a-magazine);
 - photograph the shelf it is on with [Photo Intake](photo-intake.md#using-it).
-  If the photo gives a printed ISBN, it must not be that of another edition.
+  If the photo gives a printed ISBN, it must not be that of another edition, and
+  the title in the photo must fit the wish.
 
 A result card says *Now owned — was on your wishlist*. The item goes on the
 location you chose for the add. If you chose none, it goes on the location

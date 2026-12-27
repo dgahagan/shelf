@@ -1,9 +1,9 @@
-"""Shelf's version, the release notes that ship with it, and the optional check
-for a newer version. For server admins.
+"""Shelf's version, the release notes that ship with it, and the check for a
+newer version. For server admins.
 
 The notes of released versions come from this copy of Shelf. Only
-`POST /settings/version/check` makes a network call, and only while the check
-is on (`app/services/update_check.py`).
+`POST /settings/version/check` makes a network call: at most one for each press,
+whether the daily check is on or off (`app/services/update_check.py`).
 """
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -46,8 +46,9 @@ async def save_update_check(updates: str = Form("")):
 
 @router.post("/settings/version/check")
 async def check_now():
-    """Ask GitHub now. While the check is off this asks nobody."""
-    word = await update_check.check(update_check.MINUTE)
+    """Ask GitHub once, whether the daily check is on or off. The press is the
+    permission, and it does not turn the daily check on."""
+    word = await update_check.check(update_check.MINUTE, pressed=True)
     query = "?wait=1" if word == "wait" else ""
     return RedirectResponse(f"/settings/version{query}#updates", status_code=303)
 

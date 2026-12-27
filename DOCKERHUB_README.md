@@ -85,7 +85,7 @@ data/
                     (unless SHELF_ENCRYPTION_KEY is set)
   signing.key     — signs login sessions (unless SECRET_KEY is set)
   shelf_before_restore_*.db
-                  — libraries a restore replaced, newest three
+                  — libraries saved before a restore
 ```
 
 Keep both key files out of anything you share. The database itself holds no
@@ -225,7 +225,7 @@ docker run -d --name shelf -p 18888:18888 -v ./shelf-data:/data:z dangahagan/she
 
 Your data in the `/data` volume is preserved across updates.
 
-- **Update check** — optional and off by default: once a day Shelf asks GitHub whether a newer version exists and tells server admins on Home
+- **Update check** — optional and off by default: once a day Shelf asks GitHub whether a newer version exists and tells server admins on Home. **Check now** asks once, also while it is off
 
 The image declares a Docker health check against `/health`, so `docker ps` shows the container as `healthy` or `unhealthy`, and Compose `depends_on: condition: service_healthy` can wait for it.
 
