@@ -338,7 +338,7 @@ Shelf queries free, public APIs to look up book and game information — no API 
 
 | Source | What it provides | API key required? |
 |--------|-----------------|-------------------|
-| [Deutsche Nationalbibliothek](https://portal.dnb.de) | German (978-3) ISBNs, consulted before the rest: title, author, publisher, year, language; cover art | No |
+| [Deutsche Nationalbibliothek](https://portal.dnb.de) | German (978-3) ISBNs, consulted before the rest: title, author, publisher, year, language, series; cover art | No |
 | [BnF](https://catalogue.bnf.fr) (Bibliothèque nationale de France) | French-language (978-2, 979-10) ISBNs, consulted before the rest: title, subtitle, author, publisher, year, pages, language | No |
 | [Servizio Bibliotecario Nazionale](https://opac.sbn.it) | Italian (978-88, 979-12) ISBNs, consulted before the rest: title, subtitle, author, publisher, year, language | No |
 | [Biblioteca Nacional de España](https://catalogo.bne.es/view/sru/34BNE_INST) | Spain-issued (978-84, 979-13) ISBNs, consulted before the rest: bibliographic metadata; public SRU, CC0 catalogue metadata | No |
@@ -356,7 +356,7 @@ Shelf queries free, public APIs to look up book and game information — no API 
 | [ISSN Portal](https://portal.issn.org) | Periodical publications from an ISSN, resolved from a 977 barcode | No |
 | [Audnexus](https://github.com/laxamentumtech/audnexus) | Audible's catalogue by ASIN: audiobook covers, narrator, length, series and synopsis | No |
 
-Metadata lookups send only the ISBN, UPC or ASIN to these services. No personal data, account info, or collection details are transmitted.
+Metadata lookups send only the ISBN, UPC or ASIN to these services. For a German book with no series, Shelf asks the Deutsche Nationalbibliothek a second time, by the title and author it gave. No personal data, account info, or collection details are transmitted.
 
 ## Optional API Keys
 

@@ -15,20 +15,49 @@ lowercased as received rather than dropped). The name inversion, year and
 extent parsing come from the same module — it is the format-independent
 half of national-bibliography parsing, shared with the other national
 providers, so a new one reuses it rather than copying this file's regexes.
+
+Series: `_parse_record` reads the two statements that never mean a publisher's
+paperback line. 800 is the series entry under an author's name, and 245 $n is a
+volume number in the title itself ("Black butler", "26"). 490 and 830 of a
+printed book stay unread, because they mostly name that line ("rororo 24305").
+The e-book of the same book has no such line; there 490 is the story's series
+("Monkeewrench", "2"), and `ebook_series` reads it.
 """
 
 import logging
+import re
 import xml.etree.ElementTree as ET
 
 import httpx
 
-from app.services import authors, bib_normalize, outbound, provider_result
+from app.services import authors, bib_normalize, outbound, provider_result, title_match
 
 logger = logging.getLogger(__name__)
 
 SRU_URL = "https://services.dnb.de/sru/dnb"
 SRU_NS = "http://www.loc.gov/zing/srw/"
 MARC_NS = "http://www.loc.gov/MARC21/slim"
+HEADERS = {"User-Agent": "Shelf/1.0 (home library catalog)"}
+
+# "5", "[Band 2]", "5. Roman", "6,5.". Four digits or more are a year or the
+# running number of a paperback line, not a volume.
+_VOLUME = re.compile(r"(?<!\d)0*([1-9]\d{0,2}(?:[.,]\d)?)(?!\d)")
+
+# Names that say what kind of book it is, not which series: "Ausgewählte Werke",
+# "Einzelbände", "Die Bücher zum Film". They would put unrelated books together.
+# "Die Rochus-Rose-Romane" is a series: \w stops at its hyphens.
+_NO_SERIES_NAME = re.compile(
+    r"(die |das )?(\w+ )?\w*(werke|schriften|texte|briefe|briefwechsel|romane|erzählungen"
+    r"|gedichte|klassiker|bücher|bände)( zum film| der weltliteratur)?",
+    re.IGNORECASE,
+)
+
+# Words that many publishers' names share. The others tell the house, so "Knaur
+# Taschenbuch" and "Knaur eBook" are one.
+_ANY_PUBLISHER = frozenset(
+    "verlag verl verlags verlagsgesellschaft verlagsgruppe buchverlag taschenbuch "
+    "ebook ebooks book books digital edition media audio gmbh mbh und der die das".split()
+)
 
 
 async def _rate_limit():
@@ -70,6 +99,41 @@ def _is_author_relator(datafield: ET.Element) -> bool:
     if terms:
         return any(t.startswith(("verfasser", "author")) for t in terms)
     return True
+
+
+def _bare_name(name: str) -> str:
+    """A series' name without the words German publishers put around it: "Ein Fall
+    für Tommy Bergmann", "Julia Durant ermittelt", "Die Marshall-Grade-Reihe".
+
+    Hardcover files most series under the bare name, and one name in both sources
+    keeps the series on one card.
+    """
+    worded = re.fullmatch(r'(?:Die )?"?(.+?)"?-(?:Reihe|Serie)', name)
+    if worded:
+        name = worded[1]
+        if " " not in name:  # "-Reihe" brought the hyphens of "Marshall-Grade"
+            name = name.replace("-", " ")
+    name = re.sub(r"^Ein Fall für (?=[A-ZÄÖÜ])", "", name)
+    # After an article the verb stays: "Die Schule der magischen Tiere ermittelt" is a
+    # series of its own, beside the one without it
+    return name if re.match(r"D(er|ie|as) ", name) else re.sub(r" ermittel[nt]$", "", name)
+
+
+def _series(record: ET.Element, tag: str, name_code: str, volume_code: str) -> dict:
+    """Series name and volume from the first `tag` field that has both, or {}."""
+    for df in _datafields(record, tag):
+        name = _bare_name(_subfield(df, name_code) or "")
+        volume = _VOLUME.search(_subfield(df, volume_code) or "")
+        if name and volume and not _NO_SERIES_NAME.fullmatch(name):
+            return {
+                "series_name": name,
+                "series_position": float(volume.group(1).replace(",", ".")),
+            }
+    return {}
+
+
+def _house(publisher: str | None) -> set[str]:
+    return set(re.findall(r"\w{3,}", (publisher or "").casefold())) - _ANY_PUBLISHER
 
 
 def _parse_record(record: ET.Element) -> dict | None:
@@ -155,6 +219,7 @@ def _parse_record(record: ET.Element) -> dict | None:
         if "isbn10" in result:
             break
 
+    result.update(_series(record, "800", "t", "v") or _series(record, "245", "a", "n"))
     return result
 
 
@@ -183,7 +248,7 @@ async def lookup(isbn13: str, client: httpx.AsyncClient) -> provider_result.Prov
                 "query": f"num={isbn13}",
                 "recordSchema": "MARC21-xml",
             },
-            headers={"User-Agent": "Shelf/1.0 (home library catalog)"},
+            headers=HEADERS,
         )
     except httpx.HTTPError as exc:
         logger.debug("DNB SRU lookup failed for ISBN %s: %s", isbn13, exc)
@@ -213,3 +278,47 @@ async def lookup(isbn13: str, client: httpx.AsyncClient) -> provider_result.Prov
     except Exception:
         logger.debug("DNB SRU lookup: malformed response for ISBN %s", isbn13, exc_info=True)
         return provider_result.no_match("dnb", status=resp.status_code)
+
+
+async def ebook_series(metadata: dict, client: httpx.AsyncClient) -> dict:
+    """Series name and volume of a printed book, read from its e-book, or {}.
+
+    `metadata` is what `lookup` found. An edition counts only when title, author
+    and house agree: another publisher's "Der kleine Prinz" is volume 2 of that
+    publisher's classics. When the editions name different volumes, none is taken.
+
+    Never raises. The book is already found, so a failure here costs the series only.
+    """
+    surname = (metadata.get("authors") or "").split(",")[0].split()[-1:]
+    if not surname:
+        return {}
+    title = re.sub(r'["*?]', " ", metadata["title"])  # * and ? are wildcards in CQL
+    await _rate_limit()
+    try:
+        resp = await client.get(
+            SRU_URL,
+            params={
+                "version": "1.1",
+                "operation": "searchRetrieve",
+                "query": f'tit="{title}" and atr="{surname[0]}" and mat=online',
+                "recordSchema": "MARC21-xml",
+                "maximumRecords": "50",
+            },
+            headers=HEADERS,
+            timeout=5,  # on the scan path, for a book that is already found
+        )
+        resp.raise_for_status()
+        found = []
+        for record in ET.fromstring(resp.text).iter(f"{{{MARC_NS}}}record"):
+            ebook = _parse_record(record) or {}
+            if (
+                title_match.titles_match_exactly(metadata["title"], ebook.get("title"))
+                and authors.matches(metadata["authors"], ebook.get("authors"))
+                and _house(metadata.get("publisher")) & _house(ebook.get("publisher"))
+            ):
+                found.append(_series(record, "800", "t", "v") or _series(record, "490", "a", "v"))
+    except Exception as exc:
+        logger.debug("DNB series lookup failed for %r: %s", title, exc)
+        return {}
+    found = [series for series in found if series]
+    return found[0] if len({series["series_position"] for series in found}) == 1 else {}

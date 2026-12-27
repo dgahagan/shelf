@@ -6,6 +6,17 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **German books get their series from the Deutsche Nationalbibliothek.** When you scan a
+  book with a German ISBN, and Hardcover is not connected or names no series for it, Shelf
+  now takes the series and the volume from there, if the library names them. That includes
+  manga volumes. The publisher's paperback line, such as "rororo 24305", is never taken for
+  a series. Words that German publishers put around a name are dropped, so "Ein Fall für
+  Tommy Bergmann" is "Tommy Bergmann", as on Hardcover. When both know the series,
+  Hardcover's name is used. Books you scanned before stay as they are. See
+  [Where a scanned book's series comes from](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#where-a-scanned-books-series-comes-from).
+
 ### Changed
 
 - The Browse cover size control, several MusicBrainz and Discogs search messages

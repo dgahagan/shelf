@@ -40,6 +40,22 @@ shortcut goes too.
   **Incomplete** then narrow the results further. The **Unassigned** block
   is hidden while a search is active. **Clear** shows every series again.
 
+## Where a scanned book's series comes from
+
+A scanned book gets its series and volume from Hardcover, when Hardcover is
+connected and knows them. For a German book, the Deutsche Nationalbibliothek is
+asked next, and it needs no key. A printed book often names only the publisher's
+paperback line there, such as "rororo 24305". That is not a series, so Shelf
+leaves it out and looks at the e-book of the same book instead.
+
+- When the editions name different volumes, Shelf sets no series.
+- Shelf drops the words German publishers put around a name: "Ein Fall für Tommy
+  Bergmann" becomes "Tommy Bergmann", as on Hardcover. The two sources can still
+  name one series differently. See [Fixing series data](#fixing-series-data).
+- Books you scanned before stay as they are, because
+  [Fetch Missing Series](#books-you-added-before-connecting-hardcover) asks
+  Hardcover only.
+
 ## Your next volume
 
 Once you have finished, paused or are reading a volume, the card and the series'
