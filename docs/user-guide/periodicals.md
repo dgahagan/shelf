@@ -30,6 +30,14 @@ Provider errors and rate limits are not treated as misses that justify another l
 
 If the publication title is missing or wrong, expand **Wrong or missing publication? Search magazines** and search Google Books by magazine title. Choosing a result only refills the confirmation card; Shelf does not add the issue until you review the concrete issue details and submit **Add confirmed issue**. When you do, the chosen result's cover is saved to the new issue. If that image cannot be downloaded, the issue is added without a cover; Shelf does not fall back to a book cover found by title.
 
+### After you confirm
+
+The page stays where it is, and the confirmation card is replaced by the answer. It says whether the issue was added, was already there, is now owned, or came back from Trash. It links to the issue, and to all issues of the publication. A cover you chose appears on the card a moment later.
+
+If Shelf cannot add the issue, the card says why and keeps everything you typed. Correct it and press **Add confirmed issue** again. If the chosen location was deleted meanwhile, the next try adds the issue without one.
+
+On **Shelf Fill**, a confirmed issue gets the shelf you are filling but no position on it. To place it, scan it again with its barcode's add-on.
+
 ## Barcode identity
 
 The 13-digit 977 carrier can be shared by many issues. Shelf therefore does not store it in the ordinary UPC field, which must be unique within your library.
@@ -46,7 +54,7 @@ When scanning an issue already in Shelf, a full carrier+supplement resolves dire
 
 ## An issue you already have
 
-In **Add** mode, an issue on your wishlist becomes owned and comes off the wishlist. It goes on the location you chose; with none chosen, it keeps the one saved with the wish. This happens as soon as you scan a barcode with its add-on, and the card says *Now owned — was on your wishlist*. If the scan could not tell which issue it is, it happens when you press **Add confirmed issue**, which opens the issue you have.
+In **Add** mode, an issue on your wishlist becomes owned and comes off the wishlist. It goes on the location you chose; with none chosen, it keeps the one saved with the wish. This happens as soon as you scan a barcode with its add-on, and the card says *Now owned — was on your wishlist*. If the scan could not tell which issue it is, it happens when you press **Add confirmed issue**, and the card says so.
 
 An issue you already own is left as it is. An issue in Trash is restored when you press **Add confirmed issue**. In **Add** mode, one you did not own also becomes owned, on the location you chose.
 

@@ -665,7 +665,8 @@ def reading_as_marker_matches(request: Request, reading_as: dict | None) -> bool
 
 # Whom and which library a page was drawn for: `library:person:reader`, the
 # value of `data-scan-owner` on Scan and Shelf Fill, where every write sends it
-# as the header. The magazine card's plain form sends the query word.
+# as the header. The magazine card's form also names it in its address: a redraw
+# of that card hands on the first card's value.
 PAGE_OWNER_HEADER = "X-Shelf-Page-Owner"
 PAGE_OWNER_QUERY = "page_owner"
 

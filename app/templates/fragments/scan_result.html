@@ -290,12 +290,12 @@
         {% elif status == 'duplicate' %}
         {# The three labels are exclusive: ownership picks one. "Already in
            collection" is the owned claim, so a wishlist item never shows it.
-           Owning two is one tap: a copy at the scan page's location
-           (#location, skipped by htmx where the host page has none). #}
+           Owning two is one tap: a copy at the location chosen on the page.
+           One page carries one of the two pickers; htmx skips the other. #}
         {% if item_id and owned %}
         <p class="text-sm text-shelf-muted">{{ _('Already in collection') }}</p>
         <form hx-post="{{ base_path }}/api/items/{{ item_id }}/scan-copy" hx-target="closest .scan-result" hx-swap="outerHTML"
-              hx-include="#location, #scan-mode" class="mt-1">
+              hx-include="#location, #shelf-fill-location, #scan-mode" class="mt-1">
             <input type="hidden" name="code" value="{{ isbn }}">
             <button type="submit" data-testid="scan-add-copy"
                     class="px-3 py-1 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
@@ -344,6 +344,13 @@
             {{ _('Add it by hand') }}
         </button>
         {% endif %}
+        {% endif %}
+
+        {# A magazine's own publication. No data-scan-* attribute, so the toast is
+           unchanged (G62). #}
+        {% if publication %}
+        <p class="text-xs mt-1"><a href="{{ base_path }}/periodicals/{{ publication.id }}" data-testid="scan-publication"
+           class="text-xs text-shelf-accent2 hover:text-shelf-accent wrap-anywhere">{{ _('All issues of %(title)s', title=publication.title) }}</a></p>
         {% endif %}
 
         {# The disc format read off the barcode's title, so a value nobody typed

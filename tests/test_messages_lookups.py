@@ -90,7 +90,9 @@ def test_the_assisted_search_is_german(german):
 def test_a_wrong_issn(german, issn, german_text, english):
     resp = german.post("/api/periodicals/confirm", data={
         "raw_barcode": BARCODE, "publication_title": "Popular Science", "publication_issn": issn, "mode": "add"})
-    assert (resp.status_code, resp.text) == (400, german_text)
+    assert resp.status_code == 200
+    [shown] = re.findall(r"<p[^>]*data-scan-error>(.*?)</p>", resp.text)
+    assert shown == german_text
     with in_language("en"), pytest.raises(ValueError, match=english):
         periodicals.normalise_issn(issn)
 

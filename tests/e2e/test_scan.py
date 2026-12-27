@@ -1495,7 +1495,7 @@ _STATUS_CASES = {
             "barcode_ean": "9771059102003",
         },
         raw_barcode="9771059102003",
-        csrf_token="test-token",
+        typed={},
         page_owner="1:7:",
         location_id=None,
         notice="",

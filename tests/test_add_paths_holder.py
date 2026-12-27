@@ -10,6 +10,7 @@ section holds its own imports, helpers and one-off tests, so two tasks never
 edit the same lines.
 """
 
+import re
 from typing import Any, Callable, NamedTuple
 
 import pytest
@@ -414,10 +415,10 @@ from tests.test_intake import _install_lock_probe  # noqa: E402
 ISSUE_EAN, ISSUE_SUPPLEMENT = "9770161737008", "07"
 
 
-def _post_issue_confirm(client, shelf, mode, supplement=ISSUE_SUPPLEMENT, **kwargs):
+def _post_issue_confirm(client, shelf, mode, supplement=ISSUE_SUPPLEMENT):
     return client.post("/api/periodicals/confirm", data=_on_shelf(
         {"raw_barcode": ISSUE_EAN + supplement, "publication_title": "Popular Science",
-         "mode": mode}, shelf), **kwargs)
+         "mode": mode}, shelf))
 
 
 def _link_issue(db, item_id):
@@ -475,6 +476,8 @@ def test_adding_a_trashed_unowned_item_makes_it_owned(
     if path.post is _post_music_pick:
         # "Was on your wishlist" is only true of a wish.
         assert f'data-scan-status="{"promoted" if wished else "duplicate"}"' in resp.text
+    else:
+        assert f'data-scan-status="{"promoted" if wished else "restored"}"' in resp.text
 
 
 @restoring
@@ -534,15 +537,15 @@ def test_a_magazine_guard_reads_under_the_write_lock(name, editor_client, db, mo
 
     path.post(editor_client, shelves.b, "add")
 
-    # Only the guard's own read: the page a confirm redirects to reads issues too.
+    # Only the guard's own read: a confirm reads the issue's publication too.
     assert probes and probes[0].startswith("locked"), probes
 
 
 def test_confirming_one_issue_twice_makes_one_item(editor_client, db, shelves):
-    for supplement in ("07", "07", "08"):  # the last is another issue (G133)
-        resp = _post_issue_confirm(editor_client, shelves.b, "add", supplement,
-                                   follow_redirects=False)
-        assert resp.status_code == 303
+    for supplement, status in (("07", "added"), ("07", "duplicate"),
+                               ("08", "added")):  # the last is another issue (G133)
+        resp = _post_issue_confirm(editor_client, shelves.b, "add", supplement)
+        assert f'data-scan-status="{status}"' in resp.text
 
     rows = db.execute("SELECT barcode_supplement FROM periodical_issues ORDER BY item_id").fetchall()
     assert [r[0] for r in rows] == ["07", "08"]
@@ -562,12 +565,14 @@ def _wished_no_7(db, **barcode):
     return item_id
 
 
-def _confirm_08(client, shelf, **issue):
+def _confirm_08(client, shelf, status, **issue):
+    """The id of the item that the card links to."""
     resp = client.post("/api/periodicals/confirm", data=_on_shelf(
         {"raw_barcode": ISSUE_EAN + "08", "publication_title": "Popular Science",
-         "mode": "add", **issue}, shelf), follow_redirects=False)
-    assert resp.status_code == 303
-    return resp.headers["location"]
+         "mode": "add", **issue}, shelf))
+    assert f'data-scan-status="{status}"' in resp.text
+    [item_id] = re.findall(r'href="/item/(\d+)"', resp.text)
+    return int(item_id)
 
 
 @pytest.mark.parametrize("trashed", [False, True], ids=["live", "trashed"])
@@ -583,12 +588,12 @@ def test_confirming_an_issue_does_not_buy_one_with_another_barcode(
     db.commit()
     before = _everything(db, wish)
 
-    _confirm_08(editor_client, shelves.b, **issue)
+    added = _confirm_08(editor_client, shelves.b, "added", **issue)
 
     assert _everything(db, wish) == before
     filed = db.execute(
         "SELECT item_id FROM periodical_issues WHERE barcode_supplement = '08'").fetchone()
-    assert filed is not None
+    assert filed["item_id"] == added
     assert _state(db, filed["item_id"]) == (1, False, shelves.b, [shelves.b])
 
 
@@ -602,7 +607,7 @@ def test_an_issue_stored_without_a_full_barcode_is_still_bought(
     wish = _wished_no_7(db, **barcode)
     db.commit()
 
-    assert _confirm_08(editor_client, shelves.b, **issue) == f"/item/{wish}"
+    assert _confirm_08(editor_client, shelves.b, "promoted", **issue) == wish
 
     assert _state(db, wish) == (1, False, shelves.b, [shelves.b])
     assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1

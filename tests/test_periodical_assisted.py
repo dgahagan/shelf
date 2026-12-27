@@ -1,4 +1,5 @@
 import html
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -11,8 +12,6 @@ from tests.conftest import _create_user, _insert_location, signed_in
 
 
 BARCODE = "977016173700805"
-NOTICE = ("This page was open for another person or library, so nothing was done. "
-          "Open it again from Shelf and try again.")
 SCAN_TEMPLATE = (
     Path(__file__).resolve().parents[1]
     / "app"
@@ -98,6 +97,19 @@ def test_invalid_assisted_search_is_visible_to_htmx(admin_client):
 
     assert response.status_code == 200
     assert "valid periodical barcode" in response.text
+    assert "HX-Retarget" not in response.headers  # its target is the slot already
+
+
+def test_an_invalid_barcode_in_use_result_leaves_the_card_in_place(admin_client):
+    response = admin_client.get(
+        "/api/periodicals/assist/select",
+        params={"volume_id": "candidate-1", "raw_barcode": "not-a-barcode"},
+    )
+
+    assert response.status_code == 200
+    assert "valid periodical barcode" in response.text
+    assert response.headers["HX-Retarget"] == "closest [data-periodical-results]"
+    assert response.headers["HX-Reswap"] == "innerHTML"
 
 
 def test_selecting_candidate_refills_confirmation_without_losing_addon(admin_client):
@@ -122,7 +134,7 @@ def test_selecting_candidate_refills_confirmation_without_losing_addon(admin_cli
     assert response.status_code == 200
     assert 'name="raw_barcode" value="' + BARCODE + '"' in response.text
     assert 'name="publication_issn" value="2049-3630"' in response.text
-    assert 'action="/api/periodicals/confirm?page_owner=' in response.text
+    assert 'hx-post="/api/periodicals/confirm?page_owner=' in response.text
     assert "+ 05" in response.text
     assert "2026-03-01" in response.text
     assert 'name="cover_url" value="https://books.google.com/selected.jpg"' in response.text
@@ -139,7 +151,7 @@ def test_disappeared_selected_result_retargets_visible_message(admin_client):
         )
 
     assert response.status_code == 200
-    assert response.headers["HX-Retarget"] == f"#periodical-assisted-{BARCODE}"
+    assert response.headers["HX-Retarget"] == "closest [data-periodical-results]"
     assert response.headers["HX-Reswap"] == "innerHTML"
     assert "no longer available" in response.text
 
@@ -177,9 +189,9 @@ def test_assisted_confirm_can_override_barcode_hint_issn(admin_client, db):
             "issue_date": "2026-03-01",
             "mode": "add",
         },
-        follow_redirects=False,
     )
-    assert response.status_code == 303
+    assert response.status_code == 200
+    assert 'data-scan-status="added"' in response.text
     publication = db.execute(
         "SELECT title, issn FROM periodical_publications WHERE title = ?",
         ("Popular Science",),
@@ -206,10 +218,10 @@ def test_assisted_confirm_queues_selected_google_cover(admin_client, db):
                 "cover_url": cover_url,
                 "mode": "add",
             },
-            follow_redirects=False,
         )
 
-    assert response.status_code == 303
+    assert response.status_code == 200
+    assert 'data-scan-status="added"' in response.text
     item_id = db.execute(
         "SELECT item_id FROM periodical_issues ORDER BY item_id DESC LIMIT 1"
     ).fetchone()["item_id"]
@@ -229,9 +241,8 @@ def test_assisted_confirm_preserves_0451_trash_restore(admin_client, db):
             "issue_date": "2026-03-01",
             "mode": "add",
         },
-        follow_redirects=False,
     )
-    assert first.status_code == 303
+    assert 'data-scan-status="added"' in first.text
     item_id = db.execute(
         "SELECT item_id FROM periodical_issues ORDER BY item_id DESC LIMIT 1"
     ).fetchone()["item_id"]
@@ -247,11 +258,11 @@ def test_assisted_confirm_preserves_0451_trash_restore(admin_client, db):
             "issue_date": "2026-03-01",
             "mode": "add",
         },
-        follow_redirects=False,
     )
 
-    assert second.status_code == 303
-    assert second.headers["location"] == f"/item/{item_id}"
+    assert second.status_code == 200
+    assert 'data-scan-status="restored"' in second.text
+    assert f'href="/item/{item_id}"' in second.text
     row = db.execute("SELECT deleted_at FROM items WHERE id = ?", (item_id,)).fetchone()
     assert row["deleted_at"] is None
     assert db.execute(
@@ -270,9 +281,8 @@ def test_same_title_different_issn_stay_separate_publications(admin_client, db):
             "issue_date": "2026-01-01",
             "mode": "add",
         },
-        follow_redirects=False,
     )
-    assert first.status_code == 303
+    assert 'data-scan-status="added"' in first.text
 
     # Same EAN, different add-on supplement: a different physical issue, so
     # this must not trip the barcode-identity duplicate check (which is
@@ -288,9 +298,8 @@ def test_same_title_different_issn_stay_separate_publications(admin_client, db):
             "issue_date": "2026-02-01",
             "mode": "add",
         },
-        follow_redirects=False,
     )
-    assert second.status_code == 303
+    assert 'data-scan-status="added"' in second.text
 
     serial = periodicals.parse_barcode(BARCODE)
     publications = db.execute(
@@ -308,7 +317,7 @@ def test_same_title_different_issn_stay_separate_publications(admin_client, db):
 
 
 def test_reconfirming_an_owned_issue_with_another_issn_writes_no_publication(admin_client, db):
-    """A duplicate re-confirm redirects before any publication write (issue #138)."""
+    """A duplicate re-confirm answers before any publication write (issue #138)."""
     data = {
         "raw_barcode": BARCODE,
         "publication_title": "Wired",
@@ -316,19 +325,18 @@ def test_reconfirming_an_owned_issue_with_another_issn_writes_no_publication(adm
         "issue_date": "2026-01-01",
         "mode": "add",
     }
-    first = admin_client.post("/api/periodicals/confirm", data=data, follow_redirects=False)
-    assert first.status_code == 303
+    first = admin_client.post("/api/periodicals/confirm", data=data)
+    assert 'data-scan-status="added"' in first.text
     first_item = db.execute("SELECT item_id FROM periodical_issues").fetchone()["item_id"]
 
     again = admin_client.post(
         "/api/periodicals/confirm",
         data={**data, "publication_issn": "2049-3630"},
-        follow_redirects=False,
     )
 
     serial = periodicals.parse_barcode(BARCODE)
-    assert again.status_code == 303
-    assert again.headers["location"] == f"/item/{first_item}"
+    assert 'data-scan-status="duplicate"' in again.text
+    assert f'href="/item/{first_item}"' in again.text
     publications = db.execute("SELECT issn FROM periodical_publications").fetchall()
     assert [row["issn"] for row in publications] == [serial.issn]
 
@@ -342,11 +350,10 @@ def test_invalid_confirmed_issn_refuses_write(admin_client, db):
             "publication_issn": "2049-3631",
             "mode": "add",
         },
-        follow_redirects=False,
     )
 
-    assert response.status_code == 400
-    assert "check digit" in response.text
+    assert response.status_code == 200
+    assert re.search(r"<p[^>]*data-scan-error>ISSN check digit is invalid</p>", response.text)
     assert db.execute("SELECT COUNT(*) FROM periodical_publications").fetchone()[0] == 0
 
 
@@ -407,10 +414,43 @@ def _use_result(client, results):
     return resp.text
 
 
-def _confirm(client, card):
+def _confirm(client, card, headers=None):
+    """Confirm as the card's own form does. No page-owner header, so only the
+    address says whom the card was drawn for."""
     attrs, fields = _Forms(card).forms[-1]
     fields = fields | {"publication_title": "Popular Science", "issue_number": "3"}
-    return client.post(attrs["action"], data=fields, follow_redirects=False)
+    return client.post(attrs["hx-post"], data=fields, headers=headers, follow_redirects=False)
+
+
+class _Labels(HTMLParser):
+    """The names of the inputs inside a label, and every `id` and `for` of a card."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.labelled, self.pairs, self.open = [], [], 0
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        self.pairs += [(tag, key) for key in ("id", "for") if key in attrs]
+        if tag == "label":
+            self.open += 1
+        elif tag == "input" and self.open:
+            self.labelled.append(attrs["name"])
+
+    def handle_endtag(self, tag):
+        self.open -= tag == "label"
+
+
+def test_two_cards_of_one_barcode_share_no_id(client, db):
+    signed_in(client, _create_user("ada", "password123", "Ada", "editor"))
+    card = _scan_card(client, "")
+    labels = _Labels(card)
+    assert labels.pairs == []
+    assert labels.labelled == ["publication_title", "publication_issn", "volume",
+                               "issue_number", "issue_date", "cover_date_label"]
+    assert _Forms(card).forms[0][0]["hx-target"] == "next [data-periodical-results]"
+    assert card.count("<div data-periodical-results") == 1
 
 
 @pytest.mark.parametrize("switch", ["before confirm", "before search", "before use result", "never"])
@@ -433,14 +473,13 @@ def test_a_magazine_is_filed_only_by_the_person_its_page_was_drawn_for(client, d
         assert f'name="page_owner" value="1:{first["id"]}:"' in card  # and the next search
     else:
         signed_in(client, second)
-    resp = _confirm(client, card)
+    resp = _confirm(client, card, {"HX-Request": "true"})
     issues = db.execute("SELECT COUNT(*) FROM periodical_issues").fetchone()[0]
     if switch == "never":
-        assert resp.status_code == 303 and issues == 1
+        assert 'data-scan-status="added"' in resp.text and issues == 1
     else:
         assert resp.status_code == 409 and issues == 0
-        assert 'data-testid="reading-as-stale"' in resp.text
-        assert NOTICE in resp.text
+        assert resp.headers["HX-Refresh"] == "true"
 
 
 def test_a_refused_magazine_is_explained_in_the_language_of_who_is_signed_in(client, db):
@@ -464,6 +503,6 @@ def test_a_magazine_search_keeps_the_choice_of_shelf(admin_client, db, with_shel
     location = _insert_location(db, "Rack") if with_shelf else ""
     db.commit()  # the scan opens a transaction of its own (G48)
     card = _use_result(admin_client, _search(admin_client, _scan_card(admin_client, location)))
-    assert _confirm(admin_client, card).status_code == 303
+    assert 'data-scan-status="added"' in _confirm(admin_client, card).text
     [item] = db.execute("SELECT location_id FROM items_live").fetchall()
     assert item["location_id"] == (location or None)

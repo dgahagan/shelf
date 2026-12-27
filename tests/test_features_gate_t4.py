@@ -234,16 +234,19 @@ def test_periodicals_confirm_unaffected_by_every_feature_off(editor_client, db):
         "/api/periodicals/confirm",
         data={"raw_barcode": "9770161737008", "publication_title": "Popular Science",
               "issue_number": "1"},
-        follow_redirects=False,
     )
     off(*FEATURES)
     disabled = editor_client.post(
         "/api/periodicals/confirm",
         data={"raw_barcode": "9770161737015", "publication_title": "Scientific American",
               "issue_number": "2"},
-        follow_redirects=False,
     )
 
-    assert on.status_code == disabled.status_code == 303
-    assert on.headers["location"].startswith("/periodicals/")
-    assert disabled.headers["location"].startswith("/periodicals/")
+    for resp in (on, disabled):
+        assert resp.status_code == 200
+        assert 'data-scan-status="added"' in resp.text
+        assert 'href="/item/' in resp.text
+    # The publication's page is closed while the feature is off, so no link to it.
+    assert 'data-testid="scan-publication"' in on.text
+    assert "scan-publication" not in disabled.text
+    assert "/periodicals/" not in disabled.text

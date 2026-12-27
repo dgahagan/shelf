@@ -990,18 +990,16 @@ class TestPeriodicalConfirmRestoresATrashedIssue:
     def test_a_trashed_issue_confirmed_again_is_restored(
         self, editor_client, db
     ):
-        first = editor_client.post("/api/periodicals/confirm", data=self.FORM,
-                                   follow_redirects=False)
+        first = editor_client.post("/api/periodicals/confirm", data=self.FORM)
         item_id = db.execute("SELECT id FROM items").fetchone()["id"]
-        assert first.headers["location"].endswith(f"/{item_id}")
+        assert f'href="/item/{item_id}"' in first.text
         trash_item(db, item_id)
         db.commit()
 
-        again = editor_client.post("/api/periodicals/confirm", data=self.FORM,
-                                   follow_redirects=False)
+        again = editor_client.post("/api/periodicals/confirm", data=self.FORM)
 
-        assert again.status_code == 303
-        assert again.headers["location"] == f"/item/{item_id}"
+        assert 'data-scan-status="restored"' in again.text
+        assert f'href="/item/{item_id}"' in again.text
         assert _row(db, item_id, "deleted_at")["deleted_at"] is None
         assert db.execute("SELECT COUNT(*) c FROM items").fetchone()["c"] == 1
 

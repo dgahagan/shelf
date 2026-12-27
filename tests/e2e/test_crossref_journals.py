@@ -2,6 +2,7 @@
 
 import http.server
 import json
+import re
 import sqlite3
 import threading
 
@@ -85,8 +86,12 @@ def test_local_fallback_preserves_identity_and_requires_native_confirmation(brow
                 for table in ("items", "item_copies", "periodical_publications", "periodical_issues", "item_links"):
                     assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
             card.locator('[name="issue_number"]').fill("7")
-            card.get_by_role("button", name="Add confirmed issue", exact=True).click()
-            page.wait_for_url(lambda u: prefix + "/periodicals/" in u)
+            with page.expect_response(lambda r: prefix + "/api/periodicals/confirm" in r.url):
+                card.get_by_role("button", name="Add confirmed issue", exact=True).click()
+            added = page.locator('#scan-results [data-scan-status="added"]')
+            expect(added.locator('[data-testid="scan-publication"]')).to_have_attribute(
+                "href", re.compile(f"^{prefix}/periodicals/[0-9]+$"))
+            assert page.url == server["url"] + "/scan"
             with sqlite3.connect(str(server["data_dir"] / "shelf.db")) as db:
                 assert db.execute("SELECT barcode_ean, barcode_supplement, issue_number FROM periodical_issues").fetchall() == [
                     (CODE[:13], "60066", "7")]

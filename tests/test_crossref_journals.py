@@ -185,10 +185,10 @@ def test_real_dispatch_reads_only_until_explicit_confirmation(editor_client, db,
         assert "rate-limiting requests" in response.text
     elif status == 500:
         assert "could not be reached" in response.text
-    response = editor_client.post("/api/periodicals/confirm", follow_redirects=False, data={
+    response = editor_client.post("/api/periodicals/confirm", data={
         "raw_barcode": "977228014790460066", "publication_title": "Reviewed publication", "issue_number": "7",
     })
-    assert response.status_code == 303
+    assert response.status_code == 200 and 'data-scan-status="added"' in response.text
     db.commit()
     row = db.execute("SELECT barcode_ean, barcode_supplement, issue_number FROM periodical_issues").fetchone()
     assert tuple(row) == ("9772280147904", "60066", "7")

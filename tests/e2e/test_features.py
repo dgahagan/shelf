@@ -7,7 +7,7 @@ scenario - a 977 barcode scanned from /scan with every feature off - is
 routes any 977 barcode in Add or Wishlist to the periodical confirm card,
 asks the ISSN portal (stubbed, 404 -> no_match) rather than the UPC Item DB,
 and the confirm form saves a `periodical_issues` row even though the
-Periodicals feature is off (the redirect lands on its disabled page).
+Periodicals feature is off (its card then has no link to the publication).
 """
 import sqlite3
 from pathlib import Path
@@ -289,9 +289,12 @@ def test_a_977_scan_from_scan_with_every_feature_off(server_factory, browser, up
 
         title_input.fill("Test Weekly")
         card.locator('input[name="issue_number"]').fill("12")
-        with page.expect_navigation() as nav:
+        with page.expect_response(lambda r: "/api/periodicals/confirm" in r.url):
             card.locator('button[type="submit"]:has-text("Add confirmed issue")').click()
-        assert nav.value.status == 200
+        added = page.locator('#scan-results [data-scan-status="added"]')
+        expect(added.locator('a[href^="/item/"]')).to_be_visible()
+        expect(added.locator('[data-testid="scan-publication"]')).to_have_count(0)
+        assert page.url == f"{base_url}/scan"
 
         conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
         try:

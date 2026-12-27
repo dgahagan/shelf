@@ -534,7 +534,9 @@ and a library switch clear the cookie too.
   who act for themselves send the same reading-as marker, so these two pages also
   send `X-Shelf-Page-Owner` with every write: library, user and reader, the value
   of `data-scan-owner` on their barcode form. The magazine card's confirm form
-  sends it as a `page_owner=` query word. `auth.page_owner_matches` compares it in
+  sends it as a `page_owner=` query word instead: search, **Use result** and a refused
+  confirm redraw that card, and each hands on the owner of the first one, while the
+  header would name whoever loaded the page. `auth.page_owner_matches` compares it in
   the same place and the answer is the same `409`. It can only refuse: no value
   behaves as before, and a right one grants nothing. These two pages never follow
   the `HX-Refresh`. They stay and say why, so no code disappears.
@@ -3157,10 +3159,17 @@ a retail UPC and neither produces a plain `items` row:
   bare-legacy stop and the UPC dispatch, and it ignores the media-type hint,
   because 977 is GS1's ISSN prefix. The outcome is logged as
   `periodical_confirm`, an *info* scan status: the scan succeeded, but nothing
-  is filed until the user confirms. Existing-item modes do not take this path,
+  is filed until the user confirms. The confirm answers with a card in the place of
+  the confirm card, and with its toast in `HX-Trigger`: `added`, `wishlisted`,
+  `duplicate`, `promoted` or `restored`. A refusal is the same confirm card with the
+  reason and what was typed, at status 200, because htmx swaps no 4xx; a location
+  that is gone is dropped from it, since every later try would be refused too.
+  A page can hold two unconfirmed cards of one barcode, so nothing in the card has an
+  id: a search finds its results slot by its place. Existing-item modes do not take this path,
   because `_find_item_by_barcode` cannot see a magazine issue. Shelf Fill calls
-  the same dispatch, so it renders the card, and it places only an owned issue
-  rescanned with its add-on (the `duplicate` card).
+  the same dispatch, so it renders the card. A confirm there files the issue on the
+  shelf without a position; Shelf Fill places only an owned issue rescanned with its
+  add-on (the `duplicate` card).
 - **Discogs** (`services/discogs.py`) is optional exact-pressing enrichment on
   an existing Music item. `routers/music.py` searches concrete releases and
   validates a chosen release before `services/discogs_selection.py` stores only
@@ -4575,8 +4584,8 @@ left alone: the swap or the handler decides where focus goes. **The Scan and
 Shelf Fill barcode forms are the exception.** Their buttons are never disabled,
 and the scan queue puts focus in the barcode field when a scan is submitted,
 because a barcode scanner types into whatever has focus. The same happens when the
-answer to a scan card is sent: a pick, the five digits, **Restore** or **Add
-copy**. It also happens when anything but the barcode form itself sends a change
+answer to a scan card is sent: a pick, the five digits, **Restore**, **Add
+copy** or a magazine's **Add confirmed issue**. It also happens when anything but the barcode form itself sends a change
 whose reply goes into the page's results list: **Add** on a title search result,
 **Add by hand**, and **Look up again** in a Shelf Fill session. The barcode form is
 left out because a scan that had to wait goes out later, when the user may be in
@@ -5587,7 +5596,7 @@ their comments say again — a lost race, not a trashed twin.
 Four places cannot reach the funnel's rule and carry it themselves. Music's
 and periodicals' earliest duplicate guards read a child table with no items
 join, so they restore at that guard, through `answer_holder`, before a redirect
-to a page that would bounce to Browse. CSV import's dedup reads find an existing row directly — no
+(music) or a card's link (periodicals) to a page that would bounce to Browse. CSV import's dedup reads find an existing row directly — no
 `INSERT` to fold into — and restore it there, as they do the item the title
 pairing gave a row. The portable archive import
 classifies every record before it writes anything (`_classify` in

@@ -1,6 +1,6 @@
 <div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4" data-scan-status="periodical_confirm">
     <div class="flex items-start justify-between gap-3 mb-3">
-        <div>
+        <div class="min-w-0 wrap-anywhere">
             <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Confirm the issue below') }}</p>
             <h3 class="font-semibold mt-1" data-scan-title>{{ candidate.publication_title or _('Publication title needed') }}</h3>
             <p class="text-xs text-shelf-muted mt-1">ISSN {{ candidate.issn or _('unknown') }} · {{ candidate.barcode_ean or raw_barcode[:13] }}{% if candidate.barcode_supplement %} + {{ candidate.barcode_supplement }}{% endif %}</p>
@@ -19,7 +19,7 @@
         <p class="text-xs text-shelf-muted mt-2">{{ _('Search Google Books by magazine title. Selecting a candidate only fills this card; nothing is added until you confirm below.') }}</p>
         <form class="flex gap-2 mt-3"
               hx-get="{{ base_path }}/api/periodicals/assist/search"
-              hx-target="#periodical-assisted-{{ raw_barcode }}"
+              hx-target="next [data-periodical-results]"
               hx-swap="innerHTML">
             <input type="hidden" name="raw_barcode" value="{{ raw_barcode }}">
             {% if location_id %}<input type="hidden" name="location_id" value="{{ location_id }}">{% endif %}
@@ -29,15 +29,22 @@
                    class="min-w-0 flex-1 bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
             <button type="submit" class="px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm">{{ _('Search') }}</button>
         </form>
-        <div id="periodical-assisted-{{ raw_barcode }}" class="mt-3"></div>
+        <div data-periodical-results class="mt-3"></div>
         <div class="flex flex-wrap gap-3 mt-3 text-xs">
             <a href="https://www.google.com/search?q={{ raw_barcode|urlencode }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Search exact barcode on the web ↗') }}</a>
         </div>
     </details>
 
-    {# A plain form sends no header, so the action names whom the page was drawn for. #}
-    <form method="post" action="{{ base_path }}/api/periodicals/confirm?page_owner={{ page_owner|urlencode }}" class="space-y-3">
-        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {% if refusal %}
+    <p class="text-sm text-shelf-error mb-3" role="alert" data-scan-error>{{ refusal }}</p>
+    {% if location_gone %}
+    <p class="text-sm text-shelf-muted mb-3">{{ _('Confirm again to add the issue without a location, or scan it again with another one.') }}</p>
+    {% endif %}
+    {% endif %}
+    {# The address names whom the first card was drawn for: every redraw hands that on. #}
+    <form hx-post="{{ base_path }}/api/periodicals/confirm?page_owner={{ page_owner|urlencode }}"
+          hx-target="closest .scan-result" hx-swap="outerHTML"
+          hx-sync="closest .scan-result:replace" class="space-y-3">
         <input type="hidden" name="raw_barcode" value="{{ raw_barcode }}">
         <input type="hidden" name="publisher" value="{{ candidate.publisher or '' }}">
         <input type="hidden" name="language" value="{{ candidate.language or '' }}">
@@ -45,37 +52,39 @@
         <input type="hidden" name="location_id" value="{{ location_id or '' }}">
         <input type="hidden" name="mode" value="{{ mode }}">
 
-        <div>
-            <label class="block text-xs font-medium text-shelf-muted mb-1" for="periodical-publication-title-{{ raw_barcode }}">{{ _('Publication') }}</label>
-            <input id="periodical-publication-title-{{ raw_barcode }}" name="publication_title" required value="{{ candidate.publication_title or '' }}" placeholder="{{ _('Publication title') }}"
+        <label class="block">
+            <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Publication') }}</span>
+            <input name="publication_title" required value="{{ candidate.publication_title or '' }}" placeholder="{{ _('Publication title') }}"
                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-        </div>
+        </label>
         <div>
-            <label class="block text-xs font-medium text-shelf-muted mb-1" for="periodical-publication-issn-{{ raw_barcode }}">{{ _('Publication ISSN') }}</label>
-            <input id="periodical-publication-issn-{{ raw_barcode }}" name="publication_issn" value="{{ candidate.issn or '' }}" placeholder="1234-567X"
-                   class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm font-mono text-shelf-text outline-hidden">
+            <label class="block">
+                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Publication ISSN') }}</span>
+                <input name="publication_issn" value="{{ candidate.issn or '' }}" placeholder="1234-567X"
+                       class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm font-mono text-shelf-text outline-hidden">
+            </label>
             <p class="text-xs text-shelf-muted mt-1">{{ _('This may differ from the 977-derived hint when a trusted result or the printed masthead proves otherwise.') }}</p>
         </div>
 
         <div class="space-y-3">
-            <div>
-                <label class="block text-xs font-medium text-shelf-muted mb-1" for="periodical-volume-{{ raw_barcode }}">{{ _('Volume') }}</label>
-                <input id="periodical-volume-{{ raw_barcode }}" name="volume" placeholder="{{ _('Optional') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-shelf-muted mb-1" for="periodical-issue-number-{{ raw_barcode }}">{{ _('Issue number') }}</label>
-                <input id="periodical-issue-number-{{ raw_barcode }}" name="issue_number" placeholder="{{ _('Optional') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-shelf-muted mb-1" for="periodical-issue-date-{{ raw_barcode }}">{{ _('Issue date') }}</label>
-                <input id="periodical-issue-date-{{ raw_barcode }}" name="issue_date" type="date"
+            <label class="block">
+                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Volume') }}</span>
+                <input name="volume" value="{{ typed.volume or '' }}" placeholder="{{ _('Optional') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
+            </label>
+            <label class="block">
+                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Issue number') }}</span>
+                <input name="issue_number" value="{{ typed.issue_number or '' }}" placeholder="{{ _('Optional') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
+            </label>
+            <label class="block">
+                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Issue date') }}</span>
+                <input name="issue_date" type="date"
                        value="{% if candidate.issue_date and candidate.issue_date|length >= 10 %}{{ candidate.issue_date[:10] }}{% endif %}"
                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-shelf-muted mb-1" for="periodical-cover-date-{{ raw_barcode }}">{{ _('Cover date / label') }}</label>
-                <input id="periodical-cover-date-{{ raw_barcode }}" name="cover_date_label" placeholder="{{ _('September 2026, Summer Special…') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-            </div>
+            </label>
+            <label class="block">
+                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Cover date / label') }}</span>
+                <input name="cover_date_label" value="{{ typed.cover_date_label or '' }}" placeholder="{{ _('September 2026, Summer Special…') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
+            </label>
         </div>
 
         <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Add confirmed issue') }}</button>

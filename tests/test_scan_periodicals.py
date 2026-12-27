@@ -5,6 +5,7 @@ says (G57). The dispatch sits ahead of the bare-legacy stop and the UPC branch
 in `_scan_isbn_inner`; existing-item modes are deliberately untouched.
 """
 
+import json
 import re
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -12,9 +13,12 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.features import FEATURES
+from app.services import item_write
 from app.services import locations as location_svc
-from app.services import provider_result
+from app.services import periodical_records, provider_result
+from tests.conftest import _insert_item, _insert_location
 from tests.test_features_gate import off
+from tests.test_periodical_assisted import _Forms
 
 ISSN_13 = "9772280147904"           # camera read, no add-on
 ISSN_15 = "977016173700805"         # 13 + 2-digit add-on
@@ -55,7 +59,7 @@ def _scan(client, code, *, mode="add", media_type="auto", url="/api/scan", **ext
 def _confirm(client, code, **extra):
     data = {"raw_barcode": code, "publication_title": "Internazionale", "issue_number": "1"}
     data.update(extra)
-    return client.post("/api/periodicals/confirm", data=data, follow_redirects=False)
+    return client.post("/api/periodicals/confirm", data=data)
 
 
 @pytest.mark.usefixtures("portal")
@@ -120,7 +124,7 @@ class TestOtherCodesKeepTodaysOutcome:
 @pytest.mark.usefixtures("portal")
 class TestAnOwnedIssueRescanned:
     def test_rescanning_its_full_code_gives_the_duplicate_card(self, editor_client, db, upc):
-        assert _confirm(editor_client, ISSN_18).status_code == 303
+        assert 'data-scan-status="added"' in _confirm(editor_client, ISSN_18).text
         db.commit()
         item_id = db.execute("SELECT id FROM items_live").fetchone()["id"]
 
@@ -175,7 +179,7 @@ class TestShelfFillAndA977:
         upc.assert_not_awaited()
 
     def test_an_owned_issue_is_placed_on_the_shelf(self, editor_client, db, shelf):
-        assert _confirm(editor_client, ISSN_18).status_code == 303
+        assert 'data-scan-status="added"' in _confirm(editor_client, ISSN_18).text
         db.commit()
         item_id = db.execute("SELECT id FROM items_live").fetchone()["id"]
 
@@ -240,3 +244,204 @@ class TestTheConsumersClassifyItAsInfo:
         for line in tpl.splitlines():
             if "bg-shelf-success/30" in line:
                 assert "scanResult.ok" in line, "no unconditional green pill"
+
+
+# --- what the confirm answers -------------------------------------------------
+
+HELD = "Held issue with a title that is longer than a toast shows"
+NEW = "Internazionale \u2014 No. 1"
+
+
+def _hold(db, *, owned=0, wished=False, trashed=False):
+    """An issue of "Held Weekly" that has the barcode ISSN_18: (item id, publication id)."""
+    item_id = _insert_item(db, title=HELD, media_type="magazine", isbn=None,
+                           owned=owned, wishlisted=wished)
+    publication_id = periodical_records.upsert_publication(db, title="Held Weekly")
+    periodical_records.link_issue(db, item_id=item_id, publication_id=publication_id,
+                                  barcode_ean=ISSN_18[:13], barcode_supplement=ISSN_18[13:])
+    if trashed:
+        item_write.trash_item(db, item_id)
+    db.commit()
+    return item_id, publication_id
+
+
+def _log(db):
+    db.commit()  # G48: read a fresh snapshot
+    return [dict(r) for r in db.execute(
+        "SELECT isbn, media_type, result, item_id, mode FROM scan_log ORDER BY id")]
+
+
+def _toast(resp):
+    return json.loads(resp.headers["HX-Trigger"])
+
+
+def _reason(resp):
+    [reason] = re.findall(r'<p[^>]*role="alert" data-scan-error>(.*?)</p>', resp.text)
+    return reason
+
+
+OWNED, WISHED, NEITHER = {"owned": 1}, {"wished": True}, {}
+IN_TRASH = {"trashed": True}
+
+ANSWERS = [
+    ("add", None, "added", f"Added: {NEW}", "success"),
+    ("add", OWNED, "duplicate", f"Already in Shelf: {HELD[:50]}", "warning"),
+    ("add", NEITHER, "duplicate", f"Already in Shelf: {HELD[:50]}", "warning"),
+    ("add", WISHED, "promoted", f"Now owned: {HELD[:50]}", "success"),
+    ("add", WISHED | IN_TRASH, "promoted", f"Now owned: {HELD[:50]}", "success"),
+    ("add", OWNED | IN_TRASH, "restored", f"Restored from Trash: {HELD[:50]}", "success"),
+    ("add", NEITHER | IN_TRASH, "restored", f"Restored from Trash: {HELD[:50]}", "success"),
+    ("wishlist", None, "wishlisted", f"Added to wishlist: {NEW}", "success"),
+    ("wishlist", OWNED, "duplicate", f"Already in Shelf: {HELD[:50]}", "warning"),
+    ("wishlist", WISHED, "duplicate", f"Already in Shelf: {HELD[:50]}", "warning"),
+    ("wishlist", OWNED | IN_TRASH, "restored", f"Restored from Trash: {HELD[:50]}", "success"),
+    ("wishlist", WISHED | IN_TRASH, "restored", f"Restored from Trash: {HELD[:50]}", "success"),
+]
+
+
+class TestAConfirmAnswersInItsOwnCard:
+    @pytest.mark.parametrize(
+        "mode,held,status,text,kind", ANSWERS,
+        ids=[f"{mode}-{'-'.join(held) or 'neither' if held is not None else 'new'}"
+             for mode, held, *_ in ANSWERS])
+    def test_every_answer(self, editor_client, db, mode, held, status, text, kind):
+        ids = _hold(db, **held) if held is not None else None
+
+        resp = _confirm(editor_client, ISSN_18, mode=mode)
+
+        assert resp.status_code == 200
+        assert f'data-scan-status="{status}"' in resp.text
+        assert _toast(resp) == {"showToast": {"message": text, "type": kind}}
+        [logged] = _log(db)
+        if ids is None:
+            ids = tuple(db.execute("SELECT item_id, publication_id FROM periodical_issues").fetchone())
+        item_id, publication_id = ids
+        title, publication = (NEW, "Internazionale") if held is None else (HELD, "Held Weekly")
+        assert re.search(rf'<a href="/item/{item_id}"[^>]*>{title}</a>', resp.text)
+        # An issue already there belongs to its own publication, not to the typed one.
+        assert re.search(rf'<a href="/periodicals/{publication_id}" data-testid="scan-publication"'
+                         rf'[^>]*>All issues of {publication}</a>', resp.text)
+        assert logged == {"isbn": ISSN_18, "media_type": "magazine", "result": status,
+                          "item_id": item_id, "mode": mode}
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM periodical_publications").fetchone()[0] == 1
+
+    def test_a_new_issue_says_what_it_is_and_waits_for_its_cover(self, editor_client, db):
+        cover_url = "https://books.google.com/selected.jpg"
+        with patch("app.routers.periodicals.cover_queue.enqueue") as enqueue:
+            with_cover = _confirm(editor_client, ISSN_18, cover_url=cover_url)
+            without = _confirm(editor_client, ISSN_18[:13] + "60067", issue_number="2")
+
+        assert "Magazine via ISSN" in with_cover.text
+        assert "data-cover-pending" in with_cover.text
+        assert "data-cover-pending" not in without.text
+        enqueue.assert_called_once()
+
+    def test_another_copy_goes_to_the_location_of_either_page(self, editor_client, db):
+        _hold(db, owned=1)
+
+        page = _confirm(editor_client, ISSN_18).text
+
+        [form] = re.findall(r'<form hx-post="/api/items/\d+/scan-copy"[^>]*>', page)
+        assert 'hx-include="#location, #shelf-fill-location, #scan-mode"' in form
+
+    def test_a_deleted_location_does_not_refuse_an_issue_already_there(self, editor_client, db):
+        _hold(db, owned=1)
+
+        resp = _confirm(editor_client, ISSN_18, location_id="9999")
+
+        assert 'data-scan-status="duplicate"' in resp.text
+
+
+NEEDED = "A valid periodical barcode and publication title are required"
+GONE = "Selected location no longer exists"
+CONFIRM_AGAIN = "Confirm again to add the issue without a location, or scan it again with another one."
+
+#: What is wrong, the reason, and what the card hands back when that is not what was sent.
+REFUSALS = {
+    "empty title": ({"publication_title": ""}, NEEDED, {}),
+    "blank title": ({"publication_title": "   "}, NEEDED, {"publication_title": ""}),
+    "invalid barcode": ({"raw_barcode": BAD_CHECK}, NEEDED, {}),
+    "wrong ISSN": ({"publication_issn": "2049-3631"}, "ISSN check digit is invalid", {}),
+    "gone location": ({"location_id": "9999"}, GONE, {"location_id": ""}),
+    "gone location and wrong ISSN": (
+        {"location_id": "9999", "publication_issn": "2049-3631"},
+        f"ISSN check digit is invalid · {GONE}", {"location_id": ""}),
+}
+
+
+class TestARefusedConfirmKeepsWhatWasTyped:
+    @pytest.fixture
+    def sent(self, db):
+        """Every field of the form, as a person would send it."""
+        shelf = _insert_location(db, "Rack")
+        db.commit()
+        return {
+            "raw_barcode": ISSN_18, "publisher": "Internazionale spa", "language": "it",
+            "cover_url": "https://books.google.com/selected.jpg", "location_id": str(shelf),
+            "mode": "add", "publication_title": "Internazionale", "publication_issn": "",
+            "volume": "33", "issue_number": "1600", "issue_date": "2026-03-01",
+            "cover_date_label": "1/7 marzo",
+        }
+
+    @pytest.mark.parametrize("mode", ["add", "wishlist"])
+    @pytest.mark.parametrize("wrong,reason,handed_back", REFUSALS.values(), ids=REFUSALS)
+    def test_nothing_is_filed_and_the_corrected_card_files_one_issue(
+            self, editor_client, db, sent, mode, wrong, reason, handed_back):
+        sent = sent | {"mode": mode}
+
+        refused = editor_client.post("/api/periodicals/confirm", data=sent | wrong)
+
+        assert refused.status_code == 200
+        assert 'data-scan-status="periodical_confirm"' in refused.text
+        assert _reason(refused) == reason
+        assert _toast(refused) == {"showToast": {"message": reason, "type": "error"}}
+        assert (CONFIRM_AGAIN in refused.text) is (GONE in reason)
+        attrs, fields = _Forms(refused.text).forms[-1]
+        assert fields == sent | wrong | handed_back
+        assert _log(db) == []
+        for table in ("items", "periodical_publications", "periodical_issues"):
+            assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
+
+        # The person corrects what was wrong; a deleted location is corrected already.
+        corrected = fields | {key: sent[key] for key in wrong if key != "location_id"}
+        with patch("app.routers.periodicals.cover_queue.enqueue") as enqueue:
+            filed = editor_client.post(attrs["hx-post"], data=corrected)
+
+        assert f'data-scan-status="{"added" if mode == "add" else "wishlisted"}"' in filed.text
+        db.commit()
+        [issue] = db.execute(
+            "SELECT i.id, i.location_id, pi.volume, pi.issue_number, pi.issue_date, pi.cover_date_label "
+            "FROM periodical_issues pi JOIN items_live i ON i.id = pi.item_id").fetchall()
+        location = None if GONE in reason else int(sent["location_id"])
+        assert tuple(issue)[1:] == (location, "33", "1600", "2026-03-01", "1/7 marzo")
+        enqueue.assert_called_once_with(
+            issue["id"], hints={"cover_url": sent["cover_url"], "skip_title_search": True})
+
+    @pytest.mark.usefixtures("portal")
+    def test_a_refused_card_keeps_the_owner_of_the_first_one(self, editor_client, sent):
+        first = _Forms(_scan(editor_client, ISSN_18).text).forms
+        address = first[-1][0]["hx-post"]
+
+        refused = editor_client.post(address, data=sent | {"publication_title": ""})
+
+        search, form = _Forms(refused.text).forms
+        assert form[0]["hx-post"] == address
+        assert search[1]["page_owner"] == first[0][1]["page_owner"] != ""
+
+    def test_a_first_card_shows_no_refusal(self, editor_client, portal):
+        page = _scan(editor_client, ISSN_18).text
+
+        assert "data-scan-error" not in page and 'role="alert"' not in page
+        assert CONFIRM_AGAIN not in page
+
+    def test_a_typed_title_is_escaped_in_both_cards(self, editor_client, sent):
+        sent = sent | {"publication_title": "<b>x</b>"}
+
+        refused = editor_client.post(
+            "/api/periodicals/confirm", data=sent | {"publication_issn": "2049-3631"})
+        added = editor_client.post("/api/periodicals/confirm", data=sent)
+
+        assert "<b>" not in refused.text and "<b>" not in added.text
+        assert 'value="&lt;b&gt;x&lt;/b&gt;"' in refused.text
+        assert "All issues of &lt;b&gt;x&lt;/b&gt;</a>" in added.text

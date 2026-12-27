@@ -560,4 +560,13 @@ document.addEventListener('alpine:init', function () {
         var verb = ((evt.detail.requestConfig || {}).verb || 'get').toLowerCase();
         if (!summaryIsNewest(incoming, verb !== 'get')) evt.detail.shouldSwap = false;
     });
+
+    // A confirmed magazine is filed on the shelf of its card, and the answer is
+    // that card alone: it carries no summary. So the panel is fetched again.
+    document.addEventListener('htmx:afterRequest', function (evt) {
+        var path = (evt.detail.requestConfig || {}).path || '';
+        if (!evt.detail.successful || path.indexOf(shelfUrl('/api/periodicals/confirm')) !== 0) return;
+        var sel = picker();
+        if (sel && sel.value) htmx.trigger(sel, 'shelf-fill-summary-refresh');
+    });
 })();

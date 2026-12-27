@@ -161,7 +161,7 @@ class TestPeriodicalsConfirmWishlistMode:
                 "mode": "wishlist",
             },
         )
-        assert resp.status_code in (200, 303)
+        assert 'data-scan-status="wishlisted"' in resp.text
 
         row = db.execute(
             "SELECT owned FROM items WHERE title LIKE 'Popular Science%'"

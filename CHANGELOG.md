@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.162.0] - 2026-12-27
+
+Adding a stack of magazines meant going back to the scan page after every one. Now you stay
+where you are and scan the next. German books also get their series without Hardcover. Thank
+you to @GpsM2 and @sudo-rpaisley, who wrote much of this release.
+
 ### Added
 
 - **German books get their series from the Deutsche Nationalbibliothek.** When you scan a
@@ -14,24 +20,43 @@ All notable changes to Shelf are documented here. The format follows
   manga volumes. The publisher's paperback line, such as "rororo 24305", is never taken for
   a series. Words that German publishers put around a name are dropped, so "Ein Fall für
   Tommy Bergmann" is "Tommy Bergmann", as on Hardcover. When both know the series,
-  Hardcover's name is used. Books you scanned before stay as they are. See
+  Hardcover's name is used, and the volume from the library stays if Hardcover has none.
+  Books you scanned before stay as they are. See
   [Where a scanned book's series comes from](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#where-a-scanned-books-series-comes-from).
+  Contributed by [@GpsM2](https://github.com/GpsM2) in
+  [#332](https://github.com/dgahagan/shelf/pull/332)
 
 ### Changed
 
+- **Confirming a magazine keeps you on the page.** **Add confirmed issue** used to open the
+  publication's page, or the issue's own page if you already had it. Then you had to go back
+  to scan the next magazine, and on Shelf Fill you left the shelf you were filling. Now the
+  answer takes the place of the card you confirmed. It says whether the issue was added, was
+  already there, is now owned, or came back from Trash, and it links to the issue and to all
+  issues of the publication. See
+  [After you confirm](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/periodicals.md#after-you-confirm).
 - The Browse cover size control, several MusicBrainz and Discogs search messages
   and the prompt to move a copy to Trash now appear in Italian and Simplified Chinese.
 - Italian and Simplified Chinese now cover the Creator sort option, No status in
   Audiobookshelf previews and three more Discogs messages. Italian also gains labels
   for finding a copy, full creator credits, Start again and Close.
+  Both contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#337](https://github.com/dgahagan/shelf/pull/337)
 
 ### Fixed
 
+- **A magazine that cannot be added keeps what you typed.** A wrong ISSN, a missing title or
+  a deleted location used to replace the whole page with a line of plain text. Now the card
+  stays, says why, and keeps every field for another try.
+- **Two cards for the same magazine barcode no longer mix.** Scan one barcode twice, and a
+  magazine search on the lower card showed its results on the other one.
 - **A book added from the Hardcover search keeps the name of its series.** The search
   read the name from the wrong place in Hardcover's answer. So the results showed none,
   and a book you added from them got the volume number alone. For a book you added
   before, that has an ISBN, **Fetch Missing Series** (Settings → Data → Maintenance)
   fills in the name.
+  Contributed by [@GpsM2](https://github.com/GpsM2) in
+  [#333](https://github.com/dgahagan/shelf/pull/333)
 
 ## [0.161.5] - 2026-12-26
 
@@ -10735,6 +10760,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.162.0]: https://github.com/dgahagan/shelf/releases/tag/v0.162.0
 [0.161.5]: https://github.com/dgahagan/shelf/releases/tag/v0.161.5
 [0.161.4]: https://github.com/dgahagan/shelf/releases/tag/v0.161.4
 [0.161.3]: https://github.com/dgahagan/shelf/releases/tag/v0.161.3

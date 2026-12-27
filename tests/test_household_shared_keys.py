@@ -8,6 +8,7 @@ both refuse without naming the holder. A census proves the five retired
 refusal names are gone from the source tree.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -86,7 +87,7 @@ def _add_watch(k):
 def _add_periodical(k):
     return k["client"].post("/api/periodicals/confirm", data={
         "raw_barcode": k["periodical"], "publication_title": "Mine Weekly",
-        "issue_number": "1", "mode": "add"}, follow_redirects=False)
+        "issue_number": "1", "mode": "add"})
 
 
 def _status(resp, word):
@@ -110,15 +111,15 @@ def _json_ok(resp):
 
 
 def _own_publication(resp):
-    assert resp.status_code == 303
+    _status(resp, 'data-scan-status="added"')
     # Household 1's publication is id 1; household 2 gets its own row.
-    assert resp.headers["location"].startswith("/periodicals/")
-    assert resp.headers["location"] != "/periodicals/1"
+    [publication] = re.findall(r'href="/periodicals/(\d+)" data-testid="scan-publication"', resp.text)
+    assert publication != "1"
 
 
 def _existing_issue(resp):
-    assert resp.status_code == 303
-    assert resp.headers["location"].startswith("/item/")
+    _status(resp, 'data-scan-status="duplicate"')
+    assert 'href="/item/' in resp.text
 
 
 KINDS = {

@@ -6340,7 +6340,7 @@ grep -n "iterdir" tests/test_vendor_integrity.py
   (`barcode_ean` + `barcode_supplement`), and that strategy does not filter by
   `publication_id`. That is deliberate: one printed barcode is one physical
   issue, even after the user corrects the ISSN. So the second POST returns
-  `303` to the **first** item, writes no publication, and never links a new
+  the `duplicate` card of the **first** item, writes no publication, and never links a new
   issue — and a test asserting on the second issue reads state the route
   never reached.
 - **Evidence:** `feat/issue-138-periodical-issn-identity`, 2026-09-30
@@ -9567,6 +9567,11 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   such a test ends with `assert_page_quiet` like any other.
 - **Evidence:** `b91fdae2` (2026-12-18, plan `defect-sweep-2026-12h`); htmx 2.0.4.
   Changing Location twice on Browse kept the first choice.
+- **Two controls that can replace the same card** need it on both, naming the card:
+  the one that writes gets `replace`, the other gets `drop`. Without it a slow lookup
+  can take the card away from a write that is still out, and its answer is lost. Hold
+  each reply in turn in the test. (Magazine card, `test_a_confirm_wins_over_use_result`,
+  2026-12-27.)
 - **Verify:** `python -m pytest tests/test_browse_filters.py -q -k NewestChoice`
 - **Status:** pinned for every control that targets `#item-grid`.
 
@@ -10085,3 +10090,24 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   have sent the focus back to A.
 - **Verify:** `python -m pytest tests/test_audits_actions.py -q -k next_line`
 - **Status:** pinned for the audit report.
+
+## G327 — When a scan card holds a form of its own
+
+- **Rule:** before you change where a scan card's inner form sends its answer, follow
+  its `hx-include`, `hx-target` and `hx-select` on **every page that can show the
+  card** (Scan and Shelf Fill), and with **two cards** of the same code on the page.
+  Name nothing inside such a card by `id`: use `closest …` and `find …`.
+- **Why:** two unconfirmed cards of one barcode can be on the page at once. An `id`
+  finds the first, so a search fills the older card, and a label focuses its field.
+  Nothing raises, and a test with one card passes.
+- **Evidence:** `feat/magazine-confirm-in-place`, 2026-12-26 (`4d46f6d8`). The magazine
+  card's results slot was `#periodical-assisted-<code>`, and its refusals were sent
+  there with `HX-Retarget`.
+- **Verify:**
+
+```bash
+grep -n "test_two_cards_of_one_barcode_keep_to_themselves" tests/e2e/test_scan_magazine.py
+grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
+```
+
+- **Status:** documented, and held by that test for the magazine card.
