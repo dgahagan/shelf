@@ -6658,7 +6658,7 @@ msgstr ""
 
 #: app/templates/copy_locator.html:23
 msgid "Browse this location"
-msgstr "Sfoglia questa collocazione"
+msgstr "Sfoglia questa posizione"
 
 #: app/templates/copy_locator.html:24
 #: app/templates/fragments/settings/library.html:134
