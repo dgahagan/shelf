@@ -1,5 +1,5 @@
-"""The five settings cards that answer through `_card_answer`: Lending, Trash,
-Buy links, Price alerts and Release radar. Every refusal of each card, sent by
+"""The six settings cards that answer through `_card_answer`: Lending, Trash,
+Buy links, Custom links, Price alerts and Release radar. Every refusal of each card, sent by
 htmx and by a plain form, and a save both ways."""
 import re
 
@@ -24,11 +24,17 @@ CARDS = {
         {"buy_links_bookshop_id": "999", "buy_links_bookshop_host": "bookshop.org",
          "buy_links_amazon_tag": "other-20", "buy_links_amazon_host": "www.amazon.co.uk",
          "buy_links_open_library": "1"}),
+    "custom-links": (
+        {"custom_link_name_1": "Library", "custom_link_url_1": "https://library.example/?q={title}"},
+        {"custom_link_name_1": "Shop", "custom_link_url_1": "/shop?isbn={isbn}"}),
     "price-alerts": (
         {"price_alert_threshold_pct": "25", "price_alert_nightly_cap": "60"},
         {"price_alert_threshold_pct": "30", "price_alert_nightly_cap": "70"}),
     "release-radar": ({"release_radar_cap": "20"}, {"release_radar_cap": "30"}),
 }
+
+# Custom links keeps its rows in one setting, so its form and its stored row differ.
+STORED = {"custom-links": {"custom_links": '[{"name": "Shop", "url": "/shop?isbn={isbn}"}]'}}
 
 REFUSALS = [
     ("lending", {"lending_overdue_days": "1e2"}, "Overdue days must be a whole number from 0 to 36,500"),
@@ -40,6 +46,9 @@ REFUSALS = [
      "Amazon tag may use letters, digits and hyphens, up to 40 characters"),
     ("buy-links", {"buy_links_bookshop_host": "x.example"}, "Unknown Bookshop.org site"),
     ("buy-links", {"buy_links_amazon_host": "x.example"}, "Unknown Amazon marketplace"),
+    ("custom-links", {"custom_link_url_1": "ftp://library.example"},
+     "Link 1: The address must start with http:// or https:// and a fixed host, "
+     "or be a path such as /search, with no spaces, user name or password"),
     ("price-alerts", {"price_alert_threshold_pct": "1e1"},
      "Drop threshold must be a whole number from 1 to 100"),
     ("price-alerts", {"price_alert_nightly_cap": "5.0"},
@@ -107,10 +116,11 @@ def test_a_save_stores_the_card_and_loads_settings(stored, card, htmx):
         assert (resp.status_code, resp.headers["location"]) == (303, "/settings")
         assert "hx-redirect" not in resp.headers
     with get_db() as db:
-        assert {k: get_setting(db, k) for k in form} == form
+        want = STORED.get(card, form)
+        assert {k: get_setting(db, k) for k in want} == want
 
 
-def test_the_five_forms_are_sent_by_htmx_and_the_browser_still_checks_them(admin_client):
+def test_the_six_forms_are_sent_by_htmx_and_the_browser_still_checks_them(admin_client):
     """`novalidate` would send an unreadable number as blank, and blank is saved
     as the default."""
     page = admin_client.get("/settings").text

@@ -6,6 +6,15 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Custom links on the item page.** A server admin can add up to five links that look an item
+  up somewhere else, such as a public library's catalog, a local bookstore or another app on
+  the same server. The address can use the item's title, author and ISBN, and a link is hidden
+  when the item lacks a value it needs. Shelf only builds the link and never contacts the site.
+  Nothing shows until you add one under Settings → Library → **Custom links**. See
+  [Custom links](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#custom-links).
+
 ## [0.162.0] - 2026-12-27
 
 Adding a stack of magazines meant going back to the scan page after every one. Now you stay

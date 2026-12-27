@@ -283,7 +283,7 @@ async def update_vision_settings(
 
 def _card_answer(request: Request, refusal: str | None = None):
     """The answer of a card whose refusal is one sentence: Lending, Trash, Buy
-    links, Price alerts and Release radar. Call it after the write block has
+    links, Custom links, Price alerts and Release radar. Call it after the write block has
     closed. htmx gets a refusal as a fragment with a 200, because it swaps no
     4xx, and the card keeps its edits; a save loads Settings again. The plain
     form gets JSON or a redirect. `refusal` never holds a typed value: the
@@ -436,6 +436,33 @@ async def update_buy_links_settings(
         _upsert_setting(db, "buy_links_amazon_host", amazon_host)
         _upsert_setting(db, "buy_links_open_library",
                         "1" if buy_links_open_library.strip() == "1" else "")
+    return _card_answer(request)
+
+
+@router.post("/custom-links")
+async def update_custom_links_settings(request: Request):
+    """Save the links shown on every item page.
+
+    Separate from POST /api/settings for the same reason as /price-alerts. The
+    card posts every row, so what is posted replaces what is saved. A row with
+    no name and no address is no link. Nothing is written unless every row
+    passes.
+    """
+    from app.services import custom_links
+
+    form = await request.form()
+    links = []
+    for n in range(1, custom_links.MAX_LINKS + 1):
+        name, url = (str(form.get(f"custom_link_{part}_{n}") or "").strip() for part in ("name", "url"))
+        if not name and not url:
+            continue
+        if refusal := custom_links.problem(name, url):
+            return _card_answer(request, i18n.gettext("Link %(number)s: %(problem)s") % {
+                "number": n, "problem": refusal})
+        links.append(custom_links.CustomLink(name, url))
+
+    with get_db() as db:
+        _upsert_setting(db, custom_links.SETTING, custom_links.dump(links))
     return _card_answer(request)
 
 

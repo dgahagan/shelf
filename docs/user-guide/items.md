@@ -66,6 +66,9 @@ its home.
   page often helps, or type the synopsis there. An item without an author is matched
   by its title alone, so fill in the author first.
 
+  A **Look it up** line shows your server's
+  [custom links](settings.md#custom-links), if a server admin added any.
+
   **Series #** keeps what you type: `44a`, `3.10` and `3.6-8` stay exactly
   as written. It must start with a number, which Shelf uses to find gaps
   and to match Hardcover's volumes (`44a` counts as 44, `3.10` as 3.1).

@@ -20,12 +20,13 @@ INSTANCE_KEYS = {
     "price_alert_max_threshold", "price_alert_default_cap", "price_alert_max_cap",
     "release_radar_last_run_display", "release_radar_default_cap", "release_radar_max_cap",
     "buy_links_bookshop_hosts", "buy_links_amazon_hosts",
+    "custom_links_rows", "custom_links_max_name", "custom_links_max_url",
 }
 LIBRARY_KEYS = {"locations", "share_links", "borrowers", "tags", "missing_covers", "cover_queue_stats"}
 
 LIBRARY_HEADINGS = ("Locations", "Tags", "Borrowers", "Maintenance", "Import / Export", "Sharing",
                     "Portable archive")
-INSTANCE_HEADINGS = ("Collection", "Navigation", "Game Platforms", "Lending", "Buy links",
+INSTANCE_HEADINGS = ("Collection", "Navigation", "Game Platforms", "Lending", "Buy links", "Custom links",
                      "Copy labels", "Public address", "Audiobookshelf Sync", "Google Books", "Photo Intake (Vision)",
                      "Backup &amp; Restore", "Users", "API tokens", "Features")
 
@@ -60,7 +61,7 @@ def test_an_owner_who_is_not_a_server_admin_sees_the_library_cards_only(owner_on
         assert _has_heading(html, name), name
     for name in INSTANCE_HEADINGS:
         assert not _has_heading(html, name), name
-    for testid in ("tab-users", "tab-features", "buy-links-block", "admin-tokens-card",
+    for testid in ("tab-users", "tab-features", "buy-links-block", "custom-links-block", "admin-tokens-card",
                    "price-alerts-block", "release-radar-block"):
         assert f'data-testid="{testid}"' not in html, testid
     assert 'data-testid="tab-library"' in html and 'data-testid="tab-data"' in html
