@@ -1100,7 +1100,7 @@ def test_sync_now_goes_off_after_the_token_is_removed(abs_card):
     assert _abs_rows(server)["abs_token"] == ""
 
 
-# --- Lending, Trash, Buy links, Price alerts and Release radar ----------------
+# --- Lending, Trash, Buy links, Custom links, Price alerts and Release radar ----------------
 
 # A card: its tab, a value the browser accepts and Shelf refuses, the other
 # fields as the person left them, a value that is fine, and Shelf's sentence.
@@ -1113,6 +1113,11 @@ SENTENCE_CARDS = {
     "buy-links": ("library", {"buy_links_bookshop_id": "abc"},
                   {"buy_links_amazon_tag": "typed-20", "buy_links_amazon_host": "www.amazon.co.uk"},
                   {"buy_links_bookshop_id": "513"}, "Bookshop.org affiliate id is digits only, up to 12"),
+    "custom-links": ("library", {"custom_link_url_1": "library.example"},
+                     {"custom_link_name_1": "Library", "custom_link_name_2": "Shop", "custom_link_url_2": "/shop?q={title}"},
+                     {"custom_link_url_1": "https://library.example/?q={title}"},
+                     "Link 1: The address must start with http:// or https:// and a fixed host, "
+                     "or be a path such as /search, with no spaces, user name or password"),
     "price-alerts": ("integrations", {"price_alert_threshold_pct": "1e1"}, {"price_alert_nightly_cap": "70"},
                      {"price_alert_threshold_pct": "20"}, "Drop threshold must be a whole number from 1 to 100"),
     "release-radar": ("integrations", {"release_radar_cap": "5.0"}, {},
@@ -1181,7 +1186,10 @@ def test_a_refused_card_keeps_its_edits_and_shows_why_above_save(own_settings, c
     for name, value in shown.items():
         expect(page.locator(f"#{name}")).to_have_value(value)
     after = _settings_rows(server)
-    assert {k: after[k] for k in good} == good
+    if card == "custom-links":  # its rows are kept in one setting
+        assert good["custom_link_url_1"] in after["custom_links"]
+    else:
+        assert {k: after[k] for k in good} == good
     if card == "lending":
         assert after["notify_url"] and "ntfy.example" not in after["notify_url"]
 

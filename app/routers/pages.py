@@ -41,6 +41,7 @@ from app.services import tags as tags_svc
 from app.services import price_alerts
 from app.services import tiling
 from app.services import buy_links as buy_links_svc
+from app.services import custom_links as custom_links_svc
 from app.services import release_radar
 from app.services import series_completeness
 from app.services import local_day, wrapups
@@ -483,6 +484,7 @@ async def item_detail(
         # the template also gates it on feature_on('price_alerts').
         price_line = price_alerts.price_line(db, item_id) if item["wishlisted"] else None
         buy_links = buy_links_svc.for_item(db, item) if item["wishlisted"] else []
+        custom_links = custom_links_svc.for_item(db, item, item_authors)
 
     return request.app.state.templates.TemplateResponse(
         request,
@@ -523,6 +525,7 @@ async def item_detail(
             "item_authors": item_authors,
             "price_line": price_line,
             "buy_links": buy_links,
+            "custom_links": custom_links,
         },
     )
 
@@ -935,6 +938,10 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             game_platforms_list = db.execute(
                 "SELECT * FROM game_platforms ORDER BY sort_order, name"
             ).fetchall()
+            custom_links_rows = custom_links_svc.configured(db)
+        # Always the full number of rows, the unused ones blank.
+        custom_links_rows += [custom_links_svc.CustomLink("", "")] * (
+            custom_links_svc.MAX_LINKS - len(custom_links_rows))
         # Iterate the env map, not `settings`: `get_all_settings` carries only keys
         # with a row, so an env-only credential is absent from it (G15) and a
         # comprehension over it can never see one. Keys here — `is_env_override`
@@ -1010,5 +1017,8 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             "release_radar_max_cap": release_radar.MAX_CAP,
             "buy_links_bookshop_hosts": buy_links_svc.BOOKSHOP_HOSTS,
             "buy_links_amazon_hosts": buy_links_svc.AMAZON_HOSTS,
+            "custom_links_rows": custom_links_rows,
+            "custom_links_max_name": custom_links_svc.MAX_NAME,
+            "custom_links_max_url": custom_links_svc.MAX_URL,
         })
     return request.app.state.templates.TemplateResponse(request, "settings.html", ctx)

@@ -49,7 +49,7 @@ msgid "Location"
 msgstr "Ort"
 
 #: app/browse_columns.py:66 app/browse_filters.py:388
-#: app/templates/item_detail.html:257 app/templates/item_edit.html:180
+#: app/templates/item_detail.html:258 app/templates/item_edit.html:180
 msgid "Status"
 msgstr "Status"
 
@@ -622,7 +622,7 @@ msgstr[0] "%(count)s Person"
 msgstr[1] "%(count)s Personen"
 
 #: app/features.py:176 app/templates/fragments/settings/library.html:267
-#: app/templates/item_detail.html:283
+#: app/templates/item_detail.html:284
 msgid "Lending"
 msgstr "Verleihen"
 
@@ -713,7 +713,7 @@ msgstr "Links zu Open Library, Bookshop.org und Amazon bei Wunschbüchern und fe
 msgid "Choose which shops to link to. There is nothing to pay."
 msgstr "Wähle, zu welchen Shops verlinkt wird. Es fallen keine Kosten an."
 
-#: app/features.py:284 app/nav.py:52 app/templates/item_detail.html:385
+#: app/features.py:284 app/nav.py:52 app/templates/item_detail.html:386
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
@@ -949,7 +949,7 @@ msgstr "Laden"
 msgid "Discover"
 msgstr "Entdecken"
 
-#: app/nav.py:68 app/templates/fragments/settings/library.html:376
+#: app/nav.py:68 app/templates/fragments/settings/library.html:378
 #: app/templates/trash.html:2 app/templates/trash.html:6
 msgid "Trash"
 msgstr "Papierkorb"
@@ -1115,8 +1115,8 @@ msgstr "Keine Änderung – dein gespeicherter Schlüssel bleibt erhalten"
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
 #: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:185
 #: app/routers/settings.py:187 app/routers/settings.py:191
-#: app/routers/settings.py:613 app/routers/settings.py:615
-#: app/routers/settings.py:623 app/services/duplicates.py:392
+#: app/routers/settings.py:640 app/routers/settings.py:642
+#: app/routers/settings.py:650 app/services/duplicates.py:392
 #: app/services/duplicates.py:397
 msgid "Invalid request"
 msgstr "Ungültige Anfrage"
@@ -1138,15 +1138,15 @@ msgstr "Benachrichtigungs-URL entfernt"
 msgid "Notification settings saved"
 msgstr "Benachrichtigungseinstellungen gespeichert"
 
-#: app/routers/account.py:383 app/routers/settings.py:632
+#: app/routers/account.py:383 app/routers/settings.py:659
 msgid "No URL provided"
 msgstr "Keine URL angegeben"
 
-#: app/routers/account.py:391 app/routers/settings.py:637
+#: app/routers/account.py:391 app/routers/settings.py:664
 msgid "Test notification sent"
 msgstr "Testbenachrichtigung gesendet"
 
-#: app/routers/account.py:392 app/routers/settings.py:637
+#: app/routers/account.py:392 app/routers/settings.py:664
 msgid "Send failed — check the URL and server logs"
 msgstr "Senden fehlgeschlagen – prüfe die URL und die Server-Protokolle"
 
@@ -1199,7 +1199,7 @@ msgid "Invalid import mode"
 msgstr "Ungültiger Importmodus"
 
 #: app/routers/archive.py:125 app/routers/archive.py:164
-#: app/routers/items_csv.py:122 app/routers/settings.py:702
+#: app/routers/items_csv.py:122 app/routers/settings.py:729
 msgid "No file uploaded"
 msgstr "Keine Datei hochgeladen"
 
@@ -2531,96 +2531,96 @@ msgstr "Ungültige Discogs-Veröffentlichungs-ID"
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs hat keine konkrete Veröffentlichung zurückgegeben"
 
-#: app/routers/pages.py:186
+#: app/routers/pages.py:187
 msgid "Author no longer exists"
 msgstr "Autor existiert nicht mehr"
 
-#: app/routers/pages.py:584
+#: app/routers/pages.py:587
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr "Jan"
 
-#: app/routers/pages.py:585
+#: app/routers/pages.py:588
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr "Feb"
 
-#: app/routers/pages.py:586
+#: app/routers/pages.py:589
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr "Mär"
 
-#: app/routers/pages.py:587
+#: app/routers/pages.py:590
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr "Apr"
 
-#: app/routers/pages.py:588
+#: app/routers/pages.py:591
 msgctxt "month abbreviation"
 msgid "May"
 msgstr "Mai"
 
-#: app/routers/pages.py:589
+#: app/routers/pages.py:592
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr "Jun"
 
-#: app/routers/pages.py:590
+#: app/routers/pages.py:593
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr "Jul"
 
-#: app/routers/pages.py:591
+#: app/routers/pages.py:594
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr "Aug"
 
-#: app/routers/pages.py:592
+#: app/routers/pages.py:595
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr "Sep"
 
-#: app/routers/pages.py:593
+#: app/routers/pages.py:596
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr "Okt"
 
-#: app/routers/pages.py:594
+#: app/routers/pages.py:597
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr "Nov"
 
-#: app/routers/pages.py:595
+#: app/routers/pages.py:598
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr "Dez"
 
-#: app/routers/pages.py:711
+#: app/routers/pages.py:714
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr "Markiere Bücher als gelesen (mit Enddatum), um dieses Diagramm zu füllen"
 
-#: app/routers/pages.py:716
+#: app/routers/pages.py:719
 msgid "Rate items to build this chart"
 msgstr "Bewerte Einträge, um dieses Diagramm zu füllen"
 
-#: app/routers/pages.py:717 app/templates/stats.html:104
+#: app/routers/pages.py:720 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr "Noch keine Einträge"
 
-#: app/routers/pages.py:718
+#: app/routers/pages.py:721
 msgid "No authors yet"
 msgstr "Noch keine Autoren"
 
-#: app/routers/pages.py:726
+#: app/routers/pages.py:729
 msgid "Run a batch valuation to start tracking value over time"
 msgstr "Führe eine Sammelbewertung aus, um den Wert im Zeitverlauf zu verfolgen"
 
-#: app/routers/pages.py:732
+#: app/routers/pages.py:735
 msgid "No books finished in the last 12 months"
 msgstr "In den letzten 12 Monaten kein Buch abgeschlossen"
 
-#: app/routers/pages.py:861
+#: app/routers/pages.py:864
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr "Diese Person hat noch etwas ausgeliehen – nimm es zurück, bevor du sie entfernst."
 
@@ -2940,24 +2940,29 @@ msgstr "Unbekannte Bookshop.org-Website"
 msgid "Unknown Amazon marketplace"
 msgstr "Unbekannter Amazon-Marktplatz"
 
-#: app/routers/settings.py:458
+#: app/routers/settings.py:460
+#, python-format
+msgid "Link %(number)s: %(problem)s"
+msgstr ""
+
+#: app/routers/settings.py:485
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "Reihen pro Tag müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:706
+#: app/routers/settings.py:733
 msgid "File too large (max 500 MB)"
 msgstr "Datei zu groß (max. 500 MB)"
 
-#: app/routers/settings.py:712
+#: app/routers/settings.py:739
 msgid "This backup is encrypted — enter its passphrase"
 msgstr "Diese Sicherung ist verschlüsselt – gib ihre Passphrase ein"
 
-#: app/routers/settings.py:724
+#: app/routers/settings.py:751
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "Datenbank wiederhergestellt. Alle Sitzungen wurden beendet. Starte den Container neu, damit es wirkt."
 
-#: app/routers/settings.py:725
+#: app/routers/settings.py:752
 #, python-format
 msgid "Your previous library was saved as %(name)s in the data folder."
 msgstr "Deine bisherige Bibliothek wurde als %(name)s im Datenordner gespeichert."
@@ -3664,7 +3669,7 @@ msgstr "Sprecher"
 msgid "Duration"
 msgstr "Dauer"
 
-#: app/services/audnexus.py:210 app/templates/item_detail.html:152
+#: app/services/audnexus.py:210 app/templates/item_detail.html:153
 msgid "Synopsis"
 msgstr "Inhalt"
 
@@ -4384,6 +4389,29 @@ msgstr "Ort „%(name)s“ nicht gefunden"
 #: app/services/csv_import.py:549
 msgid "the row could not be compared with the library"
 msgstr "die Zeile konnte nicht mit der Bibliothek verglichen werden"
+
+#: app/services/custom_links.py:55
+msgid "Enter both a name and an address"
+msgstr ""
+
+#: app/services/custom_links.py:57
+#, python-format
+msgid "The name may be up to %(max)s characters"
+msgstr ""
+
+#: app/services/custom_links.py:59
+#, python-format
+msgid "The address may be up to %(max)s characters"
+msgstr ""
+
+#: app/services/custom_links.py:62
+msgid "The address must start with http:// or https:// and a fixed host, or be a path such as /search, with no spaces, user name or password"
+msgstr ""
+
+#: app/services/custom_links.py:65
+#, python-brace-format
+msgid "The address can only use {title}, {author} and {isbn} in braces"
+msgstr ""
 
 #: app/services/db_restore.py:107
 msgid "Shelf could not store the uploaded backup, so nothing was restored. Your library is unchanged. Check that the disk has free space."
@@ -5725,6 +5753,7 @@ msgstr "Der Laden-Modus ist die einzige Seite, die offline funktioniert. Öffne 
 #: app/templates/fragments/saved_searches.html:94
 #: app/templates/fragments/series_card.html:208
 #: app/templates/fragments/settings/buy_links.html:53
+#: app/templates/fragments/settings/custom_links.html:29
 #: app/templates/fragments/settings/discogs.html:22
 #: app/templates/fragments/settings/integrations.html:113
 #: app/templates/fragments/settings/integrations.html:187
@@ -5739,9 +5768,9 @@ msgstr "Der Laden-Modus ist die einzige Seite, die offline funktioniert. Öffne 
 #: app/templates/fragments/settings/integrations.html:866
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
-#: app/templates/fragments/settings/library.html:337
-#: app/templates/fragments/settings/library.html:369
-#: app/templates/fragments/settings/library.html:389
+#: app/templates/fragments/settings/library.html:339
+#: app/templates/fragments/settings/library.html:371
+#: app/templates/fragments/settings/library.html:391
 #: app/templates/fragments/settings/price_alerts.html:38
 #: app/templates/fragments/settings/release_radar.html:30
 #: app/templates/fragments/settings/romm.html:32 app/templates/home.html:228
@@ -6052,7 +6081,7 @@ msgstr "begonnen am %(date)s"
 
 #: app/templates/audits.html:21
 #: app/templates/fragments/board_game_search_results.html:30
-#: app/templates/item_detail.html:131
+#: app/templates/item_detail.html:132
 #, python-format
 msgid "%(n)s min"
 msgstr "%(n)s Min."
@@ -6196,19 +6225,19 @@ msgstr "Angefragt von %(name)s"
 msgid "Due"
 msgstr "Fällig"
 
-#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:314
+#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:315
 msgid "2 weeks"
 msgstr "2 Wochen"
 
-#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:315
+#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:316
 msgid "1 week"
 msgstr "1 Woche"
 
-#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:316
+#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:317
 msgid "1 month"
 msgstr "1 Monat"
 
-#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:317
+#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:318
 msgid "No due date"
 msgstr "Ohne Rückgabedatum"
 
@@ -6765,7 +6794,7 @@ msgstr "hinzugefügt am %(date)s"
 msgid "Cover — will be copied"
 msgstr "Cover – wird übernommen"
 
-#: app/templates/duplicates.html:46 app/templates/item_detail.html:108
+#: app/templates/duplicates.html:46 app/templates/item_detail.html:109
 msgid "ISBN:"
 msgstr "ISBN:"
 
@@ -7016,8 +7045,8 @@ msgstr "Minuten"
 
 #: app/templates/fragments/digitization_control.html:59
 #: app/templates/fragments/item_copy_departure.html:54
-#: app/templates/home.html:218 app/templates/item_detail.html:328
-#: app/templates/item_detail.html:329
+#: app/templates/home.html:218 app/templates/item_detail.html:329
+#: app/templates/item_detail.html:330
 msgid "Note (optional)"
 msgstr "Notiz (optional)"
 
@@ -7312,7 +7341,7 @@ msgstr "Privat"
 msgid "List price %(price)s"
 msgstr "Listenpreis %(price)s"
 
-#: app/templates/item_detail.html:67 app/templates/item_detail.html:146
+#: app/templates/item_detail.html:67 app/templates/item_detail.html:147
 #, python-format
 msgid "as of %(date)s"
 msgstr "Stand %(date)s"
@@ -7341,225 +7370,229 @@ msgstr "Open-Library-Links unterstützen das Internet Archive."
 msgid "Bookshop.org supports independent bookstores."
 msgstr "Bookshop.org unterstützt unabhängige Buchhandlungen."
 
-#: app/templates/item_detail.html:74
+#: app/templates/item_detail.html:73
+msgid "Look it up:"
+msgstr ""
+
+#: app/templates/item_detail.html:75
 msgid "Original title:"
 msgstr "Originaltitel:"
 
-#: app/templates/item_detail.html:87
+#: app/templates/item_detail.html:88
 msgid "Type:"
 msgstr "Typ:"
 
-#: app/templates/item_detail.html:90
+#: app/templates/item_detail.html:91
 msgid "Language:"
 msgstr "Sprache:"
 
-#: app/templates/item_detail.html:93
+#: app/templates/item_detail.html:94
 msgid "Platform:"
 msgstr "Plattform:"
 
-#: app/templates/item_detail.html:96
+#: app/templates/item_detail.html:97
 msgid "Disc format:"
 msgstr "Disc-Format:"
 
-#: app/templates/item_detail.html:99
+#: app/templates/item_detail.html:100
 msgid "Publisher:"
 msgstr "Verlag:"
 
-#: app/templates/item_detail.html:102
+#: app/templates/item_detail.html:103
 msgid "Year:"
 msgstr "Jahr:"
 
-#: app/templates/item_detail.html:105
+#: app/templates/item_detail.html:106
 msgid "Pages:"
 msgstr "Seiten:"
 
-#: app/templates/item_detail.html:111
+#: app/templates/item_detail.html:112
 msgid "Series:"
 msgstr "Reihe:"
 
-#: app/templates/item_detail.html:118
+#: app/templates/item_detail.html:119
 #, python-format
 msgid "you own %(owned)s of 1–%(top)s"
 msgstr "du hast %(owned)s von 1–%(top)s"
 
-#: app/templates/item_detail.html:118
+#: app/templates/item_detail.html:119
 msgid "missing"
 msgstr "fehlt"
 
-#: app/templates/item_detail.html:119
+#: app/templates/item_detail.html:120
 #, python-format
 msgid "%(count)s in series (Hardcover)"
 msgstr "%(count)s in der Reihe (Hardcover)"
 
-#: app/templates/item_detail.html:124
+#: app/templates/item_detail.html:125
 msgid "Narrator:"
 msgstr "Sprecher:"
 
-#: app/templates/item_detail.html:128
+#: app/templates/item_detail.html:129
 msgid "Players:"
 msgstr "Spieler:"
 
-#: app/templates/item_detail.html:131
+#: app/templates/item_detail.html:132
 msgid "Play time:"
 msgstr "Spieldauer:"
 
-#: app/templates/item_detail.html:134
+#: app/templates/item_detail.html:135
 msgid "Age:"
 msgstr "Alter:"
 
-#: app/templates/item_detail.html:137
+#: app/templates/item_detail.html:138
 msgid "View on BoardGameGeek"
 msgstr "Auf BoardGameGeek ansehen"
 
-#: app/templates/item_detail.html:137
+#: app/templates/item_detail.html:138
 msgid "Powered by BGG"
 msgstr "Daten von BGG"
 
-#: app/templates/item_detail.html:140
+#: app/templates/item_detail.html:141
 msgid "Duration:"
 msgstr "Dauer:"
 
-#: app/templates/item_detail.html:144
+#: app/templates/item_detail.html:145
 msgid "Value:"
 msgstr "Wert:"
 
-#: app/templates/item_detail.html:144
+#: app/templates/item_detail.html:145
 msgid "(manual)"
 msgstr "(von Hand)"
 
-#: app/templates/item_detail.html:146
+#: app/templates/item_detail.html:147
 msgid "Est. Value:"
 msgstr "Geschätzter Wert:"
 
-#: app/templates/item_detail.html:159
+#: app/templates/item_detail.html:160
 msgid "Read more"
 msgstr "Weiterlesen"
 
-#: app/templates/item_detail.html:159
+#: app/templates/item_detail.html:160
 msgid "Show less"
 msgstr "Weniger anzeigen"
 
 #: app/templates/fragments/series_card.html:84
-#: app/templates/item_detail.html:168
+#: app/templates/item_detail.html:169
 msgid "Fetch synopsis"
 msgstr "Inhaltsangabe laden"
 
-#: app/templates/item_detail.html:169
+#: app/templates/item_detail.html:170
 msgid "Searching…"
 msgstr "Suche läuft …"
 
-#: app/templates/item_detail.html:182
+#: app/templates/item_detail.html:183
 msgid "Fill details from Audible"
 msgstr "Angaben von Audible ergänzen"
 
-#: app/templates/item_detail.html:200
+#: app/templates/item_detail.html:201
 msgid "Notes:"
 msgstr "Notizen:"
 
-#: app/templates/item_detail.html:209
+#: app/templates/item_detail.html:210
 msgid "Read on Audiobookshelf"
 msgstr "In Audiobookshelf lesen"
 
-#: app/templates/item_detail.html:209
+#: app/templates/item_detail.html:210
 msgid "Listen on Audiobookshelf"
 msgstr "In Audiobookshelf anhören"
 
-#: app/templates/item_detail.html:226
+#: app/templates/item_detail.html:227
 msgid "Synced to Hardcover"
 msgstr "Mit Hardcover abgeglichen"
 
-#: app/templates/item_detail.html:226
+#: app/templates/item_detail.html:227
 msgid "Push to Hardcover"
 msgstr "An Hardcover senden"
 
 #: app/templates/fragments/settings/integrations.html:124
-#: app/templates/item_detail.html:227
+#: app/templates/item_detail.html:228
 msgid "Syncing..."
 msgstr "Wird abgeglichen …"
 
-#: app/templates/item_detail.html:233
+#: app/templates/item_detail.html:234
 msgid "Added to your Hardcover library"
 msgstr "Zu deiner Hardcover-Bibliothek hinzugefügt"
 
-#: app/templates/item_detail.html:252
+#: app/templates/item_detail.html:253
 #, python-format
 msgid "Finished by %(names)s"
 msgstr "Beendet von %(names)s"
 
 #: app/templates/fragments/also_available_as.html:42
-#: app/templates/fragments/trip_row.html:36 app/templates/item_detail.html:286
+#: app/templates/fragments/trip_row.html:36 app/templates/item_detail.html:287
 msgid "Lent to"
 msgstr "Verliehen an"
 
-#: app/templates/item_detail.html:287
+#: app/templates/item_detail.html:288
 #, python-format
 msgid "on %(date)s"
 msgstr "am %(date)s"
 
-#: app/templates/item_detail.html:289
+#: app/templates/item_detail.html:290
 msgid "Due:"
 msgstr "Zurück bis:"
 
-#: app/templates/item_detail.html:295
+#: app/templates/item_detail.html:296
 msgid "Check In"
 msgstr "Zurücknehmen"
 
-#: app/templates/item_detail.html:303
+#: app/templates/item_detail.html:304
 msgid "Lend this item"
 msgstr "Diesen Eintrag verleihen"
 
 #: app/templates/fragments/settings/library.html:207
-#: app/templates/item_detail.html:310 app/templates/scan.html:173
+#: app/templates/item_detail.html:311 app/templates/scan.html:173
 msgid "Shelf account"
 msgstr "Shelf-Konto"
 
-#: app/templates/item_detail.html:319
+#: app/templates/item_detail.html:320
 msgid "Check Out"
 msgstr "Verleihen"
 
-#: app/templates/item_detail.html:322
+#: app/templates/item_detail.html:323
 #, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
 msgstr "Lege zuerst in den <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Einstellungen</a> Personen an."
 
-#: app/templates/item_detail.html:331
+#: app/templates/item_detail.html:332
 msgid "Request to borrow"
 msgstr "Ausleihe anfragen"
 
-#: app/templates/item_detail.html:339
+#: app/templates/item_detail.html:340
 #, python-format
 msgid "You asked to borrow this on %(date)s."
 msgstr "Du hast diesen Eintrag am %(date)s zur Ausleihe angefragt."
 
-#: app/templates/item_detail.html:340
+#: app/templates/item_detail.html:341
 msgid "See your requests"
 msgstr "Deine Anfragen ansehen"
 
-#: app/templates/item_detail.html:347
+#: app/templates/item_detail.html:348
 #, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
 msgstr[0] "%(num)s ausstehende Anfrage"
 msgstr[1] "%(num)s ausstehende Anfragen"
 
-#: app/templates/item_detail.html:351
+#: app/templates/item_detail.html:352
 msgid "Your request was sent."
 msgstr "Deine Anfrage wurde gesendet."
 
-#: app/templates/item_detail.html:353
+#: app/templates/item_detail.html:354
 msgid "This item is not available to borrow right now."
 msgstr "Dieser Eintrag ist gerade nicht zur Ausleihe verfügbar."
 
-#: app/templates/item_detail.html:358
+#: app/templates/item_detail.html:359
 msgid "Checkout history"
 msgstr "Verleihverlauf"
 
-#: app/templates/item_detail.html:365
+#: app/templates/item_detail.html:366
 #, python-format
 msgid "returned %(date)s"
 msgstr "zurück am %(date)s"
 
-#: app/templates/item_detail.html:367
+#: app/templates/item_detail.html:368
 msgid "out"
 msgstr "verliehen"
 
@@ -7570,15 +7603,15 @@ msgstr "verliehen"
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:143
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:381
+#: app/templates/item_detail.html:382
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: app/templates/item_detail.html:389
+#: app/templates/item_detail.html:390
 msgid "Add another like this"
 msgstr "Ähnlichen Eintrag hinzufügen"
 
-#: app/templates/item_detail.html:393
+#: app/templates/item_detail.html:394
 #, python-format
 msgid "Move '%(title)s' to Trash?"
 msgstr "„%(title)s“ in den Papierkorb legen?"
@@ -7592,26 +7625,26 @@ msgstr "„%(title)s“ in den Papierkorb legen?"
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:48
 #: app/templates/fragments/sharing_readers.html:97
-#: app/templates/item_detail.html:395
+#: app/templates/item_detail.html:396
 msgid "Delete"
 msgstr "Löschen"
 
-#: app/templates/item_detail.html:401
+#: app/templates/item_detail.html:402
 #, python-format
 msgid "Added %(date)s"
 msgstr "Hinzugefügt am %(date)s"
 
-#: app/templates/item_detail.html:401
+#: app/templates/item_detail.html:402
 #, python-format
 msgid "Updated %(date)s"
 msgstr "Geändert am %(date)s"
 
-#: app/templates/item_detail.html:401
+#: app/templates/item_detail.html:402
 #, python-format
 msgid "via %(source)s"
 msgstr "Quelle: %(source)s"
 
-#: app/templates/item_detail.html:406
+#: app/templates/item_detail.html:407
 msgid "Integration IDs"
 msgstr "IDs der Dienste"
 
@@ -8043,7 +8076,7 @@ msgstr "Eine Seite fasst höchstens 300 Etiketten. Drucke diese und nimm dann We
 msgid "Print at 100%% scale, with no fit-to-page and no headers or footers."
 msgstr "Drucke mit 100%% Skalierung, ohne „An Seite anpassen“ und ohne Kopf- und Fußzeilen."
 
-#: app/templates/fragments/settings/library.html:321
+#: app/templates/fragments/settings/library.html:323
 #: app/templates/labels.html:9
 msgid "Copy labels"
 msgstr "Exemplar-Etiketten"
@@ -12469,6 +12502,33 @@ msgstr "Amazon-Marktplatz"
 msgid "Open Library (supports the Internet Archive)"
 msgstr "Open Library (unterstützt das Internet Archive)"
 
+#: app/templates/fragments/settings/custom_links.html:6
+msgid "Custom links"
+msgstr ""
+
+#: app/templates/fragments/settings/custom_links.html:7
+msgid "Show links on every item page that look the item up somewhere else, such as your public library, a local bookstore or another app you host. Shelf only builds the link and never contacts the site."
+msgstr ""
+
+#: app/templates/fragments/settings/custom_links.html:8
+#, python-brace-format
+msgid "An address can use {title}, {author} and {isbn}. A link is hidden when the item has no value for one it uses. To remove a link, clear its name and address."
+msgstr ""
+
+#: app/templates/fragments/settings/custom_links.html:14
+#, python-format
+msgid "Name of link %(number)s"
+msgstr ""
+
+#: app/templates/fragments/settings/custom_links.html:16
+msgid "City Library"
+msgstr ""
+
+#: app/templates/fragments/settings/custom_links.html:20
+#, python-format
+msgid "Address of link %(number)s"
+msgstr ""
+
 #: app/templates/fragments/settings/data.html:14
 #: app/templates/fragments/settings/data.html:297
 msgid "Row"
@@ -13908,63 +13968,63 @@ msgstr "Gespeicherte URL entfernen (schaltet Erinnerungen ab)"
 msgid "Save Lending Settings"
 msgstr "Verleih-Einstellungen speichern"
 
-#: app/templates/fragments/settings/library.html:324
+#: app/templates/fragments/settings/library.html:326
 msgid "Generated codes read PREFIX-000001. Changing the prefix does not renumber existing labels."
 msgstr "Erzeugte Codes lauten PRÄFIX-000001. Ein geändertes Präfix nummeriert vorhandene Etiketten nicht um."
 
-#: app/templates/fragments/settings/library.html:326
+#: app/templates/fragments/settings/library.html:328
 msgid "The prefix must be 1 to 8 letters or digits."
 msgstr "Das Präfix muss aus 1 bis 8 Buchstaben oder Ziffern bestehen."
 
-#: app/templates/fragments/settings/library.html:330
+#: app/templates/fragments/settings/library.html:332
 msgid "Code prefix"
 msgstr "Code-Präfix"
 
-#: app/templates/fragments/settings/library.html:346
+#: app/templates/fragments/settings/library.html:348
 msgid "Public address"
 msgstr "Öffentliche Adresse"
 
-#: app/templates/fragments/settings/library.html:347
+#: app/templates/fragments/settings/library.html:349
 msgid "The address other devices use to open Shelf. The codes on printed location labels open it, so labels cannot be printed until it is set. Changing it does not change labels already printed."
 msgstr "Die Adresse, unter der andere Geräte Shelf öffnen. Die Codes auf gedruckten Ortsetiketten öffnen sie, daher können Etiketten erst gedruckt werden, wenn sie gesetzt ist. Eine Änderung betrifft bereits gedruckte Etiketten nicht."
 
-#: app/templates/fragments/settings/library.html:351
+#: app/templates/fragments/settings/library.html:353
 msgid "The address was not saved. It can be at most 100 characters long."
 msgstr "Die Adresse wurde nicht gespeichert. Erlaubt sind höchstens 100 Zeichen."
 
-#: app/templates/fragments/settings/library.html:352
+#: app/templates/fragments/settings/library.html:354
 msgid "The address was not saved. It must start with http:// or https://."
 msgstr "Die Adresse wurde nicht gespeichert. Nötig ist ein Beginn mit http:// oder https://."
 
-#: app/templates/fragments/settings/library.html:353
+#: app/templates/fragments/settings/library.html:355
 msgid "The address was not saved. Enter only http or https, the host and an optional port, with nothing after them and no user name or password."
 msgstr "Die Adresse wurde nicht gespeichert. Gib nur http oder https, den Host und optional einen Port ein, ohne weitere Angaben danach und ohne Benutzername oder Passwort."
 
-#: app/templates/fragments/settings/library.html:354
+#: app/templates/fragments/settings/library.html:356
 msgid "The address was not saved. Check the host name and the port."
 msgstr "Die Adresse wurde nicht gespeichert. Prüfe Host-Namen und Port."
 
-#: app/templates/fragments/settings/library.html:359
+#: app/templates/fragments/settings/library.html:361
 msgid "Address (blank turns location labels off)"
 msgstr "Adresse (leer schaltet Ortsetiketten aus)"
 
-#: app/templates/fragments/settings/library.html:365
+#: app/templates/fragments/settings/library.html:367
 msgid "This is the address your browser is using. Save it if other devices can use it too."
 msgstr "Das ist die Adresse, die dein Browser gerade nutzt. Speichere sie, wenn andere Geräte sie ebenfalls nutzen können."
 
-#: app/templates/fragments/settings/library.html:366
+#: app/templates/fragments/settings/library.html:368
 msgid "Enter http or https, the host and an optional port. If Shelf runs under a sub-path, Shelf adds the sub-path itself."
 msgstr "Gib http oder https, den Host und optional einen Port ein. Läuft Shelf unter einem Unterpfad, fügt Shelf den Unterpfad selbst hinzu."
 
-#: app/templates/fragments/settings/library.html:377
+#: app/templates/fragments/settings/library.html:379
 msgid "Deleted items and copies stay in Trash until someone restores them or an admin deletes them permanently. Nothing is deleted on a timer: past this window, an admin is prompted to empty them."
 msgstr "Gelöschte Einträge und Exemplare bleiben im Papierkorb, bis jemand sie wiederherstellt oder eine Administratorin oder ein Administrator sie endgültig löscht. Nichts wird automatisch gelöscht: Nach diesem Zeitraum wird nur gefragt, ob sie gelöscht werden sollen."
 
-#: app/templates/fragments/settings/library.html:381
+#: app/templates/fragments/settings/library.html:383
 msgid "Prompt to empty Trash after (days — 0 never prompts)"
 msgstr "Nachfragen, den Papierkorb zu leeren, nach (Tagen – 0 fragt nie)"
 
-#: app/templates/fragments/settings/library.html:386
+#: app/templates/fragments/settings/library.html:388
 msgid "Browse the deleted items and copies themselves from the account menu → Library → Trash."
 msgstr "Die gelöschten Einträge und Exemplare selbst findest du im Kontomenü → Bibliothek → Papierkorb."
 
