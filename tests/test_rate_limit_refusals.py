@@ -1,4 +1,4 @@
-"""Paced reads draw on their own bucket, and every limiter 429 carries its wait.
+"""Paced rows draw on their own bucket, and every limiter 429 carries its wait.
 
 Buckets are seeded by writing timestamps into the live limiter's `_hits`
 (G151), never by patching `time.time`, which also drives JWT expiry.
@@ -16,12 +16,14 @@ IP = "203.0.113.9"
 RPM = 60
 GENERAL = "/api/users"
 
+# The method, the path, the row's name and the status of a request let through.
 ROWS = [
-    ("/api/audits/summary", "audit-summary"),
-    ("/api/shelf-fill/summary", "shelf-fill-summary"),
-    ("/api/covers/review/next", "cover-review-skip"),
+    ("GET", "/api/audits/summary", "audit-summary", 200),
+    ("GET", "/api/shelf-fill/summary", "shelf-fill-summary", 200),
+    ("GET", "/api/covers/review/next", "cover-review-skip", 200),
+    ("POST", "/api/page-check", "page-check", 204),
 ]
-ROW_IDS = [name for _, name in ROWS]
+ROW_IDS = [row[2] for row in ROWS]
 
 
 @pytest.fixture
@@ -48,13 +50,13 @@ def _htmx():
 # --- Paced rows -------------------------------------------------------------
 
 
-@pytest.mark.parametrize("path,row", ROWS, ids=ROW_IDS)
-def test_a_row_allows_60_reads_then_refuses_and_leaves_the_ip_bucket_open(
-        admin_client, limiter, path, row):
+@pytest.mark.parametrize("method,path,row,passed", ROWS, ids=ROW_IDS)
+def test_a_row_allows_60_requests_then_refuses_and_leaves_the_ip_bucket_open(
+        admin_client, limiter, method, path, row, passed):
     limiter._hits.clear()  # the fixture's own setup requests
     for i in range(RPM):
-        assert admin_client.get(path).status_code == 200, i
-    refused = admin_client.get(path)
+        assert admin_client.request(method, path).status_code == passed, i
+    refused = admin_client.request(method, path)
     assert refused.status_code == 429
     assert "Retry-After" in refused.headers
     assert admin_client.get(GENERAL).status_code == 200
@@ -64,18 +66,30 @@ def test_a_row_allows_60_reads_then_refuses_and_leaves_the_ip_bucket_open(
 
 def test_a_full_ip_bucket_leaves_every_row_open(admin_client, limiter):
     _fill(limiter, IP)
-    for path, _ in ROWS:
-        assert admin_client.get(path).status_code == 200, path
+    for method, path, _, passed in ROWS:
+        assert admin_client.request(method, path).status_code == passed, path
     assert admin_client.post("/api/scan", data={"isbn": "9780000000002"}).status_code == 429
 
 
-@pytest.mark.parametrize("path,row", ROWS, ids=ROW_IDS)
-def test_filling_one_row_leaves_the_other_two_open(admin_client, limiter, path, row):
+@pytest.mark.parametrize("method,path,row,passed", ROWS, ids=ROW_IDS)
+def test_filling_one_row_leaves_the_others_open(admin_client, limiter, method, path, row, passed):
     _fill(limiter, f"paced:{row}:{IP}")
-    assert admin_client.get(path).status_code == 429
-    for other, _ in ROWS:
+    assert admin_client.request(method, path).status_code == 429
+    for other_method, other, _, other_passed in ROWS:
         if other != path:
-            assert admin_client.get(other).status_code == 200, other
+            assert admin_client.request(other_method, other).status_code == other_passed, other
+
+
+def test_the_page_check_leaves_the_last_slot_to_the_save(admin_client, limiter, db):
+    """A plain form asks first and then goes out: two requests, with room for one."""
+    _fill(limiter, IP, n=RPM - 1)
+    assert admin_client.post("/api/page-check").status_code == 204
+    saved = admin_client.post("/api/borrowers", data={"name": "Last Slot"}, follow_redirects=False)
+    assert saved.status_code == 303
+    assert db.execute("SELECT COUNT(*) FROM borrowers WHERE name = 'Last Slot'").fetchone()[0] == 1
+    # The save itself is charged as before.
+    assert len(limiter._hits[IP]) == RPM
+    assert admin_client.post("/api/borrowers", data={"name": "Too Many"}).status_code == 429
 
 
 def test_artwork_thumbnails_draw_on_their_own_bucket(admin_client, limiter):
@@ -101,6 +115,7 @@ def test_artwork_thumbnails_draw_on_their_own_bucket(admin_client, limiter):
     ("POST", "/api/audits/summary"),
     ("GET", "/api/audits/summary/"),
     ("POST", "/api/covers/review/next"),
+    ("GET", "/api/page-check"),
 ])
 def test_a_near_miss_is_charged_to_the_ip_bucket(admin_client, limiter, method, path):
     _fill(limiter, IP)

@@ -221,18 +221,15 @@ history even while the banner names a reader.
 
 **How long it lasts.** Reading as lasts until you click **Back to me**, sign
 out, sign in again or switch library, and usually until you close the
-browser. It applies to every tab of that browser. A tab you left open for
-yourself reloads when you come back to it, so it shows the right person. If
-you save from a page drawn for the other person anyway, Shelf writes nothing.
-Most pages simply reload to show the right person. Scan and Shelf Fill stay as
-they are and say *This page is open for another person or library. Nothing was
-saved.*, so that no code you scanned is lost
-([Scans that were not sent](scanning.md#scans-that-were-not-sent)). A few pages,
-such as a bulk change on Browse, say *This page was open for someone else.
-Reload it and try again.* Saving the full item edit form, or downloading a
-portable archive from a Settings page drawn for the other person, opens a page
-saying nothing was done, with a link back into Shelf. The same happens to a
-page left open for a reader when you stop being their guardian.
+browser. It applies to every tab of that browser. A tab drawn for the other
+person reloads when you come back to it, so it shows the right one. Text you had
+typed there and not saved is lost, so save it before you switch in another tab.
+
+If you change something on a page drawn for the other person anyway, Shelf saves
+nothing and says so. See [A page left open in another tab](#a-page-left-open-in-another-tab).
+The same happens to a page left open for a reader when you stop being their
+guardian. Downloading a portable archive from such a Settings page opens a page
+that says nothing was done, with a link back into Shelf.
 
 ### Promoting a reader
 
@@ -472,6 +469,48 @@ but does not end the proxy's session: the next page you open signs you in again.
 
 A role change takes effect on your next click, with no sign-out. So does
 being removed from a library.
+
+## A page left open in another tab
+
+All tabs of a browser share one sign-in and one library. If someone else signs in
+in another tab, or you switch library or [read as someone else](#reading-as) there,
+a page that was already open still belongs to the person and the library it was
+opened for.
+
+Shelf refuses every change you make on such a page, so nothing is saved under the
+wrong name or in the wrong library. The page stays, with what you typed, and says
+*This page is open for another person or library. Nothing was saved. Reload the
+page to go on as you are now.* A sync, the Hardcover import and export, and a sweep
+such as **Retry Missing Covers** say *Nothing was started.* instead. A star or a
+list you changed can still show your new choice, but it was not saved.
+
+You can go on in two ways:
+
+- **As you are now.** Copy any text you want to keep, reload the page and make the
+  change again.
+- **As before.** In another tab, sign in as the person the page was opened for, and
+  switch back to the same library. If you were reading as someone, switch to them
+  again too. Then come back and save. You do not need to reload the page.
+
+**If you are signed out**, the item edit form and most forms in Settings keep the
+page and your text as well, and say *You are signed out. Sign in and try again.*
+Sign in in another tab as the same person, then come back and save. Some other
+controls take you to the sign-in page instead, and text you typed on that page is
+lost.
+
+A few things work differently:
+
+- **Switch library**, **Reading as**, **Back to me** and **Sign out** work from such
+  a page too.
+- Searching and opening pages are not refused, and neither are most downloads. They
+  show what the person who is signed in now can see.
+- Scan and Shelf Fill also keep a list of the codes that were not sent. While
+  a code is in it, the message leaves out the advice to reload. See
+  [Scans that were not sent](scanning.md#scans-that-were-not-sent).
+- If the person or the library changes at the very moment you save a form, a page
+  opens that says nothing was done, with a link back into Shelf. What you typed is
+  then lost.
+- Store Mode has [its own rule for several libraries](wishlist-and-store-mode.md#more-than-one-library).
 
 ## The log viewer
 

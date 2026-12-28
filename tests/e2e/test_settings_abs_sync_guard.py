@@ -112,8 +112,8 @@ def test_sync_now_enabled_for_db_saved_credentials(browser, server_factory):
     expect(sync_btn).to_be_enabled()
     expect(_sync_label(page)).to_have_text("Sync Now")
 
-    page.route("**/api/sync/audiobookshelf/stream", lambda route: route.abort())
-    with page.expect_request("**/api/sync/audiobookshelf/stream"):
+    page.route("**/api/sync/audiobookshelf/stream?*", lambda route: route.abort())
+    with page.expect_request("**/api/sync/audiobookshelf/stream?*"):
         sync_btn.click()
 
     assert_page_clean(page)
@@ -136,8 +136,8 @@ def test_sync_now_enabled_for_env_only_credentials(browser, server_factory):
     expect(sync_btn).to_be_enabled()
     expect(_sync_label(page)).to_have_text("Sync Now")
 
-    page.route("**/api/sync/audiobookshelf/stream", lambda route: route.abort())
-    with page.expect_request("**/api/sync/audiobookshelf/stream"):
+    page.route("**/api/sync/audiobookshelf/stream?*", lambda route: route.abort())
+    with page.expect_request("**/api/sync/audiobookshelf/stream?*"):
         sync_btn.click()
 
     assert_page_clean(page)
@@ -190,7 +190,7 @@ def _answer_stream(page, *events):
     """Answer the sync stream with these SSE events, so no real ABS is called."""
     body = "".join("data: " + json.dumps(event) + "\n\n" for event in events)
     page.route(
-        "**/api/sync/audiobookshelf/stream",
+        "**/api/sync/audiobookshelf/stream?*",
         lambda route: route.fulfill(
             status=200, content_type="text/event-stream", body=body
         ),

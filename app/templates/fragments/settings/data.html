@@ -154,8 +154,7 @@
             </div>
 
             {% if feature_on('hardcover') %}
-            {# The library id goes back with every start: another tab may have switched libraries (G226). #}
-            <div x-data="seriesBackfillPanel" data-testid="series-backfill" data-household-id="{{ user.household_id }}">
+            <div x-data="seriesBackfillPanel" data-testid="series-backfill">
                 <button type="button" x-ref="start" @click="start()" :disabled="running"
                         class="px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50">
                     <span x-show="!running">{{ _('Fetch Missing Series') }}</span>

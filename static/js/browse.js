@@ -1,4 +1,8 @@
 function browsePage() {
+    // The message of a Move to Trash that was refused because the page was drawn for
+    // another person or library. A repeat of that refusal renews it. showToast does
+    // not, because the counts stand before the sentence.
+    var trashRefused = null;
     return {
         selectMode: false,
         selectedIds: [],
@@ -826,6 +830,11 @@ function browsePage() {
                 } else if (resp.status === 403) {
                     stop = 'refused';
                     cause = t('Shelf did not allow it.');
+                } else if (resp.status === 409) {
+                    // This page was drawn for another person or library.
+                    stop = 'elsewhere';
+                    var refusal = await resp.json().catch(function () { return null; });
+                    cause = (refusal && refusal.message) || drawnForAnotherText();
                 } else if (resp.status === 429) {
                     stop = 'rate';
                     cause = t('Too many requests — try again in {n} s')
@@ -864,7 +873,8 @@ function browsePage() {
             message = [message, cause].filter(Boolean).join(' ');
 
             // Reload only when Browse is sure to come back and show the message:
-            // signed out, not allowed or offline may land somewhere else.
+            // signed out, not allowed or offline may land somewhere else, and a page
+            // of another person or library would come back as theirs.
             if (moved && (!stop || stop === 'rate')) {
                 try {
                     sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
@@ -879,7 +889,8 @@ function browsePage() {
             this.selectedIds = unmoved;
             this.selectMode = true;
             this.bulkBusy = false;
-            showToast(message, 'error');
+            if (stop !== 'elsewhere') showToast(message, 'error');
+            else if (!trashRefused || !trashRefused.renew(message)) trashRefused = showToast(message, 'error');
         }
     }
 }

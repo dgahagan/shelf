@@ -94,7 +94,7 @@
     </div>
 
     <!-- Scan Form -->
-    <form hx-post="{{ base_path }}/api/scan" hx-target="#scan-results" hx-swap="afterbegin" data-after-request="clear-scan-input" data-scan-queue data-scan-owner="{{ user.household_id }}:{{ user.id }}:{{ reading_as.id if (reading_as is defined and reading_as) else '' }}">
+    <form hx-post="{{ base_path }}/api/scan" hx-target="#scan-results" hx-swap="afterbegin" data-after-request="clear-scan-input" data-scan-queue data-scan-owner="{{ page_drawn_for }}">
         {# The id is what the manual panel's form pulls in with hx-include:
            the panel lives in its own x-data scope, and a cross-scope Alpine
            read under the CSP build fails silently. #}

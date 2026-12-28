@@ -11,6 +11,7 @@ commits name them. To change how you are listed, open an issue.
 
 - Samuel Hartenstein
 - Robert J Paisley
+- Total-Confusion
 
 ## Français · French
 

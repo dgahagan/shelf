@@ -1,7 +1,7 @@
 import logging
 import sqlite3
 
-from fastapi import APIRouter, Form, Request, Depends
+from fastapi import APIRouter, Form, Request, Response, Depends
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -513,6 +513,17 @@ async def change_language(
             (language or None, request.state.user["id"]),
         )
     return {"ok": True}
+
+
+@router.post("/api/page-check")
+async def page_check(_=Depends(require_role("viewer"))):
+    """Whether a write from this page would be accepted now; writes nothing.
+
+    `AuthMiddleware` compares the page's owner on every write, so a page of
+    another person or library has its 409 before this runs, and a signed-out
+    one its redirect to the sign-in page.
+    """
+    return Response(status_code=204)
 
 
 @router.delete("/api/users/{user_id}")

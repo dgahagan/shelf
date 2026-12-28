@@ -461,6 +461,17 @@ def test_a_card_that_answers_a_pick_takes_the_focus_only_from_an_empty_field(sca
     expect(pg.locator(where["field"] if typed else FIVE)).to_be_focused()
 
 
+def test_a_pick_leaves_a_half_typed_code_to_be_finished(scan_at, where):
+    """Nothing is selected for a card: the person may be in the middle of the code."""
+    pg, held = _waiting_for(scan_at, where, "click")
+    pg.locator(where["field"]).fill(B[:3])
+    _answer_card(pg, held, "click")
+    pg.keyboard.type(B[3:])
+    pg.keyboard.press("Enter")
+    held.wait(3)
+    assert held.sent() == [A, A, B]
+
+
 # --- An item added from elsewhere on the page gives the barcode field the focus ---
 
 
@@ -497,13 +508,8 @@ def test_the_next_scan_can_follow_a_title_add_at_once(scan_at, how, width, heigh
     assert held.sent() == [B]
 
 
-@pytest.mark.parametrize("how", ["button", "enter"])
-def test_the_next_scan_can_follow_an_item_added_by_hand(scan_at, live_server, how):
-    """With the server's own answer. The code must not land behind the title, where
-    its Enter would file a second item."""
-    pg = scan_at(SCAN)
-    held = Held(pg, SCAN)
-    name = f"Late focus by hand {how}"
+def _add_by_hand(pg, name, how):
+    """Add an item in the panel, by the server itself; its Title field."""
     pg.locator("[data-manual-toggle]").click()
     panel = pg.locator("[data-manual-host=panel]")
     title = panel.locator("input[name=title]")
@@ -515,15 +521,62 @@ def test_the_next_scan_can_follow_an_item_added_by_hand(scan_at, live_server, ho
             title.press("Enter")
     expect(pg.locator(f"{SCAN['list']} .scan-result", has_text=name)).to_be_visible()
     _settled(pg)
+    return title
+
+
+def _filed(live_server, name):
+    """The titles filed that begin with `name`."""
+    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+    try:
+        return [title for title, in conn.execute(
+            "SELECT title FROM items WHERE title LIKE ?", (name + "%",))]
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("how", ["button", "enter"])
+def test_the_next_scan_can_follow_an_item_added_by_hand(scan_at, live_server, how):
+    """With the server's own answer. The code must not land behind the title, where
+    its Enter would file a second item."""
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    name = f"Late focus by hand {how}"
+    title = _add_by_hand(pg, name, how)
     expect(pg.locator(SCAN["field"])).to_be_focused()
     _next_request_is_the_scan(pg, held, SCAN, B)
     expect(title).to_have_value(name)
-    conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
-    try:
-        filed = conn.execute("SELECT title FROM items WHERE title LIKE ?", (name + "%",)).fetchall()
-    finally:
-        conn.close()
-    assert filed == [(name,)]
+    assert _filed(live_server, name) == [name]
+
+
+@pytest.mark.parametrize("by", ["title add", "by hand"])
+def test_a_scan_after_an_add_replaces_a_half_typed_code(scan_at, by):
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    pg.locator(SCAN["field"]).fill("9780000")
+    if by == "title add":
+        _held_title_add(pg).fulfill(**_html(_card(A)))
+        _shown(pg, SCAN, A)
+        _settled(pg)
+    else:
+        _add_by_hand(pg, "Late focus half typed", "enter")
+    _next_request_is_the_scan(pg, held, SCAN, B)
+    assert held.sent() == [B]
+
+
+def test_an_add_does_not_select_what_somebody_is_typing(scan_at):
+    """The field had the focus already, so the code in it is not an old one."""
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    adds = _hold(pg, "**/api/games/add")
+    add = _title_results(pg)
+    pg.focus(SCAN["field"])
+    pg.keyboard.type(B[:3])
+    add.dispatch_event("click")  # a press that leaves the focus where it is
+    _wait_held(pg, adds)
+    pg.keyboard.type(B[3:])
+    pg.keyboard.press("Enter")
+    held.wait(1)
+    assert held.sent() == [B]
 
 
 def _session_with_a_scan_to_decide(scan_at, live_server, shelf_id):
@@ -567,10 +620,10 @@ def test_the_next_scan_can_follow_look_up_again_at_once(scan_at, live_server, sh
 
 
 @pytest.mark.parametrize("typed", ["", B[:8]], ids=["nothing typed", "digits typed"])
-def test_a_card_that_answers_look_up_again_does_not_cut_a_code_in_two(
+def test_a_card_that_answers_look_up_again_does_not_take_the_next_scan(
         scan_at, live_server, shelf_id, typed):
-    """The digits were in the field before the press. If the card took the focus, the
-    last five would go out as the older book's (codex-R1)."""
+    """The digits were in the field before the press, and the scan replaces them. If the
+    card took the focus, the code would go through its five-digit field (codex-R1)."""
     pg, held, button = _session_with_a_scan_to_decide(scan_at, live_server, shelf_id)
     pg.locator(FILL["field"]).fill(typed)
     button.click()
@@ -581,7 +634,8 @@ def test_a_card_that_answers_look_up_again_does_not_cut_a_code_in_two(
     if not typed:
         expect(pg.locator(FIVE)).to_be_focused()
         return
-    pg.keyboard.type(B[len(typed):])
+    expect(pg.locator(FILL["field"])).to_be_focused()
+    pg.keyboard.type(B)
     pg.keyboard.press("Enter")
     held.wait(2)
     assert held.sent() == [A, B]
@@ -590,8 +644,8 @@ def test_a_card_that_answers_look_up_again_does_not_cut_a_code_in_two(
 
 @pytest.mark.parametrize("status", [500, 401])
 def test_a_failed_title_add_does_not_give_the_focus_to_a_card(scan_at, status):
-    """The five digits that wait belong to another book. The 401 is a plain one:
-    with `HX-Redirect` the page would go to sign-in."""
+    """The five digits that wait belong to another book. The 401 is a plain one,
+    as for a user removed meanwhile. test_scan_queue.py has the one of an expired session."""
     pg = scan_at(SCAN)
     held = Held(pg, SCAN)
     _with_card(pg, held, SCAN, "legacy_incomplete", A)
@@ -683,6 +737,30 @@ def test_after_a_camera_scan_a_title_add_does_not_open_the_keyboard(scan_at):
     _shown(pg, SCAN, B)
     _settled(pg)
     expect(pg.locator(SCAN["field"])).not_to_be_focused()
+
+
+@pytest.mark.parametrize("camera", ["open", "closed again"])
+@pytest.mark.parametrize("how", ["button", "enter"])
+def test_after_a_camera_scan_a_scanner_can_follow_an_item_added_by_hand(
+        scan_at, live_server, how, camera):
+    """The barcode field stays without the focus, for a phone's sake. The panel must not
+    keep it either: the code's Enter would file a second item."""
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    _camera(pg, SCAN, True)
+    pg.evaluate("document.dispatchEvent(new CustomEvent('shelf:camera-scan'))")
+    if camera == "closed again":
+        _camera(pg, SCAN, False)
+    name = f"Late focus camera {camera} {how}"
+    title = _add_by_hand(pg, name, how)
+    expect(pg.locator(SCAN["field"])).not_to_be_focused()
+    pg.keyboard.type(B)
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(1000)  # time for a second item that must not come
+    assert _filed(live_server, name) == [name]
+    held.wait(1)
+    assert held.sent() == [B]
+    expect(title).to_have_value(name)
 
 
 def test_a_waiting_scan_that_goes_out_takes_no_focus(scan_at, where):

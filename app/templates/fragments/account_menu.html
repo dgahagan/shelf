@@ -28,7 +28,7 @@
         <div class="py-1 border-b border-shelf-border" data-testid="account-menu-switcher">
             <p class="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider text-shelf-muted">{{ _('Switch library') }}</p>
             {% for lib in households %}{% if not household or lib.id != household.id %}
-            <form method="POST" action="{{ base_path }}/api/libraries/{{ lib.id }}/switch">
+            <form method="POST" action="{{ base_path }}/api/libraries/{{ lib.id }}/switch" data-any-owner>
                 <button type="submit" role="menuitem" data-testid="account-menu-switch" data-library-id="{{ lib.id }}"
                         class="w-full flex items-center justify-between gap-3 px-4 py-2 text-left text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
                     <span class="truncate min-w-0">{{ lib.name }}</span>
@@ -51,7 +51,7 @@
             <p class="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider text-shelf-muted">{{ _('Reading as') }}</p>
             <div class="max-h-48 overflow-y-auto">
             {% if readers_nav is defined %}{% for reader in readers_nav %}
-            <form method="POST" action="{{ base_path }}/reading-as">
+            <form method="POST" action="{{ base_path }}/reading-as" data-any-owner>
                 <input type="hidden" name="reader_id" value="{{ reader.id }}">
                 <button type="submit" role="menuitem" data-testid="reading-as-option" data-reader-id="{{ reader.id }}"
                         {% if active_reader and active_reader.id == reader.id %}aria-current="true"{% endif %}
@@ -63,7 +63,7 @@
             {% endfor %}{% endif %}
             </div>
             {% if active_reader %}
-            <form method="POST" action="{{ base_path }}/reading-as">
+            <form method="POST" action="{{ base_path }}/reading-as" data-any-owner>
                 <input type="hidden" name="reader_id" value="">
                 <button type="submit" role="menuitem" data-testid="reading-as-menu-back"
                         class="w-full flex items-center gap-3 px-4 py-2 text-left text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
@@ -159,7 +159,7 @@
         {% endfor %}
         {% endif %}
 
-        <form method="POST" action="{{ base_path }}/logout" class="border-t border-shelf-border">
+        <form method="POST" action="{{ base_path }}/logout" data-any-owner class="border-t border-shelf-border">
             <button type="submit" data-testid="account-menu-logout" role="menuitem"
                     class="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>

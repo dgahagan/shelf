@@ -218,7 +218,7 @@ filters use your own status and ratings.
 
 **It is yours alone, and it belongs to one library.** Nobody else in the
 library sees it. In another library you have a separate list. If you switch
-library in another tab, the panel asks you to reload Browse before it changes
+library in another tab, Shelf asks you to reload the page before it changes
 anything.
 
 You can have 50 saved searches in each library. A name can be up to 60

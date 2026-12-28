@@ -33,7 +33,8 @@ from tests.e2e.conftest import (
 pytestmark = pytest.mark.e2e
 
 DESKTOP = {"width": 1280, "height": 800}
-REFUSAL = "This page was open for someone else. Reload it and try again."
+REFUSAL = ("This page is open for another person or library. Nothing was saved. "
+           "Reload the page to go on as you are now.")
 
 
 def _tables_with(conn, column):

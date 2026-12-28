@@ -320,18 +320,23 @@ def _entry_for(fill: dict) -> dict | None:
         return fill_sessions.find_by_key(db, fill["session_id"], fill["key"])
 
 
-def _render_refusal(request: Request, fill: dict, raw: str, *, closed: bool):
-    """A scan into a finished or missing session: nothing filed (G145: 200, inline)."""
+def _render_refusal(request: Request, fill: dict, raw: str, *, closed: bool, toast: bool = False):
+    """A scan into a finished or missing session: nothing filed (G145: 200, inline).
+
+    ``toast`` is for an add by hand. The page words a scan's card itself (G62)."""
     message = (
         i18n.gettext("This session is finished, so nothing was filed.") if closed
         else i18n.gettext("This session no longer exists, so nothing was filed.")
     )
-    return request.app.state.templates.TemplateResponse(
+    resp = request.app.state.templates.TemplateResponse(
         request,
         "fragments/fill_session_refusal.html",
         {"isbn": raw, "message": message, "closed": closed,
          "session_id": fill["session_id"]},
     )
+    if toast:
+        resp.headers["HX-Trigger"] = items_common._toast_header(message, "error")
+    return resp
 
 
 def _render_recorded(request: Request, fill: dict, entry: dict | None):
@@ -390,7 +395,8 @@ def _render_decided(request: Request, fill: dict, raw: str):
     )
 
 
-def _preflight(request: Request, fill: dict | None, raw: str, entry_id: int | None = None):
+def _preflight(request: Request, fill: dict | None, raw: str, entry_id: int | None = None,
+               *, toast: bool = False):
     """Before any work: the recorded answer, a refusal, or None to go on."""
     if fill is None:
         return None
@@ -402,11 +408,11 @@ def _preflight(request: Request, fill: dict | None, raw: str, entry_id: int | No
         pending = (fill_sessions.get_entry(db, session["id"], entry_id)
                    if session and entry_id is not None else None)
     if session is None:
-        return _render_refusal(request, fill, raw, closed=False)
+        return _render_refusal(request, fill, raw, closed=False, toast=toast)
     if entry is not None:
         return _render_recorded(request, fill, entry)
     if not session["is_open"]:
-        return _render_refusal(request, fill, raw, closed=True)
+        return _render_refusal(request, fill, raw, closed=True, toast=toast)
     if entry_id is not None and (pending is None or pending["result"] != "deferred"):
         return _render_decided(request, fill, raw)
     return None

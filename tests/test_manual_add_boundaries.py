@@ -1,5 +1,11 @@
 """Request-boundary regressions for manual catalogue adds."""
 
+import html
+import json
+import re
+
+import pytest
+
 
 def _item_count(db, *, title=None):
     if title is None:
@@ -33,6 +39,28 @@ def test_manual_add_rejects_unknown_platform_without_inserting(editor_client, db
     assert "Unknown game platform" in response.text
     assert "not-a-real-platform" in response.text
     assert _item_count(db, title="Bad Platform Manual") == 0
+
+
+@pytest.mark.parametrize("data, sentence", [
+    ({"title": ""}, "Title is required"),
+    ({"isbn": "9780306406158"}, "Invalid ISBN"),
+    ({"publish_year": "soon"}, "Invalid publish year"),
+    ({"location_id": "attic"}, "Location not found"),
+    ({"location_id": "999999"}, "Location 999999 not found"),
+    ({"media_type": "video_game", "platform": "nope"}, "Unknown game platform: 'nope'"),
+    ({"media_type": "nope"}, "Unknown media type: 'nope'"),
+], ids=["no_title", "bad_isbn", "bad_year", "location_not_a_number",
+        "unknown_location", "unknown_platform", "unknown_media_type"])
+def test_a_refused_manual_add_shows_its_sentence_twice(editor_client, db, data, sentence):
+    # The card can be below the fold, so a toast says the same (G145).
+    response = editor_client.post("/api/items/manual", data={"title": "Refused Manual", **data})
+
+    assert response.status_code == 200
+    shown = re.search(r"data-scan-error>(.*?)</p>", response.text, re.S)
+    assert html.unescape(shown.group(1)) == sentence
+    assert json.loads(response.headers["HX-Trigger"]) == {
+        "showToast": {"message": sentence, "type": "error"}}
+    assert _item_count(db) == 0
 
 
 class TestTheRetiredKidsBookAlias:

@@ -238,7 +238,8 @@ def test_a_write_marked_for_the_reader_while_reading_as_lands(client, world):
     assert _states(world["item"])[world["reader"]] == "reading"
 
 
-STALE_TEXT = "This page was open for someone else. Reload it and try again."
+STALE_TEXT = ("This page is open for another person or library. Nothing was saved. "
+              "Reload the page to go on as you are now.")
 
 
 def test_an_htmx_write_marked_self_while_reading_as_writes_nothing(client, world):
@@ -411,9 +412,10 @@ def test_the_page_owner_query_word_is_compared_too(client, world, owners):
         return client.post(f"/api/items/{world['item']}/reading-status", params={"page_owner": value},
                            data={"status": "reading"}, follow_redirects=False, **kwargs)
 
-    resp = post(owners["person"])
-    assert resp.status_code == 409 and 'data-testid="reading-as-stale"' in resp.text
-    assert owners["person"] not in resp.text
+    for who in ("person", "library", "reader"):
+        resp = post(owners[who])
+        assert resp.status_code == 409 and 'data-testid="reading-as-stale"' in resp.text
+        assert owners[who] not in resp.text
     assert post(owners["person"], headers={OWNER_HEADER: owners["own"]}).status_code == 409
     assert _states(world["item"]) == {world["owner"]["id"]: "read"}
     assert post(owners["own"]).status_code == 200

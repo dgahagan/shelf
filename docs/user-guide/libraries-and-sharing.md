@@ -200,6 +200,12 @@ belong to until you switch there too. Switching library also ends
 [reading as](users-and-roles.md#reading-as) a reader: a reader belongs to one
 library.
 
+The switch applies to every tab of the browser. A page left open in another tab
+still belongs to the library it was opened for. Shelf saves no change you make
+there, and the page says so and keeps what you typed. Reload it to go on in the
+library you switched to, or switch back and save. See
+[A page left open in another tab](users-and-roles.md#a-page-left-open-in-another-tab).
+
 Five things look into your other libraries without switching. Three only
 read. **Borrowing** also lets you cancel a request of your own, and importing
 your finished books from Audiobookshelf adds to your own reading history.

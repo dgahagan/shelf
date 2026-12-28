@@ -3,8 +3,8 @@
 The banner, the account menu's "Reading as" group, the page's
 `shelf-reading-as` meta tag, the Users list's managed row and the archive
 preview's line, plus the browser half of the reading-as word (triage
-codex-R3): csrf.js sends it on every htmx write, the raw fetches that write
-personal state send it, and the item edit form's action carries it.
+codex-R3): csrf.js sends it on every htmx write, the wrapper in app.js on every
+write by fetch, and the item edit form's action carries it.
 
 The pages are rendered through the app. The JS halves are pinned by reading
 the static files, in the project's style for JS pins. Every seed is committed
@@ -136,7 +136,7 @@ def test_the_switcher_lists_only_the_active_librarys_readers(client, world):
 def test_each_switcher_option_posts_its_reader_to_reading_as(client, world):
     html = client.get("/").text
     for rid in (world["mia"], world["zed"]):
-        form = re.search(r'<form method="POST" action="/reading-as">\s*'
+        form = re.search(r'<form method="POST" action="/reading-as" data-any-owner>\s*'
                          r'<input type="hidden" name="reader_id" value="%d">' % rid, html)
         assert form, rid
 
@@ -261,16 +261,32 @@ def test_with_reading_as_adds_the_header_only_when_the_page_knows_its_person():
 
 
 def test_both_senders_name_the_pages_owner_when_the_page_has_one():
-    """Scan and Shelf Fill carry it on their barcode form; other pages send none."""
+    """From the tag in the head, and never from the body, where a fragment
+    loaded later could name somebody else (G293)."""
     reader = CSRF_JS[CSRF_JS.index("window.shelfPageOwner = function"):]
-    assert "form[data-scan-owner]" in reader[:reader.index("};")]
+    reader = reader[:reader.index("};")]
+    assert """document.head.querySelector('meta[name="shelf-page-owner"]')""" in reader
+    assert "data-scan-owner" not in reader and "document.querySelector" not in reader
     helper = CSRF_JS[CSRF_JS.index("window.withReadingAs = function"):]
     assert "if (owner) out['X-Shelf-Page-Owner'] = owner;" in helper[:helper.index("};")]
     hook = CSRF_JS[CSRF_JS.index("addEventListener('htmx:configRequest'"):]
     assert "evt.detail.headers['X-Shelf-Page-Owner'] = owner" in hook[:hook.index("\n});")]
 
 
-# (file, the fetch's URL text) — every raw fetch that writes personal state.
+def test_the_fetch_wrapper_covers_every_write():
+    """What it hands on is in tests/e2e/test_page_owner.py. This pins its list of
+    methods, which is the one the htmx hook and the server use."""
+    from app.main import _CSRF_METHODS
+    app_js = (ROOT / "static/js/app.js").read_text()
+    wrapper = app_js[app_js.index("    var send = window.fetch;"):]
+    wrapper = wrapper[:wrapper.index("\n})();")]
+    [methods] = re.findall(r"\[('POST'[^]]*)\]\.indexOf\(", wrapper)
+    assert set(re.findall(r"'(\w+)'", methods)) == set(_CSRF_METHODS)
+    assert "window.withReadingAs(" in wrapper
+
+
+# (file, the fetch's URL text) — the raw fetches that write personal state and name
+# the page's person themselves, besides the wrapper.
 FETCH_SITES = [
     ("static/js/browse.js", "shelfUrl('/api/items/bulk-update')"),
     ("static/js/scan.js", "shelfUrl('/api/scan')"),

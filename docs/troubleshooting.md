@@ -65,7 +65,9 @@ above.
 
 ## USB scanner types nothing
 
-Click into the barcode field first. If the scanner types characters but no
+On Scan and Shelf Fill a scan reaches the barcode field by itself, unless a text
+field or a list has the focus. Then click into the barcode field first. On other
+pages, click into the field you want to fill. If the scanner types characters but no
 Enter, configure it to send a carriage-return suffix (every scanner manual
 has a barcode for this).
 
@@ -696,6 +698,26 @@ script file that was lost and whether it ran at all — include it verbatim when
 you report the problem, along with anything the network tab shows for that
 file. Without it there is nothing to go on: the page cannot tell the difference
 between a script that never arrived and one that arrived too late.
+
+## "This page is open for another person or library. Nothing was saved."
+
+Someone else signed in in another tab of this browser, or the library or the person
+you [read as](user-guide/users-and-roles.md#reading-as) was switched there. All tabs
+share one sign-in and one library, so Shelf refuses changes from the page that was
+open before. Your text is still on the page. Either:
+
+- **go on as you are now:** copy any text you want to keep, reload the page and make
+  the change again; or
+- **go on as before:** in another tab, sign in as the person the page was opened for
+  and switch back to its library, and to the person you were reading as. Then come
+  back and save, without a reload.
+
+If only your sign-in had expired and you signed in again as the same person, in the
+same library, you can simply save.
+
+A sync or a sweep such as **Retry Missing Covers** says *Nothing was started.*
+instead. The full rule is in
+[A page left open in another tab](user-guide/users-and-roles.md#a-page-left-open-in-another-tab).
 
 ## "Cross-site request refused" (HTTP 403)
 

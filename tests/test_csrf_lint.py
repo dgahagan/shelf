@@ -14,7 +14,7 @@ check_csrf_fetch = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_csrf_fetch)
 
 
-def test_no_mutating_fetch_without_csrf_token():
+def test_the_tree_is_clean():
     violations = check_csrf_fetch.find_violations()
     assert not violations, "\n" + "\n".join(violations)
 
@@ -32,3 +32,22 @@ def test_lint_catches_a_violation(tmp_path):
     violations = check_csrf_fetch.find_violations(tmp_path)
     assert len(violations) == 1
     assert "bad.html:1" in violations[0]
+
+
+def test_lint_catches_a_stream_opened_without_the_helper(tmp_path):
+    """Only static/js/csrf.js itself may open one: the path, not the name (G88)."""
+    opens = "const es = new EventSource(shelfUrl('/api/x/stream'));\n"
+    planted = ["app/templates/bad.html", "static/js/other.js", "static/js/sub/csrf.js"]
+    for name in [*planted, "static/js/csrf.js"]:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(opens)
+    violations = check_csrf_fetch.find_violations(tmp_path)
+    assert sorted(v.split(":")[0] for v in violations) == planted
+    assert all("shelfStream" in v for v in violations)
+
+
+def test_the_stream_helpers_file_is_still_held_to_the_fetch_rule(tmp_path):
+    (tmp_path / "static/js").mkdir(parents=True)
+    (tmp_path / "static/js/csrf.js").write_text("fetch('/api/x', {method: 'POST'});\n")
+    violations = check_csrf_fetch.find_violations(tmp_path)
+    assert len(violations) == 1 and "static/js/csrf.js:1" in violations[0]

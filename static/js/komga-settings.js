@@ -140,7 +140,7 @@
                 result.textContent = '';
                 progress.textContent = t('Starting Komga sync…');
                 progressBar.style.width = '0%';
-                const stream = new EventSource(shelfUrl('/api/komga/sync/stream'));
+                const stream = shelfStream(shelfUrl('/api/komga/sync/stream'));
                 stream.onmessage = function (event) {
                     const data = JSON.parse(event.data);
                     if (data.type === 'progress') {

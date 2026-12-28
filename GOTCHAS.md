@@ -8289,7 +8289,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Why:** the active library is one cookie that every tab shares. A tab left
   open on library A posts after another tab switched to B, and the write lands
   in B with no error. A value keyed by item or location id is safe, because
-  the scoped view finds no row; a setting has no id to miss.
+  the scoped view finds no row; a setting has no id to miss. `AuthMiddleware` now
+  refuses the plain mismatch for every page that names its owner (G293). The
+  route's own check is for a request that names none, and for a membership that
+  ended after the request was admitted.
 - **Evidence:** plan `reading-life-goals`, plan-review codex R1, fixed in
   `app/routers/reading_goals.py` (`bb1ca688`, 2026-12-11). Skipping the check
   turns 5 cases in `tests/test_reading_goals.py` red.
@@ -8525,6 +8528,17 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   a barcode scanner types into whatever has focus. htmx leaves `detail.successful` unset when a listener
   cancels the swap. And a control removed during its request gets
   `htmx:afterRequest` itself; `<body>` never hears it.
+- **A new button on those two pages needs no focus rule of its own (2026-12-27).** A
+  `keydown` listener on `document` in `scan-queue.js` moves the focus to the barcode
+  field at the first letter or digit typed where nothing takes text. Keep what it
+  leaves alone: text fields, `<select>`, anything editable, dialogs and the shortcut
+  help, Ctrl, Meta and Alt, and small `s` and `b` (shortcuts in `app.js`). A new
+  one-letter shortcut must be added to that list. A `<select>` of the barcode form is
+  blurred after a pointer's choice; listen for its `change` on `document`, because
+  Shelf Fill's pickers are tied to the form by `form="…"` and do not bubble through it.
+- **To test `preventScroll`,** read `scrollY` right after a `keydown` dispatched by
+  hand. A real key also puts a character in, and the browser then scrolls the field
+  into view whatever the code did.
 - **To act after the busy release (2026-12-14):** listen for the kebab-case
   `htmx:after-request` on `window`. htmx sends it only after
   `htmx:afterRequest` has finished its whole journey, and the busy handler
@@ -8534,7 +8548,9 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
   a text field is never disabled, so it passes with the wrong event.
 - **Evidence:** `e72c5f01` (2026-12-14, plan `defect-sweep-2026-12d` T7);
   htmx 2.0.4. Reading focus after the disable turned three tests red.
+  The catch: `ed878748`, `f73a2d54` (plan `scan-page-other-buttons`).
 - **Verify:** `python -m pytest tests/e2e/test_busy_controls.py -q -m e2e -k "focus or barcode or keyboard"`
+  and `python -m pytest tests/e2e/test_scan_without_click.py -q -m e2e`
 - **Status:** documented; pinned for the busy handler, Scan and Shelf Fill.
 
 ## G238 — When one timestamp covers several runs
@@ -8884,23 +8900,32 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 
 ## G293 — When an open page can write after somebody else signs in
 
-- **Rule:** let the server decide who a write is for. Send the owner the page was
-  drawn for with every write (`X-Shelf-Page-Owner`: library, user, reader) and
-  refuse a mismatch before the route runs. On the page, keep the unsent work and say
-  why; do not reload while it is out of sight or only in memory. Follow every GET that
-  can replace a form carrying the owner, and hand the first value on: a redraw must
-  not put in the owner of the moment.
+- **Rule:** let the server decide who a write is for. Every sender names the owner the
+  page was drawn for (library, user, reader), and `AuthMiddleware` refuses a mismatch
+  before the route runs. There are four senders, and a new write uses one of them:
+  htmx (the hook in `csrf.js`), `fetch` (the wrapper in `app.js`), an event stream
+  (`shelfStream()`, never `new EventSource`) and a plain form (the `submit` listener in
+  `csrf.js`, which asks `/api/page-check` first). A page with a layout of its own loads
+  neither script, so it needs its own answer. On the page, keep what was typed or
+  scanned and say why; do not reload. Follow every GET that can replace a form carrying
+  the owner, and hand the first value on: a redraw must not put in the owner of the
+  moment.
 - **Why:** tabs share the sign-in cookie, so an open page sends its old fields under
   the new person's session. Two people who act for themselves both send `self`, so the
   reading-as check passes. A question the page asks first covers only the path that
-  asks it, and the answer can be old when the write arrives.
+  asks it, and the answer can be old when the write arrives. The value can only refuse:
+  an absent one passes, so a sender that forgets it fails silently.
 - **Evidence:** until 2026-12-25 only Send again asked first (`askWho` in
   `static/js/scan-queue.js`, plan review of `unsent-scans-say-why`, codex-R1); a new
   scan, a pick and the camera were filed for whoever was signed in. The magazine card's
-  search redraws its form (plan review of `scans-that-go-astray`, codex-R1, R5).
-- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k nothing_is_filed`
-- **Status:** pinned for Scan and Shelf Fill. Other pages send only the reading-as
-  marker.
+  search redraws its form (plan review of `scans-that-go-astray`, codex-R1, R5). Every
+  other page followed on 2026-12-27 (`8a94b5e1` to
+  `c8bb7da6`). The general refusal then answered before the trip list's own
+  sentence, and only the browser suite saw it (`8d2edde5`).
+- **Verify:** `python -m pytest tests/test_page_owner.py -q`, and
+  `python -m pytest tests/e2e/test_page_owner.py -q -m e2e`
+- **Status:** pinned for every page on the base layout. `make check-csrf` catches a
+  stream opened directly.
 
 ## G294 — When you call a camera barcode library, or change `scanner-engine.js`
 
@@ -9378,7 +9403,9 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   `beforeSend` and removed at `loadend`: a swap may take the sender off the page
   while its request is out, and then its events never reach `<body>`. On Scan and Shelf
   Fill a new card's cover check is stopped there too, without a message, known by its
-  sender's `data-cover-pending`. `detail.elt` can be absent on a test's
+  sender's `data-cover-pending`. An Add into the results list stays on the page at
+  such a 401 too (`isAddToResults`, `58736c16`), by a `WeakSet` apart from the one for
+  scans: that one also decides "Scan failed" at `beforeSwap`. `detail.elt` can be absent on a test's
   synthetic event.
 - **Why:** htmx sets `detail.elt` again for each event, and at `beforeSwap` it is
   the swap target. Two answers can overlap, so the first card in the list may
@@ -9773,13 +9800,11 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   searches, gift claims), role checks and membership re-checks follow the
   actor (`ACTOR_SQL`, `household.actor`). A route that uses the signed-in
   user's external account (a Hardcover token) with scope-user state takes
-  `Depends(require_self)`. A new raw `fetch()` that writes personal state
-  wraps its headers in `window.withReadingAs(...)`, and a new plain form that
-  does carries `?reading_as=` on its action.
+  `Depends(require_self)`. The page names its person on
+  every write by itself (G293), so a new caller adds nothing for that.
 - **Why:** while reading as, `request.state.user` is the guardian and the scope
   user is the reader. Nothing fails when the wrong one is used: the same item
-  exists for both, so the write lands on the other person silently. A
-  missing marker only loses the stale-page refusal; it is not caught.
+  exists for both, so the write lands on the other person silently.
 - **Evidence:** managed readers, 2026-12-22 (`792a5ba0`, `5e49a738`,
   `e6cee986`, `f0218b02`). Recon found audit columns and `_sees_private`
   reading the scope user before T6 moved them; the T8 walk found three
@@ -10111,3 +10136,21 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 ```
 
 - **Status:** documented, and held by that test for the magazine card.
+
+## G330 — When a script submits a form from inside that form's submit event
+
+- **Rule:** do not dispatch `submit` on a form (`htmx.trigger(form, 'submit')`) while
+  the browser is still sending that form's own `submit` event. Do it in a new task:
+  `setTimeout(send, 0)`. A microtask is still too early.
+- **Why:** Firefox drops the second event without an error. Chromium delivers it. The
+  browser suite runs in Chromium only, so it stays green.
+- **Evidence:** the scan queue (`b02970dc`) did this. From 0.148.0 on, no typed or
+  scanned code went out in Firefox, and only a test drive with Firefox found it
+  (2026-12-27, plan `scan-page-other-buttons`).
+- **To check in Firefox:** `python -m playwright install firefox` into a folder of its own
+  (`PLAYWRIGHT_BROWSERS_PATH`), then run the scan tests with a pytest plugin that makes
+  `Playwright.chromium` return `self.firefox` and drops the Chromium-only launch
+  arguments.
+- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k inside_the_submit`
+- **Status:** pinned for the scan queue, by a page script that drops a nested submit
+  as Firefox does.

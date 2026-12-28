@@ -417,8 +417,10 @@ passes all three. Assert on the heading, row or control the test is named for.
   two words on different lines, any line from the first to the second will do, and
   for a Python string any of its lines. A
   marker with no reason is refused.
-- **Raw `fetch()` must send `X-CSRF-Token`.** `make check-csrf` enforces;
-  HTMX is configured globally in `base.html`.
+- **Raw `fetch()` must send `X-CSRF-Token`, and an event stream is opened with
+  `shelfStream(shelfUrl('/…'))`**, never `new EventSource(…)`: it names the person
+  and library the page was drawn for, so the server can refuse a stream from an old
+  page. `make check-csrf` enforces both; HTMX is configured globally in `base.html`.
 - **`MIGRATIONS` in `app/database.py` is append-only.** Never edit or
   reorder an existing entry; migrations must be replay-safe. An entry is
   one SQL statement or one Python step; a table rebuild (changing a unique

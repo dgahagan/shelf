@@ -12,6 +12,10 @@
        (`self` when empty) and app.js reloads a tab whose tag no longer
        matches the shelf_reading_as cookie. Signed-in pages only. #}
     {% if user %}<meta name="shelf-reading-as" content="{{ reading_as.id if (reading_as is defined and reading_as) else '' }}">{% endif %}
+    {# The library, person and reader this page was drawn for, from the template
+       wrapper in main.py. csrf.js sends it on writes, and the server refuses one
+       from a page drawn for somebody else. In the head, which no swap replaces. #}
+    {% if user %}<meta name="shelf-page-owner" content="{{ page_drawn_for }}">{% endif %}
     <link rel="apple-touch-icon" href="{{ base_path }}/static/icons/icon-192.png">
     <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
     <script src="{{ base_path }}/static/vendor/htmx-2.0.4.min.js"></script>

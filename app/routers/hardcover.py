@@ -428,20 +428,11 @@ async def backfill_series_stream(request: Request, _=Depends(require_role("admin
 
     One run for each library at a time. A run that ends early is picked up by
     the next one after the last book that got an answer.
-
-    `household_id` names the library the page was drawn for. The active library
-    is one cookie for all tabs, so an old page could otherwise fill another
-    library's books (G226). It is only compared, never used to choose books.
     """
     def frame(**msg):
         return f"data: {json.dumps(msg)}\n\n"
 
     library = household.current_household.get()
-    if request.query_params.get("household_id") != str(library):
-        # 200 and one frame: an EventSource cannot read a 4xx (G125).
-        switched = i18n.gettext("The active library has changed. Reload Settings to start the series lookup.")
-        return StreamingResponse(iter([frame(type="error", message=switched)]),
-                                 media_type="text/event-stream")
     placeholders = ",".join("?" * len(BOOK_MEDIA_TYPES))
     with get_db() as db:
         token = get_setting(db, "hardcover_token")

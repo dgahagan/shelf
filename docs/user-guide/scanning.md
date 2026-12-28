@@ -16,8 +16,22 @@ one-time camera permission. Hold steady about 10–15 cm away. When a barcode is
 the camera shows the result over the viewfinder.
 
 **USB or Bluetooth barcode scanner.** Any scanner that types the barcode and
-sends Enter (the default for nearly all of them) works: click into the
-barcode field once and scan away. No camera involved, no configuration.
+sends Enter (the default for nearly all of them) works: open the page and scan
+away. No camera involved, no configuration. You can scan straight after you press
+any button, such as a mode, **Start audit** or a star, and after you change a
+list such as **Location** or **Borrower** with the mouse. There is no need to
+click first. After **Start audit**, wait until the page shows the audit: a scan made
+before that is not part of it.
+
+Click into the barcode field before you scan in these cases:
+
+- You are in a text field, such as **Default tags** or the title search. The code
+  would be typed there.
+- A list still has the focus, because you chose with the keyboard or left the
+  choice as it was.
+- The code starts with a small `s` or `b`, as a copy barcode of your own might.
+  Outside a field those two keys open Scan and Browse.
+
 You do not have to wait for a result before the next scan: see
 [Scanning faster than Shelf answers](#scanning-faster-than-shelf-answers).
 
@@ -63,9 +77,19 @@ If your sign-in has expired, the message is **You are signed out. Sign in and
 try again.** and a **Sign in** link appears above the list. Sign in, open the
 page again and choose **Send again**. If the browser cannot store the list, the
 link opens a new tab instead: sign in there, then come back to the first tab and
-choose **Send again**. Until the list is sent or discarded, a title search, a
-change of shelf and the other actions on that page do not take you to the sign-in
-page either: they show the same message, and the page and the list stay.
+choose **Send again**.
+
+**Add** on a title search result and **Add by hand** also keep the page when your
+sign-in has expired, whether or not the browser can store the list. They show the
+same message, nothing is added, and what you typed stays. An item added this way
+does not go into the list, so if no scan is in it, you see only the message and no
+link. Sign in in another tab, come back and add the item again. The **Sign in**
+link that comes with a listed scan usually opens in the same tab, and then the text
+you typed is lost.
+
+A title search or a change of shelf does take you to the sign-in page. Only if the
+browser cannot store the list, and a scan in it is still unsent, do they show the
+message instead, and the page and the list stay.
 
 Sign in as the same person, in the same library. If you were
 [reading as someone](users-and-roles.md#reading-as), switch to them again too: a
@@ -318,9 +342,10 @@ the [default reading status](#default-reading-status) set on the card. It goes
 on the location, and a video game gets the platform, that is chosen when you
 press **Add**. You can change them after the results appear.
 
-As soon as you press **Add**, the barcode field is ready again, so you can scan the
-next item without clicking first. While the camera is open, and after a camera scan,
-the field is left alone, so that a phone's keyboard stays closed.
+As soon as you press **Add**, you can scan the next item without clicking first. If
+you had half typed a code in the barcode field, the scan replaces it. While the
+camera is open, and after a camera scan, Shelf does not put the cursor in the barcode
+field, so that a phone's keyboard stays closed. A hardware scanner works then too.
 
 **In Wishlist mode, a result you add goes on your wishlist**, not in as owned.
 An item you already have is left as it is. What counts is the mode the page is
@@ -368,9 +393,10 @@ anywhere else switches you to Add mode so the panel is there when you land.
 - The card's [default tags](#default-tags) and [default reading
   status](#default-reading-status) apply here too.
 
-As soon as you add the item, the barcode field is ready for the next scan, except while
-the camera is open or after a camera scan: then click into it first. The panel keeps
-what you typed. To add another item by hand, click into **Title** first.
+As soon as you add the item, you can scan the next one without clicking first. This
+also works while the camera is open and after a camera scan; Shelf then leaves the
+barcode field alone, so that a phone's keyboard stays closed. The panel keeps what you
+typed. To add another item by hand, click into **Title** first.
 
 Five ways in, all landing on the same panel:
 
@@ -390,7 +416,8 @@ form in place on its result card, as it always has.
 
 What you type is checked before it's stored: an ISBN whose check digit
 doesn't add up, a location that no longer exists, or a game platform that
-isn't in your list each answer with an error card and nothing is added. An
+isn't in your list each answer with an error card and nothing is added. A
+message says the same, because the card can be out of sight below the panel. An
 ISBN-10 is fine — Shelf stores it alongside the ISBN-13 it implies.
 
 A typed or scanned ISBN in **Add** mode is check-digit validated *before*

@@ -91,8 +91,10 @@ nothing.
    /api/audits/summary`, `GET /api/shelf-fill/summary`, `GET
    /api/covers/review/next` (Cover Review's Skip) and `GET
    /api/items/{id}/cover-thumbnail` (the music artwork choices). A page repeats
-   each of them, one per scan, per Skip or per image. Each row is its own bucket
-   per IP at 60 a minute, so a scan session cannot starve the rest of the UI,
+   each of them, one per scan, per Skip or per image. One row is a `POST` that
+   writes nothing: `POST /api/page-check`, which a plain form asks before it goes
+   out. So the question never takes the last slot that the save needs. Each row is
+   its own bucket per IP at 60 a minute, so a scan session cannot starve the rest of the UI,
    and the UI cannot starve the scan. A row is not an exemption. The limiter
    runs before Auth, so an exempt path could be looped at line rate by a
    client without a session, and each request would pay for Auth's session
@@ -121,7 +123,9 @@ nothing.
    page navigation gets the notice page without the event. Every repeat of
    `access` renews the one notice. htmx reads `HX-Trigger` itself; for a plain
    `fetch`, `app.js` wraps `window.fetch` and raises the event from a `403`
-   that carries it, then hands the caller the same unread response.
+   that carries it, then hands the caller the same unread response. The same
+   wrapper names the page's owner on every write to Shelf itself
+   ([*Managed readers and Reading as*](#managed-readers-and-reading-as)).
    **Any other refusal of an htmx press is worded by `app.js`.** htmx swaps no
    4xx or 5xx, so without this the press would seem to do nothing. The listener
    speaks only for what a person started (`sentByAPress`): a click, a submit, or a
@@ -130,7 +134,9 @@ nothing.
    its form, stays quiet. So do polls, parts that load with the page and searches
    while typing. The same words again renew the notice that is still up; other words
    get their own. It leaves alone an answer with `HX-Trigger`, `HX-Redirect` or
-   `HX-Refresh`, and the barcode forms, which say "Scan failed" themselves. The
+   `HX-Refresh` (the `409` for a page of another person or library, which another
+   listener in `app.js` words), and the barcode forms, which say "Scan failed"
+   themselves. The
    words are the server's own when it sent a short sentence with a 4xx other than
    `403`; everything else gets one general sentence. It sits on the request's own
    XHR, as the lost reply does, because htmx reports an error on the pressed
@@ -515,31 +521,59 @@ and a library switch clear the cookie too.
   `items_live`, `user_reads_live`, `reading_entries_live`,
   `user_up_next_live`, the reading goal and every reading write. Account-level
   settings are keyed on `user["id"]`, not the scope, and stay the adult's.
-- **A write drawn for another person is refused.** The browser sends the
-  person a page was drawn for, from the `shelf-reading-as` meta tag in
-  `base.html` (the reader's id, or empty), on every write: as the
-  `X-Shelf-Reading-As` header from htmx's `htmx:configRequest` hook in
-  `static/js/csrf.js` and from the raw fetches that write personal state, and
-  as a `reading_as=` query word on a plain form's action (the middleware reads
-  no body). On an unsafe method, Auth compares a supplied marker with the
-  person it resolved, and a mismatch is refused before dispatch: `409`, with
-  `HX-Refresh: true` for htmx and a short text body. No marker behaves as
-  before. `POST /reading-as` and `/logout` are exempt. `static/js/app.js`
-  also compares the meta tag with the cookie on `pageshow` and
-  `visibilitychange` and reloads once when they differ, so a tab left open
-  for the other person redraws before it is used. That redraw does not happen
-  on Scan and Shelf Fill while unsent scans exist only in the page's memory (see
-  the scan queue under Frontend).
-- **On Scan and Shelf Fill the library and the account count too.** Two people
-  who act for themselves send the same reading-as marker, so these two pages also
-  send `X-Shelf-Page-Owner` with every write: library, user and reader, the value
-  of `data-scan-owner` on their barcode form. The magazine card's confirm form
-  sends it as a `page_owner=` query word instead: search, **Use result** and a refused
-  confirm redraw that card, and each hands on the owner of the first one, while the
-  header would name whoever loaded the page. `auth.page_owner_matches` compares it in
-  the same place and the answer is the same `409`. It can only refuse: no value
-  behaves as before, and a right one grants nothing. These two pages never follow
-  the `HX-Refresh`. They stay and say why, so no code disappears.
+- **A write from a page of another person or library is refused, on every page.** All
+  tabs share one sign-in, one active library and one reading-as cookie, so a page can
+  be older than any of them. `base.html` names what it was drawn for in two meta tags:
+  `shelf-page-owner`, `library:person:reader` (`auth.page_owner()`, put into every
+  context by the template wrapper as `page_drawn_for`), and `shelf-reading-as`, the
+  reader's id or empty. They are in the head, which no swap replaces, so a fragment
+  loaded later under another session cannot give an old page a new owner. Each sender
+  reads them in one place:
+  - htmx: the `htmx:configRequest` hook in `static/js/csrf.js` sends
+    `X-Shelf-Page-Owner` and `X-Shelf-Reading-As` with every write.
+  - `fetch`: the `window.fetch` wrapper in `static/js/app.js` adds both headers to
+    every write to Shelf's own origin, so a caller cannot forget them.
+  - Event streams: `shelfStream()` in `csrf.js` puts `page_owner=` in the address,
+    because an `EventSource` sends no header of ours. `make check-csrf` refuses a
+    stream opened any other way.
+  - Plain forms: `page_owner=` in the address when the form goes out, after the
+    question below. The item edit form also carries `reading_as=` in its action.
+
+  Auth compares the values with the person, reader and library it resolved, before
+  the route runs: on an unsafe method, and on a `GET` that accepts
+  `text/event-stream` (the page owner only). It reads headers and the query, never the
+  body. A mismatch is answered in the caller's shape: htmx gets `409` with the
+  sentence as text and `HX-Refresh: true`; `fetch` gets `409` with JSON (`message`); a
+  stream gets `200` and one error frame, since an `EventSource` hides a 4xx; a
+  navigation gets `409` with the notice page `reading_as_stale.html`. **The values can
+  only refuse.** A right one grants nothing, and none at all behaves as before: the
+  API, Store Mode and a page opened before an upgrade send none. `POST /reading-as`
+  and `/logout` are exempt. No other `GET` is compared here; the portable archive
+  download checks its own `reading_as=` word (`auth.require_reading_as_match`).
+- **The page stays after that refusal.** `app.js` never follows the `HX-Refresh`; the
+  header is only the mark by which it knows this `409`. It shows the sentence, and a
+  repeat renews the notice that is up. A page opened before the upgrade that brought
+  this still reloads.
+- **A plain form asks before it leaves the page**, because the browser shows the answer
+  to it as a new page and the typed text would be gone. A `submit` listener on `window`
+  in `csrf.js`, after all others, holds a same-origin POST form back and sends
+  `POST /api/page-check` (viewer, no body, writes nothing, `204`), which passes the same
+  middleware as the form will. A `409`, or a `401` or redirect for a signed-out person,
+  keeps the page and says why. Any other answer, or none within 4 seconds, lets the form
+  go out, so the question never stops a save by a fault of its own. A change between
+  question and form still meets the middleware, and gets the notice page. Every such
+  form gets the CSRF token of that moment, so a page opened before the same person
+  signed in again can still save. Forms marked `data-any-owner` skip the question and
+  name no owner: switch library, reading as and back, and sign out are the ways out of
+  such a page. A form that another listener handles is left alone.
+- **The magazine card names its own owner.** Its confirm form has a `page_owner=` query
+  word in its address as well: search, **Use result** and a refused confirm redraw that
+  card, and each hands on the owner of the first one.
+- **A tab redraws itself after a reading-as switch.** `app.js` compares the
+  `shelf-reading-as` tag with the cookie on `pageshow` and `visibilitychange` and
+  reloads once when they differ, so a tab left open for the other person redraws before
+  it is used. That does not happen on Scan and Shelf Fill while unsent scans exist only
+  in the page's memory (see the scan queue under Frontend).
 - **The page says who.** The template wrapper adds `reading_as` and a lazy
   `readers_nav` (built like `borrow_nav`: one query, only when a template
   reads it) listing `guardians.guarded_by` for the signed-in person in the
@@ -596,7 +630,7 @@ with the cookie set.
 | stays the guardian's | who the **Finished by** line is shown to | `ACTOR_SQL` in `finished_by_live` |
 | stays the guardian's | the role every gate checks, and the role that decides `sees_private` | `request.state.user`; the actor's membership |
 | refused while reading as | `POST /api/hardcover/push/{item_id}`, `GET /api/hardcover/export/stream`, `GET /api/hardcover/import/stream`, `POST /api/import/archive` | `auth.require_self` |
-| refused while reading as | a write whose `X-Shelf-Reading-As` or `X-Shelf-Page-Owner` marker names someone else | `AuthMiddleware`, `409` |
+| refused while reading as | a write whose `X-Shelf-Reading-As` or `X-Shelf-Page-Owner` marker names another person or library, and an event stream whose `page_owner=` does | `AuthMiddleware`, `409` (a stream: `200` and one error frame) |
 
 **History stays private.** An owner who is not a guardian cannot set the
 cookie (`POST /reading-as` answers `404`), and the Readers card lists names
@@ -3819,7 +3853,13 @@ paths and is never inserted. An expired session is the usual cause, and each
 path sees it differently. A typed scan goes through htmx and gets the 401 with
 `HX-Redirect`. `app.js` refuses it at `htmx:beforeOnLoad`, before htmx reads that
 header, so the page, its results and an open choice card stay. A pick on a card
-and Shelf Fill's **Look up again** are treated the same. While unsent scans exist
+and Shelf Fill's **Look up again** are treated the same. So is an Add from elsewhere
+on the page, **Add** on a title search result or **Add by hand**: otherwise the text
+in the panel would be lost and the next code would be typed into the sign-in page.
+`isAddToResults` recognises those requests at `htmx:beforeSend`: not a GET, not sent
+by the barcode form, and aimed at that form's results list. They are kept in a set of
+their own, because the set of scans also decides *Scan failed* at `htmx:beforeSwap`,
+and a reply to an Add without a card is no failed scan. While unsent scans exist
 only in memory, so is every other htmx request on the page (the scan queue,
 below). The camera uses
 `fetch()`, which follows the 303 to the sign-in page's 200, so both `onScan`
@@ -3969,8 +4009,8 @@ its self-hosted README documents 100). The daily release-radar pass rides the sa
 `api.hardcover.app` interval as every other Hardcover call. So does the lookup of
 missing series (`routers/hardcover.py`): it allows one run for each library, and
 holds which libraries are running and where a run stopped in memory, which is
-enough because Shelf is one server process. A start names the library its page was
-drawn for, and is refused when another one is active. Retries honour a server's `Retry-After` up to a fixed ceiling
+enough because Shelf is one server process. A start names its page's owner like every
+event stream, so Auth refuses one from a page of another library. Retries honour a server's `Retry-After` up to a fixed ceiling
 (`RETRY_AFTER_MAX`, 30s); a stated wait beyond that ends the attempt and
 returns the response at once, on the reasoning that a server asking for an
 hour is reporting a spent quota rather than a blip — a 403 from Open Library
@@ -4589,18 +4629,43 @@ copy** or a magazine's **Add confirmed issue**. It also happens when anything bu
 whose reply goes into the page's results list: **Add** on a title search result,
 **Add by hand**, and **Look up again** in a Shelf Fill session. The barcode form is
 left out because a scan that had to wait goes out later, when the user may be in
-another field. None of this scrolls the page. After a camera scan, or while the camera
-is open, it does not happen, because it would open a phone's keyboard; the next typed
-scan ends that. Nothing
+another field. Such a request also selects what is in the barcode field, so that a
+scan replaces a half-typed code, but not if the field already had the focus: somebody
+may be typing there. The answer to a card never selects it, for the same reason. None
+of this scrolls the page. After a camera scan, or while the camera
+is open, the barcode field does not get the focus, because that would open a phone's
+keyboard; the next typed scan ends that. A request from elsewhere then only takes the
+focus off the form that sent it, so a phone's keyboard closes and a scanner's next
+code is not typed behind the title. Nothing
 moves focus when a card comes back: the next code may be half typed, or the user
 may be in another field. If no card comes back for the five digits, their field
 gets the focus again with the digits selected, unless the user has moved on or
 made another scan. After any other failed answer the focus stays in the barcode
 field: on a button or in the manual form the next code would be lost. A failed
 request into the results list never gives the focus to a card, because the five
-digits waiting there belong to another book. The one
-other thing that may take the focus is a card with `autofocus`, by the next
-rule.
+digits waiting there belong to another book. The two
+other things that may move the focus are the first key of a scan, described next, and
+a card with `autofocus`, by the rule after that.
+
+**Any other button needs no focus rule, because the first key of a scan finds the
+barcode field.** A `keydown` listener in `static/js/scan-queue.js` moves the focus to
+the field, without scrolling, and selects what is there, when a letter or digit is
+typed where nothing takes text. It does not cancel the key, so the browser puts that
+same character into the field. The stars keep their focus for a keyboard user, and a
+phone's keyboard stays closed. The listener leaves the key alone when:
+
+- the focus is in a text field, a text area, a `<select>` or anything editable;
+- Ctrl, Meta or Alt is held, an input method is composing, or another listener has
+  cancelled the key;
+- a `<dialog>` or the shortcut help is open;
+- the key is a lower-case `s` or `b`, the shortcuts for Scan and Browse. Generated
+  copy labels start with a capital `SHF-`.
+
+A `<select>` uses letters and digits itself, to jump to an option. So one that belongs
+to the barcode form gives up the focus after a change made with the pointer, and the
+next scan is caught. Shelf Fill's pickers stand outside the form and belong to it by
+`form="…"`, so the listener is on `document`. A change made with the keyboard leaves
+the focus, because each arrow key is a change and the user may still be choosing.
 
 **An answer may take the focus only if the user has not moved on since the
 request was sent.** htmx focuses the first `[autofocus]` in what it swaps in,
@@ -4631,7 +4696,9 @@ cut in two. A user who only moves the focus in those 20 ms can still lose it.
 `static/js/scan-queue.js` serves each `form[data-scan-queue]`. It stops the
 user's submit before htmx sees it, copies the form's values, empties the field,
 and sends the copies one at a time, in order, because each Shelf Fill scan takes
-the next position on the shelf. The request is still the form's own htmx request,
+the next position on the shelf. A scan goes out in a new task (`setTimeout`), never
+inside the user's own submit event, because Firefox drops a submit triggered there. The
+request is still the form's own htmx request,
 with the copied values put in place at `htmx:configRequest`, so the swap, the
 toast, the sound and the Shelf Fill request key work as for any other. The queue
 advances on the XHR's `loadend`, not on `htmx:afterRequest`: htmx still holds the
@@ -4675,9 +4742,9 @@ When the browser refuses `sessionStorage`, the list exists only in the page. The
 queue then marks its form `data-scan-queue-memory-only` while a scan is unsent.
 With the mark, every sign-in link on the page opens a new tab, and `app.js`
 refuses the 401 with `HX-Redirect` for every htmx request on the page, such as a
-title search or a change of shelf, not only for a scan. `checkReadingAs()` does
+title search or a change of shelf, not only for a scan or an Add. `checkReadingAs()` does
 not reload the page either. The 409 with `HX-Refresh` needs no mark: `app.js`
-never follows it on these two pages. A new card's cover check
+never follows it, on any page. A new card's cover check
 (`data-cover-pending`) never follows the 401 either, wherever the list is. A timer
 sends it, so the page would leave in the middle of the next code. While the list is
 stored it is stopped without a message, and the next scan gets a 401 of its own.

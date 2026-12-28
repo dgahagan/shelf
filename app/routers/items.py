@@ -666,10 +666,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         title = title or form.get("isbn", "").strip()
         tags_raw = ";".join(t for t in (tags_raw, i18n.library_pgettext("tag", UNRESOLVED_TAG)) if t)
     if not title:
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "error", "isbn": form.get("isbn", ""), "message": i18n.gettext("Title is required")},
-        )
+        return items_common._refused_add(request, form.get("isbn", ""), i18n.gettext("Title is required"))
 
     isbn = form.get("isbn", "").strip()
     media_type = canonical_media_type(form.get("media_type", "book"))
@@ -695,20 +692,14 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         # duplicate check on a real ISBN. The funnel derives isbn10.
         pair = isbn_svc.canonical_isbn_pair(isbn) if isbn else None
         if isbn and pair is None:
-            return templates.TemplateResponse(
-                request, "fragments/scan_result.html",
-                {"status": "error", "isbn": isbn, "message": i18n.gettext("Invalid ISBN")},
-            )
+            return items_common._refused_add(request, isbn, i18n.gettext("Invalid ISBN"))
         isbn13 = pair[0] if pair else None
 
     pub_year_raw = (form.get("publish_year") or "").strip()
     if pub_year_raw:
         pub_year = numbers.whole(pub_year_raw)
         if pub_year is None:
-            return templates.TemplateResponse(
-                request, "fragments/scan_result.html",
-                {"status": "error", "isbn": isbn, "message": i18n.gettext("Invalid publish year")},
-            )
+            return items_common._refused_add(request, isbn, i18n.gettext("Invalid publish year"))
     else:
         pub_year = None
 
@@ -723,10 +714,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     location_id_raw = (form.get("location_id") or "").strip()
     location_id = numbers.whole(location_id_raw) if location_id_raw else None
     if location_id_raw and location_id is None:
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "error", "isbn": isbn, "message": i18n.gettext("Location not found")},
-        )
+        return items_common._refused_add(request, isbn, i18n.gettext("Location not found"))
 
     # Media type, platform and location are the funnel's to check (#54):
     # `insert_item` raises `ItemValueError` and the card carries its message.
@@ -785,14 +773,12 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     except fill_sessions.REFUSALS:
         from app.routers import shelf_fill  # deferred: shelf_fill imports this module
         fill = shelf_fill._fill_context(request)
-        return (shelf_fill._preflight(request, fill, isbn, shelf_fill._fill_entry_id(fill, fill_entry))
-                or shelf_fill._render_refusal(request, fill, isbn, closed=True))
+        return (shelf_fill._preflight(
+                    request, fill, isbn, shelf_fill._fill_entry_id(fill, fill_entry), toast=True)
+                or shelf_fill._render_refusal(request, fill, isbn, closed=True, toast=True))
 
     if value_error:
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "error", "isbn": isbn, "message": value_error},
-        )
+        return items_common._refused_add(request, isbn, value_error)
 
     if existing:
         return items_common.with_fill_oob(request, items_common._duplicate_card(
