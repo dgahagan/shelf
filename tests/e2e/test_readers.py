@@ -43,7 +43,8 @@ VIEWPORTS = [
     pytest.param(DESKTOP, id="desktop"),
     pytest.param({"width": 390, "height": 844}, id="mobile"),
 ]
-REFUSAL = "This page was open for someone else. Reload it and try again."
+REFUSAL = ("This page is open for another person or library. Nothing was saved. "
+           "Reload the page to go on as you are now.")
 
 
 # --- seeding and cleanup ------------------------------------------------------
@@ -296,16 +297,14 @@ def test_an_edit_form_left_open_across_a_switch_saves_nothing(live_server, brows
         _switch_to(page_b, base, reader_id)
         page_a.locator("#reading_status").select_option("reading")
         page_a.locator("#notes").fill(f"must not land {world['tag']}")
-        with page_a.expect_response(
-                lambda r: r.request.method == "POST"
-                and r.url.split("?")[0].endswith(f"/api/items/{world['item_id']}")) as resp:
+        with page_a.expect_response(lambda r: r.url.endswith("/api/page-check")) as resp:
             page_a.get_by_test_id("save-btn").click()
         assert resp.value.status == 409
-        # A notice page that links home and never says to reload: a reload
-        # would send the refused POST again (diff triage claude-m2).
-        expect(page_a.get_by_test_id("reading-as-stale")).to_be_visible()
-        expect(page_a.get_by_test_id("reading-as-stale")).not_to_contain_text(re.compile("reload", re.I))
-        expect(page_a.get_by_test_id("reading-as-stale-home")).to_have_attribute("href", "/")
+        # The page asked first, so it stays, with the text and the reason.
+        expect(page_a.locator("#toast-container")).to_contain_text(REFUSAL)
+        assert page_a.url == f"{base}/item/{world['item_id']}/edit"
+        expect(page_a.locator("#notes")).to_have_value(f"must not land {world['tag']}")
+        expect(page_a.locator("#reading_status")).to_have_value("reading")
 
         # Nothing was written, for either person.
         assert _status(world, world["member_id"]) == "want_to_read"
@@ -318,14 +317,14 @@ def test_an_edit_form_left_open_across_a_switch_saves_nothing(live_server, brows
         assert not notes
 
         _back_to_me(page_b, base)
-        # The refused document load is the one console error tab A may have (G168's converse).
+        # The refused question is the one console error tab A may have (G168's converse).
         _only_errors(page_a, "409")
         assert_page_quiet(page_b)
     finally:
         ctx.close()
 
 
-def test_a_status_click_from_a_stale_page_writes_nothing_and_reloads(live_server, browser, world):
+def test_a_status_click_from_a_stale_page_writes_nothing_and_stays(live_server, browser, world):
     base = live_server["url"]
     name = f"Otto {world['tag']}"
     ctx, page_b = _login(browser, base, world["creds"])
@@ -337,14 +336,17 @@ def test_a_status_click_from_a_stale_page_writes_nothing_and_reloads(live_server
 
         _switch_to(page_b, base, reader_id)
 
-        # The htmx write carries `self`; the server refuses it with HX-Refresh,
-        # and the reload draws the page for the reader.
+        # The htmx write carries `self`; the server refuses it, and the page stays
+        # as it was drawn, for me, and says why.
+        page_a.evaluate("window.__samePage = true")
         with page_a.expect_response(lambda r: "/reading-status" in r.url and r.request.method == "POST") as resp:
-            with page_a.expect_navigation(url=f"{base}/item/{world['item_id']}"):
-                _status_btn(page_a, "read").click()
+            _status_btn(page_a, "read").click()
         assert resp.value.status == 409
         assert resp.value.request.headers.get("x-shelf-reading-as") == "self"
-        expect(page_a.get_by_test_id("reading-as-name")).to_have_text(f"Reading as {name}")
+        expect(page_a.locator("#toast-container")).to_contain_text(REFUSAL)
+        assert page_a.evaluate("window.__samePage") is True
+        expect(page_a.get_by_test_id("reading-as-banner")).to_have_count(0)
+        _expect_active(page_a, "want_to_read")
         _expect_active(page_a, "read", active=False)
         assert _status(world, world["member_id"]) == "want_to_read"
         assert _status(world, reader_id) is None

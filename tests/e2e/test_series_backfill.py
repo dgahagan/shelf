@@ -319,7 +319,8 @@ def test_a_page_drawn_before_a_library_switch_starts_nothing(lookup):
     page.evaluate("() => { document.cookie = 'shelf_library=2; path=/'; }")
     panel.get_by_role("button", name="Fetch Missing Series").click()
     expect(panel.get_by_role("status")).to_have_text(
-        "The active library has changed. Reload Settings to start the series lookup.")
+        "This page is open for another person or library. Nothing was started. "
+        "Reload the page to go on as you are now.")
     assert lookup.stub.asked == []
 
     # Reloaded, the page belongs to library 2 and the run asks for its book only.

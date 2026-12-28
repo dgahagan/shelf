@@ -507,7 +507,7 @@ def test_a_book_somebody_else_took_off_is_not_put_back_unasked(shelf):
 
 
 def test_a_page_of_the_other_library_clears_and_packs_nothing(shelf):
-    """A switch in one tab moves every tab (G226)."""
+    """A switch in one tab moves every tab (G226). The open page stays, and says why."""
     ours, = shelf.books("Alpha")
     shelf.run("INSERT INTO households (id, name) VALUES (2, 'Second')")
     shelf.run("INSERT INTO household_members (household_id, user_id, role) "
@@ -530,11 +530,12 @@ def test_a_page_of_the_other_library_clears_and_packs_nothing(shelf):
         stale.get_by_test_id("trip-clear").click()
     assert answer.value.status == 409
     assert asked == [CLEAR]
-    expect(stale.get_by_text("The active library has changed.").first).to_be_visible()
+    refused = stale.get_by_text("This page is open for another person or library. Nothing was saved.")
+    expect(refused).to_be_visible()
     with _answer(stale, ours) as answer:
         _box(stale, ours).click()
-    assert answer.value.status == 404
-    expect(stale.get_by_text("That item no longer exists").first).to_be_visible()
+    assert answer.value.status == 409
+    expect(refused).to_have_count(1)
     _says(stale, ours, False)
     assert shelf.packed() == before
     assert_page_clean(stale)

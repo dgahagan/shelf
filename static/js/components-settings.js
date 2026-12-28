@@ -202,7 +202,7 @@ document.addEventListener('alpine:init', function () {
                 this.syncing = true; this.result = false; this.syncCurrent = 0; this.syncTotal = 0;
                 this.syncLastTitle = ''; this.syncLog = []; this.showSyncLog = false;
                 var self = this;
-                var es = new EventSource(shelfUrl('/api/sync/audiobookshelf/stream'));
+                var es = shelfStream(shelfUrl('/api/sync/audiobookshelf/stream'));
                 es.onmessage = function (e) {
                     var d = JSON.parse(e.data);
                     if (d.type === 'progress') {
@@ -323,7 +323,11 @@ document.addEventListener('alpine:init', function () {
                 // Persist the current selection first so the cleanup matches what's on screen.
                 // A refused save stops here: cleanup would act on the old stored selection.
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
-                    .then(r => { if (!r.ok) throw new Error('save'); return r.json(); })
+                    .then(async r => {
+                        if (r.ok) return r.json();
+                        const refusal = await r.json().catch(() => null);
+                        return { ok: false, message: refusal?.message || t('Cleanup failed') };
+                    })
                     .then(saved => {
                         if (!saved.ok) { this.cleaning = false; showToast(saved.message || t('Save failed'), 'error'); return null; }
                         return fetch(shelfUrl('/api/sync/audiobookshelf/libraries/cleanup'), {method: 'POST', headers: {'X-CSRF-Token': window.csrfToken()}}).then(r => r.json());
@@ -399,7 +403,7 @@ document.addEventListener('alpine:init', function () {
                 this.exportLastTitle = ''; this.exportLog = []; this.showExportLog = false;
                 var url = shelfUrl('/api/hardcover/export/stream?owned=' + (this.exportOwnedOnly ? '1' : ''));
                 var self = this;
-                var es = new EventSource(url);
+                var es = shelfStream(url);
                 es.onmessage = function (e) {
                     var d = JSON.parse(e.data);
                     if (d.type === 'progress') {
@@ -425,7 +429,7 @@ document.addEventListener('alpine:init', function () {
                 this.importLastTitle = ''; this.importLog = []; this.showImportLog = false;
                 var url = shelfUrl('/api/hardcover/import/stream?statuses=' + this.hcSelection + '&overwrite=' + this.importOverwrite);
                 var self = this;
-                var es = new EventSource(url);
+                var es = shelfStream(url);
                 es.onmessage = function (e) {
                     var d = JSON.parse(e.data);
                     if (d.type === 'progress') {
@@ -481,7 +485,7 @@ document.addEventListener('alpine:init', function () {
                 this.valuating = true; this.valResult = false; this.valCurrent = 0; this.valTotal = 0;
                 this.valLastTitle = ''; this.valLog = []; this.showValLog = false;
                 var self = this;
-                var es = new EventSource(shelfUrl('/api/valuate/stream'));
+                var es = shelfStream(shelfUrl('/api/valuate/stream'));
                 es.onmessage = function (e) {
                     var d = JSON.parse(e.data);
                     if (d.type === 'progress') {
@@ -583,7 +587,7 @@ document.addEventListener('alpine:init', function () {
                 this.retrying = true; this.retryResult = false; this.retryCurrent = 0; this.retryTotal = 0;
                 this.retryLastTitle = ''; this.retryLog = []; this.showRetryLog = false;
                 var self = this;
-                var es = new EventSource(shelfUrl('/api/covers/bulk-retry/stream'));
+                var es = shelfStream(shelfUrl('/api/covers/bulk-retry/stream'));
                 es.onmessage = function (e) {
                     var d = JSON.parse(e.data);
                     if (d.type === 'progress') {
@@ -602,7 +606,7 @@ document.addEventListener('alpine:init', function () {
                 this.synFetching = true; this.synResult = false; this.synCurrent = 0; this.synTotal = 0;
                 this.synLastTitle = ''; this.synLog = []; this.showSynLog = false;
                 var self = this;
-                var es = new EventSource(shelfUrl('/api/synopses/backfill/stream'));
+                var es = shelfStream(shelfUrl('/api/synopses/backfill/stream'));
                 es.onmessage = function (e) {
                     var d = JSON.parse(e.data);
                     if (d.type === 'progress') {
@@ -653,8 +657,7 @@ document.addEventListener('alpine:init', function () {
                 this.running = true; this.current = 0; this.total = 0; this.lastTitle = ''; this.found = 0;
                 this.log = []; this.showLog = false; this.message = ''; this.failed = false;
                 var self = this;
-                this.source = new EventSource(shelfUrl('/api/hardcover/series-backfill/stream?household_id='
-                    + encodeURIComponent(this.$root.dataset.householdId)));
+                this.source = shelfStream(shelfUrl('/api/hardcover/series-backfill/stream'));
                 this.source.onmessage = function (e) {
                     var d = JSON.parse(e.data);
                     if (d.type === 'progress') {
@@ -1355,7 +1358,12 @@ document.addEventListener('submit', async function (e) {
             headers: { 'X-CSRF-Token': window.csrfToken() },
             body
         });
-        if (!response.ok || !new URL(response.url).pathname.endsWith('/settings')) { // base-path: ok — a suffix compare, true at any prefix
+        if (!response.ok) {
+            // Shelf's own sentence, if it sent one.
+            const refusal = await response.json().catch(() => null);
+            throw new Error(refusal?.message || `Request failed (${response.status})`);
+        }
+        if (!new URL(response.url).pathname.endsWith('/settings')) { // base-path: ok — a suffix compare, true at any prefix
             throw new Error(`Request failed (${response.status})`);
         }
 

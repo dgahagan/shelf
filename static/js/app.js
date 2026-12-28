@@ -100,15 +100,20 @@ function scansOnlyInMemory() {
 function announceSignedOut(xhr) {
     document.dispatchEvent(new CustomEvent('shelf:signed-out', { detail: { xhr: xhr } }));
 }
-// The server refused a write because Scan or Shelf Fill was drawn for another
-// person or library. Returns the message. scan-queue.js sets `unsent` while a scan
-// is not answered or not sent: a reload can lose it, and the list has advice of its
-// own, so the message then says nothing about reloading.
+// What a page says when the server refused its write because it was drawn for another
+// person or library. The server's 409 says the same.
+function drawnForAnotherText() {
+    return t('This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now.');
+}
+// The server refused a write for that reason. Returns the message. scan-queue.js, on
+// Scan and Shelf Fill, sets `unsent` while a scan is not answered or not sent: a
+// reload can lose it, and the list has advice of its own, so the message then says
+// nothing about reloading.
 function announceDrawnForAnother(xhr) {
     var detail = { xhr: xhr, unsent: false };
     document.dispatchEvent(new CustomEvent('shelf:drawn-for-another', { detail: detail }));
     return detail.unsent ? t('This page is open for another person or library. Nothing was saved.')
-        : t('This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now.');
+        : drawnForAnotherText();
 }
 
 // Is this htmx request a scan, or the follow-up of a scan card (a pick, the
@@ -302,14 +307,20 @@ function liftToasts(container) {
 //   isUp()      - the toast is still on the page;
 //   renew(text) - lifts it and starts its 3 s again, with the new text if one
 //                 is given. False when the toast has gone.
+// The refusal of a page drawn for another person or library is renewed here, for
+// every caller: each press on such a page is refused with the same sentence. No
+// other text is, so two failed scans still show two toasts.
+var drawnForAnotherToast = null;
 function showToast(message, type) {
+    // Structural, not belt-and-braces: makes a pill with nothing in it impossible from any caller.
+    message = (message || '').toString().trim() || t('Done');
+    var sayOnce = type === 'error' && message === drawnForAnotherText();
+    if (sayOnce && drawnForAnotherToast && drawnForAnotherToast.renew()) return drawnForAnotherToast;
     var container = document.getElementById('toast-container');
     // The page's own ground as the text colour: these fills are light in the dark theme.
     var colors = {success: 'bg-shelf-success', error: 'bg-shelf-error', warning: 'bg-shelf-warning', info: 'bg-shelf-accent2'};
     var el = document.createElement('div');
     el.className = (colors[type] || 'bg-shelf-accent2') + ' text-shelf-bg px-4 py-2 rounded-lg shadow-lg text-sm font-medium transition-opacity duration-300';
-    // Structural, not belt-and-braces: makes a pill with nothing in it impossible from any caller.
-    message = (message || '').toString().trim() || t('Done');
     el.textContent = message;
     container.appendChild(el);
     liftToasts(container);
@@ -323,7 +334,7 @@ function showToast(message, type) {
         }, 3000);
     }
     startTimers();
-    return {
+    var toast = {
         isUp: function() { return el.isConnected; },
         renew: function(text) {
             if (!el.isConnected) return false;
@@ -339,6 +350,8 @@ function showToast(message, type) {
             return true;
         }
     };
+    if (sayOnce) drawnForAnotherToast = toast;
+    return toast;
 }
 
 // Listen for HX-Trigger showToast events from server
@@ -539,12 +552,40 @@ document.body.addEventListener('showToast', function(e) {
     });
 })();
 
-// htmx reads HX-Trigger itself; a `fetch` caller does not. So every `fetch` on
-// the page goes through this: a 403 whose HX-Trigger holds shelfRefused raises
-// that event, and the caller gets the same answer, its body unread. Only a 403
-// is looked at. The callers word a 429 themselves.
+// Every `fetch` on the page goes through this, for two things:
+// - A write to Shelf itself names the person and the owner the page was drawn for, as
+//   the hook in csrf.js does for htmx. So no caller can forget it, and the server
+//   refuses a write from a page of another person or library. The caller's own
+//   options are not changed. A read, and a request to another origin, goes out as it
+//   came.
+// - htmx reads HX-Trigger itself; a `fetch` caller does not. So a 403 whose HX-Trigger
+//   holds shelfRefused raises that event, and the caller gets the same answer, its
+//   body unread. Only a 403 is looked at. The callers word a 429 and the 409 for a
+//   page of another owner themselves.
 (function() {
     var send = window.fetch;
+    // The arguments to send with: `input` is an address or a Request.
+    function named(input, init) {
+        var request = input instanceof Request ? input : null;
+        var method = (init && init.method) || (request && request.method) || 'GET';
+        if (['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(String(method).toUpperCase()) === -1) return null;
+        try {
+            if (new URL(request ? request.url : input, document.baseURI).origin !== location.origin) return null;
+        } catch (err) {
+            return null;  // fetch itself says what is wrong with the address
+        }
+        // As in fetch: headers in the options take the place of the Request's own.
+        var given = (init && init.headers) || (request && request.headers);
+        var headers;
+        if (given && given[Symbol.iterator]) {  // a Headers object, or a list of pairs
+            headers = new Headers(given);
+            var ours = window.withReadingAs();
+            Object.keys(ours).forEach(function(name) { headers.set(name, ours[name]); });
+        } else {
+            headers = window.withReadingAs(given);
+        }
+        return [input, Object.assign({}, init, {headers: headers})];
+    }
     function refusal(response) {
         if (response.status !== 403) return null;
         try {
@@ -554,7 +595,7 @@ document.body.addEventListener('showToast', function(e) {
         }
     }
     window.fetch = function() {
-        return send.apply(this, arguments).then(function(response) {
+        return send.apply(this, named(arguments[0], arguments[1]) || arguments).then(function(response) {
             var detail = refusal(response);
             if (detail) document.body.dispatchEvent(new CustomEvent('shelfRefused', {detail: detail}));
             return response;
@@ -578,8 +619,9 @@ function sentByAPress(cfg) {
 // A press that Shelf refused or could not finish changes nothing on the page: htmx
 // swaps no 4xx or 5xx (G145). So the press gets one toast here, unless somebody has
 // answered already:
-// - An answer with HX-Trigger, HX-Redirect or HX-Refresh words itself or leads
-//   away. A route whose sentence matters still sends its own header.
+// - An answer with HX-Trigger or HX-Redirect words itself or leads away. A route
+//   whose sentence matters still sends its own header. The 409 with HX-Refresh, for a
+//   page of another owner, is worded by refuse() below.
 // - The barcode forms (clear-scan-input, below) say "Scan failed" themselves.
 // Only what a person pressed counts (sentByAPress). While the same words are still up,
 // a repeat renews that toast and adds none, also when other words came in between
@@ -656,9 +698,15 @@ function sentByAPress(cfg) {
     });
 })();
 
-// A scan answered without a scan card is a failure, and the page stays: its
-// results and an open choice card would be lost with it. The sender is known only
-// at beforeSend (isScanRequest), so the request's XHR is remembered from there.
+// Refusals that would take the page away, and scans without an answer.
+// - A page drawn for another person or library gets a 409 with HX-Refresh. No page
+//   follows it, whatever sent the request: after a reload the page belongs to somebody
+//   else, and what was typed or scanned is gone with nothing to explain it. The page
+//   stays and says why. The header is only the mark that tells this 409 from others.
+// The rest is for Scan and Shelf Fill. A scan answered without a scan card is a
+// failure, and the page stays: its results and an open choice card would be lost with
+// it. The sender is known only at beforeSend (isScanRequest), so the request's XHR is
+// remembered from there.
 // - An expired session answers 401 with HX-Redirect. htmx follows that header
 //   before htmx:beforeSwap, so it is refused at htmx:beforeOnLoad. A 401 without
 //   the header is left to clear-scan-input, which words it: one toast, not two.
@@ -671,13 +719,10 @@ function sentByAPress(cfg) {
 //   request on these pages that a timer sends, so the page would leave in the middle
 //   of the next code. It is stopped without a message: ten new cards would raise
 //   ten, and the next scan gets a 401 of its own.
-// - A page drawn for another person or library gets a 409 with HX-Refresh. Scan and
-//   Shelf Fill never follow it, whatever sent the request: after a reload the page
-//   belongs to somebody else, and the code just scanned is out of sight with
-//   nothing to explain it. Other pages reload.
-// - Both are refused by a listener on the sender itself, added at beforeSend. A
-//   swap can remove the sender while its request is out (a title search takes the
-//   place of a result whose Add is out), and then its events do not reach <body>.
+// - The 409 and the 401 are refused by a listener on the sender itself, added at
+//   beforeSend. A swap can remove the sender while its request is out (a title search
+//   takes the place of a result whose Add is out), and then its events do not reach
+//   <body>.
 // - Any other reply without a card is refused at htmx:beforeSwap.
 //   preventDefault() as well as shouldSwap: with shouldSwap alone htmx still
 //   marks the request successful (G237).
@@ -689,22 +734,23 @@ function sentByAPress(cfg) {
         var xhr = d.xhr, sender = d.elt;
         if (isScanRequest(d) || isLookUpAgain(d)) scans.add(xhr);
         if (isAddToResults(d)) adds.add(xhr);
-        if (!sender || !document.querySelector('form[data-scan-queue]')) return;
+        if (!sender) return;
+        var scanPage = !!document.querySelector('form[data-scan-queue]');
         function onAnswer(answer) {
-            if (answer.detail.xhr === xhr) refuse(answer, xhr, sender);
+            if (answer.detail.xhr === xhr) refuse(answer, xhr, sender, scanPage);
         }
         sender.addEventListener('htmx:beforeOnLoad', onAnswer);
         xhr.addEventListener('loadend', function() {
             sender.removeEventListener('htmx:beforeOnLoad', onAnswer);
         }, {once: true});
     });
-    function refuse(evt, xhr, sender) {
+    function refuse(evt, xhr, sender, scanPage) {
         if (xhr.status === 409 && xhr.getResponseHeader('HX-Refresh')) {
             evt.preventDefault();
             showToast(announceDrawnForAnother(xhr), 'error');
             return;
         }
-        if (xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
+        if (!scanPage || xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
         if (!(scans.has(xhr) || adds.has(xhr) || scansOnlyInMemory())) {
             if (sender.hasAttribute('data-cover-pending')) evt.preventDefault();
             return;

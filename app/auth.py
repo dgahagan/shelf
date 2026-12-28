@@ -619,6 +619,13 @@ def require_server_admin():
     return _dependency
 
 
+def stream_refusal(message: str) -> Response:
+    """200 and one SSE error frame, the refusal an EventSource can show: it
+    hides the status and the body of a 4xx from the page (G125)."""
+    frame = f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
+    return Response(frame, status_code=200, media_type="text/event-stream")
+
+
 async def require_self(request: Request) -> None:
     """FastAPI dependency: refuse while the browser reads as a managed reader.
 
@@ -634,8 +641,7 @@ async def require_self(request: Request) -> None:
     from app import i18n
     message = i18n.gettext("Switch back to yourself to do this.")
     if "text/event-stream" in request.headers.get("accept", ""):
-        frame = f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
-        raise _ResponseException(Response(frame, status_code=200, media_type="text/event-stream"))
+        raise _ResponseException(stream_refusal(message))
     raise _ResponseException(JSONResponse({"ok": False, "message": message}, status_code=403))
 
 
@@ -664,9 +670,10 @@ def reading_as_marker_matches(request: Request, reading_as: dict | None) -> bool
 
 
 # Whom and which library a page was drawn for: `library:person:reader`, the
-# value of `data-scan-owner` on Scan and Shelf Fill, where every write sends it
-# as the header. The magazine card's form also names it in its address: a redraw
-# of that card hands on the first card's value.
+# value of base.html's `shelf-page-owner` tag. Every htmx and `fetch` write of
+# the page sends it as the header, and every stream names it in its address,
+# since an EventSource sends no header. The magazine card's form also names it
+# in its address: a redraw of that card hands on the first card's value.
 PAGE_OWNER_HEADER = "X-Shelf-Page-Owner"
 PAGE_OWNER_QUERY = "page_owner"
 
@@ -680,7 +687,7 @@ def page_owner_matches(request: Request, user: dict, reading_as: dict | None) ->
     """False when a supplied page-owner value is not this request's own.
 
     Two people who act for themselves both send the reading-as word `self`, so
-    that word cannot tell them apart. Absent values match: other pages, the API
+    that word cannot tell them apart. Absent values match: the API, Store Mode
     and a page opened before an upgrade send none. The value grants nothing."""
     own = page_owner(user, reading_as)
     return all(sent is None or sent == own

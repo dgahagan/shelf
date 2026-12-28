@@ -21,6 +21,8 @@ from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page
 pytestmark = pytest.mark.e2e
 
 GENERAL = "That did not work. Reload the page to see what is saved, then try again."
+OWNER = ("This page is open for another person or library. Nothing was saved. "
+         "Reload the page to go on as you are now.")
 GENERAL_DE = ("Das hat nicht geklappt. Lade die Seite neu, um zu sehen, was gespeichert ist, "
               "und versuche es dann noch einmal.")
 NO_REPLY = "No reply from Shelf. If you made a change, reload to check whether it was saved."
@@ -247,15 +249,32 @@ def test_an_answer_that_words_itself_gets_no_second_message(go):
     assert _toasts(page) == [["The header", "bg-shelf-error"]]
 
 
-@pytest.mark.parametrize("status, header", [(401, "HX-Redirect"), (409, "HX-Refresh")])
-def test_an_answer_that_leads_away_gets_no_message(go, status, header):
+def test_an_answer_that_leads_away_gets_no_message(go):
     page = go("/account")
-    # Stay on the page, so that a toast would be seen: Scan refuses both the same way.
+    # Stay on the page, so that a toast would be seen: Scan refuses it the same way.
     page.evaluate("document.body.addEventListener('htmx:beforeOnLoad', e => e.preventDefault())")
-    _answer(page, status=status, content_type=_HTML, body="Said elsewhere",
-            headers={header: "/account" if header == "HX-Redirect" else "true"})
+    _answer(page, status=401, content_type=_HTML, body="Said elsewhere", headers={"HX-Redirect": "/account"})
     _press(page)
     assert _toasts(page) == []
+
+
+def test_a_cover_check_while_signed_out_leads_to_the_sign_in_page(live_server, go):
+    """Only Scan and Shelf Fill stop it, because of the codes that are typed there."""
+    page = go("/account")
+    _answer(page, status=401, content_type=_HTML, body="", headers={"HX-Redirect": "/login?from=cover"})
+    with page.expect_request("**/login?from=cover"):
+        page.evaluate(_PLANT, ['<div data-cover-pending hx-get="/api/refused-press" hx-trigger="load">x</div>'])
+
+
+def test_a_page_of_another_owner_says_the_sentence_once(go):
+    """The 409 with HX-Refresh. The page stays, with no help from the test; what the real
+    server refuses is in test_page_owner.py."""
+    page = go("/account")
+    page.evaluate("window.__samePage = true")
+    _answer(page, status=409, content_type=_HTML, body="Said elsewhere", headers={"HX-Refresh": "true"})
+    _press(page)
+    assert _toasts(page) == [[OWNER, "bg-shelf-error"]]
+    assert page.evaluate("window.__samePage") is True
 
 
 @FAILURES

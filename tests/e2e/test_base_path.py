@@ -7,7 +7,7 @@ The contract: after each walk, both lists are empty.
 """
 import re
 import sqlite3
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 import pytest
@@ -248,7 +248,8 @@ def test_settings_event_stream(server, browser):
     key.evaluate("(el) => { el.value = 'unsaved'; el.dispatchEvent(new Event('input')); }")
     with pg.expect_request(lambda r: "/api/valuate/stream" in r.url) as req:
         pg.locator('[data-testid="valuation-run"]').dispatch_event("click")
-    assert req.value.url == f"{server['url']}/api/valuate/stream"
+    owner = pg.locator('meta[name="shelf-page-owner"]').get_attribute("content")
+    assert req.value.url == f"{server['url']}/api/valuate/stream?page_owner={quote(owner, safe='')}"
     assert_page_clean(pg)
     ctx.close()
 

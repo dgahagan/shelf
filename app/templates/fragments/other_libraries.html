@@ -8,7 +8,7 @@
     <div class="bg-shelf-card border border-shelf-border rounded-xl mb-3" data-testid="other-library-group">
         <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-shelf-border">
             <p class="font-medium min-w-0 truncate">{{ lib.name }}</p>
-            <form method="POST" action="{{ base_path }}/api/libraries/{{ lib.id }}/switch" class="shrink-0">
+            <form method="POST" action="{{ base_path }}/api/libraries/{{ lib.id }}/switch" data-any-owner class="shrink-0">
                 <button type="submit" data-testid="other-library-switch"
                         class="px-3 py-1.5 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Switch') }}</button>
             </form>

@@ -101,7 +101,7 @@
             syncButton.addEventListener('click', function () {
                 result.textContent = ''; result.className = 'mt-2 text-xs text-shelf-muted';
                 progress.textContent = t('Starting RomM sync…'); progressBar.style.width = '0%';
-                const stream = new EventSource(shelfUrl('/api/romm/sync/stream'));
+                const stream = shelfStream(shelfUrl('/api/romm/sync/stream'));
                 stream.onmessage = function (event) {
                     const data = JSON.parse(event.data);
                     if (data.type === 'progress') {

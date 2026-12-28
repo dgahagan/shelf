@@ -8289,7 +8289,10 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 - **Why:** the active library is one cookie that every tab shares. A tab left
   open on library A posts after another tab switched to B, and the write lands
   in B with no error. A value keyed by item or location id is safe, because
-  the scoped view finds no row; a setting has no id to miss.
+  the scoped view finds no row; a setting has no id to miss. `AuthMiddleware` now
+  refuses the plain mismatch for every page that names its owner (G293). The
+  route's own check is for a request that names none, and for a membership that
+  ended after the request was admitted.
 - **Evidence:** plan `reading-life-goals`, plan-review codex R1, fixed in
   `app/routers/reading_goals.py` (`bb1ca688`, 2026-12-11). Skipping the check
   turns 5 cases in `tests/test_reading_goals.py` red.
@@ -8897,23 +8900,32 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 
 ## G293 — When an open page can write after somebody else signs in
 
-- **Rule:** let the server decide who a write is for. Send the owner the page was
-  drawn for with every write (`X-Shelf-Page-Owner`: library, user, reader) and
-  refuse a mismatch before the route runs. On the page, keep the unsent work and say
-  why; do not reload while it is out of sight or only in memory. Follow every GET that
-  can replace a form carrying the owner, and hand the first value on: a redraw must
-  not put in the owner of the moment.
+- **Rule:** let the server decide who a write is for. Every sender names the owner the
+  page was drawn for (library, user, reader), and `AuthMiddleware` refuses a mismatch
+  before the route runs. There are four senders, and a new write uses one of them:
+  htmx (the hook in `csrf.js`), `fetch` (the wrapper in `app.js`), an event stream
+  (`shelfStream()`, never `new EventSource`) and a plain form (the `submit` listener in
+  `csrf.js`, which asks `/api/page-check` first). A page with a layout of its own loads
+  neither script, so it needs its own answer. On the page, keep what was typed or
+  scanned and say why; do not reload. Follow every GET that can replace a form carrying
+  the owner, and hand the first value on: a redraw must not put in the owner of the
+  moment.
 - **Why:** tabs share the sign-in cookie, so an open page sends its old fields under
   the new person's session. Two people who act for themselves both send `self`, so the
   reading-as check passes. A question the page asks first covers only the path that
-  asks it, and the answer can be old when the write arrives.
+  asks it, and the answer can be old when the write arrives. The value can only refuse:
+  an absent one passes, so a sender that forgets it fails silently.
 - **Evidence:** until 2026-12-25 only Send again asked first (`askWho` in
   `static/js/scan-queue.js`, plan review of `unsent-scans-say-why`, codex-R1); a new
   scan, a pick and the camera were filed for whoever was signed in. The magazine card's
-  search redraws its form (plan review of `scans-that-go-astray`, codex-R1, R5).
-- **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k nothing_is_filed`
-- **Status:** pinned for Scan and Shelf Fill. Other pages send only the reading-as
-  marker.
+  search redraws its form (plan review of `scans-that-go-astray`, codex-R1, R5). Every
+  other page followed on 2026-12-27 (`8a94b5e1` to
+  `c8bb7da6`). The general refusal then answered before the trip list's own
+  sentence, and only the browser suite saw it (`8d2edde5`).
+- **Verify:** `python -m pytest tests/test_page_owner.py -q`, and
+  `python -m pytest tests/e2e/test_page_owner.py -q -m e2e`
+- **Status:** pinned for every page on the base layout. `make check-csrf` catches a
+  stream opened directly.
 
 ## G294 — When you call a camera barcode library, or change `scanner-engine.js`
 
@@ -9788,13 +9800,11 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   searches, gift claims), role checks and membership re-checks follow the
   actor (`ACTOR_SQL`, `household.actor`). A route that uses the signed-in
   user's external account (a Hardcover token) with scope-user state takes
-  `Depends(require_self)`. A new raw `fetch()` that writes personal state
-  wraps its headers in `window.withReadingAs(...)`, and a new plain form that
-  does carries `?reading_as=` on its action.
+  `Depends(require_self)`. The page names its person on
+  every write by itself (G293), so a new caller adds nothing for that.
 - **Why:** while reading as, `request.state.user` is the guardian and the scope
   user is the reader. Nothing fails when the wrong one is used: the same item
-  exists for both, so the write lands on the other person silently. A
-  missing marker only loses the stale-page refusal; it is not caught.
+  exists for both, so the write lands on the other person silently.
 - **Evidence:** managed readers, 2026-12-22 (`792a5ba0`, `5e49a738`,
   `e6cee986`, `f0218b02`). Recon found audit columns and `_sees_private`
   reading the scope user before T6 moved them; the T8 walk found three

@@ -247,6 +247,8 @@ check-base-path:
 check-colours:
 	python scripts/check_colours.py
 
+# A raw fetch() write sends the CSRF token, and an event stream opens through
+# shelfStream(), which names the page's owner.
 check-csrf:
 	python scripts/check_csrf_fetch.py
 

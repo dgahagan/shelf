@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.162.1](https://github.com/dgahagan/shelf/releases/tag/v0.162.1) | **Scans are no longer lost.** Firefox sends typed and scanned codes again, which it had not done since 0.148.0. In every browser, a hardware scanner works right after most buttons on **Scan** and **Shelf Fill**, without a click into the barcode field. |
 | [0.162.0](https://github.com/dgahagan/shelf/releases/tag/v0.162.0) | **Confirm a magazine without leaving the page.** The answer takes the place of the card, so you can scan the next one, and a refused card keeps what you typed. German books get their series from the Deutsche Nationalbibliothek. |
 | [0.161.5](https://github.com/dgahagan/shelf/releases/tag/v0.161.5) | **A photo no longer buys a wish for another book.** When Photo Intake reads the ISBN of another volume on your wishlist, the wish stays, and the photographed book waits in the list for you to check. |
 | [0.161.4](https://github.com/dgahagan/shelf/releases/tag/v0.161.4) | **An Audible import in Skip mode links the right volume.** The audiobook of volume 2 no longer shows up as the audiobook of your print volume 1, because the import now uses the subtitle in the file. |
 | [0.161.3](https://github.com/dgahagan/shelf/releases/tag/v0.161.3) | **Export to Hardcover sends books only.** A film, CD or magazine that holds a book's ISBN no longer changes that book's status and rating on your Hardcover shelf. |
-| [0.161.2](https://github.com/dgahagan/shelf/releases/tag/v0.161.2) | **Trying a failed restore again no longer fills the disk.** A restore that does not finish deletes the copy an earlier attempt left, if the new copy holds everything in it. If your library changed in between, both copies stay. |
 ---
 
 ## Suggesting something

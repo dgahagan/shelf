@@ -354,7 +354,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         from app.auth import (
             PAGE_OWNER_HEADER, READING_AS_HEADER, clear_reading_as_cookie, get_current_user,
             get_user_count, identify, page_owner_matches, read_cookie, reading_as_marker_matches,
-            reading_as_stale_page, set_auth_cookie, set_csrf_cookie,
+            reading_as_stale_page, set_auth_cookie, set_csrf_cookie, stream_refusal,
             should_refresh_token,
         )
 
@@ -496,9 +496,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # id, as a header or a `reading_as=` query word; a write whose word
         # is not the person this request resolved to is refused before the
         # route runs, so a tab left open across a switch writes nothing.
-        # Scan and Shelf Fill also send the library and the signed-in person
-        # they were drawn for (`X-Shelf-Page-Owner`, or `page_owner=`): somebody
-        # else may have signed in in another tab. Neither value grants anything;
+        # The page also sends the library and the signed-in person it was
+        # drawn for (`X-Shelf-Page-Owner`, or `page_owner=`): somebody else
+        # may have signed in in another tab. Neither value grants anything;
         # a false one can only cause a refusal, and an absent one behaves as
         # before. The query string only, never the body (G9).
         if (user and request.method in _CSRF_METHODS
@@ -506,17 +506,30 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 and not (reading_as_marker_matches(request, request.state.reading_as)
                          and page_owner_matches(request, user, request.state.reading_as))):
             # Answered in the caller's shape (diff triage claude-m1, claude-m2):
-            # htmx gets text and redraws the page; a raw fetch() sends a
-            # header and reads JSON; a plain form (a query word alone) is
-            # a navigation, so it gets a notice page that does not say
-            # "reload", since a reload would send the POST again.
-            msg = i18n.gettext("This page was open for someone else. Reload it and try again.")
+            # htmx gets text, and HX-Refresh as the mark its script knows
+            # this refusal by; a raw fetch() sends a header and reads JSON;
+            # a plain form (a query word alone) is a navigation, so it gets
+            # a notice page that does not say "reload", since a reload
+            # would send the POST again.
+            msg = i18n.gettext("This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now.")
             if request.headers.get("HX-Request"):
                 response = PlainTextResponse(msg, status_code=409, headers={"HX-Refresh": "true"})
             elif any(request.headers.get(h) is not None for h in (READING_AS_HEADER, PAGE_OWNER_HEADER)):
                 response = JSONResponse({"ok": False, "error": msg, "message": msg}, status_code=409)
             else:
                 response = reading_as_stale_page(request)
+            if stale_reading_as:
+                clear_reading_as_cookie(request, response)
+            return response
+
+        # A sync, an export or a sweep is a GET that changes things, opened by
+        # an EventSource. Its `page_owner=` word is compared like a write's, and
+        # a refusal is an error frame it can show (G125). No other GET is
+        # looked at.
+        if (user and request.method == "GET"
+                and "text/event-stream" in request.headers.get("accept", "")
+                and not page_owner_matches(request, user, request.state.reading_as)):
+            response = stream_refusal(i18n.gettext("This page is open for another person or library. Nothing was started. Reload the page to go on as you are now."))
             if stale_reading_as:
                 clear_reading_as_cookie(request, response)
             return response
@@ -596,6 +609,8 @@ _SHARE_COVER_PATH = re.compile(r"/share/[^/]+/cover/\d+")
 # not an exemption: the limiter runs before auth, so an exempt path could be
 # looped at line rate by a client without a session, each request paying for
 # AuthMiddleware's session lookup. A bucket per row costs one dict key.
+# The page check is a POST, but it writes nothing: a plain form asks it before it
+# goes out. On the general bucket it could take the last slot that the save needs.
 # Matched with fullmatch on `request.url.path`, which holds no query string.
 PACED_READS = (
     ("GET", re.compile(r"/api/audits/summary"), "audit-summary"),
@@ -604,6 +619,7 @@ PACED_READS = (
     # One per artwork choice, loaded lazily: a box set can have over 50, which
     # would otherwise spend the whole IP bucket and then refuse the pick.
     ("GET", re.compile(r"/api/items/\d+/cover-thumbnail"), "cover-thumbnail"),
+    ("POST", re.compile(r"/api/page-check"), "page-check"),
 )
 
 
@@ -1718,6 +1734,15 @@ def _household_context(user):
     return active, labelled
 
 
+def _page_drawn_for(user, reading_as) -> str:
+    """The page-owner value for base.html's tag, or "" without a library
+    (signed out, or a person who belongs to none)."""
+    from app.auth import page_owner
+    if not user or not user.get("household_id"):
+        return ""
+    return page_owner(user, reading_as)
+
+
 def _template_response_with_user(request_or_self, *args, **kwargs):
     # Handle both templates.TemplateResponse(request, name, ctx) patterns
     if hasattr(request_or_self, 'state'):
@@ -1736,6 +1761,8 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
     readers_nav = _ReadersNav(user)
     bell = _NoticeBell(user, reading_as)
     active, memberships = _household_context(user)
+    # Assigned below, not a default: no route may replace the page's owner.
+    page_drawn_for = _page_drawn_for(user, reading_as)
     context = kwargs.get('context', None)
     if context is None:
         # Context is a positional arg (3rd after request, name)
@@ -1750,6 +1777,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
                 a.setdefault("bell", bell)
                 a.setdefault("household", active)
                 a.setdefault("households", memberships)
+                a["page_drawn_for"] = page_drawn_for
                 break
     else:
         context.setdefault("user", user)
@@ -1761,6 +1789,7 @@ def _template_response_with_user(request_or_self, *args, **kwargs):
         context.setdefault("bell", bell)
         context.setdefault("household", active)
         context.setdefault("households", memberships)
+        context["page_drawn_for"] = page_drawn_for
 
     return _original_template_response(request_or_self, *args, **kwargs)
 

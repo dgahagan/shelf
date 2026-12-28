@@ -6,6 +6,43 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.162.2] - 2026-12-28
+
+This release is about pages left open in a browser that several people or libraries share.
+A change on such a page could be saved for whoever had signed in since, or in the library
+that was chosen since. A form could also lose what you had typed. Now nothing is saved for
+the wrong person or in the wrong library, and your text stays.
+
+### Fixed
+
+- **A page left open no longer saves for the wrong person or in the wrong library.** All
+  tabs of a browser share one sign-in and one library. If someone else signed in in another
+  tab, or you switched library there, a change on a page that was still open was saved for
+  that person or in that library. Now nothing is saved, the page stays, and a message says
+  why. Reload the page to go on as you are now. Until now only Scan and Shelf Fill did this.
+  A page that was open during the update does it after you reload it. See
+  [A page left open in another tab](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/users-and-roles.md#a-page-left-open-in-another-tab).
+- **A sync, export or sweep no longer starts from such a page.** **Export to Hardcover** and
+  **Import Library from Hardcover** used the account of whoever had signed in since, and a
+  cover or synopsis search ran in the other library. Now nothing is started, and the message
+  shows where you pressed.
+- **A form keeps what you typed when Shelf cannot save it for you.** When you were signed
+  out, the item edit form and most forms in Settings opened the sign-in page and your text
+  was gone. After someone else signed in, they opened a bare page that said "CSRF validation
+  failed". Now the page and the text stay, and a message says what to do.
+- **You can save after signing in again.** If your sign-in had expired and you signed in
+  again in another tab, those forms failed on the page you had left open, also with "CSRF
+  validation failed". Now they save.
+- **A refused press no longer reloads the page.** If you started or stopped reading as
+  someone in one window, the next press on a page in another window was refused, but the
+  reload took what you had typed with it. Now the page and the text stay. A tab still
+  reloads when you come back to it after such a switch.
+
+### Changed
+
+- **One more German text**, for the photo list in Photo Intake. Translated by Total-Confusion in
+  [#345](https://github.com/dgahagan/shelf/pull/345).
+
 ## [0.162.1] - 2026-12-27
 
 This release is about scans that were lost. Since 0.148.0, Firefox did not send any code
@@ -10799,6 +10836,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.162.2]: https://github.com/dgahagan/shelf/releases/tag/v0.162.2
 [0.162.1]: https://github.com/dgahagan/shelf/releases/tag/v0.162.1
 [0.162.0]: https://github.com/dgahagan/shelf/releases/tag/v0.162.0
 [0.161.5]: https://github.com/dgahagan/shelf/releases/tag/v0.161.5
