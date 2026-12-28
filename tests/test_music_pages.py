@@ -76,7 +76,7 @@ def test_mounted_links_leave_the_search_behind(editor_client, db, monkeypatch, w
     search = editor_client.get("/music?q=Unmatched&artist=Name&catalog_number=ABC")
     assert search.status_code == 200 and "No matching releases were found." in search.text
     path = f"{with_base_path}/music"
-    assert f'href="{path}?page=2#music-catalogue"' in search.text
+    assert f'href="{path}?page=2#music-catalogue-title"' in search.text
     assert f'hx-get="{path}?page=2"' in search.text
     owner = search.context["page_owner"]
     assert f'"X-Shelf-Page-Owner": "{owner}"' in search.text
@@ -84,20 +84,22 @@ def test_mounted_links_leave_the_search_behind(editor_client, db, monkeypatch, w
     two = editor_client.get("/music?page=2", headers=headers)
     assert two.status_code == 200 and "251–300 of 300" in two.text
     assert f'href="{path}/item/{ids[250]}"' in two.text
-    assert f'href="{path}?page=1#music-catalogue"' in two.text
+    assert f'href="{path}?page=1#music-catalogue-title"' in two.text
     assert f'hx-get="{path}?page=1"' in two.text
     assert "music-catalogue-title" in two.headers["HX-Trigger-After-Settle"]
     lookup.assert_awaited_once()
 
 
-def test_a_page_turn_after_switching_users_replaces_the_whole_page(viewer_client, editor_user, db):
+@pytest.mark.parametrize("mount", ["", "/ingress/test", "/music"])
+def test_a_page_turn_after_switching_users_replaces_the_whole_page(viewer_client, editor_user, db, monkeypatch, mount):
+    monkeypatch.setattr("app.config.BASE_PATH", mount)
     _album(db, "Private pressing", visibility="private")
     db.commit()
     owner = viewer_client.get("/music").context["page_owner"]
     editor = signed_in(viewer_client, editor_user)
     response = editor.get("/music?page=2", headers={
         "HX-Request": "true", "HX-Target": "music-catalogue", "X-Shelf-Page-Owner": owner})
-    assert response.headers["HX-Redirect"] == "/music?page=2#music-catalogue"
+    assert response.headers["HX-Redirect"] == f"{mount}/music?page=2"
     assert "Private pressing" not in response.text
 
 

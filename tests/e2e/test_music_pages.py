@@ -43,13 +43,16 @@ def test_page_past_250_and_back_with_the_keyboard(server_factory, browser, javas
                 link.press("Enter")
             assert sent.value.status == 200 and urlsplit(sent.value.url).query == f"page={number}"
             expect(catalogue.locator("#music-count")).to_have_text(count)
-            assert catalogue.evaluate("el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth")
+            expect(catalogue.get_by_role("heading", name="Your music")).to_be_focused()
+            assert catalogue.evaluate("""el => {
+                const box = el.getBoundingClientRect();
+                return el.scrollWidth <= el.clientWidth && box.left >= 0 && box.right <= innerWidth;
+            }""")
             if javascript:
-                expect(catalogue.get_by_role("heading", name="Your music")).to_be_focused()
                 expect(artist).to_have_value("Unfinished artist")
                 expect(matches).to_have_count(2)
             else:
-                expect(page).to_have_url(f"{url}/music?page={number}#music-catalogue")
+                expect(page).to_have_url(f"{url}/music?page={number}#music-catalogue-title")
                 expect(matches).to_have_count(0)
 
         expect(albums).to_have_count(250)

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.row_ids import FormInt, QueryInt, RowId, StoredInt
-from app import auth, features, i18n
+from app import auth, config, features, i18n
 from app.auth import require_role
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MAX_PAGE, MEDIA_TYPES, MUSIC_MEDIA_TYPES
@@ -146,7 +146,9 @@ async def music_page(
     if request.headers.get("HX-Target") == "music-catalogue":
         # A library or reader switch in another tab needs a whole new page.
         if not auth.page_owner_matches(request, request.state.user, request.state.reading_as):
-            return HTMLResponse(headers={"HX-Redirect": f"/music?page={page}#music-catalogue"})
+            # Include the mount even when it is /music. No fragment: the same
+            # address plus a fragment can scroll the old page instead of reloading.
+            return HTMLResponse(headers={"HX-Redirect": f"{config.BASE_PATH}/music?page={page}"})
         return items_common.with_focus(_music_page(request, page=page), "music-catalogue-title")
 
     q = q.strip()[:200]
