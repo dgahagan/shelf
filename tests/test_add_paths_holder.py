@@ -924,8 +924,10 @@ def _reads_of_the_isbn(monkeypatch, blinded):
     return reads
 
 
-def _arrange(db, monkeypatch, look, shelf):
-    """File the wish for volume two: now for the first look, else during the lookup.
+def _arrange(db, monkeypatch, look, shelf, *, found=VOLUME_ONE, looked_up=None, **columns):
+    """File the wish: now for the first look, else during the lookup. It is for
+    volume two unless `columns` say otherwise. `found` is the title that a lookup
+    which knows the book gives, and `looked_up` its author.
 
     Returns its id, in a list that stays empty until then; the lookups that ran,
     counted for the first look only, which allows none; and the ISBN reads.
@@ -933,14 +935,14 @@ def _arrange(db, monkeypatch, look, shelf):
     wish = []
 
     def _file(conn):
-        wish.append(_volume_two(conn, location_id=shelf))
+        wish.append(_volume_two(conn, location_id=shelf, **columns))
 
     if look is FIRST_LOOK:
         _file(db)
         lookups = _count_lookups(monkeypatch)
     elif look.found_by:
         lookups = []
-        _photo_lookups(monkeypatch, look.found_by, None, _file, title=VOLUME_ONE)
+        _photo_lookups(monkeypatch, look.found_by, looked_up, _file, title=found)
     else:
         lookups = []
         _photo_lookup_misses(monkeypatch, _file)
@@ -1031,12 +1033,14 @@ def test_a_wish_with_the_rows_title_is_bought_before_the_other_wish(
     ("The Lord of the Rings", KING_STORED),
     ("Sapiens: A Brief History", {"title": "Sapiens", "subtitle": "A Brief History of Humankind"}),
     ("Held", {"title": "Held!", "subtitle": None}),
-    ("Outliers: The Story of Success", {"title": "Outliers", "subtitle": None}),
+    ("Outliers: The Story of Success",
+     {"title": "Outliers", "subtitle": None, "authors": "A. Author"}),
     ("Held", {"title": "Stored Spelling", "subtitle": None, "media_type": "dvd"}),
 ], ids=["volume", "no-subtitle-read", "no-book-name-read", "short-subtitle", "spelling", "no-subtitle-stored", "not-a-book"])
 def test_a_printed_isbn_buys_the_wish_that_the_title_fits(
         read, stored, editor_client, db, monkeypatch, shelves):
-    """Only the ISBN finds it: the authors differ. A film's title is not compared."""
+    """Only the ISBN finds it: the authors differ, or for *Outliers* the stored
+    title is shorter. A film's title is not compared."""
     wish = _volume_two(db, **stored)
     db.commit()
     lookups = _count_lookups(monkeypatch)
@@ -1048,6 +1052,120 @@ def test_a_printed_isbn_buys_the_wish_that_the_title_fits(
     assert [s["reason"] for s in data["skipped"]] == [BOUGHT]
     assert (data["added"], data["to_check"], lookups) == ([], [], [])
     assert _state(db, wish) == (1, False, shelves.b, [shelves.b])
+
+
+ATREIDES = "Dune: House Atreides"
+HERBERT = "Frank Herbert"
+SON = "Brian Herbert, Kevin J. Anderson"
+DUNE = {"title": "Dune", "subtitle": None, "authors": HERBERT}
+
+
+@each_look
+@pytest.mark.parametrize("authors,series,looked_up", [
+    (None, "Dune", HERBERT),
+    (HERBERT, "Dune Chronicles", None),
+    (SON, None, HERBERT),
+], ids=["named-like-the-series", "starts-the-series", "another-author"])
+def test_a_longer_title_leaves_a_wish_that_may_be_another_book(
+        authors, series, looked_up, look, editor_client, db, monkeypatch, shelves, photo_covers):
+    """The lookup used the doubted ISBN, so the author it found decides nothing."""
+    wish, lookups, reads = _arrange(db, monkeypatch, look, shelves.a, found="Dune",
+                                    looked_up=looked_up, **DUNE, series_name=series)
+    before = _everything(db, wish[0]) if wish else None
+
+    data = _photo(title=ATREIDES, authors=authors, isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data == {"ok": True, "added": [], "skipped": [], "to_check": [
+        {"row": 0, "title": ATREIDES, "wish": {"id": wish[0], "title": "Dune"}}]}
+    assert _state(db, wish[0]) == (0, True, shelves.a, [])
+    assert before in (None, _everything(db, wish[0]))
+    assert _count(db) == 1
+    assert photo_covers == []
+    assert lookups == []
+    assert len(reads) == look.reads
+
+
+ONE_PIECE = {"title": "One Piece", "subtitle": "Volume Two", "authors": "Eiichiro Oda",
+             "series_name": "One Piece"}
+BUGGY = "One Piece: Volume Two: Buggy the Clown"
+
+
+@pytest.mark.parametrize("read,authors,stored,named", [
+    (ATREIDES, SON, {**DUNE, "subtitle": "A Novel"}, "Dune: A Novel"),
+    (ATREIDES, None, {**DUNE, "subtitle": "A Novel", "series_name": "Dune"}, "Dune: A Novel"),
+    (BUGGY, "S. Else", ONE_PIECE, "One Piece: Volume Two"),
+    (BUGGY, None, {**ONE_PIECE, "subtitle": None}, "One Piece"),
+    (f"{ATREIDES}, 2nd Edition", None,
+     {**DUNE, "subtitle": "2nd Edition", "series_name": "Dune Chronicles"}, "Dune: 2nd Edition"),
+], ids=["a-novel", "a-novel-in-a-series", "one-volume-another-author", "volume-not-stored",
+        "one-edition-number"])
+def test_a_longer_title_is_compared_with_the_whole_wish(
+        read, authors, stored, named, editor_client, db, shelves):
+    wish = _volume_two(db, location_id=shelves.a, **stored)
+    db.commit()
+    before = _everything(db, wish)
+
+    data = _photo(title=read, authors=authors, isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert [row["wish"] for row in data["to_check"]] == [{"id": wish, "title": named}]
+    assert _everything(db, wish) == before
+
+
+OUTLIERS = {"title": "Outliers", "subtitle": None, "authors": "Malcolm Gladwell"}
+SUCCESS = "Outliers: The Story of Success"
+IN_CHRONICLES = {**DUNE, "series_name": "Dune Chronicles"}
+MISTBORN = {"title": "Mistborn", "subtitle": None, "authors": "Brandon Sanderson",
+            "series_name": "Mistborn"}
+
+
+@pytest.mark.parametrize("read,authors,stored", [
+    (SUCCESS, "Malcolm Gladwell", OUTLIERS),
+    (SUCCESS, "M. Gladwell", OUTLIERS),
+    (SUCCESS, None, OUTLIERS),
+    (SUCCESS, "Malcolm Gladwell", {**OUTLIERS, "authors": None}),
+    ("Dune: Deluxe Edition", SON, IN_CHRONICLES),
+    ("Dune: A Novel", SON, IN_CHRONICLES),
+    ("Dune: Dune Chronicles, Book 1", SON, IN_CHRONICLES),
+    ("Dune: Second Edition", SON, IN_CHRONICLES),
+    ("Dune: Dune Chronicles, Book the First", SON, IN_CHRONICLES),
+    ("Dune: Book the First", SON, DUNE),
+    ("Mistborn: Book the First", "Brandon Sanderson", MISTBORN),
+    ("Dune", SON, DUNE),
+    ("Dune", SON, {**DUNE, "subtitle": "House Atreides", "series_name": "Dune"}),
+    (ATREIDES, SON, {**DUNE, "subtitle": "House Atreides", "series_name": "Dune"}),
+    (BUGGY, "Eiichiro Oda", ONE_PIECE),
+], ids=["same-author", "initial", "no-author-read", "no-author-stored", "edition", "a-novel",
+        "place-in-the-series", "edition-in-words", "place-in-words", "volume-in-words", "volume-in-words-in-a-series", "same-title",
+        "shorter-title", "same-subtitle", "same-volume"])
+def test_a_printed_isbn_still_buys_a_wish_that_may_be_the_book(
+        read, authors, stored, editor_client, db, monkeypatch, shelves):
+    wish = _volume_two(db, **stored)
+    db.commit()
+    lookups = _count_lookups(monkeypatch)
+
+    data = _photo(title=read, authors=authors, isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert [s["reason"] for s in data["skipped"]] == [BOUGHT]
+    assert (data["added"], data["to_check"], lookups) == ([], [], [])
+    assert _state(db, wish) == (1, False, shelves.b, [shelves.b])
+
+
+def test_an_owned_book_with_the_longer_title_answers_before_the_wish(
+        editor_client, db, monkeypatch, shelves):
+    wish = _volume_two(db, location_id=shelves.a, **DUNE, series_name="Dune")
+    owned = _insert_item(db, title=ATREIDES, authors=SON, isbn=OTHER_ISBN)
+    db.commit()
+    before = _everything(db, wish), _everything(db, owned)
+    lookups = _count_lookups(monkeypatch)
+
+    data = _photo(title=ATREIDES, authors="Brian Herbert", isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data == {"ok": True, "added": [], "to_check": [], "skipped": [
+        {"title": ATREIDES, "reason": "already in library"}]}
+    assert (_everything(db, wish), _everything(db, owned)) == before
+    assert lookups == []
 
 
 @pytest.mark.parametrize("state", [

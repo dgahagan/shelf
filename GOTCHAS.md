@@ -9866,14 +9866,22 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 
 - **Rule:** run the volume pairs of `tests/test_title_scripts.py` through the
   guard itself, both ways round, and add a longer title for each kind of volume
-  mark.
+  mark. For a guard that asks whether a title has words of its own, compare each
+  volume with the **bare** title too. For one that takes equal numbers for one
+  volume, add an edition ("2nd Edition") on both sides and opposite "Volume Two".
 - **Why:** the key can be right and the guard still wrong. A guard that splits
   the title first can drop a sign the key keeps (㊤). A guard that counts shared
-  words lets one differing volume mark be outvoted in a long title.
+  words lets one differing volume mark be outvoted in a long title. And
+  `subtitle_text` keeps the "book" of "Book the First" as a word, which two such
+  volumes beside each other do not show. `subtitle_numbers` reads the 2 of "2nd
+  Edition" too; `_volume_numbers` does not.
 - **Evidence:** 2026-12-24: `synopsis._title_close_enough` accepted 上 for 下
-  while every key test was green.
-- **Verify:** `python -m pytest tests/test_synopsis.py tests/test_title_scripts.py -q -k "TitlesInEveryScript or gives_no_synopsis"`
-- **Status:** pinned for `synopsis.usable_answers` and for its word rule.
+  while every key test was green. 2026-12-28: plan review of
+  `photo-wish-named-like-its-series` (codex-R1, `89e68672`), and its diff review: a
+  shared edition number bought the wrong wish.
+- **Verify:** `python -m pytest tests/test_synopsis.py tests/test_title_scripts.py tests/test_title_match.py -q -k "TitlesInEveryScript or gives_no_synopsis or OnlyTheFirstTitleGoesOn"`
+- **Status:** pinned for `synopsis.usable_answers`, for its word rule, and for
+  `title_match.only_first_goes_on` and `name_one_volume`.
 
 ## G303 — When a test changes an item to another type
 
