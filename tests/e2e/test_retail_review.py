@@ -327,3 +327,29 @@ def test_lookup_history_waits_for_review_dismissal(live_server, authed_page):
     dialog.locator("[data-retail-cancel]").click()
     expect(page.locator("#scan-results")).to_have_text("No recent activity for this mode.")
     assert_page_quiet(page)
+
+
+def test_closing_as_the_first_preview_arrives_keeps_the_next_barcode(live_server, authed_page):
+    page = authed_page
+    card = _scan(page, live_server, "2928377166625")
+    opener = card.locator("[data-retail-open]")
+    # Close just before the reply is handled, so the XHR ends before the
+    # browser delivers the queued close event. The next scan has started.
+    opener.evaluate("""el => el.addEventListener('htmx:beforeOnLoad', e => {
+        const dialog = el.closest('.scan-result').querySelector('[data-retail-dialog]');
+        if (!dialog.open) throw new Error('Expected an open review');
+        dialog.close();
+        const field = document.querySelector('#isbn-input');
+        field.focus();
+        field.value = '29283';
+        e.detail.xhr.addEventListener('loadend', () => { el.dataset.previewEnded = 'yes'; }, {once: true});
+    }, {capture: true, once: true})""")
+    _post(page, opener)
+    expect(opener).to_have_attribute("data-preview-ended", "yes")
+    expect(card.locator("[data-retail-dialog]")).to_be_hidden()
+    expect(card.locator("[data-retail-step]")).to_have_count(0)
+    field = page.locator("#isbn-input")
+    expect(field).to_be_focused()
+    page.keyboard.type("77166632")
+    expect(field).to_have_value("2928377166632")
+    assert_page_quiet(page)

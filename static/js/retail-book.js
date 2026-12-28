@@ -57,7 +57,8 @@
 
     // Before htmx can queue a second press, or Shelf Fill can allocate a key.
     document.addEventListener('htmx:confirm', function (event) {
-        var sender = event.detail.elt;
+        var sender = event.detail && event.detail.elt;
+        if (!(sender instanceof Element)) return;
         var card = sender.closest('.scan-result');
         var dialog = card && card.querySelector('[data-retail-dialog]');
         if (!dialog) return;
@@ -71,21 +72,26 @@
         if (sender.hasAttribute('data-retail-open')) {
             if (!dialog.showModal || dialog.open ||
                     card.querySelector('.htmx-request') || event.detail.target !== panel) event.preventDefault();
-        } else if (panel.contains(sender)) {
+        } else if (panel && panel.contains(sender)) {
             var target = sender.hasAttribute('data-retail-confirm') ? card : panel;
             if (!dialog.open || event.detail.target !== target) event.preventDefault();
         } else if (dialog.open && event.detail.target === card) event.preventDefault();
     });
 
     document.addEventListener('htmx:beforeSend', function (event) {
-        var sender = event.detail.elt, xhr = event.detail.xhr;
+        // Synthetic events can lack a request or a sender (G252).
+        var d = event.detail;
+        if (!d || !(d.elt instanceof Element) || !(d.xhr instanceof XMLHttpRequest)) return;
+        var sender = d.elt, xhr = d.xhr;
         var opening = sender.hasAttribute('data-retail-open');
         if (!opening && !sender.closest('[data-retail-panel]')) return;
         var card = sender.closest('.scan-result');
-        var dialog = card.querySelector('[data-retail-dialog]');
+        var dialog = card && card.querySelector('[data-retail-dialog]');
+        if (!dialog) return;
         var panel = dialog.querySelector('[data-retail-panel]');
         var cancel = dialog.querySelector('[data-retail-cancel]');
         var saving = sender.hasAttribute('data-retail-confirm');
+        if (!panel || !cancel || d.target !== (saving ? card : panel)) return;
         var request = {xhr: xhr, saving: saving};
         pending.set(dialog, request);
         panel.setAttribute('aria-busy', 'true');
@@ -102,7 +108,7 @@
         // On the sender, after app.js's refusal listener. It handles every
         // owner mismatch and the card's 401, but a preview isn't a scan.
         function onAnswer(answer) {
-            if (answer.detail.xhr !== xhr || answer.defaultPrevented) return;
+            if (!answer.detail || answer.detail.xhr !== xhr || answer.defaultPrevented) return;
             if (pending.get(dialog) !== request || !dialog.isConnected || !dialog.open) {
                 answer.preventDefault();
             } else if (xhr.status === 401 && xhr.getResponseHeader('HX-Redirect')) {
@@ -140,16 +146,20 @@
                     }
                 }
                 panel.dispatchEvent(new Event('shelf:retail-settled'));
-            } else if (opening && !panel.firstElementChild) dismiss(dialog);
+            } else if (opening && dialog.open && !panel.firstElementChild) {
+                // A native close can precede its queued close event. Don't
+                // return focus to the opener twice, mid-way through a scan.
+                dismiss(dialog);
+            }
         }, {once: true});
     });
 
     document.addEventListener('htmx:beforeSwap', function (event) {
-        var d = event.detail, panel = d.target;
-        if (!panel || !panel.matches('[data-retail-panel]') || !d.shouldSwap) return;
+        var d = event.detail, panel = d && d.target;
+        if (!(panel instanceof Element) || !panel.matches('[data-retail-panel]') || !d.shouldSwap) return;
         var dialog = panel.closest('[data-retail-dialog]');
         var request = pending.get(dialog);
-        if (dialog.open && request && request.xhr === d.xhr && !request.saving) {
+        if (request && dialog.open && request.xhr === d.xhr && !request.saving) {
             var reply = document.createElement('template');
             reply.innerHTML = d.serverResponse;
             if (reply.content.childElementCount === 1 && reply.content.firstElementChild.matches('[data-retail-step]')) {
@@ -163,10 +173,10 @@
     });
     document.addEventListener('htmx:afterSettle', function (event) {
         var panel = event.target;
-        if (!panel.matches('[data-retail-panel]')) return;
+        if (!(panel instanceof Element) || !panel.matches('[data-retail-panel]')) return;
         var dialog = panel.closest('[data-retail-dialog]');
         var request = pending.get(dialog);
-        if (!dialog.open || !request || request.xhr !== event.detail.xhr) return;
+        if (!request || !dialog.open || !event.detail || request.xhr !== event.detail.xhr) return;
         var focus = panel.querySelector('[data-retail-focus]') || panel.querySelector('[data-search-status]');
         if (focus && focus.hasAttribute('data-search-status')) focus.tabIndex = -1;
         (focus || dialog.querySelector('[data-retail-cancel]')).focus();
