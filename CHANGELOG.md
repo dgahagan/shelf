@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.163.0] - 2026-12-28
+
+This release lets you go from a book in Shelf to the same book somewhere else, such as your
+public library's catalog, without copying the title. The links were proposed and built by
+[@danjurgens](https://github.com/danjurgens).
+
 ### Added
 
 - **Custom links on the item page.** A server admin can add up to five links that look an item
@@ -14,6 +20,8 @@ All notable changes to Shelf are documented here. The format follows
   when the item lacks a value it needs. Shelf only builds the link and never contacts the site.
   Nothing shows until you add one under Settings → Library → **Custom links**. See
   [Custom links](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#custom-links).
+  Contributed by [@danjurgens](https://github.com/danjurgens) in
+  [#344](https://github.com/dgahagan/shelf/pull/344).
 
 ## [0.162.3] - 2026-12-28
 
@@ -10860,6 +10868,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.163.0]: https://github.com/dgahagan/shelf/releases/tag/v0.163.0
 [0.162.3]: https://github.com/dgahagan/shelf/releases/tag/v0.162.3
 [0.162.2]: https://github.com/dgahagan/shelf/releases/tag/v0.162.2
 [0.162.1]: https://github.com/dgahagan/shelf/releases/tag/v0.162.1

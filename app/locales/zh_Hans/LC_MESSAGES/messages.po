@@ -1675,49 +1675,49 @@ msgstr ""
 msgid "Import failed — check server logs"
 msgstr "导入失败——请查看服务器日志"
 
-#: app/routers/intake.py:46
+#: app/routers/intake.py:47
 msgid "Selected location no longer exists — choose another location"
 msgstr ""
 
-#: app/routers/intake.py:69
+#: app/routers/intake.py:70
 msgid "Invalid photo dimensions"
 msgstr "照片尺寸无效"
 
-#: app/routers/intake.py:74 app/templates/intake.html:10
+#: app/routers/intake.py:75 app/templates/intake.html:10
 msgid "No vision provider configured"
 msgstr "未配置视觉识别服务"
 
-#: app/routers/intake.py:111
+#: app/routers/intake.py:112
 msgid "Please upload a JPEG, PNG, or WebP photo"
 msgstr "请上传 JPEG、PNG 或 WebP 格式的照片"
 
-#: app/routers/intake.py:114
+#: app/routers/intake.py:115
 msgid "Photo is too large (max 10 MB)"
 msgstr "照片过大（最大 10 MB）"
 
-#: app/routers/intake.py:116 app/routers/intake.py:125
+#: app/routers/intake.py:117 app/routers/intake.py:126
 msgid "Empty upload"
 msgstr "上传内容为空"
 
-#: app/routers/intake.py:121
+#: app/routers/intake.py:122
 msgid "This upload is too large to analyze (over 300 MB in total)"
 msgstr "上传内容过大，无法分析（总计超过 300 MB）"
 
-#: app/routers/intake.py:138
+#: app/routers/intake.py:139
 msgid "No books were recognized in this photo"
 msgstr "未能从这张照片中识别出任何图书"
 
-#: app/routers/intake.py:283
+#: app/routers/intake.py:300
 msgid "was on your wishlist, now marked owned"
 msgstr ""
 
-#: app/routers/intake.py:296 app/routers/intake.py:325
-#: app/routers/intake.py:351 app/routers/intake.py:658
+#: app/routers/intake.py:313 app/routers/intake.py:342
+#: app/routers/intake.py:368 app/routers/intake.py:676
 msgid "already in library"
 msgstr "已在书库中"
 
-#: app/routers/intake.py:326 app/routers/intake.py:377
-#: app/routers/intake.py:671
+#: app/routers/intake.py:343 app/routers/intake.py:395
+#: app/routers/intake.py:690
 msgid "ISBN already in library"
 msgstr "该 ISBN 已在书库中"
 
