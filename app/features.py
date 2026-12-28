@@ -183,7 +183,8 @@ FEATURES: dict[str, Feature] = {
         # library. The other libraries' numbers are not for this page.
         always_warn=N_("Turning off Lending pauses overdue reminders in every library."),
         modules=("app.routers.checkouts", "app.routers.borrow_requests"),
-        routes=(("GET", "/api/v1/loans"),),
+        routes=(("GET", "/api/v1/loans"), ("GET", "/api/v1/borrowers"),
+                ("POST", "/api/v1/items/{item_id}/lend"), ("POST", "/api/v1/items/{item_id}/return")),
         nav_tabs=("borrow_requests",),
     ),
     "series": Feature(

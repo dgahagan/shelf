@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.services import music_catalog, provider_result
-from tests.conftest import _insert_item, _insert_location
+from tests.conftest import _insert_borrower, _insert_item, _insert_location
 from tests.test_api_v1_write import _token
 from tests.test_legacy_book_scan import KRISTY_ISBN13, KRISTY_UPC5, _found
 from tests.test_scan_music import MBID, _release, _summary, CODE, mb, upc  # noqa: F401
@@ -132,3 +132,17 @@ def test_cd_matched_by_its_release(client, db, writer, mb, upc, private):  # noq
     music_catalog.save_release(db, item_id, _release(title=TITLE))
     _private(db, item_id, private)
     _check(db, client, writer, item_id, private, acts=True, code=CODE, mode="add", media_type="cd")
+
+
+# 5. Lending: the UPC + 5 barcode can open or close a loan.
+@BOTH
+@pytest.mark.parametrize("mode,out", [("lend", False), ("lend", True), ("return", True)],
+                         ids=["lend", "lend-already-out", "return"])
+def test_upc5_loan(client, db, writer, providers, private, mode, out):
+    borrower = _insert_borrower(db, name="Sam")
+    item_id = _insert_item(db, title=TITLE, isbn=KRISTY_ISBN13)
+    if out:
+        db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (item_id, borrower))
+    _private(db, item_id, private)
+    _check(db, client, writer, item_id, private, acts=not (mode == "lend" and out),
+           code=KRISTY_UPC5, mode=mode, borrower_id=borrower)

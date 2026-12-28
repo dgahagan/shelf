@@ -155,6 +155,7 @@ def _h1_snapshot():
 
 #: Routes whose handler reads a JSON body, with a body that reaches the guard.
 JSON_BODY = {
+    "/api/v1/items/{item_id}/lend": {"borrower_id": 1},
     "/api/locations/{location_id}/order": {"copy_ids": []},
     "/api/locations/{location_id}/auto-order": {"sort_key": "title"},
 }

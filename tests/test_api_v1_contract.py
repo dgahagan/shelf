@@ -13,6 +13,7 @@ meaning are not checked here; they are reviewed with the model.
 import pytest
 from fastapi.routing import APIRoute
 
+from app.services import api_tokens
 from tests.test_api_v1_items import JPEG, _bearer
 from tests.test_features_gate import _set
 
@@ -161,6 +162,13 @@ PINNED = {
         "mode",
         "media_type",
         "location_id",
+        "borrower_id",
+    },
+    "LendRequest": {
+        "borrower_id",
+    },
+    "BorrowerList": {
+        "borrowers",
     },
     "ScanResult": {
         "ok",
@@ -266,7 +274,7 @@ def test_every_v1_model_is_pinned():
 _GATED = ("api", "lending", "series", "release_radar", "hardcover", "valuation")
 
 
-def test_every_v1_route_answers_head_and_is_no_store(client, viewer_user, db):
+def test_every_v1_route_answers_head_and_is_no_store(client, viewer_user, admin_user, db):
     from app.main import app
     from app.services import covers
     from tests.conftest import _insert_item
@@ -275,6 +283,9 @@ def test_every_v1_route_answers_head_and_is_no_store(client, viewer_user, db):
     covers.set_item_cover(db, item_id, covers.store_cover(f"{item_id}.jpg", JPEG), touch=False)
     db.commit()
     token = _bearer(db, viewer_user)
+    raw = api_tokens.create(db, admin_user["id"], "app", household_id=1, can_write=True)["token"]
+    db.execute("COMMIT")
+    writer = {"Authorization": f"Bearer {raw}"}
     client.cookies.clear()
     for key in _GATED:
         _set(key, True)
@@ -290,7 +301,11 @@ def test_every_v1_route_answers_head_and_is_no_store(client, viewer_user, db):
             continue
         if "HEAD" not in route.methods:
             problems.append(f"{route.path}: HEAD not in methods {sorted(route.methods)}")
-        resp = client.get(path, headers=token)
+        # A read that asks for `editor` answers a write token only.
+        editor = any(getattr(d.call, "gate", None) == "editor" for d in route.dependant.dependencies)
+        if editor and client.get(path, headers=token).status_code != 403:
+            problems.append(f"{route.path}: a read token was not refused")
+        resp = client.get(path, headers=writer if editor else token)
         if resp.status_code != 200:
             problems.append(f"{route.path}: GET answered {resp.status_code}, loop cannot exercise it")
         elif resp.headers.get("cache-control") != "no-store":

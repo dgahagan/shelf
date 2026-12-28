@@ -207,7 +207,7 @@ a script that saves every cover in a large library should pace itself.
   Upcoming page's order. At most the first 500 are returned, and `total`
   counts all of them. There is no parameter for the rest.
 
-## Writing: scan
+## Writing: scan, lend, return
 
 A token is read-only unless you tick **Allow changes** when you make it. A write
 token acts as its owner, capped at member, and only while the owner may edit
@@ -215,11 +215,14 @@ that library. It never gets server administration.
 
 | route | body | does |
 |---|---|---|
-| `POST /api/v1/scan` | `{"code", "mode", "media_type", "location_id"}` | What a scan on the Scan page does. `mode`: `add` (default), `wishlist`, `move`, `lookup`. `media_type`: `auto` (default) or a type such as `book` or `dvd` |
+| `POST /api/v1/scan` | `{"code", "mode", "media_type", "location_id", "borrower_id"}` | What a scan on the Scan page does. `mode`: `add` (default), `wishlist`, `move`, `lookup`, `lend`, `return`. `media_type`: `auto` (default) or a type such as `book` or `dvd` |
+| `POST /api/v1/items/{id}/lend` | `{"borrower_id"}` | Lends the item |
+| `POST /api/v1/items/{id}/return` | none | Checks it back in |
+| `GET /api/v1/borrowers` | | Borrowers, for the lend picker (write token only) |
 | `GET /api/v1/locations` | | Locations, for the scan picker |
 | `GET /api/v1/token` | | `{"can_write"}`: may this token make changes? |
 
-A scan answers `{"ok", "status", "message", "item_id", "title", "authors"}`,
+Scan, lend and return answer `{"ok", "status", "message", "item_id", "title", "authors"}`,
 with HTTP `200` whatever the outcome. `ok` says whether the scan found or did
 what was asked. `status` is one of these, and `ok` follows from it. New statuses
 may be added later, so for one your app does not know, go by `ok`. `message` is
@@ -235,8 +238,12 @@ for people to read, not for programs.
 | `found` | `true` | `lookup` found it |
 | `moved` | `true` | Moved to the location |
 | `not_changed` | `false` | Already in the library, and nothing was changed |
+| `checked_out` | `true` | Lent |
+| `returned` | `true` | Checked back in |
 | `not_found` | `false` | No record for this barcode |
 | `not_owned` | `false` | `move` or `lookup` of something not in the library |
+| `already_checked_out` | `false` | Already lent; `message` says to whom |
+| `not_checked_out` | `false` | Nothing to return |
 | `in_trash` | `false` | The item is in Trash; nothing was done |
 | `copy_left` | `false` | That copy has left the library; nothing was done |
 | `legacy_incomplete` | `false` | An old book barcode, missing the 5 digits beside it |
@@ -245,9 +252,11 @@ for people to read, not for programs.
 
 A scan of an item marked private answers only that it is already in the library,
 with no id, title or authors, and changes nothing: `duplicate` for `add`,
-`wishlist` and `lookup`, and `not_changed` for `move`. A private item of another
-type does not stop `add` or `wishlist` from filing yours. That holds by
-whatever route the scan reaches the item, in Trash or not.
+`wishlist` and `lookup`, and `not_changed` for `move`, `lend` and `return`. A
+private item of another type does not stop `add` or `wishlist` from filing yours.
+That holds by whatever route the scan reaches the item, in Trash or not. Lending
+or returning a private item by its id answers `404`, as if it were not there.
+
 
 ## Errors
 

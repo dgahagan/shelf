@@ -3,7 +3,7 @@
 import pytest
 
 from app.services import api_tokens
-from tests.conftest import _insert_item
+from tests.conftest import _insert_borrower, _insert_item
 
 ISBN = "9780000000026"
 SCAN = "/api/v1/scan"
@@ -62,7 +62,7 @@ def test_lookup_finds_an_owned_book_without_a_csrf_token(client, db, writer):
 
 
 @pytest.mark.parametrize("trashed", [False, True])
-@pytest.mark.parametrize("mode", ["add", "wishlist", "move", "lookup"])
+@pytest.mark.parametrize("mode", ["add", "wishlist", "move", "lookup", "lend", "return"])
 def test_a_private_item_is_only_already_in_the_library(client, db, writer, mode, trashed):
     item_id = _insert_item(db, title="Secret Diary", isbn=ISBN)
     db.execute("UPDATE items SET visibility = 'private' WHERE id = ?", (item_id,))
@@ -124,7 +124,7 @@ def test_an_unknown_body_field_is_refused_and_nothing_is_filed(client, db, write
     assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("mode", ["inventory", "lend", "quick_rate"])
+@pytest.mark.parametrize("mode", ["inventory", "quick_rate"])
 def test_a_mode_this_route_does_not_offer_is_refused(client, writer, mode):
     assert _scan(client, writer, mode).status_code == 422
 
@@ -208,7 +208,8 @@ def test_every_refusal_is_not_stored(client, viewer_client, writer):
                  client.post(SCAN, content=b"{", headers={**writer, "Content-Type": "application/json"}),
                  client.put(SCAN, headers=writer),
                  client.post(SCAN, json={"code": ISBN, "mode": "nope"}, headers=writer),
-                 _scan(client, {**writer, "Origin": "https://evil.example"})):
+                 _scan(client, {**writer, "Origin": "https://evil.example"}),
+                 client.post("/api/v1/items/999999/return", headers=writer)):
         assert resp.status_code >= 400
         assert resp.headers["cache-control"] == "no-store"
 
@@ -217,3 +218,43 @@ def test_a_viewer_cannot_make_a_write_token(viewer_client):
     made = viewer_client.post("/api/tokens", data={"name": "phone", "can_write": "1"}).json()
     assert made["ok"] is False
     assert "token" not in made
+
+
+def test_lend_then_return_by_item_id(client, db, writer):
+    item_id = _insert_item(db, title="Dune", isbn=None)
+    borrower_id = _insert_borrower(db, name="Sam")
+    db.execute("COMMIT")
+    client.cookies.clear()
+    lend = f"/api/v1/items/{item_id}/lend"
+    assert client.post(lend, json={"borrower_id": borrower_id}, headers=writer).json()["status"] == "checked_out"
+    again = client.post(lend, json={"borrower_id": borrower_id}, headers=writer)
+    assert again.json()["status"] == "already_checked_out"
+    back = client.post(f"/api/v1/items/{item_id}/return", headers=writer)
+    assert back.json()["status"] == "returned"
+
+
+@pytest.mark.parametrize("action", ["lend", "return"])
+def test_a_private_item_cannot_be_reached_by_id(client, db, writer, action):
+    item_id = _insert_item(db, title="Secret Diary", isbn=None)
+    borrower_id = _insert_borrower(db, name="Sam")
+    db.execute("UPDATE items SET visibility = 'private' WHERE id = ?", (item_id,))
+    db.commit()
+    client.cookies.clear()
+    resp = client.post(f"/api/v1/items/{item_id}/{action}",
+                       json={"borrower_id": borrower_id}, headers=writer)
+    assert resp.status_code == 404
+    assert "Secret" not in resp.text
+    assert db.execute("SELECT COUNT(*) FROM checkouts").fetchone()[0] == 0
+
+
+def test_borrowers_are_for_a_write_token_only(client, db, editor_user):
+    _insert_borrower(db, name="Sam")
+    write = _token(db, editor_user, can_write=True)
+    read = _token(db, editor_user, can_write=False)
+    client.cookies.clear()
+    body = client.get("/api/v1/borrowers", headers=write).json()
+    assert [b["name"] for b in body["borrowers"]] == ["Sam"]
+    refused = client.get("/api/v1/borrowers", headers=read)
+    assert refused.status_code == 403
+    assert refused.json()["error"] == "forbidden"
+    assert refused.headers["cache-control"] == "no-store"

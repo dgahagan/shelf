@@ -9,7 +9,7 @@ All notable changes to Shelf are documented here. The format follows
 ### Added
 
 - API tokens can be allowed to make changes. A write token can scan through
-  `POST /api/v1/scan`, so a companion app can add to your library. Tokens stay
+  `POST /api/v1/scan`, lend and return, so a companion app can keep your library. Tokens stay
   read-only unless you tick **Allow changes**, and existing tokens do not change.
   A token never reads or changes a private item.
 
