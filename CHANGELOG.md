@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Your music** used to stop at 250 releases. Use **Next** and **Previous** to
+  reach the rest in artist and title order. The count shows where you are in
+  your collection, and turning a page doesn't search MusicBrainz again.
+
 ## [0.162.1] - 2026-12-27
 
 This release is about scans that were lost. Since 0.148.0, Firefox did not send any code

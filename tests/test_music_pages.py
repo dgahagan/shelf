@@ -1,0 +1,116 @@
+"""Only visible local releases count towards the pages of Your music."""
+
+import re
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.config import MAX_PAGE, MUSIC_MEDIA_TYPES
+from app.services import music_catalog, musicbrainz, provider_result
+from tests.conftest import _insert_item, signed_in
+
+
+def _album(db, title="Same", artist="Artist", kind="cd", **fields):
+    return _insert_item(db, title=title, authors=artist, isbn=None, media_type=kind, **fields)
+
+
+def _ids(response):
+    assert response.status_code == 200
+    return [int(value) for value in re.findall(r'href="/music/item/(\d+)"', response.text)]
+
+
+def test_all_formats_and_tied_titles_cross_page_boundaries_once(viewer_client, db, monkeypatch):
+    lookup = AsyncMock()
+    monkeypatch.setattr(musicbrainz, "search_releases", lookup)
+    kinds = sorted(MUSIC_MEDIA_TYPES)
+    last = _album(db, artist="Zed")
+    tied = [_album(db, "Same" if i % 2 else "SAME", "artist" if i % 3 else "Artist", kinds[i % len(kinds)])
+            for i in range(498)]
+    earlier = _album(db, "Earlier")
+    first = _album(db, artist=None)
+    db.commit()
+
+    one = viewer_client.get("/music")
+    two = viewer_client.get("/music?page=2")
+    three = viewer_client.get("/music?page=3")
+    assert _ids(one) == [first, earlier, *tied[:248]]
+    assert _ids(two) == tied[248:]
+    assert _ids(three) == [last]
+    assert "1–250 of 501" in one.text and 'rel="prev"' not in one.text
+    assert "251–500 of 501" in two.text and 'rel="prev"' in two.text and 'rel="next"' in two.text
+    assert "501 of 501" in three.text and 'rel="next"' not in three.text
+
+    db.execute("UPDATE items SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", (last,))
+    db.commit()
+    stale = viewer_client.get("/music?page=3")
+    assert _ids(stale) == tied[248:]
+    assert "251–500 of 500" in stale.text and 'rel="next"' not in stale.text
+    lookup.assert_not_awaited()
+
+
+def test_only_visible_music_counts_at_the_cut_off(viewer_client, editor_user, db):
+    other = db.execute("INSERT INTO households (name) VALUES ('Other library')").lastrowid
+    _album(db, "Elsewhere", household_id=other)
+    _album(db, "Removed", deleted_at="2026-01-01")
+    _album(db, "Book", kind="book")
+    private = _album(db, "Private pressing", artist="Zed", visibility="private")
+    music_catalog.save_release(db, private, {"catalog_number": "PRIVATE-123"})
+    visible = [_album(db) for _ in range(250)]  # No MusicBrainz metadata.
+    db.commit()
+
+    page = viewer_client.get("/music?page=2")
+    assert _ids(page) == visible
+    assert "250 shown" in page.text and 'rel="next"' not in page.text
+    assert "Private pressing" not in page.text and "PRIVATE-123" not in page.text
+    editor = signed_in(viewer_client, editor_user)
+    page = editor.get("/music?page=2")
+    assert _ids(page) == [private]
+    assert "251 of 251" in page.text and "PRIVATE-123" in page.text
+
+
+def test_mounted_links_leave_the_search_behind(editor_client, db, monkeypatch, with_base_path):
+    lookup = AsyncMock(return_value=provider_result.no_match("musicbrainz"))
+    monkeypatch.setattr(musicbrainz, "search_releases", lookup)
+    ids = [_album(db) for _ in range(300)]
+    db.commit()
+    search = editor_client.get("/music?q=Unmatched&artist=Name&catalog_number=ABC")
+    assert search.status_code == 200 and "No matching releases were found." in search.text
+    path = f"{with_base_path}/music"
+    assert f'href="{path}?page=2#music-catalogue"' in search.text
+    assert f'hx-get="{path}?page=2"' in search.text
+    owner = search.context["page_owner"]
+    assert f'"X-Shelf-Page-Owner": "{owner}"' in search.text
+    headers = {"HX-Request": "true", "HX-Target": "music-catalogue", "X-Shelf-Page-Owner": owner}
+    two = editor_client.get("/music?page=2", headers=headers)
+    assert two.status_code == 200 and "251–300 of 300" in two.text
+    assert f'href="{path}/item/{ids[250]}"' in two.text
+    assert f'href="{path}?page=1#music-catalogue"' in two.text
+    assert f'hx-get="{path}?page=1"' in two.text
+    assert "music-catalogue-title" in two.headers["HX-Trigger-After-Settle"]
+    lookup.assert_awaited_once()
+
+
+def test_a_page_turn_after_switching_users_replaces_the_whole_page(viewer_client, editor_user, db):
+    _album(db, "Private pressing", visibility="private")
+    db.commit()
+    owner = viewer_client.get("/music").context["page_owner"]
+    editor = signed_in(viewer_client, editor_user)
+    response = editor.get("/music?page=2", headers={
+        "HX-Request": "true", "HX-Target": "music-catalogue", "X-Shelf-Page-Owner": owner})
+    assert response.headers["HX-Redirect"] == "/music?page=2#music-catalogue"
+    assert "Private pressing" not in response.text
+
+
+def test_empty_catalogue_handles_a_stale_bookmark(viewer_client):
+    page = viewer_client.get(f"/music?page={MAX_PAGE}")
+    assert _ids(page) == []
+    assert "No music releases are catalogued yet" in page.text and "0 shown" in page.text
+    assert 'rel="prev"' not in page.text and 'rel="next"' not in page.text
+
+
+@pytest.mark.parametrize("page", ["0", "-1", "abc", str(MAX_PAGE + 1), str(2 ** 63)])
+def test_invalid_page_is_rejected_before_lookup(viewer_client, monkeypatch, page):
+    lookup = AsyncMock()
+    monkeypatch.setattr(musicbrainz, "search_releases", lookup)
+    assert viewer_client.get("/music", params={"q": "Release", "page": page}).status_code == 422
+    lookup.assert_not_awaited()
