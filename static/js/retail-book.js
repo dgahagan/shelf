@@ -121,7 +121,7 @@
             if (saving) {
                 panel.inert = cancel.disabled = false;
                 if (xhr.status >= 400 && xhr.status < 500) {
-                    cancel.focus(); // definite refusal, already explained by app.js
+                    if (dialog.open) cancel.focus(); // definite refusal, already explained by app.js
                 } else {
                     // Without a replacement card the write might have committed.
                     // Retire every way to file it, but leave Cancel available.
@@ -131,9 +131,13 @@
                         .forEach(function (button) { button.disabled = true; });
                     var warning = dialog.querySelector('[data-retail-uncertain]');
                     warning.hidden = false;
-                    if (!dialog.open) dialog.before(warning);
-                    warning.tabIndex = -1;
-                    warning.focus();
+                    if (dialog.open) {
+                        warning.tabIndex = -1;
+                        warning.focus();
+                    } else {
+                        // A scanner may already be typing the next barcode.
+                        dialog.before(warning);
+                    }
                 }
                 panel.dispatchEvent(new Event('shelf:retail-settled'));
             } else if (opening && !panel.firstElementChild) dismiss(dialog);

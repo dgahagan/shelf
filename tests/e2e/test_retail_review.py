@@ -287,8 +287,14 @@ def test_missing_confirmation_card_cannot_resubmit_after_native_close(live_serve
     assert writes == [live_server["url"] + CONFIRM]
     reply = held[0].fetch()
     assert reply.ok and 'data-scan-status="added"' in reply.text()
+    field = page.locator("#isbn-input")
+    next_code = "2928377166618"
+    field.fill(next_code[:5])
     held[0].fulfill(status=200, content_type="text/html", body="")
     expect(card.locator("[data-retail-uncertain]")).to_be_visible()
+    expect(field).to_be_focused()
+    page.keyboard.type(next_code[5:])
+    expect(field).to_have_value(next_code)
     expect(card.locator("[data-retail-open]")).to_have_attribute("aria-disabled", "true")
     expect(card.locator("[data-retail-confirm]")).to_have_count(0)
     expect(card.get_by_test_id("save-unresolved")).to_be_disabled()
