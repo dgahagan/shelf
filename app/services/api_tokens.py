@@ -43,7 +43,8 @@ def parse_bearer(header: str | None) -> str | None:
     return credential or None
 
 
-def create(db, user_id: int, name: str, *, household_id: int) -> dict | None:
+def create(db, user_id: int, name: str, *, household_id: int,
+           can_write: bool = False) -> dict | None:
     """Mint a token for ``user_id``, bound to ``household_id``. None at the cap.
 
     ``household_id`` is required and has no fallback (Households 2a, D15): a
@@ -56,16 +57,16 @@ def create(db, user_id: int, name: str, *, household_id: int) -> dict | None:
     live_user.require_live_user(db, user_id)
     raw = generate()
     cur = db.execute(
-        "INSERT INTO api_tokens (user_id, household_id, name, token_hash, prefix) "
-        "SELECT ?, ?, ?, ?, ? "
+        "INSERT INTO api_tokens (user_id, household_id, name, token_hash, prefix, can_write) "
+        "SELECT ?, ?, ?, ?, ?, ? "
         "WHERE (SELECT COUNT(*) FROM api_tokens WHERE user_id = ?) < ?",
         (user_id, household_id, name, hash_token(raw), raw[:PREFIX_CHARS],
-         user_id, MAX_PER_USER),
+         int(can_write), user_id, MAX_PER_USER),
     )
     if cur.rowcount == 0:
         return None
     row = db.execute(
-        "SELECT id, name, prefix, created_at FROM api_tokens WHERE id = ?",
+        "SELECT id, name, prefix, created_at, can_write FROM api_tokens WHERE id = ?",
         (cur.lastrowid,),
     ).fetchone()
     return {
@@ -73,6 +74,7 @@ def create(db, user_id: int, name: str, *, household_id: int) -> dict | None:
         "name": row["name"],
         "prefix": row["prefix"],
         "created_at": row["created_at"],
+        "can_write": bool(row["can_write"]),
         "token": raw,
     }
 
@@ -82,7 +84,7 @@ def list_for_user(db, user_id: int) -> list[dict]:
         # LEFT JOIN: a token whose library is NULL (minted before 2a by a user
         # with no membership) still lists, so it can be seen and revoked.
         "SELECT t.id, t.name, t.prefix, t.last_used_at, t.created_at, "
-        "t.household_id, h.name AS household_name "
+        "t.household_id, t.can_write, h.name AS household_name "
         "FROM api_tokens t LEFT JOIN households h ON h.id = t.household_id "
         "WHERE t.user_id = ? ORDER BY t.id",
         (user_id,),
@@ -93,7 +95,7 @@ def list_for_user(db, user_id: int) -> list[dict]:
 def list_all(db) -> list[dict]:
     rows = db.execute(
         "SELECT t.id, t.user_id, t.name, t.prefix, t.last_used_at, t.created_at, "
-        "u.username, u.display_name, t.household_id, h.name AS household_name "
+        "u.username, u.display_name, t.household_id, t.can_write, h.name AS household_name "
         "FROM api_tokens t JOIN users u ON u.id = t.user_id "
         "LEFT JOIN households h ON h.id = t.household_id "
         "ORDER BY u.username, t.id"
@@ -112,7 +114,7 @@ def revoke(db, token_id: int, *, user_id: int | None = None) -> bool:
 
 
 def resolve(raw: str) -> dict | None:
-    """Resolve a raw token to a viewer-capped user dict, or None.
+    """Resolve a raw token to a capped user dict, or None.
 
     The token reads the library it was minted in, and only that one. It never
     follows the cookie's active library (Households 2a, design §6).
@@ -126,8 +128,8 @@ def resolve(raw: str) -> dict | None:
     - database error on the read: raises (the caller answers 500, not 401).
       A lock error on the advisory touch is swallowed.
 
-    The returned role is always "viewer": the cap lives here, in the one place
-    a token becomes a user. ``last_used_at`` is touched at most once per
+    The returned role is "viewer", or "editor" for a write token whose owner
+    may edit: the cap lives here, in the one place a token becomes a user. ``last_used_at`` is touched at most once per
     TOUCH_SECONDS, and the UPDATE is only issued when due, because even a
     zero-row UPDATE takes SQLite's writer lock (G153).
     """
@@ -139,7 +141,7 @@ def resolve(raw: str) -> dict | None:
         # a NULL household_id matches no row, nor does a membership removed.
         row = db.execute(
             "SELECT t.id AS token_id, t.user_id, t.household_id, u.username, "
-            "u.display_name, u.token_version, "
+            "u.display_name, u.token_version, t.can_write, "
             "(t.last_used_at IS NULL OR t.last_used_at < datetime('now', ?)) AS touch_due "
             "FROM api_tokens t JOIN users u ON u.id = t.user_id AND u.managed = 0 "
             "JOIN household_members m "
@@ -162,11 +164,14 @@ def resolve(raw: str) -> dict | None:
                 )
             except sqlite3.OperationalError:
                 db.rollback()
+    # A write token acts as a member at most, and only while its owner is one.
+    can_write = bool(row["can_write"]) and memberships["role"] in ("editor", "admin")
     return {
         "id": row["user_id"],
         "username": row["username"],
-        "role": "viewer",
-        "household_role": "viewer",
+        "role": "editor" if can_write else "viewer",
+        "household_role": "member" if can_write else "viewer",
+        "token_can_write": can_write,
         "is_server_admin": False,
         "display_name": row["display_name"] or row["username"],
         "token_version": row["token_version"],

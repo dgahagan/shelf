@@ -1,6 +1,6 @@
 # The `/api/v1` API
 
-Shelf has a small, read-only JSON API for scripts and dashboards. It lists
+Shelf has a small JSON API for apps, scripts and dashboards. It lists
 and reads items, open loans, series and upcoming releases. Everything under
 `/api/v1/` is a versioned contract. No other `/api/` route is: those serve
 the web UI and can change in any release.
@@ -204,6 +204,26 @@ a script that saves every cover in a large library should pace itself.
   and `cover_url` (Hardcover's own image address). The rows are in the
   Upcoming page's order. At most the first 500 are returned, and `total`
   counts all of them. There is no parameter for the rest.
+
+## Writing: scan
+
+A token is read-only unless you tick **Allow changes** when you make it. A write
+token acts as its owner, capped at member, and only while the owner may edit
+that library. It never gets server administration.
+
+| route | body | does |
+|---|---|---|
+| `POST /api/v1/scan` | `{"code", "mode", "media_type", "location_id"}` | What a scan on the Scan page does. `mode`: `add` (default), `wishlist`, `move`, `lookup` |
+| `GET /api/v1/locations` | | Locations, for the scan picker |
+| `GET /api/v1/token` | | `{"can_write"}`: may this token make changes? |
+
+A scan answers `{"ok", "status", "message", "item_id", "title", "authors"}`.
+`status` is the Scan page's card status (`added`, `duplicate`, `found`,
+`not_found`, …). `needs_choice` means Shelf wants someone to pick between
+matches; nothing was filed, so finish that scan on the web.
+
+A scan of an item marked private answers only that it is already in the library
+(`duplicate`, with no id, title or authors), and changes nothing.
 
 ## Errors
 

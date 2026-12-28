@@ -456,9 +456,9 @@ FEATURES: dict[str, Feature] = {
     ),
     "api": Feature(
         label=N_("API tokens"),
-        description=N_("Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."),
+        description=N_("API tokens for apps, dashboards and scripts, and the /api/v1 endpoints they use."),
         profile="everything",
-        modules=("app.routers.api_v1", "app.routers.api_tokens"),
+        modules=("app.routers.api_v1", "app.routers.api_v1_write", "app.routers.api_tokens"),
         client=("apiTokensPanel", "adminTokensPanel"),
     ),
 }

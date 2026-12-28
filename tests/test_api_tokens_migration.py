@@ -99,7 +99,7 @@ def test_a_fresh_database_has_the_designed_columns(db):
     cols = {r["name"] for r in db.execute("PRAGMA table_info(api_tokens)")}
     assert cols == {
         "id", "user_id", "name", "token_hash", "prefix", "last_used_at",
-        "created_at", "household_id",  # Households 2a: a token reads one library
+        "created_at", "household_id", "can_write",  # Households 2a: a token reads one library
     }
 
 

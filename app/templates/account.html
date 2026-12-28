@@ -135,7 +135,7 @@
         <h2 class="text-lg font-bold">{{ _('API tokens') }}</h2>
         <div class="mt-4">
             <div x-data="apiTokensPanel" data-testid="api-tokens-pane" class="space-y-4">
-                <p class="text-xs text-shelf-muted">{{ _('Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see.') }}</p>
+                <p class="text-xs text-shelf-muted">{{ _('Tokens for apps, dashboards and scripts. A token works on <code>/api/v1</code> only. It is read-only unless you allow changes.') }}</p>
                 <div class="flex flex-wrap gap-2">
                     <input x-model="newName" type="text" maxlength="64" placeholder="{{ _('Token name, e.g. homepage') }}" data-testid="api-token-name-input"
                            class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
@@ -144,6 +144,10 @@
                         {{ _('Create') }}
                     </button>
                 </div>
+                <label class="flex items-center gap-2 text-sm">
+                    <input x-model="canWrite" type="checkbox" data-testid="api-token-can-write">
+                    <span>{{ _('Allow changes') }}</span>
+                </label>
                 <template x-if="result">
                     <p :data-announce="result.ok ? 'status' : 'error'" :class="result.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" data-testid="api-token-result" x-text="result.message"></p>
                 </template>
@@ -167,6 +171,7 @@
                                 <p class="text-sm font-medium break-all" data-testid="api-token-name" x-text="t.name"></p>
                                 <p class="text-xs text-shelf-muted">
                                     <span class="font-mono" x-text="t.prefix + '…'"></span>
+                                    <span x-show="t.can_write" data-testid="api-token-writes">· {{ _('can make changes') }}</span>
                                     · <span x-show="t.household_name" data-testid="api-token-library" x-text="t.household_name"></span><span x-show="!t.household_name" data-testid="api-token-no-library">{{ _('no library') }}</span>
                                     · {{ _('created') }} <span x-text="when(t.created_at)"></span>
                                     · {{ _('last used') }} <span x-text="when(t.last_used_at)"></span>

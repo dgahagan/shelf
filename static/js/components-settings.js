@@ -1207,7 +1207,7 @@ document.addEventListener('alpine:init', function () {
         return {
             tokens: [], loaded: false,
             when: tokenTime,
-            newName: '', creating: false,
+            newName: '', canWrite: false, creating: false,
             created: false, copied: false, result: false,
             get copyLabel() { return this.copied ? t('Copied') : t('Copy'); },
             init() { this.load(); },
@@ -1223,6 +1223,7 @@ document.addEventListener('alpine:init', function () {
                 self.creating = true; self.result = false; self.created = false; self.copied = false;
                 const form = new FormData();
                 form.append('name', self.newName.trim());
+                if (self.canWrite) form.append('can_write', '1');
                 const d = await postJSON(shelfUrl('/api/tokens'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
                 self.creating = false;
                 if (!d.ok) { self.result = d; return; }

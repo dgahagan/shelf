@@ -253,7 +253,8 @@ def test_every_v1_route_answers_head_and_is_no_store(client, viewer_user, db):
     for key in _GATED:
         _set(key, True)
 
-    routes = [r for r in app.routes if isinstance(r, APIRoute) and r.path.startswith("/api/v1")]
+    routes = [r for r in app.routes if isinstance(r, APIRoute) and r.path.startswith("/api/v1")
+              and "GET" in r.methods]
     assert routes, "no /api/v1 routes found"
     problems = []
     for route in routes:
