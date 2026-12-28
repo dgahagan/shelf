@@ -18,8 +18,11 @@ from app.services.title_match import (
     game_title_agrees,
     has_subtitle,
     key_numbers,
+    name_one_volume,
+    named_like_its_series,
     names_one_book,
     no_other_fits,
+    only_first_goes_on,
     place_keys,
     plain_title,
     record_names_another_volume,
@@ -35,7 +38,7 @@ from app.services.title_match import (
     titles_match_exactly,
     volumes_differ,
 )
-from tests.test_title_scripts import DIFFERENT, LONG
+from tests.test_title_scripts import DIFFERENT, LONG, VOLUMES_IN_WORDS
 
 
 # Matrix row label -> (row title, catalog title, must accept).
@@ -1264,6 +1267,116 @@ class TestNamesOneBook:
         assert another_of_the_series("Saga: Volume 1", "Saga: A Novel")
         assert another_of_the_series("Saga: A Novel", "Saga: Volume 1")
         assert _one_book("Saga: Volume 1", "Saga: A Novel") is not True
+
+
+CHRONICLES = "Dune Chronicles"
+JAPANESE = "三体"
+
+
+class TestOnlyTheFirstTitleGoesOn:
+    @pytest.mark.parametrize("a,b,series", [
+        ("Dune: House Atreides", "Dune", None),
+        ("Dune: House Atreides", "Dune", CHRONICLES),
+        ("Dune: House Atreides", "Dune: A Novel", "Dune"),
+        ("Dune: House Atreides, Deluxe Edition", "Dune", None),
+        ("Outliers: The Story of Success", "Outliers", None),
+        ("One Piece: Volume Two: Buggy the Clown", "One Piece: Volume Two", "One Piece"),
+        ("The Bad Beginning: Book the First: Orphans", "The Bad Beginning", None),
+        ("三体: 黒暗森林", JAPANESE, JAPANESE),
+        ("三体：黒暗森林（新装版）", JAPANESE, JAPANESE),
+        ("三体: 1月物語", JAPANESE, JAPANESE),
+        # Without its series, a phrase with no linking word is not seen as a place.
+        ("Dune: Dune Chronicles, Book 1", "Dune", None),
+        ("Dune: House Atreides, Second Edition", "Dune", CHRONICLES),
+        ("Dune: Second Edition, House Atreides", "Dune", CHRONICLES),
+        ("Dune: House Atreides", "Dune: Second Edition", CHRONICLES),
+        ("Dune: Book the First, House Atreides", "Dune", CHRONICLES),
+        ("Dune: The Second Foundation", "Dune", CHRONICLES),
+    ])
+    def test_a_book_is_named_behind_it(self, a, b, series):
+        assert only_first_goes_on(a, b, series) is True
+        assert only_first_goes_on(b, a, series) is False
+        assert only_first_goes_on(a, a, series) is False
+
+    @pytest.mark.parametrize("a,b,series", [
+        ("Dune", "Dune", None),
+        ("Dune: Deluxe Edition", "Dune", None),
+        ("Dune: A Novel", "Dune", None),
+        ("Dune: Unabridged", "Dune", None),
+        ("Dune: Dune Chronicles, Book 1", "Dune", CHRONICLES),
+        ("Dune: Book 1 of the Dune Chronicles", "Dune", None),
+        ("Saga: Volume Two", "Saga", "Saga"),
+        ("三体: 新装版", JAPANESE, JAPANESE),
+        ("三体: 第2巻", JAPANESE, JAPANESE),
+        ("Dune: House Atreides", "Dune: House Harkonnen", None),
+        ("Mistborn: Book the First", "Mistborn", "Mistborn"),
+        ("Mistborn: Book the 1st", "Mistborn", None),
+        ("Mistborn: Part the Second", "Mistborn", None),
+        ("Mistborn: Volume the Twelfth", "Mistborn", None),
+        ("Mistborn: Book the First: Deluxe Edition", "Mistborn", None),
+        ("Mistborn: A Novel, Book the First", "Mistborn", None),
+        ("Dune: Second Edition", "Dune", CHRONICLES),
+        ("Dune: Third Edition", "Dune", None),
+        ("Dune: Tenth Anniversary Edition", "Dune", None),
+        ("Dune: Dune Chronicles, Book the First", "Dune", CHRONICLES),
+        ("Dune: Book the First of the Dune Chronicles", "Dune", CHRONICLES),
+    ])
+    def test_no_book_is_named_behind_it(self, a, b, series):
+        assert only_first_goes_on(a, b, series) is False
+        assert only_first_goes_on(b, a, series) is False
+
+    @pytest.mark.parametrize("start", ["", LONG], ids=["plain", "long"])
+    @pytest.mark.parametrize("a,b", [
+        pair for pair in VOLUMES_IN_WORDS if ": " in pair[0] and "Graphic" not in pair[0]])
+    def test_a_volume_in_words_names_no_book(self, start, a, b):
+        """G302. The bare title is the one that sees a volume word left behind."""
+        for title in (a, b):
+            assert only_first_goes_on(start + title, start + a.split(": ")[0]) is False
+
+
+@pytest.mark.parametrize("a,b,one", [
+    ("One Piece: Volume Two: Buggy the Clown", "One Piece: Volume Two", True),
+    ("One Piece: Volume 2: Buggy the Clown", "One Piece: Volume Two", True),
+    ("One Piece: Book the Second: Buggy the Clown", "One Piece: Volume Two", True),
+    ("One Piece: Volume Two: Buggy the Clown", "One Piece: One Piece, Vol. 2", True),
+    ("One Piece: Volume Two: Buggy the Clown", "One Piece: Volume Three", False),
+    ("One Piece: Volume Two: Buggy the Clown", "One Piece", False),
+    ("One Piece: Buggy the Clown", "One Piece", False),
+    ("One Piece: Buggy the Clown, 2nd Edition", "One Piece: 2nd Edition", False),
+    ("One Piece: Buggy, 50th Anniversary Edition", "One Piece: 50th Anniversary Edition", False),
+    ("One Piece: Volume Two: Buggy the Clown", "One Piece: 2nd Edition", False),
+])
+def test_whether_two_titles_name_one_volume(a, b, one):
+    assert name_one_volume(a, b, "One Piece") is one
+    assert name_one_volume(b, a, "One Piece") is one
+
+
+@pytest.mark.parametrize("start", ["", LONG], ids=["plain", "long"])
+@pytest.mark.parametrize("a,b", [pair for pair in VOLUMES_IN_WORDS if ": " in pair[0]])
+def test_two_volumes_in_words_are_not_one(start, a, b):
+    """G302, through the guard itself."""
+    assert name_one_volume(start + a, start + a) is True
+    assert name_one_volume(start + a, start + b) is False
+    assert name_one_volume(start + b, start + a) is False
+
+
+@pytest.mark.parametrize("title,series,alike", [
+    ("Dune", "Dune", True),
+    ("Dune", CHRONICLES, True),
+    ("Dune", "The Dune Chronicles", True),
+    ("The Hobbit", "Hobbit", True),
+    ("Dune: A Novel", "Dune", True),
+    (JAPANESE, JAPANESE, True),
+    ("Dune", "Dunefall", False),
+    ("Dune Messiah", "Dune", False),
+    ("Dune", "Chronicles of Dune", False),
+    ("Dune", None, False),
+    ("Dune", "", False),
+    ("???", "???", False),
+    ("???", None, False),
+])
+def test_whether_a_book_is_named_like_its_series(title, series, alike):
+    assert named_like_its_series(title, series) is alike
 
 
 @pytest.mark.parametrize("a,b,another", [

@@ -4047,7 +4047,7 @@ inserts are touched, never surfaced as a foreign-key failure), then runs each
 row through the metadata pipeline. Photos are never stored.
 
 **The confirm reply has three lists**: `added`, `skipped` and `to_check`. A row is
-in `to_check` when its printed ISBN belongs to a wish with another title. The entry
+in `to_check` when its printed ISBN belongs to a wish that seems to be for another book. The entry
 names the row by its place in the request, and the wish by id and full title;
 the sentence for the user is in the template. The page keeps those rows in the review
 list, without their ISBN, and drops all others. When a new photo has replaced the
@@ -5500,8 +5500,13 @@ when `item_add.years_agree` accepts the two years; a missing year contradicts
 nothing. Photo intake answers a match on a printed ISBN, or the item that
 `intake._title_holder` finds. A printed ISBN buys a book wish only when the row's title fits it
 (`titles_agree`, and neither `record_names_another_volume` nor
-`another_of_the_series`): a misread digit can give the valid ISBN of another volume. `intake._isbn_holder` compares them, so every look by
-ISBN gets the same answer. When they do not fit, the row is treated as one without an ISBN: an
+`another_of_the_series`): a misread digit can give the valid ISBN of another volume. These pass a
+title without a subtitle, so when only the row's title goes on ("Dune: House Atreides" for the
+wish "Dune", `title_match.only_first_goes_on`), the wish is not bought if the authors differ. Nor
+is it if the wish is named like its series, unless both name the same volume.
+`intake._isbn_holder` compares all of this, so every look by ISBN gets the same answer. It reads
+the row's own authors, never a looked-up one: that lookup used the doubted ISBN and would name
+the wish's author. When they do not fit, the row is treated as one without an ISBN: an
 item found by title answers it, and otherwise it goes back to the user (`to_check`)
 with nothing written. A looked-up ISBN is not compared here, because the lookup has
 checked its title. For a book type `_title_holder` finds an item with the row's

@@ -82,7 +82,7 @@ again.
    use it and searches by title instead. It never adds an ISBN to that book later,
    so type the right one on the item page. This check needs the lookup. An ISBN
    that is already in your library or on your wishlist is matched before it. If it
-   belongs to a book on your wishlist with another title, Shelf does not use it,
+   belongs to a wish that seems to be another book, Shelf does not use it,
    looks nothing up, and leaves the row in the list for you to check (see
    *A row that comes back*, below). A row without an ISBN goes to
    the title + author search (see *Which answer counts*, below). A row typed
@@ -146,6 +146,12 @@ again.
    did show the book you wished for, untick the row, open the wish, press **Edit** and
    tick **I own this item**. If your library already has a book with the row's own title and
    author, that book answers instead and the row does not come back.
+
+   A row also comes back when its title is longer than that of the wish, such as
+   *Dune: House Atreides* for your wish *Dune*, and one of these is true: the authors
+   differ, or the wish is named like its series. An edition ("Deluxe Edition"), "A Novel"
+   or the place in the series does not make a title longer. *Outliers: The Story of
+   Success* by the same author still counts as your wish *Outliers*.
 
    **A book you already own is found the same way** and skipped, so a photo with
    one of its two authors does not add it again. A book with the same title by
@@ -212,7 +218,12 @@ sparse one at the same resolution. Ollama is free regardless.
   **own** has it, the row is skipped as *already in library*, whatever its title.
 - A row can come back for a check although the wish is the right book, when the
   two titles are written differently: *Saga Volume 2* for *Saga: Volume Two*,
-  *Hobbit* for *The Hobbit*, or one title with two different subtitles.
+  *Hobbit* for *The Hobbit*, or one title with two different subtitles. The same
+  happens when the photo shows a subtitle, the wish has none, and the wish is named
+  like its series.
+- When the photo's title is the longer one, but the row has no author and the wish has
+  no series, Shelf cannot tell two books apart. It believes the ISBN and marks the wish
+  as owned.
 - A cover carrying **no text at all** is the hardest case, and often produces
   no row rather than a recognized one. Recognition leans on a printed title or
   byline to anchor itself; wholly textless art may be skipped.

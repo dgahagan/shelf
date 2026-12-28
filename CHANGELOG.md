@@ -15,6 +15,21 @@ All notable changes to Shelf are documented here. The format follows
   Nothing shows until you add one under Settings → Library → **Custom links**. See
   [Custom links](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#custom-links).
 
+## [0.162.3] - 2026-12-28
+
+This release is about photos of a shelf that holds a book from your wishlist. A misread
+ISBN could mark the wrong wish as owned when the wish has the name of its series.
+
+### Fixed
+
+- **Photo Intake no longer buys a wish that is named like its series.** With *Dune* on your
+  wishlist, a photo of *Dune: House Atreides* whose ISBN was misread as that of *Dune* marked
+  *Dune* as owned, and *House Atreides* was not added. Now such a row comes back for you to
+  check when the authors differ or the wish is named like its series. *Outliers: The Story of
+  Success* still counts as your wish *Outliers*. When the photo shows no author and the wish has
+  no series, Shelf cannot tell and still believes the ISBN. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md).
+
 ## [0.162.2] - 2026-12-28
 
 This release is about pages left open in a browser that several people or libraries share.
@@ -10845,6 +10860,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.162.3]: https://github.com/dgahagan/shelf/releases/tag/v0.162.3
 [0.162.2]: https://github.com/dgahagan/shelf/releases/tag/v0.162.2
 [0.162.1]: https://github.com/dgahagan/shelf/releases/tag/v0.162.1
 [0.162.0]: https://github.com/dgahagan/shelf/releases/tag/v0.162.0

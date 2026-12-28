@@ -60,6 +60,10 @@ the photo tiles and for `titles_agree`. A title without a subtitle passes both.
 The first one reads a subtitle that only gives a place in a series ("Book 1 of The
 Wheel of Time") as its volume (`place_keys`).
 
+`only_first_goes_on`, `named_like_its_series` and `name_one_volume` are for a printed
+ISBN whose book has the shorter title ("Dune: House Atreides" beside *Dune*). The
+titles alone cannot tell, so Photo Intake decides with these and with the authors.
+
 `names_one_book` is the whole question for Fetch synopsis: whether a search answer
 is the item's book, for a text that belongs to a **work** and not to an edition. So
 it accepts more than `search_title_agrees`, whose answers also give an ISBN, and it
@@ -776,6 +780,57 @@ def another_of_the_series(a: str, b: str, series: str | None = None) -> bool:
     return same_volume(ours, theirs) is False or (
         same_book(ours, theirs) is False
         and not keys_match(title_key(sub_a), title_key(sub_b), SIMILARITY))
+
+
+_AN_ORDINAL = f"(?:{_ORDINAL.pattern}|{'|'.join(_ORDINALS)})"
+_VOLUME_WORD = f"(?:{'|'.join(_VOLUME_NOUNS)})"
+_THE_OF_A_VOLUME = re.compile(rf"(?<!\w)({_VOLUME_WORD}) the (?={_AN_ORDINAL}(?!\w))", re.IGNORECASE)
+# "book first", "second edition" and "tenth anniversary edition" in a `title_key`. The
+# volume comes first: in "book first deluxe edition" the "first" belongs to the book.
+_VOLUME_OR_EDITION = re.compile(
+    rf"(?<!\S)(?:{_VOLUME_WORD} {_AN_ORDINAL}"
+    rf"|{_AN_ORDINAL} (?:(?:{'|'.join(map(re.escape, _DECORATION))}) )*(?:{'|'.join(_EDITION_NOUNS)}))(?!\S)")
+
+
+def _subtitle_place_keys(title: str, series: str | None) -> tuple[str, str]:
+    """The `place_keys` of a title's subtitle, with "Book the First" read as "Book First"."""
+    return place_keys(_THE_OF_A_VOLUME.sub(r"\1 ", split_subtitle(title)[1]), series)
+
+
+def _names_a_book(keys: tuple[str, str]) -> bool:
+    """Whether `subtitle_text` has a word for `keys` when an ordinal in words beside
+    "edition" is left out too. By itself it keeps the "second" of "Second Edition"."""
+    dropped, stored = (_VOLUME_OR_EDITION.sub("", key) for key in keys)
+    return bool(subtitle_text((dropped, stored)))
+
+
+def only_first_goes_on(a: str, b: str, series: str | None = None) -> bool:
+    """Whether `a` has words after the main title that name a book, and `b` has none.
+
+    The caller has already found that the main titles agree. A number, an edition, a
+    kind of book and the place in `series` are no such words (`place_keys`).
+    """
+    ours, theirs = (_subtitle_place_keys(title, series) for title in (a, b))
+    return _names_a_book(ours) and not _names_a_book(theirs)
+
+
+def name_one_volume(a: str, b: str, series: str | None = None) -> bool:
+    """Whether the subtitles of two titles both name a volume, and the same one. The
+    number of an edition is no volume ("2nd Edition").
+
+    The caller has already found that the main titles agree.
+    """
+    ours, theirs = (_volume_numbers(dropped) or _volume_numbers(stored)
+                    for dropped, stored in (_subtitle_place_keys(title, series) for title in (a, b)))
+    return bool(ours) and ours == theirs
+
+
+def named_like_its_series(title: str, series: str | None) -> bool:
+    """Whether the main title of `title` is the name of its series or the start of
+    it, in whole words: "Dune" in *Dune* or in *The Dune Chronicles*. Another book of
+    the series may then have this title and a subtitle."""
+    main = fold_title(split_subtitle(title)[0])
+    return bool(main) and f"{fold_title(series or '')} ".startswith(f"{main} ")
 
 
 def subtitles_differ(a: str, b: str, threshold: float) -> bool:

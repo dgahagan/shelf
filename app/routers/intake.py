@@ -30,8 +30,9 @@ from app.services import national
 from app.services import item_add, item_write, lists
 from app.services import tags as tags_svc
 from app.services.title_match import (
-    another_of_the_series, has_subtitle, key_numbers, names, record_names_another_volume,
-    title_key, titles_agree, titles_match_exactly)
+    another_of_the_series, has_subtitle, key_numbers, name_one_volume, named_like_its_series,
+    names, only_first_goes_on, record_names_another_volume, title_key, titles_agree,
+    titles_match_exactly)
 from app.services.item_write import ItemValueError, insert_item
 from app.services.write_targets import UnknownLocationError, validated_location_id
 
@@ -165,21 +166,27 @@ class IntakeConfirm(BaseModel):
 
 
 class _OtherWish(NamedTuple):
-    """A wish that holds a row's printed ISBN but is called something else."""
+    """A wish that holds a row's printed ISBN but seems to be for another book."""
     id: int
     title: str  # with its separate subtitle
 
 
 def _isbn_holder(db, isbn13: str, media_type: str, *,
-                 printed_beside: str | None) -> int | _OtherWish | None:
+                 printed_beside: str | None, authors: str) -> int | _OtherWish | None:
     """The live item of this type stored under any form of the ISBN, if any.
 
     `printed_beside` is the row's title when the ISBN was printed on the book,
     and None when a lookup supplied it. Printed digits can be misread, so a
     wished book that the title does not name comes back as an `_OtherWish`,
     which must not be bought. The titles are compared as a catalogue record's
-    are after the lookup, and more strictly in one point: two different subtitles
-    are two books, because a wish bought by mistake is worse than a question.
+    are after the lookup, but more strictly, because a wish bought by mistake is
+    worse than a question. Two different subtitles are two books. When only the
+    row's title goes on ("Dune: House Atreides" for the wish "Dune"), it is another
+    book if the authors differ. It is one too if the wish is named like its series
+    and the two do not name the same volume.
+
+    `authors` are the row's own, never a lookup's: that lookup used the doubted
+    ISBN, so it would name the wish's author and change the answer between looks.
     """
     row = isbn_holder.live_item(db, isbn13, media_type)
     if row is None:
@@ -187,14 +194,24 @@ def _isbn_holder(db, isbn13: str, media_type: str, *,
     if (printed_beside is None or media_type not in BOOK_SEARCH_MEDIA_TYPES
             or not lists.is_member(db, lists.WISHLIST, row["id"])):
         return row["id"]
-    title, subtitle = db.execute(
-        "SELECT title, subtitle FROM items_live WHERE id = ?", (row["id"],)).fetchone()
+    title, subtitle, wish_authors, series = db.execute(
+        "SELECT title, subtitle, authors, series_name FROM items_live WHERE id = ?",
+        (row["id"],)).fetchone()
     full_title = names(title, subtitle)[-1]
-    if (titles_agree(printed_beside, title)
-            and not record_names_another_volume(printed_beside, title, subtitle)
-            and not another_of_the_series(printed_beside, full_title)):
-        return row["id"]
-    return _OtherWish(row["id"], full_title)
+    other_wish = _OtherWish(row["id"], full_title)
+    if (not titles_agree(printed_beside, title)
+            or record_names_another_volume(printed_beside, title, subtitle)
+            or another_of_the_series(printed_beside, full_title)):
+        return other_wish
+    if only_first_goes_on(printed_beside, full_title, series):
+        if (named_like_its_series(full_title, series)
+                and not name_one_volume(printed_beside, full_title, series)):
+            return other_wish
+        ours, theirs = ([a.name for a in authors_svc.parse(text)]
+                        for text in (authors, wish_authors))
+        if ours and theirs and not any(authors_svc.matches(o, t) for o in ours for t in theirs):
+            return other_wish
+    return row["id"]
 
 
 class _TitleHolder(NamedTuple):
@@ -312,7 +329,7 @@ def _answer_held(db, title: str, authors: str, media_type: str, printed_isbn13: 
     item that is stored under another ISBN: it is another edition than the one
     in the photo.
     """
-    by_isbn = (_isbn_holder(db, printed_isbn13, media_type, printed_beside=title)
+    by_isbn = (_isbn_holder(db, printed_isbn13, media_type, printed_beside=title, authors=authors)
                if printed_isbn13 else None)
     if isinstance(by_isbn, _OtherWish):
         return _answer_other_wish(db, by_isbn, title, authors, media_type,
@@ -367,7 +384,8 @@ def _answer_lost_race(isbn13: str | None, title: str, authors: str, media_type: 
         return None
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        holder = _isbn_holder(db, isbn13, media_type, printed_beside=title if printed else None)
+        holder = _isbn_holder(db, isbn13, media_type, printed_beside=title if printed else None,
+                              authors=authors)
         if holder is None:
             return None
         if isinstance(holder, _OtherWish):
@@ -417,7 +435,7 @@ async def _confirm_one(
     # below is the guard that decides that. Do not collapse the two. A book row
     # with a printed ISBN but no author goes on to the lookup when the title's
     # item has another ISBN: only the lookup's author says whose book it is. A
-    # row whose printed ISBN is that of a wish with another title ends here too,
+    # row whose printed ISBN is that of a wish for another book ends here too,
     # without a lookup.
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -661,7 +679,8 @@ async def _confirm_one(
             if isbn13:
                 holder = _isbn_holder(
                     db, isbn13, media_type,
-                    printed_beside=book.title.strip() if printed_isbn13 else None)
+                    printed_beside=book.title.strip() if printed_isbn13 else None,
+                    authors=book.authors or "")
                 if isinstance(holder, _OtherWish):
                     return _not_added(title, _answer_other_wish(
                         db, holder, book.title.strip(), book.authors or "", media_type,
