@@ -175,7 +175,7 @@ msgid "Digitization"
 msgstr ""
 
 #: app/config.py:16
-#: app/routers/retail_books.py:209
+#: app/routers/retail_books.py:213
 msgid "Book"
 msgstr "Livre"
 
@@ -14242,7 +14242,7 @@ msgstr ""
 msgid "The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved."
 msgstr ""
 
-#: app/routers/retail_books.py:181
+#: app/routers/retail_books.py:185
 #: app/templates/fragments/retail_book.html:42
 msgid "This review is no longer available. Scan the book again."
 msgstr ""
@@ -14310,6 +14310,6 @@ msgstr ""
 msgid "Find by title or ISBN"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:211
+#: app/templates/fragments/scan_result.html:212
 msgid "Check the library before trying again. Shelf did not receive a reply."
 msgstr ""

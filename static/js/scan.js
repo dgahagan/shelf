@@ -125,9 +125,7 @@ function scanPage() {
                 })
                 .then(function(html) {
                     function showHistory() {
-                        // A newer load, an inserted card or a possible filing supersedes this snapshot.
-                        if (request !== self.recentScansRequest || results.firstChild !== firstResult ||
-                                results.querySelector('[data-retail-uncertain]:not([hidden]), [data-retail-panel][inert]')) return;
+                        if (request !== self.recentScansRequest || results.firstChild !== firstResult) return;
                         var dialog = results.querySelector('[data-retail-dialog][open]');
                         if (dialog) {
                             dialog.addEventListener('close', function () {
@@ -135,6 +133,15 @@ function scanPage() {
                             }, {once: true});
                             return;
                         }
+                        var saving = results.querySelector('[data-retail-panel][inert]');
+                        if (saving) {
+                            saving.addEventListener('shelf:retail-settled', showHistory, {once: true});
+                            return;
+                        }
+                        // A missing confirmation reply matters in every mode.
+                        // Keep the warning and its barcode, not the old list.
+                        results.querySelectorAll('[data-retail-uncertain]:not([hidden])')
+                            .forEach(function (warning) { results.before(warning); });
                         results.innerHTML = html;
                         htmx.process(results);
                     }

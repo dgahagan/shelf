@@ -208,7 +208,9 @@
             <p class="text-sm">{{ _('Retailer barcode') }}: <strong class="font-mono">{{ isbn }}</strong></p>
             <button type="button" data-retail-cancel class="min-h-11 px-3 py-2 rounded-lg bg-shelf-hover">{{ _('Cancel') }}</button>
         </div>
-        <p hidden data-retail-uncertain role="alert">{{ _('Check the library before trying again. Shelf did not receive a reply.') }}</p>
+        <p hidden data-retail-uncertain role="alert" class="mb-3 text-shelf-warning">
+            <strong class="font-mono">{{ isbn }}</strong> · {{ _('Check the library before trying again. Shelf did not receive a reply.') }}
+        </p>
         <div data-retail-panel aria-live="polite"></div>
     </dialog>
     {% endif %}

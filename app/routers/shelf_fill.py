@@ -943,15 +943,30 @@ async def shelf_fill_book_pick(
     fill = _fill_context(request)
     if not scan.location_id or scan.session_id != (fill["session_id"] if fill else None):
         return retail_books.refused(request, scan.raw)
+
+    def decision_card(answer):
+        # A replay or a rival's decision can include the book and the whole
+        # session panel. Recheck access after rendering, without requiring the
+        # decision we are reporting to be open again.
+        try:
+            with get_db() as db:
+                db.execute("BEGIN")
+                allowed = retail_review.authorised(db, request, scan)
+        except sqlite3.Error:
+            allowed = False
+        if not allowed or retail_review.expired(expires):
+            return retail_books.refused(request)
+        return answer
+
     early = _preflight(request, fill, scan.raw, scan.entry)
     if early is not None:
-        return early
+        return decision_card(early)
     defaults = _pick_defaults(scan.tags, scan.picker, scan.platform)
     response, claimed, refusal = await _claimed_filing(
         request, fill, scan.raw, retail_books.file_book(request, scan, edition, expires),
         location_id=scan.location_id, entry_id=scan.entry, defaults=defaults)
     if refusal is not None:
-        return refusal
+        return decision_card(refusal)
     if response.context.get("status") != "added" or not response.context.get("item_id"):
         return response
 

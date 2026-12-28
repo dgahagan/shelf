@@ -28,17 +28,17 @@ def offer(request, response, raw, mode, location_id, tags, reading_status, *, sh
         headers={"Cache-Control": "no-store"})
 
 
-def _panel(request, stage, **values):
+def _panel(request, stage, *, expires=None, **values):
     response = request.app.state.templates.TemplateResponse(
         request, "fragments/retail_book.html", {"stage": stage, "types": MEDIA_TYPES, **values},
         headers={"Cache-Control": "no-store"})
     if "scan" in values:
-        # Rendering can read library context too. Drop the whole panel if the
-        # user lost access while it was being prepared.
+        # Rendering can read library context too. The original deadline and
+        # access must still hold when the panel is ready to send.
         with get_db() as db:
             db.execute("BEGIN")
             valid = retail_review.available(db, request, values["scan"])
-        if not valid:
+        if not valid or expires is None or retail_review.expired(expires):
             return refused(request) if stage == "conflict" else _panel(request, "stale")
     return response
 
@@ -70,6 +70,10 @@ def _choices(result):
     choices = []
     for book in result.payload or []:
         title = book.get("work_title_with_subtitle") or book.get("title")
+        # Open Library lists the ISBN record's bare name first and its
+        # fullest name last. A shared bare name cannot identify a volume.
+        if book.get("isbn_titles"):
+            book = {**book, "isbn_titles": book["isbn_titles"][-1:]}
         answer = openlibrary.answer_for(title, book)
         if answer:
             number = retail_book.standard_isbn(answer.get("isbn")) or ""
@@ -91,7 +95,7 @@ async def preview(request: Request, ticket: str = Form(""), step: str = Form("")
             or any(not isinstance(value, str) or len(value) > retail_review.MAX_TOKEN
                    for _, value in form.multi_items())):
         return _panel(request, "stale")
-    ctx = {"ticket": ticket, "scan": scan}
+    ctx = {"ticket": ticket, "scan": scan, "expires": expires}
     number = form.get("isbn", "").strip()
     query = form.get("query", "").strip()
     edition = retail_review.draft(form, number=number)
@@ -198,7 +202,7 @@ async def file_book(request, scan, edition, expires):
         # Roll back before answering, even on a post-insert validation failure.
         return refused(request, scan.raw)
     if problem in ("held", "reserved"):
-        return _panel(request, "conflict", scan=scan, review=review, problem=problem)
+        return _panel(request, "conflict", scan=scan, expires=expires, review=review, problem=problem)
     if problem:
         return refused(request, scan.raw)
     status = "wishlisted" if scan.mode == "wishlist" else "added"

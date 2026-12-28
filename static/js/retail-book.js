@@ -61,13 +61,19 @@
         var card = sender.closest('.scan-result');
         var dialog = card && card.querySelector('[data-retail-dialog]');
         if (!dialog) return;
+        // A native close can expose Save anyway, the manual form and Decide
+        // later while a confirmation is in flight. The whole card shares it.
+        if (pending.has(dialog) || card.querySelector('[data-retail-open][aria-disabled]')) {
+            event.preventDefault();
+            return;
+        }
         var panel = dialog.querySelector('[data-retail-panel]');
         if (sender.hasAttribute('data-retail-open')) {
-            if (!dialog.showModal || dialog.open || pending.has(dialog) || sender.hasAttribute('aria-disabled') ||
+            if (!dialog.showModal || dialog.open ||
                     card.querySelector('.htmx-request') || event.detail.target !== panel) event.preventDefault();
         } else if (panel.contains(sender)) {
             var target = sender.hasAttribute('data-retail-confirm') ? card : panel;
-            if (!dialog.open || pending.has(dialog) || event.detail.target !== target) event.preventDefault();
+            if (!dialog.open || event.detail.target !== target) event.preventDefault();
         } else if (dialog.open && event.detail.target === card) event.preventDefault();
     });
 
@@ -116,17 +122,20 @@
                 panel.inert = cancel.disabled = false;
                 if (xhr.status >= 400 && xhr.status < 500) {
                     cancel.focus(); // definite refusal, already explained by app.js
-                    return;
+                } else {
+                    // Without a replacement card the write might have committed.
+                    // Retire every way to file it, but leave Cancel available.
+                    panel.replaceChildren();
+                    card.querySelector('[data-retail-open]').setAttribute('aria-disabled', 'true');
+                    card.querySelectorAll('button[hx-post]:not([data-retail-open]), form[hx-post] [type=submit]')
+                        .forEach(function (button) { button.disabled = true; });
+                    var warning = dialog.querySelector('[data-retail-uncertain]');
+                    warning.hidden = false;
+                    if (!dialog.open) dialog.before(warning);
+                    warning.tabIndex = -1;
+                    warning.focus();
                 }
-                // No replacement card: the write might have committed. Retire
-                // the ticket and the opener, not the way out of the dialog.
-                panel.replaceChildren();
-                card.querySelector('[data-retail-open]').setAttribute('aria-disabled', 'true');
-                var warning = dialog.querySelector('[data-retail-uncertain]');
-                warning.hidden = false;
-                if (!dialog.open) dialog.before(warning);
-                warning.tabIndex = -1;
-                warning.focus();
+                panel.dispatchEvent(new Event('shelf:retail-settled'));
             } else if (opening && !panel.firstElementChild) dismiss(dialog);
         }, {once: true});
     });

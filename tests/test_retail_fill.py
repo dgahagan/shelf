@@ -226,3 +226,57 @@ def test_rival_resolves_the_put_aside_book_after_preflight(editor_client, db, sh
     winner, copy = _book(db)
     assert entry["item_id"] == winner["id"] and winner["title"] == "Other decision"
     assert (copy["location_id"], copy["position_order"]) == (other, 1)
+
+
+@pytest.mark.parametrize("decision", ["recorded", "decided", "rival"])
+def test_a_replay_cannot_send_session_details_after_revocation(
+        editor_client, editor_user, db, shelves, session, monkeypatch, decision):
+    shelf, _ = shelves
+    entry = ""
+    if decision == "decided":
+        response = editor_client.post(f"{FILL}/sessions/{session}/defer", headers=_headers(session, 0),
+                                      data=dict(SCAN, location_id=shelf))
+        assert response.status_code == 200
+        [pending] = _entries(db, session)
+        entry = pending["id"]
+    payload = _review(editor_client, db, shelf, session, entry)
+    if decision != "rival":
+        first = editor_client.post(PICK, data=payload, headers=_headers(session))
+        assert 'data-testid="shelf-fill-position"' in first.text
+    else:
+        # A different request takes our key after the preflight, before filing.
+        preflight = shelf_fill._preflight
+
+        def taken(*args, **kwargs):
+            assert preflight(*args, **kwargs) is None
+            with get_db() as rival:
+                rival.execute("BEGIN IMMEDIATE")
+                item = item_write.insert_item(rival, title="My edition", isbn=ISBN)
+                placed = shelf_fill._place_item(rival, item, shelf)
+                fill_sessions.record(rival, fill_sessions.get_session(rival, session),
+                                     key=_headers(session)["X-Shelf-Fill-Key"], barcode=RETAIL,
+                                     location_id=shelf, result="added", item_id=item, copy_id=placed["copy_id"],
+                                     media_type="book", platform="Switch", tags="Signed")
+
+        monkeypatch.setattr(shelf_fill, "_preflight", taken)
+
+    name = "_render_decided" if entry else "_render_recorded"
+    render = getattr(shelf_fill, name)
+    expected = []
+
+    def revoke(*args, **kwargs):
+        answer = render(*args, **kwargs)
+        assert (b"data-fill-decided" if entry else b"My edition") in answer.body
+        with get_db() as rival:
+            assert rival.execute("UPDATE users SET token_version = token_version + 1 WHERE id = ?",
+                                 (editor_user["id"],)).rowcount == 1
+            expected.append(tuple(rival.iterdump()))
+        return answer
+
+    monkeypatch.setattr(shelf_fill, name, revoke)
+    response = editor_client.post(PICK, data=payload, headers=_headers(session))
+    assert response.status_code == 200 and "Scan the book again." in response.text
+    assert not any(token in response.text for token in (
+        RETAIL, "My edition", "A. Author", "Signed", "Top", "data-fill-decided", "hx-swap-oob"))
+    assert expected == [tuple(db.iterdump())]
+    assert len(_entries(db, session)) == 1

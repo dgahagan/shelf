@@ -179,3 +179,37 @@ def test_conflict_cannot_disclose_a_title_after_demotion(card, editor_client, ed
     assert revoked == [tuple(db.iterdump())]
     assert "Private edition" not in response.text
     _refused(response)
+
+
+@pytest.mark.parametrize("stage", ["search", "edit", "confirm", "conflict"])
+def test_original_receipt_can_expire_while_drawing_the_panel(card, editor_client, db, monkeypatch, stage):
+    deadline = 4_000_000_000
+    clock = SimpleNamespace(time=lambda: deadline - 1)
+    monkeypatch.setattr(retail_review, "time", clock)
+    scan = retail_review.Scan(CODE, "add", None, "Gift", "reading")
+    ticket = retail_review.sign(card["request"], scan, expires=deadline)
+    if stage == "conflict":
+        ticket = _check(editor_client, db, ticket)
+        _insert_item(db, title="Private edition", isbn=ISBN)
+        db.commit()
+    before = tuple(db.iterdump())
+    templates = editor_client.app.state.templates
+    render = templates.TemplateResponse
+    drawn = []
+
+    def draw(*args, **kwargs):
+        panel = render(*args, **kwargs)
+        if panel.context.get("stage") == stage:
+            drawn.append(stage)
+            clock.time = lambda: deadline
+        return panel
+
+    monkeypatch.setattr(templates, "TemplateResponse", draw)
+    if stage == "conflict":
+        response = editor_client.post(CONFIRM, data={"ticket": ticket, "confirm_book": "yes"})
+    else:
+        step = {"search": "start", "edit": "edit", "confirm": "check"}[stage]
+        response = editor_client.post(REVIEW, data={"ticket": ticket, "step": step, "title": TITLE, "isbn": ISBN})
+    assert drawn == [stage] and tuple(db.iterdump()) == before
+    assert "Private edition" not in response.text
+    _refused(response)

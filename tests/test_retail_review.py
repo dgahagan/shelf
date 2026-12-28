@@ -107,6 +107,29 @@ def test_another_volumes_isbn_never_reaches_the_choice_or_lookup(ticket, review,
     assert tuple(db.execute("SELECT upc, isbn, isbn10 FROM items").fetchone()) == (EAN, None, None)
 
 
+def test_a_shared_bare_title_cannot_supply_another_volumes_isbn(ticket, review):
+    title = BOOK["title"]
+    other = title + ": Volume 2"
+    openlibrary.search_books.return_value = result.found("openlibrary", [
+        {**BOOK, "titles": [title, title, other], "isbn_titles": [title, other], "other_titles": [other]}])
+    panel = review(ticket, "title", query=title)
+    choice, = panel.context["choices"]
+    assert choice["isbn"] == "" and ISBN not in panel.text
+    assert review(ticket, "choose", **choice).context["edition"] == choice
+    openlibrary.lookup.assert_not_awaited()
+    googlebooks.lookup.assert_not_awaited()
+
+
+def test_a_google_preview_does_not_repeat_a_hardcover_miss(ticket, review, db):
+    _upsert_setting(db, "hardcover_token", "test-token")
+    db.commit()
+    googlebooks.lookup.return_value = result.found("google", BOOK.copy())
+    draft = review(ticket, "isbn", isbn=ISBN).context["edition"]
+    assert (draft["title"], draft["isbn"]) == (BOOK["title"], ISBN)
+    hardcover.lookup_by_isbn.assert_awaited_once()
+    googlebooks.lookup.assert_awaited_once()
+
+
 @pytest.mark.parametrize("title,authors", [("Stone Harbour, Vol. 2", "Alice Bell"), ("Stone Harbour", "Ben Moss")])
 def test_a_conflicting_isbn_answer_keeps_the_selection_without_its_number(ticket, review, title, authors):
     googlebooks.lookup.return_value = result.found("google", {

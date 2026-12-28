@@ -17,6 +17,7 @@ CONFIRM = "/api/books/retail/confirm"
 EXPIRED = "2928377166571"
 SEARCH_ISBN = "9780992688011"
 SHELF_ISBN = "9780306406157"
+UNCERTAIN_ISBN = "9780441172719"
 
 
 @cache
@@ -30,7 +31,8 @@ def _book_app():
         return provider_result.found("openlibrary", [b for b in books if query in b["title"]])
 
     async def lookup(isbn, client):
-        titles = {SEARCH_ISBN: "Tide Almanac, first edition", SHELF_ISBN: "The Birch Ledger"}
+        titles = {SEARCH_ISBN: "Tide Almanac, first edition", SHELF_ISBN: "The Birch Ledger",
+                  UNCERTAIN_ISBN: "High Water"}
         return provider_result.found("openlibrary", {"title": titles[isbn], "authors": "Ada Finch"})
 
     # Give one card a real, already expired receipt without advancing the login clock.
@@ -265,22 +267,57 @@ def test_missing_confirmation_card_cannot_resubmit_after_native_close(live_serve
     code = "2928377166595"
     card = _scan(page, live_server, code)
     dialog = _open(page, card)
-    dialog.locator("[name=isbn]").fill(SEARCH_ISBN)
+    dialog.locator("[name=isbn]").fill(UNCERTAIN_ISBN)
     _post(page, dialog.get_by_role("button", name="Look up ISBN"))
     save = _review(page, dialog)
     # Simulate a native close while the server is filing. A proxy drops the
     # card after commit; it cannot be safe to repeat the confirmation.
-    held = []
+    held, writes = [], []
+    page.on("request", lambda r: writes.append(r.url) if r.method == "POST" else None)
     page.route("**" + CONFIRM, lambda route: held.append(route), times=1)
     with page.expect_request(lambda r: r.method == "POST" and r.url.endswith(CONFIRM)):
         save.click()
     _wait_held(page, held)
     dialog.evaluate("el => el.close()")
+    expect(dialog).to_be_hidden()
+    manual = card.locator("form[hx-post$='/api/items/manual']")
+    manual.locator("[name=title]").fill("Second filing")
+    card.get_by_test_id("save-unresolved").click()
+    manual.locator("button[type=submit]").click()
+    assert writes == [live_server["url"] + CONFIRM]
     reply = held[0].fetch()
     assert reply.ok and 'data-scan-status="added"' in reply.text()
     held[0].fulfill(status=200, content_type="text/html", body="")
     expect(card.locator("[data-retail-uncertain]")).to_be_visible()
     expect(card.locator("[data-retail-open]")).to_have_attribute("aria-disabled", "true")
     expect(card.locator("[data-retail-confirm]")).to_have_count(0)
+    expect(card.get_by_test_id("save-unresolved")).to_be_disabled()
+    expect(manual.locator("button[type=submit]")).to_be_disabled()
+    with page.expect_response(lambda r: r.url.endswith("/api/recent-scans?mode=lookup")):
+        page.get_by_role("button", name="Lookup", exact=True).click()
+    expect(page.locator("#scan-results")).to_have_text("No recent activity for this mode.")
+    expect(page.locator("[data-retail-uncertain]")).to_be_visible()
+    expect(page.locator("[data-retail-uncertain]")).to_contain_text(code)
+    assert writes == [live_server["url"] + CONFIRM]
+    assert _books(library, code, UNCERTAIN_ISBN, SEARCH_ISBN) == [("High Water", "book", code, UNCERTAIN_ISBN)]
     assert len(_books(library, code, SEARCH_ISBN)) == 1
+    assert_page_quiet(page)
+
+
+def test_lookup_history_waits_for_review_dismissal(live_server, authed_page):
+    page = authed_page
+    card = _scan(page, live_server, "2928377166601")
+    path = "/api/recent-scans?mode=lookup"
+    held = []
+    page.route("**/api/recent-scans*", lambda route: held.append(route), times=1)
+    with page.expect_request(lambda r: r.url.endswith(path)):
+        page.get_by_role("button", name="Lookup", exact=True).click()
+    _wait_held(page, held)
+    dialog = _open(page, card)
+    with page.expect_response(lambda r: r.url.endswith(path)) as answer:
+        held[0].continue_()
+    assert answer.value.ok and "No recent activity for this mode." in answer.value.text()
+    expect(dialog).to_be_visible()
+    dialog.locator("[data-retail-cancel]").click()
+    expect(page.locator("#scan-results")).to_have_text("No recent activity for this mode.")
     assert_page_quiet(page)

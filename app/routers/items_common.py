@@ -121,6 +121,7 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
             source = "openlibrary"
 
     hc_ids = {}
+    hc_result = None
     if not metadata and hc_token:
         hc_result = await hardcover.lookup_by_isbn(isbn13, client, token=hc_token)
         legs.append(hc_result)
@@ -140,7 +141,8 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
             source = "google"
 
     # Enrich with Hardcover data if primary source didn't have series/description
-    if metadata and hc_token and source != "hardcover":
+    # A preview never retries a Hardcover miss to enrich a later Google hit.
+    if metadata and hc_token and source != "hardcover" and (not preview or hc_result is None):
         if not metadata.get("series_name") or not metadata.get("description"):
             hc_enrich_result = await hardcover.lookup_by_isbn(isbn13, client, token=hc_token)
             legs.append(hc_enrich_result)
