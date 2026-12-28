@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Pick **Book** on Scan or Shelf Fill. If the shop barcode isn't recognised,
+  find the book by title or ISBN, correct the edition and confirm before saving.
+  Shelf keeps the shop barcode and ISBN separately and shows existing matches.
+
 ## [0.162.2] - 2026-12-28
 
 This release is about pages left open in a browser that several people or libraries share.

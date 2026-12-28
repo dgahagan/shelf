@@ -22,6 +22,8 @@ msgstr ""
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
 #: app/templates/intake.html:216 app/templates/item_edit.html:144
 #: app/templates/location_order.html:42 app/templates/valuation_report.html:80
+#: app/templates/fragments/retail_book.html:59
+#: app/templates/fragments/retail_book.html:88
 msgid "Title"
 msgstr "Titolo"
 
@@ -41,6 +43,7 @@ msgstr "Tipo"
 #: app/templates/fragments/manual_add_form.html:162
 #: app/templates/intake.html:245 app/templates/item_edit.html:105
 #: app/templates/item_edit.html:357 app/templates/item_edit.html:362
+#: app/templates/fragments/retail_book.html:112
 msgid "Location"
 msgstr "Posizione"
 
@@ -63,6 +66,7 @@ msgstr "Valore"
 #: app/templates/fragments/manual_add_form.html:157
 #: app/templates/item_edit.html:103 app/templates/item_edit.html:273
 #: app/templates/item_edit.html:277 app/templates/location_order.html:42
+#: app/templates/fragments/retail_book.html:89
 msgid "Series"
 msgstr "Serie"
 
@@ -70,12 +74,14 @@ msgstr "Serie"
 #: app/services/duplicates.py:90
 #: app/templates/fragments/manual_add_form.html:98
 #: app/templates/item_edit.html:160
+#: app/templates/fragments/retail_book.html:89
 msgid "Publisher"
 msgstr "Editore"
 
 #: app/browse_columns.py:71 app/services/audnexus.py:208
 #: app/templates/fragments/manual_add_form.html:101
 #: app/templates/fragments/music_match.html:29 app/templates/item_edit.html:161
+#: app/templates/fragments/retail_book.html:89
 msgid "Year"
 msgstr "Anno"
 
@@ -87,6 +93,7 @@ msgstr "Pagine"
 #: app/browse_columns.py:73 app/browse_filters.py:397
 #: app/services/duplicates.py:80 app/templates/account.html:32
 #: app/templates/browse.html:98 app/templates/item_edit.html:165
+#: app/templates/fragments/retail_book.html:89
 msgid "Language"
 msgstr "Lingua"
 
@@ -107,6 +114,7 @@ msgstr "ISBN/UPC"
 #: app/browse_columns.py:77 app/templates/fragments/item_tags.html:3
 #: app/templates/fragments/settings/tags.html:6
 #: app/templates/item_edit.html:107 app/templates/item_edit.html:479
+#: app/templates/fragments/retail_book.html:113
 msgid "Tags"
 msgstr "Tag"
 
@@ -164,6 +172,7 @@ msgid "Digitization"
 msgstr ""
 
 #: app/config.py:16
+#: app/routers/retail_books.py:209
 msgid "Book"
 msgstr "Libro"
 
@@ -1771,6 +1780,7 @@ msgstr "Non è nella tua collezione"
 
 #: app/routers/items.py:475 app/routers/items.py:695
 #: app/routers/items_catalog.py:324
+#: app/templates/fragments/retail_book.html:48
 msgid "Invalid ISBN"
 msgstr "ISBN non valido"
 
@@ -1791,10 +1801,12 @@ msgstr ""
 
 #: app/routers/items.py:669 app/routers/items_catalog.py:589
 #: app/routers/items_film_scan.py:396
+#: app/templates/fragments/retail_book.html:47
 msgid "Title is required"
 msgstr "Il titolo è obbligatorio"
 
 #: app/routers/items.py:702 app/routers/items_catalog.py:598
+#: app/templates/fragments/retail_book.html:49
 msgid "Invalid publish year"
 msgstr "Anno di pubblicazione non valido"
 
@@ -1928,6 +1940,7 @@ msgid "Unrecognised media type — pick one and try again"
 msgstr "Tipo di media non riconosciuto: scegline uno e riprova"
 
 #: app/routers/items_catalog.py:368
+#: app/templates/fragments/retail_book.html:56
 msgid "Could not fetch metadata for this ISBN"
 msgstr "Impossibile recuperare i dati per questo ISBN"
 
@@ -2012,6 +2025,7 @@ msgstr ""
 
 #: app/routers/items_covers.py:78 app/routers/valuation.py:111
 #: app/templates/fragments/book_search_results.html:35
+#: app/templates/fragments/retail_book.html:80
 msgid "No ISBN"
 msgstr "Nessun ISBN"
 
@@ -3648,6 +3662,7 @@ msgid "Subtitle"
 msgstr "Sottotitolo"
 
 #: app/services/audnexus.py:205 app/services/duplicates.py:75
+#: app/templates/fragments/retail_book.html:88
 msgid "Authors"
 msgstr "Autori"
 
@@ -3665,6 +3680,7 @@ msgid "Synopsis"
 msgstr "Sinossi"
 
 #: app/services/audnexus.py:212
+#: app/templates/fragments/retail_book.html:90
 msgid "Series number"
 msgstr "Numero nella serie"
 
@@ -4535,6 +4551,7 @@ msgid "Bgg id"
 msgstr ""
 
 #: app/services/duplicates.py:77 app/templates/item_edit.html:211
+#: app/templates/fragments/retail_book.html:90
 msgid "Description"
 msgstr "Descrizione"
 
@@ -6344,6 +6361,7 @@ msgid "Wishlist..."
 msgstr "Lista desideri..."
 
 #: app/templates/browse.html:73
+#: app/templates/fragments/retail_book.html:130
 msgid "Add to wishlist"
 msgstr "Aggiungi alla lista desideri"
 
@@ -7025,6 +7043,7 @@ msgstr ""
 #: app/templates/fragments/series_card.html:212 app/templates/home.html:226
 #: app/templates/intake.html:49 app/templates/item_edit.html:466
 #: app/templates/trip.html:117
+#: app/templates/fragments/scan_result.html:209
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -7567,6 +7586,7 @@ msgstr "in prestito"
 #: app/templates/fragments/settings/library.html:143
 #: app/templates/fragments/settings/tags.html:29
 #: app/templates/item_detail.html:381
+#: app/templates/fragments/retail_book.html:118
 msgid "Edit"
 msgstr "Modifica"
 
@@ -7787,6 +7807,9 @@ msgid "Identifiers printed on this edition."
 msgstr "Identificativi stampati su questa edizione."
 
 #: app/templates/item_edit.html:289
+#: app/templates/fragments/retail_book.html:25
+#: app/templates/fragments/retail_book.html:66
+#: app/templates/fragments/retail_book.html:88
 msgid "ISBN"
 msgstr "ISBN"
 
@@ -9999,6 +10022,7 @@ msgid "Add it by hand"
 msgstr "Aggiungilo a mano"
 
 #: app/templates/fragments/book_search_results.html:43
+#: app/templates/fragments/retail_book.html:85
 #, python-format
 msgid "No books found for \"%(query)s\". Try a different search."
 msgstr "Nessun libro trovato per \"%(query)s\". Prova una ricerca diversa."
@@ -11214,6 +11238,7 @@ msgstr "in lista desideri"
 
 #: app/templates/fragments/recent_scans.html:2
 #: app/templates/fragments/scan_result.html:436
+#: app/templates/fragments/retail_book.html:36
 msgid "duplicate"
 msgstr "duplicato"
 
@@ -12208,6 +12233,8 @@ msgid "%(n)s not yet ordered"
 msgstr "%(n)s ancora da ordinare"
 
 #: app/templates/fragments/shelf_fill_unplaced.html:14
+#: app/routers/shelf_fill.py:879
+#: app/routers/shelf_fill.py:898
 msgid "Filed, but Shelf Fill could not finish shelving it in order"
 msgstr ""
 
@@ -14210,4 +14237,76 @@ msgstr ""
 #: app/templates/fragments/settings/vision_refusal.html:15
 #, python-format
 msgid "The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved."
+msgstr ""
+
+#: app/routers/retail_books.py:181
+#: app/templates/fragments/retail_book.html:42
+msgid "This review is no longer available. Scan the book again."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:20
+msgid "Already in this library"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:26
+#: app/templates/fragments/scan_result.html:208
+msgid "Retailer barcode"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:30
+msgid "This number is already in use. Check copy labels and Trash before adding the book."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:50
+msgid "Check the series name and number."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:51
+msgid "The ISBN lookup did not match the selected book. Check the ISBN on your copy."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:52
+msgid "Check the length and spelling of the book details."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:63
+msgid "Search by title"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:70
+msgid "Look up ISBN"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:73
+msgid "Choose the matching book below"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:92
+msgid "Check the details against your copy."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:104
+#: app/templates/fragments/retail_book.html:107
+msgid "Review changes"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:114
+msgid "Reading status"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:130
+msgid "Confirm and save"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:135
+msgid "Search again"
+msgstr ""
+
+#: app/templates/fragments/scan_result.html:199
+#: app/templates/fragments/scan_result.html:205
+msgid "Find by title or ISBN"
+msgstr ""
+
+#: app/templates/fragments/scan_result.html:211
+msgid "Check the library before trying again. Shelf did not receive a reply."
 msgstr ""

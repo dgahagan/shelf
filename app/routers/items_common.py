@@ -40,7 +40,7 @@ from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_items_fields
 from app.services.item_write import update_item_fields as update_item_fields  # the two cover pickers call it here
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
-from app.services import fill_sessions, lists, restore_report
+from app.services import fill_sessions, lists, restore_report, retail_review
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ def _needs_settings(message: str) -> HTMLResponse:
 
 
 async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.AsyncClient,
-                           *, google_api_key: str | None = None
+                           *, google_api_key: str | None = None, preview: bool = False
                            ) -> tuple[dict | None, str, dict, provider_result.ProviderResult]:
     """Look up book metadata across sources.
 
@@ -144,7 +144,7 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
         if not metadata.get("series_name") or not metadata.get("description"):
             hc_enrich_result = await hardcover.lookup_by_isbn(isbn13, client, token=hc_token)
             legs.append(hc_enrich_result)
-            if hc_enrich_result.found:
+            if hc_enrich_result.found and (not preview or retail_review.agrees(metadata, hc_enrich_result.payload)):
                 hc_data = hc_enrich_result.payload
                 # Hardcover's name wins: its completeness check looks a series up by it
                 if hc_data.get("series_name"):
@@ -169,7 +169,7 @@ async def _lookup_metadata(isbn13: str, hc_token: str | None, client: httpx.Asyn
     if metadata and source == "dnb" and not metadata.get("series_name"):
         metadata.update(await dnb.ebook_series(metadata, client))
 
-    if not metadata:  # one line naming every leg; WARNING only if one failed (#190)
+    if not metadata and not preview:  # Do not record a review's ISBN in the log.
         level, summary = scan_outcome.cascade_log(legs)
         logger.log(level, "No metadata for ISBN %s: %s", isbn13, summary)
     return metadata, source, hc_ids, provider_result.combine(legs, provider="isbn-cascade")

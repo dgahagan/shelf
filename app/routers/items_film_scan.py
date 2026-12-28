@@ -178,6 +178,7 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
             {"status": "not_found", "isbn": upc_norm, "media_type": media_type,
+             "retail_miss": picked == "book" and not product and product_result.outcome == "no_match",
              "message": i18n.gettext("Not found — add manually below"), "preview_cover": None,
              "enrich_status": state, "enrich_provider": scan_outcome.provider_label(product_result),
              "locations": items_common._manual_form_locations()},

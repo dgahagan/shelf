@@ -57,6 +57,8 @@ Split from `app/routers/items_scan_modes.py` (`_find_item_by_barcode`, which is
 now a shim over `resolve`) by the copy-labels plan, 2026-10-19.
 """
 
+from contextlib import nullcontext
+
 from app.config import BOOK_MEDIA_TYPES, canonical_media_type
 from app.database import get_db
 from app.services import detect
@@ -139,7 +141,21 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
 
     `shelf_hint` is Shelf Fill's media-type choice; see the module docstring.
     """
-    with get_db() as db:
+    return _resolve(raw, shelf_hint=shelf_hint)
+
+
+def reserved(db, raw: str) -> bool:
+    """Is this exact copy label or product code taken, including in Trash?
+
+    For an edition review the caller checks both UPC spellings, and each
+    ISBN form. Use its transaction. Do not expose physical rows to the card.
+    """
+    return _resolve(raw, db=db) is not None
+
+
+def _resolve(raw: str, *, shelf_hint: str | None = None, db=None) -> Match | None:
+    exact_upc = db is not None
+    with nullcontext(db) if exact_upc else get_db() as db:
         # Physical on both tables, and so is the join: this read exists to
         # find the row the view hides, not to predict a UNIQUE violation
         # (G107's second class). A trashed copy or a trashed item must still
@@ -170,7 +186,7 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
         # to_isbn13() zero-pads a UPC-A into an ISBN-shaped string, so a UPC must
         # not be looked up against items.isbn — that is what mis-filed them (#20).
         is_isbn = barcode_type != "upc" and isbn_svc.to_isbn13(raw) is not None
-        upc_norm = upc_svc.normalize_upc(raw) if barcode_type == "upc" else None
+        upc_norm = (raw if exact_upc else upc_svc.normalize_upc(raw)) if barcode_type == "upc" else None
 
         if is_isbn:
             # The code as scanned, not `to_isbn13`'s answer: that computes a

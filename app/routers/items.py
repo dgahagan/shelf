@@ -22,7 +22,7 @@ from app.database import get_db, get_setting, gc_orphaned_series_meta
 from app.json_body import json_object
 from app.services import finish_together, isbn_holder, membership, reading
 from app.routers.series import MAX_SERIES_NAME
-from app.routers import items_browse, items_common
+from app.routers import items_browse, items_common, retail_books
 from app.routers import items_scan_modes, scan_copy_left, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.services import isbn as isbn_svc
@@ -447,7 +447,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
         # legacy UPC is stopped just above it.
         barcode_type = upc_svc.detect_barcode_type(raw)
         if barcode_type == "upc":
-            return await items_common._scan_upc(
+            response = await items_common._scan_upc(
                 request,
                 templates,
                 raw,
@@ -456,6 +456,9 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                 platform or None,
                 mode=mode,
             )
+            if (getattr(response, "context", None) or {}).get("retail_miss"):
+                return retail_books.offer(request, response, raw, mode, location_id, tags, reading_status)
+            return response
 
         # Check the digit of the ISBN as scanned — before any provider call, so
         # a mistyped ISBN never costs a lookup (#54). Not of its ISBN-13 form:

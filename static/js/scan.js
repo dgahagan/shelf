@@ -124,11 +124,21 @@ function scanPage() {
                     return r.text();
                 })
                 .then(function(html) {
-                    // A newer history load or an inserted scan card makes this snapshot stale.
-                    if (request === self.recentScansRequest && results.firstChild === firstResult) {
+                    function showHistory() {
+                        // A newer load, an inserted card or a possible filing supersedes this snapshot.
+                        if (request !== self.recentScansRequest || results.firstChild !== firstResult ||
+                                results.querySelector('[data-retail-uncertain]:not([hidden]), [data-retail-panel][inert]')) return;
+                        var dialog = results.querySelector('[data-retail-dialog][open]');
+                        if (dialog) {
+                            dialog.addEventListener('close', function () {
+                                if (dialog.isConnected) showHistory();
+                            }, {once: true});
+                            return;
+                        }
                         results.innerHTML = html;
                         htmx.process(results);
                     }
+                    showHistory();
                 })
                 .catch(function() {
                     showToast(t('Could not load recent scans'), 'error');

@@ -13,8 +13,8 @@ from app.auth import require_role
 from app.features import require_feature
 from app.config import MEDIA_TYPES
 from app.database import get_db, get_game_platforms
-from app.routers import items, items_common, items_film_scan, items_music_scan, items_scan_modes, scan_copy_left
-from app.services import barcode_resolve, fill_sessions, item_copies, locations as location_svc
+from app.routers import items, items_common, items_film_scan, items_music_scan, items_scan_modes, retail_books, scan_copy_left
+from app.services import barcode_resolve, fill_sessions, item_copies, locations as location_svc, retail_review
 from app.services import upc as upc_svc
 from app.services.item_write import update_item_fields
 
@@ -439,8 +439,12 @@ async def _claimed_filing(request: Request, fill: dict | None, raw: str, filing,
     return response, claim.entry, None
 
 
+class _PlacementChanged(Exception):
+    """The book was filed but this request must not place it now."""
+
+
 def _place_recording(fill, place, *, barcode, result, claimed=None, defaults=None,
-                     entry_id=None, location_id=None):
+                     entry_id=None, location_id=None, may_place=None):
     """Run ``place(db, anchor)`` and record its entry in one transaction; return ``placed``.
 
     Without a session this is the plain placement block. With one, the write
@@ -463,8 +467,11 @@ def _place_recording(fill, place, *, barcode, result, claimed=None, defaults=Non
     try:
         with get_db() as db:
             session = entry = anchor = None
-            if fill is not None:
+            if fill is not None or may_place is not None:
                 db.execute("BEGIN IMMEDIATE")
+            if may_place is not None and not may_place(db):
+                raise _PlacementChanged()
+            if fill is not None:
                 session = fill_sessions.open_session_for_write(
                     db, fill["session_id"], allow_finished=claimed is not None)
                 prior = fill_sessions.find_by_key(db, session["id"], fill["key"])
@@ -738,6 +745,12 @@ async def shelf_fill_scan(
     # outside this route, so `_place_item` below would never run and the book
     # would land with no shelf position under a "Filed this session" heading.
     card = _fill_card(fill, entry_id, raw, location_id, defaults)
+    if context.get("retail_ticket"):
+        # Even without an open session, a confirmed book needs a shelf position.
+        return retail_books.offer(
+            request, response, raw, "add", location_id, tags, "", card=card,
+            shelf=dict(shelf_fill=True, picker=media_type, platform=platform,
+                       session_id=fill["session_id"] if fill else None, entry=entry_id))
     if status in {"legacy_incomplete", "legacy_ambiguous"}:
         return request.app.state.templates.TemplateResponse(
             request,
@@ -843,7 +856,7 @@ def _render_unplaced(request, context, reason, location_id, fill=None):
 
 
 def _place_and_render(request, response, raw, location_id, fill=None, defaults=None,
-                      entry_id=None, claimed=None):
+                      entry_id=None, claimed=None, *, may_place=None):
     """Place a filed item and render Shelf Fill's card; else `response` as is."""
     context = getattr(response, "context", None) or {}
     item_id = context.get("item_id")
@@ -860,7 +873,10 @@ def _place_and_render(request, response, raw, location_id, fill=None, defaults=N
             placed = _place_recording(
                 fill, lambda db, anchor: _place_with_note(db, int(item_id), location_id, anchor),
                 barcode=raw, result=_moved_or_added, claimed=claimed, defaults=defaults,
-                entry_id=entry_id, location_id=location_id)
+                entry_id=entry_id, location_id=location_id, may_place=may_place)
+        except _PlacementChanged:
+            # Access may have changed. No fresh session, book or shelf details.
+            return _render_error(request, raw, i18n.gettext("Filed, but Shelf Fill could not finish shelving it in order"))
         except _Recorded as rec:
             return _render_recorded(request, fill, rec.entry)
         except _AlreadyDecided:
@@ -877,6 +893,9 @@ def _place_and_render(request, response, raw, location_id, fill=None, defaults=N
                 i18n.gettext("The session was deleted, so this scan is not in it."),
                 location_id)
         except (ValueError, sqlite3.Error) as exc:
+            if may_place is not None and isinstance(exc, sqlite3.Error):
+                # Even the lock or permission read can fail; no summary then.
+                return _render_error(request, raw, i18n.gettext("Filed, but Shelf Fill could not finish shelving it in order"))
             if status == "duplicate":
                 if isinstance(exc, ValueError):
                     return _render_error(request, raw, str(exc))
@@ -909,6 +928,42 @@ def _pick_defaults(tags: str, picker_type: str, picker_platform: str) -> dict:
     if picker_type.strip():
         defaults.update(media_type=picker_type.strip()[:32], platform=picker_platform[:100])
     return defaults
+
+
+@router.post("/api/shelf-fill/book-pick")
+async def shelf_fill_book_pick(
+    request: Request, ticket: str = Form(""), confirm_book: str = Form(""),
+    _=Depends(require_role("editor")), __=Depends(require_feature("shelf_fill")),
+):
+    """Only a new filing can place a book. A match must never move a copy."""
+    receipt = retail_review.read(request, ticket, confirming=True)
+    if receipt is None or confirm_book != "yes" or not receipt[0].shelf_fill:
+        return retail_books.refused(request)
+    scan, edition, expires = receipt
+    fill = _fill_context(request)
+    if not scan.location_id or scan.session_id != (fill["session_id"] if fill else None):
+        return retail_books.refused(request, scan.raw)
+    early = _preflight(request, fill, scan.raw, scan.entry)
+    if early is not None:
+        return early
+    defaults = _pick_defaults(scan.tags, scan.picker, scan.platform)
+    response, claimed, refusal = await _claimed_filing(
+        request, fill, scan.raw, retail_books.file_book(request, scan, edition, expires),
+        location_id=scan.location_id, entry_id=scan.entry, defaults=defaults)
+    if refusal is not None:
+        return refusal
+    if response.context.get("status") != "added" or not response.context.get("item_id"):
+        return response
+
+    def may_place(db):
+        # Filing consumed the claim. Recheck access and the exact unpositioned
+        # primary, not the now-resolved decision or a possibly finished session.
+        copy_id = response.context["retail_copy"]
+        return (copy_id is not None and retail_review.authorised(db, request, scan)
+                and retail_review.unplaced_copy(db, scan, response.context["item_id"]) == copy_id)
+
+    return _place_and_render(request, response, scan.raw, scan.location_id, fill, defaults, scan.entry,
+                             claimed, may_place=may_place)
 
 
 @router.post("/api/shelf-fill/music-pick")
