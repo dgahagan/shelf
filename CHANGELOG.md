@@ -6,6 +6,11 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- On Home, swipe along **Recently added** or use Previous and Next to check up
+  to 24 additions. Without JavaScript you still get the first eight and See more.
+
 ## [0.162.2] - 2026-12-28
 
 This release is about pages left open in a browser that several people or libraries share.

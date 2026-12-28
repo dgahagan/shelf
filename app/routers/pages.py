@@ -86,7 +86,7 @@ async def index(
         # One read snapshot (G228): an item started or paused between the reads
         # must not show in both In progress and Up next.
         db.execute("BEGIN")
-        summary = dashboard_summary(db, recent_limit=8)
+        summary = dashboard_summary(db, recent_limit=24)
         reading_goal = None
         if features.feature_enabled("stats"):
             card = reading_goals.card(db, _today().year)
