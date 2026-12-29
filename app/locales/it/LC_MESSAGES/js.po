@@ -64,15 +64,13 @@ msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina pe
 
 #: static/js/app.js:760 static/js/browse.js:829 static/js/csrf.js:135
 #: static/js/scan.js:521 static/js/shelf-fill.js:377
-#: static/js/retail-book.js:360
-#: static/js/retail-book.js:496
+#: static/js/shop-book-review.js:360 static/js/shop-book-review.js:496
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
 #: static/js/app.js:768 static/js/app.js:1126 static/js/scan-queue.js:194
 #: static/js/scan.js:585 static/js/shelf-fill.js:442
-#: static/js/retail-book.js:407
-#: static/js/retail-book.js:571
+#: static/js/shop-book-review.js:407 static/js/shop-book-review.js:571
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
 

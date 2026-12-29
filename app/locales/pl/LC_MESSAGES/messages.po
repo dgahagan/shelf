@@ -23,11 +23,11 @@ msgid "Switch back to yourself to do this."
 msgstr ""
 
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
-#: app/templates/intake.html:216 app/templates/item_edit.html:144
-#: app/templates/location_order.html:42 app/templates/valuation_report.html:80
 #: app/templates/fragments/retail_book.html:64
 #: app/templates/fragments/retail_book.html:94
-#: app/templates/fragments/retail_book.html:100
+#: app/templates/fragments/retail_book.html:100 app/templates/intake.html:216
+#: app/templates/item_edit.html:144 app/templates/location_order.html:42
+#: app/templates/valuation_report.html:80
 msgid "Title"
 msgstr ""
 
@@ -45,9 +45,9 @@ msgstr ""
 #: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:162
-#: app/templates/intake.html:245 app/templates/item_edit.html:105
-#: app/templates/item_edit.html:357 app/templates/item_edit.html:362
-#: app/templates/fragments/retail_book.html:124
+#: app/templates/fragments/retail_book.html:124 app/templates/intake.html:245
+#: app/templates/item_edit.html:105 app/templates/item_edit.html:357
+#: app/templates/item_edit.html:362
 msgid "Location"
 msgstr ""
 
@@ -68,24 +68,23 @@ msgstr ""
 #: app/services/audnexus.py:211 app/services/duplicates.py:93
 #: app/templates/browse.html:82
 #: app/templates/fragments/manual_add_form.html:157
-#: app/templates/item_edit.html:103 app/templates/item_edit.html:273
-#: app/templates/item_edit.html:277 app/templates/location_order.html:42
-#: app/templates/fragments/retail_book.html:95
+#: app/templates/fragments/retail_book.html:95 app/templates/item_edit.html:103
+#: app/templates/item_edit.html:273 app/templates/item_edit.html:277
+#: app/templates/location_order.html:42
 msgid "Series"
 msgstr ""
 
 #: app/browse_columns.py:70 app/services/audnexus.py:207
 #: app/services/duplicates.py:90
 #: app/templates/fragments/manual_add_form.html:98
-#: app/templates/item_edit.html:160
-#: app/templates/fragments/retail_book.html:95
+#: app/templates/fragments/retail_book.html:95 app/templates/item_edit.html:160
 msgid "Publisher"
 msgstr ""
 
 #: app/browse_columns.py:71 app/services/audnexus.py:208
 #: app/templates/fragments/manual_add_form.html:101
-#: app/templates/fragments/music_match.html:29 app/templates/item_edit.html:161
-#: app/templates/fragments/retail_book.html:95
+#: app/templates/fragments/music_match.html:29
+#: app/templates/fragments/retail_book.html:95 app/templates/item_edit.html:161
 msgid "Year"
 msgstr ""
 
@@ -96,8 +95,8 @@ msgstr ""
 
 #: app/browse_columns.py:73 app/browse_filters.py:397
 #: app/services/duplicates.py:80 app/templates/account.html:32
-#: app/templates/browse.html:98 app/templates/item_edit.html:165
-#: app/templates/fragments/retail_book.html:95
+#: app/templates/browse.html:98 app/templates/fragments/retail_book.html:95
+#: app/templates/item_edit.html:165
 msgid "Language"
 msgstr ""
 
@@ -116,9 +115,9 @@ msgid "ISBN/UPC"
 msgstr ""
 
 #: app/browse_columns.py:77 app/templates/fragments/item_tags.html:3
+#: app/templates/fragments/retail_book.html:125
 #: app/templates/fragments/settings/tags.html:6
 #: app/templates/item_edit.html:107 app/templates/item_edit.html:479
-#: app/templates/fragments/retail_book.html:125
 msgid "Tags"
 msgstr ""
 
@@ -175,8 +174,7 @@ msgstr ""
 msgid "Digitization"
 msgstr ""
 
-#: app/config.py:16
-#: app/routers/retail_books.py:298
+#: app/config.py:16 app/routers/retail_books.py:298
 msgid "Book"
 msgstr ""
 
@@ -1792,8 +1790,7 @@ msgid "Not in your collection"
 msgstr ""
 
 #: app/routers/items.py:475 app/routers/items.py:695
-#: app/routers/items_catalog.py:324
-#: app/templates/fragments/retail_book.html:53
+#: app/routers/items_catalog.py:324 app/templates/fragments/retail_book.html:53
 msgid "Invalid ISBN"
 msgstr ""
 
@@ -1952,8 +1949,7 @@ msgstr ""
 msgid "Unrecognised media type — pick one and try again"
 msgstr ""
 
-#: app/routers/items_catalog.py:368
-#: app/templates/fragments/retail_book.html:61
+#: app/routers/items_catalog.py:368 app/templates/fragments/retail_book.html:61
 msgid "Could not fetch metadata for this ISBN"
 msgstr ""
 
@@ -3675,8 +3671,7 @@ msgid "United States"
 msgstr ""
 
 #: app/services/audnexus.py:204 app/services/duplicates.py:91
-#: app/templates/item_edit.html:145
-#: app/templates/fragments/retail_book.html:94
+#: app/templates/fragments/retail_book.html:94 app/templates/item_edit.html:145
 msgid "Subtitle"
 msgstr ""
 
@@ -3698,8 +3693,7 @@ msgstr ""
 msgid "Synopsis"
 msgstr ""
 
-#: app/services/audnexus.py:212
-#: app/templates/fragments/retail_book.html:96
+#: app/services/audnexus.py:212 app/templates/fragments/retail_book.html:96
 msgid "Series number"
 msgstr ""
 
@@ -4570,8 +4564,8 @@ msgstr ""
 msgid "Bgg id"
 msgstr ""
 
-#: app/services/duplicates.py:77 app/templates/item_edit.html:211
-#: app/templates/fragments/retail_book.html:96
+#: app/services/duplicates.py:77 app/templates/fragments/retail_book.html:96
+#: app/templates/item_edit.html:211
 msgid "Description"
 msgstr ""
 
@@ -6383,8 +6377,7 @@ msgstr ""
 msgid "Wishlist..."
 msgstr ""
 
-#: app/templates/browse.html:73
-#: app/templates/fragments/retail_book.html:142
+#: app/templates/browse.html:73 app/templates/fragments/retail_book.html:142
 msgid "Add to wishlist"
 msgstr ""
 
@@ -7062,12 +7055,12 @@ msgstr ""
 #: app/templates/fragments/item_copy_departure.html:72
 #: app/templates/fragments/item_copy_edit.html:118
 #: app/templates/fragments/music_match.html:39
+#: app/templates/fragments/retail_card.html:22
 #: app/templates/fragments/series_card.html:159
 #: app/templates/fragments/series_card.html:173
 #: app/templates/fragments/series_card.html:212 app/templates/home.html:226
 #: app/templates/intake.html:49 app/templates/item_edit.html:466
 #: app/templates/trip.html:117
-#: app/templates/fragments/retail_card.html:22
 msgid "Cancel"
 msgstr ""
 
@@ -7831,12 +7824,12 @@ msgstr ""
 msgid "Identifiers printed on this edition."
 msgstr ""
 
-#: app/templates/item_edit.html:289
 #: app/templates/fragments/retail_book.html:26
 #: app/templates/fragments/retail_book.html:71
 #: app/templates/fragments/retail_book.html:84
 #: app/templates/fragments/retail_book.html:94
 #: app/templates/fragments/retail_book.html:100
+#: app/templates/item_edit.html:289
 msgid "ISBN"
 msgstr ""
 
@@ -12297,9 +12290,8 @@ msgstr ""
 msgid "%(n)s not yet ordered"
 msgstr ""
 
+#: app/routers/shelf_fill.py:884 app/routers/shelf_fill.py:903
 #: app/templates/fragments/shelf_fill_unplaced.html:14
-#: app/routers/shelf_fill.py:884
-#: app/routers/shelf_fill.py:903
 msgid "Filed, but Shelf Fill could not finish shelving it in order"
 msgstr ""
 
@@ -14312,8 +14304,7 @@ msgstr ""
 msgid "The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved."
 msgstr ""
 
-#: app/routers/retail_books.py:263
-#: app/templates/fragments/retail_book.html:47
+#: app/routers/retail_books.py:263 app/templates/fragments/retail_book.html:47
 #: app/templates/fragments/retail_open.html:9
 msgid "This review is no longer available. Scan the book again."
 msgstr ""
@@ -14376,8 +14367,8 @@ msgstr ""
 msgid "Search again"
 msgstr ""
 
-#: app/templates/fragments/retail_open.html:6
 #: app/templates/fragments/retail_card.html:18
+#: app/templates/fragments/retail_open.html:6
 msgid "Find by title or ISBN"
 msgstr ""
 
