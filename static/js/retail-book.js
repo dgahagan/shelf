@@ -227,9 +227,13 @@
             combined.className = 'whitespace-pre-wrap wrap-anywhere';
             combined.tabIndex = 0;
             combined.textContent = sections.join('\n\n');
+            // Select the text itself. If it ends in a newline, give the
+            // final empty line a box outside the selected range.
+            var content = combined.firstChild;
+            if (content.data.endsWith('\n')) combined.append(document.createElement('br'));
             function selectFields() {
                 var selection = window.getSelection();
-                if (selection) selection.selectAllChildren(combined);
+                if (selection) selection.setBaseAndExtent(content, 0, content, content.length);
             }
             combined.addEventListener('focus', selectFields);
             combined.addEventListener('click', selectFields);

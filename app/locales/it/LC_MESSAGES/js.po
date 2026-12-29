@@ -63,15 +63,15 @@ msgid "No reply from Shelf. If you made a change, reload to check whether it was
 msgstr "Nessuna risposta da Shelf. Se hai fatto modifiche, ricarica la pagina per verificare se sono state salvate."
 
 #: static/js/app.js:760 static/js/browse.js:829 static/js/csrf.js:135
-#: static/js/retail-book.js:356 static/js/shelf-fill.js:377
-#: static/js/retail-book.js:492
+#: static/js/retail-book.js:360 static/js/shelf-fill.js:377
+#: static/js/retail-book.js:496
 #: static/js/scan.js:538
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
 #: static/js/app.js:768 static/js/app.js:1126 static/js/scan-queue.js:194
-#: static/js/retail-book.js:403 static/js/shelf-fill.js:442
-#: static/js/retail-book.js:567
+#: static/js/retail-book.js:407 static/js/shelf-fill.js:442
+#: static/js/retail-book.js:571
 #: static/js/scan.js:602
 msgid "Scan failed"
 msgstr "Scansione non riuscita"

@@ -719,7 +719,13 @@ def test_detached_ack_shares_progress_with_another_request(
     # A second HTMX request with its own sender and no replacement content.
     waiting = []
     path = "/api/recent-scans?mode=add"
-    page.route("**" + path, lambda route: waiting.append(route), times=1)
+
+    def hold_other(route):
+        waiting.append(route)
+
+    # Keep interception active until both replies have been released. Two
+    # one-shot routes can leave Playwright with no handlers after the first reply.
+    page.route("**" + path, hold_other)
     page.locator("#scan-results").evaluate("""(list, path) => {
         list.addEventListener('htmx:beforeSend', e => {
             e.detail.xhr.addEventListener('loadend', () => { list.dataset.otherEnded = 'yes'; }, {once: true});
@@ -735,8 +741,12 @@ def test_detached_ack_shares_progress_with_another_request(
 
     first, last = (release, finish_other) if ack_first else (finish_other, release)
     first()
+    still_pending = "data-other-ended" if ack_first else "data-ack-ended"
+    assert page.locator("#scan-results").get_attribute(still_pending) is None
     assert bar.evaluate("el => el.style.opacity === '1' && parseFloat(el.style.width) < 100")
     last()
+    page.unroute("**" + path, hold_other)
+    assert len(waiting) == 1
     expect(bar).to_have_css("opacity", "0")
     page.locator("#scan-results").evaluate("(list, el) => list.prepend(el)", parked)
     expect(ack).to_be_enabled()
