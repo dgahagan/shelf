@@ -137,3 +137,62 @@ def test_migration_149_runs_with_or_without_the_column(tmp_path, has_column):
     with database.get_db(path) as db:
         assert "can_write" in [r["name"] for r in db.execute("PRAGMA table_info(api_tokens)")]
         assert db.execute("SELECT 1 FROM schema_version WHERE version = 149").fetchone()
+
+
+def test_every_status_the_scan_names_is_documented():
+    from pathlib import Path
+
+    from app.routers import api_v1_write
+
+    doc = Path(__file__).resolve().parents[1].joinpath("docs", "API.md").read_text()
+    for status, ok in api_v1_write.STATUSES.items():
+        assert f"| `{status}` | `{str(ok).lower()}` |" in doc, status
+
+
+@pytest.mark.parametrize("status,ok", [("not_owned", False), ("in_trash", False),
+                                       ("legacy_incomplete", False), ("found", True),
+                                       ("something_new", False)])
+def test_ok_follows_the_status(status, ok):
+    from types import SimpleNamespace
+
+    from app.routers import api_v1_write
+
+    card = SimpleNamespace(template=SimpleNamespace(name="fragments/scan_result.html"),
+                           context={"status": status})
+    answer = api_v1_write._from_card(card)
+    assert answer["ok"] is ok
+    assert answer["status"] == (status if status in api_v1_write.STATUSES else "error")
+
+
+def test_media_type_defaults_to_auto():
+    from app.routers import api_v1_write
+
+    assert api_v1_write.ScanRequest(code=ISBN).media_type == "auto"
+
+
+def test_auto_is_accepted(client, writer):
+    assert _scan(client, writer, media_type="auto").status_code == 200
+
+
+@pytest.mark.parametrize("body", [{}, {"code": ""}, {"code": ISBN, "location_id": "x"}])
+def test_a_body_that_does_not_validate_uses_the_v1_error(client, writer, body):
+    resp = client.post(SCAN, json=body, headers=writer)
+    assert resp.status_code == 422
+    assert resp.json()["error"] == "invalid_parameter"
+    assert resp.headers["cache-control"] == "no-store"
+
+
+def test_every_refusal_is_not_stored(client, viewer_client, writer):
+    for resp in (viewer_client.post(SCAN, json={"code": ISBN}),
+                 client.post(SCAN, content=b"{", headers={**writer, "Content-Type": "application/json"}),
+                 client.put(SCAN, headers=writer),
+                 client.post(SCAN, json={"code": ISBN, "mode": "nope"}, headers=writer),
+                 _scan(client, {**writer, "Origin": "https://evil.example"})):
+        assert resp.status_code >= 400
+        assert resp.headers["cache-control"] == "no-store"
+
+
+def test_a_viewer_cannot_make_a_write_token(viewer_client):
+    made = viewer_client.post("/api/tokens", data={"name": "phone", "can_write": "1"}).json()
+    assert made["ok"] is False
+    assert "token" not in made

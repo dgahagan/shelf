@@ -144,10 +144,12 @@
                         {{ _('Create') }}
                     </button>
                 </div>
+                {% if user and user.role in ('admin', 'editor') %}
                 <label class="flex items-center gap-2 text-sm">
                     <input x-model="canWrite" type="checkbox" data-testid="api-token-can-write">
                     <span>{{ _('Allow changes') }}</span>
                 </label>
+                {% endif %}
                 <template x-if="result">
                     <p :data-announce="result.ok ? 'status' : 'error'" :class="result.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" data-testid="api-token-result" x-text="result.message"></p>
                 </template>

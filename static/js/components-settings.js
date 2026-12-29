@@ -1229,6 +1229,7 @@ document.addEventListener('alpine:init', function () {
                 if (!d.ok) { self.result = d; return; }
                 self.created = d;
                 self.newName = '';
+                self.canWrite = false;
                 await self.load();
             },
             async revoke(id, name) {

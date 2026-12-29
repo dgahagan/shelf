@@ -8,26 +8,50 @@ The routes and their JSON are a public contract: fields may be added, never
 removed or renamed.
 """
 
+import sqlite3
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import household, i18n
+from app import i18n
 from app.auth import require_role
 from app.config import MEDIA_TYPES
 from app.database import get_db
 from app.features import require_feature
 from app.routers import items
-from app.services import barcode_resolve
+from app.services import barcode_resolve, private_guard
 
 router = APIRouter(prefix="/api/v1", tags=["v1-write"])
 
 SCAN_MODES = ("add", "wishlist", "move", "lookup")
 
+#: Every status a scan can answer with, and whether it is `ok`: did the scan
+#: find or do what was asked? Part of the contract, and listed in docs/API.md.
+STATUSES = {
+    "added": True,
+    "wishlisted": True,
+    "restored": True,
+    "promoted": True,
+    "duplicate": True,
+    "found": True,
+    "moved": True,
+    "not_found": False,
+    "not_owned": False,
+    "in_trash": False,
+    "copy_left": False,
+    "legacy_incomplete": False,
+    "needs_choice": False,
+    "error": False,
+}
+# Cards that ask a person to pick, whichever template draws them.
+_CHOICES = frozenset({"legacy_ambiguous", "film_choice", "music_choice"})
+
 
 class ScanResult(BaseModel):
     ok: bool
-    status: str
+    status: Literal[tuple(STATUSES)]
     message: str | None
     item_id: int | None
     title: str | None
@@ -50,7 +74,7 @@ class TokenInfo(BaseModel):
 class ScanRequest(BaseModel):
     code: str = Field(min_length=1, max_length=64)
     mode: str = "add"
-    media_type: str = "book"
+    media_type: str = "auto"
     location_id: int | None = Field(default=None, ge=1, le=2**53)
 
 
@@ -64,30 +88,19 @@ def _invalid(parameter: str) -> JSONResponse:
          "message": f"Invalid value: {parameter}"}, status_code=422)  # i18n: ok — API error for programs
 
 
-def _answer(status: str, *, ok: bool, message: str | None = None, item_id: int | None = None,
+def _answer(status: str, *, message: str | None = None, item_id: int | None = None,
             title: str | None = None, authors: str | None = None) -> dict:
-    return {"ok": ok, "status": status, "message": message, "item_id": item_id,
+    return {"ok": STATUSES[status], "status": status, "message": message, "item_id": item_id,
             "title": title, "authors": authors}
 
 
 def _already_in_library() -> dict:
     """All a token is told about an item it may not read."""
-    return _answer("duplicate", ok=True, message=i18n.gettext("Already in the library"))
+    return _answer("duplicate", message=i18n.gettext("Already in the library"))
 
 
 def _is_token(request: Request) -> bool:
     return "token_can_write" in request.state.user
-
-
-def _is_private(item_id: int) -> bool:
-    """True when the item exists for members and not for a token."""
-    query = "SELECT 1 FROM items_live WHERE id = ?"
-    with get_db() as db:
-        if db.execute(query, (item_id,)).fetchone() is None:
-            return False
-    with household.public_scope():
-        with get_db() as db:
-            return db.execute(query, (item_id,)).fetchone() is None
 
 
 def _names_private_item(code: str) -> bool:
@@ -111,13 +124,36 @@ def _from_card(response) -> dict:
     """
     context = getattr(response, "context", None) or {}
     status = context.get("status")
-    if response.template.name != "fragments/scan_result.html" or not status:
-        return _answer("needs_choice", ok=False)
+    if status in _CHOICES or response.template.name != "fragments/scan_result.html":
+        return _answer("needs_choice")
     message = context.get("message")
     return _answer(
-        status, ok=status not in ("error", "not_found", "offline", "unavailable"),
+        status if status in STATUSES else "error",
         message=str(message) if message else None, item_id=context.get("item_id"),
         title=context.get("title"), authors=context.get("authors"))
+
+
+async def _run(request: Request, handler) -> dict:
+    """Call a Scan page handler and answer as this credential may hear it.
+
+    For a token the database refuses every write to a private item while the
+    handler runs, and an answer about one is replaced.
+    """
+    if not _is_token(request):
+        return _from_card(await handler())
+    with private_guard.refusing_private_writes() as refused:
+        try:
+            response = await handler()
+        except sqlite3.Error:
+            if not refused:
+                raise
+            return _already_in_library()
+    if refused:
+        return _already_in_library()
+    result = _from_card(response)
+    if result["item_id"] and private_guard.is_private(result["item_id"]):
+        return _already_in_library()
+    return result
 
 
 @router.post("/scan", response_model=ScanResult, dependencies=[Depends(_no_store)])
@@ -129,21 +165,16 @@ async def scan(
     """Do what a scan on the Scan page does, and say what happened."""
     if body.mode not in SCAN_MODES:
         return _invalid("mode")
-    if body.media_type not in MEDIA_TYPES:
+    if body.media_type != "auto" and body.media_type not in MEDIA_TYPES:
         return _invalid("media_type")
-    token = _is_token(request)
     code = body.code.strip()
-    if token and _names_private_item(code):
+    if _is_token(request) and _names_private_item(code):
         return _already_in_library()
-    result = _from_card(await items.scan_isbn(
+    return await _run(request, lambda: items.scan_isbn(
         request, isbn=code, media_type=body.media_type,
         location_id=body.location_id, platform="", mode=body.mode,
         borrower_id=None, legacy_confirm_isbn13="",
         legacy_supplement="", tags="", reading_status="", audit_id="", _=user))
-    # The handler can reach an item by more than its barcode (a title match).
-    if token and result["item_id"] and _is_private(result["item_id"]):
-        return _already_in_library()
-    return result
 
 
 @router.api_route("/locations", methods=["GET", "HEAD"], response_model=LocationList,

@@ -803,6 +803,10 @@ def _raise_insufficient_role(request: Request):
         resp = HTMLResponse(status_code=403)
         resp.headers["HX-Redirect"] = "/login"
         raise _ResponseException(resp)
+    if request.url.path.startswith("/api/v1/"):
+        raise _ResponseException(JSONResponse(
+            {"error": "forbidden", "ok": False, "message": "Forbidden"},  # i18n: ok — API error for programs
+            status_code=403))
     if request.url.path.startswith("/api/"):
         raise _ResponseException(HTMLResponse("Forbidden", status_code=403))
     raise _ResponseException(RedirectResponse(url="/browse", status_code=303))

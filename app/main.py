@@ -105,6 +105,9 @@ logging.getLogger("app").addHandler(_db_handler)
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         response = await call_next(request)
+        # No v1 error is worth keeping, whichever stage refused.
+        if response.status_code >= 400 and _is_v1(request.url.path):
+            response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         # Browsers ignore HSTS over http://, and behind a trusted TLS proxy the scheme is already https.
         if request.url.scheme == "https":
@@ -1471,10 +1474,13 @@ _PATH_RANGE_ERRORS = frozenset({"less_than_equal", "greater_than_equal"})
 @app.exception_handler(RequestValidationError)
 async def row_id_range_handler(request: Request, exc: RequestValidationError):
     errors = exc.errors()
+    path = request.url.path
+    if _is_v1(path) and errors and not all(e["loc"][:1] == ("path",) for e in errors):
+        field = errors[0]["loc"][-1]
+        return api_v1._invalid(field if isinstance(field, str) else "body", "Invalid request body")  # i18n: ok — API error for programs
     if not errors or not all(e["loc"][:1] == ("path",) and e["type"] in _PATH_RANGE_ERRORS
                              for e in errors):
         return await request_validation_exception_handler(request, exc)
-    path = request.url.path
     if _is_v1(path):
         return api_v1._not_found()
     message = i18n.gettext("Not found")

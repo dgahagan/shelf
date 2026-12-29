@@ -687,7 +687,7 @@ async def list_upcoming(
 _SCHEMA: dict | None = None
 
 _SCHEMA_DESCRIPTION = (
-    "Shelf's read-only, versioned JSON API. Authenticate with an API token "
+    "Shelf's versioned JSON API. Authenticate with an API token "
     "(`Authorization: Bearer <token>`) or a session cookie. Within v1, changes "
     "are additive only. See docs/API.md."
 )
@@ -704,11 +704,14 @@ def _schema() -> dict:
         # leaves it out; the warning about the duplicate is expected here.
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message="Duplicate Operation ID")
+            from app.routers import api_v1_write  # deferred: not needed to serve reads
+
             schema = get_openapi(
                 title="Shelf API",
                 version="1",
                 description=_SCHEMA_DESCRIPTION,
-                routes=[r for r in router.routes if getattr(r, "include_in_schema", False)],
+                routes=[r for r in [*router.routes, *api_v1_write.router.routes]
+                        if getattr(r, "include_in_schema", False)],
             )
         for operations in schema.get("paths", {}).values():
             operations.pop("head", None)

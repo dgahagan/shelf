@@ -254,7 +254,7 @@ each option before anything is sent.
 - **[RomM](https://romm.app)** — sync a self-hosted RomM server's digital game library. A RomM game gets its own record rather than being matched onto a physical cartridge you already own; link the two yourself. See [RomM](docs/romm.md)
 - **[Komga](https://komga.org)** — sync a self-hosted Komga server's digital comics and manga, matching on ISBN where one exists. A library's Comic/Manga kind is kept apart from Shelf's own media type, so it never reclassifies an item you catalogued by hand. See [Komga](docs/komga.md)
 - **[ISBNdb](https://isbndb.com)** — collection valuation with list prices for insurance documentation, and wishlist price alerts
-- **Homelab integration** — read-only API tokens and `/api/v1/stats` for Homepage, Homarr and Home Assistant, and a documented read-only JSON API. See [Homelab integration](docs/homelab-integration.md) and [API](docs/API.md)
+- **Homelab integration** — API tokens and `/api/v1/stats` for Homepage, Homarr and Home Assistant, and a documented JSON API. See [Homelab integration](docs/homelab-integration.md) and [API](docs/API.md)
 
 ### Store Mode (Offline PWA)
 
@@ -324,7 +324,7 @@ To let family claim presents without you seeing who claimed what, use
 |-------|-----------|
 | Backend | Python 3.12, FastAPI, SQLite (WAL mode) |
 | Frontend | Jinja2, HTMX, Alpine.js, Tailwind CSS |
-| Auth | bcrypt, JWT in HTTP-only cookies, `Secure` whenever the browser connects over HTTPS; read-only bearer tokens on `/api/v1` |
+| Auth | bcrypt, JWT in HTTP-only cookies, `Secure` whenever the browser connects over HTTPS; bearer tokens on `/api/v1`, read-only unless allowed to make changes |
 | Container | Docker, non-root user, self-signed HTTPS |
 
 ## Roles

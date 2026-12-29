@@ -8,7 +8,7 @@ from typing import Callable, Sequence
 
 from app import household
 from app.config import DATABASE_PATH, COVERS_DIR
-from app.services import national, series_defaults, series_names, series_number, word_search
+from app.services import national, private_guard, series_defaults, series_names, series_number, word_search
 
 logger = logging.getLogger(__name__)
 
@@ -3038,6 +3038,7 @@ def get_db(path: Path | None = None):
     # this connection's TEMP `_scope` once, now. A `household_scope()` entered
     # later does not reach this connection (app/household.py).
     household.open_scope(conn)
+    private_guard.install(conn)
     try:
         yield conn
         conn.commit()

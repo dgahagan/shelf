@@ -156,6 +156,30 @@ PINNED = {
         "due_date",
         "overdue",
     },
+    "ScanRequest": {
+        "code",
+        "mode",
+        "media_type",
+        "location_id",
+    },
+    "ScanResult": {
+        "ok",
+        "status",
+        "message",
+        "item_id",
+        "title",
+        "authors",
+    },
+    "Named": {
+        "id",
+        "name",
+    },
+    "LocationList": {
+        "locations",
+    },
+    "TokenInfo": {
+        "can_write",
+    },
     "SeriesResponse": {
         "series",
         "total",
@@ -197,8 +221,9 @@ PINNED = {
 
 def _model(name):
     import app.routers.api_v1 as api_v1
+    import app.routers.api_v1_write as api_v1_write
 
-    return getattr(api_v1, name)
+    return getattr(api_v1, name, None) or getattr(api_v1_write, name)
 
 
 @pytest.mark.parametrize("name", sorted(PINNED))
@@ -222,12 +247,13 @@ def test_the_field_set_is_exactly_the_pin(name):
 
 def test_every_v1_model_is_pinned():
     import app.routers.api_v1 as api_v1
+    import app.routers.api_v1_write as api_v1_write
     from pydantic import BaseModel
 
     defined = {
-        n for n, v in vars(api_v1).items()
+        n for module in (api_v1, api_v1_write) for n, v in vars(module).items()
         if isinstance(v, type) and issubclass(v, BaseModel) and v is not BaseModel
-        and v.__module__ == api_v1.__name__
+        and v.__module__ == module.__name__
     }
     assert defined, "found no BaseModel in app.routers.api_v1"
     assert defined == set(PINNED), (
