@@ -22,6 +22,8 @@
     </article>
     {% endfor %}
 </div>
+{% elif search_notice %}
+<p class="text-xs text-shelf-warning">{{ search_notice }}</p>
 {% elif query %}
 <p class="text-xs text-shelf-muted">{{ _('No matching Google Books magazine titles were found. Try a shorter publication title or use the exact-barcode links below.') }}</p>
 {% endif %}

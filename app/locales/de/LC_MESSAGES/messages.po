@@ -1987,7 +1987,7 @@ msgstr "Hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 msgid "Added: %(title)s"
 msgstr "Hinzugefügt: %(title)s"
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:456
+#: app/routers/items_common.py:61 app/routers/periodicals.py:466
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr "Aus dem Papierkorb wiederhergestellt: %(title)s"
@@ -2466,7 +2466,7 @@ msgstr "Diese Veröffentlichung ist auf diesem Server schon in einer anderen Bib
 msgid "Choose a music format before adding this release"
 msgstr "Wähle ein Musikformat, bevor du diese Veröffentlichung hinzufügst"
 
-#: app/routers/music.py:381 app/routers/periodicals.py:343
+#: app/routers/music.py:381 app/routers/periodicals.py:353
 msgid "Selected location no longer exists"
 msgstr "Der gewählte Ort existiert nicht mehr"
 
@@ -2624,8 +2624,8 @@ msgstr "In den letzten 12 Monaten kein Buch abgeschlossen"
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr "Diese Person hat noch etwas ausgeliehen – nimm es zurück, bevor du sie entfernst."
 
-#: app/routers/periodicals.py:48 app/routers/periodicals.py:235
-#: app/routers/periodicals.py:270
+#: app/routers/periodicals.py:48 app/routers/periodicals.py:244
+#: app/routers/periodicals.py:279
 msgid "A valid periodical barcode is required"
 msgstr "Ein gültiger Zeitschriften-Barcode ist erforderlich"
 
@@ -2657,24 +2657,36 @@ msgstr "Zu dieser ISSN gibt es keine Angaben. Trage unten den Titel der Publikat
 msgid "Publication metadata was unavailable; confirm the publication below."
 msgstr "Angaben zur Publikation waren nicht verfügbar; bestätige unten die Publikation."
 
-#: app/routers/periodicals.py:278
+#: app/routers/periodicals.py:225
+msgid "Google Books is rate-limiting requests. Try again in a minute, or use the exact-barcode link below."
+msgstr "Google Books begrenzt gerade die Anfragen. Versuche es in einer Minute noch einmal oder nutze unten den Link zum genauen Barcode."
+
+#: app/routers/periodicals.py:226
+msgid "Google Books rejected the key. A server admin can check it in Settings. You can also search for the exact barcode below."
+msgstr "Google Books hat den Schlüssel abgelehnt. Ein Server-Admin kann ihn in den Einstellungen prüfen. Du kannst auch unten nach dem genauen Barcode suchen."
+
+#: app/routers/periodicals.py:227
+msgid "Google Books could not be reached. Try again, or use the exact-barcode link below."
+msgstr "Google Books war nicht erreichbar. Versuche es noch einmal oder nutze unten den Link zum genauen Barcode."
+
+#: app/routers/periodicals.py:288
 msgid "That magazine result is no longer available. Try another result."
 msgstr "Dieser Treffer ist nicht mehr verfügbar. Versuche einen anderen."
 
-#: app/routers/periodicals.py:304
+#: app/routers/periodicals.py:314
 msgid "Google Books result selected. Confirm the concrete issue details before adding it."
 msgstr "Treffer von Google Books übernommen. Prüfe die Angaben zur Ausgabe, bevor du sie hinzufügst."
 
-#: app/routers/periodicals.py:367
+#: app/routers/periodicals.py:377
 msgid "A valid periodical barcode and publication title are required"
 msgstr "Ein gültiger Zeitschriften-Barcode und ein Titel der Zeitschrift sind erforderlich"
 
-#: app/routers/periodicals.py:449
+#: app/routers/periodicals.py:459
 #, python-format
 msgid "Now owned: %(title)s"
 msgstr ""
 
-#: app/routers/periodicals.py:450
+#: app/routers/periodicals.py:460
 #, python-format
 msgid "Already in Shelf: %(title)s"
 msgstr ""
@@ -11078,7 +11090,7 @@ msgstr "Keine passenden Seiten"
 msgid "Use result"
 msgstr "Ergebnis übernehmen"
 
-#: app/templates/fragments/periodical_assisted_results.html:26
+#: app/templates/fragments/periodical_assisted_results.html:28
 msgid "No matching Google Books magazine titles were found. Try a shorter publication title or use the exact-barcode links below."
 msgstr "Bei Google Books wurden keine passenden Zeitschriftentitel gefunden. Versuche einen kürzeren Titel oder nutze die Links zum genauen Barcode unten."
 
@@ -11269,7 +11281,8 @@ msgid "restored"
 msgstr "wiederhergestellt"
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "checked_out"
+#: app/templates/fragments/scan_result.html:422
+msgid "lent"
 msgstr "verliehen"
 
 #: app/templates/fragments/recent_scans.html:2
@@ -11298,27 +11311,24 @@ msgid "elsewhere"
 msgstr "woanders"
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "marked_read"
-msgstr "als fertig markiert"
-
-#: app/templates/fragments/recent_scans.html:2
-msgid "not_found"
+#: app/templates/fragments/scan_result.html:189
+#: app/templates/fragments/scan_result.html:429
+msgid "not found"
 msgstr "nicht gefunden"
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "not_owned"
-msgstr "nicht im Besitz"
-
-#: app/templates/fragments/recent_scans.html:2
-msgid "already_checked_out"
+#: app/templates/fragments/scan_result.html:431
+msgid "already lent"
 msgstr "schon verliehen"
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "not_checked_out"
+#: app/templates/fragments/scan_result.html:432
+msgid "not lent"
 msgstr "nicht verliehen"
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "in_trash"
+#: app/templates/fragments/scan_result.html:433
+msgid "in Trash"
 msgstr "im Papierkorb"
 
 #: app/templates/fragments/recent_scans.html:2
@@ -11332,10 +11342,14 @@ msgid "error"
 msgstr "Fehler"
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "periodical_confirm"
+msgid "no ISBN"
+msgstr "ohne ISBN"
+
+#: app/templates/fragments/recent_scans.html:2
+msgid "to confirm"
 msgstr "Heft bestätigen"
 
-#: app/templates/fragments/recent_scans.html:32
+#: app/templates/fragments/recent_scans.html:33
 msgid "No recent activity for this mode."
 msgstr "In diesem Modus wurde noch nichts gescannt."
 
@@ -11574,11 +11588,6 @@ msgstr "%(provider)s hat einen Fehler gemeldet &mdash; vielleicht ist das kein e
 msgid "try again"
 msgstr "erneut versuchen"
 
-#: app/templates/fragments/scan_result.html:189
-#: app/templates/fragments/scan_result.html:429
-msgid "not found"
-msgstr "nicht gefunden"
-
 #: app/templates/fragments/scan_result.html:214
 msgid "Save anyway"
 msgstr "Trotzdem speichern"
@@ -11697,22 +11706,6 @@ msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s kennt diesen Barcode nic
 #: app/templates/fragments/scan_result.html:421
 msgid "owned"
 msgstr "im Besitz"
-
-#: app/templates/fragments/scan_result.html:422
-msgid "lent"
-msgstr "verliehen"
-
-#: app/templates/fragments/scan_result.html:431
-msgid "already lent"
-msgstr "schon verliehen"
-
-#: app/templates/fragments/scan_result.html:432
-msgid "not lent"
-msgstr "nicht verliehen"
-
-#: app/templates/fragments/scan_result.html:433
-msgid "in Trash"
-msgstr "im Papierkorb"
 
 #: app/templates/fragments/scan_sounds_toggle.html:5
 msgid "Sounds"

@@ -6,6 +6,25 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.163.1] - 2026-12-29
+
+This release tidies up what you see when you scan a magazine, and the words in **Recent scans**.
+
+### Fixed
+
+- **Magazine titles arrive without stray boxes.** Some titles from the ISSN register, such as
+  *The New Yorker*, held two invisible marks that showed as boxes and were saved with the title.
+  They are now removed. A title you saved earlier keeps them until you edit it; the name of the
+  publication is corrected when you add its next issue.
+- **A failed magazine search says why.** When Google Books limited the requests, rejected the key
+  or could not be reached, the search said that no titles matched and advised a shorter title. Now
+  it says what went wrong. **Use result** does the same. See
+  [Periodicals](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/periodicals.md).
+- **Recent scans uses plain words.** Several scans were listed with an internal name, such as
+  `periodical_confirm` or `already_checked_out`. They now read *to confirm*, *already lent*, *in
+  Trash* and so on, the same words as on the scan card, and *read*, *watched* or *finished* by the
+  type of the item.
+
 ## [0.163.0] - 2026-12-28
 
 This release lets you go from a book in Shelf to the same book somewhere else, such as your
@@ -10868,6 +10887,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.163.1]: https://github.com/dgahagan/shelf/releases/tag/v0.163.1
 [0.163.0]: https://github.com/dgahagan/shelf/releases/tag/v0.163.0
 [0.162.3]: https://github.com/dgahagan/shelf/releases/tag/v0.162.3
 [0.162.2]: https://github.com/dgahagan/shelf/releases/tag/v0.162.2

@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.163.0](https://github.com/dgahagan/shelf/releases/tag/v0.163.0) | **Custom links on the item page.** A server admin can add up to five links that look an item up somewhere else, such as your public library's catalog or another app, with the title, author or ISBN filled in. |
 | [0.162.3](https://github.com/dgahagan/shelf/releases/tag/v0.162.3) | **A longer title no longer buys a wish named like its series.** A photo of *Dune: House Atreides* whose ISBN was misread as that of *Dune* no longer marks your wish *Dune* as owned; the row waits in the list for you to check. |
 | [0.162.2](https://github.com/dgahagan/shelf/releases/tag/v0.162.2) | **A page left open saves nothing for the wrong person.** If someone else signed in, or you switched library, in another tab, a change on the page that is still open is refused with a message, and what you typed stays. |
 | [0.162.1](https://github.com/dgahagan/shelf/releases/tag/v0.162.1) | **Scans are no longer lost.** Firefox sends typed and scanned codes again, which it had not done since 0.148.0. In every browser, a hardware scanner works right after most buttons on **Scan** and **Shelf Fill**, without a click into the barcode field. |
 | [0.162.0](https://github.com/dgahagan/shelf/releases/tag/v0.162.0) | **Confirm a magazine without leaving the page.** The answer takes the place of the card, so you can scan the next one, and a refused card keeps what you typed. German books get their series from the Deutsche Nationalbibliothek. |
-| [0.161.5](https://github.com/dgahagan/shelf/releases/tag/v0.161.5) | **A photo no longer buys a wish for another book.** When Photo Intake reads the ISBN of another volume on your wishlist, the wish stays, and the photographed book waits in the list for you to check. |
 ---
 
 ## Suggesting something

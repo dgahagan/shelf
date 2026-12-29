@@ -1986,7 +1986,7 @@ msgstr ""
 msgid "Added: %(title)s"
 msgstr ""
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:456
+#: app/routers/items_common.py:61 app/routers/periodicals.py:466
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr ""
@@ -2465,7 +2465,7 @@ msgstr ""
 msgid "Choose a music format before adding this release"
 msgstr ""
 
-#: app/routers/music.py:381 app/routers/periodicals.py:343
+#: app/routers/music.py:381 app/routers/periodicals.py:353
 msgid "Selected location no longer exists"
 msgstr ""
 
@@ -2623,8 +2623,8 @@ msgstr ""
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr ""
 
-#: app/routers/periodicals.py:48 app/routers/periodicals.py:235
-#: app/routers/periodicals.py:270
+#: app/routers/periodicals.py:48 app/routers/periodicals.py:244
+#: app/routers/periodicals.py:279
 msgid "A valid periodical barcode is required"
 msgstr ""
 
@@ -2656,24 +2656,36 @@ msgstr ""
 msgid "Publication metadata was unavailable; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:278
+#: app/routers/periodicals.py:225
+msgid "Google Books is rate-limiting requests. Try again in a minute, or use the exact-barcode link below."
+msgstr ""
+
+#: app/routers/periodicals.py:226
+msgid "Google Books rejected the key. A server admin can check it in Settings. You can also search for the exact barcode below."
+msgstr ""
+
+#: app/routers/periodicals.py:227
+msgid "Google Books could not be reached. Try again, or use the exact-barcode link below."
+msgstr ""
+
+#: app/routers/periodicals.py:288
 msgid "That magazine result is no longer available. Try another result."
 msgstr ""
 
-#: app/routers/periodicals.py:304
+#: app/routers/periodicals.py:314
 msgid "Google Books result selected. Confirm the concrete issue details before adding it."
 msgstr ""
 
-#: app/routers/periodicals.py:367
+#: app/routers/periodicals.py:377
 msgid "A valid periodical barcode and publication title are required"
 msgstr ""
 
-#: app/routers/periodicals.py:449
+#: app/routers/periodicals.py:459
 #, python-format
 msgid "Now owned: %(title)s"
 msgstr ""
 
-#: app/routers/periodicals.py:450
+#: app/routers/periodicals.py:460
 #, python-format
 msgid "Already in Shelf: %(title)s"
 msgstr ""
@@ -11077,7 +11089,7 @@ msgstr ""
 msgid "Use result"
 msgstr ""
 
-#: app/templates/fragments/periodical_assisted_results.html:26
+#: app/templates/fragments/periodical_assisted_results.html:28
 msgid "No matching Google Books magazine titles were found. Try a shorter publication title or use the exact-barcode links below."
 msgstr ""
 
@@ -11268,7 +11280,8 @@ msgid "restored"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "checked_out"
+#: app/templates/fragments/scan_result.html:422
+msgid "lent"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
@@ -11297,27 +11310,24 @@ msgid "elsewhere"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "marked_read"
+#: app/templates/fragments/scan_result.html:189
+#: app/templates/fragments/scan_result.html:429
+msgid "not found"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "not_found"
+#: app/templates/fragments/scan_result.html:431
+msgid "already lent"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "not_owned"
+#: app/templates/fragments/scan_result.html:432
+msgid "not lent"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "already_checked_out"
-msgstr ""
-
-#: app/templates/fragments/recent_scans.html:2
-msgid "not_checked_out"
-msgstr ""
-
-#: app/templates/fragments/recent_scans.html:2
-msgid "in_trash"
+#: app/templates/fragments/scan_result.html:433
+msgid "in Trash"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
@@ -11331,10 +11341,14 @@ msgid "error"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-msgid "periodical_confirm"
+msgid "no ISBN"
 msgstr ""
 
-#: app/templates/fragments/recent_scans.html:32
+#: app/templates/fragments/recent_scans.html:2
+msgid "to confirm"
+msgstr ""
+
+#: app/templates/fragments/recent_scans.html:33
 msgid "No recent activity for this mode."
 msgstr ""
 
@@ -11573,11 +11587,6 @@ msgstr ""
 msgid "try again"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:189
-#: app/templates/fragments/scan_result.html:429
-msgid "not found"
-msgstr ""
-
 #: app/templates/fragments/scan_result.html:214
 msgid "Save anyway"
 msgstr ""
@@ -11695,22 +11704,6 @@ msgstr ""
 
 #: app/templates/fragments/scan_result.html:421
 msgid "owned"
-msgstr ""
-
-#: app/templates/fragments/scan_result.html:422
-msgid "lent"
-msgstr ""
-
-#: app/templates/fragments/scan_result.html:431
-msgid "already lent"
-msgstr ""
-
-#: app/templates/fragments/scan_result.html:432
-msgid "not lent"
-msgstr ""
-
-#: app/templates/fragments/scan_result.html:433
-msgid "in Trash"
 msgstr ""
 
 #: app/templates/fragments/scan_sounds_toggle.html:5

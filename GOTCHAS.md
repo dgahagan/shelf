@@ -2983,7 +2983,7 @@ grep -rn "async def _[a-z_]*(.*client" tests/ | head -40
   |---|---|
   | `static/js/app.js` | `SCAN_OK_STATUSES` / `SCAN_WARN_STATUSES` / `SCAN_INFO_STATUSES`, and `scanCardOutcome`'s flags |
   | `app/templates/scan.html` | the camera overlay's `:class` ternary — the final arm is red |
-  | `app/templates/fragments/recent_scans.html` | the `{% elif %}` chain — the `{% else %}` is red, and this row is **persisted**, so a miss stays wrong forever |
+  | `app/templates/fragments/recent_scans.html` | the `{% elif %}` chain — the `{% else %}` is red, and this row is **persisted**, so a miss stays wrong forever. Also `scan_words`: a status without a word shows its stored key (nine did until `afa9afef`, 2026-12-28; `test_scan_status_lists.py` now fails on one) |
   | `fragments/scan_result.html` | **five** enumerations, not one |
 
   **Each host also projects the outcome into its own camera overlay.**

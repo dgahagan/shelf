@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qsl, urlsplit
 
+import httpx
 import pytest
 
 from app.services import item_write, periodical_google, periodicals, provider_result
@@ -44,6 +45,22 @@ def test_google_periodical_parser_rejects_books_and_keeps_issue_fields():
     assert issue["issue_date"] == "2026-03-01"
     assert issue["issn"] == "2049-3630"
     assert issue["cover_url"] == "https://books.google.com/preview.jpg"
+
+
+def _magazine(**info):
+    return periodical_google._issue_from_item(
+        {"id": "mag-1", "volumeInfo": {"printType": "MAGAZINE", "title": "Popular Science", **info}})
+
+
+def test_google_periodical_parser_drops_non_sorting_marks():
+    issue = _magazine(title="\x98The \x9cNew Yorker", publisher="\x98The \x9cPress")
+    assert (issue["title"], issue["publisher"]) == ("The New Yorker", "The Press")
+    assert _magazine(title="\x98\x9c") is None
+
+
+@pytest.mark.parametrize("publisher", [7, ["Bonnier"], "\x98\x9c", ""])
+def test_google_periodical_parser_has_no_publisher_without_a_name(publisher):
+    assert _magazine(publisher=publisher)["publisher"] is None
 
 
 def test_confirmed_issn_is_checksum_validated():
@@ -154,6 +171,116 @@ def test_disappeared_selected_result_retargets_visible_message(admin_client):
     assert response.headers["HX-Retarget"] == "closest [data-periodical-results]"
     assert response.headers["HX-Reswap"] == "innerHTML"
     assert "no longer available" in response.text
+
+
+NO_MATCHES = "No matching Google Books"
+FAILURES = [
+    (provider_result.rate_limited("google"), "Google Books is rate-limiting requests."),
+    (provider_result.rejected("google", status=401), "Google Books rejected the key."),
+    (provider_result.transport_failed("google"), "Google Books could not be reached."),
+]
+FAILURE_IDS = ["rate limited", "rejected", "unreachable"]
+
+
+def _assist(client, route, result, **params):
+    """GET an assist route with the Google client answering `result`."""
+    name = {"search": "search_issues", "select": "lookup_issue"}[route]
+    with patch(f"app.routers.periodicals.periodical_google.{name}",
+               new=AsyncMock(return_value=result)):
+        response = client.get(
+            f"/api/periodicals/assist/{route}",
+            params={"raw_barcode": BARCODE, "q": "Popular Science", "volume_id": "x"} | params,
+        )
+    assert response.status_code == 200
+    return response
+
+
+@pytest.mark.parametrize("result, words", FAILURES, ids=FAILURE_IDS)
+def test_a_failed_search_says_why(admin_client, result, words):
+    text = _assist(admin_client, "search", result).text
+    assert words in text
+    assert NO_MATCHES not in text
+
+
+@pytest.mark.parametrize("result, words", FAILURES, ids=FAILURE_IDS)
+def test_a_failed_use_result_says_why_and_keeps_the_card(admin_client, result, words):
+    response = _assist(admin_client, "select", result)
+    assert words in response.text
+    assert "no longer available" not in response.text
+    assert response.headers["HX-Retarget"] == "closest [data-periodical-results]"
+
+
+def test_a_search_that_matched_nothing_says_so(admin_client):
+    assert NO_MATCHES in _assist(admin_client, "search", provider_result.no_match("google")).text
+
+
+def test_an_empty_search_says_nothing(admin_client):
+    response = admin_client.get(
+        "/api/periodicals/assist/search", params={"q": "  ", "raw_barcode": BARCODE})
+    assert response.status_code == 200
+    assert response.text.strip() == ""
+
+
+def _google_answers(body):
+    """Stub the fetch only: the client's own reading of the body is under test."""
+    reply = httpx.Response(200, content=body) if isinstance(body, str) else httpx.Response(200, json=body)
+    return patch("app.services.periodical_google.outbound.fetch", new=AsyncMock(return_value=reply))
+
+
+@pytest.mark.parametrize("body", [
+    "<html>not json", [], {}, {"items": {}}, {"items": None, "totalItems": 0},
+    {"totalItems": "0"}, {"items": ["x"]}, {"items": [{"id": "mag-1"}]},
+    {"items": [{"id": "mag-1", "volumeInfo": []}]},
+])
+async def test_an_unreadable_search_answer_is_a_failure(body):
+    with _google_answers(body):
+        result = await periodical_google.search_issues("Popular Science", None)
+    assert (result.outcome, result.status) == ("transport_failed", 200)
+
+
+@pytest.mark.parametrize("body", [
+    "<html>not json", [], {}, {"id": "mag-1"}, {"id": "mag-1", "volumeInfo": "x"},
+])
+async def test_an_unreadable_issue_answer_is_a_failure(body):
+    with _google_answers(body):
+        result = await periodical_google.lookup_issue("mag-1", None)
+    assert (result.outcome, result.status) == ("transport_failed", 200)
+
+
+@pytest.mark.parametrize("body", [
+    {"items": []}, {"totalItems": 0}, {"totalItems": 12},
+    {"items": [{"id": "book-id", "volumeInfo": {"printType": "BOOK", "title": "Science"}}]},
+])
+async def test_an_answer_with_no_magazine_is_a_miss(body):
+    with _google_answers(body):
+        result = await periodical_google.search_issues("Popular Science", None)
+    assert result.outcome == "no_match"
+
+
+@pytest.mark.parametrize("call", [periodical_google.search_issues, periodical_google.lookup_issue])
+@pytest.mark.parametrize("status, api_key, outcome", [
+    (401, None, "transport_failed"), (403, None, "transport_failed"),
+    (401, "key", "rejected"), (403, "key", "rejected"),
+    (400, None, "no_match"), (404, None, "no_match"), (404, "key", "no_match"),
+])
+async def test_a_refusal_without_a_key_is_not_a_miss(call, status, api_key, outcome):
+    reply = AsyncMock(return_value=httpx.Response(status, json={}))
+    with patch("app.services.periodical_google.outbound.fetch", new=reply):
+        result = await call("mag-1", None, api_key=api_key)
+    assert (result.outcome, result.status) == (outcome, status)
+
+
+def test_an_issn_that_is_not_text_does_not_break_use_result(admin_client):
+    volume = {"id": "mag-1", "volumeInfo": {
+        "printType": "MAGAZINE", "title": "Popular Science",
+        "industryIdentifiers": [{"type": "ISSN", "identifier": 123}]}}
+    with _google_answers(volume):
+        response = admin_client.get(
+            "/api/periodicals/assist/select",
+            params={"volume_id": "mag-1", "raw_barcode": BARCODE})
+    assert response.status_code == 200
+    scanned = periodicals.parse_barcode(BARCODE).issn
+    assert f'name="publication_issn" value="{scanned}"' in response.text
 
 
 def test_bad_provider_issn_falls_back_to_scanned_carrier_hint(admin_client):
