@@ -5,7 +5,6 @@ All notable changes to Shelf are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-
 ### Changed
 
 - On Home, swipe along **Recently added** or use Previous and Next to check up
