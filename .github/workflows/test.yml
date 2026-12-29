@@ -136,18 +136,54 @@ jobs:
           git push origin HEAD:refs/heads/main
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  # Unit/integration suite plus the offline lints. These are the cheap gates and
-  # they run together because they share one dependency install.
+  # Unit/integration suite, in two slices of whole files. In one piece it took
+  # up to 50 minutes in December 2026, and a slow machine reached the limit.
+  # tests/test_shard.py checks that the list and the /2 below agree.
   test:
     needs: restamp
     # `restamp` does not run on a pull request, and a job whose `needs` was
     # SKIPPED is itself skipped — without this condition every pull-request
     # build would show this gate green because it never ran.
     if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-24.04
-    # About 1.8 times the longest run seen in December 2026. A limit that is
-    # too tight stops a release for no reason.
-    timeout-minutes: 75
+    # About twice the longest slice expected. A limit that is too tight stops a
+    # release for no reason.
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.restamp.outputs.sha || github.sha }}
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      # .mo files are generated output (refused in a PR, compiled by `restamp`
+      # on main), so a PR's checkout carries main's stale ones. Compile here, as
+      # the e2e job rebuilds app.css, or a test of a new translation fails.
+      - name: Compile the UI catalogs the tests will read
+        run: python scripts/i18n.py compile
+
+      - name: Run unit and integration tests
+        run: make test TEST_SHARD=${{ matrix.shard }}/2
+
+  # The offline lints and the lock checks, in their own job: behind the unit
+  # tests, a slow or a red run hid what they had to say.
+  lint:
+    needs: restamp
+    # See the `test` job: a skipped `needs` skips the dependent job, and this
+    # gate must still run on every pull request.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -173,14 +209,9 @@ jobs:
       - name: Prove the lock check catches a bad hash
         run: make check-lock-selftest
 
-      # .mo files are generated output (refused in a PR, compiled by `restamp`
-      # on main), so a PR's checkout carries main's stale ones. Compile here, as
-      # the e2e job rebuilds app.css, or a test of a new translation fails.
-      - name: Compile the UI catalogs the tests will read
+      # As in `test`: a pull request's checkout carries main's stale .mo files.
+      - name: Compile the UI catalogs the checks will read
         run: python scripts/i18n.py compile
-
-      - name: Run unit and integration tests
-        run: make test
 
       # check-secrets uses `git grep` over tracked files, so it needs the
       # checkout above and nothing else. check-csrf and check-alpine are the two
@@ -296,18 +327,19 @@ jobs:
     # See the `test` job: a skipped `needs` skips the dependent job, and this
     # gate must still run on every pull request.
     if: ${{ !failure() && !cancelled() }}
-    # Three consecutive slices of the serial suite, about 21 minutes each (28
-    # at the longest) against 52 for the whole. More would not end the run
-    # sooner: the `test` job takes about 22 (42 at the longest).
-    # tests/test_e2e_shard.py checks that the list and the /3 below agree, so
+    # Four consecutive slices of the serial suite, about 33 minutes each. With
+    # three, a slice took 34 to 49 minutes on 2026-12-29, and two were stopped
+    # by the limit below with no failed test.
+    # tests/test_shard.py checks that the list and the /4 below agree, so
     # no slice can go missing.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
-    # About 1.8 times the longest run seen in December 2026.
-    timeout-minutes: 50
+    # Files are never split, so the slices differ: the third is the longest, with
+    # about 40 minutes on a slow machine. When it passes 45, add a slice.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -348,4 +380,4 @@ jobs:
         run: python scripts/i18n.py compile
 
       - name: Run E2E tests
-        run: make test-e2e E2E_SHARD=${{ matrix.shard }}/3
+        run: make test-e2e E2E_SHARD=${{ matrix.shard }}/4

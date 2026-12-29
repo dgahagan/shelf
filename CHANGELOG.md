@@ -6,6 +6,16 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.165.1] - 2026-12-29
+
+A translation release.
+
+### Changed
+
+- **Simplified Chinese is complete again.** Every text added since 0.120.0 is translated, about a
+  thousand of them. Contributed by [@litong5969](https://github.com/litong5969) in
+  [#356](https://github.com/dgahagan/shelf/pull/356).
+
 ## [0.165.0] - 2026-12-29
 
 This release is about finding things. Until now, a search only found the exact text you typed, so
@@ -11001,6 +11011,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.165.1]: https://github.com/dgahagan/shelf/releases/tag/v0.165.1
 [0.165.0]: https://github.com/dgahagan/shelf/releases/tag/v0.165.0
 [0.164.3]: https://github.com/dgahagan/shelf/releases/tag/v0.164.3
 [0.164.2]: https://github.com/dgahagan/shelf/releases/tag/v0.164.2

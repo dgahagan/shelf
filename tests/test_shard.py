@@ -1,11 +1,11 @@
-"""CI runs the E2E suite in slices. Every test must be in exactly one."""
+"""CI runs both suites in slices. Every test must be in exactly one."""
 
 import re
 from pathlib import Path
 
 import pytest
 
-from tests.e2e.shard import in_shard, parse_shard
+from tests.shard import in_shard, parse_shard
 
 FILES = ["a"] * 5 + ["b"] + ["c"] * 30 + ["d"] * 2 + ["e"] * 9 + ["f"]
 WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "test.yml"
@@ -34,10 +34,12 @@ def test_a_bad_shard_is_refused(value):
         parse_shard(value)
 
 
-def test_ci_runs_every_slice():
+@pytest.mark.parametrize("job, variable", [("test", "TEST_SHARD"), ("e2e", "E2E_SHARD")])
+def test_ci_runs_every_slice(job, variable):
     """`shard: [1, 2, 3]` with `E2E_SHARD=…/4` would skip a quarter of the suite."""
     # Without comments: a commented-out list must not stand in for the live one.
-    text = re.sub(r"(^|\s)#.*$", "", WORKFLOW.read_text(), flags=re.M)
-    (listed,) = re.findall(r"shard: \[([\d, ]+)\]", text)
-    (total,) = re.findall(r"E2E_SHARD=\$\{\{ matrix\.shard \}\}/(\d+)", text)
+    text = re.sub(r"(^| +)#.*$", "", WORKFLOW.read_text(), flags=re.M)
+    (body,) = re.findall(rf"^  {job}:\n((?:(?:    .*)?\n)+)", text, flags=re.M)
+    (listed,) = re.findall(r"shard: \[([\d, ]+)\]", body)
+    (total,) = re.findall(rf"{variable}=\$\{{\{{ matrix\.shard \}}\}}/(\d+)", body)
     assert [int(n) for n in listed.split(",")] == list(range(1, int(total) + 1))

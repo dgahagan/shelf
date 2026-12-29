@@ -69,8 +69,10 @@ translators:
 # Tests
 # ---------------------------------------------------------------------------
 
+# TEST_SHARD=1/2 runs the first of two slices of whole files, as CI does; unset,
+# this is the whole suite.
 test:
-	python -m pytest tests/ --ignore=tests/e2e --ignore=tests/contract -m "not live" $(PYTEST_FLAGS) $(PYTEST_PAR)
+	python -m pytest tests/ --ignore=tests/e2e --ignore=tests/contract -m "not live" $(PYTEST_FLAGS) $(PYTEST_PAR) $(if $(TEST_SHARD),--shard=$(TEST_SHARD))
 
 # Line coverage of app/ over the unit suite, missing lines listed per file.
 # Not on any gate: it reports, it never fails a build.
@@ -89,10 +91,10 @@ test-verbose:
 test-fast:
 	python -m pytest tests/ --ignore=tests/e2e --ignore=tests/contract $(PYTEST_FLAGS) $(PYTEST_PAR) --lf
 
-# E2E_SHARD=2/3 runs the second of three consecutive slices, one server per
-# slice. CI runs all three as parallel jobs; unset, this is the whole suite.
+# E2E_SHARD=2/4 runs the second of four consecutive slices, one server per
+# slice. CI runs all four as parallel jobs; unset, this is the whole suite.
 test-e2e:
-	python -m pytest tests/e2e/ $(PYTEST_FLAGS) -m "e2e and not live" $(if $(E2E_SHARD),--e2e-shard=$(E2E_SHARD))
+	python -m pytest tests/e2e/ $(PYTEST_FLAGS) -m "e2e and not live" $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
 
 # The same suite across workers: each worker boots its own session server and
 # database, and --dist loadfile keeps a file's tests on one worker, so a file
@@ -100,7 +102,7 @@ test-e2e:
 # before it. ~7 min against ~50 serial at 8 workers on a 16-core host. A file that reads or wipes the
 # WHOLE library must bring its own server (tests/e2e/test_archive.py shows how).
 # This is the local form at boundaries, for the final run and at release. CI
-# runs three serial slices of `test-e2e` on a push or a pull request, and the
+# runs four serial slices of `test-e2e` on a push or a pull request, and the
 # whole suite serially once a night, which finds a clash between slices (G253).
 E2E_WORKERS ?= 8
 test-e2e-par:

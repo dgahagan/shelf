@@ -9496,7 +9496,7 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   stub `/api/recent-scans` when a test counts the cards on the Scan page.
 - **Why:** `make test-e2e` is serial and gives every file one server.
   `make test-e2e-par` gives each worker its own, so it can pass a file that the
-  serial run fails. Local runs are parallel. CI runs three serial slices before a
+  serial run fails. Local runs are parallel. CI runs four serial slices before a
   release is tagged, and a slice sees a clash only between its own files. The
   nightly run on `main` is the only full serial run, and it can find a clash
   after the tag. The check below finds it sooner. A fixture imported into a second

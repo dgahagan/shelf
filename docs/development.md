@@ -59,7 +59,7 @@ before you go back to `main`.
 | `make test-fast` | Re-run only the last failures |
 | `make test-verbose` | Per-test output |
 | `make test-cov` | Unit suite with line coverage of `app/`, missing lines per file (reports only; not on any gate) |
-| `make test-e2e` | Playwright E2E, serial; starts its own server. `E2E_SHARD=2/3` runs the second of three slices, as CI does |
+| `make test-e2e` | Playwright E2E, serial; starts its own server. `E2E_SHARD=2/4` runs the second of four slices, as CI does |
 | `make test-e2e-par` | The same suite on 8 workers, each with its own server |
 | `make test-sqlite` | The query-plan tests on SQLite 3.45.1, the version on GitHub's runners. Run it before you push a change to SQL, an index or a query-plan test. The first run downloads and builds that version, so it needs `gcc` and the network |
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
@@ -90,21 +90,22 @@ suites and counts nothing itself.
 `make check-ruff` runs ruff with the rule set in `ruff.toml`, and
 `python -m ruff check --fix app tests scripts` repairs most findings.
 
-**CI has five jobs** in `test.yml`, one of which (`e2e`) runs as three. Three of
-the five behave differently on a pull request than on a push to `main`:
+**CI has six jobs** in `test.yml`; `test` runs as two and `e2e` as four. Three of
+the six behave differently on a pull request than on a push to `main`:
 
 | Job | What it does |
 |---|---|
-| `restamp` | Push to `main` only. Rebuilds with `make css` and `make badges`, recompiles the UI catalogs with `python scripts/i18n.py compile` (compile only, never extraction), then commits **only the generated paths that actually changed** — any of `README.md`, `static/css/app.css`, `static/sw.js`, `app/locales/*/LC_MESSAGES/*.mo`, and never one already current — as `github-actions[bot]` (`Restamp generated output after merge`) and pushes to `main`. `test`, `css` and `e2e` below check out whatever this job produced (or the pushed commit unchanged, on a pull request or when nothing needed restamping) rather than the raw push |
-| `test` | `make check-lock`, `make check-lock-selftest`, `make test` and `make checks-fast` |
-| `e2e` | Three parallel jobs, each `make css`, then one third of the suite: `make test-e2e E2E_SHARD=1/3`, `2/3` and `3/3`. A slice is a run of whole files in order. The suite is always judged against a stylesheet rebuilt from the templates in that checkout |
+| `restamp` | Push to `main` only. Rebuilds with `make css` and `make badges`, recompiles the UI catalogs with `python scripts/i18n.py compile` (compile only, never extraction), then commits **only the generated paths that actually changed** — any of `README.md`, `static/css/app.css`, `static/sw.js`, `app/locales/*/LC_MESSAGES/*.mo`, and never one already current — as `github-actions[bot]` (`Restamp generated output after merge`) and pushes to `main`. `test`, `lint`, `css` and `e2e` below check out whatever this job produced (or the pushed commit unchanged, on a pull request or when nothing needed restamping) rather than the raw push |
+| `test` | Two parallel jobs, each half of the unit and integration tests: `make test TEST_SHARD=1/2` and `2/2` |
+| `lint` | `make check-lock`, `make check-lock-selftest` and `make checks-fast` |
+| `e2e` | Four parallel jobs, each `make css`, then one quarter of the suite: `make test-e2e E2E_SHARD=1/4` to `4/4`. A slice is a run of whole files in order. The suite is always judged against a stylesheet rebuilt from the templates in that checkout |
 | `css` | Rebuilds with `make css`. The **rebuild** runs on every event, so a template or `static/css/input.css` change (it holds the `@theme` colours and the `@source` paths) that breaks compilation still fails cheaply. The **comparison** against the committed output fails on push to `main` and is advisory (a `::notice::`) on a pull request |
 | `generated-output` | Pull requests only. Fails if the merge result changes `static/css/app.css`, `sw.js`'s `SW_VERSION`, either README badge count, or adds, changes or deletes any `app/locales/**/*.mo`, relative to the base branch |
 
 **Every job in every workflow has a time limit**, `timeout-minutes`, so a hung
-test does not hold a run for GitHub's six hours. The two long ones, 75 minutes
-for `test` and 50 for each `e2e` slice, are about 1.8 times the longest run seen
-in December 2026; raise them when the suites grow into them.
+test does not hold a run for GitHub's six hours. Each slice of `test` has
+50 minutes, each slice of `e2e` 60. When one regularly needs more than 45, add a slice:
+change the `shard:` list and the number after the `/` together.
 
 **A browser test that runs for five minutes names itself.** The log then shows
 `STILL RUNNING after 300 s:` with the test, its phase (setup, call or teardown),
