@@ -5,7 +5,6 @@ All notable changes to Shelf are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-
 ### Fixed
 
 - **Your music** used to stop at 250 releases. Use **Next** and **Previous** to
