@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.165.0] - 2026-12-29
+
+This release is about finding things. Until now, a search only found the exact text you typed, so
+"willow and maple" did not find *Maple & Willow Together*. Both the idea and the work are by
+[@danjurgens](https://github.com/danjurgens).
+
 ### Added
 
 - **Browse shows the best match first.** A search in the usual order is now sorted by
@@ -10995,6 +11001,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.165.0]: https://github.com/dgahagan/shelf/releases/tag/v0.165.0
 [0.164.3]: https://github.com/dgahagan/shelf/releases/tag/v0.164.3
 [0.164.2]: https://github.com/dgahagan/shelf/releases/tag/v0.164.2
 [0.164.1]: https://github.com/dgahagan/shelf/releases/tag/v0.164.1
