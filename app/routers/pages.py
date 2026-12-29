@@ -460,7 +460,7 @@ async def item_detail(
             ).fetchall()
             positions = [r["series_position"] for r in siblings]
             whole = [int(p) for p in positions
-                     if p is not None and float(p).is_integer() and float(p) >= 1]
+                     if isinstance(p, (int, float)) and float(p).is_integer() and p >= 1]
             meta = db.execute(
                 "SELECT hc_total, hc_books FROM series_meta_live "
                 "WHERE name = ? COLLATE NOCASE",

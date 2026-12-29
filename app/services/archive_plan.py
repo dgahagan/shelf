@@ -14,6 +14,7 @@ from app.services import archive_pairs
 from app.services import archive_reader
 from app.services import isbn as isbn_svc
 from app.services import item_write
+from app.services import player_limits
 from app.services import rating as rating_svc
 
 
@@ -335,6 +336,7 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *,
     if _archive_visibility(item_norm) == "private":
         updates["visibility"] = "private"
     item_write.preflight_write(db, updates, item_id=item_id, defer=("platform",))
+    player_limits.drop_inverted_update(db, item_id, updates)
     archive_match.withhold_doubtful(db, item_id, item_norm, updates, same_title)
     return {"updates": updates}
 

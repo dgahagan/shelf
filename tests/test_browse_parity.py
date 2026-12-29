@@ -114,6 +114,7 @@ QUERYSTRINGS = [
     "rating=4",
     "rating=none",
     "sort=rating",
+    "sort=series",
     "view=list",
     "language=eng&owned=1",
     "tag=signed&media_type_filter=book",

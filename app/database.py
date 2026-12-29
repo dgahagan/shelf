@@ -8,7 +8,7 @@ from typing import Callable, Sequence
 
 from app import household
 from app.config import DATABASE_PATH, COVERS_DIR
-from app.services import national, series_names, word_search
+from app.services import national, series_names, series_number, word_search
 
 logger = logging.getLogger(__name__)
 
@@ -2791,10 +2791,12 @@ def get_db(path: Path | None = None):
     # Resolved here, not as a default argument: tests patch DATABASE_PATH.
     conn = sqlite3.connect(str(DATABASE_PATH if path is None else path), factory=_Connection)
     conn.row_factory = sqlite3.Row
-    # The Browse language filter calls it, so the menu and the filter cannot
-    # disagree. Never use it in a view, index or schema object: a backup
-    # opened without get_db() would not have it.
+    # The Browse language filter and series sort call these, so the menu and the
+    # filter, and Browse and the Series page, cannot disagree. Never use them in
+    # a view, index or schema object: a backup opened without get_db() would not
+    # have them.
     conn.create_function("book_lang_key", 1, national.book_lang_key, deterministic=True)
+    conn.create_function("series_sort_text", 2, series_number.sort_text, deterministic=True)
     word_search.register(conn)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")

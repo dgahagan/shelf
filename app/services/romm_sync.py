@@ -18,7 +18,7 @@ from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.crypto import decrypt_value, encrypt_value, get_encryption_key
 from app.database import get_db
-from app.services import cover_fill, covers, romm_client, romm_records, stored_credential, url_origin
+from app.services import cover_fill, covers, outbound, romm_client, romm_records, stored_credential, url_origin
 
 logger = logging.getLogger(__name__)
 
@@ -194,12 +194,18 @@ async def _ingest_cover(
     if not target:
         return False
     try:
-        response = await client.get(target, headers={"Authorization": f"Bearer {token}"})
+        response, body = await outbound.fetch_capped(
+            client,
+            target,
+            max_bytes=covers.MAX_COVER_SIZE,
+            retries=0,
+            headers={"Authorization": f"Bearer {token}"},
+        )
     except httpx.HTTPError:
         return False
-    if response.status_code != 200 or len(response.content) > covers.MAX_COVER_SIZE:
+    if response.status_code != 200 or body is None:
         return False
-    return cover_fill.attach(seen, response.content, same=("media_type",), touch=True,
+    return cover_fill.attach(seen, body, same=("media_type",), touch=True,
                              min_size=covers.MIN_COVER_SIZE) is not None
 
 

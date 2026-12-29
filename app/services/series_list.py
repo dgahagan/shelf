@@ -10,14 +10,9 @@ def find_gaps(positions: list) -> list[int]:
     position. Fractional positions (novellas: 2.5) are ignored for gap math."""
     ints = set()
     for p in positions:
-        if p is None:
-            continue
-        try:
-            f = float(p)
-        except (TypeError, ValueError):
-            continue
-        if f.is_integer() and f >= 1:
-            ints.add(int(f))
+        # The stored type: text that `float()` would read is still no number.
+        if isinstance(p, (int, float)) and float(p).is_integer() and p >= 1:
+            ints.add(int(p))
     if not ints:
         return []
     return [n for n in range(1, max(ints) + 1) if n not in ints]
@@ -35,7 +30,8 @@ def next_volume(items: list[dict], kind=BOOK_MEDIA_TYPES) -> dict | None:
     `items` are the rows of one series, as `series_list` builds them, with the
     scope user's own `reading_status`. Items outside `kind` and items with no
     number are ignored: a film and a novel may share a series name and still
-    count from 1 each. Returns None for a series that is not started or has
+    count from 1 each. Text left in the number column by an old row is no number.
+    Returns None for a series that is not started or has
     nothing left to name, otherwise:
 
     `current`: the volume the reader is on, or None. The furthest one in
@@ -53,7 +49,9 @@ def next_volume(items: list[dict], kind=BOOK_MEDIA_TYPES) -> dict | None:
     placed = [
         (series_number.sort_key(i["series_position"], i.get("series_label")), i)
         for i in items
-        if i["series_position"] is not None and i["media_type"] in kind
+        # Not a NULL check: an old row can hold text here, which is no number.
+        if series_number.display(i["series_position"], i.get("series_label")) is not None
+        and i["media_type"] in kind
     ]
     by_status: dict[str, list] = {"read": [], "reading": [], "paused": []}
     for pair in placed:

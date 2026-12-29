@@ -130,11 +130,11 @@ def _assist_message(message: str, *, from_result: bool = False) -> HTMLResponse:
     """Return an HTMX-visible assisted-search message without a silent 4xx.
 
     **Use result** targets the whole scan card. `from_result` sends its refusal
-    to the results slot that holds the pressed button instead, so the
-    confirmation form stays and the user can try another result.
+    to the message place under the pressed result instead, so the confirmation
+    form and the results stay and the user can try another one.
     """
     headers = {
-        "HX-Retarget": "closest [data-periodical-results]",
+        "HX-Retarget": "next [data-use-result-message]",
         "HX-Reswap": "innerHTML",
     } if from_result else None
     return HTMLResponse(
@@ -219,6 +219,15 @@ async def render_scan_candidate(
                          location_id=location_id, mode=mode, notice=notice)
 
 
+def _google_failure(outcome: str) -> str | None:
+    """What to say when Google Books did not answer; None when it did."""
+    return {
+        "rate_limited": i18n.gettext("Google Books is rate-limiting requests. Try again in a minute, or use the exact-barcode link below."),
+        "rejected": i18n.gettext("Google Books rejected the key. A server admin can check it in Settings. You can also search for the exact barcode below."),
+        "transport_failed": i18n.gettext("Google Books could not be reached. Try again, or use the exact-barcode link below."),
+    }.get(outcome)
+
+
 @router.get("/api/periodicals/assist/search")
 async def assisted_periodical_search(
     request: Request,
@@ -249,7 +258,7 @@ async def assisted_periodical_search(
             "mode": mode if mode in {"add", "wishlist"} else "add",
             "query": q.strip(),
             "page_owner": _card_owner(request, page_owner),
-            "search_outcome": result.outcome,
+            "search_notice": _google_failure(result.outcome),
         },
     )
 
@@ -275,7 +284,8 @@ async def assisted_periodical_select(
         result = await periodical_google.lookup_issue(volume_id, client, api_key=api_key)
     if not result.found or not isinstance(result.payload, dict):
         return _assist_message(
-            i18n.gettext("That magazine result is no longer available. Try another result."),
+            _google_failure(result.outcome)
+            or i18n.gettext("That magazine result is no longer available. Try another result."),
             from_result=True,
         )
 

@@ -5,7 +5,10 @@ camera overlay and the toast classify the same status from three lists in
 app.js, where an unlisted one reads as a failure. `copy_added` was green on the
 card and missing from the lists. The files are read as source, and compared in
 both directions, so a status on one side only fails here.
+
+The history row also names each status in words, never as the stored key.
 """
+import ast
 import re
 from pathlib import Path
 
@@ -128,3 +131,80 @@ def test_a_copy_that_left_is_amber_on_the_card_and_in_the_history():
     assert _card_colours()["copy_left"] == "bg-shelf-warning"
     assert _history_colours()["copy_left"] == "bg-shelf-warning"
     assert "copy_left" in _js_lists()["WARN"]
+
+
+# --- The history row's words ------------------------------------------------
+
+def _strings(node):
+    """The string constants an expression can be: not a conditional's test."""
+    if isinstance(node, ast.IfExp):
+        return _strings(node.body) | _strings(node.orelse)
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return {node.value}
+    return set()
+
+
+def _logged_statuses():
+    """What the history can hold: `_log_scan`'s literals, and app.js's lists
+    for the statuses that reach it through a variable."""
+    found = set()
+    for path in sorted((ROOT / "app").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "attr", getattr(node.func, "id", None))
+            if name == "_log_scan" and len(node.args) > 2:
+                found |= _strings(node.args[2])
+    listed = {s for members in _js_lists().values() for s in members}
+    return found | (listed - NO_HISTORY_COLOUR)
+
+
+def test_every_logged_status_has_a_word():
+    source = (FRAGMENTS / "recent_scans.html").read_text()
+    words = re.findall(r"{% set scan_words = {(.*?)} %}", source, re.S)
+    assert len(words) == 1, "scan_words not found once in recent_scans.html"
+    keys = set(re.findall(r"'(\w+)':", words[0]))
+
+    logged = _logged_statuses()
+
+    # A parser that finds nothing must not pass.
+    assert {"unreadable", "not_found"} <= logged
+    # `marked_read` takes the item type's verb instead of an entry.
+    assert logged - keys - {"marked_read"} == set()
+
+
+def _history_word(client, db, status, media_type="book"):
+    """The badge text of a history that holds this one row."""
+    db.execute("INSERT INTO scan_log (isbn, media_type, result, mode) "
+               "VALUES ('9780000000088', ?, ?, 'add')", (media_type, status))
+    db.commit()
+    page = client.get("/api/recent-scans?mode=add")
+    assert page.status_code == 200
+    badges = re.findall(r'<span class="text-xs px-2 py-1 rounded-full[^"]*">(.*?)</span>',
+                        page.text, re.S)
+    assert len(badges) == 1, page.text
+    return badges[0].strip()
+
+
+# One row per request: the route returns at most 20.
+@pytest.mark.parametrize("status", sorted(_logged_statuses()))
+def test_no_history_badge_shows_a_stored_key(admin_client, db, status):
+    word = _history_word(admin_client, db, status)
+
+    assert word and "_" not in word
+
+
+@pytest.mark.parametrize("status, word", [
+    ("checked_out", "lent"), ("already_checked_out", "already lent"),
+    ("not_checked_out", "not lent"), ("in_trash", "in Trash"),
+    ("not_found", "not found"), ("not_owned", "not found"),
+    ("unreadable", "no ISBN"), ("periodical_confirm", "to confirm"),
+])
+def test_the_history_uses_the_words_of_the_card(admin_client, db, status, word):
+    assert _history_word(admin_client, db, status) == word
+
+
+@pytest.mark.parametrize("media_type, word",
+                         [("book", "read"), ("dvd", "watched"), ("", "finished")])
+def test_a_finished_item_reads_in_its_type_s_verb(admin_client, db, media_type, word):
+    assert _history_word(admin_client, db, "marked_read", media_type) == word

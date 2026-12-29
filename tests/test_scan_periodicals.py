@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 
 from app.features import FEATURES
@@ -212,8 +213,8 @@ class TestTheConsumersClassifyItAsInfo:
         resp = editor_client.get("/api/recent-scans?mode=add")
 
         assert resp.status_code == 200
-        assert "periodical_confirm" in resp.text
-        i = resp.text.rindex("periodical_confirm")
+        assert "to confirm" in resp.text
+        i = resp.text.rindex("to confirm")
         marker = resp.text[max(0, i - 400):i + 30]
         assert "bg-blue-500/20" in marker
         assert "bg-shelf-error" not in marker
@@ -250,6 +251,30 @@ class TestTheConsumersClassifyItAsInfo:
 
 HELD = "Held issue with a title that is longer than a toast shows"
 NEW = "Internazionale \u2014 No. 1"
+
+
+def test_non_sorting_marks_reach_neither_the_card_nor_the_library(editor_client, db):
+    # Stub the HTTP fetch only, so the real `issn_portal.lookup` reads the record.
+    record = {"identifier": "2280-1472", "mainTitle": "\x98The \x9cNew Yorker.",
+              "publisher": "\x98The \x9cPress"}
+    fetch = AsyncMock(return_value=httpx.Response(200, json=record))
+    with patch("app.services.issn_portal.outbound.fetch", new=fetch):
+        card = _scan(editor_client, ISSN_18).text
+
+    assert not re.search("[\x80-\x9f]", card)
+    attrs, fields = _Forms(card).forms[-1]
+    assert (fields["publication_title"], fields["publisher"]) == ("The New Yorker.", "The Press")
+
+    # Post what the card rendered, unchanged (G36).
+    filed = editor_client.post(attrs["hx-post"], data=fields)
+
+    assert 'data-scan-status="added"' in filed.text
+    db.commit()  # G48: read a fresh snapshot
+    [item] = db.execute("SELECT title FROM items_live").fetchall()
+    [publication] = db.execute("SELECT title, publisher FROM periodical_publications").fetchall()
+    assert not re.search("[\x80-\x9f]", item["title"])
+    assert item["title"].startswith("The New Yorker.")
+    assert tuple(publication) == ("The New Yorker.", "The Press")
 
 
 def _hold(db, *, owned=0, wished=False, trashed=False):

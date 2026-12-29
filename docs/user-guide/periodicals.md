@@ -30,6 +30,10 @@ Provider errors and rate limits are not treated as misses that justify another l
 
 If the publication title is missing or wrong, expand **Wrong or missing publication? Search magazines** and search Google Books by magazine title. Choosing a result only refills the confirmation card; Shelf does not add the issue until you review the concrete issue details and submit **Add confirmed issue**. When you do, the chosen result's cover is saved to the new issue. If that image cannot be downloaded, the issue is added without a cover; Shelf does not fall back to a book cover found by title.
 
+When Google Books is rate-limiting requests, rejects the key or cannot be reached, the search says which, and you can search again.
+
+When **Use result** fails, the reason appears under that result. The other results stay, so you can use another one without a new search.
+
 ### After you confirm
 
 The page stays where it is, and the confirmation card is replaced by the answer. It says whether the issue was added, was already there, is now owned, or came back from Trash. It links to the issue, and to all issues of the publication. A cover you chose appears on the card a moment later.

@@ -1500,7 +1500,7 @@ class TestScanInTrash:
         db.commit()
         self._scan(admin_client, "lookup")
         strip = admin_client.get("/api/recent-scans", params={"mode": "lookup"}).text
-        row = re.search(r'<span class="text-xs px-2 py-1 rounded-full shrink-0([^"]*)">\s*in_trash', strip)
+        row = re.search(r'<span class="text-xs px-2 py-1 rounded-full shrink-0([^"]*)">\s*in Trash', strip)
         assert row, strip
         assert "text-shelf-warning" in row.group(1)
 

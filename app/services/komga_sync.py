@@ -19,7 +19,7 @@ from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.crypto import decrypt_value, encrypt_value, get_encryption_key
 from app.database import get_db
-from app.services import cover_fill, covers, komga_books, komga_libraries, komga_records, stored_credential
+from app.services import cover_fill, covers, komga_books, komga_libraries, komga_records, outbound, stored_credential
 
 logger = logging.getLogger(__name__)
 
@@ -186,15 +186,18 @@ async def _ingest_cover(
     if seen is None or seen["cover_path"]:
         return False
     try:
-        response = await client.get(
+        response, body = await outbound.fetch_capped(
+            client,
             f"{server}/api/v1/books/{quote(str(komga_id), safe='')}/thumbnail",
+            max_bytes=covers.MAX_COVER_SIZE,
+            retries=0,
             headers=komga_libraries._headers(api_key),
         )
     except httpx.HTTPError:
         return False
-    if response.status_code != 200 or len(response.content) > covers.MAX_COVER_SIZE:
+    if response.status_code != 200 or body is None:
         return False
-    return cover_fill.attach(seen, response.content, same=("media_type",), touch=True,
+    return cover_fill.attach(seen, body, same=("media_type",), touch=True,
                              min_size=covers.MIN_COVER_SIZE) is not None
 
 

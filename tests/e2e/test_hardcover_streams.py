@@ -6,6 +6,8 @@ deleted mid-run. The route also clears the auth cookie, as a deleted reader's
 browser would hold none that works; otherwise `/login` 303s a signed-in user
 to `/`.
 """
+import json
+import re
 import sqlite3
 
 import pytest
@@ -99,6 +101,44 @@ def test_clearing_every_status_disables_import(live_server, authed_page, setup_a
         boxes.nth(2).check()
         expect(button).to_be_enabled()
         expect(line).to_be_hidden()
+        assert_page_clean(page)
+    finally:
+        _drop_personal_token(live_server, setup_admin["username"])
+
+
+def test_a_covers_line_is_muted_and_an_error_line_is_red(live_server, authed_page, setup_admin):
+    page = authed_page
+    _drop_personal_token(live_server, setup_admin["username"])
+    frames = [
+        {"type": "progress", "current": n, "total": 1, "title": title, "status": status}
+        for n, title, status in ((1, "New Book", "added"), (1, "Cover Book", "covers"),
+                                 (1, "Bad Book", "error: broken"))
+    ] + [{"type": "done", "added": 1, "updated": 0, "skipped": 0, "errors": 1}]
+    stream = "".join(f"data: {json.dumps(frame)}\n\n" for frame in frames)
+    try:
+        page.goto(f"{live_server['url']}/account")
+        section = page.get_by_test_id("account-section-hardcover")
+        section.get_by_test_id("account-hardcover-token").fill("e2e-personal-token")
+        with page.expect_response("**/api/account/hardcover") as saved:
+            section.get_by_test_id("account-hardcover-save").click()
+        assert saved.value.status == 200
+        page.goto(f"{live_server['url']}/account")  # hcPersonal is read at load
+        page.route("**/api/hardcover/import/stream*", lambda route: route.fulfill(
+            status=200, content_type="text/event-stream", body=stream))
+
+        panel = page.get_by_test_id("hc-import")
+        panel.get_by_role("button").first.click()
+        panel.locator("button", has_text=re.compile("details", re.I)).click()
+
+        def word(title):
+            line = panel.locator("div.flex.gap-2").filter(has_text=title)
+            expect(line).to_be_visible()
+            return line.locator("span").first
+
+        expect(word("Cover Book")).to_have_class(re.compile(r"\btext-shelf-muted\b"))
+        expect(word("Cover Book")).not_to_have_class(re.compile(r"\btext-shelf-error\b"))
+        expect(word("Bad Book")).to_have_class(re.compile(r"\btext-shelf-error\b"))
+        assert_page_quiet(page)
         assert_page_clean(page)
     finally:
         _drop_personal_token(live_server, setup_admin["username"])

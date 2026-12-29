@@ -849,3 +849,33 @@ def test_the_select_tip_takes_no_clicks(authed_page, live_server):
         [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
     )
     assert not hit.strip().startswith("Tap items to select them")
+
+
+def test_browse_sort_by_series(isolated_sort_session):
+    """Picking Series orders the rows by series and volume, and the address, the
+    chip and a reload keep it."""
+    server, pg = isolated_sort_session
+    # Added in an order that neither newest-first nor the titles give back.
+    for title, name, position, label in (
+        ("Seriesprobe A", None, None, None),
+        ("Seriesprobe B", "Dune", 3.1, "3.10"),
+        ("Seriesprobe C", "Dune", 3.9, None),
+        ("Seriesprobe D", "Amber", 1, None),
+    ):
+        insert_item(server["data_dir"], title=title, series_name=name,
+                    series_position=position, series_label=label)
+    wanted = [re.compile(f"Seriesprobe {letter}") for letter in "DCBA"]
+    cards = pg.locator("#item-grid [data-item-id]")
+    select = pg.locator("select[name=sort]")
+    chip = pg.get_by_text("Sort: Series", exact=True)
+
+    pg.goto(f"{server['url']}/browse")
+    expect(cards).to_have_count(4)
+    with pg.expect_response(lambda r: "/api/search" in r.url and "sort=series" in r.url):
+        select.select_option("series")
+    for _ in range(2):
+        expect(cards).to_have_text(wanted)
+        expect(pg).to_have_url(re.compile(r"[?&]sort=series\b"))
+        expect(chip).to_be_visible()
+        expect(select).to_have_value("series")
+        pg.reload()

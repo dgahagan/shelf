@@ -47,7 +47,7 @@ Every route answers `GET` and `HEAD`, and sends `Cache-Control: no-store`.
 | `GET /api/v1/items/{id}/cover` | The item's cover image | API tokens |
 | `GET /api/v1/loans` | Open loans | API tokens, Lending |
 | `GET /api/v1/series` | Series, with their gaps | API tokens, Series |
-| `GET /api/v1/upcoming` | The rows the Upcoming page shows | API tokens, Release radar, Hardcover |
+| `GET /api/v1/upcoming` | The first 500 rows of the Upcoming page's list | API tokens, Release radar, Hardcover |
 | `GET /api/v1/openapi.json` | The OpenAPI schema for all of the above | API tokens |
 
 Items in Trash never appear. An item in Trash answers `404` by id. A private
@@ -66,7 +66,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 
 | parameter | meaning |
 |---|---|
-| `q` | Text search. Matches the text as typed in title, authors, ISBN, UPC, ASIN, narrator or original title, or every main word of it in any order in title, subtitle, authors, original title, series or narrator. Small words such as "the" and "and" are optional; which ones follows the token owner's language |
+| `q` | Text search. Matches the text as typed in title, authors, ISBN, UPC, ASIN, narrator or original title, or every main word of it in any order in title, subtitle, authors, original title, series or narrator. Small words such as "the" and "and" are optional; which ones follows the request's `Accept-Language` header, or else the server's default language |
 | `media_type_filter` | One stored media type: `book`, `dvd`, `video_game`, `cd`, `board_game`, … |
 | `media_types_filter` | Strict CSV of distinct canonical media IDs, e.g. `book,dvd`. Matches any selected type, intersected with other filters; cannot combine with a nonempty `media_type_filter` |
 | `source_filter` | Where the record came from, as a stored value — the same values Browse's Source filter offers |
@@ -84,7 +84,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `disc_format` | Films on this disc: `dvd`, `bluray` or `uhd`, or `none` for films with no format recorded. A combo pack is found under each of its formats |
 | `digitization` | Owned DVDs, CDs, vinyl and cassettes in one [digitization state](user-guide/items.md#digitization): `todo` (not digitized), `done`, `verified` or `skipped`. It works with the Digitization feature off too |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
-| `sort` | `newest` (default), `best` (closest to `q` first; without a `q`, newest first), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc`, `rating` (the token owner's rating, highest first, unrated last) |
+| `sort` | `newest` (default), `best` (closest to `q` first; without a `q`, newest first), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc`, `rating` (the token owner's rating, highest first, unrated last), `series` (series name, then volume; items without a number last in their series, items without a series at the end) |
 | `page` | Page number, from `1` (default `1`) |
 | `per_page` | Items a page, `1` to `200` (default `60`) |
 
@@ -195,7 +195,9 @@ a script that saves every cover in a large library should pace itself.
   `items`. Largest series first.
 - `GET /api/v1/upcoming` → `{"upcoming": [...], "total": N}`. Each row has
   `id`, `title`, `authors`, `series_name`, `series_position`, `release_date`
-  and `cover_url` (Hardcover's own image address).
+  and `cover_url` (Hardcover's own image address). The rows are in the
+  Upcoming page's order. At most the first 500 are returned, and `total`
+  counts all of them. There is no parameter for the rest.
 
 ## Errors
 

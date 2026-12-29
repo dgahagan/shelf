@@ -35,10 +35,10 @@
         <div class="max-lg:min-h-0 max-lg:flex max-lg:flex-col-reverse lg:max-w-7xl lg:mx-auto lg:flex lg:items-center lg:gap-3 lg:flex-wrap">
             <!-- pl-16: room for the round ? button, which is painted over this corner. -->
             <div class="shrink-0 min-h-16 pl-16 pr-4 sm:pr-6 flex items-center justify-between gap-3 lg:contents">
-                <span class="text-sm text-shelf-muted" x-text="selectedLabel"></span>
+                <span class="min-w-0 text-sm text-shelf-muted" x-text="selectedLabel"></span>
                 <button type="button" x-ref="bulkActions" @click="bulkOpen = !bulkOpen" :disabled="selectedIds.length === 0"
                         :aria-expanded="bulkOpen" aria-controls="bulk-panel" data-testid="bulk-actions"
-                        class="lg:hidden min-h-11 px-4 rounded-lg text-sm border border-shelf-border bg-shelf-bg text-shelf-text disabled:opacity-50">{{ _('Actions') }}</button>
+                        class="lg:hidden shrink-0 min-h-11 px-4 rounded-lg text-sm border border-shelf-border bg-shelf-bg text-shelf-text disabled:opacity-50">{{ _('Actions') }}</button>
             </div>
             <div id="bulk-panel" :class="bulkOpen ? 'flex' : 'hidden'"
                  class="min-h-0 overflow-y-auto flex-wrap items-center gap-3 py-3 px-4 sm:px-6 border-b border-shelf-border lg:contents">
@@ -486,6 +486,7 @@
                 <option value="year_desc" {{ 'selected' if f.sort == 'year_desc' else '' }}>{{ _('Year (Newest)') }}</option>
                 <option value="year_asc" {{ 'selected' if f.sort == 'year_asc' else '' }}>{{ _('Year (Oldest)') }}</option>
                 <option value="rating" {{ 'selected' if f.sort == 'rating' else '' }}>{{ _('Your Rating') }}</option>
+                <option value="series" {{ 'selected' if f.sort == 'series' else '' }}>{{ _('Series') }}</option>
             </select>
         </div>
     </div>

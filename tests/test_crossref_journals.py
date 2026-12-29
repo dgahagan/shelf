@@ -109,6 +109,12 @@ async def test_text_is_normalised_and_bounded_without_importing_arbitrary_fields
 
 
 @pytest.mark.asyncio
+async def test_non_sorting_marks_are_dropped():
+    result, _ = await lookup(journal(title="\x98The \x9cJournal", publisher="\x98The \x9cPress"))
+    assert (result.payload["title"], result.payload["publisher"]) == ("The Journal", "The Press")
+
+
+@pytest.mark.asyncio
 async def test_call_time_stub_override_pacing_and_capped_fetch_contract(monkeypatch):
     monkeypatch.setenv("SHELF_CROSSREF_JOURNAL_URL", "http://127.0.0.1:1234/journals/{issn}")
     fetch = AsyncMock(return_value=(httpx.Response(200), json.dumps(journal()).encode()))

@@ -251,44 +251,42 @@ async def _search_isbn_for_item(title: str, authors: str | None, client) -> tupl
     return None, None
 
 async def resolve_missing_cover(
-    item_id: int, client: httpx.AsyncClient, hints: dict | None = None, *, expected: dict | None = None
+    item_id: int, client: httpx.AsyncClient, hints: dict | None = None, *,
+    expected: dict | None = None, dropped: list | None = None,
 ) -> str | None:
     """Find and store a cover for one item that has none.
 
     An item with an ISBN tries the standard cover chain first (Open Library
-    covers -> Amazon -> Google Books). If that fails — or there is no ISBN —
-    a title/author search finds the work's best-known edition instead; an
-    answer with another title is not used, not even for its cover.
-    LibraryThing tries verified English related editions only if that fails
-    (imported and print-on-demand edition ISBNs often have no cover
-    anywhere). A recovered ISBN is stored on ISBN-less items unless another
-    item already holds it, and never on an item whose `source` is
-    `photo_intake`. Confirm already ran this search for that item, and it may
-    have refused this very ISBN because the lookup named another book. The
-    item records no refusal, but its source is enough: only the accepted
-    answer's cover is used. An audiobook with an ASIN asks Audnexus for the
-    Audible edition's cover after any hint and before the ISBN chain.
+    covers -> Amazon -> Google Books). If that fails, or there is no ISBN, a
+    title/author search finds the work's best-known edition; an answer with
+    another title is not used, not even for its cover. LibraryThing tries
+    verified English related editions only if that fails (imported and
+    print-on-demand ISBNs often have no cover anywhere). A recovered ISBN is
+    stored on ISBN-less items unless another item holds it, never on a
+    `photo_intake` item: Confirm already ran this search and may have refused
+    this very ISBN as another book's (no refusal is recorded), so only the
+    cover is used. An audiobook with an ASIN asks Audnexus for the Audible
+    cover after any hint, before the ISBN.
 
     `hints` carries a caller's own cover inputs (`cover_url`, `cover_id`,
-    `hardcover_cover_url`) — the scan path passes the ones it already looked
-    up, so queueing its download does not change which sources get tried.
-    With hints the first attempt runs even for an ISBN-less item, since a
-    hinted `cover_url` alone can resolve it. `skip_title_search` is for exact
-    provider images on non-book media: if that hinted image fails, the generic
-    Open Library title/author recovery path must not guess a book cover.
+    `hardcover_cover_url`): the scan path passes the ones it already looked up,
+    so queueing its download does not change which sources get tried. With
+    hints the first attempt runs even without an ISBN, since a hinted
+    `cover_url` is enough. `skip_title_search` is for exact provider images on
+    non-book media: if that fails, the title search must not guess a book cover.
 
-    What a person saves meanwhile wins (`cover_fill`). The recovered ISBN is
-    stored only when title, authors, ISBN, type and source are unchanged. The
-    cover is stored only when the item is live, still has no cover, and still
-    has what the cover was found by: ISBN, ASIN and type, and for the title
-    search also title and authors. `expected` is what a queued job knew of the
-    item; the job is dropped when the item no longer has those values.
+    What a person saves meanwhile wins (`cover_fill`). The recovered ISBN needs
+    unchanged title, authors, ISBN, type and source. The cover needs a live item
+    with no cover and the same ISBN, ASIN and type, for the title search also
+    title and authors. A queued job is dropped unless `expected` still holds.
 
-    Returns the stored cover path, or None if nothing was found or stored.
-    Items that already have a cover are left alone.
+    Returns the stored cover path, or None. `dropped` gets the id of an item
+    that was gone, covered, of another type, or whose find was not stored.
     """
+    dropped = [] if dropped is None else dropped
     seen = cover_fill.read(item_id)
     if not seen or seen["cover_path"]:
+        dropped.append(item_id)
         return None
     if expected and any(seen[name] != value for name, value in expected.items()):
         logger.info("Cover job for item %s was dropped: the item changed while it waited", item_id)
@@ -320,11 +318,14 @@ async def resolve_missing_cover(
         # The callers choose book types before they wait, and an item can be
         # retyped meanwhile: a disc must never get a novel's cover (G29).
         if (hints and hints.get("skip_title_search")) or media_type not in cover_queue.COVER_REQUEUE_MEDIA_TYPES:
+            dropped.append(item_id)
             return None
         found_isbn, cover_url = await _search_isbn_for_item(seen["title"], seen["authors"], client)
-        if seen["source"] == "photo_intake" or (
-                found_isbn and not isbn and not cover_fill.store_isbn(seen, found_isbn)):
+        if seen["source"] == "photo_intake":
             found_isbn = None
+        elif found_isbn and not isbn and not cover_fill.store_isbn(seen, found_isbn):
+            found_isbn = None
+            dropped.append(item_id)
         if cover_url:
             found = await covers.download_cover(item_id, None, cover_url, None, client, into=staged)
         elif found_isbn and not isbn:
@@ -343,7 +344,10 @@ async def resolve_missing_cover(
 
     if not found:
         return None
-    return cover_fill.attach(seen, staged.content, same=same, touch=True, edition=edition)
+    stored = cover_fill.attach(seen, staged.content, same=same, touch=True, edition=edition)
+    if stored is None:
+        dropped.append(item_id)
+    return stored
 
 def schedule_hardcover_push(item, *, rating_changed: bool = False) -> None:
     """Fire-and-forget: push the reader's state for `item` to their Hardcover account.

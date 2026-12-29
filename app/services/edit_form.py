@@ -7,12 +7,12 @@ cleared here. A value the form showed, or that was typed, is saved as it is or t
 whole save is refused, with one exception: two impossible player limits that a change
 of type took off the screen are cleared, because no message could point at them.
 
-`update_item` calls `settle` under its write lock, with the media type already in
+`_save_edit` calls `settle` under its write lock, with the media type already in
 its canonical form. Nothing here opens a connection or logs (G3).
 """
 
 from app.database import get_game_platforms
-from app.services import disc_format
+from app.services import disc_format, player_limits
 
 #: The fields that belong to one media type, as the form shows them.
 #: `duration_mins` is left out: several types use it, and the form shows it for one.
@@ -26,7 +26,7 @@ TYPE_FIELDS = {
     "asin": "audiobook",
 }
 
-_PLAYERS = ("min_players", "max_players")
+_PLAYERS = player_limits.LIMITS
 
 
 def settle(db, row, fields: dict, form, drawn_empty: list[str]) -> str | None:
@@ -80,7 +80,7 @@ def _order_players(row, fields: dict, unseen: set[str], off_screen: bool) -> str
     low, high = (fields.get(k, row[k]) for k in _PLAYERS)
     # A limit can be text: an archive edited by hand brings it in. The form cannot
     # show it, so there is nothing to refuse.
-    if not all(isinstance(v, (int, float)) for v in (low, high)) or low <= high:
+    if not player_limits.inverted(low, high):
         return None
     clear = [k for k in _PLAYERS if k in unseen or off_screen]
     if not clear:

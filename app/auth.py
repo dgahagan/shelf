@@ -13,10 +13,11 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.requests import cookie_parser
 
 import app.config as app_config
-from app import proxy_trust
+from app import i18n, proxy_trust
 from app.config import SECRET_KEY, JWT_ALGORITHM, JWT_EXPIRY_SECONDS
 from app.database import get_db
 from app.household import LIBRARY_COOKIE, MEMBER_TO_GATE, READING_AS_COOKIE
+from app.i18n import N_
 
 logger = logging.getLogger(__name__)
 
@@ -469,11 +470,12 @@ def _session_user(db, request: Request, user_id: int, row) -> dict:
 
 # --- Identity: the trusted proxy's header, else the session cookie ------------
 
-# Fixed reason lines for a refused proxy sign-in (`Identity.refusal`). Plain
-# text for now; the refusal page replaces them on a navigation.
+# Fixed reason lines for a refused proxy sign-in (`Identity.refusal`): English
+# plain text on `/api` and htmx, translated only in a stream's error frame. A
+# navigation gets the notice page instead.
 PROXY_REFUSAL_TEXT = {
-    "unknown_user": "No Shelf account is linked to this sign-in - ask an admin to create one",
-    "admin_not_allowed": "Server admins cannot sign in through the proxy here - use a local login",
+    "unknown_user": N_("No Shelf account is linked to this sign-in - ask an admin to create one"),
+    "admin_not_allowed": N_("Server admins cannot sign in through the proxy here - use a local login"),
 }
 
 
@@ -619,6 +621,24 @@ def require_server_admin():
     return _dependency
 
 
+def is_stream_request(request: Request) -> bool:
+    """Whether a refusal of this request must be a stream's error frame: a GET
+    that accepts an event stream, under `/api/` but not `/api/v1`.
+
+    The header alone is too wide. A role gate also refuses writes, and a
+    refused write must never read as 200; an API client may accept event
+    streams and still needs its status. The `/api/v1` rule is `main._is_v1`'s,
+    written out because `main` imports this module. `Accept` is read first, so
+    a request without it is asked nothing else.
+    """
+    if "text/event-stream" not in request.headers.get("accept", ""):
+        return False
+    if request.method != "GET":
+        return False
+    path = request.url.path
+    return path.startswith("/api/") and path != "/api/v1" and not path.startswith("/api/v1/")
+
+
 def stream_refusal(message: str) -> Response:
     """200 and one SSE error frame, the refusal an EventSource can show: it
     hides the status and the body of a 4xx from the page (G125)."""
@@ -638,7 +658,6 @@ async def require_self(request: Request) -> None:
     """
     if getattr(request.state, "reading_as", None) is None:
         return
-    from app import i18n
     message = i18n.gettext("Switch back to yourself to do this.")
     if "text/event-stream" in request.headers.get("accept", ""):
         raise _ResponseException(stream_refusal(message))
@@ -773,7 +792,12 @@ def _raise_auth_required(request: Request):
 
 
 def _raise_insufficient_role(request: Request):
-    """Raise appropriate response for insufficient permissions."""
+    """Raise the refusal of a role or server-admin gate, on every branch: an
+    error frame for a stream (`is_stream_request`), 403 with `HX-Redirect` for
+    htmx, 403 `Forbidden` for `/api/`, otherwise a 303 to `/browse`."""
+    if is_stream_request(request):
+        raise _ResponseException(stream_refusal(i18n.gettext(
+            "You no longer have access here. Shelf refused this request. Reload the page to see why.")))
     if request.headers.get("HX-Request"):
         resp = HTMLResponse(status_code=403)
         resp.headers["HX-Redirect"] = "/login"

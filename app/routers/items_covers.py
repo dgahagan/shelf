@@ -541,28 +541,31 @@ async def bulk_retry_covers_stream(request: Request, _=Depends(require_role("adm
     async def run_retry():
         results = {"success": 0, "failed": 0, "total": len(items)}
         try:
-            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-                for i, item in enumerate(items, 1):
-                    try:
-                        if await items_common.resolve_missing_cover(item["id"], client):
-                            results["success"] += 1
-                            status = "found"
-                        else:
+            # The idle connection keeps the WAL open between the items (G264).
+            with get_db():
+                async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+                    for i, item in enumerate(items, 1):
+                        dropped: list = []  # filled when the find could not be stored
+                        try:
+                            if await items_common.resolve_missing_cover(item["id"], client, dropped=dropped):
+                                results["success"] += 1
+                                status = "found"
+                            else:
+                                results["failed"] += 1
+                                status = "skipped" if dropped else "not found"
+                        except Exception:
+                            # Per-item guard: without it one Open Library search
+                            # timeout ends the whole run at "error" and the user
+                            # loses the progress already made.
+                            logger.exception(
+                                "Cover retry failed for item %d", item["id"])
                             results["failed"] += 1
                             status = "not found"
-                    except Exception:
-                        # Per-item guard: without it one Open Library search
-                        # timeout ends the whole run at "error" and the user
-                        # loses the progress already made.
-                        logger.exception(
-                            "Cover retry failed for item %d", item["id"])
-                        results["failed"] += 1
-                        status = "not found"
 
-                    await queue.put({
-                        "type": "progress", "current": i, "total": len(items),
-                        "title": item["title"] or item["isbn"], "status": status,
-                    })
+                        await queue.put({
+                            "type": "progress", "current": i, "total": len(items),
+                            "title": item["title"] or item["isbn"], "status": status,
+                        })
 
             await queue.put({"type": "done", **results})
         except Exception:

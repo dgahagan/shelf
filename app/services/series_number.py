@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import math
 import re
+import struct
+from functools import lru_cache
 from typing import Any
 
 LABEL_MAX = 32
@@ -51,8 +53,16 @@ def parse(text: str | None) -> tuple[float | None, str | None]:
     return position, label
 
 
+def _number(position: Any) -> float | None:
+    """The stored position as a number. An old row can hold text in the REAL
+    column; that counts as no number instead of breaking the page, also when
+    `float()` would read it ("inf", non-ASCII digits)."""
+    return float(position) if isinstance(position, (int, float)) else None
+
+
 def display(position: float | None, label: str | None) -> str | None:
     """What to show: the label while it still matches the number, else the number."""
+    position = _number(position)
     if position is None:
         return None
     if label:
@@ -66,17 +76,43 @@ def display(position: float | None, label: str | None) -> str | None:
 
 
 def _token(run: str) -> tuple:
-    return (0, int(run)) if run.isdigit() else (1, run.casefold())
+    return (0, int(run)) if run.isdecimal() else (1, run.casefold())
 
 
 def sort_key(position: float | None, label: str | None) -> tuple:
     """Natural order over the displayed text; None last, negatives first by value."""
+    position = _number(position)
     if position is None:
         return (True,)
     text = display(position, label) or ""
     if position < 0:
         return (False, position, ())
     return (False, 0, tuple(_token(r) for r in _RUNS.findall(text)))
+
+
+def _token_text(token: tuple) -> str:
+    kind, value = token
+    if kind:
+        # "!" closes the run and is below every hex digit, so "a" sorts before
+        # "ab" whatever follows it. Hex, because a label can hold any character,
+        # also one below the mark.
+        return f"1{value.encode('utf-8').hex()}!"
+    digits = str(value)
+    return f"0{len(digits):03d}{digits}"
+
+
+# Pure, so it needs no reset (G13). Browse calls it once for each row.
+@lru_cache(maxsize=4096)
+def sort_text(position: float | None, label: str | None) -> str:
+    """`sort_key` as a text whose binary order is the same, for SQL ORDER BY."""
+    key = sort_key(position, label)
+    if key[0]:
+        return "2"
+    if key[1] < 0:
+        # Inverted IEEE-754 bits: hex order is then the order of negative values.
+        bits = struct.unpack(">Q", struct.pack(">d", key[1]))[0]
+        return f"0{bits ^ 0xFFFFFFFFFFFFFFFF:016x}"
+    return "1" + "".join(_token_text(t) for t in key[2])
 
 
 def _get(row: Any, key: str) -> Any:

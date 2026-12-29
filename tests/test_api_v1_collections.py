@@ -146,6 +146,19 @@ def test_upcoming_empty(client, token):
     assert client.get(UPCOMING, headers=token).json() == {"upcoming": [], "total": 0}
 
 
+def test_upcoming_returns_the_first_500_and_counts_all(client, token, db):
+    wid = _watch(db, "Long")
+    db.executemany(
+        "INSERT INTO upcoming_releases (watch_id, hc_book_id, title, release_date) "
+        "VALUES (?, ?, ?, '2027-03-01')",
+        [(wid, n, f"Vol {n:04d}") for n in range(1, 502)],
+    )
+    db.commit()
+    body = client.get(UPCOMING, headers=token).json()
+    assert len(body["upcoming"]) == 500
+    assert body["total"] == 501
+
+
 # --- gates, HEAD, caching ---
 
 ROUTES = [

@@ -171,6 +171,21 @@ class TestUpdateFromBgg:
         assert row["duration_mins"] == 120 and row["publisher"] == "KOSMOS"
         assert row["cover_path"] == f"covers/{item_id}.jpg"
 
+    def test_a_limit_that_would_invert_the_pair_is_left_out(
+            self, editor_client, db, refresh_stubs, monkeypatch):
+        """BGG says 3 to 4 players, and the item has a minimum of 5."""
+        async def _lookup_game(bgg_id, token, client, *, versions=False):
+            return provider_result.found("bgg", _catan_meta())
+        monkeypatch.setattr(bgg, "lookup_game", _lookup_game)
+        item_id = _insert_item(db, title="Siedler", isbn=None, media_type="board_game",
+                               bgg_id=13, min_players=5)
+        db.commit()
+        resp = _refresh(editor_client, item_id)
+        assert resp.headers["HX-Redirect"] == f"/item/{item_id}"
+        row = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        assert (row["min_players"], row["max_players"]) == (5, None)
+        assert (row["duration_mins"], row["min_age"], row["publisher"]) == (120, 10, "KOSMOS")
+
     def test_a_tag_the_user_removed_stays_removed(self, editor_client, db, refresh_stubs, monkeypatch):
         # Filed with Economic and Puzzle; the user took Puzzle off. Update
         # from BGG must not put it back, nor add any tag at all.

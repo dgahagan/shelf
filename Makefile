@@ -14,7 +14,7 @@ PYTEST_FLAGS ?= -q --tb=short --no-header
 # split. Never add -p no:cacheprovider here — test-fast's --lf needs the cache.
 PYTEST_PAR   ?= -n auto --dist loadfile
 
-.PHONY: setup css test test-verbose test-fast test-cov test-e2e test-e2e-par test-contract test-all \
+.PHONY: setup css test test-verbose test-fast test-cov test-e2e test-e2e-par test-contract test-all test-sqlite \
         check-deps check-licenses check-secrets check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-colours check-i18n i18n translators check-workflows check-actions \
         badges check-badges check-roadmap lock lock-upgrade check-lock check-lock-selftest \
         pin-base check-base-image \
@@ -113,6 +113,12 @@ test-contract:
 	python -m pytest tests/contract/ $(PYTEST_FLAGS) -m live -rs
 
 test-all: test test-e2e
+
+# The query-plan tests on SQLite 3.45.1, the one GitHub's runners have. A step
+# before a push, not part of checks-fast: the first run needs the network (and
+# gcc) to build that library into .temp/.
+test-sqlite:
+	python scripts/run_on_ci_sqlite.py
 
 # ---------------------------------------------------------------------------
 # Dependency locks

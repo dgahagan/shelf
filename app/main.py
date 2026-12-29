@@ -329,19 +329,27 @@ def _access_refused(text: str) -> Response:
 
 
 def _no_library_response(request: Request, path: str) -> Response:
-    """403 for a signed-in user who belongs to no library (D5)."""
+    """The refusal of a signed-in user who belongs to no library (D5): 403, or
+    an error frame for a stream (`auth.is_stream_request`)."""
+    from app.auth import is_stream_request, stream_refusal
+    if is_stream_request(request):
+        return stream_refusal(i18n.gettext("You are not in any library yet. Ask an owner for an invite."))
     if path == "/api" or path.startswith("/api/") or request.headers.get("hx-request"):
         return _access_refused("No library membership")
     return templates.TemplateResponse(request, "no_library.html", {}, status_code=403)
 
 
 def _proxy_refused_response(request: Request, path: str, refusal: str, name: str | None) -> Response:
-    """403 for a proxy header naming someone who may not sign in by it.
+    """The refusal of a proxy header naming someone who may not sign in by it.
 
-    The same split as `_no_library_response`: `/api` and htmx keep the plain
-    text, a navigation gets the notice page.
+    The same split as `_no_library_response`: a stream gets an error frame, the
+    one form that is translated; `/api` and htmx keep the plain English 403; a
+    navigation gets the notice page.
     """
-    from app.auth import PROXY_REFUSAL_TEXT
+    from app.auth import PROXY_REFUSAL_TEXT, is_stream_request, stream_refusal
+    if is_stream_request(request):
+        text = PROXY_REFUSAL_TEXT[refusal]  # a local, never a subscript (G154)
+        return stream_refusal(i18n.gettext(text))
     if path == "/api" or path.startswith("/api/") or request.headers.get("hx-request"):
         return _access_refused(PROXY_REFUSAL_TEXT[refusal])
     request.state.user = None
@@ -353,7 +361,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         from app.auth import (
             PAGE_OWNER_HEADER, READING_AS_HEADER, clear_reading_as_cookie, get_current_user,
-            get_user_count, identify, page_owner_matches, read_cookie, reading_as_marker_matches,
+            get_user_count, identify, is_stream_request, page_owner_matches, read_cookie, reading_as_marker_matches,
             reading_as_stale_page, set_auth_cookie, set_csrf_cookie, stream_refusal,
             should_refresh_token,
         )
@@ -478,6 +486,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 bounce = _cross_site_bounce(request)
                 if bounce:
                     return bounce
+                # A stream would show the page of a 303 as "Connection lost",
+                # so it gets the reason as an error frame (G125).
+                if is_stream_request(request):
+                    return stream_refusal(i18n.gettext("You are signed out, so nothing was saved. Sign in in another tab, then try again here."))
                 # htmx would follow a 303 and paste the sign-in page into the
                 # old one, so it is told to leave the page instead. No `next`
                 # word: the path is a fragment's, not the page's.
@@ -632,14 +644,30 @@ def _paced_row(method: str, path: str) -> str | None:
 
 
 def _refusal(request: Request, retry_after: int, *, htmx: bool = True) -> Response:
-    """The limiter's 429, carrying `Retry-After` in every form.
+    """The limiter's refusal: a 429 with `Retry-After`, or an error frame for a
+    stream (`auth.is_stream_request`).
+
+    The frame is a 200, so it has no `Retry-After`: the wait is in its
+    sentence. That sentence is in the browser's language. The limiter sits
+    outside AuthMiddleware and reads `Accept-Language` itself, because the
+    saved language would cost the session lookup that a refusal here avoids.
 
     An HTMX request gets no English text: an empty body and one
     `shelfRefused` event the page formats in its own catalog's language.
     The fixed `"target": "body"` makes htmx dispatch it on `document.body`,
     so the toast still shows when another swap has removed the control that
     sent the request. `htmx=False` (a bearer) always gets the plain body.
+    `_guard_rate_limited` only sees a POST, so a sign-in never gets the frame.
     """
+    from app.auth import is_stream_request, stream_refusal
+    if htmx and is_stream_request(request):
+        locale = i18n.resolve(None, request.headers.get("accept-language")) if i18n.enabled() else i18n.DEFAULT
+        token = i18n.current_locale.set(locale)
+        try:
+            text = i18n.gettext("Too many requests — try again in %(n)s s")
+        finally:
+            i18n.current_locale.reset(token)
+        return stream_refusal(text % {"n": retry_after})
     headers = {"Retry-After": str(retry_after)}
     if htmx and request.headers.get("HX-Request") == "true":
         headers["HX-Trigger"] = json.dumps(
@@ -679,6 +707,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     bucket has room, rounded up (`_retry_after`). An HTMX request gets an
     empty body and an `HX-Trigger` `shelfRefused` event the page renders in
     its own language; any other caller gets the plain `Rate limit exceeded`.
+    A stream is the one refusal that is no 429: it gets 200 and an error frame
+    with the wait in its sentence, in the browser's language (`_refusal`).
     A bearer refusal always has the plain body: its caller is a program.
 
     A sign-in over its limit is not refused here. The middleware sets

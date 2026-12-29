@@ -473,6 +473,34 @@ class TestFill:
         assert _stored(keep, "estimated_value", "value_updated_at") == (None, None)
 
 
+class TestPlayerLimits:
+    """Each limit fills on its own, unless the pair would read "5 to 4 players"."""
+
+    @pytest.mark.parametrize("kept, others, expected", [
+        pytest.param((5, None), [(None, 4)], (5, None), id="maximum too low"),
+        pytest.param((None, 4), [(5, None)], (None, 4), id="minimum too high"),
+        pytest.param((5, None), [(None, 6)], (5, 6), id="fits"),
+        pytest.param((5, None), [(None, 4), (None, 6)], (5, 6), id="a later record fits"),
+        pytest.param((None, None), [(5, None), (None, 4)], (5, None),
+                     id="judged against what the first one gave"),
+    ])
+    def test_a_limit_that_would_invert_the_pair_stays_behind(
+            self, admin_client, kept, others, expected):
+        columns = ("min_players", "max_players")
+        with get_db() as db:
+            keep, *gone = [
+                _insert_item(db, title="Game", isbn=None, media_type="board_game",
+                             publisher=publisher, **dict(zip(columns, limits)))
+                for publisher, limits in ((None, kept), *(("KOSMOS", o) for o in others))]
+            steps = item_merge.preview(_item(db, keep), [_item(db, i) for i in gone])
+        planned = dict(zip(columns, kept))
+        for _, fill, _ in steps:
+            planned.update({c: fill[c] for c in columns if c in fill})
+        _merge(admin_client, keep, *gone)
+        assert _stored(keep, *columns, "publisher") == (*expected, "KOSMOS")
+        assert tuple(planned.values()) == expected
+
+
 class TestGroups:
     @pytest.mark.parametrize("columns, theirs, half", [
         (("abs_id", "abs_library_id"), ("li_1", "lib_1"), (None, "lib_9")),

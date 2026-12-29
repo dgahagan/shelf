@@ -121,6 +121,10 @@ def test_another_sort_is_written_once():
     assert saved_searches.canonical_query(_values("q=moon&sort=oldest")) == "q=moon&sort=oldest"
 
 
+def test_the_series_sort_is_kept():
+    assert saved_searches.canonical_query(_values("q=moon&sort=series")) == "q=moon&sort=series"
+
+
 def test_what_is_not_a_filter_is_never_stored():
     stored = saved_searches.canonical_query(
         _values("q=moon&view=list&all_libraries=1&page=3&invented=x"))

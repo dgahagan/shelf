@@ -50,6 +50,8 @@ async def _graphql_outcome(
     variables: dict | None = None,
     token: str | None = None,
     client: httpx.AsyncClient | None = None,
+    *,
+    failed: list[str] | None = None,
 ) -> provider_result.ProviderResult:
     """Execute a GraphQL query against Hardcover, classified as a `ProviderResult`.
 
@@ -64,6 +66,9 @@ async def _graphql_outcome(
     Hardcover sent null. GraphQL `errors` inside a 200 body is `no_match`, and
     so is a `data` that is neither, so no caller has to check it; a dead socket or any other exception is
     `transport_failed`.
+
+    `failed`, a list the caller hands in, gets "hardcover" for those GraphQL
+    `errors` only: the outcome cannot tell them from an answer without a book.
     """
     if not token:
         return provider_result.no_credential("hardcover")
@@ -94,6 +99,8 @@ async def _graphql_outcome(
         body = resp.json()
         if body.get("errors"):
             logger.debug("Hardcover GraphQL errors: %s", body["errors"])
+            if failed is not None:
+                failed.append("hardcover")
             return provider_result.no_match("hardcover", status=resp.status_code)
         data = body.get("data")
         if data is not None and not isinstance(data, dict):
@@ -117,9 +124,20 @@ async def _graphql(
     variables: dict | None = None,
     token: str | None = None,
     client: httpx.AsyncClient | None = None,
+    *,
+    failed: list[str] | None = None,
 ) -> dict | None:
-    """Execute a GraphQL query against Hardcover. Returns data dict or None on error."""
-    return (await _graphql_outcome(query, variables, token, client)).payload
+    """Execute a GraphQL query against Hardcover. Returns data dict or None on error.
+
+    `failed`, a list the caller hands in, gets "hardcover" when it did not answer
+    (`provider_result.unanswered`, or GraphQL `errors`).
+    """
+    # Only when asked for: many tests stand in for it with the four arguments (G61).
+    note = {} if failed is None else {"failed": failed}
+    outcome = await _graphql_outcome(query, variables, token, client, **note)
+    if failed is not None and provider_result.unanswered(outcome):
+        failed.append(outcome.provider)
+    return outcome.payload
 
 
 async def test_connection(token: str) -> dict:
@@ -145,7 +163,7 @@ async def test_connection(token: str) -> dict:
 def _author_names(book: dict) -> str | None:
     """The stored author string from `contributions { author { name } }`."""
     return authors_svc.join_names(
-        record(c.get("author")).get("name") for c in objects(book.get("contributions"))
+        text(record(c.get("author")).get("name")) for c in objects(book.get("contributions"))
     )
 
 
@@ -517,13 +535,15 @@ def _whole_or_text(value, low: int = SQLITE_INT_MIN, high: int = SQLITE_INT_MAX)
 
 
 async def search_books(query_str: str, client: httpx.AsyncClient, token: str | None = None,
-                       *, for_match: bool = False) -> list[dict]:
+                       *, for_match: bool = False,
+                       failed: list[str] | None = None) -> list[dict]:
     """Search Hardcover for books by title/author. Returns list of book summaries.
 
     With `for_match` each one also carries what tells whether it is a given book:
     `other_titles`, `isbns` and, when it has a subtitle, `work_title_with_subtitle`.
     Only `synopsis.fetch_description` asks for them. The results page writes each
-    result into a button, where lists of ISBNs do not belong.
+    result into a button, where lists of ISBNs do not belong. `failed` is
+    `_graphql`'s: it tells an empty list from no answer.
     """
     query = """
     query ($q: String!) {
@@ -532,7 +552,7 @@ async def search_books(query_str: str, client: httpx.AsyncClient, token: str | N
       }
     }
     """
-    data = await _graphql(query, {"q": query_str}, token=token, client=client)
+    data = await _graphql(query, {"q": query_str}, token=token, client=client, failed=failed)
     # Results is a Typesense-style response with hits[].document
     results = record(record(data).get("search")).get("results")
     if isinstance(results, str):
@@ -554,11 +574,11 @@ async def search_books(query_str: str, client: httpx.AsyncClient, token: str | N
 
         # Authors — this search index's author_names is a list for most docs
         # but a bare string for some, so wrap the string case before the funnel.
-        # Any other shape is dropped here: join_names raises on it.
+        # Any other shape is dropped by `texts`: join_names raises on it.
         names = doc.get("author_names")
         if isinstance(names, str):
             names = [names]
-        authors = authors_svc.join_names(names if isinstance(names, list) else [])
+        authors = authors_svc.join_names(texts(names))
 
         # Series
         series = doc.get("featured_series")

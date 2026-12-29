@@ -16,87 +16,6 @@
         <span class="text-xs uppercase tracking-wider text-shelf-muted">{{ (_(media_types[item.media_type]) if item.media_type in media_types else item.media_type) }}</span>
     </div>
 
-    {# The save refused a value (#54). Nothing on the form was saved; the row's
-       stored values render below. Copy is keyed on the funnel's error code —
-       the router sends the code, never a string (G58). Unknown code: nothing. #}
-    {% if error == "invalid_isbn" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("That ISBN's check digit doesn't add up — correct it or clear the field. Nothing else you typed was saved.") }}
-    </div>
-    {% elif error == "invalid_upc" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("That UPC / EAN isn't a valid retail barcode — correct it or clear the field. Nothing was saved.") }}
-    </div>
-    {% elif error == "date_order" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _('The start date is after the end date') }}
-    </div>
-    {% elif error == "players_order" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _('The minimum number of players is above the maximum. Nothing was saved.') }}
-    </div>
-    {% elif error == "invalid_asin" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _('An ASIN is ten letters or digits, like B0D1234567.') }}
-    </div>
-    {% elif error == "identifier_in_trash" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {% if trashed_title %}
-        {{ _('“%(title)s” is in Trash and already uses that identifier. Restore it from Trash, or delete it permanently, before using it here. Nothing was saved.', title=trashed_title) }}
-        {% else %}
-        {{ _('That identifier belongs to an item in Trash. Restore that item, or delete it permanently, before using it here. Nothing was saved.') }}
-        {% endif %}
-    </div>
-    {% elif error == "isbn_conflict" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _('That ISBN is already assigned to another item of this media type. Nothing was saved.') }}
-    </div>
-    {% elif error == "upc_conflict" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _('That UPC / EAN is already assigned to another item of this media type. Nothing was saved.') }}
-    </div>
-    {% elif error == "unknown_media_type" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("That media type isn't one Shelf knows — pick one from the list. Nothing was saved.") }}
-    </div>
-    {% elif error == "unknown_location" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _('That location no longer exists — pick another, or none. Nothing was saved.') }}
-    </div>
-    {% elif error == "unknown_platform" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("That game platform isn't in your platform list — pick one, or add it under Settings first. Nothing was saved.") }}
-    </div>
-    {% elif error == "invalid_disc_format" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("That disc format isn't one Shelf knows — pick one from the list. Nothing was saved.") }}
-    </div>
-    {% elif error == "invalid_reading_status" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("That status isn't one Shelf recognises. Nothing was saved.") }}
-    </div>
-    {% elif error == "invalid_rating" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("A rating runs from half a star to five stars. Nothing was saved.") }}
-    </div>
-    {% elif error == "invalid_owned" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _('Owned must be on or off. Nothing was saved.') }}
-    </div>
-    {% elif error == "invalid_visibility" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("That isn't a visibility Shelf recognises. Nothing was saved.") }}
-    </div>
-    {% elif error == "invalid_wishlisted" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("An item you own can't also be on your wishlist. Nothing was saved.") }}
-    </div>
-    {% elif error == "invalid_number" %}
-    <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
-        {{ _("A number field (year, pages, minutes, series #, value) had something Shelf can't use. Values can't be negative. Nothing was saved.") }}
-    </div>
-    {% endif %}
-
     <nav aria-label="{{ _('Edit sections') }}" data-testid="edit-section-nav" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6">
         <a href="#edit-general" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('General') }}</a>
         <a href="#edit-artwork" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Artwork') }}</a>
@@ -110,8 +29,21 @@
     {# `reading_as=` names the person this form was drawn for (managed
        readers, triage codex-R3): a save after a switch in another tab is
        refused (409) rather than written to the wrong person. The query
-       string, because the middleware never reads a body (G9). #}
-    <form id="item-edit-form" action="{{ base_path }}/api/items/{{ item.id }}?reading_as={{ reading_as.id if (reading_as is defined and reading_as) else 'self' }}" method="post" enctype="multipart/form-data" class="space-y-4">
+       string, because the middleware never reads a body (G9).
+       htmx sends the form, so a refusal keeps everything typed and a chosen cover;
+       `action` is the way without htmx. The page stays when the person is signed out
+       as well (`data-keep-signed-out`, app.js). `hx-disinherit` is for the Use URL
+       button inside: with the form's `hx-sync` it and a save would cancel each other.
+       No `novalidate`: the browser holds back two player limits in the wrong order. #}
+    <form id="item-edit-form" action="{{ base_path }}/api/items/{{ item.id }}?reading_as={{ reading_as.id if (reading_as is defined and reading_as) else 'self' }}" method="post" enctype="multipart/form-data"
+          hx-post="{{ base_path }}/api/items/{{ item.id }}?reading_as={{ reading_as.id if (reading_as is defined and reading_as) else 'self' }}"
+          hx-encoding="multipart/form-data" hx-target="#item-edit-message" hx-swap="innerHTML"
+          hx-sync="this:replace" hx-disinherit="*" data-keep-edits data-keep-signed-out class="space-y-4">
+        {# A refusal of the plain form (#54): the stored values render below. Inside the
+           form, so that the next save clears it. #}
+        {% if error %}
+        <div data-form-message>{% include "fragments/item_edit_refusal.html" %}</div>
+        {% endif %}
         <input type="hidden" name="from" value="{{ back.key }}">
         {# The controls that show nothing now. The route skips one that comes back
            empty, so a synopsis or a series fetched while this form was open stays.
@@ -458,8 +390,9 @@
             </div>
         </section>
 
+        <div id="item-edit-message" data-form-message class="empty:hidden"></div>
         <div class="flex gap-3 pt-2">
-            <button type="submit" data-testid="save-btn" class="px-6 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+            <button type="submit" id="item-edit-save" data-busy-keep-enabled data-testid="save-btn" class="px-6 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
                 {{ _('Save') }}
             </button>
             <a href="{{ base_path }}/item/{{ item.id }}{% if back.key %}?from={{ back.key }}{% endif %}" class="px-6 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">

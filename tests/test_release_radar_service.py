@@ -446,10 +446,11 @@ class TestVisibleRows:
         assert [r["title"] for r in release_radar.visible_rows(db)] == [
             "A sooner", "B later", "A undated first", "A undated", "B undated"]
 
-    def test_limit(self, db):
+    def test_every_row_whatever_the_page_size(self, db, monkeypatch):
+        monkeypatch.setattr(release_radar, "VISIBLE_LIMIT", 2)
         a = _watch(db, "Alpha")
         release_radar.upsert_rows(db, a, [_hc(i, f"T{i}", f"2026-11-{i:02d}") for i in range(1, 6)])
-        assert len(release_radar.visible_rows(db, limit=3)) == 3
+        assert len(release_radar.visible_rows(db)) == 5
 
 
 SECRET_URL = "https://u:pw@ntfy.example/secret-topic?auth=tok"

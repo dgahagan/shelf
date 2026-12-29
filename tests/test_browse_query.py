@@ -49,7 +49,7 @@ def _page(values_qs="", page=1, per_page=60):
 
 
 @pytest.mark.parametrize("sort", ["best", "newest", "oldest", "title_asc", "title_desc",
-                                  "author", "year_desc", "year_asc"])
+                                  "author", "year_desc", "year_asc", "series"])
 def test_page_matches_api_search_order(viewer_client, library, sort):
     from app.services.browse_query import SORT_OPTIONS
     assert sort in SORT_OPTIONS
@@ -63,7 +63,8 @@ def test_page_matches_api_search_order(viewer_client, library, sort):
 def test_every_sort_key_is_covered():
     from app.services.browse_query import SORT_OPTIONS
     assert set(SORT_OPTIONS) == {"best", "newest", "oldest", "title_asc", "title_desc",
-                                 "author", "year_desc", "year_asc", "rating"}
+                                 "author", "year_desc", "year_asc", "rating",
+                                 "series"}
 
 
 @pytest.mark.parametrize("sort", ["newest", "oldest"])
@@ -76,6 +77,49 @@ def test_ties_on_created_at_break_by_id_ascending(db, sort):
     page1 = [r["id"] for r in _page(f"sort={sort}", page=1, per_page=1).rows]
     page2 = [r["id"] for r in _page(f"sort={sort}", page=2, per_page=1).rows]
     assert page1 + page2 == [first, second]
+
+
+def test_series_sort_orders_by_name_then_volume_across_pages(db):
+    from app.database import get_db
+    from app.services import series_number
+    from app.services.series_list import series_list
+
+    def add(title, name, number=None):
+        position, label = series_number.parse(number)
+        _insert_item(db, title, isbn=None, series_name=name,
+                     series_position=position, series_label=label)
+
+    # Titles run against the wanted order, so title order cannot pass for it.
+    add("v1", "dune", "10")
+    add("v2", "Dune", None)
+    add("v3", "  Dune ", "3.10")
+    add("v4", "Dune", "3.9")
+    add("v5", "Dune", "44a")
+    add("v6", "Dune", "44")
+    add("v7", "dune", "1.5")
+    add("v8", "Dune", "-1")
+    add("v9", "Dune", "1")
+    add("z1", "amber", "2")
+    add("z2", "Amber", "1")
+    # No series: title order, whatever number is left on the row.
+    add("loose a", None)
+    add("loose b", "", "1")
+    add("loose c", "  ")
+    db.commit()
+
+    whole = _page("sort=series")
+    assert [r["title"] for r in whole.rows] == [
+        "z2", "z1",
+        "v8", "v9", "v7", "v4", "v3", "v1", "v6", "v5", "v2",
+        "loose a", "loose b", "loose c",
+    ]
+    paged = [r["id"] for n in range(1, 8) for r in _page("sort=series", page=n, per_page=2).rows]
+    assert paged == [r["id"] for r in whole.rows]
+
+    with get_db() as conn:
+        dune = next(s for s in series_list(conn) if s["name"].lower() == "dune")
+    ids = [i["id"] for i in dune["items"]]
+    assert [r["id"] for r in whole.rows if r["id"] in ids] == ids
 
 
 def test_order_clause_ends_on_id_and_falls_back_to_newest():

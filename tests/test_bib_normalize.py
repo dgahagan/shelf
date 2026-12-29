@@ -12,6 +12,7 @@ from app.services.bib_normalize import (
     split_publication,
     split_title,
     strip_responsibility,
+    to_iso639_1,
 )
 
 
@@ -34,6 +35,19 @@ class TestNfc:
         # Observation 1). The whole C1 block is dropped; C0 whitespace is not.
         assert nfc("\x98Der\x9c Kontrabaß") == "Der Kontrabaß"
         assert nfc("\tGoethe\n") == "Goethe"
+
+
+    def test_lone_surrogates_are_dropped(self):
+        for odd in ("\ud800Dune", "Du\udc00ne", "Dune \udfff"):
+            assert nfc(odd) == "Dune"
+        assert nfc("\ud800") == ""
+        assert nfc("Dune \U0001f600") == "Dune \U0001f600"
+
+
+def test_a_language_code_that_is_only_a_surrogate_is_none():
+    assert to_iso639_1("\ud800") is None
+    assert to_iso639_1(" \ud800 ") is None
+    assert to_iso639_1("e\ud800ng") == "en"
 
 
 # --- invert_name ---

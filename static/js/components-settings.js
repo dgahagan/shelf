@@ -675,7 +675,12 @@ document.addEventListener('alpine:init', function () {
                         self.finish(d.message, true);
                     }
                 };
-                this.source.onerror = function () { self.finish(t('Connection lost'), true); };
+                this.source.onerror = function () {
+                    var text = t('Connection lost');
+                    // A run that was cut after it began also says how far it got.
+                    if (self.current > 0) text += '. ' + t('Books with a new series: {found}.').replace('{found}', self.found);
+                    self.finish(text, true);
+                };
             }
         };
     });

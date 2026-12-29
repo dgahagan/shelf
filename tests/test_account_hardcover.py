@@ -393,3 +393,30 @@ async def test_with_hardcover_off_a_status_change_pushes_nothing(monkeypatch):
     with household.user_scope(reader["id"]):
         await _push_status_to_hardcover(item_id, "read")
     update.assert_awaited_once()  # the control: on, the same call goes out
+
+
+# --- what the export card promises --------------------------------------------
+
+def _export_card(client):
+    page = client.get("/account").text
+    start = page.index(EXPORT)
+    return page[start:page.index("</p>", start)]
+
+
+def test_the_export_card_says_that_only_books_go(editor_client):
+    card = _export_card(editor_client)
+    assert ("Push your Shelf collection to your Hardcover library. "
+            "Only books with an ISBN can be exported.") in card
+    assert "Only items with an ISBN" not in card
+
+
+@pytest.mark.parametrize("language, sentence", [
+    ("de", "Sende deine Shelf-Sammlung an deine Hardcover-Bibliothek."),
+    ("fr", "Envoie votre collection Shelf vers votre bibliothèque Hardcover."),
+    ("it", "Invia la tua collezione Shelf alla tua libreria Hardcover."),
+    ("zh_Hans", "将 Shelf 藏品推送到你的 Hardcover 书库。"),
+])
+def test_the_export_cards_first_sentence_stays_translated(editor_client, language, sentence):
+    """G315: the old line's translation is carried to the sentence that kept its words."""
+    editor_client.post("/api/account/language", data={"language": language})
+    assert sentence in _export_card(editor_client)

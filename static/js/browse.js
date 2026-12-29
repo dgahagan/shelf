@@ -9,6 +9,9 @@ function browsePage() {
         // True while a bulk action is out. Each one reloads the page when it
         // succeeds, so a second would be cut off, or lose its selection.
         bulkBusy: false,
+        // Raised when the cards under #item-grid change, so that selectedLabel
+        // is worked out again.
+        gridVersion: 0,
         showSelectTip: false,
         bulkLocationVal: '',
         bulkTypeVal: '',
@@ -39,7 +42,11 @@ function browsePage() {
         searching: false,
 
         // Getters: an Alpine CSP expression can't call t().
-        get selectedLabel() { return t('{count} selected').replace('{count}', this.selectedIds.length); },
+        get selectedLabel() {
+            var rest = this.countNotInList();
+            var message = rest ? t('{count} selected, {rest} not in the list') : t('{count} selected');
+            return message.replace('{count}', this.selectedIds.length).replace('{rest}', rest);
+        },
         get selectModeLabel() { return this.selectMode ? t('Done') : t('Select'); },
 
         init() {
@@ -109,19 +116,18 @@ function browsePage() {
                 // "Best match" belongs to one search, so the device's own sort stays.
                 if (e.target.value !== 'best') localStorage.setItem('shelf-sort', e.target.value);
             });
-            try {
-                var flash = sessionStorage.getItem('shelf-bulk-flash');
-                if (flash) {
-                    sessionStorage.removeItem('shelf-bulk-flash');
-                    flash = JSON.parse(flash);
-                    showToast(flash.message, flash.type);
-                    // Items bulkDelete could not move come back selected.
-                    if (Array.isArray(flash.ids) && flash.ids.length) {
-                        this.selectMode = true;
-                        this.selectedIds = flash.ids;
-                    }
+            var flash = this.takeBulkFlash();
+            if (flash) {
+                showToast(flash.message, flash.type);
+                // The items of a bulk edit, or those bulkDelete could not move, come
+                // back selected. Not for somebody else: another person may have signed
+                // in, or the library changed, before this page was drawn.
+                if (flash.owner && flash.owner === window.shelfPageOwner()
+                        && Array.isArray(flash.ids) && flash.ids.length) {
+                    this.selectMode = true;
+                    this.selectedIds = flash.ids;
                 }
-            } catch (e) {}
+            }
             // Show keyboard shortcut hint on first visit, to keyboards only. The
             // flag is written when the hint shows, not before: a page left inside
             // the delay keeps the hint for the next visit. It is read again in the
@@ -168,16 +174,33 @@ function browsePage() {
             document.addEventListener('htmx:beforeSwap', this._searchReplyHandler);
         },
 
+        // Selected items with no card or row in the list: a filter hides them, or
+        // their batch is not loaded yet. Read from the DOM, which is not reactive,
+        // so gridVersion says when to look again.
+        countNotInList() {
+            void this.gridVersion;
+            var shown = new Set();
+            document.querySelectorAll('#item-grid [data-item-id]').forEach(function(el) {
+                shown.add(Number(el.dataset.itemId));
+            });
+            return this.selectedIds.filter(function(id) { return !shown.has(id); }).length;
+        },
+
         // Both branches of item_grid.html live inside <template x-if="viewMode
         // === ...">. Alpine clones that content into the DOM at runtime, and
         // htmx does not observe DOM mutations — it only wires elements it swaps
         // itself or that htmx.process() is called on. Without this, the
         // load-more sentinel's hx-trigger="revealed" is never registered and
         // infinite scroll silently does nothing, in EITHER view.
+        // The same observer tells selectedLabel that the cards changed: it sees
+        // swaps, further batches and the grid/list switch, each after Alpine has
+        // cloned the cards, which an htmx event would come before.
         watchGridForHtmx() {
             var grid = document.getElementById('item-grid');
             if (!grid || !window.MutationObserver) return;
+            var self = this;
             var observer = new MutationObserver(function(records) {
+                self.gridVersion++;
                 records.forEach(function(rec) {
                     rec.addedNodes.forEach(function(node) {
                         // ELEMENT_NODE only; htmx.process ignores text nodes.
@@ -688,25 +711,72 @@ function browsePage() {
             return Number.parseInt(value, 10);
         },
 
+        // A reload wipes a toast shown before it, and the selection. init() shows
+        // this message in the page that comes back, and selects `ids` again.
+        // False when the browser refuses to store it.
+        storeBulkFlash(message, type, ids) {
+            try {
+                sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
+                    message: message, type: type, ids: ids, owner: window.shelfPageOwner()
+                }));
+                return true;
+            } catch (e) {
+                return false;
+            }
+        },
+
+        // The stored record, or null. It is removed, so it is used once.
+        takeBulkFlash() {
+            try {
+                var flash = sessionStorage.getItem('shelf-bulk-flash');
+                sessionStorage.removeItem('shelf-bulk-flash');
+                return JSON.parse(flash);
+            } catch (e) {
+                return null;
+            }
+        },
+
+        // bulkBusy stays set while the new page loads: a press before the old one
+        // goes would start a run the reload cuts off. If this page is still here
+        // after 10 seconds, the load was stopped or is very slow. End it first, so
+        // that it cannot cut off the next run. The record is then this page's own:
+        // left behind, a later visit to Browse would select its items again.
+        reloadAfterBulk() {
+            location.reload();
+            setTimeout(() => {
+                window.stop();
+                var flash = this.takeBulkFlash();
+                if (flash) showToast(flash.message, flash.type);
+                this.bulkBusy = false;
+            }, 10000);
+        },
+
+        // A saved edit of `ids`. Without the record a reload would lose the message
+        // and the selection, so then the page stays as it is.
+        finishBulkEdit(message, type, ids) {
+            if (this.storeBulkFlash(message, type, ids)) {
+                this.reloadAfterBulk();
+                return;
+            }
+            this.bulkBusy = false;
+            showToast(message, type);
+        },
+
         async bulkUpdate(updates) {
             if (this.bulkBusy || !this.selectedIds.length) return;
+            // A copy, taken before the await (G2): toggling a card changes
+            // selectedIds in place while the request is out.
+            var ids = this.selectedIds.slice();
             this.bulkBusy = true;
             try {
                 var resp = await fetch(shelfUrl('/api/items/bulk-update'), {
                     method: 'POST',
                     headers: window.withReadingAs({'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}),
-                    body: JSON.stringify({item_ids: this.selectedIds, updates: updates})
+                    body: JSON.stringify({item_ids: ids, updates: updates})
                 });
                 var data = await resp.json();
                 if (data.ok) {
-                    // The reload would wipe a toast shown now; init() shows it after.
-                    try {
-                        sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                            message: (data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), type: 'success'
-                        }));
-                    } catch (e) {}
-                    this.selectedIds = [];
-                    location.reload();
+                    this.finishBulkEdit((data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), 'success', ids);
                 } else {
                     this.bulkBusy = false;
                     showToast(data.message || t('Update failed'), 'error');
@@ -719,12 +789,12 @@ function browsePage() {
 
         async bulkTags(mode) {
             if (this.bulkBusy) return;
-            // Capture both before the await -- selectedIds/bulkTagVal can
-            // change (or the component re-render) while the fetch is in
-            // flight (G2).
+            // Capture both before the await, the ids as a copy --
+            // selectedIds/bulkTagVal can change (or the component re-render)
+            // while the fetch is in flight (G2).
             var name = (this.bulkTagVal || '').trim();
             if (!name || !this.selectedIds.length) return;
-            var ids = this.selectedIds;
+            var ids = this.selectedIds.slice();
             this.bulkBusy = true;
             try {
                 var resp = await fetch(shelfUrl('/api/items/bulk-tags'), {
@@ -738,16 +808,8 @@ function browsePage() {
                 });
                 var data = await resp.json();
                 if (data.ok) {
-                    // The reload below would wipe a toast shown now; init()
-                    // shows this one after the page comes back.
-                    try {
-                        sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                            message: data.message, type: data.updated ? 'success' : 'info'
-                        }));
-                    } catch (e) {}
-                    this.selectedIds = [];
                     this.bulkTagVal = '';
-                    location.reload();
+                    this.finishBulkEdit(data.message, data.updated ? 'success' : 'info', ids);
                 } else {
                     this.bulkBusy = false;
                     showToast(data.message || t('Tag update failed'), 'error');
@@ -760,10 +822,10 @@ function browsePage() {
 
         async bulkVisibility() {
             if (this.bulkBusy) return;
-            // Capture before the await (G2): the selection and the chosen
-            // value can change while the fetch is in flight.
+            // Capture before the await, the ids as a copy (G2): the selection
+            // and the chosen value can change while the fetch is in flight.
             var visibility = this.bulkVisibilityVal;
-            var ids = this.selectedIds;
+            var ids = this.selectedIds.slice();
             if (!visibility || !ids.length) return;
             this.bulkBusy = true;
             try {
@@ -774,16 +836,8 @@ function browsePage() {
                 });
                 var data = await resp.json();
                 if (data.ok) {
-                    // The reload would wipe a toast shown now; init() shows
-                    // this one after the page comes back.
-                    try {
-                        sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                            message: (data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), type: 'success'
-                        }));
-                    } catch (e) {}
-                    this.selectedIds = [];
                     this.bulkVisibilityVal = '';
-                    location.reload();
+                    this.finishBulkEdit((data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), 'success', ids);
                 } else {
                     this.bulkBusy = false;
                     showToast(data.message || t('Update failed'), 'error');
@@ -796,9 +850,9 @@ function browsePage() {
 
         async bulkDigitization() {
             if (this.bulkBusy) return;
-            // Capture before the await (G2).
+            // Capture before the await, the ids as a copy (G2).
             var state = this.bulkDigitizationVal;
-            var ids = this.selectedIds;
+            var ids = this.selectedIds.slice();
             if (!state || !ids.length) return;
             this.bulkBusy = true;
             try {
@@ -809,16 +863,9 @@ function browsePage() {
                 });
                 var data = await resp.json();
                 if (data.ok) {
-                    // Saved for init() to show after the reload (G267); the
-                    // message is the server's, which names what was left.
-                    try {
-                        sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                            message: data.message, type: 'success'
-                        }));
-                    } catch (e) {}
-                    this.selectedIds = [];
+                    // The message is the server's, which names what was left.
                     this.bulkDigitizationVal = '';
-                    location.reload();
+                    this.finishBulkEdit(data.message, 'success', ids);
                 } else {
                     this.bulkBusy = false;
                     showToast(data.message || t('Update failed'), 'error');
@@ -875,14 +922,10 @@ function browsePage() {
             var moved = ids.length - unmoved.length;
 
             if (!unmoved.length) {
-                // The reload would wipe a toast shown now; init() shows this one.
-                try {
-                    sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                        message: (moved === 1 ? t('Moved {count} item to Trash') : t('Moved {count} items to Trash')).replace('{count}', moved), type: 'success'
-                    }));
-                } catch (e) {}
+                // No ids: nothing is left to select, so select mode ends.
+                this.storeBulkFlash((moved === 1 ? t('Moved {count} item to Trash') : t('Moved {count} items to Trash')).replace('{count}', moved), 'success');
                 this.selectedIds = [];
-                location.reload();
+                this.reloadAfterBulk();
                 return;
             }
 
@@ -900,22 +943,17 @@ function browsePage() {
             message = message.replace('{count}', moved).replace('{rest}', unmoved.length);
             message = [message, cause].filter(Boolean).join(' ');
 
+            // Before a reload too: if it is stopped, this page goes on with them.
+            this.selectedIds = unmoved;
+            this.selectMode = true;
+
             // Reload only when Browse is sure to come back and show the message:
             // signed out, not allowed or offline may land somewhere else, and a page
             // of another person or library would come back as theirs.
-            if (moved && (!stop || stop === 'rate')) {
-                try {
-                    sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
-                        message: message, type: 'error', ids: unmoved
-                    }));
-                    // bulkBusy stays set: a press before the page goes
-                    // would start a run the reload cuts off.
-                    location.reload();
-                    return;
-                } catch (e) {}
+            if (moved && (!stop || stop === 'rate') && this.storeBulkFlash(message, 'error', unmoved)) {
+                this.reloadAfterBulk();
+                return;
             }
-            this.selectedIds = unmoved;
-            this.selectMode = true;
             this.bulkBusy = false;
             if (stop !== 'elsewhere') showToast(message, 'error');
             else if (!trashRefused || !trashRefused.renew(message)) trashRefused = showToast(message, 'error');

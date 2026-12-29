@@ -6,6 +6,7 @@ import re
 
 import pytest
 
+from app.services import release_radar
 from tests.conftest import _insert_item
 from tests.test_features_gate import NAV, assert_disabled_page, assert_json_403, off
 
@@ -143,6 +144,65 @@ class TestPage:
         first = next(r for r in app.router.routes
                      if hasattr(r, "matches") and r.matches(scope)[0] == Match.FULL)
         assert first.endpoint is upcoming_page
+
+
+def _seed_many(db, count):
+    """`count` rows in one transaction; every fifth one is undated."""
+    wid = _watch(db, "Long")
+    db.executemany(
+        "INSERT INTO upcoming_releases (watch_id, hc_book_id, title, series_position, "
+        "release_date) VALUES (?, ?, ?, ?, ?)",
+        [(wid, n, f"Vol {n:04d}", float(n), None if n % 5 == 0 else "2027-03-01")
+         for n in range(1, count + 1)],
+    )
+    db.commit()
+
+
+def _follow(client, html, testid):
+    href = re.search(r'href="([^"]*)"', _tag(html, testid)).group(1)
+    resp = client.get(href)
+    assert resp.status_code == 200
+    return resp.text
+
+
+class TestPaging:
+    def test_the_rendered_links_reach_every_row_once(self, viewer_client, db):
+        _seed_many(db, 501)
+        first = viewer_client.get("/upcoming").text
+        assert len(_titles(first)) == 500
+        assert 'data-testid="upcoming-prev"' not in first
+        second = _follow(viewer_client, first, "upcoming-next")
+        # Undated rows sort last, so the one row over is the last undated one.
+        assert _titles(second) == ["Vol 0500"]
+        assert 'data-testid="upcoming-next"' not in second
+        assert sorted(_titles(first) + _titles(second)) == [f"Vol {n:04d}" for n in range(1, 502)]
+        assert _titles(_follow(viewer_client, second, "upcoming-prev")) == _titles(first)
+
+    def test_exactly_one_page_has_no_links(self, viewer_client, db):
+        _seed_many(db, 500)
+        html = viewer_client.get("/upcoming").text
+        assert len(_titles(html)) == 500
+        assert 'data-testid="upcoming-prev"' not in html
+        assert 'data-testid="upcoming-next"' not in html
+
+    @pytest.mark.parametrize("asked,shown", [
+        (99, ["T5"]), (0, ["T1", "T2"]), (-1, ["T1", "T2"])])
+    def test_a_page_out_of_range_shows_the_nearest_with_rows(
+            self, viewer_client, db, monkeypatch, asked, shown):
+        monkeypatch.setattr(release_radar, "VISIBLE_LIMIT", 2)
+        wid = _watch(db, "Dune")
+        for n in range(1, 6):
+            _release(db, wid, n, f"T{n}", f"2027-03-{n:02d}")
+        db.commit()
+        resp = viewer_client.get(f"/upcoming?page={asked}")
+        assert resp.status_code == 200
+        assert _titles(resp.text) == shown
+        assert 'data-testid="upcoming-empty"' not in resp.text
+
+    def test_no_rows_at_all_shows_the_empty_text_on_any_page(self, viewer_client, db):
+        html = viewer_client.get("/upcoming?page=99").text
+        assert 'data-testid="upcoming-empty"' in html
+        assert 'data-testid="upcoming-prev"' not in html
 
 
 class TestDismiss:
