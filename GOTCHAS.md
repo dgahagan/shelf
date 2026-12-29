@@ -2632,6 +2632,9 @@ print('\n'.join(bad) or 'OK: every swap destination is explicit')
   whole; `fetch_capped(..., max_bytes=)` streams, rejects an over-cap
   `Content-Length` without reading, and stops the read at the cap. Use it for
   any outbound fetch whose body size a remote party controls.
+  The Komga and RomM cover downloads were the last two that buffered first
+  (`89eec0b1`, 2026-12-29). A server the user owns gets `retries=0` and no
+  interval: the size limit is the only part it needs.
 - **Verify:** the count of unbounded reads must stay **zero** (zero as of
   2026-11-29):
 

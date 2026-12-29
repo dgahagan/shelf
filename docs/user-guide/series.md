@@ -208,7 +208,8 @@ can tell you when a new book in a series is announced.
   announced volume in the series you watch, by date, with undated ones last
   (*announced — date TBA*). Members and owners can **+ Wishlist** a volume, **Dismiss**
   it, or **Stop watching** its series. A volume you own or have on the
-  wishlist is not listed.
+  wishlist is not listed. The page shows 500 volumes at a time, with
+  **Previous** and **Next** links below the list for the rest.
 - **The daily digest** — once a day Shelf asks Hardcover about your watched
   series and sends one notification listing newly announced volumes and any
   coming out within the week. It goes to each owner and member of the

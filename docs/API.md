@@ -47,7 +47,7 @@ Every route answers `GET` and `HEAD`, and sends `Cache-Control: no-store`.
 | `GET /api/v1/items/{id}/cover` | The item's cover image | API tokens |
 | `GET /api/v1/loans` | Open loans | API tokens, Lending |
 | `GET /api/v1/series` | Series, with their gaps | API tokens, Series |
-| `GET /api/v1/upcoming` | The rows the Upcoming page shows | API tokens, Release radar, Hardcover |
+| `GET /api/v1/upcoming` | The first 500 rows of the Upcoming page's list | API tokens, Release radar, Hardcover |
 | `GET /api/v1/openapi.json` | The OpenAPI schema for all of the above | API tokens |
 
 Items in Trash never appear. An item in Trash answers `404` by id. A private
@@ -195,7 +195,9 @@ a script that saves every cover in a large library should pace itself.
   `items`. Largest series first.
 - `GET /api/v1/upcoming` → `{"upcoming": [...], "total": N}`. Each row has
   `id`, `title`, `authors`, `series_name`, `series_position`, `release_date`
-  and `cover_url` (Hardcover's own image address).
+  and `cover_url` (Hardcover's own image address). The rows are in the
+  Upcoming page's order. At most the first 500 are returned, and `total`
+  counts all of them. There is no parameter for the rest.
 
 ## Errors
 

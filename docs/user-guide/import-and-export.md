@@ -624,6 +624,10 @@ do not show two different releases. When your item does not take the pair, it
 does not take the archive's barcode either. Its other details still update. An
 archive with neither a state nor a note for an item leaves yours alone.
 
+**Player limits stay in order.** If the archive's player limits would leave an
+item you already have with a minimum above its maximum, the item keeps its own
+limits. Its other details still update.
+
 **Locations arrive as a tree.** The archive carries each location's own name,
 its parent and its order, so `Living Room / Bookcase / Shelf 1` arrives as
 three nested [locations](locations.md). A location you already have, matched

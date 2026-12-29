@@ -128,6 +128,9 @@ def test_upcoming_count_is_not_capped_by_the_page_limit(viewer_client, db, monke
     wid = _watch(db, "Dune")
     release_radar.upsert_rows(db, wid, [_hc(i, f"T{i}") for i in range(1, 5)])
     db.execute("COMMIT")
+    # The list is cut at the patched limit, so the patch is in force.
+    listed = viewer_client.get("/api/v1/upcoming").json()
+    assert (len(listed["upcoming"]), listed["total"]) == (2, 4)
     assert viewer_client.get("/api/v1/stats").json()["upcoming"]["count"] == 4
 
 

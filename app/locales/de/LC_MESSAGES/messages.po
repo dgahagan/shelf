@@ -212,7 +212,7 @@ msgid "Manga"
 msgstr "Manga"
 
 #: app/config.py:27 app/routers/items_catalog.py:224
-#: app/routers/items_common.py:833
+#: app/routers/items_common.py:837
 msgid "Video Game"
 msgstr "Videospiel"
 
@@ -1109,7 +1109,7 @@ msgstr "Keine Änderung – dein gespeicherter Schlüssel bleibt erhalten"
 #: app/routers/account.py:305 app/routers/account.py:370
 #: app/routers/account.py:375 app/routers/duplicates.py:65
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
-#: app/routers/items.py:975 app/routers/items.py:1076 app/routers/items.py:1574
+#: app/routers/items.py:975 app/routers/items.py:1076 app/routers/items.py:1582
 #: app/routers/journal.py:161 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
@@ -1783,7 +1783,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
 #: app/routers/items.py:581 app/routers/items_board_games.py:302
-#: app/routers/items_common.py:715 app/routers/items_film_scan.py:181
+#: app/routers/items_common.py:719 app/routers/items_film_scan.py:181
 #: app/routers/items_music_scan.py:196
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
@@ -1851,24 +1851,28 @@ msgstr "Status: Entfernt"
 msgid "Status: %(status)s"
 msgstr "Status: %(status)s"
 
-#: app/routers/items.py:1460
+#: app/routers/items.py:1461
+msgid "The item changed during the search, so the synopsis was not saved. Try again."
+msgstr ""
+
+#: app/routers/items.py:1463
 msgid "No synopsis found"
 msgstr "Keine Inhaltsangabe gefunden"
 
-#: app/routers/items.py:1516
+#: app/routers/items.py:1524
 msgid "Synopsis backfill failed — check server logs"
 msgstr "Nachtragen der Inhaltsangabe fehlgeschlagen – prüfe die Server-Protokolle"
 
-#: app/routers/items.py:1540
+#: app/routers/items.py:1548
 msgid "Item"
 msgstr "Eintrag"
 
-#: app/routers/items.py:1544
+#: app/routers/items.py:1552
 #, python-format
 msgid "Moved to Trash: %(title)s"
 msgstr "In den Papierkorb gelegt: %(title)s"
 
-#: app/routers/items.py:1581
+#: app/routers/items.py:1589
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client-ID und Client-Secret sind beide erforderlich"
 
@@ -1902,7 +1906,7 @@ msgstr "Bei BoardGameGeek gibt es kein eindeutiges Spiel namens „%(title)s“ 
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr "BoardGameGeek war nicht erreichbar – prüfe die Verbindung und versuch es noch einmal."
 
-#: app/routers/items_board_games.py:521
+#: app/routers/items_board_games.py:522
 msgid "Updated from BoardGameGeek"
 msgstr "Von BoardGameGeek aktualisiert"
 
@@ -2002,15 +2006,15 @@ msgstr "Zur Wunschliste hinzugefügt: %(title)s – das Cover konnte nicht gespe
 msgid "Added to wishlist: %(title)s"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s"
 
-#: app/routers/items_common.py:551
+#: app/routers/items_common.py:555
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Datensuche fehlgeschlagen – prüfe die Verbindung"
 
-#: app/routers/items_common.py:862
+#: app/routers/items_common.py:866
 msgid "Set the disc format on its own, not with another field."
 msgstr "Setze das Disc-Format allein, nicht zusammen mit einem anderen Feld."
 
-#: app/routers/items_common.py:878
+#: app/routers/items_common.py:882
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "Keiner der gewählten Einträge ist eine DVD oder Blu-ray, daher wurde kein Disc-Format gesetzt."
 
@@ -2059,7 +2063,7 @@ msgstr "Das Cover Art Archive ist nicht verfügbar. Versuch es später noch mal.
 msgid "Cover removed"
 msgstr "Cover entfernt"
 
-#: app/routers/items_covers.py:570
+#: app/routers/items_covers.py:573
 msgid "Cover retry failed — check server logs"
 msgstr "Erneuter Coverabruf fehlgeschlagen – prüfe die Server-Protokolle"
 
@@ -3239,7 +3243,7 @@ msgstr "Die aktive Bibliothek hat sich geändert. Lade die Seite neu, bevor du d
 msgid "Removed from Up Next"
 msgstr "Aus „Als Nächstes“ entfernt"
 
-#: app/routers/upcoming.py:61
+#: app/routers/upcoming.py:80
 msgid "That announcement is gone"
 msgstr "Diese Ankündigung gibt es nicht mehr"
 
@@ -3379,7 +3383,7 @@ msgstr "Wertverlauf: nicht zusammengeführt – %(reason)s"
 msgid "valuation_history: %(count)s row(s) not merged — local valuation history already exists"
 msgstr "Wertverlauf: %(count)s Zeile(n) nicht zusammengeführt – hier gibt es schon einen Wertverlauf"
 
-#: app/services/archive_plan.py:86 app/services/item_write.py:400
+#: app/services/archive_plan.py:87 app/services/item_write.py:400
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr "Ungültige Sichtbarkeit: %(value)r"
@@ -4906,7 +4910,7 @@ msgstr "Wenn du die Adresse änderst, wird der API-Schlüssel erneut benötigt. 
 msgid "Invalid Komga library selection"
 msgstr "Ungültige Auswahl der Komga-Bibliotheken"
 
-#: app/services/komga_sync.py:158 app/services/komga_sync.py:207
+#: app/services/komga_sync.py:158 app/services/komga_sync.py:210
 msgid "Komga URL and API key are required"
 msgstr "Komga-URL und API-Schlüssel sind erforderlich"
 
@@ -4914,7 +4918,7 @@ msgstr "Komga-URL und API-Schlüssel sind erforderlich"
 msgid "The saved API key is only used with the saved address. Enter the API key to test a different one."
 msgstr "Der gespeicherte API-Schlüssel wird nur mit der gespeicherten Adresse verwendet. Gib den API-Schlüssel ein, um eine andere Adresse zu testen."
 
-#: app/services/komga_sync.py:237
+#: app/services/komga_sync.py:240
 msgid "Komga item"
 msgstr "Komga-Eintrag"
 
@@ -5262,12 +5266,12 @@ msgstr "keine Antwort von ISBNdb"
 msgid "ISBNdb answered HTTP %(code)s"
 msgstr "ISBNdb antwortete mit HTTP %(code)s"
 
-#: app/services/price_alerts.py:65 app/services/release_radar.py:301
+#: app/services/price_alerts.py:65 app/services/release_radar.py:303
 msgctxt "last run"
 msgid "Never"
 msgstr "nie"
 
-#: app/services/price_alerts.py:68 app/services/release_radar.py:304
+#: app/services/price_alerts.py:68 app/services/release_radar.py:306
 #, python-format
 msgid "%(when)s — %(count)s checked"
 msgstr "%(when)s – %(count)s geprüft"
@@ -5297,29 +5301,29 @@ msgstr "%(column)s „%(value)s“ ist kein Preis"
 msgid "Not a book: %(value)r"
 msgstr "Kein Buch: %(value)r"
 
-#: app/services/release_radar.py:286
+#: app/services/release_radar.py:288
 msgid "Hardcover refused the token"
 msgstr "Hardcover hat das Token abgelehnt"
 
-#: app/services/release_radar.py:287
+#: app/services/release_radar.py:289
 msgid "Hardcover rate limit"
 msgstr "Anfragelimit von Hardcover erreicht"
 
-#: app/services/release_radar.py:288
+#: app/services/release_radar.py:290
 msgid "no Hardcover token"
 msgstr "kein Hardcover-Token"
 
-#: app/services/release_radar.py:306
+#: app/services/release_radar.py:308
 #, python-format
 msgid ", %(count)s not found on Hardcover"
 msgstr ", %(count)s auf Hardcover nicht gefunden"
 
-#: app/services/release_radar.py:308
+#: app/services/release_radar.py:310
 #, python-format
 msgid ", %(count)s failed (no usable answer from Hardcover)"
 msgstr ", %(count)s fehlgeschlagen (keine brauchbare Antwort von Hardcover)"
 
-#: app/services/release_radar.py:312
+#: app/services/release_radar.py:314
 #, python-format
 msgid ", stopped: %(why)s"
 msgstr ", abgebrochen: %(why)s"
@@ -5395,11 +5399,11 @@ msgstr "Wenn du die Adresse änderst, wird das Token erneut benötigt. Gib es ei
 msgid "Invalid RomM platform selection"
 msgstr "Ungültige Auswahl der RomM-Plattformen"
 
-#: app/services/romm_sync.py:148 app/services/romm_sync.py:211
+#: app/services/romm_sync.py:148 app/services/romm_sync.py:217
 msgid "RomM URL and API token are required"
 msgstr "RomM-URL und API-Token sind erforderlich"
 
-#: app/services/romm_sync.py:228
+#: app/services/romm_sync.py:234
 msgid "RomM game"
 msgstr "RomM-Spiel"
 
@@ -8044,11 +8048,13 @@ msgstr "Zitat"
 
 #: app/templates/journal.html:61 app/templates/label_sheet_base.html:45
 #: app/templates/logs.html:112 app/templates/share.html:13
+#: app/templates/upcoming.html:62
 msgid "Previous"
 msgstr "Zurück"
 
 #: app/templates/journal.html:62 app/templates/label_sheet_base.html:46
 #: app/templates/logs.html:118 app/templates/share.html:15
+#: app/templates/upcoming.html:63
 msgid "Next"
 msgstr "Weiter"
 
@@ -9396,7 +9402,7 @@ msgstr "+ Wunschliste"
 msgid "Stop watching %(name)s"
 msgstr "%(name)s nicht mehr beobachten"
 
-#: app/templates/upcoming.html:60
+#: app/templates/upcoming.html:67
 msgid "Powered by Hardcover"
 msgstr "Daten von Hardcover"
 
@@ -10487,8 +10493,12 @@ msgid "Export to Hardcover"
 msgstr "Nach Hardcover exportieren"
 
 #: app/templates/fragments/hardcover_export.html:5
-msgid "Push your Shelf collection to your Hardcover library. Only items with an ISBN can be exported."
-msgstr "Sende deine Shelf-Sammlung an deine Hardcover-Bibliothek. Nur Einträge mit ISBN können exportiert werden."
+msgid "Push your Shelf collection to your Hardcover library."
+msgstr "Sende deine Shelf-Sammlung an deine Hardcover-Bibliothek."
+
+#: app/templates/fragments/hardcover_export.html:5
+msgid "Only books with an ISBN can be exported."
+msgstr ""
 
 #: app/templates/fragments/hardcover_export.html:10
 msgid "Owned items only (exclude wishlist)"

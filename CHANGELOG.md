@@ -6,6 +6,27 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.164.1] - 2026-12-29
+
+A round of small corrections.
+
+### Changed
+
+- **Upcoming releases shows every volume.** The page showed the first 500 and left out the rest. It now has
+  **Previous** and **Next**. In the API, `total` at `/api/v1/upcoming` counts all rows; the list
+  itself still ends at 500. See
+  [Series](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md).
+
+### Fixed
+
+- **A search for a missing synopsis or cover says "skipped" when it could not save what it found**,
+  because you had changed the item in the meantime. It used to say that nothing was found.
+- **Player numbers stay in order.** Update from BoardGameGeek, a merge and an archive import could
+  leave a game with "5 to 4 players". A number that would do that is now left out.
+- **The Hardcover export card says that only books go out.** It said *items with an ISBN*, but films,
+  music and games have never been sent.
+- **An oversized cover from Komga or RomM is no longer loaded whole** before it is refused.
+
 ## [0.164.0] - 2026-12-29
 
 This release makes it easier to edit a whole series at once: you can sort Browse by series, and
@@ -10917,6 +10938,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.164.1]: https://github.com/dgahagan/shelf/releases/tag/v0.164.1
 [0.164.0]: https://github.com/dgahagan/shelf/releases/tag/v0.164.0
 [0.163.1]: https://github.com/dgahagan/shelf/releases/tag/v0.163.1
 [0.163.0]: https://github.com/dgahagan/shelf/releases/tag/v0.163.0

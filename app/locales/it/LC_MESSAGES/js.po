@@ -344,7 +344,7 @@ msgstr ""
 
 #: static/js/components-settings.js:37 static/js/components-settings.js:641
 msgid "skipped"
-msgstr ""
+msgstr "saltati"
 
 #: static/js/components-settings.js:38
 msgid "unchanged"

@@ -32,6 +32,8 @@ QUALIFY_DAYS = 30
 # Unheld, undismissed rows dated longer ago than this are deleted.
 PRUNE_DAYS = 60
 WEEK_DAYS = 7
+# The page size of `/upcoming` and the most `/api/v1/upcoming` returns. Its
+# users read it at call time, never as a default argument.
 VISIBLE_LIMIT = 500
 
 # A pass ends on these: every further call would be refused too.
@@ -248,14 +250,14 @@ def prune(db, today: date) -> int:
     return cur.rowcount
 
 
-def visible_rows(db, limit: int | None = VISIBLE_LIMIT) -> list[dict]:
-    """The `/upcoming` rows: undismissed, unheld, dated first by date, then
-    undated, then by series and position. `limit=None` returns every row."""
+def visible_rows(db) -> list[dict]:
+    """Every `/upcoming` row: undismissed, unheld, dated first by date, then
+    undated, then by series and position. Callers cut their own page."""
     rows = db.execute(
         _ROW_SELECT + "ORDER BY u.release_date IS NULL, u.release_date, "
         "w.series_name COLLATE NOCASE, u.series_position, u.id"
     ).fetchall()
-    return _unheld(db, rows)[:limit]
+    return _unheld(db, rows)
 
 
 def iter_recent(db, *, days: int = 14, after_id: int = 0):

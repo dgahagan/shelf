@@ -108,9 +108,7 @@ async def stats(
                                  currency=get_currency().code)
         upcoming = None
         if feature_enabled("release_radar") and feature_enabled("hardcover"):
-            # limit=None: VISIBLE_LIMIT is the Upcoming page's render cap, and
-            # `count` is a total, not a page size.
-            rows = release_radar.visible_rows(db, limit=None)
+            rows = release_radar.visible_rows(db)
             upcoming = UpcomingSection(
                 count=len(rows),
                 next_release_date=release_radar.next_release_date(rows, date.today()),
@@ -662,7 +660,7 @@ async def list_upcoming(
     ___=Depends(require_feature("release_radar")),
     ____=Depends(require_feature("hardcover")),
 ):
-    """The rows the /upcoming page shows, in its order."""
+    """The first 500 rows of the /upcoming page, in its order; `total` counts all of them."""
     with get_db() as db:
         rows = release_radar.visible_rows(db)
     response.headers["Cache-Control"] = "no-store"
@@ -672,9 +670,9 @@ async def list_upcoming(
             series_name=r["series_name"], series_position=_float(r["series_position"]),
             release_date=r["release_date"], cover_url=r["cover_url"],
         )
-        for r in rows
+        for r in rows[:release_radar.VISIBLE_LIMIT]
     ]
-    return UpcomingResponse(upcoming=entries, total=len(entries))
+    return UpcomingResponse(upcoming=entries, total=len(rows))
 
 
 # ---------------------------------------------------------------------------

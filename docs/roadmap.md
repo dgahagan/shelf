@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.164.0](https://github.com/dgahagan/shelf/releases/tag/v0.164.0) | **Browse sorts by series, and your selection stays after a bulk edit.** The new sort order lists items by series name and then by volume. After you change the type, add a tag or make another change in the bar, the same items stay selected for the next one, and the bar says when some of them are out of sight. |
 | [0.163.1](https://github.com/dgahagan/shelf/releases/tag/v0.163.1) | **Magazine titles without stray boxes, and plain words in Recent scans.** A failed magazine search says what went wrong instead of asking for a shorter title, and past scans are listed in the same words as on the scan card. |
 | [0.163.0](https://github.com/dgahagan/shelf/releases/tag/v0.163.0) | **Custom links on the item page.** A server admin can add up to five links that look an item up somewhere else, such as your public library's catalog or another app, with the title, author or ISBN filled in. |
 | [0.162.3](https://github.com/dgahagan/shelf/releases/tag/v0.162.3) | **A longer title no longer buys a wish named like its series.** A photo of *Dune: House Atreides* whose ISBN was misread as that of *Dune* no longer marks your wish *Dune* as owned; the row waits in the list for you to check. |
 | [0.162.2](https://github.com/dgahagan/shelf/releases/tag/v0.162.2) | **A page left open saves nothing for the wrong person.** If someone else signed in, or you switched library, in another tab, a change on the page that is still open is refused with a message, and what you typed stays. |
-| [0.162.1](https://github.com/dgahagan/shelf/releases/tag/v0.162.1) | **Scans are no longer lost.** Firefox sends typed and scanned codes again, which it had not done since 0.148.0. In every browser, a hardware scanner works right after most buttons on **Scan** and **Shelf Fill**, without a click into the barcode field. |
 ---
 
 ## Suggesting something

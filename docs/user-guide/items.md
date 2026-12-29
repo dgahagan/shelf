@@ -50,7 +50,9 @@ its home.
   synopsis. **Fetch synopsis** pulls
   a description from Open Library, Google Books or Hardcover if one wasn't
   captured on add. It never replaces one you typed, even if you save yours while
-  the search is running. **No synopsis found** means that no source gave a fitting
+  the search is running. If the title, subtitle, author, ISBN or type changes during
+  the search, a text it finds is not saved, and Shelf says so: press the button again.
+  **No synopsis found** means that no source gave a fitting
   text. Shelf says the same when the sources did not answer, so try again later if you
   expected one. When the press itself failed, for example because your browser lost the
   connection to Shelf, the line below the button says that instead.
@@ -649,7 +651,8 @@ its gaps, oldest first:
 - **Details it lacks are copied** — subtitle, authors, publisher, year, pages,
   description, language, original title, narrator, running time, players and
   age, platform, disc format, ISBN, barcode, ASIN, BoardGameGeek ID, and the
-  value you typed.
+  value you typed. A player limit that would put the minimum above the
+  maximum is left out.
 - **The cover is copied** when the kept record has none.
 - **Different notes are joined.** The kept record's notes come first and the
   other's follow after a blank line. Notes the kept record already has are not

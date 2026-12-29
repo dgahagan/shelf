@@ -10,6 +10,7 @@ import httpx
 import pytest
 import respx
 
+from app import i18n
 from app.database import get_db
 from app.services import provider_result, synopsis, title_match
 from tests.conftest import _insert_item
@@ -980,7 +981,7 @@ class TestTheClosestAnswer:
 
         monkeypatch.setattr(synopsis, "fetch_description", fetch)
         answer = admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
-        assert answer == {"ok": False, "message": "No synopsis found"}
+        assert answer == {"ok": False, "message": CHANGED}
 
     @respx.mock
     def test_the_bulk_fill_names_nothing(self, admin_client, db):
@@ -1074,6 +1075,7 @@ class TestBackfillStream:
 # ── The item changes while the lookup runs ──────────────────────────────────
 
 OLD = "2001-01-01 00:00:00"
+CHANGED = "The item changed during the search, so the synopsis was not saved. Try again."
 #: What happens to the item during the lookup -> whether it has a synopsis after.
 MEANWHILE = {
     "typed": ("UPDATE items SET description = 'Mine' WHERE id = ?", True),
@@ -1139,7 +1141,8 @@ def test_the_button_writes_nothing_to_an_item_that_changed(sql, has_one, editor_
 
     answer = editor_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
 
-    assert asked == ["Dune"] and answer["ok"] is has_one
+    assert asked == ["Dune"]
+    assert answer == ({"ok": True} if has_one else {"ok": False, "message": CHANGED})
     assert _row(db, item_id) == _after(sql)
 
 
@@ -1148,11 +1151,18 @@ def test_the_backfill_writes_nothing_to_an_item_that_changed(sql, has_one, admin
     item_id = _waiting(db)
     asked = _stub_fetch(monkeypatch, lambda title: _write(sql, item_id))
 
-    done = _backfill(admin_client)[-1]
+    line, done = _backfill(admin_client)
 
     assert asked == ["Dune"]
+    assert line["status"] == ("found" if has_one else "skipped")
     assert (done["success"], done["failed"]) == ((1, 0) if has_one else (0, 1))
     assert _row(db, item_id) == _after(sql)
+
+
+def test_the_script_catalogs_have_a_word_for_skipped():
+    for lang in ("fr", "it", "zh_Hans"):
+        word = i18n._catalog("js", lang).gettext("skipped")
+        assert word != "skipped" and word == i18n._catalog("messages", lang).gettext("skipped")
 
 
 @pytest.mark.parametrize("empty", [None, ""])
@@ -1249,9 +1259,9 @@ def test_a_series_name_given_during_the_lookup_does_not_count(admin_client, db, 
 
 @pytest.mark.parametrize("sql,status", [
     (MEANWHILE["typed"][0], "found"),
-    (MEANWHILE["trashed"][0], "not found"),
-    (MEANWHILE["deleted"][0], "not found"),
-    ("UPDATE items SET media_type = 'dvd' WHERE id = ?", "not found"),
+    (MEANWHILE["trashed"][0], "skipped"),
+    (MEANWHILE["deleted"][0], "skipped"),
+    ("UPDATE items SET media_type = 'dvd' WHERE id = ?", "skipped"),
 ])
 def test_the_backfill_asks_nothing_for_an_item_changed_before_its_turn(
         sql, status, admin_client, db, monkeypatch):
@@ -1290,8 +1300,10 @@ def test_a_store_that_fails_does_not_end_the_backfill(admin_client, db, monkeypa
 
     monkeypatch.setattr(synopsis, "store_if_empty", store)
 
-    done = _backfill(admin_client)[-1]
+    events = _backfill(admin_client)
+    done = events[-1]
 
+    assert [e["status"] for e in events[:-1]] == ["not found", "found"]
     assert (done["type"], done["success"], done["failed"]) == ("done", 1, 1)
     assert _row(db, second)[0] == "Fetched"
 

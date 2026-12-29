@@ -3603,7 +3603,7 @@ it refuses a name other than `<item id>.jpg` or `preview_<isbn13>.jpg`, a body
 under the floor or over `MAX_COVER_SIZE`, and anything without image magic
 bytes, and writes through a temp file and `os.replace`, so a half-written
 file is never served. Every download — the provider cascade, the scan
-preview and the Audiobookshelf sync — reads through `outbound.fetch_capped`,
+preview and the Audiobookshelf, Komga and RomM syncs — reads through `outbound.fetch_capped`,
 which stops the read once the body passes the cap instead of buffering it
 first. When it follows redirects, the cap applies to the last body only. `covers.publication_lock` serialises the final file swap across threads
 and processes, so a writer that passes `store_cover` its `commit` (the music
@@ -4416,7 +4416,10 @@ All three call their server directly rather than through
 `services/outbound.py`, and that is the rule rather than an oversight: outbound
 pacing exists to be a good citizen on *shared public* metadata and cover hosts.
 A server the user owns is theirs to rate-limit, and pacing it would only slow
-their own sync.
+their own sync. Their cover downloads, and a reader's finished listens from
+Audiobookshelf, do go through `outbound.fetch_capped`, but only for its size
+limit: they make one attempt, and a host with no interval in
+`HOST_RATE_LIMITS` is not paced.
 
 **A saved credential goes only to the address saved beside it.**
 `services/stored_credential.py` answers two questions for the three library

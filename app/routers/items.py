@@ -1456,7 +1456,10 @@ async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"
 
     if synopsis_svc.store_if_empty(item_id, item, desc):
         return {"ok": True}
-    closest = None if desc else synopsis_svc.closest_answer(refused)
+    if desc:
+        return {"ok": False, "message": i18n.gettext(
+            "The item changed during the search, so the synopsis was not saved. Try again.")}
+    closest = synopsis_svc.closest_answer(refused)
     return {"ok": False, "message": i18n.gettext("No synopsis found"), **({"closest": closest} if closest else {})}
 
 
@@ -1488,26 +1491,31 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
             with get_db():
                 async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
                     for i, listed in enumerate(items, 1):
-                        found, item = False, None
+                        status, item = "not found", None
                         try:
                             # Read at its turn: the run is long, and the item may
                             # have a synopsis by now, or be gone.
                             item = synopsis_svc.read(listed["id"])
                             if item and item["description"]:
-                                found = True
-                            elif item and item["media_type"] in synopsis_svc.SYNOPSIS_MEDIA_TYPES:
+                                status = "found"
+                            elif not item or item["media_type"] not in synopsis_svc.SYNOPSIS_MEDIA_TYPES:
+                                status = "skipped"
+                            else:
                                 desc = await synopsis_svc.fetch_description(
                                     item["isbn"], item["title"], item["authors"], client,
                                     hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"],
                                     series_name=item["series_name"])
-                                found = synopsis_svc.store_if_empty(listed["id"], item, desc)
+                                if synopsis_svc.store_if_empty(listed["id"], item, desc):
+                                    status = "found"
+                                elif desc:
+                                    status = "skipped"  # found, but not for the item as it is now
                         except Exception:
                             logger.exception("Synopsis fetch failed for item %d", listed["id"])
-                        results["success" if found else "failed"] += 1
+                        results["success" if status == "found" else "failed"] += 1
                         shown = item or listed
                         await queue.put({
                             "type": "progress", "current": i, "total": len(items),
-                            "title": shown["title"] or shown["isbn"], "status": "found" if found else "not found",
+                            "title": shown["title"] or shown["isbn"], "status": status,
                         })
 
             await queue.put({"type": "done", **results})

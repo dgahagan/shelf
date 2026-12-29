@@ -5,6 +5,7 @@ stubbed at `outbound.fetch_capped`, so each test sees the real file, and what a
 person saves meanwhile is written inside that stub on its own connection (G223).
 """
 
+import json
 import logging
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
@@ -801,15 +802,69 @@ class TestRetryCover:
         _assert_no_cover(item_id)
 
 
-def test_both_sweeps_count_a_dropped_cover_as_not_found(admin_client, db, monkeypatch):
+def _sweep(client):
+    """The stream's words in item order, and its totals."""
+    text = client.get("/api/covers/bulk-retry/stream").text
+    *lines, done = [json.loads(x[6:]) for x in text.splitlines() if x.startswith("data: ")]
+    return [x["status"] for x in lines], (done["success"], done["failed"])
+
+
+def _title_search(monkeypatch, answers=lambda title: None):
+    """The title search answers `answers(title)` as the cover URL; returns the titles asked."""
+    asked = []
+
+    async def search(title, authors, client):
+        asked.append(title)
+        return None, answers(title)
+
+    monkeypatch.setattr(items_common, "_search_isbn_for_item", search)
+    return asked
+
+
+def test_both_sweeps_count_a_dropped_cover_as_failed(admin_client, db, monkeypatch):
     item_id = _item(db, isbn=OLD)
     trash = _set(NO_COVER)
     _fetches(monkeypatch, item_id, trash)
     assert admin_client.post("/api/covers/bulk-retry").json() == {"success": 0, "failed": 1, "total": 1}
     _sets(item_id, "cover_review_dismissed = 0")
     _fetches(monkeypatch, item_id, trash)
-    body = admin_client.get("/api/covers/bulk-retry/stream").text
-    assert '"status": "not found"' in body and '"success": 0, "failed": 1' in body
+    assert _sweep(admin_client) == (["skipped"], (0, 1))
+    _assert_no_cover(item_id)
+
+
+@pytest.mark.parametrize("change", [
+    "deleted_at = datetime('now')", "media_type = 'dvd'", "cover_path = 'covers/mine.jpg'",
+], ids=["trashed", "retyped", "covered"])
+def test_the_sweep_skips_an_item_changed_before_its_turn(admin_client, db, monkeypatch, change):
+    first, second = _item(db), _item(db, title="Emma")
+    _fetches(monkeypatch, first)
+
+    def changes_the_next(title):
+        _sets(second, change)
+        return URL
+
+    searched = _title_search(monkeypatch, changes_the_next)
+
+    assert _sweep(admin_client) == (["found", "skipped"], (1, 1))
+    assert searched == ["Dune"] and _file(second) is None
+
+
+@pytest.mark.parametrize("change", ["title = 'Emma'", "deleted_at = datetime('now')"], ids=["renamed", "trashed"])
+def test_the_sweep_skips_an_item_changed_while_its_isbn_was_searched(admin_client, db, monkeypatch, change):
+    item_id = _item(db)
+    _searches(monkeypatch, item_id, _set(change), url=None)
+
+    assert _sweep(admin_client) == (["skipped"], (0, 1))
+    assert db.execute("SELECT isbn FROM items WHERE id = ?", (item_id,)).fetchone()["isbn"] is None
+    _assert_no_cover(item_id)
+
+
+def test_the_sweep_says_not_found_for_an_empty_answer(admin_client, db, monkeypatch):
+    item_id = _item(db)
+    searched = _title_search(monkeypatch)
+
+    assert _sweep(admin_client) == (["not found"], (0, 1))
+    assert searched == ["Dune"]
     _assert_no_cover(item_id)
 
 
@@ -876,15 +931,15 @@ SYNCED = {"komga": "comic", "romm": "video_game", "music": "cd"}
 
 async def _ingests(monkeypatch, which, item_id, act=_nothing, body=FOUND):
     """The one cover step of each; its image request runs `act`."""
-    class Client:
-        async def get(self, url, **kwargs):
-            act(item_id)
-            return httpx.Response(200, content=body)
+    def answer(request):
+        act(item_id)
+        return httpx.Response(200, content=body)
 
-    if which == "komga":
-        return await komga_sync._ingest_cover(Client(), "http://k.example", "k", item_id, "x")
-    if which == "romm":
-        return await romm_sync._ingest_cover(Client(), "http://r.example", "k", item_id, "/assets/c.jpg")
+    if which != "music":
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            if which == "komga":
+                return await komga_sync._ingest_cover(client, "http://k.example", "k", item_id, "x")
+            return await romm_sync._ingest_cover(client, "http://r.example", "k", item_id, "/assets/c.jpg")
 
     async def art(*args):
         return provider_result.found("coverartarchive", [
