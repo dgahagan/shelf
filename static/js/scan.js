@@ -124,11 +124,11 @@ function scanPage() {
                     return r.text();
                 })
                 .then(function(html) {
-                    // A newer history load or an inserted scan card makes this snapshot stale.
-                    if (request === self.recentScansRequest && results.firstChild === firstResult) {
-                        results.innerHTML = html;
-                        htmx.process(results);
+                    // A newer request or an inserted card makes the snapshot stale.
+                    function isCurrent() {
+                        return request === self.recentScansRequest && results.firstChild === firstResult;
                     }
+                    displayRecentScans(results, html, isCurrent);
                 })
                 .catch(function() {
                     showToast(t('Could not load recent scans'), 'error');
@@ -589,6 +589,32 @@ function scanPage() {
                 playScanSound(scanSoundFor(outcome));
             }
         }
+    };
+
+    // Wait for a Book review or save to finish, checking the snapshot again on every retry.
+    function displayRecentScans(results, html, isCurrent) {
+        function showHistory() {
+            if (!isCurrent()) return;
+            var dialog = results.querySelector('[data-retail-dialog][open]');
+            if (dialog) {
+                dialog.addEventListener('close', function () {
+                    if (dialog.isConnected) showHistory();
+                }, {once: true});
+                return;
+            }
+            var saving = results.querySelector('[data-retail-panel][inert]');
+            if (saving) {
+                saving.addEventListener('shelf:retail-settled', showHistory, {once: true});
+                return;
+            }
+            // A missing confirmation reply matters in every mode.
+            // Keep the warning and its barcode, not the old list.
+            results.querySelectorAll('[data-retail-uncertain]:not([hidden])')
+                .forEach(function (warning) { results.before(warning); });
+            results.innerHTML = html;
+            htmx.process(results);
+        }
+        showHistory();
     }
 }
 

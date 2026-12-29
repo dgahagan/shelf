@@ -57,11 +57,13 @@ Split from `app/routers/items_scan_modes.py` (`_find_item_by_barcode`, which is
 now a shim over `resolve`) by the copy-labels plan, 2026-10-19.
 """
 
+from contextlib import nullcontext
+
 from app.config import BOOK_MEDIA_TYPES, canonical_media_type
 from app.database import get_db
 from app.services import detect
 from app.services import isbn as isbn_svc
-from app.services import isbn_holder
+from app.services import isbn_holder, lists
 from app.services import upc as upc_svc
 
 #: A `Match` is a dict; the contract is the module docstring above.
@@ -139,7 +141,51 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
 
     `shelf_hint` is Shelf Fill's media-type choice; see the module docstring.
     """
-    with get_db() as db:
+    return _resolve(raw, shelf_hint=shelf_hint)
+
+
+def reserved(db, raw: str) -> bool:
+    """Is this exact copy label or product code taken, including in Trash?
+
+    For an edition review the caller checks both UPC spellings, and each
+    ISBN form. Use its transaction. Do not expose physical rows to the card.
+    """
+    return _resolve(raw, db=db) is not None
+
+
+def book_add_conflict(db, codes: set[str], isbn_only: set[int]) -> str | None:
+    """Check the reviewed ISBN holders and all codes in the caller's snapshot.
+
+    Only the live view can establish which holders may be noted. A physical
+    hit outside those ISBN claims is a veto, never a source of titles or ids.
+    """
+    if not isbn_only:
+        return "reserved" if any(reserved(db, code) for code in codes) else None
+    marks = ", ".join("?" for _ in isbn_only)
+    rows = db.execute(
+        "SELECT i.id, i.media_type, i.abs_id, EXISTS (SELECT 1 FROM copies_live c WHERE c.item_id = i.id) "
+        f"FROM items_live i WHERE i.id IN ({marks}) AND i.owned = 1 "
+        "AND i.media_type IN ('audiobook', 'ebook') "
+        f"AND NOT {lists.WISHLISTED_SQL}",
+        tuple(isbn_only),
+    )
+    # SQLite's one-argument trim removes only ASCII spaces. A blank
+    # identifier does not establish an Audiobookshelf link.
+    holders = {item_id: has_copy or (kind == "audiobook" and not (isinstance(link, str) and link.strip()))
+               for item_id, kind, link, has_copy in rows}
+    notes = frozenset(holders)
+    if notes != isbn_only:
+        return "held"
+    if any(_resolve(code, db=db, book_notes=notes) is not None for code in codes):
+        return "reserved"
+    # Test the physical reservation first: even this row's own label vetoes.
+    return "held" if any(holders.values()) else None
+
+
+def _resolve(raw: str, *, shelf_hint: str | None = None, db=None,
+             book_notes: frozenset[int] = frozenset()) -> Match | None:
+    exact_upc = db is not None
+    with nullcontext(db) if exact_upc else get_db() as db:
         # Physical on both tables, and so is the join: this read exists to
         # find the row the view hides, not to predict a UNIQUE violation
         # (G107's second class). A trashed copy or a trashed item must still
@@ -170,7 +216,7 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
         # to_isbn13() zero-pads a UPC-A into an ISBN-shaped string, so a UPC must
         # not be looked up against items.isbn — that is what mis-filed them (#20).
         is_isbn = barcode_type != "upc" and isbn_svc.to_isbn13(raw) is not None
-        upc_norm = upc_svc.normalize_upc(raw) if barcode_type == "upc" else None
+        upc_norm = (raw if exact_upc else upc_svc.normalize_upc(raw)) if barcode_type == "upc" else None
 
         if is_isbn:
             # The code as scanned, not `to_isbn13`'s answer: that computes a
@@ -189,7 +235,11 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
                 "i.isbn IS NOT ?, i.id",
                 (*forms, isbn),
             ).fetchall()
-            if shelf_hint is None:
+            if exact_upc and book_notes:
+                # Only here: even a noted item's own copy label or UPC vetoes.
+                # The first ISBN hit can hide another holder, including in Trash.
+                item = next((row for row in rows if row["id"] not in book_notes), None)
+            elif shelf_hint is None:
                 item = rows[0] if rows else None
             else:
                 item = _shelf_row(db, rows, shelf_hint, isbn)

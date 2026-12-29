@@ -772,15 +772,25 @@ function sentByAPress(cfg) {
 // --- Loading bar ---
 (function() {
     var bar = document.getElementById('htmx-indicator');
-    document.body.addEventListener('htmx:beforeRequest', function(evt) {
-        // A request a form listener cancelled gets no afterRequest to hide the bar.
-        if (evt.defaultPrevented) return;
-        bar.style.opacity = '1';
-        bar.style.width = (30 + Math.random() * 30) + '%';
-    });
-    document.body.addEventListener('htmx:afterRequest', function() {
-        bar.style.width = '100%';
-        setTimeout(function() { bar.style.opacity = '0'; bar.style.width = '0'; }, 300);
+    var pending = new Set(), hide;
+    // A cancelled or unsent request has no loadstart. A sender removed
+    // during the request cannot bubble afterRequest, but the XHR still ends.
+    document.body.addEventListener('htmx:beforeSend', function(evt) {
+        var xhr = evt.detail && evt.detail.xhr;
+        if (!(xhr instanceof XMLHttpRequest) || xhr.readyState !== XMLHttpRequest.OPENED) return;
+        xhr.addEventListener('loadstart', function() {
+            if (pending.has(xhr)) return;
+            pending.add(xhr);
+            clearTimeout(hide);
+            bar.style.opacity = '1';
+            bar.style.width = (30 + Math.random() * 30) + '%';
+            xhr.addEventListener('loadend', function() {
+                pending.delete(xhr);
+                if (pending.size) return;
+                bar.style.width = '100%';
+                hide = setTimeout(function() { bar.style.opacity = '0'; bar.style.width = '0'; }, 300);
+            }, {once: true});
+        }, {once: true});
     });
 })();
 
@@ -1154,7 +1164,8 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
                 return;
             }
             // The server still refuses a wrong write.
-            if (scansOnlyInMemory()) return;
+            // A reload must not hide a pending filing or its lost-reply warning.
+            if (scansOnlyInMemory() || document.querySelector('[data-retail-panel][inert], [data-retail-uncertain]:not([hidden])')) return;
             var pair = tag + '|' + cookie;
             if (sessionStorage.getItem(KEY) === pair) return;
             sessionStorage.setItem(KEY, pair);
@@ -1183,4 +1194,15 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
 // before the choice is made, the form says so. Space ticks, as everywhere.
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-enter-not-on-boxes] input[type="checkbox"]')) e.preventDefault();
+});
+
+// Changing readers redirects to Home. Wake any open scan reviews, including
+// on browsers without Cookie Store. Each tab checks its own scoped cookies.
+window.addEventListener('pageshow', function () {
+    try {
+        if (!window.BroadcastChannel || location.pathname !== shelfUrl('/')) return;
+        var channel = new BroadcastChannel('shelf-page-ready');
+        channel.postMessage(null);
+        channel.close();
+    } catch (_) { /* Some embedded pages can't use cross-tab messaging. */ }
 });

@@ -307,6 +307,67 @@ Started a stack, or cataloguing a shelf you have already read? Pick it once in
   follow-up](#legacy-price-point-book-barcodes), [title search](#title-search-no-barcode),
   and the [Add by hand](#add-by-hand) form.
 
+## A book with a shop barcode
+
+In **Add** or **Wishlist**, choose **Book** before scanning the shop's UPC-A
+or EAN-13. If UPC Item DB has no match, press **Find by title or ISBN** on
+the **Not found** card.
+
+After a rate limit (429, **not found**) or a server error (503, **try
+again**), the barcode may be known after all. Press **I understand the
+barcode lookup failed. Enable book search** first. That only enables the
+search. The warning and manual form stay in place. Press **Find by title
+or ISBN** to open the search.
+
+Other server errors still allow manual entry and **Save anyway**, but no
+book search. If Shelf cannot reach the barcode service, try again when
+you are back online. That card offers neither search nor filing. You also
+won't see the search button on **Auto**, for an ISBN or for a
+[legacy price-point barcode](#legacy-price-point-book-barcodes).
+
+1. Enter the title, press **Search by title** and choose the matching book,
+   or enter the ISBN printed in your copy and press **Look up ISBN**.
+2. Check the edition against your copy. You can edit the title and subtitle
+   separately. After a title search, a conflicting author or volume rules
+   out the ISBN. If the match remains uncertain, Shelf shows both titles
+   for you to check. Looking up an ISBN directly shows the edition it finds.
+   Check any ISBN you type yourself against the book: editing the number
+   does not look up the title again. You can leave it blank.
+3. Press **Review changes**. **Edit** takes you back. Only **Confirm and save**
+   (or **Add to wishlist**) files the book. Shelf keeps the shop barcode and
+   ISBN separately, with the location, tags and reading status from the scan.
+
+Before confirming, **Cancel** or Escape discards the review. The original
+card keeps what you typed in the manual form and any cover file you chose
+there. Those belong to the manual form. **Save anyway** still files the
+bare barcode. You cannot cancel a save once sent.
+
+**Already in this library** links to items you can see that use either
+number. A shop barcode in use always stops the add, as does a reservation
+on either number. If no title is shown, check copy labels and Trash.
+
+An ISBN in use stops the add too, with one exception. In **Add** with
+**Book** chosen, including in [Shelf Fill](shelf-fill.md#a-book-with-a-shop-barcode),
+a match on the ISBN alone can be just a note. It must be an ebook or an
+audiobook linked to Audiobookshelf. You must own it and be able to see it.
+It must have no live copies and not be on the wishlist. Shelf leaves it
+alone and adds the printed book separately. If the notes change before
+you confirm, Shelf stops the add. Check the library, then scan and review
+the book again.
+
+**You have two hours from the scan**, whichever way you start. If time is
+up when you press **Review changes**, the review can no longer save the
+book. If you are still signed in as the same person and can still add it,
+Shelf shows your entries as labelled, read-only text. Open **Copy all
+fields before closing or switching apps or tabs**. Click the block or
+tab to it to select everything, then copy the selection before leaving
+the dialog, tab or app. Shelf saves no draft. Scan again for a new review,
+or close the dialog to use the manual form or **Save anyway**.
+
+A lost reply after confirmation is different: the book may already be
+there. The card disables saving and says *Check the library before trying
+again. Shelf did not receive a reply.*
+
 ## Title search (no barcode)
 
 Below the barcode field, **Title search** covers the things barcodes miss —
@@ -562,6 +623,8 @@ its form or with **Save anyway**, is a **Book** if you scanned it as Book and a
 **Comic / Graphic Novel** if you scanned it as that. The same holds when the
 product lookup was rate-limited or failed. **Auto** has no pick to keep, so the
 item is saved as a DVD. If you know the type, pick it before you scan.
+With **Book** selected, a genuine miss also offers
+[Find by title or ISBN](#a-book-with-a-shop-barcode).
 
 Whatever it decides, the card says so: *"Title names the Nintendo Switch
 platform — filed as Video Game."* or *"ISBN barcodes are books — overriding

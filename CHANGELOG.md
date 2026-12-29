@@ -5,6 +5,11 @@ All notable changes to Shelf are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+
+- Pick **Book** on Scan or Shelf Fill. If the shop barcode isn't recognised,
+  find the book by title or ISBN, correct the edition and confirm before saving.
+  Shelf keeps the shop barcode and ISBN separately and shows existing matches.
 
 ## [0.164.2] - 2026-12-29
 

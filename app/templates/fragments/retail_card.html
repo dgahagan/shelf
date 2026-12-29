@@ -1,0 +1,29 @@
+{% if retail_warning_receipt %}
+    {# Exchange only the button. No scan, preview, filing key or manual form values. #}
+    <div aria-live="polite">
+        <button type="button" data-retail-ack
+                hx-post="{{ base_path }}/api/books/retail/acknowledge" hx-target="this" hx-swap="outerHTML settle:0"
+                hx-vals='{{ {"acknowledge": "yes", "receipt": retail_warning_receipt}|tojson }}'
+                {% if fill_session_id %}hx-headers='{{ {"X-Shelf-Fill-Session": fill_session_id|string}|tojson }}'{% endif %}
+                class="min-h-11 mb-3 px-4 py-2 bg-shelf-hover rounded-lg text-sm font-medium">
+            {{ _('I understand the barcode lookup failed. Enable book search') }}
+        </button>
+    </div>
+    {% elif retail_ticket %}
+    {% include "fragments/retail_open.html" %}
+    {% endif %}
+    {% include "fragments/manual_add_form.html" with context %}
+    {% if retail_ticket or retail_warning_receipt %}
+    {# The manual form must remain the first form in the card. #}
+    <dialog data-retail-dialog aria-label="{{ _('Find by title or ISBN') }}"
+            class="m-auto w-full max-w-lg max-h-[90dvh] p-4 rounded-xl bg-shelf-card text-shelf-text backdrop:bg-black/60 wrap-anywhere">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <p class="text-sm">{{ _('Retailer barcode') }}: <strong class="font-mono">{{ isbn }}</strong></p>
+            <button type="button" data-retail-cancel class="min-h-11 px-3 py-2 rounded-lg bg-shelf-hover">{{ _('Cancel') }}</button>
+        </div>
+        <p hidden data-retail-uncertain role="alert" class="mb-3 text-shelf-warning">
+            <strong class="font-mono">{{ isbn }}</strong> · {{ _('Check the library before trying again. Shelf did not receive a reply.') }}
+        </p>
+        <div data-retail-panel aria-live="polite"></div>
+    </dialog>
+    {% endif %}

@@ -35,8 +35,11 @@ msgid "You no longer have access here. Shelf refused this request. Reload the pa
 msgstr ""
 
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
-#: app/templates/intake.html:216 app/templates/item_edit.html:144
-#: app/templates/location_order.html:42 app/templates/valuation_report.html:80
+#: app/templates/fragments/retail_book.html:64
+#: app/templates/fragments/retail_book.html:94
+#: app/templates/fragments/retail_book.html:100 app/templates/intake.html:216
+#: app/templates/item_edit.html:144 app/templates/location_order.html:42
+#: app/templates/valuation_report.html:80
 msgid "Title"
 msgstr "Titre"
 
@@ -54,8 +57,9 @@ msgstr "Type"
 #: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:162
-#: app/templates/intake.html:245 app/templates/item_edit.html:105
-#: app/templates/item_edit.html:357 app/templates/item_edit.html:362
+#: app/templates/fragments/retail_book.html:124 app/templates/intake.html:245
+#: app/templates/item_edit.html:105 app/templates/item_edit.html:357
+#: app/templates/item_edit.html:362
 msgid "Location"
 msgstr "Emplacement"
 
@@ -76,21 +80,23 @@ msgstr "Valeur"
 #: app/services/audnexus.py:211 app/services/duplicates.py:93
 #: app/templates/browse.html:82 app/templates/browse.html:485
 #: app/templates/fragments/manual_add_form.html:157
-#: app/templates/item_edit.html:103 app/templates/item_edit.html:273
-#: app/templates/item_edit.html:277 app/templates/location_order.html:42
+#: app/templates/fragments/retail_book.html:95 app/templates/item_edit.html:103
+#: app/templates/item_edit.html:273 app/templates/item_edit.html:277
+#: app/templates/location_order.html:42
 msgid "Series"
 msgstr "Série"
 
 #: app/browse_columns.py:70 app/services/audnexus.py:207
 #: app/services/duplicates.py:90
 #: app/templates/fragments/manual_add_form.html:98
-#: app/templates/item_edit.html:160
+#: app/templates/fragments/retail_book.html:95 app/templates/item_edit.html:160
 msgid "Publisher"
 msgstr "Éditeur"
 
 #: app/browse_columns.py:71 app/services/audnexus.py:208
 #: app/templates/fragments/manual_add_form.html:101
-#: app/templates/fragments/music_match.html:29 app/templates/item_edit.html:161
+#: app/templates/fragments/music_match.html:29
+#: app/templates/fragments/retail_book.html:95 app/templates/item_edit.html:161
 msgid "Year"
 msgstr "Année"
 
@@ -101,7 +107,8 @@ msgstr "Pages"
 
 #: app/browse_columns.py:73 app/browse_filters.py:397
 #: app/services/duplicates.py:80 app/templates/account.html:32
-#: app/templates/browse.html:98 app/templates/item_edit.html:165
+#: app/templates/browse.html:98 app/templates/fragments/retail_book.html:95
+#: app/templates/item_edit.html:165
 msgid "Language"
 msgstr "Langue"
 
@@ -120,6 +127,7 @@ msgid "ISBN/UPC"
 msgstr "ISBN/UPC"
 
 #: app/browse_columns.py:77 app/templates/fragments/item_tags.html:3
+#: app/templates/fragments/retail_book.html:125
 #: app/templates/fragments/settings/tags.html:6
 #: app/templates/item_edit.html:107 app/templates/item_edit.html:479
 msgid "Tags"
@@ -178,7 +186,7 @@ msgstr ""
 msgid "Digitization"
 msgstr ""
 
-#: app/config.py:16
+#: app/config.py:16 app/routers/retail_books.py:298
 msgid "Book"
 msgstr "Livre"
 
@@ -1798,7 +1806,7 @@ msgid "Not in your collection"
 msgstr "Absent de votre collection"
 
 #: app/routers/items.py:475 app/routers/items.py:695
-#: app/routers/items_catalog.py:324
+#: app/routers/items_catalog.py:324 app/templates/fragments/retail_book.html:53
 msgid "Invalid ISBN"
 msgstr "ISBN non valide"
 
@@ -1819,10 +1827,12 @@ msgstr "Non résolu"
 
 #: app/routers/items.py:669 app/routers/items_catalog.py:589
 #: app/routers/items_film_scan.py:396
+#: app/templates/fragments/retail_book.html:52
 msgid "Title is required"
 msgstr "Le titre est obligatoire"
 
 #: app/routers/items.py:702 app/routers/items_catalog.py:598
+#: app/templates/fragments/retail_book.html:54
 msgid "Invalid publish year"
 msgstr "Année de publication non valide"
 
@@ -1959,7 +1969,7 @@ msgstr "Impossible de récupérer les détails du jeu depuis IGDB"
 msgid "Unrecognised media type — pick one and try again"
 msgstr "Type de média non reconnu : choisissez-en un et réessayez"
 
-#: app/routers/items_catalog.py:368
+#: app/routers/items_catalog.py:368 app/templates/fragments/retail_book.html:61
 msgid "Could not fetch metadata for this ISBN"
 msgstr "Impossible de récupérer les métadonnées de cet ISBN"
 
@@ -2044,6 +2054,7 @@ msgstr ""
 
 #: app/routers/items_covers.py:78 app/routers/valuation.py:111
 #: app/templates/fragments/book_search_results.html:35
+#: app/templates/fragments/retail_book.html:86
 msgid "No ISBN"
 msgstr "Pas d’ISBN"
 
@@ -3125,23 +3136,23 @@ msgstr ""
 msgid "This session no longer exists, so nothing was filed."
 msgstr ""
 
-#: app/routers/shelf_fill.py:500
+#: app/routers/shelf_fill.py:507
 msgid "Placed at the end of the shelf"
 msgstr ""
 
-#: app/routers/shelf_fill.py:638
+#: app/routers/shelf_fill.py:645
 msgid "Enter or scan a barcode"
 msgstr "Saisissez ou scannez un code-barres"
 
-#: app/routers/shelf_fill.py:877
+#: app/routers/shelf_fill.py:898
 msgid "The session was deleted, so this scan is not in it."
 msgstr ""
 
-#: app/routers/shelf_fill.py:890
+#: app/routers/shelf_fill.py:914
 msgid "Shelf could not save its place on the shelf."
 msgstr ""
 
-#: app/routers/shelf_fill.py:980
+#: app/routers/shelf_fill.py:1063
 msgid "Scan the disc's barcode again"
 msgstr ""
 
@@ -3692,11 +3703,12 @@ msgid "United States"
 msgstr "États-Unis"
 
 #: app/services/audnexus.py:204 app/services/duplicates.py:91
-#: app/templates/item_edit.html:145
+#: app/templates/fragments/retail_book.html:94 app/templates/item_edit.html:145
 msgid "Subtitle"
 msgstr "Sous-titre"
 
 #: app/services/audnexus.py:205 app/services/duplicates.py:75
+#: app/templates/fragments/retail_book.html:94
 msgid "Authors"
 msgstr "Auteurs"
 
@@ -3713,7 +3725,7 @@ msgstr "Durée"
 msgid "Synopsis"
 msgstr "Synopsis"
 
-#: app/services/audnexus.py:212
+#: app/services/audnexus.py:212 app/templates/fragments/retail_book.html:96
 msgid "Series number"
 msgstr "Numéro dans la série"
 
@@ -4606,7 +4618,8 @@ msgstr ""
 msgid "Bgg id"
 msgstr ""
 
-#: app/services/duplicates.py:77 app/templates/item_edit.html:211
+#: app/services/duplicates.py:77 app/templates/fragments/retail_book.html:96
+#: app/templates/item_edit.html:211
 msgid "Description"
 msgstr "Description"
 
@@ -6416,7 +6429,7 @@ msgstr "Effacer le statut"
 msgid "Wishlist..."
 msgstr "Liste de souhaits..."
 
-#: app/templates/browse.html:73
+#: app/templates/browse.html:73 app/templates/fragments/retail_book.html:142
 msgid "Add to wishlist"
 msgstr "Ajouter à la liste de souhaits"
 
@@ -7093,6 +7106,7 @@ msgstr ""
 #: app/templates/fragments/item_copy_departure.html:72
 #: app/templates/fragments/item_copy_edit.html:118
 #: app/templates/fragments/music_match.html:39
+#: app/templates/fragments/retail_card.html:22
 #: app/templates/fragments/series_card.html:159
 #: app/templates/fragments/series_card.html:173
 #: app/templates/fragments/series_card.html:212 app/templates/home.html:226
@@ -7641,6 +7655,7 @@ msgstr "prêté"
 #: app/templates/fragments/item_copies.html:116
 #: app/templates/fragments/item_copies.html:131
 #: app/templates/fragments/journal_timeline.html:105
+#: app/templates/fragments/retail_book.html:130
 #: app/templates/fragments/settings/library.html:143
 #: app/templates/fragments/settings/tags.html:29
 #: app/templates/item_detail.html:382
@@ -7863,6 +7878,11 @@ msgstr "N° dans la série"
 msgid "Identifiers printed on this edition."
 msgstr "Identifiants imprimés sur cette édition."
 
+#: app/templates/fragments/retail_book.html:26
+#: app/templates/fragments/retail_book.html:71
+#: app/templates/fragments/retail_book.html:84
+#: app/templates/fragments/retail_book.html:94
+#: app/templates/fragments/retail_book.html:100
 #: app/templates/item_edit.html:289
 msgid "ISBN"
 msgstr "ISBN"
@@ -10074,6 +10094,7 @@ msgid "Add it by hand"
 msgstr "L’ajouter à la main"
 
 #: app/templates/fragments/book_search_results.html:43
+#: app/templates/fragments/retail_book.html:91
 #, python-format
 msgid "No books found for \"%(query)s\". Try a different search."
 msgstr "Aucun livre trouvé pour « %(query)s ». Essayez une autre recherche."
@@ -11292,6 +11313,7 @@ msgid "wishlisted"
 msgstr "souhaité"
 
 #: app/templates/fragments/recent_scans.html:2
+#: app/templates/fragments/retail_book.html:41
 #: app/templates/fragments/scan_result.html:436
 msgid "duplicate"
 msgstr "doublon"
@@ -12267,6 +12289,7 @@ msgstr "le prochain scan prendra la position <strong class=\"text-shelf-text\">%
 msgid "%(n)s not yet ordered"
 msgstr "%(n)s pas encore ordonné(s)"
 
+#: app/routers/shelf_fill.py:884 app/routers/shelf_fill.py:903
 #: app/templates/fragments/shelf_fill_unplaced.html:14
 msgid "Filed, but Shelf Fill could not finish shelving it in order"
 msgstr ""
@@ -14297,4 +14320,88 @@ msgstr ""
 #: app/templates/fragments/settings/vision_refusal.html:15
 #, python-format
 msgid "The OpenAI image size must be a whole number from %(min)s to %(max)s, or blank for the default. Nothing was saved."
+msgstr ""
+
+#: app/routers/retail_books.py:263 app/templates/fragments/retail_book.html:47
+#: app/templates/fragments/retail_open.html:9
+msgid "This review is no longer available. Scan the book again."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:21
+msgid "Already in this library"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:27
+#: app/templates/fragments/retail_card.html:21
+msgid "Retailer barcode"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:35
+msgid "This number is already in use. Check copy labels and Trash before adding the book."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:55
+msgid "Check the series name and number."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:56
+msgid "The ISBN lookup did not match the selected book. Check the ISBN on your copy."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:57
+msgid "Check the length and spelling of the book details."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:68
+msgid "Search by title"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:75
+msgid "Look up ISBN"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:78
+msgid "Choose the matching book below"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:98
+msgid "Check the details against your copy."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:115
+#: app/templates/fragments/retail_book.html:118
+msgid "Review changes"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:126
+msgid "Reading status"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:142
+msgid "Confirm and save"
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:147
+msgid "Search again"
+msgstr ""
+
+#: app/templates/fragments/retail_card.html:18
+#: app/templates/fragments/retail_open.html:6
+msgid "Find by title or ISBN"
+msgstr ""
+
+#: app/templates/fragments/retail_card.html:25
+msgid "Check the library before trying again. Shelf did not receive a reply."
+msgstr ""
+
+#: app/routers/shelf_fill.py:966
+msgid "Filed. Check the library for the shelf position."
+msgstr ""
+
+#: app/templates/fragments/retail_book.html:8
+msgid "Copy all fields before closing or switching apps or tabs"
+msgstr ""
+
+#: app/templates/fragments/retail_card.html:9
+msgid "I understand the barcode lookup failed. Enable book search"
 msgstr ""

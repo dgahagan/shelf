@@ -1,0 +1,152 @@
+{# A preview lives inside one scan card. No global ids or live picker values. #}
+{% set button = 'min-h-11 px-3 py-2 rounded-lg bg-shelf-hover text-sm font-medium hover:bg-shelf-border' %}
+{% set primary = 'min-h-11 px-4 py-2 rounded-lg bg-shelf-accent text-white text-sm font-medium' %}
+{% set field = 'block w-full min-w-0 rounded-lg px-3 py-2 bg-shelf-bg border border-shelf-border' %}
+{% macro preview(step) %}
+<form method="post" hx-post="{{ base_path }}/api/books/retail/review" hx-target="closest [data-retail-panel]"
+      {% if step == 'check' %}data-retail-editor="{{ scan.session_id or '' }}"
+      data-expiry-label="{{ _('Copy all fields before closing or switching apps or tabs') }}"{% endif %}
+      hx-sync="closest [data-retail-panel]:drop" class="space-y-2">
+    <input type="hidden" name="step" value="{{ step }}">
+    <input type="hidden" name="ticket" value="{{ ticket }}">
+    {{ caller() }}
+</form>
+{% endmacro %}
+{% macro hidden_fields(book) %}
+    {% for name, value in book.items() if name != "isbn_title" %}
+    <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+{% endmacro %}
+{% macro holders() %}
+    <p>{{ _('Already in this library') }}</p>
+    <ul class="space-y-2">
+        {% for match in review.matches %}
+        <li><a class="underline text-shelf-accent2" href="{{ base_path }}/item/{{ match.item_id }}">{{ match.title }}</a>
+            · {{ _(types.get(match.media_type, match.media_type)) }}
+            {% if match.by_isbn %} · {{ _('ISBN') }}{% endif %}
+            {% if match.by_retailer %} · {{ _('Retailer barcode') }}{% endif %}</li>
+        {% endfor %}
+    </ul>
+{% endmacro %}
+{% macro conflicts() %}
+    {% if problem == 'held' %}
+    {{ holders() }}
+    {% elif problem == 'reserved' %}
+    <p>{{ _('This number is already in use. Check copy labels and Trash before adding the book.') }}</p>
+    {% endif %}
+{% endmacro %}
+{% if stage == 'conflict' %}
+<div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4 wrap-anywhere" data-scan-status="duplicate">
+    <p class="font-medium" data-scan-title>{{ review.scanned }}</p>
+    <span class="text-xs px-2 py-1 rounded-full bg-shelf-warning/20 text-shelf-warning" data-scan-badge>{{ _('duplicate') }}</span>
+    {{ conflicts() }}
+</div>
+{% else %}
+<div data-retail-step="{{ stage }}" class="space-y-3 text-sm">
+    {% if stage == 'stale' or problem == 'stale' %}
+    <p tabindex="-1" data-retail-focus>{{ _('This review is no longer available. Scan the book again.') }}</p>
+    {% else %}
+    {% if problem %}
+    <div role="alert" tabindex="-1" data-retail-focus class="space-y-2 text-shelf-warning">
+        {{ conflicts() }}
+        {% if problem == 'title' %}{{ _('Title is required') }}
+        {% elif problem == 'isbn' %}{{ _('Invalid ISBN') }}
+        {% elif problem == 'year' %}{{ _('Invalid publish year') }}
+        {% elif problem == 'position' %}{{ _('Check the series name and number.') }}
+        {% elif problem == 'different' %}{{ _('The ISBN lookup did not match the selected book. Check the ISBN on your copy.') }}
+        {% elif problem == 'invalid' %}{{ _('Check the length and spelling of the book details.') }}{% endif %}
+    </div>
+    {% endif %}
+    {% if search_status %}{% include "fragments/search_status_notice.html" %}
+    {% elif missed %}<p>{{ _('Could not fetch metadata for this ISBN') }}</p>{% endif %}
+    {% if stage == 'search' %}
+    {% call preview('title') %}
+        <label class="block">{{ _('Title') }}
+            <input type="search" name="query" autocomplete="off" required maxlength="300" value="{{ query|default('') }}"
+                   class="{{ field }}" {% if not query and not number %}data-retail-focus{% endif %}>
+        </label>
+        <button class="{{ button }}" type="submit">{{ _('Search by title') }}</button>
+    {% endcall %}
+    {% call preview('isbn') %}
+        <label class="block">{{ _('ISBN') }}
+            <input type="text" name="isbn" required autocomplete="off" maxlength="64" value="{{ number|default('') }}"
+                   class="{{ field }}" {% if number %}data-retail-focus{% endif %}>
+        </label>
+        <button class="{{ button }}" type="submit">{{ _('Look up ISBN') }}</button>
+    {% endcall %}
+    {% if choices %}
+    <h3 class="font-semibold" tabindex="-1" data-retail-focus>{{ _('Choose the matching book below') }}</h3>
+    {% for book in choices %}
+    {% call preview('choose') %}
+        {{ hidden_fields(book) }}
+        <button type="submit" class="{{ button }} w-full text-left">
+            <strong class="block">{{ book.title }}{% if book.subtitle %}: {{ book.subtitle }}{% endif %}</strong>
+            {% if book.isbn_title %}<span class="block">{{ _('ISBN') }}: <bdi>{{ book.isbn_title }}</bdi></span>{% endif %}
+            {% for part in (book.authors, book.publisher, book.publish_year) if part %}{{ part }} · {% endfor %}
+            {{ book.isbn or _('No ISBN') }}
+        </button>
+    {% endcall %}
+    {% endfor %}
+    {% elif query and not search_status %}
+    <p tabindex="-1" data-retail-focus>{{ _('No books found for "%(query)s". Try a different search.', query=query) }}</p>
+    {% endif %}
+    {% else %}
+    {% set labels = [('title', _('Title')), ('subtitle', _('Subtitle')), ('authors', _('Authors')), ('isbn', _('ISBN')),
+                     ('publisher', _('Publisher')), ('publish_year', _('Year')), ('language', _('Language')), ('series_name', _('Series')),
+                     ('series_position', _('Series number')), ('description', _('Description'))] %}
+    {% if stage == 'edit' %}
+    <h3 class="font-semibold" tabindex="-1" data-retail-focus>{{ _('Check the details against your copy.') }}</h3>
+    {% if selected_name %}
+    <p>{{ _('Title') }}: <bdi>{{ selected_name }}</bdi><br>{{ _('ISBN') }}: <bdi>{{ found_name }}</bdi></p>
+    {% else %}
+    <p><bdi>{{ edition.title }}</bdi></p>
+    {% endif %}
+    {% call preview('check') %}
+        {% for name, label in labels %}
+        <label class="block" data-retail-text>{{ label }}
+            {% if name == 'description' %}
+            <textarea name="description" rows="4" class="{{ field }}">{{ details.description }}</textarea>
+            {% else %}
+            <input type="text" autocomplete="off" name="{{ name }}" value="{{ details[name] }}" class="{{ field }}"
+                   {% if name == 'title' %}required{% endif %}>
+            {% endif %}
+        </label>
+        {% endfor %}
+        <button class="{{ primary }}" type="submit">{{ _('Review changes') }}</button>
+    {% endcall %}
+    {% elif stage == 'confirm' %}
+    <h3 class="font-semibold" tabindex="-1" data-retail-focus>{{ _('Review changes') }}</h3>
+    {% if review and review.matches %}{{ holders() }}{% endif %}
+    <dl class="space-y-2">
+        {% for name, label in labels if details[name] %}
+        <div><dt class="text-shelf-muted">{{ label }}</dt><dd class="whitespace-pre-line">{{ details[name] }}</dd></div>
+        {% endfor %}
+        {% if location %}<div><dt>{{ _('Location') }}</dt><dd>{{ location }}</dd></div>{% endif %}
+        {% if scan.tags %}<div><dt>{{ _('Tags') }}</dt><dd>{{ scan.tags }}</dd></div>{% endif %}
+        {% if scan.reading_status %}<div><dt>{{ _('Reading status') }}</dt><dd>{{ _(status_labels('book').label(scan.reading_status)) }}</dd></div>{% endif %}
+    </dl>
+    {% call preview('edit') %}
+        {{ hidden_fields(details) }}
+        <button class="{{ button }}" type="submit">{{ _('Edit') }}</button>
+    {% endcall %}
+    <form method="post" data-retail-confirm hx-target="closest .scan-result" hx-swap="outerHTML"
+          {% if scan.shelf_fill %}hx-post="{{ base_path }}/api/shelf-fill/book-pick"
+          {% else %}hx-post="{{ base_path }}/api/books/retail/confirm"{% endif %}>
+        <input type="hidden" name="ticket" value="{{ confirmation }}">
+        {% if scan.shelf_fill %}
+        {# shelf-fill.js keys the request by these two values; the server uses the signed scan. #}
+        <input type="hidden" name="upc" value="{{ scan.raw }}">
+        <input type="hidden" name="location_id" value="{{ scan.location_id }}">
+        {% endif %}
+        <button type="submit" class="{{ primary }}" name="confirm_book" value="yes">
+            {% if scan.mode == 'wishlist' %}{{ _('Add to wishlist') }}{% else %}{{ _('Confirm and save') }}{% endif %}
+        </button>
+    </form>
+    {% endif %}
+    {% if stage == 'edit' %}
+    {% call preview('start') %}<button class="{{ button }}" type="submit">{{ _('Search again') }}</button>{% endcall %}
+    {% endif %}
+    {% endif %}
+    {% endif %}
+</div>
+{% endif %}

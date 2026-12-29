@@ -189,11 +189,11 @@
               data-scan-badge>{% if enrich_status == 'unavailable' %}{{ _('try again') }}{% else %}{{ _('not found') }}{% endif %}</span>
     </div>
 
-    {% include "fragments/manual_add_form.html" with context %}
+    {% include "fragments/retail_card.html" with context %}
     {# "Save anyway": file the bare code now, tagged Unresolved, at the scan
        page's location and in its mode (each skipped by htmx where absent),
        instead of losing the scan. A plain button rather than a second form:
-       the card keeps exactly one form, the manual one. #}
+       the card keeps the manual form first, before any review. #}
     {# Shelf Fill's select is included too (one page carries one of the two ids); this posts to
        /api/items/manual, so the item gets the shelf's location but no shelf position (G103). #}
     {% if isbn %}
