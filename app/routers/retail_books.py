@@ -35,8 +35,8 @@ def offer(request, response, raw, mode, location_id, tags, reading_status, *, sh
             ticket = retail_review.sign(request, scan)
         else:
             # Shelf Fill wraps the same miss before returning the card.
-            first = retail_review.read(request, context.get("retail_ticket", ""), confirming=False)
-            ticket = (retail_review.sign(request, replace(scan, **shelf), expires=first[2])
+            first = retail_review.read_preview(request, context.get("retail_ticket", ""))
+            ticket = (retail_review.sign(request, replace(scan, **shelf), expires=first[1])
                       if first and first[0] == scan else None)
         grant = {"retail_ticket": ticket}
     else:
@@ -158,10 +158,10 @@ async def preview(request: Request, ticket: str = Form(""), step: str = Form("")
                    for _, value in form.multi_items())):
         return _panel(request, "stale")
     checking = step == "check" and "title" in form
-    receipt = retail_review.read(request, ticket, confirming=False)
+    receipt = retail_review.read_preview(request, ticket)
     if receipt is None:
         return _stale(request, ticket if checking else None)
-    scan, _, expires = receipt
+    scan, expires = receipt
     if scan.shelf_fill and not features.feature_enabled("shelf_fill"):
         return _panel(request, "stale")
     ctx = {"ticket": ticket, "scan": scan, "expires": expires, "checking": checking}

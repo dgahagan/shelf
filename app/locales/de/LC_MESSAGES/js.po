@@ -66,16 +66,16 @@ msgid "No reply from Shelf. If you made a change, reload to check whether it was
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
 #: static/js/app.js:760 static/js/browse.js:829 static/js/csrf.js:135
-#: static/js/retail-book.js:360 static/js/shelf-fill.js:377
+#: static/js/scan.js:521 static/js/shelf-fill.js:377
+#: static/js/retail-book.js:360
 #: static/js/retail-book.js:496
-#: static/js/scan.js:538
 msgid "You are signed out. Sign in and try again."
 msgstr "Du bist abgemeldet. Melde dich an und versuch es erneut."
 
 #: static/js/app.js:768 static/js/app.js:1126 static/js/scan-queue.js:194
-#: static/js/retail-book.js:407 static/js/shelf-fill.js:442
+#: static/js/scan.js:585 static/js/shelf-fill.js:442
+#: static/js/retail-book.js:407
 #: static/js/retail-book.js:571
-#: static/js/scan.js:602
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
@@ -385,7 +385,7 @@ msgid "covers"
 msgstr "Cover"
 
 #: static/js/components-settings.js:47 static/js/components-settings.js:641
-#: static/js/scan.js:531 static/js/scan.js:538 static/js/scan.js:602
+#: static/js/scan.js:514 static/js/scan.js:521 static/js/scan.js:585
 #: static/js/shelf-fill.js:370 static/js/shelf-fill.js:377
 #: static/js/shelf-fill.js:442
 msgid "error"
@@ -881,7 +881,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "Keine Kamera gefunden. Nutze stattdessen Foto auswählen."
 
 #: static/js/intake.js:202 static/js/item_edit.js:78 static/js/item_edit.js:178
-#: static/js/scan.js:463
+#: static/js/scan.js:446
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "Kein Zugriff auf die Kamera. Prüfe die Browser-Berechtigungen für diese Seite."
 
@@ -947,7 +947,7 @@ msgstr "Halte die Kamera auf einen ISBN-Barcode, der mit 978 oder 979 beginnt."
 msgid "Starting camera…"
 msgstr "Kamera startet …"
 
-#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:461
+#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:444
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "Die Kamera braucht HTTPS. Öffne Shelf über einen HTTPS-Reverse-Proxy oder lass SHELF_TLS an."
 
@@ -1138,23 +1138,23 @@ msgstr "1 Scan nicht gesendet"
 msgid "{count} scans not sent"
 msgstr "{count} Scans nicht gesendet"
 
-#: static/js/scan.js:42 static/js/scan.js:188
+#: static/js/scan.js:42 static/js/scan.js:171
 msgid "Want to"
 msgstr "Geplant"
 
-#: static/js/scan.js:42 static/js/scan.js:188
+#: static/js/scan.js:42 static/js/scan.js:171
 msgid "In progress"
 msgstr "In Arbeit"
 
-#: static/js/scan.js:43 static/js/scan.js:189
+#: static/js/scan.js:43 static/js/scan.js:172
 msgid "Paused"
 msgstr "Pausiert"
 
-#: static/js/scan.js:43 static/js/scan.js:189
+#: static/js/scan.js:43 static/js/scan.js:172
 msgid "Did not finish"
 msgstr "Abgebrochen"
 
-#: static/js/scan.js:43 static/js/scan.js:190
+#: static/js/scan.js:43 static/js/scan.js:173
 msgid "Finished"
 msgstr "Fertig"
 
@@ -1334,43 +1334,43 @@ msgstr "Scanne, um nachzusehen, ob etwas schon in der Sammlung ist. Es wird nich
 msgid "Scan to mark items as read or completed."
 msgstr "Scanne, um Einträge als gelesen oder gespielt zu markieren."
 
-#: static/js/scan.js:151
+#: static/js/scan.js:134
 msgid "Could not load recent scans"
 msgstr "Die letzten Scans konnten nicht geladen werden"
 
-#: static/js/scan.js:331 static/js/scan.js:497
+#: static/js/scan.js:314 static/js/scan.js:480
 msgid "Select a borrower first"
 msgstr "Wähle zuerst eine Person aus"
 
-#: static/js/scan.js:334 static/js/scan.js:501
+#: static/js/scan.js:317 static/js/scan.js:484
 msgid "Select a location first"
 msgstr "Wähle zuerst einen Ort aus"
 
-#: static/js/scan.js:371 static/js/scan.js:375
+#: static/js/scan.js:354 static/js/scan.js:358
 msgid "no location"
 msgstr "kein Ort"
 
-#: static/js/scan.js:578
+#: static/js/scan.js:561
 msgid "Choose the matching game below"
 msgstr "Wähle unten das passende Spiel"
 
-#: static/js/scan.js:579
+#: static/js/scan.js:562
 msgid "Choose the matching release below"
 msgstr "Wähle unten die passende Veröffentlichung"
 
-#: static/js/scan.js:580
+#: static/js/scan.js:563
 msgid "Choose the matching title below"
 msgstr "Wähle unten den passenden Titel"
 
-#: static/js/scan.js:581
+#: static/js/scan.js:564
 msgid "Choose the matching book below"
 msgstr "Wähle unten das passende Buch"
 
-#: static/js/scan.js:581
+#: static/js/scan.js:564
 msgid "Type the five digits below"
 msgstr "Gib unten die fünf Ziffern ein"
 
-#: static/js/scan.js:590
+#: static/js/scan.js:573
 msgid "done"
 msgstr "erledigt"
 

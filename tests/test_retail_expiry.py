@@ -161,6 +161,8 @@ def test_the_last_second_is_shared_with_the_confirmation(card, editor_client, db
         assert retail_review.read(request, confirmation, confirming=True) == (scan, EDITS, deadline)
         assert clock.jwt_seconds == {deadline - 1} and not retail_review.expired(deadline)
 
+        assert retail_review.read_preview(request, card.ticket) == (scan, deadline)
+        assert retail_review.read_preview(request, confirmation) is None
         clock.second = card.issued + elapsed
         answer = editor_client.post(card.save, data={"ticket": confirmation, "confirm_book": "yes"})
         _signal(answer)
@@ -178,6 +180,7 @@ def test_the_last_second_is_shared_with_the_confirmation(card, editor_client, db
             assert retail_review.read(request, confirmation, confirming=True) is None
             assert retail_review.read(request, card.ticket, confirming=False) is None
             assert clock.jwt_seconds == {clock.second}
+            assert retail_review.read_preview(request, card.ticket) is None
             assert _version(db) == before
 
 

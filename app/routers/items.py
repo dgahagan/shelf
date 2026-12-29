@@ -448,12 +448,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
         barcode_type = upc_svc.detect_barcode_type(raw)
         if barcode_type == "upc":
             response = await items_common._scan_upc(
-                request,
-                templates,
-                raw,
-                media_type,
-                location_id,
-                platform or None,
+                request, templates, raw, media_type, location_id, platform or None,
                 mode=mode,
             )
             context = getattr(response, "context", None) or {}

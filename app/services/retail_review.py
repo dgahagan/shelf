@@ -87,6 +87,15 @@ def read(request, token: str, *, confirming: bool):
         return None
 
 
+def read_preview(request, token: str) -> tuple[Scan, int] | None:
+    """Only a scan ticket can reopen review, with its original deadline."""
+    receipt = read(request, token, confirming=False)
+    if receipt is None:
+        return None
+    scan, _, expires = receipt
+    return scan, expires
+
+
 def expired_editor(request, token: str) -> bool:
     """One bit for a refused check. Never return claims, a receipt or filing authority."""
     if not token or len(token) > MAX_TOKEN:

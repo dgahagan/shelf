@@ -66,16 +66,16 @@ msgid "No reply from Shelf. If you made a change, reload to check whether it was
 msgstr ""
 
 #: static/js/app.js:760 static/js/browse.js:829 static/js/csrf.js:135
-#: static/js/retail-book.js:360 static/js/shelf-fill.js:377
+#: static/js/scan.js:521 static/js/shelf-fill.js:377
+#: static/js/retail-book.js:360
 #: static/js/retail-book.js:496
-#: static/js/scan.js:538
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
 #: static/js/app.js:768 static/js/app.js:1126 static/js/scan-queue.js:194
-#: static/js/retail-book.js:407 static/js/shelf-fill.js:442
+#: static/js/scan.js:585 static/js/shelf-fill.js:442
+#: static/js/retail-book.js:407
 #: static/js/retail-book.js:571
-#: static/js/scan.js:602
 msgid "Scan failed"
 msgstr ""
 
@@ -385,7 +385,7 @@ msgid "covers"
 msgstr ""
 
 #: static/js/components-settings.js:47 static/js/components-settings.js:641
-#: static/js/scan.js:531 static/js/scan.js:538 static/js/scan.js:602
+#: static/js/scan.js:514 static/js/scan.js:521 static/js/scan.js:585
 #: static/js/shelf-fill.js:370 static/js/shelf-fill.js:377
 #: static/js/shelf-fill.js:442
 msgid "error"
@@ -881,7 +881,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr ""
 
 #: static/js/intake.js:202 static/js/item_edit.js:78 static/js/item_edit.js:178
-#: static/js/scan.js:463
+#: static/js/scan.js:446
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr ""
 
@@ -947,7 +947,7 @@ msgstr ""
 msgid "Starting camera…"
 msgstr ""
 
-#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:461
+#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:444
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr ""
 
@@ -1138,23 +1138,23 @@ msgstr ""
 msgid "{count} scans not sent"
 msgstr ""
 
-#: static/js/scan.js:42 static/js/scan.js:188
+#: static/js/scan.js:42 static/js/scan.js:171
 msgid "Want to"
 msgstr ""
 
-#: static/js/scan.js:42 static/js/scan.js:188
+#: static/js/scan.js:42 static/js/scan.js:171
 msgid "In progress"
 msgstr ""
 
-#: static/js/scan.js:43 static/js/scan.js:189
+#: static/js/scan.js:43 static/js/scan.js:172
 msgid "Paused"
 msgstr ""
 
-#: static/js/scan.js:43 static/js/scan.js:189
+#: static/js/scan.js:43 static/js/scan.js:172
 msgid "Did not finish"
 msgstr ""
 
-#: static/js/scan.js:43 static/js/scan.js:190
+#: static/js/scan.js:43 static/js/scan.js:173
 msgid "Finished"
 msgstr ""
 
@@ -1334,43 +1334,43 @@ msgstr ""
 msgid "Scan to mark items as read or completed."
 msgstr ""
 
-#: static/js/scan.js:151
+#: static/js/scan.js:134
 msgid "Could not load recent scans"
 msgstr ""
 
-#: static/js/scan.js:331 static/js/scan.js:497
+#: static/js/scan.js:314 static/js/scan.js:480
 msgid "Select a borrower first"
 msgstr ""
 
-#: static/js/scan.js:334 static/js/scan.js:501
+#: static/js/scan.js:317 static/js/scan.js:484
 msgid "Select a location first"
 msgstr ""
 
-#: static/js/scan.js:371 static/js/scan.js:375
+#: static/js/scan.js:354 static/js/scan.js:358
 msgid "no location"
 msgstr ""
 
-#: static/js/scan.js:578
+#: static/js/scan.js:561
 msgid "Choose the matching game below"
 msgstr ""
 
-#: static/js/scan.js:579
+#: static/js/scan.js:562
 msgid "Choose the matching release below"
 msgstr ""
 
-#: static/js/scan.js:580
+#: static/js/scan.js:563
 msgid "Choose the matching title below"
 msgstr ""
 
-#: static/js/scan.js:581
+#: static/js/scan.js:564
 msgid "Choose the matching book below"
 msgstr ""
 
-#: static/js/scan.js:581
+#: static/js/scan.js:564
 msgid "Type the five digits below"
 msgstr ""
 
-#: static/js/scan.js:590
+#: static/js/scan.js:573
 msgid "done"
 msgstr ""
 

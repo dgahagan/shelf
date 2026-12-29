@@ -578,7 +578,21 @@ def test_background_reader_navigation_retires_the_copy_without_blur(live_server,
 
         def shown_as(person):
             expect(other.locator("html")).to_have_attribute("data-expiry-shown", "yes")
-            page.wait_for_function("seen => seen.messages.length > 0", arg=witness, timeout=5000)
+            # The message may already have arrived while we checked the other tab.
+            assert witness.evaluate("""seen => {
+                if (seen.messages.length > 0) return true;
+                return new Promise(resolve => {
+                    function arrived() {
+                        clearTimeout(timer);
+                        resolve(seen.messages.length > 0);
+                    }
+                    const timer = setTimeout(() => {
+                        seen.channel.removeEventListener('message', arrived);
+                        resolve(false);
+                    }, 5000);
+                    seen.channel.addEventListener('message', arrived, {once: true});
+                });
+            }""")
             assert witness.evaluate("seen => seen.messages.splice(0)") == [[True, person]]
             assert witness.evaluate("seen => seen.interruptions") == []
 

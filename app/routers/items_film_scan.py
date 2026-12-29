@@ -161,12 +161,8 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
                 )
 
     if not queries:
-        # A 429 on the *product* lookup lands here, not on the ladder below:
-        # `upcitemdb.lookup`'s payload is None for any non-200, so there is no
-        # title to build a query from and this branch returns before `enrich_status`
-        # is ever computed. Without the state below, a rate-limited barcode is
-        # rendered as an unknown one — the same dishonesty as #44, one phase
-        # earlier. The `not_found` card renders it beside the message.
+        # A product 429 has no title for the ladder below. Show its state on
+        # the not_found card instead of calling the barcode unknown (#44).
         state = scan_outcome.not_found_status(product_result)
         # No record at all (not found, 429, 5xx): detection had only the barcode
         # and the pick, and a book pick must not turn into a DVD on the card.
@@ -174,15 +170,7 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
         picked = canonical_media_type(pick)
         if not product and picked in BOOK_MEDIA_TYPES:
             media_type = picked
-        # A Book default (or a retired alias) is not an explicit Book pick.
-        # Only the product result, never a later enrichment notice, qualifies.
-        warning = None
-        if (picked == "book" and product is None and product_result.provider == "upcitemdb"
-                and (product_result.outcome, product_result.status) in (
-                    ("rate_limited", 429), ("transport_failed", 503))):
-            form = await request.form()
-            if form.getlist("media_type") == ["book"] and form.getlist("mode") in ([], [mode]):
-                warning = product_result.status
+        warning = await _retail_warning_status(request, picked, product, product_result, mode)
         items_common._log_scan(upc_norm, media_type, "error" if state == "unavailable" else "not_found", mode=mode)
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
@@ -482,3 +470,16 @@ def _choice_card(request: Request, templates, *, upc_norm: str, choices: list[di
          "fill_entry": fill_entry, "fill_snapshot": fill_snapshot,
          "disc_format": disc_format},
     )
+
+
+async def _retail_warning_status(request, picked, product, product_result, mode):
+    # A Book default (or a retired alias) is not an explicit Book pick.
+    # Only the product result, never a later enrichment notice, qualifies.
+    warning = None
+    if (picked == "book" and product is None and product_result.provider == "upcitemdb"
+            and (product_result.outcome, product_result.status) in (
+                ("rate_limited", 429), ("transport_failed", 503))):
+        form = await request.form()
+        if form.getlist("media_type") == ["book"] and form.getlist("mode") in ([], [mode]):
+            warning = product_result.status
+    return warning
