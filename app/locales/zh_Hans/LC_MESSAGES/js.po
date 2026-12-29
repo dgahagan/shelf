@@ -66,12 +66,16 @@ msgid "No reply from Shelf. If you made a change, reload to check whether it was
 msgstr ""
 
 #: static/js/app.js:760 static/js/browse.js:829 static/js/csrf.js:135
-#: static/js/scan.js:521 static/js/shelf-fill.js:377
+#: static/js/retail-book.js:356 static/js/shelf-fill.js:377
+#: static/js/retail-book.js:492
+#: static/js/scan.js:538
 msgid "You are signed out. Sign in and try again."
 msgstr ""
 
-#: static/js/app.js:768 static/js/app.js:1116 static/js/scan-queue.js:194
-#: static/js/scan.js:585 static/js/shelf-fill.js:442
+#: static/js/app.js:768 static/js/app.js:1126 static/js/scan-queue.js:194
+#: static/js/retail-book.js:403 static/js/shelf-fill.js:442
+#: static/js/retail-book.js:567
+#: static/js/scan.js:602
 msgid "Scan failed"
 msgstr "扫码失败"
 
@@ -381,7 +385,7 @@ msgid "covers"
 msgstr ""
 
 #: static/js/components-settings.js:47 static/js/components-settings.js:641
-#: static/js/scan.js:514 static/js/scan.js:521 static/js/scan.js:585
+#: static/js/scan.js:531 static/js/scan.js:538 static/js/scan.js:602
 #: static/js/shelf-fill.js:370 static/js/shelf-fill.js:377
 #: static/js/shelf-fill.js:442
 msgid "error"
@@ -877,7 +881,7 @@ msgid "No camera found. Use Choose photo instead."
 msgstr "未找到摄像头。请改用“选择照片”。"
 
 #: static/js/intake.js:202 static/js/item_edit.js:78 static/js/item_edit.js:178
-#: static/js/scan.js:446
+#: static/js/scan.js:463
 msgid "Camera access denied. Check browser permissions for this site."
 msgstr "摄像头访问被拒绝。请检查此网站的浏览器权限。"
 
@@ -943,7 +947,7 @@ msgstr "请将摄像头对准 978 或 979 开头的 ISBN 条码。"
 msgid "Starting camera…"
 msgstr "正在启动摄像头…"
 
-#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:444
+#: static/js/item_edit.js:76 static/js/item_edit.js:176 static/js/scan.js:461
 msgid "Camera requires HTTPS. Open Shelf through an HTTPS reverse proxy, or leave SHELF_TLS on."
 msgstr "摄像头需要 HTTPS。请通过 HTTPS 反向代理打开 Shelf，或保持 SHELF_TLS 开启。"
 
@@ -1134,23 +1138,23 @@ msgstr ""
 msgid "{count} scans not sent"
 msgstr ""
 
-#: static/js/scan.js:42 static/js/scan.js:171
+#: static/js/scan.js:42 static/js/scan.js:188
 msgid "Want to"
 msgstr "想要"
 
-#: static/js/scan.js:42 static/js/scan.js:171
+#: static/js/scan.js:42 static/js/scan.js:188
 msgid "In progress"
 msgstr "进行中"
 
-#: static/js/scan.js:43 static/js/scan.js:172
+#: static/js/scan.js:43 static/js/scan.js:189
 msgid "Paused"
 msgstr "已暂停"
 
-#: static/js/scan.js:43 static/js/scan.js:172
+#: static/js/scan.js:43 static/js/scan.js:189
 msgid "Did not finish"
 msgstr "弃读"
 
-#: static/js/scan.js:43 static/js/scan.js:173
+#: static/js/scan.js:43 static/js/scan.js:190
 msgid "Finished"
 msgstr "已完成"
 
@@ -1330,43 +1334,43 @@ msgstr "扫码查看条目是否已在收藏中，不会做任何更改。"
 msgid "Scan to mark items as read or completed."
 msgstr "扫码将条目标记为已读或已完成。"
 
-#: static/js/scan.js:134
+#: static/js/scan.js:151
 msgid "Could not load recent scans"
 msgstr "无法加载最近的扫码记录"
 
-#: static/js/scan.js:314 static/js/scan.js:480
+#: static/js/scan.js:331 static/js/scan.js:497
 msgid "Select a borrower first"
 msgstr "请先选择借阅人"
 
-#: static/js/scan.js:317 static/js/scan.js:484
+#: static/js/scan.js:334 static/js/scan.js:501
 msgid "Select a location first"
 msgstr "请先选择位置"
 
-#: static/js/scan.js:354 static/js/scan.js:358
+#: static/js/scan.js:371 static/js/scan.js:375
 msgid "no location"
 msgstr ""
 
-#: static/js/scan.js:561
+#: static/js/scan.js:578
 msgid "Choose the matching game below"
 msgstr "请在下方选择匹配的游戏"
 
-#: static/js/scan.js:562
+#: static/js/scan.js:579
 msgid "Choose the matching release below"
 msgstr "请在下方选择匹配的发行版"
 
-#: static/js/scan.js:563
+#: static/js/scan.js:580
 msgid "Choose the matching title below"
 msgstr "请在下方选择匹配的作品"
 
-#: static/js/scan.js:564
+#: static/js/scan.js:581
 msgid "Choose the matching book below"
 msgstr "请在下方选择匹配的图书"
 
-#: static/js/scan.js:564
+#: static/js/scan.js:581
 msgid "Type the five digits below"
 msgstr "请在下方输入五位数字"
 
-#: static/js/scan.js:573
+#: static/js/scan.js:590
 msgid "done"
 msgstr "已完成"
 

@@ -469,8 +469,6 @@ def _place_recording(fill, place, *, barcode, result, claimed=None, defaults=Non
             session = entry = anchor = None
             if fill is not None or may_place is not None:
                 db.execute("BEGIN IMMEDIATE")
-            if may_place is not None and not may_place(db):
-                raise _PlacementChanged()
             if fill is not None:
                 session = fill_sessions.open_session_for_write(
                     db, fill["session_id"], allow_finished=claimed is not None)
@@ -483,6 +481,8 @@ def _place_recording(fill, place, *, barcode, result, claimed=None, defaults=Non
                         raise _AlreadyDecided()
                     if entry["location_id"] == location_id:
                         anchor = fill_sessions.anchor_for(db, entry)
+            if may_place is not None and not may_place(db):
+                raise _PlacementChanged()
             placed = place(db, anchor)
             if session is not None and placed is not None:
                 if claimed is not None:
@@ -718,6 +718,8 @@ async def shelf_fill_scan(
     # provider pacing, validation and duplicate guards. Passing the precise
     # hierarchical location means a successful add creates/updates its primary
     # physical copy through the normal item-write compatibility hook.
+    # Issue a warning receipt only once, with the full shelf binding below.
+    request.state.defer_retail_warning = True
     response, claimed, refusal = await _claimed_filing(
         request, fill, raw,
         items.scan_isbn(
@@ -745,12 +747,15 @@ async def shelf_fill_scan(
     # outside this route, so `_place_item` below would never run and the book
     # would land with no shelf position under a "Filed this session" heading.
     card = _fill_card(fill, entry_id, raw, location_id, defaults)
-    if context.get("retail_ticket"):
+    if context.get("retail_ticket") or context.get("retail_warning_status"):
         # Even without an open session, a confirmed book needs a shelf position.
-        return retail_books.offer(
+        offered = retail_books.offer(
             request, response, raw, "add", location_id, tags, "", card=card,
             shelf=dict(shelf_fill=True, picker=media_type, platform=platform,
                        session_id=fill["session_id"] if fill else None, entry=entry_id))
+        if offered is not response:
+            return offered
+        # Invalid or oversized: still give a session its ordinary manual card.
     if status in {"legacy_incomplete", "legacy_ambiguous"}:
         return request.app.state.templates.TemplateResponse(
             request,
@@ -876,7 +881,7 @@ def _place_and_render(request, response, raw, location_id, fill=None, defaults=N
                 entry_id=entry_id, location_id=location_id, may_place=may_place)
         except _PlacementChanged:
             # Access may have changed. No fresh session, book or shelf details.
-            return _render_error(request, raw, i18n.gettext("Filed, but Shelf Fill could not finish shelving it in order"))
+            return _render_error(request, "", i18n.gettext("Filed, but Shelf Fill could not finish shelving it in order"))
         except _Recorded as rec:
             return _render_recorded(request, fill, rec.entry)
         except _AlreadyDecided:
@@ -895,7 +900,7 @@ def _place_and_render(request, response, raw, location_id, fill=None, defaults=N
         except (ValueError, sqlite3.Error) as exc:
             if may_place is not None and isinstance(exc, sqlite3.Error):
                 # Even the lock or permission read can fail; no summary then.
-                return _render_error(request, raw, i18n.gettext("Filed, but Shelf Fill could not finish shelving it in order"))
+                return _render_error(request, "", i18n.gettext("Filed, but Shelf Fill could not finish shelving it in order"))
             if status == "duplicate":
                 if isinstance(exc, ValueError):
                     return _render_error(request, raw, str(exc))
@@ -936,15 +941,15 @@ async def shelf_fill_book_pick(
     _=Depends(require_role("editor")), __=Depends(require_feature("shelf_fill")),
 ):
     """Only a new filing can place a book. A match must never move a copy."""
-    receipt = retail_review.read(request, ticket, confirming=True)
-    if receipt is None or confirm_book != "yes" or not receipt[0].shelf_fill:
+    receipt = await retail_books.confirmation(request, ticket, confirm_book, shelf_fill=True)
+    if receipt is None:
         return retail_books.refused(request)
     scan, edition, expires = receipt
     fill = _fill_context(request)
     if not scan.location_id or scan.session_id != (fill["session_id"] if fill else None):
-        return retail_books.refused(request, scan.raw)
+        return retail_books.refused(request)
 
-    def decision_card(answer):
+    def decision_card(answer, *, filed=False):
         # A replay or a rival's decision can include the book and the whole
         # session panel. Recheck access after rendering, without requiring the
         # decision we are reporting to be open again.
@@ -955,6 +960,10 @@ async def shelf_fill_book_pick(
         except sqlite3.Error:
             allowed = False
         if not allowed or retail_review.expired(expires):
+            if filed:
+                # The insert already committed. Even the position may now be
+                # saved. Never suggest another scan or return the session panel.
+                return _render_error(request, "", i18n.gettext("Filed. Check the library for the shelf position."))
             return retail_books.refused(request)
         return answer
 
@@ -975,10 +984,14 @@ async def shelf_fill_book_pick(
         # primary, not the now-resolved decision or a possibly finished session.
         copy_id = response.context["retail_copy"]
         return (copy_id is not None and retail_review.authorised(db, request, scan)
-                and retail_review.unplaced_copy(db, scan, response.context["item_id"]) == copy_id)
+                and retail_review.unplaced_copy(db, scan, response.context["item_id"]) == copy_id
+                and not retail_review.expired(expires))
 
-    return _place_and_render(request, response, scan.raw, scan.location_id, fill, defaults, scan.entry,
-                             claimed, may_place=may_place)
+    answer = _place_and_render(request, response, scan.raw, scan.location_id, fill, defaults, scan.entry,
+                               claimed, may_place=may_place)
+    if answer.context.get("status") == "error" and answer.context.get("isbn") == "":
+        return answer  # Already a barcode-free notice that placement failed.
+    return decision_card(answer, filed=True)
 
 
 @router.post("/api/shelf-fill/music-pick")

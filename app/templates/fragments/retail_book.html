@@ -4,6 +4,8 @@
 {% set field = 'block w-full min-w-0 rounded-lg px-3 py-2 bg-shelf-bg border border-shelf-border' %}
 {% macro preview(step) %}
 <form method="post" hx-post="{{ base_path }}/api/books/retail/review" hx-target="closest [data-retail-panel]"
+      {% if step == 'check' %}data-retail-editor="{{ scan.session_id or '' }}"
+      data-expiry-label="{{ _('Copy all fields before closing or switching apps or tabs') }}"{% endif %}
       hx-sync="closest [data-retail-panel]:drop" class="space-y-2">
     <input type="hidden" name="step" value="{{ step }}">
     <input type="hidden" name="ticket" value="{{ ticket }}">
@@ -11,12 +13,11 @@
 </form>
 {% endmacro %}
 {% macro hidden_fields(book) %}
-    {% for name, value in book.items() %}
+    {% for name, value in book.items() if name != "isbn_title" %}
     <input type="hidden" name="{{ name }}" value="{{ value }}">
     {% endfor %}
 {% endmacro %}
-{% macro conflicts() %}
-    {% if problem == 'held' %}
+{% macro holders() %}
     <p>{{ _('Already in this library') }}</p>
     <ul class="space-y-2">
         {% for match in review.matches %}
@@ -26,6 +27,10 @@
             {% if match.by_retailer %} · {{ _('Retailer barcode') }}{% endif %}</li>
         {% endfor %}
     </ul>
+{% endmacro %}
+{% macro conflicts() %}
+    {% if problem == 'held' %}
+    {{ holders() }}
     {% elif problem == 'reserved' %}
     <p>{{ _('This number is already in use. Check copy labels and Trash before adding the book.') }}</p>
     {% endif %}
@@ -75,7 +80,8 @@
     {% call preview('choose') %}
         {{ hidden_fields(book) }}
         <button type="submit" class="{{ button }} w-full text-left">
-            <strong class="block">{{ book.title }}</strong>
+            <strong class="block">{{ book.title }}{% if book.subtitle %}: {{ book.subtitle }}{% endif %}</strong>
+            {% if book.isbn_title %}<span class="block">{{ _('ISBN') }}: <bdi>{{ book.isbn_title }}</bdi></span>{% endif %}
             {% for part in (book.authors, book.publisher, book.publish_year) if part %}{{ part }} · {% endfor %}
             {{ book.isbn or _('No ISBN') }}
         </button>
@@ -85,18 +91,23 @@
     <p tabindex="-1" data-retail-focus>{{ _('No books found for "%(query)s". Try a different search.', query=query) }}</p>
     {% endif %}
     {% else %}
-    {% set labels = [('title', _('Title')), ('authors', _('Authors')), ('isbn', _('ISBN')),
+    {% set labels = [('title', _('Title')), ('subtitle', _('Subtitle')), ('authors', _('Authors')), ('isbn', _('ISBN')),
                      ('publisher', _('Publisher')), ('publish_year', _('Year')), ('language', _('Language')), ('series_name', _('Series')),
                      ('series_position', _('Series number')), ('description', _('Description'))] %}
     {% if stage == 'edit' %}
     <h3 class="font-semibold" tabindex="-1" data-retail-focus>{{ _('Check the details against your copy.') }}</h3>
+    {% if selected_name %}
+    <p>{{ _('Title') }}: <bdi>{{ selected_name }}</bdi><br>{{ _('ISBN') }}: <bdi>{{ found_name }}</bdi></p>
+    {% else %}
+    <p><bdi>{{ edition.title }}</bdi></p>
+    {% endif %}
     {% call preview('check') %}
         {% for name, label in labels %}
-        <label class="block">{{ label }}
+        <label class="block" data-retail-text>{{ label }}
             {% if name == 'description' %}
-            <textarea name="description" rows="4" class="{{ field }}">{{ edition.description }}</textarea>
+            <textarea name="description" rows="4" class="{{ field }}">{{ details.description }}</textarea>
             {% else %}
-            <input type="text" autocomplete="off" name="{{ name }}" value="{{ edition[name] }}" class="{{ field }}"
+            <input type="text" autocomplete="off" name="{{ name }}" value="{{ details[name] }}" class="{{ field }}"
                    {% if name == 'title' %}required{% endif %}>
             {% endif %}
         </label>
@@ -105,16 +116,17 @@
     {% endcall %}
     {% elif stage == 'confirm' %}
     <h3 class="font-semibold" tabindex="-1" data-retail-focus>{{ _('Review changes') }}</h3>
+    {% if review and review.matches %}{{ holders() }}{% endif %}
     <dl class="space-y-2">
-        {% for name, label in labels if edition[name] %}
-        <div><dt class="text-shelf-muted">{{ label }}</dt><dd class="whitespace-pre-line">{{ edition[name] }}</dd></div>
+        {% for name, label in labels if details[name] %}
+        <div><dt class="text-shelf-muted">{{ label }}</dt><dd class="whitespace-pre-line">{{ details[name] }}</dd></div>
         {% endfor %}
         {% if location %}<div><dt>{{ _('Location') }}</dt><dd>{{ location }}</dd></div>{% endif %}
         {% if scan.tags %}<div><dt>{{ _('Tags') }}</dt><dd>{{ scan.tags }}</dd></div>{% endif %}
         {% if scan.reading_status %}<div><dt>{{ _('Reading status') }}</dt><dd>{{ _(status_labels('book').label(scan.reading_status)) }}</dd></div>{% endif %}
     </dl>
     {% call preview('edit') %}
-        {{ hidden_fields(edition) }}
+        {{ hidden_fields(details) }}
         <button class="{{ button }}" type="submit">{{ _('Edit') }}</button>
     {% endcall %}
     <form method="post" data-retail-confirm hx-target="closest .scan-result" hx-swap="outerHTML"

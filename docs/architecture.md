@@ -992,7 +992,7 @@ session, or another library's id, answers 404 with an `HX-Trigger` toast; a
 refusal the user can correct answers 200 inline. The session bar's Finish,
 rename and delete send `X-Fill-Bar` and answer with `HX-Redirect`, so the page
 reloads: a finished session stops taking scans at once. The two shared routes
-a Shelf Fill card posts to, `POST /api/items/manual` (Save anyway) and
+that file from a Shelf Fill card, `POST /api/items/manual` (Save anyway) and
 `POST /api/board-games/add`, are core and ungated; they read the session
 header themselves. The data model is under *Data*.
 
@@ -2260,8 +2260,8 @@ module that names either table.
   own. A missing or malformed key gets a server-made one, which means no
   dedup for that request. Without the session header every Shelf Fill path is
   the one it was before sessions.
-- **A filing and its decision commit together.** The scan, the pressing pick
-  and the film pick run their filing inside `fill_sessions.claiming`, a
+- **A filing and its decision commit together.** The scan and the book,
+  pressing and film picks run their filing inside `fill_sessions.claiming`, a
   `ContextVar` block that holds the session, the key, the shelf and the
   put-aside entry, if any. `insert_item` (a new or a restored row),
   `promote_wishlisted` and `item_add.answer_holder` (a restored row that
@@ -3255,6 +3255,67 @@ trial API, and the live endpoint is checked separately by `make test-contract`
 `services/detect.py`, not by the scan form's dropdown** — the product record
 is fetched once, above the fork, precisely so detection can read it. The
 dropdown is an input to that decision, not an oracle over it.
+
+**A shop barcode on a book.** In Add, Wishlist and Shelf Fill,
+`retail_books.offer` needs a valid shop barcode and the Book type. For a
+`no_match`, that includes the Scan route's default and canonicalised Book
+values. The card gets *Find by title or ISBN* and a signed receipt for
+the scan and its defaults, including any Shelf Fill session and put-aside
+entry.
+
+Only an explicit Book submission qualifies after a UPC Item DB rate
+limit (429) or server error (503). The first receipt then serves only to
+acknowledge the failure. On the user's say-so,
+`POST /api/books/retail/acknowledge` exchanges it for the search receipt.
+Shelf Fill sends the original `X-Shelf-Fill-Session`, if any, without
+`X-Shelf-Fill-Key`. The exchange looks nothing up and files nothing. The
+warning and manual form stay on the card. `offline` offers neither
+acknowledgement nor search.
+
+`POST /api/books/retail/review` (`routers/retail_books.py`) searches Open
+Library by title or previews the ISBN lookup without filing. Title and
+subtitle are separately editable. After title selection, a conflicting
+author or volume rules out an ISBN. An uncertain match shows both titles
+for review. Direct ISBN lookup previews the returned edition. Editing the
+ISBN does not trigger a second title comparison. The
+`check` step signs the original scan, the exact book details and any
+digital-only notes shown for confirmation.
+
+`services/retail_review.py` binds every receipt to the page owner (library,
+user and reader), username and token version. A new review expires two
+hours after the first receipt, even after acknowledgement or a Shelf Fill
+pick. An expired receipt authorises nothing. On expiry at
+*Review changes*, only the same active editor, still authorised, can copy
+the labelled, read-only text. The refusal carries only the generic warning
+and an `X-Shelf-Retail-Expired: 1` header. The browser takes the text from
+the open editor. Closing the dialog or leaving the page, tab or app clears
+the copy. No draft is saved.
+
+`POST /api/books/retail/confirm` (Scan) and `POST /api/shelf-fill/book-pick`
+(`routers/shelf_fill.py`) require `confirm_book=yes` and a confirmation
+receipt for that route. Under `BEGIN IMMEDIATE`, `retail_books.file_book`
+rechecks expiry, editor access, location, any session and deferred entry,
+and both numbers. `services/retail_book.py` lists visible holders across
+formats. A match on the shop barcode always blocks filing, as does a
+reservation of either number. Copy labels and Trash can block filing
+without disclosing a title.
+
+Only Book in Add (including Shelf Fill) can treat a match on the ISBN
+alone as a note. The holder must be an `ebook` or an `audiobook` linked
+to Audiobookshelf. Both must be visible, owned, off the wishlist and
+without live copies. Every other match blocks filing. If the notes have
+changed since `check`, the user must scan and review again.
+
+`item_write.insert_item` creates a manual Book with the retailer barcode
+and optional ISBN stored separately. No match is restored or promoted.
+
+In Shelf Fill the session claim commits with the insert. A repeated request
+key returns the recorded answer; a second decision on a put-aside scan
+answers *Already decided*. Neither repeats placement. With or without a
+session, a second transaction rechecks access, the original deadline and
+the identity of the unpositioned primary copy before placing it. Filing
+stands if placement fails. After rendering, Shelf checks access and time
+again before returning the book and session details.
 
 **Music forks off to `routers/items_music_scan.py`**, which `_scan_upc` enters
 at three points, all below its barcode-only duplicate check, so a disc already
@@ -5420,7 +5481,8 @@ inherit it.
 - **Default tags** attach to a fresh row and to a restored one alike: tags are
   additive. `POST /api/scan` (a thin wrapper over `_scan_isbn_inner`, which is
   also what Shelf Fill's scan reaches), the three catalog adds,
-  `POST /api/items/manual` and Photo Intake's confirm loop each open the block.
+  `POST /api/items/manual`, `retail_books.file_book` and Photo Intake's confirm
+  loop each open the block.
 - **The default reading status** is validated when the block is *entered*, so
   an unknown value renders the route's error card before any lookup or
   insert. It is set on a fresh row only when the caller passed no status and
@@ -5429,9 +5491,9 @@ inherit it.
   overwrites what the user left. It records no dates. The funnel's hook still
   records a read for it (an undated `finished` read for `read`), as for any
   status write.
-  Only the Scan page's sites open it: the scan wrapper, the three catalog adds
-  and manual add. Shelf Fill passes an empty value through the scan wrapper,
-  and Photo Intake does not open it.
+  The scan wrapper, the three catalog adds, manual add and
+  `retail_books.file_book` open it. Shelf Fill passes an empty value and
+  Photo Intake does not open it.
 
 The scan's two legacy-barcode continuation forms echo `tags` and
 `reading_status` as hidden inputs, so the item that finally lands still

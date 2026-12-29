@@ -456,7 +456,9 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                 platform or None,
                 mode=mode,
             )
-            if (getattr(response, "context", None) or {}).get("retail_miss"):
+            context = getattr(response, "context", None) or {}
+            if context.get("retail_miss") or (
+                    context.get("retail_warning_status") and not getattr(request.state, "defer_retail_warning", False)):
                 return retail_books.offer(request, response, raw, mode, location_id, tags, reading_status)
             return response
 

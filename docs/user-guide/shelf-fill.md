@@ -34,12 +34,29 @@ Nothing is locked in: any shelf can be reordered later on its **Arrange** page, 
 - A copy's own barcode moves that exact copy, not the primary one. This is how two copies of the same book end up on different shelves. You set that barcode on the item page — open a copy's **Edit** panel and fill in **Copy barcode** (see [Items](items.md)). A copy with no barcode of its own is still reached by the item's ISBN or UPC. That moves only the primary copy, and the card says how many other copies stayed where they are.
 - A wishlisted item becomes owned when it is physically shelved.
 - Unknown item barcodes, and ISBNs whose printed edition is not catalogued, reuse Shelf's normal Add scanner and metadata providers, then land on the shelf.
-- Filing an item and giving it its position are two separate steps. Rarely, the second one fails: for example, the shelf was deleted in another tab while you scanned. The card then says **Filed, but Shelf Fill could not finish shelving it in order**, with a **placement incomplete** badge and the reason. The item is filed, but it has no position in the shelf's order. Choose a shelf and scan the item again to finish placing it.
+- Filing an item and giving it its position are two separate steps. Rarely, the second one fails: for example, the shelf was deleted in another tab while you scanned. A **placement incomplete** badge explains why a filed item has no position. Choose a shelf and scan the item again to finish placing it. For a [book with a shop barcode](#a-book-with-a-shop-barcode), check the filing message below first.
 - A scan that cannot be resolved without you stops here rather than guessing, and stays on this page. A [legacy price-point book barcode](scanning.md#legacy-price-point-book-barcodes) read without its five-digit supplement asks for those digits; once you answer, the book is filed onto the shelf and takes its position like any other scan. A disc whose title could be more than one film, TV series or season lists the candidates the same way the Scan tab does (see [Scanning](scanning.md)); the one you pick is filed onto the shelf and takes its position. Shelf Fill has no add-by-hand panel, so where the Scan tab offers one these cards offer the printed ISBN instead.
 - Hierarchical locations are stored directly on the first-class physical-copy record; the catalogue item's location remains the compatibility projection for its primary copy.
 - A typed code is sent with Enter or the **Scan** button beside the barcode field. On a phone, use the button. The field clears as soon as you send a code, so you can scan the next item without waiting for the result. With a hardware scanner you do not have to click into the field after you press a button or choose a shelf with the mouse (see [Input methods](scanning.md#input-methods) for the exceptions). Scans go out one at a time, in order, each onto the shelf that was chosen when you scanned it. A code that got no answer is listed under the field, with **Send again** and **Discard** (see [Scans that were not sent](scanning.md#scans-that-were-not-sent)).
 - The selected location, media type and game platform stay on the device between scans. Opening a [session](#sessions) replaces them, and the default tags, with the session's own.
 - **Default tags** on the Shelf Fill card tag every item a scan *adds* — an unknown barcode Shelf catalogues, or one it brings back from Trash. An item that was already in your library, or a wishlisted one that becomes owned, is moved but not tagged. It works as the Scan tab's field does (see [Default tags](scanning.md#default-tags)): `;` between several, new names created on first use, suggestions for the selected media type. It is kept on the device separately from the Scan tab's, so each can hold its own list.
+
+### A book with a shop barcode
+
+Choose **Book** before scanning. If UPC Item DB has no match, press [**Find by title or ISBN**](scanning.md#a-book-with-a-shop-barcode) on the **Not found** card. For a rate limit (429, **not found**) or server error (503, **try again**), press **I understand the barcode lookup failed. Enable book search** first, then **Find by title or ISBN**. Other server errors still allow manual entry and **Save anyway**, without book search. If Shelf cannot reach the barcode service, the card offers neither search nor filing.
+
+Check the edition, then press **Review changes** and **Confirm and save**. The same [exception for a digital edition](scanning.md#a-book-with-a-shop-barcode) applies as in Add. If the notes change before you confirm, check the library, then scan and review again. A shop barcode in use or a reservation on either number always stops the add. With or without a session, the new book keeps the scan's tags and shelf. Shelf saves its position separately.
+
+Check the message even if there is no **placement incomplete** badge:
+
+- **Filed, but Shelf Fill could not finish shelving it in order** means placement failed. The book is in the library.
+- **Filed. Check the library for the shelf position.** means the position may already be saved. Check **Arrange** before scanning again.
+
+If the two hours from the scan are up at **Review changes**, copy any text shown before you close the dialog, leave the page or switch apps or tabs. A session saves no draft.
+
+In a session, **Cancel** returns you to the original card. For a new scan you can choose **Decide later**. For a book already put aside, **Look up again** repeats the scan, not your edits. You cannot put the same entry aside twice. Confirming resolves it.
+
+If the confirmation gets no reply, check the library. In a session, reload it before checking **Filed this session**. **Send again** retries a scan, not a confirmation. Scanning afresh can move a book you have already filed. If it still needs a position, use **Arrange**.
 
 ## Sessions
 

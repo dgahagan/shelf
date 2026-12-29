@@ -189,34 +189,11 @@
               data-scan-badge>{% if enrich_status == 'unavailable' %}{{ _('try again') }}{% else %}{{ _('not found') }}{% endif %}</span>
     </div>
 
-    {% if retail_ticket %}
-    {# Keep the original card (including any typed text and upload) in the DOM.
-       Only the last, explicit confirmation targets the whole scan result. #}
-    <button type="button" data-retail-open aria-haspopup="dialog"
-            hx-post="{{ base_path }}/api/books/retail/review" hx-target="next [data-retail-panel]"
-            hx-vals='{{ {"step": "start", "ticket": retail_ticket}|tojson }}'
-            class="min-h-11 mb-3 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm font-medium">
-        {{ _('Find by title or ISBN') }}
-    </button>
-    {% endif %}
-    {% include "fragments/manual_add_form.html" with context %}
-    {% if retail_ticket %}
-    {# The manual form must remain the first form in the card. #}
-    <dialog data-retail-dialog aria-label="{{ _('Find by title or ISBN') }}"
-            class="m-auto w-full max-w-lg max-h-[90dvh] p-4 rounded-xl bg-shelf-card text-shelf-text backdrop:bg-black/60 wrap-anywhere">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <p class="text-sm">{{ _('Retailer barcode') }}: <strong class="font-mono">{{ isbn }}</strong></p>
-            <button type="button" data-retail-cancel class="min-h-11 px-3 py-2 rounded-lg bg-shelf-hover">{{ _('Cancel') }}</button>
-        </div>
-        <p hidden data-retail-uncertain role="alert" class="mb-3 text-shelf-warning">
-            <strong class="font-mono">{{ isbn }}</strong> · {{ _('Check the library before trying again. Shelf did not receive a reply.') }}
-        </p>
-        <div data-retail-panel aria-live="polite"></div>
-    </dialog>
-    {% endif %}
+    {% include "fragments/retail_card.html" with context %}
     {# "Save anyway": file the bare code now, tagged Unresolved, at the scan
-        page's location and in its mode (each skipped by htmx where absent),
-        instead of losing the scan. A plain button outside the manual form. #}
+       page's location and in its mode (each skipped by htmx where absent),
+       instead of losing the scan. A plain button rather than a second form:
+       the card keeps the manual form first, before any review. #}
     {# Shelf Fill's select is included too (one page carries one of the two ids); this posts to
        /api/items/manual, so the item gets the shelf's location but no shelf position (G103). #}
     {% if isbn %}

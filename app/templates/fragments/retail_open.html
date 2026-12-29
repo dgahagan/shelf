@@ -1,0 +1,10 @@
+{% if retail_ticket %}
+    <button type="button" data-retail-open aria-haspopup="dialog"
+            hx-post="{{ base_path }}/api/books/retail/review" hx-target="next [data-retail-panel]"
+            hx-vals='{{ {"step": "start", "ticket": retail_ticket}|tojson }}'
+            class="min-h-11 mb-3 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm font-medium">
+        {{ _('Find by title or ISBN') }}
+    </button>
+{% else %}
+    <p role="alert" data-retail-unavailable tabindex="-1" class="mb-3 text-shelf-warning">{{ _('This review is no longer available. Scan the book again.') }}</p>
+{% endif %}

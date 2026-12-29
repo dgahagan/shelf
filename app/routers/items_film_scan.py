@@ -174,11 +174,22 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
         picked = canonical_media_type(pick)
         if not product and picked in BOOK_MEDIA_TYPES:
             media_type = picked
+        # A Book default (or a retired alias) is not an explicit Book pick.
+        # Only the product result, never a later enrichment notice, qualifies.
+        warning = None
+        if (picked == "book" and product is None and product_result.provider == "upcitemdb"
+                and (product_result.outcome, product_result.status) in (
+                    ("rate_limited", 429), ("transport_failed", 503))):
+            form = await request.form()
+            if form.getlist("media_type") == ["book"] and form.getlist("mode") in ([], [mode]):
+                warning = product_result.status
         items_common._log_scan(upc_norm, media_type, "error" if state == "unavailable" else "not_found", mode=mode)
         return templates.TemplateResponse(
             request, "fragments/scan_result.html",
             {"status": "not_found", "isbn": upc_norm, "media_type": media_type,
-             "retail_miss": picked == "book" and not product and product_result.outcome == "no_match",
+             "retail_miss": (picked == "book" and not product and product_result.outcome == "no_match"
+                             and product_result.status not in (429, 503)),
+             "retail_warning_status": warning,
              "message": i18n.gettext("Not found — add manually below"), "preview_cover": None,
              "enrich_status": state, "enrich_provider": scan_outcome.provider_label(product_result),
              "locations": items_common._manual_form_locations()},

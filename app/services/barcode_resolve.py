@@ -63,7 +63,7 @@ from app.config import BOOK_MEDIA_TYPES, canonical_media_type
 from app.database import get_db
 from app.services import detect
 from app.services import isbn as isbn_svc
-from app.services import isbn_holder
+from app.services import isbn_holder, lists
 from app.services import upc as upc_svc
 
 #: A `Match` is a dict; the contract is the module docstring above.
@@ -153,7 +153,37 @@ def reserved(db, raw: str) -> bool:
     return _resolve(raw, db=db) is not None
 
 
-def _resolve(raw: str, *, shelf_hint: str | None = None, db=None) -> Match | None:
+def book_add_conflict(db, codes: set[str], isbn_only: set[int]) -> str | None:
+    """Check the reviewed ISBN holders and all codes in the caller's snapshot.
+
+    Only the live view can establish which holders may be noted. A physical
+    hit outside those ISBN claims is a veto, never a source of titles or ids.
+    """
+    if not isbn_only:
+        return "reserved" if any(reserved(db, code) for code in codes) else None
+    marks = ", ".join("?" for _ in isbn_only)
+    rows = db.execute(
+        "SELECT i.id, i.media_type, i.abs_id, EXISTS (SELECT 1 FROM copies_live c WHERE c.item_id = i.id) "
+        f"FROM items_live i WHERE i.id IN ({marks}) AND i.owned = 1 "
+        "AND i.media_type IN ('audiobook', 'ebook') "
+        f"AND NOT {lists.WISHLISTED_SQL}",
+        tuple(isbn_only),
+    )
+    # SQLite's one-argument trim removes only ASCII spaces. A blank
+    # identifier does not establish an Audiobookshelf link.
+    holders = {item_id: has_copy or (kind == "audiobook" and not (isinstance(link, str) and link.strip()))
+               for item_id, kind, link, has_copy in rows}
+    notes = frozenset(holders)
+    if notes != isbn_only:
+        return "held"
+    if any(_resolve(code, db=db, book_notes=notes) is not None for code in codes):
+        return "reserved"
+    # Test the physical reservation first: even this row's own label vetoes.
+    return "held" if any(holders.values()) else None
+
+
+def _resolve(raw: str, *, shelf_hint: str | None = None, db=None,
+             book_notes: frozenset[int] = frozenset()) -> Match | None:
     exact_upc = db is not None
     with nullcontext(db) if exact_upc else get_db() as db:
         # Physical on both tables, and so is the join: this read exists to
@@ -205,7 +235,11 @@ def _resolve(raw: str, *, shelf_hint: str | None = None, db=None) -> Match | Non
                 "i.isbn IS NOT ?, i.id",
                 (*forms, isbn),
             ).fetchall()
-            if shelf_hint is None:
+            if exact_upc and book_notes:
+                # Only here: even a noted item's own copy label or UPC vetoes.
+                # The first ISBN hit can hide another holder, including in Trash.
+                item = next((row for row in rows if row["id"] not in book_notes), None)
+            elif shelf_hint is None:
                 item = rows[0] if rows else None
             else:
                 item = _shelf_row(db, rows, shelf_hint, isbn)
