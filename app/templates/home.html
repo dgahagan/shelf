@@ -261,21 +261,39 @@
     </section>
     {% endif %}
 
-    <section>
-        <div class="flex items-center justify-between gap-4 mb-4">
+    <section data-recent-shelf aria-labelledby="home-recent-heading">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div>
-                <h2 class="text-lg font-semibold">{{ _('Recently added') }}</h2>
+                <h2 id="home-recent-heading" class="text-lg font-semibold">{{ _('Recently added') }}</h2>
                 <p class="text-xs text-shelf-muted mt-1">{{ _('The latest items to enter your catalogue.') }}</p>
             </div>
-            <a href="{{ base_path }}/browse?sort=newest" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See more') }}</a>
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="{{ base_path }}/browse?sort=newest" class="text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('See more') }}</a>
+                {% if recent_items %}
+                <div hidden data-recent-controls role="group" aria-labelledby="home-recent-heading">
+                    {% for action, label in [('previous', _('Previous')), ('next', _('Next'))] %}
+                    <button type="button" data-recent-action="{{ action }}" aria-controls="home-recent-row"
+                            class="min-h-11 px-3 py-2 text-sm rounded-lg bg-shelf-hover hover:bg-shelf-border aria-disabled:opacity-50 aria-disabled:cursor-not-allowed">{{ label }}</button>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
         </div>
 
         {% if recent_items %}
-        <div class="cover-grid" data-testid="home-recent-items">
-            {% for item in recent_items %}
+        {% macro recent_card(item) %}
+        <li data-recent-item="{{ item.id }}" class="flex flex-col w-40 max-w-full shrink-0">
             {{ item_card(item, _(media_type_labels.get(item.media_type, item.media_type))) }}
-            {% endfor %}
-        </div>
+        </li>
+        {% endmacro %}
+        <ul id="home-recent-row" data-testid="home-recent-items" aria-labelledby="home-recent-heading" data-item-prefix="{{ base_path }}/item/"
+            class="flex items-start gap-5 overflow-x-auto p-1 pb-3">
+            {% for item in recent_items[:8] %}{{ recent_card(item) }}{% endfor %}
+        </ul>
+        <template data-recent-total="{{ recent_items|length }}">
+            {% for item in recent_items[8:24] %}{{ recent_card(item) }}{% endfor %}
+        </template>
+        <script src="{{ base_path }}/static/js/home-recents.js" defer></script>
         {% else %}
         <div class="bg-shelf-card border border-shelf-border rounded-lg p-5 text-sm text-shelf-muted">
             {{ _('No items yet.') }} {% if user and user.role in ('admin', 'editor') %}<a href="{{ base_path }}/scan" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Start scanning') }}</a>.{% endif %}

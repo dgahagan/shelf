@@ -13,7 +13,7 @@ Home shows:
   agrees with the same figure on Settings;
 - the media types currently present in the collection;
 - a media-type breakdown;
-- recent additions;
+- **Recently added**: swipe or use **Previous** and **Next** to browse up to 24 items; without JavaScript, you can open the first eight or choose **See more**;
 - your **reading goal** for this year: how many books you have finished, how many you aim for, and a bar. The row appears only when you have set a goal and the Statistics feature is on. It opens Stats, where you [set, change or clear the goal](stats-and-valuation.md#reading-goal);
 - an **In progress** strip: up to eight items you are currently reading, watching or playing, newest start date first. **See all** opens Browse filtered to that status. With the [Reading journal](journal.md) feature on, each card shows your latest progress on that read — *p. 120 of 340 · 35%*, *312 min of 600 · 52%*, or *No progress yet* — and an **Update** button under it. **Update** opens a small dialog for a progress value, its unit and an optional note; **Save** adds a journal entry dated today and updates the card's progress line. A value the dialog refuses keeps it open with the reason and what you typed. Backdating and quotes are on the item page;
 - an **Up next** strip: the first eight items of [your Up Next list](#your-up-next-list), in your order. **Arrange** opens the whole list;

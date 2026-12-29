@@ -5,6 +5,12 @@ All notable changes to Shelf are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Changed
+
+- On Home, swipe along **Recently added** or use Previous and Next to check up
+  to 24 additions. Without JavaScript you still get the first eight and See more.
+
 ### Fixed
 
 - **Your music** used to stop at 250 releases. Use **Next** and **Previous** to
