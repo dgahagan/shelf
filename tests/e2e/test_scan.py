@@ -2982,6 +2982,9 @@ def test_the_scan_submit_button_in_lend_mode_needs_a_borrower(
         pg.wait_for_load_state("networkidle")
         with pg.expect_response(lambda r: "/api/recent-scans" in r.url and r.ok):
             pg.get_by_role("button", name="Lend", exact=True).click()
+        # The fields that Lend does not use fade out first, and then the button moves up.
+        for name in ("media_type", "location_id"):
+            expect(pg.locator(f'form[hx-post$="/api/scan"] select[name="{name}"]')).to_be_hidden()
         pg.fill("#isbn-input", "9780000194022")
         pg.get_by_test_id("scan-submit").click()
 

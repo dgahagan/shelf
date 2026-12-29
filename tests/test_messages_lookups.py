@@ -82,6 +82,14 @@ def test_the_assisted_search_is_german(german):
         assert "Treffer von Google Books übernommen." in german.get(url + "select", params=asked).text
 
 
+def test_a_failed_magazine_search_says_why_in_german(german):
+    failed = AsyncMock(return_value=provider_result.transport_failed("google"))
+    with patch("app.routers.periodicals.periodical_google.search_issues", new=failed):
+        text = german.get("/api/periodicals/assist/search",
+                          params={"q": "Popular Science", "raw_barcode": BARCODE}).text
+    assert "Google Books war nicht erreichbar." in text
+
+
 @pytest.mark.parametrize("issn, german_text, english", [
     ("2049-3631", "Das Prüfzeichen der ISSN ist ungültig", "ISSN check digit is invalid"),
     ("12", "Eine ISSN besteht aus sieben Ziffern und einem gültigen Prüfzeichen",

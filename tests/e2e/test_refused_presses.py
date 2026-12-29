@@ -12,6 +12,7 @@ Scan and Shelf Fill say about a scan is in test_scan_failures.py.
 """
 import json
 import sqlite3
+import time
 
 import pytest
 from playwright.sync_api import expect
@@ -29,8 +30,18 @@ NO_REPLY = "No reply from Shelf. If you made a change, reload to check whether i
 
 FAILURES = pytest.mark.parametrize("failure, said", [("500", GENERAL), ("cut", NO_REPLY)])
 
+# Records the toasts, and counts the htmx requests in flight. The count listens on the
+# XHR: htmx:afterRequest is sent on the sender, which a swap can detach, and `loadend`
+# comes after `load`, `error`, `timeout` and `abort`, so app.js has had its turn.
 _WATCH = """
 window.__toasts = [];
+window.__pending = 0;
+document.addEventListener('htmx:beforeSend', function (evt) {
+    const xhr = evt.detail && evt.detail.xhr;
+    if (!xhr) return;
+    window.__pending += 1;
+    xhr.addEventListener('loadend', function () { window.__pending -= 1; }, { once: true });
+});
 new MutationObserver(function (records) {
     records.forEach(function (r) {
         if (r.target.id !== 'toast-container') return;
@@ -78,14 +89,32 @@ def go(live_server, browser, setup_admin):
         ctx.close()
 
 
+def _reached(page, script, done):
+    """Poll `script` for up to 10 s until `done(value)`. False if that never came."""
+    deadline = time.monotonic() + 10
+    while not done(page.evaluate(script)):
+        if time.monotonic() > deadline:
+            return False
+        page.wait_for_timeout(50)  # not time.sleep: a held route must run (G246)
+    return True
+
+
 def _settled(page):
     """Two frames after htmx has handled every answer: a second toast would be up."""
+    assert _reached(page, "window.__pending || 0", lambda n: n == 0), "an htmx request was still out after 10 s"
     page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
 
 
 def _toasts(page):
     _settled(page)
     return page.evaluate("window.__toasts")
+
+
+def _expect_toasts(page, expected):
+    """Wait until as many toasts have come, then compare them all: one more fails too.
+    A test that expects none asserts `_toasts(page) == []`."""
+    _reached(page, "window.__toasts.length", lambda n: n >= len(expected))
+    assert _toasts(page) == expected
 
 
 def _trash(server, item):
@@ -132,7 +161,7 @@ def test_a_tag_on_an_item_that_is_gone(live_server, go):
     form.locator("input[name=name]").fill("late")
     with page.expect_response(lambda r: r.url.endswith("/tags") and r.status == 404):
         form.locator("input[name=name]").press("Enter")
-    assert _toasts(page) == [["Item not found", "bg-shelf-error"]]
+    _expect_toasts(page, [["Item not found", "bg-shelf-error"]])
 
 
 @pytest.mark.refuses("openlibrary.org", "www.googleapis.com")
@@ -147,7 +176,7 @@ def test_removing_the_cover_of_an_item_that_is_gone(live_server, go):
     _trash(live_server, item)
     with page.expect_response(lambda r: r.url.endswith("/cover-remove") and r.status == 404):
         remove.click()
-    assert _toasts(page) == [["Not found", "bg-shelf-error"]]
+    _expect_toasts(page, [["Not found", "bg-shelf-error"]])
 
 
 def test_dismissing_a_cover_that_is_gone(server_factory, browser):
@@ -170,7 +199,7 @@ def test_dismissing_a_cover_that_is_gone(server_factory, browser):
     _trash(server, item)
     with page.expect_response(lambda r: r.url.endswith("/dismiss") and r.status == 404):
         dismiss.click()
-    assert _toasts(page) == [["Not found", "bg-shelf-error"]]
+    _expect_toasts(page, [["Not found", "bg-shelf-error"]])
     assert_page_clean(page)
     ctx.close()
 
@@ -202,14 +231,14 @@ def test_a_refused_press_gets_one_sentence(go, status, kind, body, said):
     page = go("/account")
     _answer(page, status=status, content_type=kind, body=body)
     _press(page)
-    assert _toasts(page) == [[said, "bg-shelf-error"]]
+    _expect_toasts(page, [[said, "bg-shelf-error"]])
 
 
 def test_the_general_sentence_is_translated(go):
     page = go("/account", locale="de-DE")
     _answer(page, status=500, body="")
     _press(page)
-    assert _toasts(page) == [[GENERAL_DE, "bg-shelf-error"]]
+    _expect_toasts(page, [[GENERAL_DE, "bg-shelf-error"]])
 
 
 @pytest.mark.parametrize("markup", [
@@ -223,7 +252,7 @@ def test_a_form_a_box_that_saves_and_a_button_that_opens_count_as_presses(go, ma
     page.evaluate(_PLANT, [markup])
     with page.expect_response("**/api/refused-press*"):
         page.locator("#press").click()
-    assert _toasts(page) == [["Item not found", "bg-shelf-error"]]
+    _expect_toasts(page, [["Item not found", "bg-shelf-error"]])
 
 
 def test_a_sender_that_another_swap_removed_still_counts(go):
@@ -236,7 +265,7 @@ def test_a_sender_that_another_swap_removed_still_counts(go):
     page.evaluate("document.getElementById('planted').remove()")
     with page.expect_response("**/api/refused-press*"):
         held[0].fulfill(status=404, content_type=_HTML, body="Item not found")
-    assert _toasts(page) == [["Item not found", "bg-shelf-error"]]
+    _expect_toasts(page, [["Item not found", "bg-shelf-error"]])
 
 
 # --- when it stays quiet ----------------------------------------------------------
@@ -246,7 +275,7 @@ def test_an_answer_that_words_itself_gets_no_second_message(go):
     _answer(page, status=404, content_type=_HTML, body="The body", headers={
         "HX-Trigger": json.dumps({"showToast": {"message": "The header", "type": "error"}})})
     _press(page)
-    assert _toasts(page) == [["The header", "bg-shelf-error"]]
+    _expect_toasts(page, [["The header", "bg-shelf-error"]])
 
 
 def test_an_answer_that_leads_away_gets_no_message(go):
@@ -273,7 +302,7 @@ def test_a_page_of_another_owner_says_the_sentence_once(go):
     page.evaluate("window.__samePage = true")
     _answer(page, status=409, content_type=_HTML, body="Said elsewhere", headers={"HX-Refresh": "true"})
     _press(page)
-    assert _toasts(page) == [[OWNER, "bg-shelf-error"]]
+    _expect_toasts(page, [[OWNER, "bg-shelf-error"]])
     assert page.evaluate("window.__samePage") is True
 
 
@@ -351,7 +380,7 @@ def test_a_browse_filter_that_fails_says_so_and_keeps_its_value(live_server, go,
     _fail(page, "**/api/search*", failure)
     with _failed(page, "/api/search", failure):
         page.locator(STATUS).first.select_option("read")
-    assert _toasts(page) == [[said, "bg-shelf-error"]]
+    _expect_toasts(page, [[said, "bg-shelf-error"]])
     expect(page.locator(STATUS).first).to_have_value("read")
 
 
@@ -362,7 +391,7 @@ def test_the_cover_picker_that_fails_says_so(live_server, go, failure, said):
     _fail(page, "**/cover-search*", failure)
     with _failed(page, "/cover-search", failure):
         page.locator('button[hx-get$="/cover-search"]').first.click()
-    assert _toasts(page) == [[said, "bg-shelf-error"]]
+    _expect_toasts(page, [[said, "bg-shelf-error"]])
 
 
 def test_a_filter_changed_again_before_its_answer_stays_quiet(live_server, go):
@@ -394,7 +423,9 @@ def test_a_filter_changed_again_before_its_answer_stays_quiet(live_server, go):
 
 def test_equal_failures_renew_one_message_and_another_text_gets_its_own(go):
     """`page.clock` moves the toast's 3 s, so the edges are exact. While it stands
-    still no frame comes, so the recorder is read directly (G236)."""
+    still no frame comes, so the recorder is read directly (G236). Not through `_toasts`
+    or `_settled`: the made-up XHR sends no `loadend`, so the count of requests in
+    flight never gets back to 0."""
     page = go("/account")
     page.clock.install()
     page.reload()
@@ -440,4 +471,4 @@ def test_four_presses_on_a_button_that_fails_leave_one_message(go):
     for _ in range(4):
         with page.expect_response("**/api/refused-press*"):
             page.locator("#press").click()
-    assert _toasts(page) == [[GENERAL, "bg-shelf-error"]]
+    _expect_toasts(page, [[GENERAL, "bg-shelf-error"]])

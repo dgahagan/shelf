@@ -44,7 +44,7 @@ from dataclasses import dataclass
 
 from app import household
 from app.services import (borrow_requests, covers, fill_sessions, gifts, item_copies, item_write,
-                          lists, reading, series_names, trip, up_next)
+                          lists, player_limits, reading, series_names, trip, up_next)
 from app.services.isbn import canonical_isbn_pair
 
 FILL = "fill"          # take the other row's value when the kept row has none
@@ -180,7 +180,8 @@ def merge_fill(primary, other) -> dict:
     By `MERGE_RULES`: each fillable field the kept row lacks and the other row
     has, each group the kept row has none of, and the two notes joined. The
     cover, `owned` and `location_id` are not here; `MERGE_RULES` says where
-    each is settled.
+    each is settled. A player limit that would put the kept row's minimum above
+    its maximum is left out (`player_limits`).
 
     One rule is not a fill: a `private` merged-away row makes the kept row
     `private` (row 14d, R8). The merge moves the other row's loans, tags,
@@ -200,6 +201,7 @@ def merge_fill(primary, other) -> dict:
         if (all(is_empty(primary[f]) for f in columns)
                 and not all(is_empty(other[f]) for f in columns)):
             fill.update({f: other[f] for f in columns})
+    player_limits.drop_inverted(primary, fill)
     fill.update(_series_fill(primary, other))
     notes = _joined_notes(primary["notes"], other["notes"])
     if notes is not None:

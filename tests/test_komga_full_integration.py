@@ -1,9 +1,12 @@
 from pathlib import Path
 
+import httpx
 import pytest
 
+import app.config
 from app.database import get_db
-from app.services import komga_records, komga_sync
+from app.services import covers, outbound, komga_records, komga_sync
+from tests.test_outbound_capped import CHUNK, Body
 
 
 def test_komga_settings_encrypt_api_key_and_round_trip(db):
@@ -240,3 +243,58 @@ def test_item_urls_statement_count_does_not_grow_with_the_items(db):
         return len(seen)
 
     assert count(ids[:2]) == count(ids)
+
+
+async def _komga_download(handler):
+    """One `_ingest_cover` against `handler`; returns (stored?, the item's cover_path)."""
+    from tests.conftest import _insert_item
+
+    with get_db() as conn:
+        item_id = _insert_item(conn, title="Saga", media_type="comic")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        done = await komga_sync._ingest_cover(client, "https://komga.example", "tok", item_id, "book-1")
+    with get_db() as conn:
+        row = conn.execute("SELECT cover_path FROM items WHERE id = ?", (item_id,)).fetchone()
+    return done, row["cover_path"]
+
+
+async def test_komga_cover_over_the_cap_is_not_read_to_the_end(db):
+    body = Body(2 * covers.MAX_COVER_SIZE)
+    done, cover_path = await _komga_download(lambda r: httpx.Response(200, stream=body))
+    assert body.pulled < body.total // CHUNK
+    assert done is False
+    assert cover_path is None
+
+
+async def test_komga_cover_with_a_content_length_over_the_cap_is_not_read(db):
+    body = Body(2 * covers.MAX_COVER_SIZE)
+    headers = {"content-length": str(body.total)}
+    done, cover_path = await _komga_download(
+        lambda r: httpx.Response(200, headers=headers, stream=body)
+    )
+    assert body.pulled == 0
+    assert done is False
+    assert cover_path is None
+
+
+async def test_komga_normal_cover_is_stored(db):
+    image = b"\xff\xd8\xff\xe0" + b"\x00" * 2000
+    done, cover_path = await _komga_download(lambda r: httpx.Response(200, content=image))
+    assert done is True
+    assert (app.config.COVERS_DIR / Path(cover_path).name).read_bytes() == image
+
+
+async def test_komga_cover_503_is_asked_once(db, monkeypatch):
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setattr(outbound, "_sleep", no_sleep)
+    asked = []
+
+    def handler(request):
+        asked.append(str(request.url))
+        return httpx.Response(503)
+
+    done, _ = await _komga_download(handler)
+    assert done is False
+    assert len(asked) == 1

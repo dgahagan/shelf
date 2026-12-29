@@ -13,7 +13,6 @@ from starlette.responses import StreamingResponse
 from app import browse_filters
 from app import background, household, i18n, numbers, row_ids
 from app.i18n import NC_
-from app import nav
 from app.auth import require_role, require_server_admin
 
 logger = logging.getLogger(__name__)
@@ -22,7 +21,8 @@ from app.database import get_db, get_setting, gc_orphaned_series_meta
 from app.json_body import json_object
 from app.services import finish_together, isbn_holder, membership, reading
 from app.routers.series import MAX_SERIES_NAME
-from app.routers import items_browse, items_common
+from app.routers import item_edit_answer, items_browse, items_common
+from app.routers.item_edit_answer import Refusal
 from app.routers import items_scan_modes, scan_copy_left, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.services import isbn as isbn_svc
@@ -907,7 +907,7 @@ async def search_items(
     """
     templates = request.app.state.templates
 
-    values = browse_query.read_values(request.query_params)
+    values = browse_query.read_browse_values(request.query_params)
     refusal = items_browse.type_selection_refusal(values)
     if refusal is not None:
         return refusal
@@ -930,9 +930,7 @@ async def search_items(
 
     has_more = (offset + per_page) < total
 
-    load_more_url = "/api/search?" + browse_filters.querystring(
-        values, extra=[f"page={page + 1}"]
-    )
+    load_more_url = browse_query.load_more_url(values, page + 1)
 
     # Page 1: full grid wrapper. Page 2+: just cards/rows (appended via outerHTML swap on load-more).
     if page <= 1:
@@ -1145,22 +1143,13 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
 @router.post("/items/{item_id}")
 async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(require_role("editor"))):
     form = await request.form()
-    back_key = nav.back_target(form.get("from"))["key"]
-    redirect_url = f"/item/{item_id}" + (f"?from={back_key}" if back_key else "")
-    from fastapi.responses import RedirectResponse
-    # The edit form's error surface: back to the form with `?error=<code>`,
-    # rendered as a banner by the template (copy lives there, keyed on the
-    # code — G58). Nothing is saved on any refusal.
-    edit_url = f"/item/{item_id}/edit" + (f"?from={back_key}" if back_key else "")
+    refusal = await _save_edit(item_id, form)
+    return item_edit_answer.answer(request, item_id, form.get("from"), refusal)
 
-    def _refused(code, **extra):
-        url = f"{edit_url}{'&' if '?' in edit_url else '?'}error={code}"
-        # `trashed=<id>` only: the template resolves the title itself, so no
-        # user text is ever echoed back through the query string (G58).
-        for key, value in extra.items():
-            url += f"&{key}={value}"
-        return RedirectResponse(url=url, status_code=303)
 
+async def _save_edit(item_id: int, form) -> Refusal | None:
+    """Save the edit form: None, or why nothing was saved. The answer is drawn by
+    the caller, because most refusals leave from inside the write block (G112)."""
     fields = {}
     pushed_item = None
     drawn_empty = str(form.get("drawn_empty") or "").split()
@@ -1179,7 +1168,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
                     # Independent of `owned` (#125): the form posts it on its
                     # own, and an absent key leaves membership alone (G87).
                     if val not in ("0", "1"):
-                        return _refused("invalid_wishlisted")
+                        return Refusal("invalid_wishlisted")
                     fields[key] = val == "1"
                 elif key == "series_position":
                     # Blank clears the number and its label together (#206).
@@ -1190,18 +1179,18 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
                              "min_players", "max_players", "min_age"):
                     fields[key] = numbers.whole(val)
                     if fields[key] is None:
-                        return _refused("invalid_number")
+                        return Refusal("invalid_number")
                 elif key == "manual_value":
                     fields[key] = numbers.amount(val)
                     if fields[key] is None:
-                        return _refused("invalid_number")
+                        return Refusal("invalid_number")
                 elif key == "owned":
                     fields[key] = int(val) if val else 0
                 else:
                     fields[key] = val
     except (TypeError, ValueError):
         # A non-numeric year/count/value used to be a 500.
-        return _refused("invalid_number")
+        return Refusal("invalid_number")
 
     # Visibility (row 14d): absent or empty leaves it, never NULL (G89). An
     # unchanged `household` is dropped, so a stale form cannot undo a later
@@ -1210,7 +1199,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
     vis = form.get("visibility")
     if vis:
         if vis not in item_write.VISIBILITIES:
-            return _refused(item_write.InvalidVisibility.code)
+            return Refusal(item_write.InvalidVisibility.code)
         if vis == "private" or vis != form.get("original_visibility"):
             fields["visibility"] = vis
     # Rating: same stale-form rule — an unchanged value is dropped (rating.form_change).
@@ -1229,7 +1218,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
             fields["cover_path"] = f"covers/{item_id}.jpg"
 
     if not fields:
-        return RedirectResponse(url=redirect_url, status_code=303)
+        return None
 
     with get_db() as db:
         # The lock first (G18, G217): the status/date snapshot below decides
@@ -1244,7 +1233,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         ).fetchone()
         # Missing or in Trash — a stale edit form must not write to either.
         if row is None:
-            return HTMLResponse(i18n.gettext("Not found"), status_code=404)
+            return item_edit_answer.NOT_FOUND
         old_series_name = row["series_name"]
         # A number kept by `drawn_empty` belongs to the stored series. Under another
         # name it is wrong, so the form's empty number is saved with the name.
@@ -1284,7 +1273,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
             del fields["location_id"]
 
         if not fields:
-            return RedirectResponse(url=redirect_url, status_code=303)
+            return None
 
         # A finish before the start is the read editor's refusal too. Judged on
         # the dates the row would hold, and only when this save moves one, so a
@@ -1293,21 +1282,21 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
             if reading.start_after_end(
                     fields["date_started"] if "date_started" in fields else row["date_started"],
                     fields["date_finished"] if "date_finished" in fields else row["date_finished"]):
-                return _refused("date_order")
+                return Refusal("date_order")
 
         # Retail barcodes are normal edit fields, but their storage identity is
         # canonical EAN-13. Bookland 978/979 carriers remain ISBN-only.
         if "upc" in fields:
             valid_upc, canonical_upc = upc_svc.canonical_retail_barcode(fields["upc"])
             if not valid_upc:
-                return _refused("invalid_upc")
+                return Refusal("invalid_upc")
             fields["upc"] = canonical_upc
 
         # The user's value: refuse, never drop (G72). Clearing stores NULL.
         if fields.get("asin") is not None:
             cleaned_asin = isbn_svc.clean_asin(fields["asin"])
             if cleaned_asin is None:
-                return _refused("invalid_asin")
+                return Refusal("invalid_asin")
             fields["asin"] = cleaned_asin
 
         if fields.get("media_type"):
@@ -1315,7 +1304,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
         # After the canonical type: an old form's `kids_book` is no change of type.
         refusal = edit_form.settle(db, row, fields, form, drawn_empty)
         if refusal:
-            return _refused(refusal)
+            return Refusal(refusal)
 
         # Keep the same duplicate identity rule used by normal scan/add:
         # a retail barcode may repeat across media types, never within one.
@@ -1328,20 +1317,20 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
                 (fields["upc"], effective_media_type, item_id),
             ).fetchone()
             if conflict:
-                return _refused("upc_conflict")
+                return Refusal("upc_conflict")
 
         # The form posts `isbn` every time, so an edit that changes it now
         # rewrites isbn10 too — #54's second half.
         try:
             update_item_fields(db, item_id, fields)
         except IdentifierInTrash as e:
-            return _refused(e.code, trashed=e.item_id)
+            return Refusal(e.code, trashed=e.item_id)
         except ItemValueError as e:
-            return _refused(e.code)
+            return Refusal(e.code)
         except sqlite3.IntegrityError as e:
             # Another live item holds the ISBN, or the UPC this row kept.
             if item_write.live_conflict(e):
-                return _refused(item_write.live_conflict(e))
+                return Refusal(item_write.live_conflict(e))
             raise
 
         # Hardcover cares about status and the two dates, and about a rating
@@ -1367,7 +1356,7 @@ async def update_item(request: Request, item_id: row_ids.RowId, _=Depends(requir
     if pushed_item is not None:
         items_common.schedule_hardcover_push(pushed_item, rating_changed=changed)
 
-    return RedirectResponse(url=redirect_url, status_code=303)
+    return None
 
 
 @router.post("/items/{item_id}/reading-status")
@@ -1448,16 +1437,20 @@ async def fetch_synopsis(item_id: row_ids.RowId, _=Depends(require_role("editor"
         return {"ok": False, "message": i18n.gettext("Item not found")}
 
     refused: list[str] = []
+    failed: list[str] = []
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         desc = await synopsis_svc.fetch_description(
             item["isbn"], item["title"], item["authors"], client,
             hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"],
-            series_name=item["series_name"], refused=refused)
+            series_name=item["series_name"], refused=refused, failed=failed)
 
     if synopsis_svc.store_if_empty(item_id, item, desc):
         return {"ok": True}
-    closest = None if desc else synopsis_svc.closest_answer(refused)
-    return {"ok": False, "message": i18n.gettext("No synopsis found"), **({"closest": closest} if closest else {})}
+    if desc:
+        return {"ok": False, "message": i18n.gettext(
+            "The item changed during the search, so the synopsis was not saved. Try again.")}
+    closest = synopsis_svc.closest_answer(refused)
+    return {"ok": False, "message": synopsis_svc.miss_message(failed), **({"closest": closest} if closest else {})}
 
 
 @router.get("/synopses/backfill/stream")
@@ -1488,26 +1481,31 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
             with get_db():
                 async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
                     for i, listed in enumerate(items, 1):
-                        found, item = False, None
+                        status, item = "not found", None
                         try:
                             # Read at its turn: the run is long, and the item may
                             # have a synopsis by now, or be gone.
                             item = synopsis_svc.read(listed["id"])
                             if item and item["description"]:
-                                found = True
-                            elif item and item["media_type"] in synopsis_svc.SYNOPSIS_MEDIA_TYPES:
+                                status = "found"
+                            elif not item or item["media_type"] not in synopsis_svc.SYNOPSIS_MEDIA_TYPES:
+                                status = "skipped"
+                            else:
                                 desc = await synopsis_svc.fetch_description(
                                     item["isbn"], item["title"], item["authors"], client,
                                     hc_token=hc_token, google_api_key=google_api_key, subtitle=item["subtitle"],
                                     series_name=item["series_name"])
-                                found = synopsis_svc.store_if_empty(listed["id"], item, desc)
+                                if synopsis_svc.store_if_empty(listed["id"], item, desc):
+                                    status = "found"
+                                elif desc:
+                                    status = "skipped"  # found, but not for the item as it is now
                         except Exception:
                             logger.exception("Synopsis fetch failed for item %d", listed["id"])
-                        results["success" if found else "failed"] += 1
+                        results["success" if status == "found" else "failed"] += 1
                         shown = item or listed
                         await queue.put({
                             "type": "progress", "current": i, "total": len(items),
-                            "title": shown["title"] or shown["isbn"], "status": "found" if found else "not found",
+                            "title": shown["title"] or shown["isbn"], "status": status,
                         })
 
             await queue.put({"type": "done", **results})

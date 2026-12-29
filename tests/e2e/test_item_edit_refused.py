@@ -1,0 +1,311 @@
+"""E2E: a refused save of the edit form costs nothing that was typed.
+
+htmx sends the form. A refusal is a message above Save, on the same page, and a save
+leads to the item. What each refusal says is in tests/test_item_edit_answer.py. The
+message place works as on the Settings cards (`data-keep-edits`).
+"""
+import contextlib
+import random
+import re
+import sqlite3
+import uuid
+from urllib.parse import urlsplit
+
+import pytest
+from playwright.sync_api import expect
+
+from app.services.isbn import isbn10_to_isbn13
+from tests.e2e.conftest import _CONSOLE_ERRORS_ATTR, _SERVER_ERRORS_ATTR, _wait_held
+from tests.e2e.test_page_owner import (
+    IMAGE, REFUSED, SIGNED_OUT, _item_rows, _posts, _press_again_in_the_fade, _seed, _sql,
+)
+from tests.e2e.test_page_owner import go as go
+from tests.e2e.test_page_owner import left_behind as left_behind
+from tests.e2e.test_page_owner import second_library as second_library
+from tests.e2e.test_page_owner import second_person as second_person
+from tests.e2e.test_page_owner import signed_in as signed_in
+from tests.e2e.test_refused_presses import _toasts
+from tests.e2e.test_settings import TWO_FRAMES, _hidden
+
+pytestmark = pytest.mark.e2e
+
+BAD_ISBN = "That ISBN's check digit doesn't add up — correct it or clear the field. Nothing else you typed was saved."
+BAD_UPC = "That UPC / EAN isn't a valid retail barcode — correct it or clear the field. Nothing was saved."
+NOTE = "A long note.\n" + "Typed with care, and only here. " * 40
+
+
+def _isbns():
+    """A valid ISBN that no other test uses, and the same one with a wrong check digit."""
+    good = isbn10_to_isbn13(f"{random.randrange(10 ** 9):09d}0")
+    return good, good[:-1] + str((int(good[-1]) + 1) % 10)
+
+
+@pytest.fixture
+def edit(live_server, go):
+    """edit(query) -> the edit page of a new book, with its id and the save's path on it."""
+    def open_(query=""):
+        _, [item] = _seed(live_server, "Book")
+        page = go(f"/item/{item}/edit{query}")
+        page.evaluate("window.__samePage = true")
+        page.item, page.path = item, f"/api/items/{item}"
+        return page
+    return open_
+
+
+def _is_save(page, address):
+    return urlsplit(address).path == page.path
+
+
+def _save(page):
+    """Press Save and wait for the answer."""
+    with page.expect_response(lambda r: _is_save(page, r.url)) as answer:
+        page.get_by_test_id("save-btn").click()
+    page.evaluate(TWO_FRAMES)
+    return answer.value
+
+
+def _save_and_land(live_server, page):
+    with page.expect_navigation(url=f"{live_server['url']}/item/{page.item}"):
+        page.get_by_test_id("save-btn").click()
+
+
+def _choose_cover(page):
+    page.locator('#item-edit-form input[name="cover"]').set_input_files(IMAGE)
+
+
+def _chosen_cover(page):
+    return page.locator('#item-edit-form input[name="cover"]').evaluate("el => Array.from(el.files, f => f.name)")
+
+
+def _change(server, statement, *args):
+    with contextlib.closing(sqlite3.connect(str(server["data_dir"] / "shelf.db"))) as conn, conn:
+        conn.execute(statement, args)
+
+
+def _hold(page, address):
+    """Keep the POSTs to `address`: the list gets their routes."""
+    held = []
+    page.route(address, lambda route: held.append(route) if route.request.method == "POST" else route.fallback())
+    return held
+
+
+def test_a_refused_save_keeps_the_text_and_the_cover_until_one_goes_through(live_server, edit):
+    page = edit()
+    good, bad = _isbns()
+    title, before, url = f"Typed {uuid.uuid4().hex[:8]}", _item_rows(live_server, page.item), page.url
+    typed = {"#title": title, "#notes": NOTE, "#isbn": bad}
+    for field, value in typed.items():
+        page.locator(field).fill(value)
+    _choose_cover(page)
+    assert _save(page).status == 200
+    expect(page.locator("#item-edit-message").get_by_role("alert")).to_have_text(BAD_ISBN)
+    for field, value in typed.items():
+        expect(page.locator(field)).to_have_value(value)
+    assert _chosen_cover(page) == [IMAGE.name]
+    assert page.url == url and page.evaluate("window.__samePage") is True
+    assert _item_rows(live_server, page.item) == before
+
+    page.locator("#isbn").fill(good)
+    _save_and_land(live_server, page)
+    [[stored_title, notes, isbn, cover]] = _sql(
+        live_server, "SELECT title, notes, isbn, cover_path FROM items WHERE id = ?", page.item)
+    assert (stored_title, notes.split(), isbn) == (title, NOTE.split(), good)
+    assert (live_server["data_dir"] / cover).stat().st_size > 0
+
+
+def _refusal_at_the_edge(page, edge):
+    """Put Save at one edge of the free part of the window, press Enter on it, and say
+    where the message and Save stand after the refusal."""
+    save = page.locator("#item-edit-save")
+    save.focus()
+    place = save.evaluate(
+        """(s, edge) => {
+            document.body.style.paddingBottom = '100vh';  // room to scroll Save up to the bar
+            const bar = document.querySelector('[data-top-bar]').getBoundingClientRect().bottom;
+            const r = s.getBoundingClientRect();
+            window.scrollBy(0, edge === 'bottom' ? r.bottom - innerHeight : r.top - bar);
+            const now = s.getBoundingClientRect();
+            return edge === 'bottom' ? innerHeight - now.bottom : now.top - bar;
+        }""", edge)
+    assert abs(place) < 2, place
+    with page.expect_response(lambda r: _is_save(page, r.url)):
+        page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    page.evaluate(TWO_FRAMES)
+    expect(page.locator("#item-edit-message").get_by_role("alert")).to_have_text(BAD_ISBN)
+    expect(save).to_be_focused()
+    return save.evaluate(
+        """s => {
+            const m = document.querySelector('#item-edit-message [role="alert"]').getBoundingClientRect();
+            const bar = document.querySelector('[data-top-bar]').getBoundingClientRect();
+            return {bar: bar.bottom, top: m.top, save: s.getBoundingClientRect().bottom, height: innerHeight};
+        }""")
+
+
+@pytest.mark.parametrize("edge", ["bottom", "top"])
+@pytest.mark.parametrize("width,height", [(390, 844), (1280, 800)], ids=["phone", "desktop"])
+def test_a_refusal_at_the_window_edge_shows_whole_with_save(edit, width, height, edge):
+    """The second message takes the place of the first, so Save does not move, and the
+    message could stand under the bar."""
+    page = edit()
+    page.set_viewport_size({"width": width, "height": height})
+    page.locator("#isbn").fill(_isbns()[1])
+    seen = {n: _refusal_at_the_edge(page, edge) for n in ("first", "second")}
+    assert not _hidden(seen), _hidden(seen)
+
+
+@pytest.mark.parametrize("query, old", [("", BAD_ISBN), ("?error=invalid_upc", BAD_UPC)],
+                         ids=["htmx refusal", "plain refusal"])
+def test_an_old_message_goes_when_the_next_save_starts(live_server, edit, query, old):
+    """Also after a save whose item page loads slowly, or not at all. Save works again then."""
+    page = edit(query)
+    good, bad = _isbns()
+    messages = page.get_by_test_id("edit-error")
+    page.locator("#isbn").fill(bad)
+    if not query:
+        _save(page)
+    expect(messages).to_have_text([old])
+
+    held = _hold(page, re.compile(rf"{page.path}\?"))
+    page.get_by_test_id("save-btn").click()
+    _wait_held(page, held)
+    # A page whose own load is held cannot be read, and the read has no time limit.
+    assert not held[0].request.is_navigation_request()
+    assert messages.count() == 0
+    held[0].continue_()
+    expect(messages).to_have_text([BAD_ISBN])
+    page.unroute(re.compile(rf"{page.path}\?"))
+
+    # Playwright cannot read a page while its next load is held, so the page counts then.
+    page.evaluate("""() => document.addEventListener('htmx:afterRequest', () => setTimeout(() => {
+        window.__whileLoading = document.querySelectorAll('[data-testid="edit-error"]').length;
+    }, 200), {once: true})""")
+    item_page, loads = f"{live_server['url']}/item/{page.item}", []
+    page.route(item_page, lambda route: loads.append(route))
+    page.locator("#isbn").fill(good)
+    page.get_by_test_id("save-btn").click()
+    _wait_held(page, loads)
+    page.wait_for_timeout(500)
+    loads[0].fulfill(status=204)  # stops the load and leaves the old page
+    page.wait_for_timeout(300)
+    page.unroute(item_page)
+    assert page.evaluate("window.__whileLoading") == 0
+    assert messages.count() == 0
+    stored = "SELECT isbn, notes FROM items WHERE id = ?"
+    assert _sql(live_server, stored, page.item) == [(good, None)]
+
+    page.locator("#notes").fill("Typed on the old page")
+    _save_and_land(live_server, page)
+    assert _sql(live_server, stored, page.item) == [(good, "Typed on the old page")]
+
+
+def test_a_field_filled_in_by_a_save_can_be_cleared_on_the_old_page(live_server, edit):
+    """The save went through, and the load of the item page was stopped. The form was drawn
+    with empty Notes and no rating, and both blanks now mean "clear it"."""
+    page = edit()
+    item_page, loads = f"{live_server['url']}/item/{page.item}", []
+    stored = ("SELECT notes, (SELECT max(rating) FROM user_item_state WHERE item_id = items.id), publisher"
+              " FROM items WHERE id = ?")
+    page.locator("#notes").fill("First draft")
+    page.locator('#item-edit-form [name="rating"]').select_option(index=3)
+    page.route(item_page, lambda route: loads.append(route))
+    page.get_by_test_id("save-btn").click()
+    _wait_held(page, loads)
+    loads[0].fulfill(status=204)  # stops the load and leaves the old page
+    page.wait_for_timeout(300)
+    page.unroute(item_page)
+    [[notes, rating, _]] = _sql(live_server, stored, page.item)
+    assert notes == "First draft" and rating
+
+    # Filled in elsewhere meanwhile: this form never showed it, so its blank drops nothing.
+    _change(live_server, "UPDATE items SET publisher = 'Ace' WHERE id = ?", page.item)
+    page.locator("#notes").fill("")
+    page.locator('#item-edit-form [name="rating"]').select_option(index=0)
+    _save_and_land(live_server, page)
+    assert _sql(live_server, stored, page.item) == [(None, None, "Ace")]
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_a_long_title_in_trash_does_not_widen_the_page(live_server, edit, width):
+    page = edit()
+    good, _ = _isbns()
+    _, [other] = _seed(live_server, "Book")
+    _change(live_server, "UPDATE items SET title = ?, isbn = ?, deleted_at = '2026-12-01 10:00:00' WHERE id = ?",
+         "W" * 180, good, other)
+    page.set_viewport_size({"width": width, "height": 800})
+    page.locator("#isbn").fill(good)
+    _save(page)
+    expect(page.get_by_test_id("edit-error")).to_contain_text("W" * 180)
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+def test_a_form_left_behind_keeps_everything_and_saves_once_it_is_its_own_again(live_server, edit, left_behind):
+    leave, come_back, sentence = left_behind
+    page = edit()
+    page.locator("#notes").fill(NOTE)
+    _choose_cover(page)
+    before, url = _item_rows(live_server, page.item), page.url
+    leave(page)
+    sent = _posts(page)
+    status = 409 if sentence == REFUSED else 401
+    assert _save(page).status == status
+    assert _toasts(page) == [[sentence, "bg-shelf-error"]]
+    expect(page.locator("#notes")).to_have_value(NOTE)
+    assert _chosen_cover(page) == [IMAGE.name]
+    assert page.url == url and page.evaluate("window.__samePage") is True
+    [error] = getattr(page, _CONSOLE_ERRORS_ATTR)
+    assert str(status) in error and getattr(page, _SERVER_ERRORS_ATTR) == []
+    assert _item_rows(live_server, page.item) == before
+
+    come_back(page)
+    _save_and_land(live_server, page)
+    assert sent == [page.path] * 2  # and no /api/page-check
+    [[notes, cover]] = _sql(live_server, "SELECT notes, cover_path FROM items WHERE id = ?", page.item)
+    assert notes.split() == NOTE.split() and cover
+
+
+def test_a_repeated_save_while_signed_out_renews_the_message(edit):
+    page = edit()
+    page.context.clear_cookies()
+
+    def press():  # not _save: the page's clock is stopped, and no frame comes
+        with page.expect_response(lambda r: _is_save(page, r.url)):
+            page.get_by_test_id("save-btn").click()
+
+    _press_again_in_the_fade(page, press, SIGNED_OUT)
+    assert page.evaluate("window.__samePage") is True
+
+
+@pytest.mark.parametrize("first", ["save", "cover"])
+def test_a_save_and_a_cover_from_a_url_do_not_cancel_each_other(live_server, edit, first):
+    page = edit()
+    page.locator("#notes").fill("Typed with care")
+    page.locator("#edit-cover-url").fill("https://covers.invalid/cover.jpg")
+    cancelled = []
+    page.on("requestfailed", lambda r: cancelled.append(r.url))
+    saves, covers = _hold(page, re.compile(rf"{page.path}\?")), _hold(page, f"**{page.path}/cover-url")
+    presses = [(page.get_by_test_id("save-btn"), saves), (page.get_by_test_id("edit-cover-url-submit"), covers)]
+    for button, held in presses if first == "save" else reversed(presses):
+        button.click()
+        _wait_held(page, held)
+        assert not held[0].request.is_navigation_request()
+    page.wait_for_timeout(250)
+    assert cancelled == []
+    covers[0].fulfill(status=200, body="")
+    with page.expect_navigation(url=f"{live_server['url']}/item/{page.item}"):
+        saves[0].continue_()
+    assert _sql(live_server, "SELECT notes FROM items WHERE id = ?", page.item) == [("Typed with care",)]
+
+
+def test_player_limits_in_the_wrong_order_send_nothing(edit):
+    """The browser holds the save back before htmx sees it."""
+    page = edit()
+    page.locator("#media_type").select_option("board_game")
+    page.locator("#min_players").fill("5")
+    page.locator("#max_players").fill("4")
+    sent = _posts(page)
+    page.get_by_test_id("save-btn").click()
+    expect(page.locator("#max_players")).to_be_focused()
+    page.wait_for_timeout(250)
+    assert sent == []
+    expect(page.locator("#item-edit-message")).to_be_empty()

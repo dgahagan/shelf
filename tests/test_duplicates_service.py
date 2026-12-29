@@ -311,6 +311,8 @@ PLANNED_GROUPS = {
         dict(upc=ISBN13), dict(isbn=ISBN13), dict(isbn=ISBN10)]),
     "a dormant value": ("book", [
         dict(), dict(disc_format="dvd", digitization="done"), dict(subtitle="A Tale")]),
+    "player limits that do not all fit": ("board_game", [
+        dict(min_players=5), dict(max_players=4), dict(max_players=6, publisher="Ace")]),
 }
 
 
@@ -390,6 +392,12 @@ class TestMergePlan:
     def test_the_isbn_is_marked_on_the_record_it_comes_from(self, db):
         a, b, c = self._seed(db, "an ISBN a later record holds")
         assert self._plans(db)[a] == {b: {"copy": ["publisher"]}, c: {"copy": ["isbn"]}}
+
+    def test_a_limit_that_would_invert_the_pair_is_not_in_the_plan(self, db):
+        a, b, c = self._seed(db, "player limits that do not all fit")
+        plans = self._plans(db)
+        assert plans[a] == {c: {"copy": ["max_players", "publisher"]}}
+        assert plans[b] == {c: {"copy": ["publisher"]}}
 
     @pytest.mark.parametrize("over", [0, 1])
     def test_a_very_large_group_has_no_plan(self, db, over):

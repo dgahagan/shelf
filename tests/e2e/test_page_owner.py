@@ -21,8 +21,8 @@ from playwright.sync_api import expect
 
 from app.auth import hash_password
 from tests.e2e.conftest import (
-    _CONSOLE_ERRORS_ATTR, _SERVER_ERRORS_ATTR, _run_setup_wizard, assert_page_clean, attach_page_guard,
-    insert_item, scoped_connect,
+    _CONSOLE_ERRORS_ATTR, _SERVER_ERRORS_ATTR, _run_setup_wizard, _wait_held, assert_page_clean,
+    attach_page_guard, insert_item, scoped_connect,
 )
 from tests.e2e.test_refused_presses import _WATCH, _toasts
 from tests.e2e.test_scan_queue import _fill_sign_in, _sign_in_again, _somebody_else, _switch_library
@@ -318,6 +318,50 @@ def test_a_stream_is_refused_at_its_own_button_and_can_be_pressed_again(live_ser
     _stayed(page, url, refusals=0)
 
 
+def test_a_stream_pressed_after_signing_out_elsewhere_says_why(browser, server_factory, signed_in):
+    """A run that is not refused reads the whole library, so it needs its own server."""
+    server = server_factory()
+    creds = _run_setup_wizard(browser, server["url"])
+    page = signed_in(server, creds)
+    base = server["url"]
+    page.goto(f"{base}/settings?tab=data")
+    page.wait_for_load_state("networkidle")
+    url = page.url
+    page.evaluate("window.__samePage = true; window.__toasts = []")
+    other = attach_page_guard(page.context.new_page())
+    other.goto(f"{base}/")
+    with other.expect_navigation(url=f"{base}/login"):
+        other.evaluate("document.querySelector('form[action$=\"/logout\"]').submit()")
+    series = page.get_by_test_id("series-backfill")
+    fetch = series.get_by_role("button", name="Fetch Missing Series")
+
+    def press(button, address, message, sentence):
+        with page.expect_response(lambda r: address in r.url and "page_owner=" in r.url) as answer:
+            button.click()
+        assert answer.value.status == 200
+        expect(message).to_have_text(sentence)
+
+    signed_out = "You are signed out, so nothing was saved. Sign in in another tab, then try again here."
+    backfill = "/api/hardcover/series-backfill/stream"
+    press(fetch, backfill, series.get_by_role("status"), signed_out)
+    page.get_by_test_id("tab-integrations").click()
+    for name in ("komga", "romm"):
+        press(page.locator(f"#{name}-sync"), f"/api/{name}/sync/stream",
+              page.locator(f"#{name}-result"), signed_out)
+    expect(page.get_by_text(re.compile("Connection( to sync stream was)? lost"))).to_have_count(0)
+    assert _toasts(page) == []
+    assert page.evaluate("window.__samePage") is True
+    assert page.url.split("?")[0] == url.split("?")[0]
+
+    _fill_sign_in(other, base, creds)
+    assert_page_clean(other)
+    other.close()
+    page.get_by_test_id("tab-data").click()
+    press(fetch, backfill, series.get_by_role("status"),
+          "Shelf has no Hardcover token. A server admin can save one under Settings → Integrations.")
+    assert page.evaluate("window.__samePage") is True
+
+
 # --- callers that worded a refusal in their own way ---------------------------------
 
 
@@ -411,6 +455,66 @@ def test_a_repeated_move_to_trash_renews_its_message_with_the_new_count(live_ser
     _stayed(page, url, refusals=2)
 
 
+def _held_answer(page, part, method="POST"):
+    """Let the request reach Shelf, and keep its answer: the list gets (route, answer)."""
+    held = []
+
+    def hold(route):
+        if route.request.method == method:
+            held.append((route, route.fetch()))
+        else:
+            route.fallback()
+
+    page.route(part, hold)
+    return held
+
+
+def _reload_with(page, held):
+    """Give the kept answer. The page then reloads, as the owner of the moment."""
+    [(route, answer)] = held
+    assert answer.status == 200
+    with page.expect_navigation():
+        route.fulfill(response=answer)
+
+
+def _said_and_nothing_selected(page, message, kind):
+    expect(page.locator("#toast-container")).to_contain_text(message)
+    assert _toasts(page) == [[message, kind]]
+    expect(page.get_by_role("button", name="Select", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("bulk-bar")).to_be_hidden()
+
+
+def test_a_bulk_change_does_not_hand_its_selection_to_somebody_else(live_server, go, elsewhere):
+    """The change went through, and then the owner changed before the reload."""
+    word, items = _seed(live_server, "One", "Two")
+    page = go(f"/browse?q={word}")
+    _select_on_browse(page, items)
+    page.locator('select[x-model="bulkTypeVal"]').select_option("comic")
+    held = _held_answer(page, "**/api/items/bulk-update")
+    page.locator('button[x-show="bulkTypeVal"]').click()
+    _wait_held(page, held)
+    elsewhere(page)
+    _reload_with(page, held)
+    _said_and_nothing_selected(page, "Updated 2 items", "bg-shelf-success")
+
+
+def test_a_partial_move_to_trash_does_not_hand_its_selection_to_somebody_else(
+        live_server, go, second_person):
+    word, items = _seed(live_server, "One", "Two")
+    page = go(f"/browse?q={word}")
+    _select_on_browse(page, items)
+    _dialogs(page)
+    page.route(f"**/api/items/{items[0]}", lambda route: route.fulfill(status=500, body="no"))
+    held = _held_answer(page, f"**/api/items/{items[1]}", "DELETE")
+    _delete_selected(page)
+    _wait_held(page, held)
+    _somebody_else(page, live_server["url"], second_person)
+    _reload_with(page, held)
+    _said_and_nothing_selected(
+        page, "Moved to Trash: 1. Not moved and still selected: 1.", "bg-shelf-error")
+    expect(page.locator(f"a[data-item-id='{items[0]}']")).to_be_visible()
+
+
 def test_the_features_panel_says_the_sentence(live_server, go, second_person):
     page = go("/settings?tab=features")
     said = _dialogs(page)
@@ -483,30 +587,33 @@ def _posts(page):
 
 @pytest.fixture
 def plain_form(live_server, go):
-    """plain_form(kind) -> one plain form with typed text, on an open page: the page, its
-    text field, its button, the form's path, and stored(), the rows that it changes."""
+    """A plain form with typed text, on an open page: the page, the form, its text field,
+    its button, its path, and stored(), the rows that it changes."""
     typed = f"Typed {uuid.uuid4().hex[:8]}"
-
-    def open_(kind):
-        if kind == "edit":
-            _, [item] = _seed(live_server, "Book")
-            page, path = go(f"/item/{item}/edit"), f"/api/items/{item}"
-            field, button = page.locator("#notes"), page.get_by_test_id("save-btn")
-            query, args = "SELECT notes FROM items WHERE id = ?", (item,)
-        else:
-            page, path = go("/settings?tab=library"), "/api/borrowers"
-            form = page.get_by_test_id("borrower-add")
-            field, button = form.locator("input[name=name]"), form.get_by_role("button", name="Add")
-            query, args = "SELECT name FROM borrowers WHERE name = ?", (typed,)
-        field.fill(typed)
-        return {"page": page, "field": field, "button": button, "path": path, "typed": typed,
-                "stored": lambda: _sql(live_server, query, *args)}
-
-    yield open_
+    page = go("/settings?tab=library")
+    form = page.get_by_test_id("borrower-add")
+    field = form.locator("input[name=name]")
+    field.fill(typed)
+    yield {"page": page, "form": form, "field": field, "button": form.get_by_role("button", name="Add"),
+           "path": "/api/borrowers", "typed": typed,
+           "stored": lambda: _sql(live_server, "SELECT name FROM borrowers WHERE name = ?", typed)}
     conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
     conn.execute("DELETE FROM borrowers WHERE name = ?", (typed,))
     conn.commit()
     conn.close()
+
+
+@pytest.fixture
+def edit_form(live_server, go):
+    """The edit form, which htmx sends, in the same shape. More is in test_item_edit_refused.py."""
+    typed = f"Typed {uuid.uuid4().hex[:8]}"
+    _, [item] = _seed(live_server, "Book")
+    page = go(f"/item/{item}/edit")
+    field = page.locator("#notes")
+    field.fill(typed)
+    return {"page": page, "field": field, "button": page.get_by_test_id("save-btn"),
+            "path": f"/api/items/{item}", "typed": typed,
+            "stored": lambda: _sql(live_server, "SELECT notes FROM items WHERE id = ?", item)}
 
 
 @pytest.fixture(params=["person", "library", "signed out"])
@@ -533,9 +640,8 @@ def left_behind(request, live_server, setup_admin):
     return sign_out, come_back, SIGNED_OUT
 
 
-@pytest.mark.parametrize("kind", ["edit", "settings"])
-def test_a_plain_form_keeps_its_text_and_saves_once_the_page_is_its_own_again(plain_form, left_behind, kind):
-    form = plain_form(kind)
+def test_a_plain_form_keeps_its_text_and_saves_once_the_page_is_its_own_again(plain_form, left_behind):
+    form = plain_form
     leave, come_back, sentence = left_behind
     page, before, url = form["page"], form["stored"](), form["page"].url
     leave(page)
@@ -558,7 +664,7 @@ def test_a_plain_form_keeps_its_text_and_saves_once_the_page_is_its_own_again(pl
 
 
 def test_a_repeated_press_on_a_plain_form_renews_the_message(plain_form, left_behind):
-    form = plain_form("settings")
+    form = plain_form
     leave, _, sentence = left_behind
     page, url = form["page"], form["page"].url
     leave(page)
@@ -574,8 +680,22 @@ def test_a_repeated_press_on_a_plain_form_renews_the_message(plain_form, left_be
     _stayed(page, url, refusals=2 if sentence == REFUSED else 0)
 
 
-def test_a_chosen_cover_file_goes_out_with_the_edit_form(live_server, plain_form):
-    form = plain_form("edit")
+def test_an_edit_form_of_another_person_is_refused_without_a_question(live_server, edit_form, second_person):
+    form = edit_form
+    page, before, url = form["page"], form["stored"](), form["page"].url
+    _somebody_else(page, live_server["url"], second_person)
+    sent = _posts(page)
+    with _refused(page, form["path"]):
+        form["button"].click()
+    assert _toasts(page) == SAID_ONCE
+    expect(form["field"]).to_have_value(form["typed"])
+    _stayed(page, url)
+    assert sent == [form["path"]]
+    assert form["stored"]() == before
+
+
+def test_a_chosen_cover_file_goes_out_with_the_edit_form(live_server, edit_form):
+    form = edit_form
     page, item = form["page"], form["path"].rsplit("/", 1)[1]
     page.locator('#item-edit-form input[type="file"][name="cover"]').set_input_files(IMAGE)
     with page.expect_navigation(url=f"{live_server['url']}/item/{item}"):
@@ -586,7 +706,7 @@ def test_a_chosen_cover_file_goes_out_with_the_edit_form(live_server, plain_form
 
 
 def test_two_quick_presses_ask_once_and_save_once(plain_form):
-    form = plain_form("settings")
+    form = plain_form
     page, sent, held = form["page"], _posts(form["page"]), []
     page.route("**/api/page-check", lambda route: held.append(route))
     with page.expect_request("**/api/page-check"):
@@ -643,7 +763,7 @@ def _own_address(page, form):
     """The form went to its own address, with the page's owner added to the query."""
     owner = page.locator('meta[name="shelf-page-owner"]').get_attribute("content")
     assert owner.startswith("1:")
-    return urlsplit(form.url).query, {"reading_as": ["self"], "page_owner": [owner]}
+    return urlsplit(form.url).query, {"page_owner": [owner]}
 
 
 @pytest.mark.parametrize("answer", [
@@ -653,9 +773,9 @@ def _own_address(page, form):
 ], ids=["429", "500", "cut connection"])
 def test_a_question_that_fails_lets_the_form_go_out(plain_form, answer):
     """Twice, because the page may stay after a form, as it does for Download Backup."""
-    form = plain_form("edit")
+    form = plain_form
     page = form["page"]
-    action = page.locator("#item-edit-form").get_attribute("action")
+    action = form["form"].get_attribute("action")
     page.route("**/api/page-check", answer)
     forms = _keep_the_page(page, form["path"])
     for n in (1, 2):
@@ -664,14 +784,14 @@ def test_a_question_that_fails_lets_the_form_go_out(plain_form, answer):
         assert len(forms) == n
         query, expected = _own_address(page, forms[-1])
         assert parse_qs(query) == expected
-        assert form["typed"].encode() in forms[-1].post_data_buffer
+        assert parse_qs(forms[-1].post_data_buffer.decode())["name"] == [form["typed"]]
         # Scripts and tests find a form by its address.
-        assert page.locator("#item-edit-form").get_attribute("action") == action
+        assert form["form"].get_attribute("action") == action
     assert _toasts(page) == []
 
 
 def test_an_unanswered_question_lets_the_form_go_out_after_four_seconds(plain_form):
-    form = plain_form("edit")
+    form = plain_form
     page, held = form["page"], []
     page.route("**/api/page-check", lambda route: held.append(route))
     forms = _keep_the_page(page, form["path"])
@@ -754,7 +874,7 @@ def test_the_ways_out_of_a_page_work_and_do_not_ask(live_server, stale_reader_pa
 
 def test_a_change_between_the_question_and_the_form_is_refused_by_the_server(
         live_server, plain_form, second_person):
-    form = plain_form("edit")
+    form = plain_form
     page, before, held = form["page"], form["stored"](), []
     page.route("**/api/page-check", lambda route: held.append(route))
     with page.expect_request("**/api/page-check"):

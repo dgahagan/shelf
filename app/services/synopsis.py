@@ -13,7 +13,7 @@ import httpx
 from app import i18n
 from app.database import get_db
 from app.services import authors as authors_svc
-from app.services import googlebooks, hardcover, item_write, openlibrary, title_match
+from app.services import googlebooks, hardcover, item_write, openlibrary, provider_result, title_match
 from app.services import isbn as isbn_svc
 
 logger = logging.getLogger(__name__)
@@ -198,7 +198,8 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
                             google_api_key: str | None = None,
                             subtitle: str | None = None,
                             series_name: str | None = None,
-                            refused: list[str] | None = None) -> str | None:
+                            refused: list[str] | None = None,
+                            failed: list[str] | None = None) -> str | None:
     """Find a description via Google Books (ISBN), then Hardcover (when a
     token is configured), then Open Library work search, then Google Books
     title/author search. Returns None if nothing credible is found.
@@ -213,11 +214,18 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
     item's author count, so nothing is named for an item without one. Open Library
     is left out: it would cost a request to learn whether its answer has a text.
 
+    `failed`, a list the caller hands in, gets the provider's name for each request
+    that was not answered (`provider_result.unanswered`, or a transport error), so
+    that None can be told from "nobody has one" (`miss_message`).
+
     Hardcover sits early in the chain because Google Books' anonymous quota
     is per-IP and exhausts under bulk backfills, and Open Library work
     records are frequently description-less even when the search matches."""
     if isbn:
-        meta = (await googlebooks.lookup(isbn, client, api_key=google_api_key)).payload
+        answered = await googlebooks.lookup(isbn, client, api_key=google_api_key)
+        if failed is not None and provider_result.unanswered(answered):
+            failed.append(answered.provider)
+        meta = answered.payload
         if meta and meta.get("description"):
             return meta["description"]
 
@@ -235,6 +243,10 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
 
     own = {key(name) for name in title_match.names(search_title, subtitle)}
 
+    def note(provider: str) -> None:
+        if failed is not None:
+            failed.append(provider)
+
     def first_text(answers: list[dict]) -> str | None:
         for res in usable(answers):
             if res.get("description"):
@@ -249,34 +261,45 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
     if hc_token:
         try:
             query = f"{search_title} {first_author}" if first_author else search_title
-            results = await hardcover.search_books(query, client, token=hc_token, for_match=True)
+            results = await hardcover.search_books(query, client, token=hc_token, for_match=True,
+                                                   failed=failed)
             if desc := first_text(results):
                 return desc
         except httpx.HTTPError:
             logger.debug("Hardcover synopsis search failed for %r", title)
+            note("hardcover")
 
     try:
-        results = await openlibrary.search_by_title_author(search_title, first_author, client)
+        results = await openlibrary.search_by_title_author(search_title, first_author, client, failed=failed)
         for res in usable(results):
             work_key = res.get("work_key")
             if not work_key:
                 continue
-            desc = await openlibrary.get_work_description(work_key, client)
+            desc = await openlibrary.get_work_description(work_key, client, failed=failed)
             if desc:
                 return desc
     except httpx.HTTPError:
         logger.debug("Open Library synopsis search failed for %r", title)
+        note("openlibrary")
 
     try:
         results = await googlebooks.search_by_title_author(
-            search_title, first_author, client, api_key=google_api_key
+            search_title, first_author, client, api_key=google_api_key, failed=failed
         )
         if desc := first_text(results):
             return desc
     except httpx.HTTPError:
         logger.debug("Google Books synopsis search failed for %r", title)
+        note("google")
 
     return None
+
+
+def miss_message(failed: list[str]) -> str:
+    """What to say when `fetch_description` found no text. `failed` is its list."""
+    if failed:
+        return i18n.gettext("Not every source answered, so there may still be a synopsis. Try again later.")
+    return i18n.gettext("No synopsis found")
 
 
 def closest_answer(refused: list[str]) -> str | None:

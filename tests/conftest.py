@@ -15,6 +15,8 @@ time.tzset()
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.shard import in_shard, parse_shard
+
 
 _LONGEST_NAMED_VALUE = 200
 
@@ -29,6 +31,26 @@ def pytest_make_parametrize_id(config, val, argname):
     if isinstance(val, (str, bytes)) and len(val) > _LONGEST_NAMED_VALUE:
         return f"{argname}-{len(val)}"
     return None
+
+
+def pytest_addoption(parser):
+    parser.addoption("--shard", metavar="I/N", help="run slice I of N of the suite, in whole files (CI)")
+
+
+# trylast: -m must drop its tests first, or the slices are cut from the wrong list.
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    value = config.getoption("--shard", default=None)
+    if value is None:
+        return
+    try:
+        index, total = parse_shard(value)
+    except ValueError as exc:
+        raise pytest.UsageError(f"--shard: {exc}") from exc
+    keep = in_shard([item.nodeid.split("::")[0] for item in items], index, total)
+    dropped = [item for item, kept in zip(items, keep, strict=True) if not kept]
+    items[:] = [item for item, kept in zip(items, keep, strict=True) if kept]
+    config.hook.pytest_deselected(items=dropped)
 
 
 def _redirect_stale_path_constants(monkeypatch, data_dir, db_path, covers_dir):

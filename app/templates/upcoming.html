@@ -57,5 +57,12 @@
 </ul>
 {% endif %}
 
+{% if prev_url or next_url %}
+<div class="mt-6 flex items-center gap-2">
+    {% if prev_url %}<a href="{{ base_path }}{{ prev_url }}" data-testid="upcoming-prev" class="px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">&larr; {{ _('Previous') }}</a>{% endif %}
+    {% if next_url %}<a href="{{ base_path }}{{ next_url }}" data-testid="upcoming-next" class="px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Next') }} &rarr;</a>{% endif %}
+</div>
+{% endif %}
+
 <p class="text-xs text-shelf-muted mt-8" data-testid="upcoming-attribution">{{ _('Powered by Hardcover') }}</p>
 {% endblock %}

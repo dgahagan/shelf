@@ -109,6 +109,19 @@ def transport_failed(provider: str, *, status: int | None = None) -> ProviderRes
     return ProviderResult("transport_failed", provider, None, status)
 
 
+def unanswered(result: ProviderResult) -> bool:
+    """True when the provider did not answer the question, so it may still know.
+
+    A rejected credential, a spent quota and a dead connection or 5xx, and also
+    a `no_match` carrying a status other than 200 (a request refused for want of
+    a key, say). A 200 without a usable record is an answer, and `no_credential`
+    means the provider was never asked.
+    """
+    if result.outcome == "no_match":
+        return result.status not in (None, 200)
+    return result.outcome in ("rejected", "rate_limited", "transport_failed")
+
+
 def classify_response(
     provider: str,
     resp: httpx.Response,

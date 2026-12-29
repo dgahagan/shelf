@@ -8,6 +8,7 @@ a move goes through the app's own route, which rewrites the stored paths.
 """
 import base64
 import sqlite3
+from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -26,11 +27,15 @@ DESKTOP = {"width": 1280, "height": 800}
 STOCKS = ["avery5160", "averyl7160"]
 BUNDLE = "/static/vendor/zxing-browser-0.1.5.min.js"
 QR_PX = 21 * 96 / 25.4  # 21 mm in CSS pixels
+# The address stored for a code that is then opened. It is not the server's own,
+# which holds a random port and would draw another picture on every run.
+ADDRESS = "https://shelf.example:8443"
 
 # The PNG goes through createImageBitmap, not an <img src="data:">, so the
 # page's own CSP has nothing to refuse. ZXing cannot read about one good code in
-# forty at a given size, and the random port draws a new code on every run, so a
-# refused picture is tried at other sizes, as a phone gets many frames.
+# forty at a given size, so a refused picture is tried at other sizes, as a phone
+# gets many frames. Each test stores a fixed address, so its pictures are the
+# same on every run.
 _READ = """async (b64) => {
   const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   const bmp = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
@@ -373,18 +378,19 @@ def test_with_no_address_there_is_no_sheet_and_the_admin_is_sent_to_settings(
 
 def test_a_scanned_label_signs_in_and_lands_on_its_location(server_factory, browser):
     base, ctx, pg, ids, server, credentials = _boot(server_factory, browser, address=None)
-    set_address(server, server["origin"])
+    set_address(server, ADDRESS)
     pg.goto(f"{base}/location/{ids['box']}/labels")
     labels = _labels(pg)
     address = decode(pg, base, labels[ids["box"]].locator("[data-qr]"))
-    assert address == f"{base}/location/{ids['box']}"
+    assert address == f"{ADDRESS}/location/{ids['box']}"
+    scanned = base + urlsplit(address).path  # the same path on the real server
 
     anon = browser.new_context(viewport=DESKTOP)
     ap = attach_page_guard(anon.new_page())
-    ap.goto(address)
+    ap.goto(scanned)
     ap.wait_for_url(f"{base}/login?next=location-{ids['box']}")
     _sign_in(ap, credentials)
-    ap.wait_for_url(address, timeout=10_000)
+    ap.wait_for_url(scanned, timeout=10_000)
     expect(ap.get_by_test_id("location-title")).to_have_text("Blue Box")
     assert_page_quiet(ap)
     assert_page_clean(ap)
@@ -397,12 +403,13 @@ def test_a_scanned_label_signs_in_and_lands_on_its_location(server_factory, brow
 
 def test_a_box_moved_after_printing_shows_its_new_path(server_factory, browser):
     base, ctx, pg, ids, server, _ = _boot(server_factory, browser, address=None)
-    set_address(server, server["origin"])
+    set_address(server, ADDRESS)
     pg.goto(f"{base}/location/{ids['box']}/labels")
     address = decode(pg, base, _labels(pg)[ids["box"]].locator("[data-qr]"))
-    assert address == f"{base}/location/{ids['box']}"
+    assert address == f"{ADDRESS}/location/{ids['box']}"
+    scanned = base + urlsplit(address).path  # the same path on the real server
 
-    pg.goto(address)
+    pg.goto(scanned)
     path = pg.get_by_test_id("location-path")
     expect(path).to_contain_text("Study")
     expect(path).to_contain_text("Shelf A")
@@ -414,7 +421,7 @@ def test_a_box_moved_after_printing_shows_its_new_path(server_factory, browser):
         headers=_csrf_headers(pg), max_redirects=0)
     assert moved.status == 303 and "error" not in moved.headers["location"]
 
-    pg.goto(address)
+    pg.goto(scanned)
     expect(pg.get_by_test_id("location-title")).to_have_text("Blue Box")
     path = pg.get_by_test_id("location-path")
     expect(path).to_contain_text("Attic")

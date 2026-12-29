@@ -1,7 +1,8 @@
-"""E2E coverage for Browse's Delete Selected: only confirmed moves are counted.
+"""E2E coverage for Browse's Delete Selected, where only confirmed moves are
+counted, and for the selection that the other bulk actions leave.
 
-The action sends one DELETE per item. These tests fake the answer to one of
-them and read what the user is told, what stays selected and what is in Trash.
+Delete sends one DELETE per item. Its tests fake the answer to one of them and
+read what the user is told, what stays selected and what is in Trash.
 
 Every toast is recorded as it is raised (G82), with the document that raised
 it: the page reloads after some endings, and where a toast shows is part of
@@ -16,6 +17,8 @@ from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
     _CONSOLE_ERRORS_ATTR,
+    _run_setup_wizard,
+    _wait_held,
     assert_page_clean,
     assert_page_quiet,
     attach_page_guard,
@@ -47,9 +50,12 @@ new MutationObserver(function (muts) {
 
 
 class _Browse:
-    """One signed-in page on Browse with three seeded cards selected."""
+    """One signed-in page on Browse with three seeded cards selected.
 
-    def __init__(self, browser, server, credentials, width, prefix):
+    `query` is added to the address, to open Browse with a filter already set.
+    """
+
+    def __init__(self, browser, server, credentials, width, prefix, query="", **item):
         self.server = server
         self.touch = width == "mobile"
         self.ctx = browser.new_context(**_WIDTHS[width])
@@ -57,7 +63,7 @@ class _Browse:
         self.toasts = []    # (document, text, class)
         self.confirms = []  # G28: recorded, then asserted
         self.deletes = []   # item ids, in the order they were sent
-        self.posts = []
+        self.posts = []     # the body of each other bulk action
         page.expose_binding("__recordToast",
                             lambda _src, doc, text, cls: self.toasts.append((doc, text, cls)))
         page.add_init_script(_WATCH)
@@ -69,12 +75,12 @@ class _Browse:
         page.click("button[type=submit]")
         page.wait_for_url(f"{server['url']}/", timeout=10_000)
 
-        prefix = f"{prefix}{width}"
+        prefix = self.prefix = f"{prefix}{width}"
         self.ids = [
-            insert_item(server["data_dir"], title=f"{prefix} {n}", media_type="book")
+            insert_item(server["data_dir"], title=f"{prefix} {n}", **{"media_type": "book", **item})
             for n in ("One", "Two", "Three")
         ]
-        page.goto(f"{server['url']}/browse?q={prefix}")
+        page.goto(f"{server['url']}/browse?q={prefix}{query}")
         page.wait_for_load_state("networkidle")
         expect(page.locator("a[data-item-id]")).to_have_count(3)
         self.press(page.get_by_role("button", name="Select", exact=True))
@@ -93,8 +99,8 @@ class _Browse:
         match = re.search(r"/api/items/(\d+)$", request.url)
         if request.method == "DELETE" and match:
             self.deletes.append(int(match.group(1)))
-        elif request.method == "POST" and "/api/items/bulk-" in request.url:
-            self.posts.append(request.url)
+        elif request.method == "POST" and re.search(r"/api/(items/bulk-|digitization/bulk$)", request.url):
+            self.posts.append(request.post_data_json)
 
     def _document(self):
         return self.page.evaluate("() => performance.timeOrigin")
@@ -154,6 +160,10 @@ class _Browse:
         )
         assert sorted(ringed) == sorted(ids)
 
+    def expect_label(self, text):
+        """The whole count line of the bulk bar (G314)."""
+        expect(self.page.locator("[x-text='selectedLabel']")).to_have_text(text)
+
     def expect_select_mode_off(self):
         expect(self.page.get_by_role("button", name="Select", exact=True)).to_be_visible()
         expect(self.page.get_by_role("button", name="Select All", exact=True)).to_have_count(0)
@@ -194,13 +204,29 @@ class _Browse:
 def browse(request, live_server, browser, setup_admin):
     opened = []
 
-    def open_page(prefix):
-        opened.append(_Browse(browser, live_server, setup_admin, request.param, prefix))
+    def open_page(prefix, **item):
+        opened.append(_Browse(browser, live_server, setup_admin, request.param, prefix, **item))
         return opened[-1]
 
     yield open_page
     for b in opened:
         b.ctx.close()
+
+
+def _painted(page):
+    """Two frames: Alpine changes a frame after the state does (G286)."""
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+
+
+def _refuse_the_record(page):
+    """The browser refuses to store the message and the ids for the next page."""
+    page.evaluate("""() => {
+        var real = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+            if (key === 'shelf-bulk-flash') throw new Error('storage is full');
+            real.call(this, key, value);
+        };
+    }""")
 
 
 def _rate(route):
@@ -415,13 +441,7 @@ def test_a_reply_lost_after_the_move_is_not_called_unmoved(browse):
 
 def test_a_message_that_cannot_be_stored_is_shown_in_place(browse):
     b = browse("Bdstore")
-    b.page.evaluate("""() => {
-        var real = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (key, value) {
-            if (key === 'shelf-bulk-flash') throw new Error('storage is full');
-            real.call(this, key, value);
-        };
-    }""")
+    _refuse_the_record(b.page)
     b.route({1: _rate})
     b.delete_selected()
     b.expect_toast(f"{_ONE_OF_THREE} {_RATE}", "error", reloaded=False)
@@ -430,19 +450,304 @@ def test_a_message_that_cannot_be_stored_is_shown_in_place(browse):
     b.assert_only_the_faked_errors(1)
 
 
-@pytest.mark.parametrize("action", ["tag", "visibility"])
-def test_the_other_flash_messages_leave_select_mode_off(browse, action):
-    """Regression: a flash record with no ids must not turn select mode on."""
-    b = browse(f"Bdflash{action}")
-    if action == "tag":
-        b.page.get_by_test_id("bulk-tag-input").fill("Bdflash Tag")
-        b.press(b.page.get_by_test_id("bulk-tag-add"))
-        message = "Added Bdflash Tag to 3 item(s)"
-    else:
-        b.page.locator("#bulk-visibility-select").select_option("private")
-        b.press(b.page.get_by_test_id("bulk-visibility-apply"))
-        message = "Updated 3 items"
-    b.expect_toast(message, "success", reloaded=True)
-    b.expect_select_mode_off()
+# Each of the four edits: its field, its button, its address, two values, and what
+# the page says after them. Digitization takes owned discs only.
+_EDITS = {
+    "type": ('select[x-model="bulkTypeVal"]', 'button[x-show="bulkTypeVal"]',
+             "**/api/items/bulk-update", ("comic", "book"), ("Updated 3 items",) * 2),
+    "tag": ("#bulk-tag", "[data-testid='bulk-tag-add']",
+            "**/api/items/bulk-tags", ("Bdkeep One", "Bdkeep Two"),
+            ("Added Bdkeep One to 3 item(s)", "Added Bdkeep Two to 3 item(s)")),
+    "visibility": ("#bulk-visibility-select", "[data-testid='bulk-visibility-apply']",
+                   "**/api/items/bulk-visibility", ("private", "household"), ("Updated 3 items",) * 2),
+    "digitization": ("#bulk-digitization-select", "[data-testid='bulk-digitization-apply']",
+                     "**/api/digitization/bulk", ("done", "skipped"), ("Updated 3 items.",) * 2),
+}
+
+
+def _open_for(browse, action, prefix):
+    discs = {"media_type": "cd", "owned": 1} if action == "digitization" else {}
+    return browse(f"{prefix}{action}", **discs)
+
+
+def _press_edit(b, action, value):
+    field, button = (b.page.locator(selector) for selector in _EDITS[action][:2])
+    open_bulk_actions(b.page)
+    field.fill(value) if action == "tag" else field.select_option(value)
+    b.press(button)
+
+
+@pytest.mark.parametrize("action", list(_EDITS))
+def test_an_edit_keeps_the_selection_for_the_next_one(browse, action):
+    b = _open_for(browse, action, "Bdkeep")
+    for value, message in zip(*_EDITS[action][3:]):
+        b.toasts.clear()
+        b.posts.clear()
+        b.document = b._document()
+        _press_edit(b, action, value)
+        b.expect_toast(message, "success", reloaded=True)
+        assert [post["item_ids"] for post in b.posts] == [b.ids]
+        b.expect_selected(b.ids)
+        expect(b.page.get_by_role("button", name="Done", exact=True)).to_be_visible()
+        if b.touch:
+            expect(b.page.get_by_test_id("bulk-actions")).to_have_attribute("aria-expanded", "false")
+            expect(b.page.locator("#bulk-panel")).to_be_hidden()
     assert_page_quiet(b.page)
     assert_page_clean(b.page)
+
+
+@pytest.mark.parametrize("action", list(_EDITS))
+def test_an_edit_that_cannot_be_stored_stays_on_the_page(browse, action):
+    """A reload would lose the message and the selection."""
+    b = _open_for(browse, action, "Bdfull")
+    _refuse_the_record(b.page)
+    for value, message in zip(*_EDITS[action][3:]):
+        b.toasts.clear()
+        b.posts.clear()
+        _press_edit(b, action, value)
+        b.expect_toast(message, "success", reloaded=False)
+        assert [post["item_ids"] for post in b.posts] == [b.ids]
+        b.expect_selected(b.ids)
+    assert_page_quiet(b.page)
+    assert_page_clean(b.page)
+
+
+@pytest.mark.parametrize("action", list(_EDITS))
+def test_a_card_tapped_during_an_edit_does_not_change_what_comes_back(browse, action):
+    """A tap edits the selection in place, so the edit must keep its own copy."""
+    b = _open_for(browse, action, "Bdtap")
+    url, values, messages = _EDITS[action][2:]
+    held = []
+    b.page.route(url, lambda route: held.append(route))
+    _press_edit(b, action, values[0])
+    b.wait(lambda: held, "the POST")
+    b.press(b.page.locator(f"a[data-item-id='{b.ids[0]}']"))
+    expect(b.page.get_by_text("2 selected", exact=True)).to_be_visible()
+    held[0].continue_()
+    b.expect_toast(messages[0], "success", reloaded=True)
+    b.expect_selected(b.ids)
+    assert_page_quiet(b.page)
+    assert_page_clean(b.page)
+
+
+def _stop_loads(b):
+    """Stop the page's clock and every load of Browse; returns the stopped loads."""
+    stopped = []
+
+    def stop_load(route):
+        # A 204 cancels the page load, as the browser's Stop button does.
+        stopped.append(route)
+        route.fulfill(status=204)
+
+    b.page.route("**/browse?*", stop_load)
+    b.page.clock.install()
+    b.page.clock.pause_at(b.page.evaluate("Date.now()") / 1000 + 5)
+    # The installed clock has a `timeOrigin` of its own, so mark the page as well.
+    b.document = b._document()
+    b.page.evaluate("window.__samePage = true")
+    return stopped
+
+
+@pytest.mark.parametrize("action", ["tag", "delete"])
+def test_the_buttons_work_again_after_a_stopped_reload(browse, action):
+    """The old page stays when its reload is stopped. Until 10 seconds have passed a
+    press does nothing, because the reload would cut it off (G287). Then the page
+    shows the message itself.
+
+    The page's clock is stopped, so nothing that Alpine has to show appears. The tag
+    button is always there."""
+    b = browse(f"Bdhalt{action}")
+    page = b.page
+
+    if action == "delete":
+        b.route({0: _status(500)})
+        press, sent, left = b.delete_selected, b.deletes, b.ids[:1]
+        message, kind = "Moved to Trash: 2. Not moved and still selected: 1.", "error"
+    else:
+        def press():
+            _press_edit(b, "tag", "Bdhalt Tag")
+        sent, left = b.posts, b.ids
+        message, kind = "Added Bdhalt Tag to 3 item(s)", "success"
+
+    stopped = _stop_loads(b)
+    press()
+    b.wait(lambda: stopped, "the reload")
+    b.expect_selected(left)
+    first = len(sent)
+
+    page.clock.run_for(9900)
+    press()
+    page.wait_for_timeout(300)
+    assert len(sent) == first, "a press while the page may still go was sent"
+    assert message not in [t[1] for t in b.toasts]
+    page.clock.run_for(200)
+    b.expect_toast(message, kind, reloaded=False)
+    press()
+    b.wait(lambda: len(stopped) == 2, "the second reload")
+    if action == "delete":
+        assert sent[first:] == left
+        assert b.trashed() == b.ids
+    else:
+        assert [post["item_ids"] for post in sent] == [b.ids, b.ids]
+    assert page.evaluate("window.__samePage") is True
+    assert_page_clean(page)
+
+
+def test_done_after_a_stopped_reload_lets_the_items_go(browse):
+    """A later visit to Browse in the same tab must not select them again."""
+    b = browse("Bddone")
+    page = b.page
+    stopped = _stop_loads(b)
+    _press_edit(b, "tag", "Bddone Tag")
+    b.wait(lambda: stopped, "the reload")
+    page.clock.run_for(10_100)
+    b.expect_toast("Added Bddone Tag to 3 item(s)", "success", reloaded=False)
+    assert page.evaluate("window.__samePage") is True
+    page.clock.resume()
+    page.unroute("**/browse?*")
+
+    b.press(page.get_by_role("button", name="Done", exact=True))
+    b.expect_select_mode_off()
+    page.goto(f"{b.server['url']}/browse?q={b.prefix}+One")
+    expect(page.locator("a[data-item-id]")).to_have_count(1)
+    _painted(page)
+    b.expect_select_mode_off()
+    assert [t[1] for t in b.toasts if "keyboard shortcuts" not in t[1]] == ["Added Bddone Tag to 3 item(s)"]
+    assert_page_quiet(page)
+    assert_page_clean(page)
+
+
+def test_a_slow_reload_does_not_cut_off_the_next_edit(browse):
+    """The reload is ended before the buttons work again. In real time: a stopped
+    clock is moved with `evaluate`, which waits while a page load is out (G287)."""
+    b = browse("Bdslow")
+    page = b.page
+    loads, edits = [], []
+    page.route("**/browse?*", lambda route: loads.append(route))
+    page.route("**/api/items/bulk-update", lambda route: edits.append(route))
+    _press_edit(b, "tag", "Bdslow Tag")
+    _wait_held(page, loads)
+    page.wait_for_timeout(10_000)
+    # First, because with the load still out the calls below wait without a limit.
+    b.wait(lambda: loads[0].request.failure, "the end of the slow load")
+    b.expect_toast("Added Bdslow Tag to 3 item(s)", "success", reloaded=False)
+    b.expect_selected(b.ids)
+
+    b.toasts.clear()
+    _press_edit(b, "type", "comic")
+    _wait_held(page, edits)
+    page.unroute("**/browse?*")
+    edits[0].continue_()
+    b.expect_toast("Updated 3 items", "success", reloaded=True)
+    b.expect_selected(b.ids)
+    assert_page_quiet(page)
+    assert_page_clean(page)
+
+
+# --- The count of selected items that are not in the list ---------------------
+
+
+def test_the_bar_counts_what_a_filter_no_longer_shows(browse):
+    """Under a Book filter the books become comics and leave the list. They stay
+    selected, so they can be made books again from there."""
+    b = browse("Bdgone", query="&media_type_filter=book")
+    for value, label, shown in (
+        ("comic", "3 selected, 3 not in the list", []),
+        ("book", "3 selected", b.ids),
+    ):
+        b.toasts.clear()
+        b.document = b._document()
+        _press_edit(b, "type", value)
+        b.expect_toast("Updated 3 items", "success", reloaded=True)
+        expect(b.page.locator("a[data-item-id]")).to_have_count(len(shown))
+        _painted(b.page)
+        b.expect_label(label)
+    b.expect_selected(b.ids)
+    assert_page_quiet(b.page)
+    assert_page_clean(b.page)
+
+
+def test_the_count_follows_a_search_and_the_view(browse):
+    b = browse("Bdfind")
+    page = b.page
+    search = page.locator("input[name=q]:visible")
+    b.expect_label("3 selected")
+
+    search.press("End")
+    search.press_sequentially(" One")
+    expect(page.locator("a[data-item-id]")).to_have_count(1)
+    b.expect_label("3 selected, 2 not in the list")
+
+    for view, shown in (("view-list", "tr[data-item-id]"), ("view-grid", "a[data-item-id]")):
+        b.press(page.get_by_test_id(view))
+        expect(page.locator(shown)).to_have_count(1)
+        _painted(page)
+        b.expect_label("3 selected, 2 not in the list")
+
+    # A view button had the focus since, so say where the caret is.
+    search.press("End")
+    for _ in " One":
+        search.press("Backspace")
+    expect(page.locator("a[data-item-id]")).to_have_count(3)
+    b.expect_label("3 selected")
+
+    for view, shown in (("view-list", "tr[data-item-id]"), ("view-grid", "a[data-item-id]")):
+        b.press(page.get_by_test_id(view))
+        expect(page.locator(shown)).to_have_count(3)
+        _painted(page)
+        b.expect_label("3 selected")
+    assert_page_quiet(page)
+    assert_page_clean(page)
+
+
+@pytest.mark.parametrize("width", list(_WIDTHS))
+def test_an_item_in_a_batch_not_loaded_yet_is_counted(server_factory, browser, width):
+    """A library of its own: the list must be long enough for a second batch (G34)."""
+    server = server_factory()
+    credentials = _run_setup_wizard(browser, server["url"])
+    ids = [insert_item(server["data_dir"], title=f"Bdpage {n:02d}", media_type="book")
+           for n in range(65)]
+    ctx = browser.new_context(**_WIDTHS[width])
+    try:
+        page = attach_page_guard(ctx.new_page())
+        page.goto(f"{server['url']}/login")
+        page.fill("input[name=username]", credentials["username"])
+        page.fill("input[name=password]", credentials["password"])
+        page.click("button[type=submit]")
+        page.wait_for_url(f"{server['url']}/", timeout=10_000)
+        page.goto(f"{server['url']}/browse?sort=title_asc")
+        page.wait_for_load_state("networkidle")
+        cards = page.locator("a[data-item-id]")
+        label = page.locator("[x-text='selectedLabel']")
+        second_batch = page.locator(f"a[data-item-id='{ids[63]}']")
+
+        def scroll_to_end():
+            page.evaluate("() => scrollTo(0, document.documentElement.scrollHeight)")
+
+        expect(cards).to_have_count(60)
+        scroll_to_end()
+        expect(cards).to_have_count(65)
+        page.get_by_role("button", name="Select", exact=True).click()
+        second_batch.click()
+        expect(label).to_have_text("1 selected")
+
+        held = []
+        page.route(re.compile(r"/api/search\?.*page=2"), lambda route: held.append(route))
+        open_bulk_actions(page)
+        page.get_by_test_id("bulk-tag-input").fill("Bdpage Tag")
+        with page.expect_navigation():
+            page.get_by_test_id("bulk-tag-add").click()
+        expect(cards).to_have_count(60)
+        scroll_to_end()
+        _wait_held(page, held)
+        _painted(page)
+        expect(label).to_have_text("1 selected, 1 not in the list")
+
+        held[0].continue_()
+        expect(cards).to_have_count(65)
+        expect(label).to_have_text("1 selected")
+        expect(second_batch.locator(".ring-shelf-accent")).to_have_count(1)
+        assert_page_quiet(page)
+        assert_page_clean(page)
+    finally:
+        ctx.close()

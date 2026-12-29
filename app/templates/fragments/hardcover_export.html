@@ -2,7 +2,7 @@
    fragment's twin; same callers, same rule. #}
 <div class="border-t border-shelf-border pt-4 mt-4" data-testid="hc-export">
     <h3 class="text-sm font-semibold mb-3">{{ _('Export to Hardcover') }}</h3>
-    <p class="text-xs text-shelf-muted mb-3">{{ _('Push your Shelf collection to your Hardcover library. Only items with an ISBN can be exported.') }}</p>
+    <p class="text-xs text-shelf-muted mb-3">{{ _('Push your Shelf collection to your Hardcover library.') }} {{ _('Only books with an ISBN can be exported.') }}</p>
     {% include "fragments/settings/hardcover_connect.html" %}
 
     <label class="flex items-center gap-2 text-sm text-shelf-muted mb-3 cursor-pointer">

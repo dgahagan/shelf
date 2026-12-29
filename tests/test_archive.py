@@ -1651,6 +1651,41 @@ class TestUpdateKeepsThePhotoIntakeSource:
                           (item_id,)).fetchone()["source"] == "manual"
 
 
+class TestUpdateKeepsThePlayerLimitsInOrder:
+    """An archive record may bring one limit alone. One that would leave
+    "5 to 4 players" is left out, and the rest of the record is written."""
+
+    @pytest.mark.parametrize("stored, record, expected", [
+        pytest.param((5, None), {"max_players": 4}, (5, None), id="maximum too low"),
+        pytest.param((5, None), {"max_players": 6}, (5, 6), id="maximum fits"),
+        pytest.param((2, 4), {"min_players": 5}, (2, 4), id="replaced minimum too high"),
+        pytest.param((2, 4), {"min_players": 3}, (3, 4), id="replaced minimum fits"),
+        pytest.param((2, 4), {"min_players": 5, "max_players": 6}, (5, 6), id="whole pair"),
+        pytest.param((2, 4), {"min_players": 6, "max_players": 5}, (2, 4), id="inverted pair"),
+        # The column stores a number written as text as that number.
+        pytest.param((5, None), {"max_players": "4"}, (5, None), id="text 4"),
+        pytest.param((5, None), {"max_players": "4.0"}, (5, None), id="text 4.0"),
+        pytest.param((5, None), {"max_players": "4e0"}, (5, None), id="text 4e0"),
+        pytest.param((5, None), {"max_players": "6"}, (5, 6), id="text 6"),
+        pytest.param((5, None), {"max_players": "many"}, (5, "many"), id="not a number"),
+    ])
+    def test_a_limit_that_would_invert_the_pair_is_left_out(
+            self, db, tmp_path, stored, record, expected):
+        item_id = _insert_item(db, title="Catan", isbn=None, upc="4002051693602",
+                               media_type="board_game", min_players=stored[0],
+                               max_players=stored[1])
+        db.commit()
+        library = {"items": [{"id": 1, "title": "Catan", "upc": "4002051693602",
+                              "media_type": "board_game", "publisher": "KOSMOS", **record}]}
+        plan, report = _plan_and_apply(db, _zip_for(tmp_path, library), mode="update")
+        db.commit()
+        assert [r["verdict"] for r in plan["items"]] == ["update"]
+        assert (report["updated"], report["errors"]) == (1, [])
+        row = db.execute("SELECT min_players, max_players, publisher FROM items WHERE id = ?",
+                         (item_id,)).fetchone()
+        assert tuple(row) == (*expected, "KOSMOS")
+
+
 class TestPlanCoverActions:
     def test_create_with_cover_installs(self, db, tmp_path):
         library = {"items": [{"id": 1, "title": "New", "isbn": "9780000000125",

@@ -10,6 +10,7 @@ import httpx
 import pytest
 import respx
 
+from app import i18n
 from app.database import get_db
 from app.services import provider_result, synopsis, title_match
 from tests.conftest import _insert_item
@@ -980,7 +981,7 @@ class TestTheClosestAnswer:
 
         monkeypatch.setattr(synopsis, "fetch_description", fetch)
         answer = admin_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
-        assert answer == {"ok": False, "message": "No synopsis found"}
+        assert answer == {"ok": False, "message": CHANGED}
 
     @respx.mock
     def test_the_bulk_fill_names_nothing(self, admin_client, db):
@@ -1074,6 +1075,7 @@ class TestBackfillStream:
 # ── The item changes while the lookup runs ──────────────────────────────────
 
 OLD = "2001-01-01 00:00:00"
+CHANGED = "The item changed during the search, so the synopsis was not saved. Try again."
 #: What happens to the item during the lookup -> whether it has a synopsis after.
 MEANWHILE = {
     "typed": ("UPDATE items SET description = 'Mine' WHERE id = ?", True),
@@ -1139,7 +1141,8 @@ def test_the_button_writes_nothing_to_an_item_that_changed(sql, has_one, editor_
 
     answer = editor_client.post(f"/api/items/{item_id}/fetch-synopsis").json()
 
-    assert asked == ["Dune"] and answer["ok"] is has_one
+    assert asked == ["Dune"]
+    assert answer == ({"ok": True} if has_one else {"ok": False, "message": CHANGED})
     assert _row(db, item_id) == _after(sql)
 
 
@@ -1148,11 +1151,18 @@ def test_the_backfill_writes_nothing_to_an_item_that_changed(sql, has_one, admin
     item_id = _waiting(db)
     asked = _stub_fetch(monkeypatch, lambda title: _write(sql, item_id))
 
-    done = _backfill(admin_client)[-1]
+    line, done = _backfill(admin_client)
 
     assert asked == ["Dune"]
+    assert line["status"] == ("found" if has_one else "skipped")
     assert (done["success"], done["failed"]) == ((1, 0) if has_one else (0, 1))
     assert _row(db, item_id) == _after(sql)
+
+
+def test_the_script_catalogs_have_a_word_for_skipped():
+    for lang in ("fr", "it", "zh_Hans"):
+        word = i18n._catalog("js", lang).gettext("skipped")
+        assert word != "skipped" and word == i18n._catalog("messages", lang).gettext("skipped")
 
 
 @pytest.mark.parametrize("empty", [None, ""])
@@ -1249,9 +1259,9 @@ def test_a_series_name_given_during_the_lookup_does_not_count(admin_client, db, 
 
 @pytest.mark.parametrize("sql,status", [
     (MEANWHILE["typed"][0], "found"),
-    (MEANWHILE["trashed"][0], "not found"),
-    (MEANWHILE["deleted"][0], "not found"),
-    ("UPDATE items SET media_type = 'dvd' WHERE id = ?", "not found"),
+    (MEANWHILE["trashed"][0], "skipped"),
+    (MEANWHILE["deleted"][0], "skipped"),
+    ("UPDATE items SET media_type = 'dvd' WHERE id = ?", "skipped"),
 ])
 def test_the_backfill_asks_nothing_for_an_item_changed_before_its_turn(
         sql, status, admin_client, db, monkeypatch):
@@ -1290,8 +1300,10 @@ def test_a_store_that_fails_does_not_end_the_backfill(admin_client, db, monkeypa
 
     monkeypatch.setattr(synopsis, "store_if_empty", store)
 
-    done = _backfill(admin_client)[-1]
+    events = _backfill(admin_client)
+    done = events[-1]
 
+    assert [e["status"] for e in events[:-1]] == ["not found", "found"]
     assert (done["type"], done["success"], done["failed"]) == ("done", 1, 1)
     assert _row(db, second)[0] == "Fetched"
 
@@ -1306,3 +1318,131 @@ def test_no_rival_writes_between_the_second_reading_and_the_store(db, monkeypatc
 
     assert synopsis.store_if_empty(item_id, seen, "Fetched") is True
     assert probes and all(probe.startswith("locked") for probe in probes), probes
+
+
+# --- A source that did not answer is not a miss ---------------------------
+
+UNANSWERED = "Not every source answered, so there may still be a synopsis. Try again later."
+NOT_FOUND = "No synopsis found"
+SOURCES = ("google-isbn", "hardcover", "openlibrary-search", "openlibrary-work", "google-search")
+
+
+def _wire(monkeypatch, **answers):
+    """The real clients over a stubbed transport. By default every source of
+    `SOURCES` answers without a book; a keyword (with `_` for `-`) gives one of
+    them a status, an exception to raise, or a JSON body. The Open Library search
+    finds one work of the item's name, so that its work record is asked too.
+    Returns the sources asked."""
+    book = {"title": "Dune", "author_name": ["Frank Herbert"], "key": "/works/OL1W"}
+    empty = {"google-isbn": {"items": []}, "google-search": {"items": []},
+             "hardcover": {"data": {"search": {"results": {"hits": []}}}},
+             "openlibrary-search": {"docs": [book]}, "openlibrary-work": {}}
+    asked = []
+
+    async def send(client, request, **kwargs):
+        url = str(request.url)
+        if url.startswith(GB_URL):
+            by_isbn = request.url.params["q"].startswith("isbn:")
+            source = "google-isbn" if by_isbn else "google-search"
+        elif url.startswith(OL_SEARCH_URL):
+            source = "openlibrary-search"
+        elif url == "https://openlibrary.org/works/OL1W.json":
+            source = "openlibrary-work"
+        elif url == "https://api.hardcover.app/v1/graphql":
+            source = "hardcover"
+        else:
+            raise AssertionError(f"unexpected address {url}")
+        asked.append(source)
+        answer = answers.get(source.replace("-", "_"), empty[source])
+        if isinstance(answer, Exception):
+            raise answer
+        status, body = (answer, {}) if isinstance(answer, int) else (200, answer)
+        return httpx.Response(status, json=body, request=request)
+
+    async def no_wait(seconds):
+        pass
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    monkeypatch.setattr("app.services.outbound._sleep", no_wait)
+    return asked
+
+
+def _press_fetch(client, db, *, token=True, isbn="9780441013593"):
+    if token:
+        db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('hardcover_token', 't')")
+    item_id = _insert_item(db, title="Dune", isbn=isbn, authors="Frank Herbert")
+    db.commit()
+    return client.post(f"/api/items/{item_id}/fetch-synopsis").json()
+
+
+def _every(answer):
+    return {source.replace("-", "_"): answer for source in SOURCES}
+
+
+@pytest.mark.parametrize("answer", [httpx.ConnectError("down"), 429, 500], ids=["no-network", "429", "500"])
+def test_no_source_answers(answer, admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch, **_every(answer))
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": UNANSWERED}
+    assert {"google-isbn", "hardcover", "openlibrary-search", "google-search"} <= set(asked)
+
+
+def test_every_source_answers_without_a_book(admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch)
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": NOT_FOUND}
+    assert set(asked) == set(SOURCES)
+
+
+@pytest.mark.parametrize("answer", [httpx.ConnectError("down"), 503], ids=["raises", "503"])
+@pytest.mark.parametrize("source", SOURCES)
+def test_one_source_does_not_answer(source, answer, admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch, **{source.replace("-", "_"): answer})
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": UNANSWERED}
+    assert source in asked
+
+
+def test_a_source_that_was_not_asked_has_not_failed(admin_client, db, monkeypatch):
+    """No Hardcover token and no Google key."""
+    asked = _wire(monkeypatch, hardcover=500)
+    assert _press_fetch(admin_client, db, token=False) == {"ok": False, "message": NOT_FOUND}
+    assert "hardcover" not in asked
+
+
+@pytest.mark.parametrize("status, message", [
+    (404, NOT_FOUND), (403, UNANSWERED), (429, UNANSWERED), (500, UNANSWERED)])
+def test_an_open_library_work(status, message, admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch, openlibrary_work=status)
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": message}
+    assert "openlibrary-work" in asked
+
+
+@pytest.mark.parametrize("later, answer", [
+    ({}, {"ok": False, "message": UNANSWERED}),
+    ({"google_search": _gb_volume()}, {"ok": True}),
+], ids=["nothing elsewhere", "a text elsewhere"])
+def test_hardcover_answers_200_with_graphql_errors(later, answer, admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch, hardcover={"errors": [{"message": "query timed out"}]}, **later)
+    assert _press_fetch(admin_client, db) == answer
+    assert "hardcover" in asked
+
+
+def test_a_text_found_elsewhere_wins(admin_client, db, monkeypatch):
+    _wire(monkeypatch, google_isbn=429,
+          google_search=_gb_volume(description="A desert planet epic."))
+    assert _press_fetch(admin_client, db) == {"ok": True}
+    assert db.execute("SELECT description FROM items").fetchone()[0] == "A desert planet epic."
+
+
+def test_the_closest_answer_stands_beside_the_sentence(admin_client, db, monkeypatch):
+    _wire(monkeypatch, google_isbn=429, google_search=_gb_volume(title="Dune Messiah"))
+    assert _press_fetch(admin_client, db) == {
+        "ok": False, "message": UNANSWERED, "closest": _closest("Dune Messiah")}
+
+
+def test_a_hardcover_search_that_raises(admin_client, db, monkeypatch):
+    """The real client catches everything itself; the arm is there for one that raises."""
+    async def search(*args, **kwargs):
+        raise httpx.ConnectError("down")
+
+    _wire(monkeypatch)
+    monkeypatch.setattr("app.services.hardcover.search_books", search)
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": UNANSWERED}

@@ -2,12 +2,11 @@
 
 import json
 import re
-import unicodedata
 
 import httpx
 
 from app import config
-from app.services import issn_portal, outbound, provider_result
+from app.services import bib_normalize, issn_portal, outbound, provider_result
 
 MAX_RESPONSE_BYTES = 256 * 1024
 MAX_TEXT_CHARS = 300
@@ -20,7 +19,7 @@ def _text(value, *, required=False):
         return None
     if not isinstance(value, str):
         raise ValueError("Invalid journal text")
-    text = " ".join(unicodedata.normalize("NFC", value).split())[:MAX_TEXT_CHARS]
+    text = " ".join(bib_normalize.nfc(value).split())[:MAX_TEXT_CHARS]
     if not text and required:
         raise ValueError("Missing journal title")
     return text or None

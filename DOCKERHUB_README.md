@@ -168,7 +168,7 @@ key material.
 - Goodreads, StoryGraph, LibraryThing, Libib & Audible (audible-cli or Libation) import — upload your export as-is (LibraryThing and Libib in beta); format auto-detected, covers fetched automatically, and Goodreads, StoryGraph and LibraryThing star ratings fill in where you have none
 - Custom tags — free-form tags (`signed`, `first-edition`, …) on the item and edit pages or applied in bulk from Browse, with a tag filter and an optional Tags column on Browse, a tag manager in Settings (rename, scope, delete, counts), and default tags for a scanning session on Scan, Shelf Fill or Photo Intake
 - Saved searches — save Browse's filters and sort order under a name and open them again later, with any new items that match; each person has their own in each library
-- Bulk editing — select items in Browse to move them, change type or status, add to or remove from the wishlist, set and clear series, add and remove a tag, mark them private, or record discs and tapes as digitized in one go
+- Bulk editing — edit many items at once in Browse: location, type, status, wishlist, series, tags, privacy, and which discs and tapes are digitized; they stay selected for the next edit
 - Valuation report — location-grouped, print-ready collection value report for insurance (via ISBNdb)
 - Price alerts — Shelf checks the list price of wishlisted books nightly through ISBNdb and sends each library's owners and members a digest when one drops past your threshold; list price, not used-market price
 - Buy links — wishlisted books and missing series volumes can show Bookshop.org and Amazon links carrying your own affiliate tags, and an untagged Open Library link that supports the Internet Archive; nothing shows until you enter a tag or tick Open Library

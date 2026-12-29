@@ -1,6 +1,7 @@
 """The series number rule (#206): parse, display, natural sort, the filter,
 and migration 64 on the upgrade path."""
 
+import itertools
 import sqlite3
 
 import pytest
@@ -80,6 +81,40 @@ def test_natural_order(expected):
 
 def test_none_sorts_last():
     assert _sorted([None, "2", "1"]) == ["1", "2", None]
+
+
+# Stored pairs, as a row holds them: typed numbers, a stale label, a label
+# only an old writer could store, and text in the REAL column.
+_STORED = [
+    sn.parse(v) for v in (
+        "3.9", "3.10", "44", "44a", "44b", "3.6-8", "1", "1.5", "2", "-1", "-2",
+        "-1.5", "0", "1e3", "9", "10", "100", "3a", "3A", "3ab", "3a2", "3a10", "3a 1",
+    )
+] + [
+    (1e300, None), (None, None), (None, "4"), (12.0, "44a"), (3.0, "3\u00b2"),
+    ("two", None), ("", None), ("two", "44a"),
+    # Control characters, which only a crafted request can store.
+    (3.0, "3a\x00B"), (3.0, "3a\x01B"), (3.0, "3a\u00e9"), (3.0, "3a\U0001f4d6"),
+]
+
+
+def test_sort_text_orders_every_pair_as_sort_key_does():
+    for a, b in itertools.product(_STORED, repeat=2):
+        ka, kb = sn.sort_key(*a), sn.sort_key(*b)
+        # Bytes: the binary order SQLite compares TEXT in.
+        ta, tb = sn.sort_text(*a).encode(), sn.sort_text(*b).encode()
+        assert (ka < kb, ka == kb) == (ta < tb, ta == tb), (a, b)
+
+
+def test_a_superscript_digit_in_a_label_is_text():
+    """`isdigit()` accepts it and `int()` does not."""
+    assert sn.sort_key(3.0, "3\u00b2") > sn.sort_key(3.0, None)
+
+
+@pytest.mark.parametrize("position", ["two", ""])
+def test_a_position_that_is_not_a_number_counts_as_none(position):
+    assert sn.display(position, "44a") is None
+    assert sn.sort_key(position, None) == sn.sort_key(None, None)
 
 
 def test_for_row_tolerates_a_row_without_the_label():

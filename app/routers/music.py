@@ -5,17 +5,17 @@ from __future__ import annotations
 import asyncio
 import logging
 import sqlite3
-from typing import NamedTuple
+from typing import Annotated, NamedTuple
 
 import httpx
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.row_ids import FormInt, QueryInt, RowId, StoredInt
-from app import auth, features, i18n
+from app.row_ids import FormInt, QueryInt, RowId, SQLITE_INT_MIN, StoredInt
+from app import auth, config, features, i18n
 from app.auth import require_role
 from app.features import require_feature
-from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
+from app.config import HTTP_TIMEOUT, MAX_PAGE, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.routers import items_common
 from app.services import cover_fill, covers, discogs, discogs_selection, music_catalog, music_match, musicbrainz
@@ -27,6 +27,7 @@ from app.services.write_targets import ItemValueError, UnknownLocationError, val
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+_CATALOGUE_PAGE_SIZE = 250
 
 
 def _year(value: str | None) -> int | None:
@@ -137,15 +138,22 @@ async def music_page(
     artist: str = Query(""),
     barcode: str = Query(""),
     catalog_number: str = Query(""),
+    page: Annotated[int, Query(ge=SQLITE_INT_MIN, le=MAX_PAGE)] = 1,
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("music")),
 ):
     """Browse catalogued music and search exact MusicBrainz releases."""
+    if request.headers.get("HX-Target") == "music-catalogue":
+        # A library or reader switch in another tab needs a whole new page.
+        if not auth.page_owner_matches(request, request.state.user, request.state.reading_as):
+            # Keep the mount and omit the fragment so the browser reloads.
+            return HTMLResponse(headers={"HX-Redirect": f"{config.BASE_PATH}/music?page={max(1, page)}"})
+        return items_common.with_focus(_music_page(request, page=page), "music-catalogue-title")
+
     q = q.strip()[:200]
     artist = artist.strip()[:200]
     barcode = upc_svc.normalize_barcode(barcode)[:32]
     catalog_number = catalog_number.strip()[:100]
-
     results: list[dict] = []
     error = None
     if q or artist or barcode or catalog_number:
@@ -170,26 +178,32 @@ async def music_page(
                     release["shelf_media_label"] = i18n.gettext("Choose format")
         else:
             error = _provider_error(result)
-    return _music_page(request, q=q, artist=artist, barcode=barcode,
+    return _music_page(request, page=page, q=q, artist=artist, barcode=barcode,
                        catalog_number=catalog_number, results=results, error=error)
 
 
-def _music_page(request, *, q="", artist="", barcode="", catalog_number="",
+def _music_page(request, *, page=1, q="", artist="", barcode="", catalog_number="",
                 results=(), error=None, refused_add=False, status_code=200):
     """The Music page as it is now. Opens its own connection, so call it only
     after a write block has closed (G112)."""
     placeholders, music_types = _music_types_sql()
+    where = f"i.media_type IN ({placeholders})"
     with get_db() as db:
+        db.execute("BEGIN")  # Count and fetch from the same snapshot (G228).
+        total = db.execute(f"SELECT COUNT(*) FROM items_live i WHERE {where}", music_types).fetchone()[0]
+        pages = max(1, (total + _CATALOGUE_PAGE_SIZE - 1) // _CATALOGUE_PAGE_SIZE)
+        page = min(max(1, page), pages)  # A bookmarked last page may have disappeared.
+        offset = (page - 1) * _CATALOGUE_PAGE_SIZE
         items = db.execute(
             f"""SELECT i.id, i.title, i.authors, i.media_type, i.cover_path,
                        i.publish_year, mr.format_summary, mr.catalog_number,
                        mr.release_date
                 FROM items_live i
                 LEFT JOIN music_releases mr ON mr.item_id = i.id
-                WHERE i.media_type IN ({placeholders})
+                WHERE {where}
                 ORDER BY i.authors COLLATE NOCASE, i.title COLLATE NOCASE, i.id
-                LIMIT 250""",
-            music_types,
+                LIMIT ? OFFSET ?""",
+            (*music_types, _CATALOGUE_PAGE_SIZE, offset),
         ).fetchall()
         locations = db.execute(
             "SELECT id, name FROM locations_live ORDER BY sort_order, name"
@@ -200,6 +214,11 @@ def _music_page(request, *, q="", artist="", barcode="", catalog_number="",
         "music.html",
         {
             "items": items,
+            "page": page,
+            "pages": pages,
+            "offset": offset,
+            "total": total,
+            "page_owner": auth.page_owner(request.state.user, request.state.reading_as),
             "results": results,
             "error": error,
             "refused_add": refused_add,

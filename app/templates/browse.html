@@ -35,10 +35,10 @@
         <div class="max-lg:min-h-0 max-lg:flex max-lg:flex-col-reverse lg:max-w-7xl lg:mx-auto lg:flex lg:items-center lg:gap-3 lg:flex-wrap">
             <!-- pl-16: room for the round ? button, which is painted over this corner. -->
             <div class="shrink-0 min-h-16 pl-16 pr-4 sm:pr-6 flex items-center justify-between gap-3 lg:contents">
-                <span class="text-sm text-shelf-muted" x-text="selectedLabel"></span>
+                <span class="min-w-0 text-sm text-shelf-muted" x-text="selectedLabel"></span>
                 <button type="button" x-ref="bulkActions" @click="bulkOpen = !bulkOpen" :disabled="selectedIds.length === 0"
                         :aria-expanded="bulkOpen" aria-controls="bulk-panel" data-testid="bulk-actions"
-                        class="lg:hidden min-h-11 px-4 rounded-lg text-sm border border-shelf-border bg-shelf-bg text-shelf-text disabled:opacity-50">{{ _('Actions') }}</button>
+                        class="lg:hidden shrink-0 min-h-11 px-4 rounded-lg text-sm border border-shelf-border bg-shelf-bg text-shelf-text disabled:opacity-50">{{ _('Actions') }}</button>
             </div>
             <div id="bulk-panel" :class="bulkOpen ? 'flex' : 'hidden'"
                  class="min-h-0 overflow-y-auto flex-wrap items-center gap-3 py-3 px-4 sm:px-6 border-b border-shelf-border lg:contents">
@@ -287,6 +287,7 @@
             <!-- Search always visible on mobile -->
             <input type="search" name="q" data-testid="search-input" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
                    x-model="searchQuery"
+                   @input="followSearch()"
                    hx-get="{{ base_path }}/api/search" hx-trigger="keyup changed delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
                    class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden flex-1 min-w-0">
@@ -295,6 +296,7 @@
             <!-- Search (hidden on mobile since it's shown above) -->
             <input type="search" name="q" data-testid="search-input" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
                    x-model="searchQuery"
+                   @input="followSearch()"
                    hx-get="{{ base_path }}/api/search" hx-trigger="keyup changed delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
                    class="hidden sm:block bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden w-48">
@@ -473,6 +475,8 @@
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('sort') }}"
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                {# The order of a search, so there is nothing to choose without one. browse.js moves to it and back. #}
+                <option value="best" :disabled="!searchQuery" {{ 'selected' if f.sort == 'best' else '' }}>{{ _('Best Match') }}</option>
                 <option value="newest" {{ 'selected' if f.sort == 'newest' or not f.sort else '' }}>{{ _('Most Recent') }}</option>
                 <option value="oldest" {{ 'selected' if f.sort == 'oldest' else '' }}>{{ _('Oldest First') }}</option>
                 <option value="title_asc" {{ 'selected' if f.sort == 'title_asc' else '' }}>{{ _('Title A–Z') }}</option>
@@ -482,6 +486,7 @@
                 <option value="year_desc" {{ 'selected' if f.sort == 'year_desc' else '' }}>{{ _('Year (Newest)') }}</option>
                 <option value="year_asc" {{ 'selected' if f.sort == 'year_asc' else '' }}>{{ _('Year (Oldest)') }}</option>
                 <option value="rating" {{ 'selected' if f.sort == 'rating' else '' }}>{{ _('Your Rating') }}</option>
+                <option value="series" {{ 'selected' if f.sort == 'series' else '' }}>{{ _('Series') }}</option>
             </select>
         </div>
     </div>
@@ -540,8 +545,9 @@
     <link rel="stylesheet" href="{{ base_path }}/static/css/browse-nojs.css">
     <h1 class="text-2xl font-bold mb-4">{{ _('Browse') }}</h1>
     <form method="GET" action="{{ base_path }}/browse" class="space-y-2 mb-4">
+        {# The sort only when the address names one: a search without one is ranked. #}
         {% for name, value in initial_filters.items() %}
-        {% if value and name not in ('media_type_filter', 'media_types_filter', 'q') %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
+        {% if value and name not in ('media_type_filter', 'media_types_filter', 'q') and (name != 'sort' or request.query_params.get('sort')) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
         {% endfor %}
         <label for="nojs-search">{{ _('Search') }}</label>
         <input id="nojs-search" name="q" value="{{ initial_query or '' }}" class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2">

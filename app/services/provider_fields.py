@@ -6,17 +6,22 @@ required, and any other field of the wrong type is left out. One null or odd
 field must not lose the book it belongs to.
 
 None of these raise, whatever the value is. A value is never converted: a
-string is not a one-entry list, and "320" is not a number.
+string is not a one-entry list, and "320" is not a number. The one change made
+to a text: lone surrogates, which cannot be stored or sent, are dropped.
 """
 
 import math
 
 from app.row_ids import fits_sqlite_int
+from app.services.bib_normalize import drop_surrogates
 
 
 def text(value) -> str | None:
-    """A string that is not blank, exactly as it came."""
-    return value if isinstance(value, str) and value.strip() else None
+    """A string that is not blank, without lone surrogates, otherwise as it came."""
+    if not isinstance(value, str):
+        return None
+    value = drop_surrogates(value)
+    return value if value.strip() else None
 
 
 def whole(value) -> int | None:
@@ -45,7 +50,7 @@ def objects(value) -> list[dict]:
 
 def texts(value) -> list[str]:
     """Every `text` in a list. A bare string gives none."""
-    return [v for v in value if text(v) is not None] if isinstance(value, list) else []
+    return [t for v in value if (t := text(v)) is not None] if isinstance(value, list) else []
 
 
 def first_text(value) -> str | None:

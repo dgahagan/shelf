@@ -1,8 +1,8 @@
-"""Pick one consecutive slice of the E2E suite, for CI's parallel jobs.
+"""Pick one consecutive slice of a suite, for CI's parallel jobs.
 
-A slice is a run of whole files in collection order. The files inside it still
-share one server and see each other's rows, as in the full serial run. Only the
-rows of files in other slices are missing.
+A slice is a run of whole files in collection order. In the E2E suite the files
+inside it still share one server and see each other's rows, as in the full serial
+run. Only the rows of files in other slices are missing.
 """
 
 

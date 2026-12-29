@@ -1,0 +1,32 @@
+{# Custom links: the server admin's own links on the item page. No Alpine. The
+   rows come from the settings context, always custom_links_rows|length of them,
+   so nothing has to be added or removed in the browser. A blank row is no link. #}
+    <!-- Custom links -->
+    <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" data-testid="custom-links-block">
+        <h2 class="text-lg font-semibold mb-1">{{ _('Custom links') }}</h2>
+        <p class="text-sm text-shelf-muted mb-2">{{ _('Show links on every item page that look the item up somewhere else, such as your public library, a local bookstore or another app you host. Shelf only builds the link and never contacts the site.') }}</p>
+        <p class="text-sm text-shelf-muted mb-4">{{ _('An address can use {title}, {author} and {isbn}. A link is hidden when the item has no value for one it uses. To remove a link, clear its name and address.') }}</p>
+        <form method="POST" action="{{ base_path }}/api/settings/custom-links" class="space-y-4" data-keep-edits
+              hx-post="{{ base_path }}/api/settings/custom-links" hx-target="#custom-links-message" hx-swap="innerHTML" hx-sync="this:replace">
+            {% for row in custom_links_rows %}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label for="custom_link_name_{{ loop.index }}" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Name of link %(number)s', number=loop.index) }}</label>
+                    <input type="text" id="custom_link_name_{{ loop.index }}" name="custom_link_name_{{ loop.index }}" maxlength="{{ custom_links_max_name }}" autocomplete="off"
+                           value="{{ row.name }}"{% if loop.first %} placeholder="{{ _('City Library') }}"{% endif %}
+                           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="custom_link_url_{{ loop.index }}" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Address of link %(number)s', number=loop.index) }}</label>
+                    <input type="text" inputmode="url" id="custom_link_url_{{ loop.index }}" name="custom_link_url_{{ loop.index }}" maxlength="{{ custom_links_max_url }}" autocomplete="off" autocapitalize="off" spellcheck="false"
+                           value="{{ row.url }}"{% if loop.first %} placeholder="https://library.example.org/search?q={title}"{% endif %}
+                           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text font-mono focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                </div>
+            </div>
+            {% endfor %}
+            <div id="custom-links-message" data-form-message class="empty:hidden"></div>
+            <button type="submit" id="custom-links-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+                {{ _('Save') }}
+            </button>
+        </form>
+    </div>

@@ -57,6 +57,7 @@ INSTANCE = {
     ("POST", "/api/settings"),
     ("POST", "/api/settings/backup"),
     ("POST", "/api/settings/buy-links"),
+    ("POST", "/api/settings/custom-links"),
     ("POST", "/api/settings/display"),
     ("POST", "/api/settings/features/{key}"),
     ("POST", "/api/settings/features/{key}/enable"),

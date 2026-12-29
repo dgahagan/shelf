@@ -12,7 +12,7 @@ import re
 import httpx
 
 from app import config
-from app.services import outbound, provider_result
+from app.services import bib_normalize, outbound, provider_result
 
 logger = logging.getLogger(__name__)
 RESOURCE_URL = config.ISSN_PORTAL_URL_DEFAULT  # alias of the default; lookup() resolves at call time
@@ -45,8 +45,8 @@ def _canonical_issn(value: str | None) -> str | None:
 def _text(value) -> str | None:
     """Return a useful human-readable scalar from common JSON-LD shapes."""
     if isinstance(value, str):
-        value = value.strip()
-        return value or None
+        # The portal wraps a title's article in non-sorting marks (G26).
+        return bib_normalize.nfc(value) or None
     if isinstance(value, list):
         for item in value:
             text = _text(item)

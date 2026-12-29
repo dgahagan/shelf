@@ -143,13 +143,17 @@ def _work_key(edition_data: dict) -> str | None:
     return next((key for key in keys if WORK_KEY.fullmatch(key)), None)
 
 
-async def _fetch_work(work_key: str, client: httpx.AsyncClient) -> dict | None:
+async def _fetch_work(work_key: str, client: httpx.AsyncClient, *,
+                      failed: list[str] | None = None) -> dict | None:
     """Fetch a work record (e.g. '/works/OL27448W'). Returns the object or None.
 
     The key is spliced into the URL, so a malformed one gets no request. A
     body that is not a JSON object is None too, without a raise (G47): the
     synopsis path calls this and catches only `httpx.HTTPError`. A transport
     error still raises.
+
+    `failed`, a list the caller hands in, gets "openlibrary" for any status but
+    200 and 404. A 404 is an answer.
     """
     if not isinstance(work_key, str) or not WORK_KEY.fullmatch(work_key):
         return None
@@ -161,6 +165,8 @@ async def _fetch_work(work_key: str, client: httpx.AsyncClient) -> dict | None:
     )
     resp = await outbound.follow(client, resp)
     if resp.status_code != 200:
+        if failed is not None and resp.status_code != 404:
+            failed.append("openlibrary")
         return None
     try:
         work = resp.json()
@@ -221,7 +227,7 @@ async def _fetch_author_name(author_key: str, client: httpx.AsyncClient) -> str 
     resp = await outbound.follow(client, resp)
     if resp.status_code != 200:
         return None
-    return resp.json().get("name")
+    return text(resp.json().get("name"))
 
 
 def _work_description(work: dict | None) -> str | None:
@@ -234,9 +240,11 @@ def _work_description(work: dict | None) -> str | None:
     return text(desc.get("value") if isinstance(desc, dict) else desc)
 
 
-async def get_work_description(work_key: str, client: httpx.AsyncClient) -> str | None:
-    """Fetch a work record (e.g. '/works/OL27448W') and return its description."""
-    return _work_description(await _fetch_work(work_key, client))
+async def get_work_description(work_key: str, client: httpx.AsyncClient, *,
+                               failed: list[str] | None = None) -> str | None:
+    """Fetch a work record (e.g. '/works/OL27448W') and return its description.
+    `failed` is `_fetch_work`'s."""
+    return _work_description(await _fetch_work(work_key, client, failed=failed))
 
 
 _SEARCH_FIELDS = ("key,title,subtitle,author_name,first_publish_year,publisher,cover_i,isbn,"
@@ -254,7 +262,8 @@ async def search_books(query: str, client: httpx.AsyncClient, limit: int = 10,
 
 
 async def search_by_title_author(title: str, author: str | None, client: httpx.AsyncClient,
-                                 limit: int = 5, lang: str = "en") -> list[dict]:
+                                 limit: int = 5, lang: str = "en", *,
+                                 failed: list[str] | None = None) -> list[dict]:
     """Field-scoped search — Open Library matches the title itself (including
     alternate titles, so '1984' finds 'Nineteen Eighty-Four'). It matches words,
     not whole titles, so another volume or a longer title can come first, and
@@ -268,11 +277,17 @@ async def search_by_title_author(title: str, author: str | None, client: httpx.A
     `app/routers/items_common.py`, `app/services/synopsis.py`) are untouched:
     `items_common.py` sits on the ISBN scan path and `intake.py` belongs to a
     different plan, so widening this contract is out of scope here.
+
+    `failed`, a list the caller hands in, gets "openlibrary" when the search was
+    not answered (`provider_result.unanswered`).
     """
     params = {"title": title}
     if author:
         params["author"] = author
-    return (await _search(params, client, limit, lang)).payload or []
+    result = await _search(params, client, limit, lang)
+    if failed is not None and provider_result.unanswered(result):
+        failed.append(result.provider)
+    return result.payload or []
 
 
 def _record_names(found: dict) -> list[str]:

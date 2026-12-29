@@ -34,7 +34,7 @@ from app.auth import require_role
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import bgg, bgg_tags, cover_fill, covers, fill_sessions, gameupc, item_write, provider_result, restore_report, scan_outcome
+from app.services import bgg, bgg_tags, cover_fill, covers, fill_sessions, gameupc, item_write, player_limits, provider_result, restore_report, scan_outcome
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, insert_item
@@ -507,6 +507,7 @@ async def refresh_board_game(item_id: RowId, _=Depends(require_role("editor"))):
                 return _refresh_gone()
             fields = {key: new[key] for key in _REFRESH_FIELDS
                       if new.get(key) not in (None, "") and now[key] in (None, "")}
+            player_limits.drop_inverted(now, fields)
             # A title corrected to BGG's name during the lookup is the user's.
             if (meta.get("title") and now["title"] == item["title"]
                     and now["title"].strip().casefold() == meta["title"].strip().casefold()

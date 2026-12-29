@@ -23,7 +23,6 @@ import pytest
 from playwright.sync_api import expect, sync_playwright
 
 from tests.e2e import still_running
-from tests.e2e.shard import in_shard, parse_shard
 
 APP_DIR = Path(__file__).parents[2]  # shelf/
 ADMIN_USERNAME = "e2eadmin"
@@ -631,6 +630,10 @@ def _boot_server(
                     # Production parity: entrypoint.sh starts uvicorn this way, and the
                     # app does the forwarded-header walk itself (D10).
                     "--no-proxy-headers",
+                    # route.fetch() runs in Playwright's own client. It can reuse a
+                    # connection just as uvicorn closes it at its default 5 s: the
+                    # likely cause of one "socket hang up" on GitHub.
+                    "--timeout-keep-alive", "120",
                 ],
                 cwd=str(APP_DIR),
                 env=env,
@@ -1404,28 +1407,8 @@ _ENV_RETRY_LINES_KEY = pytest.StashKey[list]()
 _RECORD_ATTACHED_KEY = pytest.StashKey[bool]()
 _CONFIG: list = []  # the session's config, set by pytest_configure
 # Playwright's own waits end after 30 seconds, so a healthy test this long is a
-# chain of waits. A CI slice has 50 minutes: a hang is named long before that.
+# chain of waits. A CI slice has 60 minutes: a hang is named long before that.
 _STILL_RUNNING_AFTER = 300
-
-
-def pytest_addoption(parser):
-    parser.addoption("--e2e-shard", metavar="I/N", help="run slice I of N of the E2E suite (CI)")
-
-
-# trylast: -m must drop its tests first, or the slices are cut from the wrong list.
-@pytest.hookimpl(trylast=True)
-def pytest_collection_modifyitems(config, items):
-    value = config.getoption("--e2e-shard", default=None)
-    if value is None:
-        return
-    try:
-        index, total = parse_shard(value)
-    except ValueError as exc:
-        raise pytest.UsageError(f"--e2e-shard: {exc}") from exc
-    keep = in_shard([item.nodeid.split("::")[0] for item in items], index, total)
-    dropped = [item for item, kept in zip(items, keep, strict=True) if not kept]
-    items[:] = [item for item, kept in zip(items, keep, strict=True) if kept]
-    config.hook.pytest_deselected(items=dropped)
 
 
 def pytest_configure(config):

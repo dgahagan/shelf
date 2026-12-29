@@ -251,7 +251,7 @@ def test_scan_lookup_reports_in_trash_then_restore_updates_card_and_history(
 
         results = pg.locator("#scan-results")
         expect(results.locator(".scan-result")).to_have_count(2)
-        expect(results).to_contain_text("in_trash")
+        expect(results).to_contain_text("in Trash")
         expect(results).to_contain_text("restored")
 
         assert_page_clean(pg)

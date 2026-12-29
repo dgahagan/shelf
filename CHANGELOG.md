@@ -5,10 +5,192 @@ All notable changes to Shelf are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
 ### Changed
 
 - On Home, swipe along **Recently added** or use Previous and Next to check up
   to 24 additions. Without JavaScript you still get the first eight and See more.
+
+### Fixed
+
+- **Your music** used to stop at 250 releases. Use **Next** and **Previous** to
+  reach the rest in artist and title order. The count shows where you are in
+  your collection, and turning a page doesn't search MusicBrainz again.
+
+## [0.165.1] - 2026-12-29
+
+A translation release.
+
+### Changed
+
+- **Simplified Chinese is complete again.** Every text added since 0.120.0 is translated, about a
+  thousand of them. Contributed by [@litong5969](https://github.com/litong5969) in
+  [#356](https://github.com/dgahagan/shelf/pull/356).
+
+## [0.165.0] - 2026-12-29
+
+This release is about finding things. Until now, a search only found the exact text you typed, so
+"willow and maple" did not find *Maple & Willow Together*. Both the idea and the work are by
+[@danjurgens](https://github.com/danjurgens).
+
+### Added
+
+- **Browse shows the best match first.** A search in the usual order is now sorted by
+  how well each item fits, and **Best Match** is a new sort order. A sort you chose stays. In the
+  API it is `sort=best`; `newest` is still the default there. See
+  [Search tips](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/browse-and-search.md#search-tips).
+  Contributed by [@danjurgens](https://github.com/danjurgens) in
+  [#353](https://github.com/dgahagan/shelf/pull/353).
+
+### Changed
+
+- **Browse finds the words you type in any order.** "willow and maple" now finds *Maple & Willow
+  Together*: every main word must be there, and capitals, accents, punctuation and small words such
+  as "and" no longer matter. The subtitle and the series name are searched too. What a search found
+  before, it still finds. `q` in the API finds more in the same way.
+  Contributed by [@danjurgens](https://github.com/danjurgens) in
+  [#353](https://github.com/dgahagan/shelf/pull/353).
+
+## [0.164.3] - 2026-12-29
+
+This release is about small things that went wrong without a good explanation.
+
+### Changed
+
+- **A refused edit keeps what you typed.** When Shelf refuses a change on the edit page, for example
+  an ISBN with a wrong check digit, the reason now stands directly above **Save**. Everything you
+  typed stays, and so does a cover file you chose. See
+  [Items](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md).
+- **Fetch synopsis tells you when it is worth trying again.** *No synopsis found* now means that every
+  source answered. When one did not answer, Shelf says so.
+- **Use result keeps the other results.** When a magazine result cannot be used, the reason appears
+  under it, and you can pick another one without a new search. See
+  [Periodicals](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/periodicals.md).
+
+### Fixed
+
+- **A volume number from Google Books is saved only when it is a number.** A text such as "1-3" was
+  saved as it came and broke pages that show the series.
+- **A broken character in a book's title or synopsis no longer stops the scan.** It is left out, and the rest
+  is saved.
+- **The covers line in the log of a Hardcover import is no longer red.** It is not an error.
+
+## [0.164.2] - 2026-12-29
+
+This release is about the long tasks that show their progress, such as a sync, an import or a search
+for missing covers. When Shelf refused to start one, the page only said *Connection lost*.
+
+### Fixed
+
+- **A task that cannot start says why.** The message now tells you that you are signed out, that you
+  are no longer allowed to do this, that you are in no library any more, or that there were too many
+  requests and how many seconds to wait. If you are signed out, you can sign in in another tab and try again;
+  what you typed on the page stays. See
+  [Troubleshooting](https://github.com/dgahagan/shelf/blob/main/docs/troubleshooting.md).
+- **The Hardcover series lookup keeps its count.** When the connection is cut in the middle, the message
+  now says how many series had been found.
+
+## [0.164.1] - 2026-12-29
+
+A round of small corrections.
+
+### Changed
+
+- **Upcoming releases shows every volume.** The page showed the first 500 and left out the rest. It now has
+  **Previous** and **Next**. In the API, `total` at `/api/v1/upcoming` counts all rows; the list
+  itself still ends at 500. See
+  [Series](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md).
+
+### Fixed
+
+- **A search for a missing synopsis or cover says "skipped" when it could not save what it found**,
+  because you had changed the item in the meantime. It used to say that nothing was found.
+- **Player numbers stay in order.** Update from BoardGameGeek, a merge and an archive import could
+  leave a game with "5 to 4 players". A number that would do that is now left out.
+- **The Hardcover export card says that only books go out.** It said *items with an ISBN*, but films,
+  music and games have never been sent.
+- **An oversized cover from Komga or RomM is no longer loaded whole** before it is refused.
+
+## [0.164.0] - 2026-12-29
+
+This release makes it easier to edit a whole series at once: you can sort Browse by series, and
+the books you selected stay selected after an edit. Both were asked for by
+[@originalnunch](https://github.com/originalnunch).
+
+### Added
+
+- **Browse sorts by series.** The new sort order **Series** lists items by series name and then by
+  volume, in the same order as the Series page, so 3.9 comes before 3.10. Items without a number
+  come last in their series, and items without a series come at the end. The API and saved searches
+  know it as `sort=series`. See
+  [Sorting](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/browse-and-search.md#sorting).
+
+### Changed
+
+- **Your selection stays after a bulk edit.** After you change the type, add a tag, set who can see
+  the items or mark them as digitized, the same items are still selected, so you can make the next
+  change at once. Press **Done** when you are finished. Nothing stays selected if somebody else
+  signed in or the library was switched in the meantime. See
+  [Bulk editing](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/browse-and-search.md#bulk-editing).
+- **The bar says when a selected item is out of sight.** It reads *3 selected, 3 not in the list*
+  when a filter or a search hides selected items, or when they are further down and not loaded yet.
+  Actions still apply to them.
+
+### Fixed
+
+- **A book with an odd volume number no longer breaks its pages.** An old entry that holds text in
+  place of a number is now treated as having no number.
+
+## [0.163.1] - 2026-12-29
+
+This release tidies up what you see when you scan a magazine, and the words in **Recent scans**.
+
+### Fixed
+
+- **Magazine titles arrive without stray boxes.** Some titles from the ISSN register, such as
+  *The New Yorker*, held two invisible marks that showed as boxes and were saved with the title.
+  They are now removed. A title you saved earlier keeps them until you edit it; the name of the
+  publication is corrected when you add its next issue.
+- **A failed magazine search says why.** When Google Books limited the requests, rejected the key
+  or could not be reached, the search said that no titles matched and advised a shorter title. Now
+  it says what went wrong. **Use result** does the same. See
+  [Periodicals](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/periodicals.md).
+- **Recent scans uses plain words.** Several scans were listed with an internal name, such as
+  `periodical_confirm` or `already_checked_out`. They now read *to confirm*, *already lent*, *in
+  Trash* and so on, the same words as on the scan card, and *read*, *watched* or *finished* by the
+  type of the item.
+
+## [0.163.0] - 2026-12-28
+
+This release lets you go from a book in Shelf to the same book somewhere else, such as your
+public library's catalog, without copying the title. The links were proposed and built by
+[@danjurgens](https://github.com/danjurgens).
+
+### Added
+
+- **Custom links on the item page.** A server admin can add up to five links that look an item
+  up somewhere else, such as a public library's catalog, a local bookstore or another app on
+  the same server. The address can use the item's title, author and ISBN, and a link is hidden
+  when the item lacks a value it needs. Shelf only builds the link and never contacts the site.
+  Nothing shows until you add one under Settings → Library → **Custom links**. See
+  [Custom links](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/settings.md#custom-links).
+  Contributed by [@danjurgens](https://github.com/danjurgens) in
+  [#344](https://github.com/dgahagan/shelf/pull/344).
+
+## [0.162.3] - 2026-12-28
+
+This release is about photos of a shelf that holds a book from your wishlist. A misread
+ISBN could mark the wrong wish as owned when the wish has the name of its series.
+
+### Fixed
+
+- **Photo Intake no longer buys a wish that is named like its series.** With *Dune* on your
+  wishlist, a photo of *Dune: House Atreides* whose ISBN was misread as that of *Dune* marked
+  *Dune* as owned, and *House Atreides* was not added. Now such a row comes back for you to
+  check when the authors differ or the wish is named like its series. *Outliers: The Story of
+  Success* still counts as your wish *Outliers*. When the photo shows no author and the wish has
+  no series, Shelf cannot tell and still believes the ISBN. See
+  [Photo Intake](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/photo-intake.md).
 
 ## [0.162.2] - 2026-12-28
 
@@ -10840,6 +11022,15 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.165.1]: https://github.com/dgahagan/shelf/releases/tag/v0.165.1
+[0.165.0]: https://github.com/dgahagan/shelf/releases/tag/v0.165.0
+[0.164.3]: https://github.com/dgahagan/shelf/releases/tag/v0.164.3
+[0.164.2]: https://github.com/dgahagan/shelf/releases/tag/v0.164.2
+[0.164.1]: https://github.com/dgahagan/shelf/releases/tag/v0.164.1
+[0.164.0]: https://github.com/dgahagan/shelf/releases/tag/v0.164.0
+[0.163.1]: https://github.com/dgahagan/shelf/releases/tag/v0.163.1
+[0.163.0]: https://github.com/dgahagan/shelf/releases/tag/v0.163.0
+[0.162.3]: https://github.com/dgahagan/shelf/releases/tag/v0.162.3
 [0.162.2]: https://github.com/dgahagan/shelf/releases/tag/v0.162.2
 [0.162.1]: https://github.com/dgahagan/shelf/releases/tag/v0.162.1
 [0.162.0]: https://github.com/dgahagan/shelf/releases/tag/v0.162.0

@@ -749,8 +749,11 @@ of Shelf is probably applying a smaller limit of its own; see
 This one is Shelf's own inbound limit, not a provider's. In a page it shows
 as a toast, *"Too many requests — try again in N s"*. On the sign-in, setup
 and invite pages the form comes back with *"Too many attempts — try again in
-N s"*. Wait that long and try again. Every refusal also carries a
-`Retry-After` header with the wait in seconds.
+N s"*. A sync, backfill or lookup started from Settings, and the Hardcover import and
+export on Account, show the same words beside their button. Wait that long and
+try again. Every `429` also carries a `Retry-After` header with the wait in
+seconds. A progress stream is refused with a `200` and no such header, so the
+wait is only in the message.
 
 Per-IP limits of 60 requests a minute protect `/api/`, `/share/`, `/join/`
 and the `/login` and `/setup` pages. Signing in (the sign-in form, the

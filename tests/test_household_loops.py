@@ -505,7 +505,7 @@ def test_a_stream_route_and_its_task_see_the_request_scope(admin_client, db):
     db.commit()
     seen = []
 
-    async def resolve(item_id, client, hints=None):
+    async def resolve(item_id, client, hints=None, dropped=None):
         seen.append(_scope_now())
         return None
 

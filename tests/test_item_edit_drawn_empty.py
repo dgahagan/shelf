@@ -49,8 +49,8 @@ def _save(client, item_id, data, error=None):
 
 
 def _loop_keys():
-    """The keys of `update_item`'s loop, read from its source."""
-    tree = ast.parse(inspect.getsource(items.update_item))
+    """The keys of `_save_edit`'s loop, read from its source."""
+    tree = ast.parse(inspect.getsource(items._save_edit))
     [loop] = [n for n in ast.walk(tree) if isinstance(n, ast.For)
               and isinstance(n.target, ast.Name) and n.target.id == "key" and isinstance(n.iter, ast.Tuple)]
     return {e.value for e in loop.iter.elts}

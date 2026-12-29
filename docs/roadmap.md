@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
-| [0.162.1](https://github.com/dgahagan/shelf/releases/tag/v0.162.1) | **Scans are no longer lost.** Firefox sends typed and scanned codes again, which it had not done since 0.148.0. In every browser, a hardware scanner works right after most buttons on **Scan** and **Shelf Fill**, without a click into the barcode field. |
-| [0.162.0](https://github.com/dgahagan/shelf/releases/tag/v0.162.0) | **Confirm a magazine without leaving the page.** The answer takes the place of the card, so you can scan the next one, and a refused card keeps what you typed. German books get their series from the Deutsche Nationalbibliothek. |
-| [0.161.5](https://github.com/dgahagan/shelf/releases/tag/v0.161.5) | **A photo no longer buys a wish for another book.** When Photo Intake reads the ISBN of another volume on your wishlist, the wish stays, and the photographed book waits in the list for you to check. |
-| [0.161.4](https://github.com/dgahagan/shelf/releases/tag/v0.161.4) | **An Audible import in Skip mode links the right volume.** The audiobook of volume 2 no longer shows up as the audiobook of your print volume 1, because the import now uses the subtitle in the file. |
-| [0.161.3](https://github.com/dgahagan/shelf/releases/tag/v0.161.3) | **Export to Hardcover sends books only.** A film, CD or magazine that holds a book's ISBN no longer changes that book's status and rating on your Hardcover shelf. |
+| [0.165.0](https://github.com/dgahagan/shelf/releases/tag/v0.165.0) | **Search by the words you remember.** Browse finds "willow and maple" as *Maple & Willow Together*: any order, no accents, punctuation or small words to worry about, and the best match first. An idea and a contribution by [@danjurgens](https://github.com/danjurgens). |
+| [0.164.3](https://github.com/dgahagan/shelf/releases/tag/v0.164.3) | **A refused edit keeps what you typed.** The reason stands directly above **Save**, and your text and a chosen cover file stay. **Fetch synopsis** tells you when a source did not answer, and a magazine result that cannot be used leaves the other results on the page. |
+| [0.164.2](https://github.com/dgahagan/shelf/releases/tag/v0.164.2) | **A task that cannot start says why.** When Shelf refuses a sync, an import or a search for missing covers, the page no longer says only *Connection lost*. It tells you that you are signed out, that you are no longer allowed to do this, or how many seconds to wait. |
+| [0.164.1](https://github.com/dgahagan/shelf/releases/tag/v0.164.1) | **Upcoming releases shows every volume.** The page stopped after 500 rows; it now has **Previous** and **Next**. A search for a missing synopsis or cover says "skipped" when you changed the item meanwhile, and a game no longer ends up with "5 to 4 players". |
+| [0.164.0](https://github.com/dgahagan/shelf/releases/tag/v0.164.0) | **Browse sorts by series, and your selection stays after a bulk edit.** The new sort order lists items by series name and then by volume. After you change the type, add a tag or make another change in the bar, the same items stay selected for the next one, and the bar says when some of them are out of sight. |
 ---
 
 ## Suggesting something

@@ -87,11 +87,34 @@
     </section>
     {% endif %}
 
-    <section>
-        <div class="flex items-center justify-between gap-4 mb-3">
-            <h2 class="text-lg font-semibold">{{ _('Your music') }}</h2>
-            <span class="text-sm text-shelf-muted">{{ _('%(n)s shown', n=items|length) }}</span>
+    {# Only replace the catalogue. Leave the MusicBrainz form and its results alone. #}
+    {% macro pager() %}
+        <nav aria-labelledby="music-catalogue-title" class="flex flex-wrap items-center justify-between gap-3 my-3 text-sm"
+             hx-target="#music-catalogue" hx-select="#music-catalogue" hx-swap="outerHTML settle:0ms"
+             hx-headers='{"X-Shelf-Page-Owner": "{{ page_owner }}"}'>
+            {% if page > 1 %}
+            <a rel="prev" href="{{ base_path }}/music?page={{ page - 1 }}#music-catalogue-title" hx-get="{{ base_path }}/music?page={{ page - 1 }}"
+               class="px-3 py-2 bg-shelf-hover rounded-lg hover:bg-shelf-border">&larr; {{ _('Previous') }}</a>
+            {% endif %}
+            {% if page < pages %}
+            <a rel="next" href="{{ base_path }}/music?page={{ page + 1 }}#music-catalogue-title" hx-get="{{ base_path }}/music?page={{ page + 1 }}"
+               class="ml-auto px-3 py-2 bg-shelf-hover rounded-lg hover:bg-shelf-border">{{ _('Next') }} &rarr;</a>
+            {% endif %}
+        </nav>
+    {% endmacro %}
+    <section id="music-catalogue" aria-labelledby="music-catalogue-title" hx-sync="this:replace" data-music-address="{{ base_path }}/music?page={{ page }}">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
+            <h2 id="music-catalogue-title" tabindex="-1" aria-describedby="music-count" class="text-lg font-semibold scroll-mt-20">{{ _('Your music') }}</h2>
+            <span id="music-count" class="text-sm text-shelf-muted">
+                {% if pages > 1 %}
+                    {% set pos = offset + 1 if items|length == 1 else (offset + 1) ~ '–' ~ (offset + items|length) %}
+                    {{ _('%(pos)s of %(total)s', pos=pos, total=total) }}
+                {% else %}
+                    {{ _('%(n)s shown', n=items|length) }}
+                {% endif %}
+            </span>
         </div>
+        {% if pages > 1 %}{{ pager() }}{% endif %}
         {% if items %}
         <div class="space-y-2">
             {% for item in items %}
@@ -106,9 +129,13 @@
             </a>
             {% endfor %}
         </div>
+        {% if pages > 1 %}{{ pager() }}{% endif %}
         {% else %}
         <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 text-sm text-shelf-muted">{{ _('No music releases are catalogued yet. Search above to add an exact release.') }}</div>
         {% endif %}
     </section>
 </div>
+{% endblock %}
+{% block head %}
+<script src="{{ base_path }}/static/js/music-pages.js" defer></script>
 {% endblock %}

@@ -4,6 +4,8 @@ English is the source language: every msgid is the English string, and `en`
 has no catalog, so an untranslated string renders as written. The locale
 lives in a contextvar that AuthMiddleware sets once per request, so
 templates, route messages and the JS catalog all read the same value.
+RateLimitMiddleware runs outside it and sets the browser's language for one
+sentence, the error frame of a stream over its limit, then resets it.
 
 Translate at call time, never at import time. A module-level `gettext()`
 runs before any request exists and freezes to English (GOTCHAS.md G154).

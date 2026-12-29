@@ -46,6 +46,34 @@ async def test_lookup_reads_exact_issn_from_linked_open_data():
 
 
 @pytest.mark.asyncio
+async def test_lookup_drops_non_sorting_marks():
+    payload = {
+        "identifier": "0953-6167",
+        "mainTitle": "\x98The \x9cNew Yorker.",
+        "publisher": "\x98The \x9cPress",
+    }
+    fake_fetch = AsyncMock(return_value=httpx.Response(200, json=payload))
+
+    with patch("app.services.issn_portal.outbound.fetch", new=fake_fetch):
+        result = await issn_portal.lookup("0953-6167", object())
+
+    assert result.payload["title"] == "The New Yorker."
+    assert result.payload["series_name"] == "The New Yorker."
+    assert result.payload["publisher"] == "The Press"
+
+
+@pytest.mark.asyncio
+async def test_a_title_of_only_control_characters_is_no_title():
+    payload = {"identifier": "0953-6167", "mainTitle": "\x98\x9c", "name": "VW motoring"}
+    fake_fetch = AsyncMock(return_value=httpx.Response(200, json=payload))
+
+    with patch("app.services.issn_portal.outbound.fetch", new=fake_fetch):
+        result = await issn_portal.lookup("0953-6167", object())
+
+    assert result.payload["title"] == "VW motoring"
+
+
+@pytest.mark.asyncio
 async def test_lookup_requires_the_requested_issn_not_just_a_title():
     fake_fetch = AsyncMock(
         return_value=httpx.Response(200, json=_payload(identifier="0161-7370"))

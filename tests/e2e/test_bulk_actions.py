@@ -135,14 +135,8 @@ def test_bulk_tag_add_then_remove_on_selected_items(live_server, authed_page):
         f"Added {tag_name} to 2 item(s)"
     )
 
-    # The reload landed us back on /browse with select mode reset (view mode
-    # persists via localStorage, select mode does not) — re-select both rows
-    # and remove the tag.
-    authed_page.wait_for_load_state("networkidle")
-    authed_page.locator("[data-testid='view-list']").click()
-    authed_page.get_by_role("button", name="Select", exact=True).click()
-    authed_page.locator(f"tr[data-item-id='{item_a}']").click()
-    authed_page.locator(f"tr[data-item-id='{item_b}']").click()
+    # The reload landed us back on /browse with both rows still selected, so
+    # the tag can be removed at once.
     expect(authed_page.get_by_text("2 selected", exact=True)).to_be_visible()
 
     authed_page.locator("[data-testid='bulk-tag-input']").fill(tag_name)
@@ -199,38 +193,30 @@ def test_bulk_language_apply_then_clear(live_server, authed_page):
     row = authed_page.locator(f"tr[data-item-id='{item_id}']")
     expect(row).to_be_visible()
 
-    def select_item():
-        authed_page.get_by_role("button", name="Select", exact=True).click()
-        row.click()
-        expect(authed_page.get_by_text("1 selected", exact=True)).to_be_visible()
-
     def is_bulk_update(r):
         return "/api/items/bulk-update" in r.url and r.request.method == "POST"
 
     try:
-        select_item()
+        authed_page.get_by_role("button", name="Select", exact=True).click()
+        row.click()
+        expect(authed_page.get_by_text("1 selected", exact=True)).to_be_visible()
         apply_button = authed_page.locator("[data-testid='bulk-language-apply']")
         expect(apply_button).to_be_disabled()
         authed_page.locator("#bulk-language-select").select_option("ja")
         expect(apply_button).to_be_enabled()
-        with authed_page.expect_response(is_bulk_update):
+        # The row is still selected in the page that comes back.
+        with authed_page.expect_navigation():
             apply_button.click()
         assert _language(data_dir, item_id) == "ja"
 
-        authed_page.wait_for_load_state("networkidle")
-        authed_page.locator("[data-testid='view-list']").click()
-        expect(row).to_be_visible()
-        select_item()
-        with authed_page.expect_response(is_bulk_update):
+        expect(authed_page.get_by_text("1 selected", exact=True)).to_be_visible()
+        with authed_page.expect_navigation():
             authed_page.locator("[data-testid='bulk-language-clear']").click()
         assert _language(data_dir, item_id) is None
 
         # A script-qualified code must survive Alpine's x-model and the JSON
         # body with its case intact (zh-Hant, not zh-hant or zh).
-        authed_page.wait_for_load_state("networkidle")
-        authed_page.locator("[data-testid='view-list']").click()
-        expect(row).to_be_visible()
-        select_item()
+        expect(authed_page.get_by_text("1 selected", exact=True)).to_be_visible()
         authed_page.locator("#bulk-language-select").select_option("zh-Hant")
         expect(apply_button).to_be_enabled()
         with authed_page.expect_response(is_bulk_update):

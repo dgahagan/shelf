@@ -2632,6 +2632,9 @@ print('\n'.join(bad) or 'OK: every swap destination is explicit')
   whole; `fetch_capped(..., max_bytes=)` streams, rejects an over-cap
   `Content-Length` without reading, and stops the read at the cap. Use it for
   any outbound fetch whose body size a remote party controls.
+  The Komga and RomM cover downloads were the last two that buffered first
+  (`89eec0b1`, 2026-12-29). A server the user owns gets `retries=0` and no
+  interval: the size limit is the only part it needs.
 - **Verify:** the count of unbounded reads must stay **zero** (zero as of
   2026-11-29):
 
@@ -2983,7 +2986,7 @@ grep -rn "async def _[a-z_]*(.*client" tests/ | head -40
   |---|---|
   | `static/js/app.js` | `SCAN_OK_STATUSES` / `SCAN_WARN_STATUSES` / `SCAN_INFO_STATUSES`, and `scanCardOutcome`'s flags |
   | `app/templates/scan.html` | the camera overlay's `:class` ternary — the final arm is red |
-  | `app/templates/fragments/recent_scans.html` | the `{% elif %}` chain — the `{% else %}` is red, and this row is **persisted**, so a miss stays wrong forever |
+  | `app/templates/fragments/recent_scans.html` | the `{% elif %}` chain — the `{% else %}` is red, and this row is **persisted**, so a miss stays wrong forever. Also `scan_words`: a status without a word shows its stored key (nine did until `afa9afef`, 2026-12-28; `test_scan_status_lists.py` now fails on one) |
   | `fragments/scan_result.html` | **five** enumerations, not one |
 
   **Each host also projects the outcome into its own camera overlay.**
@@ -5925,6 +5928,13 @@ grep -n 'type="submit" class="sr-only"' app/templates/scan.html app/templates/sh
   token or a non-GET bearer the same way. Every other `/api/` path keeps the
   redirect, so a route moved under `/api/v1` changes its anonymous answer
   (`feat/homelab-citizen` T6, `4e5f780`, 2026-10-27).
+- **A stream request gets 200 and an error frame, never the 303.** With
+  `Accept: text/event-stream`, a GET under `/api/` (not `/api/v1`) that is
+  signed out, in no library, refused by the proxy sign-in, below its role or
+  over the limit answers one `{"type":"error"}` frame (G125;
+  `auth.is_stream_request`, plan `refused-streams-say-why`, 2026-12-29). With
+  zero users it is still the `/setup` redirect. A test that sends the header
+  and expects a 303 or a 403 fails.
 - **A signed-in user in no library** gets a **403 page** on a navigation
   (`no_library.html`) and the plain-text `403 No library membership` on
   `/api/` or an htmx request. `/logout` and `/join/…` stay reachable.
@@ -6133,6 +6143,15 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
   "message":…}` frame — every stream consumer in `static/js/` already renders
   that. `features._refusal` branches on `Accept: text/event-stream` first for
   this reason.
+- **Ask `auth.is_stream_request(request)`, not the header alone**, wherever the
+  refused request may be something else than a stream: Auth, the role gates and
+  the limiter do. It wants the header, a GET, and a path under `/api/` that is
+  not `/api/v1`. The header alone would turn a refused *write*, or a refused API
+  client, into a 200. Three older checks were left on their own header test:
+  `features._refusal`, `auth.require_self` and the page-owner check in
+  `AuthMiddleware` (which asks for a GET). Do not copy it from them.
+- **A foreign stream request may read 200 too:** signed out or over the limit,
+  Auth and the limiter answer before the CSRF check. It is refused all the same.
 - **Why:** the browser exposes neither the status nor the body of a failed
   stream to page code; only `onerror` fires, and every consumer's `onerror`
   says "Connection lost". A refusal with a real reason reads as a network
@@ -6661,6 +6680,9 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   which `static/js/app.js` words from the page's own catalog. Keep the fixed
   `"target": "body"`: htmx dispatches `HX-Trigger` on the control that sent
   the request, and a swap that removed it meanwhile swallows the event.
+  **One exception:** the limiter words the error frame of a *stream* itself
+  (G125), in the language of `Accept-Language`, because an `EventSource` cannot
+  read a header. The saved language stays unread there.
   Auth's 403 for `/api` and htmx (no library, a refused proxy sign-in) sends the
   same event with kind `access` and **keeps its text**, which other clients
   read. A plain `fetch` never reads `HX-Trigger`: `app.js` wraps `window.fetch`
@@ -6685,13 +6707,13 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   `shelfRefused` and its `target`: plan `request-edge-limits` review codex-R1
   (`070ae617`, `efa1580c`, 2026-12-10). Kind `access` and the `fetch` wrapper:
   `defect-sweep-2026-12l` (2026-12-24), pinned by `tests/e2e/test_access_lost.py`.
-- **Verify:** there are two `beforeSwap` overrides: Shelf Fill's, scoped to its
-  summary (`static/js/shelf-fill.js`), and Home's Update dialog, scoped to its
-  error slot (`app/templates/home.html`, G241). No `responseHandling` override
-  exists, so the default still applies elsewhere —
+- **Verify:** both find nothing. Every `beforeSwap` listener only *refuses* a
+  swap (Shelf Fill, Home's Update dialog (G241), the scan guard in `app.js`), so
+  the default still applies to a 4xx —
 
 ```bash
-grep -rn "responseHandling\|htmx:beforeSwap\|htmx:before-swap" static/js/ app/templates/ | grep -v vendor
+grep -rnE "shouldSwap *= *true" static/js/ app/templates/ | grep -v vendor
+grep -rn "responseHandling" static/js/ app/templates/ | grep -v vendor
 ```
 
 - **Status:** the silent press is pinned by `tests/e2e/test_refused_presses.py`; the rest
@@ -8811,6 +8833,17 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Evidence:** the Arrange page's automatic sort, 2026-12-23 (diff review
   codex-B1). A move made during the reload was announced and then lost, and
   with the reload stopped **Save order** stayed dead.
+- **Where a press during the reload would be cut off, keep the busy state and
+  clear it after a while instead** (Browse's bulk bar, `reloadAfterBulk`: 10
+  seconds, 2026-12-29). Before clearing it, end the load with `window.stop()`,
+  because a slow load is still out and would cut off the next request. Then take
+  back what was stored for the new page and show its message here: a record left
+  behind selected the items again on a later visit (diff review codex-B1, B4).
+  What the old page still holds must fit what was saved, so set the new
+  selection before the reload too.
+- **Stop the load in a test with a 204**: `page.route(url, lambda r:
+  r.fulfill(status=204))`. `page.evaluate("window.stop()")` hangs, because
+  Playwright's `evaluate` waits while a main-frame load is pending.
 - **Verify:** the sort now reloads only when a copy came or went elsewhere. In
   `static/js/location-order.js`, delete the `setBusy(false);` just above
   `window.location.reload();`, then run
@@ -9463,7 +9496,7 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   stub `/api/recent-scans` when a test counts the cards on the Scan page.
 - **Why:** `make test-e2e` is serial and gives every file one server.
   `make test-e2e-par` gives each worker its own, so it can pass a file that the
-  serial run fails. Local runs are parallel. CI runs three serial slices before a
+  serial run fails. Local runs are parallel. CI runs four serial slices before a
   release is tagged, and a slice sees a clash only between its own files. The
   nightly run on `main` is the only full serial run, and it can find a clash
   after the tag. The check below finds it sooner. A fixture imported into a second
@@ -9677,6 +9710,11 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   timer says. Nothing fails, so the message is simply never seen.
 - **Evidence:** `3626323e` (2026-12-19). `bulkUpdate()` had always called
   `showToast` and then reloaded; found by the plan review of `disc-formats`.
+- **Anything stored for the next page beside the message carries its owner**
+  (`shelfPageOwner()`: person and library) and is used only when it matches.
+  Another tab can sign somebody else in before the reload arrives. The message
+  is always shown (`storeBulkFlash`, 2026-12-29; pinned in
+  `tests/e2e/test_page_owner.py`).
 - **Verify:** `grep -n "showToast\|shelf-bulk-flash\|location.reload" static/js/browse.js`
 - **Status:** pinned by `test_bulk_sets_and_clears_the_disc_format_of_the_films_only`.
 
@@ -9866,14 +9904,22 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
 
 - **Rule:** run the volume pairs of `tests/test_title_scripts.py` through the
   guard itself, both ways round, and add a longer title for each kind of volume
-  mark.
+  mark. For a guard that asks whether a title has words of its own, compare each
+  volume with the **bare** title too. For one that takes equal numbers for one
+  volume, add an edition ("2nd Edition") on both sides and opposite "Volume Two".
 - **Why:** the key can be right and the guard still wrong. A guard that splits
   the title first can drop a sign the key keeps (㊤). A guard that counts shared
-  words lets one differing volume mark be outvoted in a long title.
+  words lets one differing volume mark be outvoted in a long title. And
+  `subtitle_text` keeps the "book" of "Book the First" as a word, which two such
+  volumes beside each other do not show. `subtitle_numbers` reads the 2 of "2nd
+  Edition" too; `_volume_numbers` does not.
 - **Evidence:** 2026-12-24: `synopsis._title_close_enough` accepted 上 for 下
-  while every key test was green.
-- **Verify:** `python -m pytest tests/test_synopsis.py tests/test_title_scripts.py -q -k "TitlesInEveryScript or gives_no_synopsis"`
-- **Status:** pinned for `synopsis.usable_answers` and for its word rule.
+  while every key test was green. 2026-12-28: plan review of
+  `photo-wish-named-like-its-series` (codex-R1, `89e68672`), and its diff review: a
+  shared edition number bought the wrong wish.
+- **Verify:** `python -m pytest tests/test_synopsis.py tests/test_title_scripts.py tests/test_title_match.py -q -k "TitlesInEveryScript or gives_no_synopsis or OnlyTheFirstTitleGoesOn"`
+- **Status:** pinned for `synopsis.usable_answers`, for its word rule, and for
+  `title_match.only_first_goes_on` and `name_one_volume`.
 
 ## G303 — When a test changes an item to another type
 
@@ -10154,3 +10200,55 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k inside_the_submit`
 - **Status:** pinned for the scan queue, by a page script that drops a nested submit
   as Firefox does.
+
+## G331 — When a test is red on GitHub only
+
+- **Rule:** look for what differs between the runs before calling it chance, and
+  take the difference out of the test:
+  - **SQLite.** GitHub's runners have 3.45.1. A query plan can differ there:
+    `make test-sqlite` runs the plan tests on that version.
+  - **The speed.** Wait for the thing itself (a toast, a request that has ended),
+    never for a drawn frame or an idle network after a press. Six times slower:
+    `ctx.new_cdp_session(page).send("Emulation.setCPUThrottlingRate", {"rate": 6})`.
+  - **The input.** A port or a row id in a picture gives another picture on every
+    run, and ZXing cannot read about one good code in forty. Store a fixed address.
+  - **An idle connection.** uvicorn closes one after 5 s, and Playwright's own
+    client (`route.fetch`) can reuse it at that moment: "socket hang up". The
+    browser suite's server keeps idle connections for 120 s.
+- **A job that never ends can be a red test.** `assert` on two long, different
+  texts makes pytest compute their difference, which takes minutes for each
+  translation catalog. Compare first, then `pytest.fail` with the first line that
+  differs (`tests/test_i18n_writer.py`). Pull request #351 met this.
+- **Why:** each of the four causes came once in many runs, so running it again made it green
+  and hid the cause.
+- **Evidence:** four such failures in public CI, seen in December 2026; plan
+  `tests-that-fail-only-on-github` (2026-12-29). The toast and order
+  tests then passed 20 times in a row, also in a slowed browser. The label tests
+  passed 19 of 20: once this PC's network changed after the code had been read
+  (`net::ERR_NETWORK_CHANGED`).
+- **Verify:** `make test-sqlite` passes, and
+  `grep -n "timeout-keep-alive" tests/e2e/conftest.py` finds the server's option.
+- **Status:** documented.
+
+## G332 — When a form that was saved can be saved a second time
+
+- **Rule:** after a save, bring the hidden fields that describe the drawn page
+  (`drawn_empty`, `original_rating`, `original_visibility`, `drawn_media_type`) in
+  line with what was sent. Use the sent values: the person may have typed since.
+- **Why:** the route drops a blank in a field that was drawn empty, so that a stale
+  form erases nothing. When the page stays after a save, the list still names the
+  fields the save filled, and clearing one of them is dropped without a word.
+- **Evidence:** diff review of `defect-sweep-2026-12s` (2026-12-29): a note that was
+  saved and then cleared stayed. `redrawSavedForm` in `static/js/item_edit.js`.
+- **Verify:** `python -m pytest tests/e2e/test_item_edit_refused.py -m e2e -k filled_in_by_a_save`.
+- **Status:** documented.
+
+## G333 — When pytest ends with "no active workers" and no failed test
+
+- **Rule:** run the last test file again with `-n 0`. A failure message that holds
+  half a surrogate pair cannot be sent from an xdist worker, so the worker dies.
+- **Why:** the run ends with exit code 3 and a line such as "62 passed", which looks
+  like a broken setup and not like a red test.
+- **Evidence:** `tests/test_scan_surrogates.py` while its fix was missing (2026-12-29).
+- **Verify:** remove `drop_surrogates` from the scan and run that file with `-n 2`.
+- **Status:** documented.
