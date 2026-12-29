@@ -1589,7 +1589,7 @@ msgstr "此会话已结束。重新打开后才能移除扫码记录。"
 
 #: app/routers/fill_sessions.py:345
 msgid "Someone has already filed or removed this one"
-msgstr "已有人归位或移除了这一条"
+msgstr "已有人上架或移除了这一条"
 
 #: app/routers/gifts.py:179 app/templates/fragments/gift_row.html:28
 #: app/templates/fragments/gift_row.html:64
@@ -3103,11 +3103,11 @@ msgstr "该条目已不存在"
 
 #: app/routers/shelf_fill.py:328
 msgid "This session is finished, so nothing was filed."
-msgstr "此会话已结束，未归位任何内容。"
+msgstr "此会话已结束，未上架任何内容。"
 
 #: app/routers/shelf_fill.py:329
 msgid "This session no longer exists, so nothing was filed."
-msgstr "此会话已不存在，未归位任何内容。"
+msgstr "此会话已不存在，未上架任何内容。"
 
 #: app/routers/shelf_fill.py:500
 msgid "Placed at the end of the shelf"
@@ -5544,7 +5544,7 @@ msgstr "开启「音乐」后，免费令牌可让你选择自己拥有的确切
 
 #: app/services/synopsis.py:301
 msgid "Not every source answered, so there may still be a synopsis. Try again later."
-msgstr ""
+msgstr "并非所有来源都有响应，因此仍可能有简介。请稍后再试。"
 
 #: app/services/synopsis.py:302
 msgid "No synopsis found"
@@ -6634,7 +6634,7 @@ msgstr "全部来源"
 
 #: app/templates/browse.html:479
 msgid "Best Match"
-msgstr ""
+msgstr "最佳匹配"
 
 #: app/templates/browse.html:480
 msgid "Most Recent"
@@ -8128,7 +8128,7 @@ msgstr "退出"
 #: app/templates/location.html:6
 #, python-format
 msgid "%(items)s, %(copies)s"
-msgstr "%(items)s,%(copies)s"
+msgstr "%(items)s，%(copies)s"
 
 #: app/templates/fragments/copies_here.html:9 app/templates/location.html:6
 #: app/templates/location.html:49 app/templates/valuation_report.html:73
@@ -8999,7 +8999,7 @@ msgstr "开始会话"
 
 #: app/templates/shelf_fill.html:128
 msgid "A session keeps what you file, and the scans you put aside to decide, so you can stop and come back to it."
-msgstr "会话会保留你归位的内容和暂放待处理的扫码，方便你中途停下、之后再继续。"
+msgstr "会话会保留你上架的内容和暂放待处理的扫码，方便你中途停下、之后再继续。"
 
 #: app/templates/fragments/fill_session_bar.html:27
 #: app/templates/fragments/fill_session_list.html:24
@@ -10199,7 +10199,7 @@ msgstr "稍后处理"
 
 #: app/templates/fragments/fill_decide_later.html:18
 msgid "keep the barcode in this session, file nothing"
-msgstr "把条码留在此会话中，不归位任何内容"
+msgstr "把条码留在此会话中，不上架任何内容"
 
 #: app/templates/fragments/fill_session_bar.html:15
 #, python-format
@@ -10321,7 +10321,7 @@ msgstr "暂放"
 
 #: app/templates/fragments/fill_session_put_aside.html:7
 msgid "Nothing was filed. Decide it later from this session."
-msgstr "未归位任何内容。请稍后在此会话中处理。"
+msgstr "未上架任何内容。请稍后在此会话中处理。"
 
 #: app/templates/fragments/fill_session_refusal.html:12
 msgid "Go on without a session"
@@ -11001,7 +11001,7 @@ msgstr "条码 %(upc)s 对应哪个发行版？"
 #: app/templates/fragments/notices.html:14
 #, python-format
 msgid "%(title)s: %(before)s → %(now)s"
-msgstr "%(title)s:%(before)s → %(now)s"
+msgstr "%(title)s：%(before)s → %(now)s"
 
 #: app/templates/fragments/notices.html:19
 msgid "You switched to another library in the meantime. Reload the page to see its notices."
@@ -11433,7 +11433,7 @@ msgstr "%(name)s 的新名称"
 #: app/templates/fragments/saved_searches.html:73
 #, python-format
 msgid "Delete the saved search %(name)s?"
-msgstr "删除已保存的搜索 %(name)s?"
+msgstr "删除已保存的搜索 %(name)s？"
 
 #: app/templates/fragments/saved_searches.html:74
 #, python-format
@@ -12170,7 +12170,7 @@ msgstr "已处理过"
 
 #: app/templates/fragments/shelf_fill_result.html:1
 msgid "Someone has filed or removed this one, so nothing was filed."
-msgstr "已有人归位或移除了这一条，因此未归位任何内容。"
+msgstr "已有人上架或移除了这一条，因此未上架任何内容。"
 
 #: app/templates/fragments/shelf_fill_result.html:1
 #: app/templates/fragments/shelf_fill_result.html:12
@@ -13090,7 +13090,7 @@ msgstr "浏览器 URL"
 
 #: app/templates/fragments/settings/integrations.html:74
 msgid "Used only for the links Listen on Audiobookshelf, Read on Audiobookshelf and Open in Audiobookshelf. Set it when Shelf reaches Audiobookshelf over a Docker or LAN address but your browser uses a reverse-proxy domain. Leave blank to use the URL above."
-msgstr "仅用于「在 Audiobookshelf 上收听」「在 Audiobookshelf 上阅读」和「在 Audiobookshelf 中打开」链接。当 Shelf 通过 Docker 或局域网地址访问 Audiobookshelf，而你的浏览器使用反向代理域名时，请设置此项。留空则使用上方的 URL。"
+msgstr "仅用于「在 Audiobookshelf 收听」「在 Audiobookshelf 中阅读」和「在 Audiobookshelf 中打开」链接。当 Shelf 通过 Docker 或局域网地址访问 Audiobookshelf，而你的浏览器使用反向代理域名时，请设置此项。留空则使用上方的 URL。"
 
 #: app/templates/fragments/settings/integrations.html:81
 msgid "Bearer token from ABS settings"

@@ -774,7 +774,7 @@ msgstr "恢复失败"
 
 #: static/js/components-settings.js:1070
 msgid "Enter new password (min 8 characters):"
-msgstr "输入新密码（至少 8 个字符）:"
+msgstr "输入新密码（至少 8 个字符）："
 
 #: static/js/components-settings.js:1078
 #, python-brace-format
