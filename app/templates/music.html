@@ -17,7 +17,7 @@
     <div data-testid="music-error" {% if refused_add %}data-page-address="{{ base_path }}/music" {% endif %}role="alert" class="mb-6 rounded-lg border border-shelf-border bg-shelf-card px-4 py-3 text-sm text-shelf-error">{{ error }}</div>
     {% endif %}
 
-    <form method="get" action="{{ base_path }}/music" class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6">
+    <form method="get" action="{{ base_path }}/music" data-busy-submit class="bg-shelf-card border border-shelf-border rounded-xl p-6 mb-6">
         <h2 class="text-lg font-semibold mb-4">{{ _('Find a release') }}</h2>
         <div class="space-y-3">
             <div>
@@ -43,6 +43,11 @@
         </div>
     </form>
 
+    {# A search that found nothing says so, as the item's Match MusicBrainz release
+       does: MusicBrainz answers an empty list as a success, not as no_match. #}
+    {% if (q or artist or barcode or catalog_number) and not results and not error %}
+    <p data-testid="music-no-results" role="status" class="mb-6 rounded-lg border border-shelf-border bg-shelf-card px-4 py-3 text-sm text-shelf-muted">{{ _('No matching releases were found.') }}</p>
+    {% endif %}
     {% if results %}
     <section class="mb-6">
         <h2 class="text-lg font-semibold mb-3">{{ _('Matching releases') }}</h2>
@@ -63,7 +68,7 @@
                         </p>
                     </div>
                     {% if user and user.role in ('admin', 'editor') %}
-                    <form method="post" action="{{ base_path }}/api/music/add" class="space-y-2">
+                    <form method="post" action="{{ base_path }}/api/music/add" data-busy-submit class="space-y-2">
                         <input type="hidden" name="release_id" value="{{ release.musicbrainz_release_id }}">
                         <select name="media_type" required class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
                             {% if not release.shelf_media_type %}
