@@ -102,7 +102,7 @@
             {% endif %}
         </nav>
     {% endmacro %}
-    <section id="music-catalogue" aria-labelledby="music-catalogue-title" hx-sync="this:replace">
+    <section id="music-catalogue" aria-labelledby="music-catalogue-title" hx-sync="this:replace" data-music-address="{{ base_path }}/music?page={{ page }}">
         <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
             <h2 id="music-catalogue-title" tabindex="-1" aria-describedby="music-count" class="text-lg font-semibold scroll-mt-20">{{ _('Your music') }}</h2>
             <span id="music-count" class="text-sm text-shelf-muted">
@@ -135,4 +135,7 @@
         {% endif %}
     </section>
 </div>
+{% endblock %}
+{% block head %}
+<script src="{{ base_path }}/static/js/music-pages.js" defer></script>
 {% endblock %}

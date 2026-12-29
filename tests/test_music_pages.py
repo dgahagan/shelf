@@ -116,3 +116,39 @@ def test_invalid_page_is_rejected_before_lookup(viewer_client, monkeypatch, page
     monkeypatch.setattr(musicbrainz, "search_releases", lookup)
     assert viewer_client.get("/music", params={"q": "Release", "page": page}).status_code == 422
     lookup.assert_not_awaited()
+
+
+@pytest.mark.parametrize("page", [0, -1, -(2 ** 63)])
+def test_non_positive_catalogue_pages_open_the_first_page(viewer_client, db, monkeypatch, page):
+    lookup = AsyncMock()
+    monkeypatch.setattr(musicbrainz, "search_releases", lookup)
+    ids = [_album(db) for _ in range(251)]
+    db.commit()
+
+    first = viewer_client.get("/music", params={"page": page})
+    assert _ids(first) == ids[:250]
+    assert "1–250 of 251" in first.text and 'rel="prev"' not in first.text
+    assert 'data-music-address="/music?page=1"' in first.text
+    assert 'href="/music?page=2#music-catalogue-title"' in first.text
+    headers = {"HX-Request": "true", "HX-Target": "music-catalogue", "X-Shelf-Page-Owner": "another-reader"}
+    redirect = viewer_client.get("/music", params={"page": page}, headers=headers)
+    assert redirect.headers["HX-Redirect"] == "/music?page=1"
+    headers["X-Shelf-Page-Owner"] = first.context["page_owner"]
+    turn = viewer_client.get("/music", params={"page": page}, headers=headers)
+    assert _ids(turn) == ids[:250]
+    assert 'data-music-address="/music?page=1"' in turn.text
+    assert "music-catalogue-title" in turn.headers["HX-Trigger-After-Settle"]
+    lookup.assert_not_awaited()
+
+
+@pytest.mark.parametrize("page", ["abc", MAX_PAGE + 1, -(2 ** 63) - 1])
+def test_local_paging_still_checks_both_bounds(viewer_client, page):
+    assert viewer_client.get("/music", params={"page": page}).status_code == 422
+
+
+@pytest.mark.parametrize("field,value", [("artist", "Band"), ("barcode", "5050505050531"), ("catalog_number", "CD1")])
+def test_a_bad_page_cannot_trigger_a_provider_search(viewer_client, monkeypatch, field, value):
+    lookup = AsyncMock()
+    monkeypatch.setattr(musicbrainz, "search_releases", lookup)
+    assert viewer_client.get("/music", params={field: value, "page": -1}).status_code == 422
+    lookup.assert_not_awaited()

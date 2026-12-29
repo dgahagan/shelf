@@ -8,10 +8,10 @@ import sqlite3
 from typing import Annotated, NamedTuple
 
 import httpx
-from fastapi import APIRouter, Depends, Form, Query, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.row_ids import FormInt, QueryInt, RowId, StoredInt
+from app.row_ids import FormInt, QueryInt, RowId, SQLITE_INT_MIN, StoredInt
 from app import auth, config, features, i18n
 from app.auth import require_role
 from app.features import require_feature
@@ -138,7 +138,7 @@ async def music_page(
     artist: str = Query(""),
     barcode: str = Query(""),
     catalog_number: str = Query(""),
-    page: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 1,
+    page: Annotated[int, Query(ge=SQLITE_INT_MIN, le=MAX_PAGE)] = 1,
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("music")),
 ):
@@ -146,19 +146,19 @@ async def music_page(
     if request.headers.get("HX-Target") == "music-catalogue":
         # A library or reader switch in another tab needs a whole new page.
         if not auth.page_owner_matches(request, request.state.user, request.state.reading_as):
-            # Include the mount even when it is /music. No fragment: the same
-            # address plus a fragment can scroll the old page instead of reloading.
-            return HTMLResponse(headers={"HX-Redirect": f"{config.BASE_PATH}/music?page={page}"})
+            # Keep the mount and omit the fragment so the browser reloads.
+            return HTMLResponse(headers={"HX-Redirect": f"{config.BASE_PATH}/music?page={max(1, page)}"})
         return items_common.with_focus(_music_page(request, page=page), "music-catalogue-title")
 
     q = q.strip()[:200]
     artist = artist.strip()[:200]
     barcode = upc_svc.normalize_barcode(barcode)[:32]
     catalog_number = catalog_number.strip()[:100]
-
     results: list[dict] = []
     error = None
     if q or artist or barcode or catalog_number:
+        if page < 1:  # Clamp local bookmarks only. A bad page must not start an external search.
+            raise HTTPException(status_code=422)
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             result = await musicbrainz.search_releases(
                 q,
@@ -194,7 +194,7 @@ def _music_page(request, *, page=1, q="", artist="", barcode="", catalog_number=
         db.execute("BEGIN")  # Count and fetch from the same snapshot (G228).
         total = db.execute(f"SELECT COUNT(*) FROM items_live i WHERE {where}", music_types).fetchone()[0]
         pages = max(1, (total + _CATALOGUE_PAGE_SIZE - 1) // _CATALOGUE_PAGE_SIZE)
-        page = min(page, pages)  # A bookmarked last page may have disappeared.
+        page = min(max(1, page), pages)  # A bookmarked last page may have disappeared.
         offset = (page - 1) * _CATALOGUE_PAGE_SIZE
         items = db.execute(
             f"""SELECT i.id, i.title, i.authors, i.media_type, i.cover_path,
