@@ -120,7 +120,7 @@ async def browse(
     counts come from the same `browse_counts.filter_counts` helper `/api/search`
     uses, so the first paint and the first OOB swap cannot disagree.
     """
-    values = browse_query.read_values(request.query_params)
+    values = browse_query.read_browse_values(request.query_params)
     type_error = browse_filters.type_selection_error(values)
     if type_error:
         message = i18n.gettext(type_error)
@@ -200,9 +200,7 @@ async def browse(
             else:
                 tag_missing = True
 
-        load_more_url = "/api/search?" + browse_filters.querystring(
-            values, extra=["page=2"]
-        )
+        load_more_url = browse_query.load_more_url(values, 2)
 
         saved_panel = saved_searches.panel(db)
 
@@ -462,7 +460,7 @@ async def item_detail(
             ).fetchall()
             positions = [r["series_position"] for r in siblings]
             whole = [int(p) for p in positions
-                     if p is not None and float(p).is_integer() and float(p) >= 1]
+                     if isinstance(p, (int, float)) and float(p).is_integer() and p >= 1]
             meta = db.execute(
                 "SELECT hc_total, hc_books FROM series_meta_live "
                 "WHERE name = ? COLLATE NOCASE",

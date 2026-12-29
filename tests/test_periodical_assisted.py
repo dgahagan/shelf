@@ -63,6 +63,25 @@ def test_google_periodical_parser_has_no_publisher_without_a_name(publisher):
     assert _magazine(publisher=publisher)["publisher"] is None
 
 
+def test_google_periodical_parser_drops_lone_surrogates():
+    issue = _magazine(
+        title="Popular \ud800Science", publisher="Bon\udc00nier", publishedDate="\ud8002026-03\ud800",
+        description="\ud800About science.", language="e\ud800n",
+        industryIdentifiers=[{"type": "ISSN", "identifier": "2049-3630\ud800"}],
+        imageLinks={"thumbnail": "http://books.google.com/pre\ud800view.jpg"},
+    )
+    assert (issue["title"], issue["publisher"]) == ("Popular Science", "Bonnier")
+    assert (issue["issue_date"], issue["publish_year"]) == ("2026-03", 2026)
+    assert (issue["description"], issue["language"], issue["issn"]) == ("About science.", "en", "2049-3630")
+    assert issue["cover_url"] == "https://books.google.com/preview.jpg"
+
+
+@pytest.mark.parametrize("odd", ["\ud800", 7, ["x"]])
+def test_google_periodical_parser_leaves_out_a_field_that_is_no_text(odd):
+    issue = _magazine(publishedDate=odd, description=odd, language=odd, imageLinks={"thumbnail": odd})
+    assert [issue[k] for k in ("issue_date", "publish_year", "description", "language", "cover_url")] == [None] * 5
+
+
 def test_confirmed_issn_is_checksum_validated():
     assert periodicals.normalise_issn("20493630") == "2049-3630"
     try:
@@ -125,7 +144,7 @@ def test_an_invalid_barcode_in_use_result_leaves_the_card_in_place(admin_client)
 
     assert response.status_code == 200
     assert "valid periodical barcode" in response.text
-    assert response.headers["HX-Retarget"] == "closest [data-periodical-results]"
+    assert response.headers["HX-Retarget"] == "next [data-use-result-message]"
     assert response.headers["HX-Reswap"] == "innerHTML"
 
 
@@ -168,7 +187,7 @@ def test_disappeared_selected_result_retargets_visible_message(admin_client):
         )
 
     assert response.status_code == 200
-    assert response.headers["HX-Retarget"] == "closest [data-periodical-results]"
+    assert response.headers["HX-Retarget"] == "next [data-use-result-message]"
     assert response.headers["HX-Reswap"] == "innerHTML"
     assert "no longer available" in response.text
 
@@ -207,7 +226,19 @@ def test_a_failed_use_result_says_why_and_keeps_the_card(admin_client, result, w
     response = _assist(admin_client, "select", result)
     assert words in response.text
     assert "no longer available" not in response.text
-    assert response.headers["HX-Retarget"] == "closest [data-periodical-results]"
+    assert response.headers["HX-Retarget"] == "next [data-use-result-message]"
+
+
+def test_each_result_has_its_own_message_place_below_its_button(admin_client):
+    found = provider_result.found("google", [
+        {"google_volume_id": v, "title": f"Result {v}"} for v in ("one", "two")])
+    text = _assist(admin_client, "search", found).text
+    articles = re.findall(r"<article.*?</article>", text, re.S)
+    assert len(articles) == 2
+    assert text.count("data-use-result-message") == 2
+    for article in articles:
+        place = re.search(r'<div data-use-result-message class="empty:hidden mt-2"></div>', article)
+        assert place and place.start() > article.index("</button>")
 
 
 def test_a_search_that_matched_nothing_says_so(admin_client):

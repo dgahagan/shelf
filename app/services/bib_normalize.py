@@ -33,19 +33,26 @@ _PUBLISHER_TRIM = " \t\n\r[](),;:.©"
 _C1_CONTROLS = re.compile(r"[\x80-\x9f]")
 
 
+def drop_surrogates(text: str) -> str:
+    """Remove lone surrogates: legal in JSON, but neither a browser reply nor
+    SQLite (the log viewer's table) can hold one."""
+    return text.encode("utf-8", "ignore").decode("utf-8")
+
+
 def nfc(s: str) -> str:
     """Normalize to NFC and strip surrounding whitespace.
 
     Unconditional: MARC21-xml text arrives decomposed (NFD) — "Köhlmeier" is
     "o" + combining diaeresis — so stored text would otherwise diverge from
     the same name coming from a source that hands over precomposed text.
-    MARC non-sorting markers (see `_C1_CONTROLS`) are dropped first, so
-    "\x98Der\x9c Kontrabaß" comes back as "Der Kontrabaß". Every helper below
+    Lone surrogates and MARC non-sorting markers (see `_C1_CONTROLS`) are
+    dropped first, so "\x98Der\x9c Kontrabaß" comes back as "Der Kontrabaß"
+    and a text that is nothing but those comes back as "". Every helper below
     routes its output through this.
     """
     if not s:
         return ""
-    return unicodedata.normalize("NFC", _C1_CONTROLS.sub("", s).strip())
+    return unicodedata.normalize("NFC", _C1_CONTROLS.sub("", drop_surrogates(s)).strip())
 
 
 def invert_name(name: str) -> str:
@@ -238,11 +245,12 @@ def to_iso639_1(code: str | None) -> str | None:
 
     Accepts MARC bibliographic codes ("ger"), Open Library language keys
     ("/languages/ger"), and BCP-47 tags ("de-DE", "de"). Unmappable codes
-    are returned lowercased, not dropped. None/empty input returns None.
+    are returned lowercased, not dropped. None/empty input returns None, and
+    lone surrogates are dropped before that is judged.
     """
     if not code:
         return None
-    code = code.strip()
+    code = drop_surrogates(code).strip()
     if not code:
         return None
     if code.startswith("/languages/"):

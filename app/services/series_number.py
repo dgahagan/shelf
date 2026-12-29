@@ -55,13 +55,9 @@ def parse(text: str | None) -> tuple[float | None, str | None]:
 
 def _number(position: Any) -> float | None:
     """The stored position as a number. An old row can hold text in the REAL
-    column; that counts as no number instead of breaking the page."""
-    if position is None:
-        return None
-    try:
-        return float(position)
-    except (TypeError, ValueError):
-        return None
+    column; that counts as no number instead of breaking the page, also when
+    `float()` would read it ("inf", non-ASCII digits)."""
+    return float(position) if isinstance(position, (int, float)) else None
 
 
 def display(position: float | None, label: str | None) -> str | None:

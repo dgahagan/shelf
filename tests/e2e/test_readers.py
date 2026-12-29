@@ -297,10 +297,11 @@ def test_an_edit_form_left_open_across_a_switch_saves_nothing(live_server, brows
         _switch_to(page_b, base, reader_id)
         page_a.locator("#reading_status").select_option("reading")
         page_a.locator("#notes").fill(f"must not land {world['tag']}")
-        with page_a.expect_response(lambda r: r.url.endswith("/api/page-check")) as resp:
+        with page_a.expect_response(
+                lambda r: r.url.endswith(f"/api/items/{world['item_id']}?reading_as=self")) as resp:
             page_a.get_by_test_id("save-btn").click()
         assert resp.value.status == 409
-        # The page asked first, so it stays, with the text and the reason.
+        # The page stays, with the text and the reason.
         expect(page_a.locator("#toast-container")).to_contain_text(REFUSAL)
         assert page_a.url == f"{base}/item/{world['item_id']}/edit"
         expect(page_a.locator("#notes")).to_have_value(f"must not land {world['tag']}")
@@ -317,7 +318,7 @@ def test_an_edit_form_left_open_across_a_switch_saves_nothing(live_server, brows
         assert not notes
 
         _back_to_me(page_b, base)
-        # The refused question is the one console error tab A may have (G168's converse).
+        # The refused save is the one console error tab A may have (G168's converse).
         _only_errors(page_a, "409")
         assert_page_quiet(page_b)
     finally:

@@ -32,6 +32,7 @@ import httpx
 
 from app import i18n
 from app.config import MAX_TILES_PER_REQUEST
+from app.services import bib_normalize
 from app.services import isbn as isbn_svc
 from app.services.title_match import key_numbers, keys_match, subtitles_differ, title_key
 from app.services.url_origin import display
@@ -134,12 +135,6 @@ class _UnreadableAnswer(Exception):
     """
 
 
-def _drop_surrogates(text: str) -> str:
-    """Remove lone surrogates: legal in JSON, but neither a browser reply nor
-    SQLite (the log viewer's table) can hold one."""
-    return text.encode("utf-8", "ignore").decode("utf-8")
-
-
 def _error_detail(body: object) -> str | None:
     """Pull a human-readable message out of a provider's parsed error body.
 
@@ -151,12 +146,12 @@ def _error_detail(body: object) -> str | None:
     if isinstance(body, dict):
         error = body.get("error")
         if isinstance(error, dict) and isinstance(error.get("message"), str):
-            return _drop_surrogates(" ".join(error["message"].split()))
+            return bib_normalize.drop_surrogates(" ".join(error["message"].split()))
         if isinstance(error, str) and error:
-            return _drop_surrogates(" ".join(error.split()))
+            return bib_normalize.drop_surrogates(" ".join(error.split()))
         message = body.get("message")
         if isinstance(message, str):
-            return _drop_surrogates(" ".join(message.split()))
+            return bib_normalize.drop_surrogates(" ".join(message.split()))
     return None
 
 
@@ -191,13 +186,13 @@ def _clean_title(raw: object) -> str:
     """The title as text, or "" when there is none. 1984 is a book."""
     if _is_whole_number(raw):
         return str(raw)
-    return _drop_surrogates(raw).strip() if isinstance(raw, str) else ""
+    return bib_normalize.drop_surrogates(raw).strip() if isinstance(raw, str) else ""
 
 
 def _clean_authors(raw: object) -> str | None:
     """One comma-separated string; a list keeps only its non-blank text entries."""
     parts = raw if isinstance(raw, list) else [raw]
-    names = [_drop_surrogates(p).strip() for p in parts if isinstance(p, str)]
+    names = [bib_normalize.drop_surrogates(p).strip() for p in parts if isinstance(p, str)]
     authors = ", ".join(n for n in names if n)
     if authors.lower() in ("null", "none", "n/a", "unknown"):
         return None
@@ -266,13 +261,13 @@ def _decode_books(text: str, service: str, unreadable: str) -> list[dict]:
         raw = json.loads(text, parse_int=_parse_int)
     except (ValueError, RecursionError):
         logger.warning("%s vision returned non-JSON output: %s",
-                       service, _drop_surrogates(_clip(text, 200)))
+                       service, bib_normalize.drop_surrogates(_clip(text, 200)))
         raise VisionError(unreadable)
     try:
         return _clean(raw)
     except _UnreadableAnswer:
         logger.warning("%s vision returned JSON that is not a list of books: %s",
-                       service, _drop_surrogates(_clip(text, 200)))
+                       service, bib_normalize.drop_surrogates(_clip(text, 200)))
         raise VisionError(unreadable)
 
 

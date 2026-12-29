@@ -6,6 +6,48 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Browse shows the best match first.** A search in the usual order is now sorted by
+  how well each item fits, and **Best Match** is a new sort order. A sort you chose stays. In the
+  API it is `sort=best`; `newest` is still the default there. See
+  [Search tips](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/browse-and-search.md#search-tips).
+  Contributed by [@danjurgens](https://github.com/danjurgens) in
+  [#353](https://github.com/dgahagan/shelf/pull/353).
+
+### Changed
+
+- **Browse finds the words you type in any order.** "willow and maple" now finds *Maple & Willow
+  Together*: every main word must be there, and capitals, accents, punctuation and small words such
+  as "and" no longer matter. The subtitle and the series name are searched too. What a search found
+  before, it still finds. `q` in the API finds more in the same way.
+  Contributed by [@danjurgens](https://github.com/danjurgens) in
+  [#353](https://github.com/dgahagan/shelf/pull/353).
+
+## [0.164.3] - 2026-12-29
+
+This release is about small things that went wrong without a good explanation.
+
+### Changed
+
+- **A refused edit keeps what you typed.** When Shelf refuses a change on the edit page, for example
+  an ISBN with a wrong check digit, the reason now stands directly above **Save**. Everything you
+  typed stays, and so does a cover file you chose. See
+  [Items](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md).
+- **Fetch synopsis tells you when it is worth trying again.** *No synopsis found* now means that every
+  source answered. When one did not answer, Shelf says so.
+- **Use result keeps the other results.** When a magazine result cannot be used, the reason appears
+  under it, and you can pick another one without a new search. See
+  [Periodicals](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/periodicals.md).
+
+### Fixed
+
+- **A volume number from Google Books is saved only when it is a number.** A text such as "1-3" was
+  saved as it came and broke pages that show the series.
+- **A broken character in a book's title or synopsis no longer stops the scan.** It is left out, and the rest
+  is saved.
+- **The covers line in the log of a Hardcover import is no longer red.** It is not an error.
+
 ## [0.164.2] - 2026-12-29
 
 This release is about the long tasks that show their progress, such as a sync, an import or a search
@@ -10953,6 +10995,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.164.3]: https://github.com/dgahagan/shelf/releases/tag/v0.164.3
 [0.164.2]: https://github.com/dgahagan/shelf/releases/tag/v0.164.2
 [0.164.1]: https://github.com/dgahagan/shelf/releases/tag/v0.164.1
 [0.164.0]: https://github.com/dgahagan/shelf/releases/tag/v0.164.0

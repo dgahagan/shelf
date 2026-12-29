@@ -85,7 +85,7 @@ Filter chips along the top, all combinable:
 
 | Filter | Values |
 |---|---|
-| **Search** | Free text over title, original title, author, narrator, ISBN, ASIN or barcode |
+| **Search** | Words from the title, subtitle, original title, author, series or narrator, in any order; or an ISBN, ASIN or barcode. See [Search tips](#search-tips) |
 | **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game |
 | **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
@@ -271,6 +271,12 @@ Pick the order from the sort list:
 
 - **Most Recent** and **Oldest First** — by the date an item was added. Most
   Recent is the quickest way to check a scanning session.
+- **Best Match** — while you search, the closest titles first. Shelf changes to
+  it by itself when you start a search in the usual order, and back when you
+  clear the search. An order you chose stays, also **Most Recent** when you
+  pick it during a search. A search you saved before **Best Match** existed
+  keeps **Most Recent**. To change that, open it, pick **Best Match**, and
+  replace it as under [Saved searches](#saved-searches).
 - **Title A–Z** and **Title Z–A**
 - **Author** — A to Z. Like the column header, it takes the picked type's word:
   with **Type** set to a music format it reads **Artist**, and so on.
@@ -375,7 +381,18 @@ you can collect items from several searches. The count says how many of them are
 
 ## Search tips
 
-- Search is substring, case-insensitive: `tolk` finds Tolkien.
+- **Type the words you remember, in any order.** Every one must be in the title,
+  subtitle, original title, author, series or narrator, at the start of a word:
+  `pigeon willems` finds *Don't Let the Pigeon Stay Up Late!* by Mo Willems, and
+  `tolk` finds Tolkien. In a script without spaces, such as Chinese or Japanese,
+  a word can be anywhere.
+- **Capitals, accents and punctuation do not matter**, and `and` finds "&":
+  `maple and willow` finds *Maple & Willow Together*, `lillys` finds *Lilly's*
+  and `jose` finds *José*.
+- **Small words are optional**, such as "the", "of" and "and". They are those of
+  the language you use Shelf in. Chinese has none.
+- The text exactly as you typed it still matches too, also in the middle of a
+  word or a number.
 - Type an ISBN, or the barcode of a game or disc, to jump straight to that item.
 - Series filter lives on the [Series](series.md) page rather than here. Browse
   can [sort by series](#sorting).

@@ -32,6 +32,8 @@ If the publication title is missing or wrong, expand **Wrong or missing publicat
 
 When Google Books is rate-limiting requests, rejects the key or cannot be reached, the search says which, and you can search again.
 
+When **Use result** fails, the reason appears under that result. The other results stay, so you can use another one without a new search.
+
 ### After you confirm
 
 The page stays where it is, and the confirmation card is replaced by the answer. It says whether the issue was added, was already there, is now owned, or came back from Trash. It links to the issue, and to all issues of the publication. A cover you chose appears on the card a moment later.

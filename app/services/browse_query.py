@@ -15,11 +15,14 @@ from dataclasses import dataclass
 from app import browse_filters
 from app.services import lists
 from app.services import tags as tags_svc
+from app.services import word_search
 
 # The name is trimmed of spaces only, as `series_names` does for the Series page.
 _SERIES_NAME = "TRIM(COALESCE(i.series_name, ''))"
 
 SORT_OPTIONS = {
+    # Ranks by the search text (`_order`). With none, it is the newest first.
+    "best": ("Best Match", "i.created_at DESC"),
     "newest": ("Most Recent", "i.created_at DESC"),
     "oldest": ("Oldest First", "i.created_at ASC"),
     "title_asc": ("Title A–Z", "i.title COLLATE NOCASE ASC"),
@@ -86,6 +89,25 @@ def read_values(query_params) -> dict:
     return values
 
 
+def read_browse_values(query_params) -> dict:
+    """`read_values` for the Browse page: a search that names no sort is ranked.
+
+    Not for `/api/v1` or a saved search, where no sort means "newest"."""
+    values = read_values(query_params)
+    if values["q"].strip() and not query_params.get("sort"):
+        values["sort"] = "best"
+    return values
+
+
+def load_more_url(values: dict, page: int) -> str:
+    """The address of a later page. It names the sort even when that is
+    "newest", because a search that names none is ranked."""
+    extra = [f"page={page}"]
+    if values["q"].strip() and values["sort"] == "newest":
+        extra.insert(0, "sort=newest")
+    return "/api/search?" + browse_filters.querystring(values, extra=extra)
+
+
 def order_clause(sort: str) -> str:
     """The ORDER BY body for a sort key; unknown keys fall back to newest.
 
@@ -93,6 +115,12 @@ def order_clause(sort: str) -> str:
     added in the same second) keep one order across pages.
     """
     return SORT_OPTIONS.get(sort, SORT_OPTIONS["newest"])[1] + ", i.id ASC"
+
+
+def _order(values: dict) -> tuple[str, list]:
+    """The ORDER BY body for these filter values, and its params."""
+    ranked = word_search.order(values.get("q", "")) if values.get("sort") == "best" else None
+    return ranked or (order_clause(values.get("sort", "")), [])
 
 
 def _row_select() -> str:
@@ -119,9 +147,10 @@ def page(db, values: dict, *, page: int, per_page: int) -> BrowsePage:
     total = db.execute(
         f"SELECT COUNT(*) as c FROM items_live i {where}", params
     ).fetchone()["c"]
+    order, order_params = _order(values)
     rows = db.execute(
-        f"{_row_select()}{where} ORDER BY {order_clause(values.get('sort', ''))} LIMIT ? OFFSET ?",
-        [get_overdue_days(db)] + params + [per_page, offset],
+        f"{_row_select()}{where} ORDER BY {order} LIMIT ? OFFSET ?",
+        [get_overdue_days(db)] + params + order_params + [per_page, offset],
     ).fetchall()
     # Through the module: tests count the calls to prove one query per page.
     tags_by_item = tags_svc.tags_for_items(db, [row["id"] for row in rows])

@@ -57,7 +57,23 @@ def _is_upload_route(endpoint):
     src = _clean_source(endpoint)
     if _annotates_upload(endpoint) or re.search(r"\bFile\(", src):
         return True
-    return "request.form()" in src and ".read(" in src
+    return "request.form()" in src and any(
+        ".read(" in text for text in [src, *map(_clean_source, _form_helpers(endpoint, src))])
+
+
+def _form_helpers(endpoint, src):
+    """The functions the route hands its whole form to: `form = await
+    request.form()`, then `await _save_edit(item_id, form)`. One step, no more."""
+    tree = ast.parse(src)
+    forms = {target.id for node in ast.walk(tree) if isinstance(node, ast.Assign)
+             and "request.form()" in ast.unparse(node.value)
+             for target in node.targets if isinstance(target, ast.Name)}
+    called = {node.func.id for node in ast.walk(tree)
+              if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+              and any(isinstance(arg, ast.Name) and arg.id in forms
+                      for arg in [*node.args, *(k.value for k in node.keywords)])}
+    found = (inspect.unwrap(endpoint).__globals__.get(name) for name in sorted(called))
+    return [f for f in found if inspect.isfunction(f)]
 
 
 _BODY_METHODS = {"POST", "PUT", "PATCH"}
@@ -144,6 +160,33 @@ def test_census_flags_a_throwaway_upload_route_and_it_has_no_row():
         assert not _has_row(path)
     finally:
         app.router.routes[:] = before
+
+
+async def _reads_the_file(form):
+    return await form["cover"].read()
+
+
+def _reads_a_word(form):
+    return form["title"]
+
+
+def test_the_census_follows_a_form_into_the_helper_that_reads_the_file():
+    async def handed_over(request):
+        form = await request.form()
+        return await _reads_the_file(form)
+
+    async def no_file(request):
+        form = await request.form()
+        return _reads_a_word(form)
+
+    async def another_form(request):
+        form = await request.form()
+        await _reads_the_file({})
+        return form
+
+    assert _is_upload_route(handed_over)
+    assert not _is_upload_route(no_file)
+    assert not _is_upload_route(another_form)
 
 
 def test_a_put_upload_at_a_covered_path_is_caught():

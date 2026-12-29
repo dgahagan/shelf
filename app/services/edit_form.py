@@ -7,7 +7,7 @@ cleared here. A value the form showed, or that was typed, is saved as it is or t
 whole save is refused, with one exception: two impossible player limits that a change
 of type took off the screen are cleared, because no message could point at them.
 
-`update_item` calls `settle` under its write lock, with the media type already in
+`_save_edit` calls `settle` under its write lock, with the media type already in
 its canonical form. Nothing here opens a connection or logs (G3).
 """
 
