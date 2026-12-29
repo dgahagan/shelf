@@ -51,6 +51,7 @@ from app.database import get_db
 from app.services import isbn as isbn_svc
 from app.services import periodicals
 from app.services import upc as upc_svc
+from app.services import word_search
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +122,7 @@ def search(user: dict | None, q: str | None) -> list[dict]:
     """Owned items matching `q` in each other library, capped per library.
 
     `q` is the Browse `q` filter's own condition: `BY_NAME["q"].condition(q)`
-    returns `(sql, params)` on alias `i` (seven `LIKE` terms, seven params), so
+    returns `(sql, params)` on alias `i`, so
     this search and Browse cannot drift. The caller passes the already-capped
     `q` (`values["q"]`, cut to 200 characters by `browse_query`), never the raw
     query-string value. An empty or blank `q` returns `[]` and opens nothing.
@@ -134,6 +135,9 @@ def search(user: dict | None, q: str | None) -> list[dict]:
     if not q or not q.strip():
         return []
     where, params = BY_NAME["q"].condition(q)
+    # Ranked, or the cap could leave out the best match. By title when there is
+    # nothing to rank by.
+    order, order_params = word_search.order(q) or ("i.title COLLATE NOCASE, i.id", [])
 
     def fn(db):
         # One statement: the window count and the rows share one snapshot, so a
@@ -141,8 +145,8 @@ def search(user: dict | None, q: str | None) -> list[dict]:
         rows = db.execute(
             "SELECT i.title, i.authors, i.media_type, COUNT(*) OVER () AS total "
             f"FROM items_live i WHERE {where} AND i.owned = 1 "
-            "ORDER BY i.title COLLATE NOCASE, i.id LIMIT ?",
-            [*params, GROUP_CAP],
+            f"ORDER BY {order} LIMIT ?",
+            [*params, *order_params, GROUP_CAP],
         ).fetchall()
         if not rows:
             return []

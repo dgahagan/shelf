@@ -29,7 +29,7 @@ from app import i18n
 from app.i18n import N_
 from app.config import MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
-from app.services import digitization, disc_format, lists, national
+from app.services import digitization, disc_format, lists, national, word_search
 from app.services.locations import SUBTREE_SQL
 from urllib.parse import quote
 
@@ -166,12 +166,19 @@ def _location_or_below(value):
 
 
 def _search(value):
+    """The typed text as it is in one of the columns, or every main word of it in
+    any order (`word_search`). The first half stays whatever the second becomes:
+    it finds an ISBN by its middle and a title in any script."""
     like = f"%{value}%"
-    return (
+    sql, params = (
         "(i.title LIKE ? OR i.authors LIKE ? OR i.isbn LIKE ? OR i.narrator LIKE ? OR i.asin LIKE ?"
         " OR i.original_title LIKE ? OR i.upc LIKE ?)",
         [like, like, like, like, like, like, like],
     )
+    words = word_search.condition(value)
+    if words is None:
+        return sql, params
+    return f"({sql} OR ({words[0]}))", params + words[1]
 
 
 def _owned(value):

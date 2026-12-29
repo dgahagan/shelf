@@ -8,7 +8,7 @@ from typing import Callable, Sequence
 
 from app import household
 from app.config import DATABASE_PATH, COVERS_DIR
-from app.services import national, series_names
+from app.services import national, series_names, word_search
 
 logger = logging.getLogger(__name__)
 
@@ -2795,6 +2795,7 @@ def get_db(path: Path | None = None):
     # disagree. Never use it in a view, index or schema object: a backup
     # opened without get_db() would not have it.
     conn.create_function("book_lang_key", 1, national.book_lang_key, deterministic=True)
+    word_search.register(conn)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     # The soft-delete read seam, and since Households 2b the personal-state

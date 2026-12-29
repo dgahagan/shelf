@@ -660,6 +660,10 @@ for `/browse`, `/api/search` and `/api/v1/items` alike — so a new
 key the registry does not name. Each of the three callers opens `BEGIN`
 first, and `page` opens nothing itself, so the count and the rows (and the
 menus, where the route reads them in the same block) describe one moment.
+The search text and the `best` sort are `app/services/word_search.py`: two SQL
+functions that `get_db()` registers, so no index or schema object holds them
+(a restore refuses the virtual tables FTS5 would need). `q` with no `sort` is
+ranked in Browse only (`read_browse_values`); v1 and a saved search keep `newest`.
 `app/services/series_list.py` serves `/series` (and its `q` search), each series' own page `/series/{name}`, and
 `/api/v1/series`; `checkouts.get_open_loans` shares `OVERDUE_CONDITION`
 with the overdue list and the stats count.

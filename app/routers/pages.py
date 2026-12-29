@@ -120,7 +120,7 @@ async def browse(
     counts come from the same `browse_counts.filter_counts` helper `/api/search`
     uses, so the first paint and the first OOB swap cannot disagree.
     """
-    values = browse_query.read_values(request.query_params)
+    values = browse_query.read_browse_values(request.query_params)
     type_error = browse_filters.type_selection_error(values)
     if type_error:
         message = i18n.gettext(type_error)
@@ -200,9 +200,7 @@ async def browse(
             else:
                 tag_missing = True
 
-        load_more_url = "/api/search?" + browse_filters.querystring(
-            values, extra=["page=2"]
-        )
+        load_more_url = browse_query.load_more_url(values, 2)
 
         saved_panel = saved_searches.panel(db)
 

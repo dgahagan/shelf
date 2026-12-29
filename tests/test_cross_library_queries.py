@@ -88,14 +88,15 @@ def test_search_shapes_and_empty_libraries(owner):
 
 
 def test_search_the_q_condition_is_the_browse_registry_condition(owner):
-    """R8a: the call shape is `condition(q) -> (sql, 7 params)`. The condition
+    """R8a: the call shape is `condition(q) -> (sql, params)`: seven for the
+    text as typed and one for each main word (`word_search`). The condition
     carries no `ESCAPE` (that is Browse's own, unchanged behaviour), so a `%`
     is a wildcard here exactly as it is on the active grid: `q=%` matches every
     owned public row, and still no private one."""
     from app.browse_filters import BY_NAME
 
     sql, params = BY_NAME["q"].condition("x")
-    assert sql.count("?") == len(params) == 7
+    assert sql.count("?") == len(params) == 7 + 1
     _libs(owner["id"], 2)
     _put(2, title="Plain Title", isbn="9786666666665")
     _put(2, title="Hidden Title", isbn="9786666666672", visibility="private")
@@ -107,15 +108,21 @@ def test_search_the_q_condition_is_the_browse_registry_condition(owner):
 
 def test_search_passes_q_to_the_condition_unstripped(owner):
     """The cross-library condition takes `q` exactly as Browse's does, so a
-    leading space finds the same rows in both places (here: neither)."""
+    leading space finds the same rows in both places. It is part of the typed
+    text and no part of a word."""
+    from app.browse_filters import BY_NAME
+
     _libs(owner["id"], 2)
     _put(2, title="Zebra Crossing", isbn="9786666666689")
     user = _user(owner["id"])
-    assert cross_library.search(user, " zebra") == []  # no title holds " zebra"
-    assert cross_library.search(user, "zebra")
-    _put(2, title="A zebra", isbn="9786666666696")
-    [group] = cross_library.search(user, " zebra")
-    assert [r["title"] for r in group["rows"]] == ["A zebra"]
+    _put(2, title="Azebra", isbn="9786666666696")  # "zebra" only inside a word
+    for q, titles in ((" zebra", ["Zebra Crossing"]), ("zebra", ["Zebra Crossing", "Azebra"])):
+        [group] = cross_library.search(user, q)
+        assert [r["title"] for r in group["rows"]] == titles
+        with household.household_scope(2), get_db() as db:
+            where, params = BY_NAME["q"].condition(q)
+            found = {r["title"] for r in db.execute(f"SELECT i.title FROM items_live i WHERE {where}", params)}
+        assert found == set(titles)
 
 
 def test_search_reads_rows_and_count_in_one_statement(owner, monkeypatch):

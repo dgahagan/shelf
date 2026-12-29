@@ -287,6 +287,7 @@
             <!-- Search always visible on mobile -->
             <input type="search" name="q" data-testid="search-input" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
                    x-model="searchQuery"
+                   @input="followSearch()"
                    hx-get="{{ base_path }}/api/search" hx-trigger="keyup changed delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
                    class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden flex-1 min-w-0">
@@ -295,6 +296,7 @@
             <!-- Search (hidden on mobile since it's shown above) -->
             <input type="search" name="q" data-testid="search-input" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
                    x-model="searchQuery"
+                   @input="followSearch()"
                    hx-get="{{ base_path }}/api/search" hx-trigger="keyup changed delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
                    class="hidden sm:block bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden w-48">
@@ -473,6 +475,8 @@
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('sort') }}"
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                {# The order of a search, so there is nothing to choose without one. browse.js moves to it and back. #}
+                <option value="best" :disabled="!searchQuery" {{ 'selected' if f.sort == 'best' else '' }}>{{ _('Best Match') }}</option>
                 <option value="newest" {{ 'selected' if f.sort == 'newest' or not f.sort else '' }}>{{ _('Most Recent') }}</option>
                 <option value="oldest" {{ 'selected' if f.sort == 'oldest' else '' }}>{{ _('Oldest First') }}</option>
                 <option value="title_asc" {{ 'selected' if f.sort == 'title_asc' else '' }}>{{ _('Title A–Z') }}</option>

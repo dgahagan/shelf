@@ -116,7 +116,7 @@ def _link(html, search_id):
 
 CASES = {
     "text with every awkward character": (
-        [("q", 'a+b & c#d %e "f"')], {"book": 'a+b & c#d %e "f" one', "plain": "other"}),
+        [("q", 'a+b & c#d %e "f"'), ("sort", "best")], {"book": 'a+b & c#d %e "f" one', "plain": "other"}),
     "several types as repeated fields": (
         [("media_types_filter", "book"), ("media_types_filter", "dvd")],
         {"book": "A book", "dvd": "A disc", "game": "A game"}),

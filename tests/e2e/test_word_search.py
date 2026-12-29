@@ -1,0 +1,81 @@
+"""The Browse sort follows a search: best match while there is one, newest without (#347)."""
+
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+from tests.e2e.conftest import insert_item
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(scope="module")
+def books(live_server):
+    insert_item(live_server["data_dir"], title="Wordprobe & Willow", media_type="book", isbn="9780009980114")
+    insert_item(live_server["data_dir"], title="Willow Trees of the Wordprobe Valley", media_type="book", isbn="9780009980121")
+
+
+@pytest.fixture
+def browse(live_server, books, authed_page):
+    authed_page.goto(f"{live_server['url']}/browse")
+    authed_page.evaluate("() => { localStorage.removeItem('shelf-sort'); sessionStorage.removeItem('shelf-browse-qs'); }")
+    authed_page.goto(f"{live_server['url']}/browse")
+    yield authed_page
+    authed_page.evaluate("() => { localStorage.removeItem('shelf-sort'); sessionStorage.removeItem('shelf-browse-qs'); }")
+
+
+def _search(page, text):
+    box = page.locator("[data-testid=search-input]:visible")
+    with page.expect_response(lambda r: "/api/search" in r.url) as reply:
+        box.click()
+        box.press("ControlOrMeta+a")
+        box.press_sequentially(text) if text else box.press("Delete")
+    return reply.value.url
+
+
+def test_a_search_is_ranked_and_clearing_it_goes_back(browse):
+    sort = browse.locator("select[name=sort]")
+    expect(sort).to_have_value("newest")
+    expect(sort.locator("option[value=best]")).to_be_disabled()
+
+    assert "sort=best" in _search(browse, "wordprobe and willow")
+    expect(sort).to_have_value("best")
+    expect(browse.locator("#item-grid")).to_contain_text(re.compile("Wordprobe & Willow.*Willow Trees", re.S))
+    expect(browse).to_have_url(re.compile(r"\?q=[^&]*$"))  # the default for a search stays out of the address
+    browse.reload()
+    expect(sort).to_have_value("best")
+
+    assert "sort=newest" in _search(browse, "")
+    expect(sort).to_have_value("newest")
+    expect(browse).to_have_url(re.compile(r"/browse$"))
+
+
+def test_most_recent_picked_during_a_search_stays(browse):
+    sort = browse.locator("select[name=sort]")
+    _search(browse, "wordprobe")
+    expect(sort).to_have_value("best")
+    with browse.expect_response(lambda r: "/api/search" in r.url):
+        sort.select_option("newest")
+    expect(browse).to_have_url(re.compile("sort=newest"))
+    chip = browse.get_by_text("Sort: Most Recent")
+    expect(chip).to_be_visible()
+    assert "sort=newest" in _search(browse, "wordprobe willow")
+    browse.reload()
+    expect(sort).to_have_value("newest")
+
+
+def test_newest_named_in_the_address_stays(browse):
+    browse.goto(browse.url.split("?")[0] + "?sort=newest")
+    assert "sort=newest" in _search(browse, "wordprobe")
+    expect(browse.locator("select[name=sort]")).to_have_value("newest")
+    expect(browse).to_have_url(re.compile("sort=newest"))
+
+
+def test_a_chosen_sort_is_kept_by_a_search(browse):
+    sort = browse.locator("select[name=sort]")
+    with browse.expect_response(lambda r: "/api/search" in r.url):
+        sort.select_option("title_asc")
+    assert "sort=title_asc" in _search(browse, "wordprobe")
+    expect(sort).to_have_value("title_asc")
+    assert "sort=title_asc" in _search(browse, "")
