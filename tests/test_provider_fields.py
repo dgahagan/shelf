@@ -56,6 +56,21 @@ def test_the_list_readers_skip_a_wrong_entry():
     assert pf.first_whole([None, True, "4", BIG, 5, 6]) == 5
 
 
+def test_a_text_loses_its_lone_surrogates():
+    for odd in ("\ud800Dune", "Du\udc00ne", "Dune\udfff"):
+        assert pf.text(odd) == "Dune"
+        assert pf.texts([odd]) == ["Dune"]
+        assert pf.first_text([odd]) == "Dune"
+    for nothing in ("\ud800", "\udc00 \ud800"):
+        assert pf.text(nothing) is None
+        assert pf.texts([nothing, "Dune"]) == ["Dune"]
+        assert pf.first_text([nothing, "Dune"]) == "Dune"
+    # A whole pair is one character, and stays.
+    for kept in (" as it came ", "Dune \U0001f600"):
+        assert pf.text(kept) == kept
+        assert pf.texts([kept]) == [kept]
+
+
 # --- the clients ------------------------------------------------------------
 
 
@@ -272,7 +287,7 @@ VOLUME_FIELDS = {
     "title": "Dune", "subtitle": "A Novel", "authors": "Frank Herbert", "publisher": "Ace",
     "page_count": 604, "description": "Sand.", "publish_year": 1965,
     "cover_url": "https://books.google.com/t?zoom=2", "isbn10": "0306406152",
-    "isbn": "9780306406157", "language": "de", "series_name": "Dune Saga", "series_position": "1",
+    "isbn": "9780306406157", "language": "de", "series_name": "Dune Saga", "series_position": 1,
 }
 
 

@@ -69,7 +69,9 @@ def test_item_edit_refuses_same_upc_on_same_media_type(editor_client, db):
 
 
 def test_upc_error_banners_are_rendered_by_item_edit_template():
-    template = Path("app/templates/item_edit.html").read_text()
+    page = Path("app/templates/item_edit.html").read_text()
+    assert '{% include "fragments/item_edit_refusal.html" %}' in page
+    template = Path("app/templates/fragments/item_edit_refusal.html").read_text()
     assert 'error == "invalid_upc"' in template
     assert 'error == "upc_conflict"' in template
 

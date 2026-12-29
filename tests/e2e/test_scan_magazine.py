@@ -330,14 +330,14 @@ def test_two_cards_of_one_barcode_keep_to_themselves(open_page, where):
     slot = _search(pg, older)
     expect(newer.locator("[data-periodical-results] article")).to_have_count(0)
     slot.get_by_role("button", name="Use result").first.click()
-    expect(slot).to_have_text("That result is gone.")
+    messages = slot.locator("[data-use-result-message]")
+    expect(messages.first).to_have_text("That result is gone.")
+    expect(slot.locator("article")).to_have_count(2)
+    expect(messages.last).to_have_text("")
     expect(newer.locator("[data-periodical-results]")).to_have_text("")
     _keeps(older, {"issue_number": "1"})
 
-    older.get_by_role("button", name="Search", exact=True).click()
-    expect(slot.locator("article")).to_have_count(2)
-    expect(pg.locator(".htmx-added")).to_have_count(0)
-    slot.get_by_role("button", name="Use result").last.click()
+    slot.get_by_role("button", name="Use result").last.click()  # no new search
     expect(older.locator("[data-scan-title]")).to_have_text("Result good")
     expect(pg.locator(".htmx-added")).to_have_count(0)
     expect(_cards(pg, where)).to_have_count(2)
@@ -352,6 +352,27 @@ def test_two_cards_of_one_barcode_keep_to_themselves(open_page, where):
 
     _search(pg, newer)
     expect(older.locator("[data-periodical-results] article")).to_have_count(0)
+    assert_page_quiet(pg)
+
+
+def test_a_second_failure_replaces_the_first(open_page, where):
+    pg = open_page(where)
+    pg.set_viewport_size({"width": 390, "height": 900})
+    _assist(pg)
+    slot = _search(pg, _magazine(pg, where))
+    use = slot.get_by_role("button", name="Use result").first
+    message = slot.locator("[data-use-result-message] p")
+    use.click()
+    expect(message).to_have_text("That result is gone.")
+    message.evaluate("p => p.dataset.first = '1'")
+    use.click()
+    expect(slot.locator("[data-first]")).to_have_count(0)
+    expect(message).to_have_count(1)
+    expect(message).to_have_text("That result is gone.")
+    expect(message).to_be_visible()
+    expect(slot.locator("article")).to_have_count(2)
+    got = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    assert got[0] <= got[1], got
     assert_page_quiet(pg)
 
 

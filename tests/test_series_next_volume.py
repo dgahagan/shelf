@@ -86,6 +86,16 @@ def test_next_volume_by_kind_and_progress(items, expected):
     assert _pick(*items) == expected
 
 
+@pytest.mark.parametrize("odd", ["1-3", "inf", "\u0663"])
+@pytest.mark.parametrize("status", [None, "read"])
+@pytest.mark.parametrize("at", [0, 1, 2], ids=["first", "between", "last"])
+def test_a_position_stored_as_text_changes_nothing(odd, status, at):
+    items = [_vol(1, "read"), _vol(3)]
+    expected = next_volume(items)
+    assert expected["missing"] == 2
+    assert next_volume(items[:at] + [_vol(odd, status)] + items[at:]) == expected
+
+
 def test_every_type_with_a_status_is_in_one_kind():
     assert sorted(t for kind in _KINDS for t in kind) == sorted(STATUS_MEDIA_TYPES)
 

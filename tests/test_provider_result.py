@@ -218,3 +218,11 @@ class TestCombine:
         result = pr.combine([], provider="isbn-cascade")
         assert result.outcome == "no_match"
         assert result.provider == "isbn-cascade"
+
+
+@pytest.mark.parametrize("status", [None, 200, 403, 404])
+@pytest.mark.parametrize("outcome", pr.OUTCOMES)
+def test_unanswered(outcome, status):
+    refused = outcome in ("rejected", "rate_limited", "transport_failed")
+    other_status = outcome == "no_match" and status in (403, 404)
+    assert pr.unanswered(pr.ProviderResult(outcome, "google", None, status)) is (refused or other_status)

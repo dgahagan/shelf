@@ -10229,3 +10229,26 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Verify:** `make test-sqlite` passes, and
   `grep -n "timeout-keep-alive" tests/e2e/conftest.py` finds the server's option.
 - **Status:** documented.
+
+## G332 — When a form that was saved can be saved a second time
+
+- **Rule:** after a save, bring the hidden fields that describe the drawn page
+  (`drawn_empty`, `original_rating`, `original_visibility`, `drawn_media_type`) in
+  line with what was sent. Use the sent values: the person may have typed since.
+- **Why:** the route drops a blank in a field that was drawn empty, so that a stale
+  form erases nothing. When the page stays after a save, the list still names the
+  fields the save filled, and clearing one of them is dropped without a word.
+- **Evidence:** diff review of `defect-sweep-2026-12s` (2026-12-29): a note that was
+  saved and then cleared stayed. `redrawSavedForm` in `static/js/item_edit.js`.
+- **Verify:** `python -m pytest tests/e2e/test_item_edit_refused.py -m e2e -k filled_in_by_a_save`.
+- **Status:** documented.
+
+## G333 — When pytest ends with "no active workers" and no failed test
+
+- **Rule:** run the last test file again with `-n 0`. A failure message that holds
+  half a surrogate pair cannot be sent from an xdist worker, so the worker dies.
+- **Why:** the run ends with exit code 3 and a line such as "62 passed", which looks
+  like a broken setup and not like a red test.
+- **Evidence:** `tests/test_scan_surrogates.py` while its fix was missing (2026-12-29).
+- **Verify:** remove `drop_surrogates` from the scan and run that file with `-n 2`.
+- **Status:** documented.

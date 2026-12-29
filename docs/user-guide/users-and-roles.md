@@ -507,9 +507,9 @@ A few things work differently:
 - Scan and Shelf Fill also keep a list of the codes that were not sent. While
   a code is in it, the message leaves out the advice to reload. See
   [Scans that were not sent](scanning.md#scans-that-were-not-sent).
-- If the person or the library changes at the very moment you save a form, a page
-  opens that says nothing was done, with a link back into Shelf. What you typed is
-  then lost.
+- If the person or the library changes at the very moment you save, some forms open
+  a page that says nothing was done, with a link back into Shelf. What you typed is
+  then lost. The item edit form keeps the page and your text then too.
 - Store Mode has [its own rule for several libraries](wishlist-and-store-mode.md#more-than-one-library).
 
 ## The log viewer

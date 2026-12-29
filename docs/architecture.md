@@ -381,6 +381,8 @@ whatever its method, with
 would follow a 303 and paste the sign-in page into the page on screen. This
 answer never carries a `next` word, because the path is a fragment's and not
 the page's. A page load and a `fetch()` without that header still get the 303.
+The item edit form is marked `data-keep-signed-out`: for it, `app.js` refuses the
+401 at `htmx:beforeOnLoad`, so the page stays with what was typed, and says why.
 
 **A stream is told why.** Without a session, a stream request
 (`auth.is_stream_request`) gets `200` and one error frame that says to sign in
@@ -562,7 +564,8 @@ and a library switch clear the cookie too.
     because an `EventSource` sends no header of ours. `make check-csrf` refuses a
     stream opened any other way.
   - Plain forms: `page_owner=` in the address when the form goes out, after the
-    question below. The item edit form also carries `reading_as=` in its action.
+    question below. The item edit form is not one of them: htmx sends it, with both
+    headers. It still carries `reading_as=` in its address.
 
   Auth compares the values with the person, reader and library it resolved, before
   the route runs: on an unsafe method, and on a `GET` that accepts
@@ -3081,7 +3084,8 @@ its keys), so each client drops a wrong shape before calling. Open Library,
 Google Books and Hardcover's edition and library answers read the list through
 `provider_fields`: a string or a mapping in its place is dropped, and the book
 is kept without authors. `hardcover.search_books` wraps a string instead, since
-that search index sends one author that way. BN (`bn.py`) uses the same funnel after MARC author-relator
+that search index sends one author that way. In all of them a lone surrogate is
+dropped from a name. BN (`bn.py`) uses the same funnel after MARC author-relator
 filtering, preserving distinct coauthors. The other national-bibliography clients
 build their own value: `dnb.py` joins a list that has
 already been through MARC relator filtering and `matches()` de-duplication,
@@ -4003,8 +4007,12 @@ instead of failing the scan. **One odd field is not an unreadable body.** For
 Open Library, Google Books and Hardcover a title is required. Any other field of
 the wrong type is left out, and a list entry of the wrong type is skipped. The
 readers in `services/provider_fields.py` do this; they never raise and never
-convert a value. Open Library's follow-up work and author
-requests sit outside that guard on purpose: they run after the edition is
+convert a value to another type. They change a text in one way: a lone surrogate
+(half of a pair, legal in JSON) is dropped, because it cannot be stored or sent. A
+text with nothing else in it counts as missing. Google can send a volume number as
+text, so `googlebooks.py` converts that one itself, and only when the whole text is a
+plain number: "1-3" gives no position, and the series name stays.
+Open Library's follow-up work and author requests sit outside that guard on purpose: they run after the edition is
 already a hit, so a dead socket there costs fields and leaves the hit
 standing, rather than being laundered into "no such book". A failed work
 fetch costs both the authors and the description. A failed author request
@@ -5617,8 +5625,10 @@ defined in `services/write_targets.py` so the pre-existing
 `InvalidOwned`, `IdentifierInTrash`. Each carries a stable `code` and the `field` it belongs to;
 the message is the sentence a user reads. Routes reduce to one
 `except ItemValueError` and render it on their own surface — the scan card's
-error arm, the edit form's `?error=<code>` banner (copy lives in the
-template, keyed on the code), a `{"ok": false, "message": …}` body, a
+error arm, the edit form's refusal (the words are in
+`fragments/item_edit_refusal.html`, keyed on the code; htmx gets that fragment alone
+with a 200, and a form sent without htmx is redirected to the edit page with
+`?error=<code>`), a `{"ok": false, "message": …}` body, a
 per-row `errors` line on CSV import. Two provider-backed boundaries also
 check the ISBN digit and the location *before* their lookup (`/api/scan`'s
 add mode, `/api/books/add`), so a mistyped value never costs a network call;

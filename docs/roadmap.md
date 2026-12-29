@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.164.2](https://github.com/dgahagan/shelf/releases/tag/v0.164.2) | **A task that cannot start says why.** When Shelf refuses a sync, an import or a search for missing covers, the page no longer says only *Connection lost*. It tells you that you are signed out, that you are no longer allowed to do this, or how many seconds to wait. |
 | [0.164.1](https://github.com/dgahagan/shelf/releases/tag/v0.164.1) | **Upcoming releases shows every volume.** The page stopped after 500 rows; it now has **Previous** and **Next**. A search for a missing synopsis or cover says "skipped" when you changed the item meanwhile, and a game no longer ends up with "5 to 4 players". |
 | [0.164.0](https://github.com/dgahagan/shelf/releases/tag/v0.164.0) | **Browse sorts by series, and your selection stays after a bulk edit.** The new sort order lists items by series name and then by volume. After you change the type, add a tag or make another change in the bar, the same items stay selected for the next one, and the bar says when some of them are out of sight. |
 | [0.163.1](https://github.com/dgahagan/shelf/releases/tag/v0.163.1) | **Magazine titles without stray boxes, and plain words in Recent scans.** A failed magazine search says what went wrong instead of asking for a shorter title, and past scans are listed in the same words as on the scan card. |
 | [0.163.0](https://github.com/dgahagan/shelf/releases/tag/v0.163.0) | **Custom links on the item page.** A server admin can add up to five links that look an item up somewhere else, such as your public library's catalog or another app, with the title, author or ISBN filled in. |
-| [0.162.3](https://github.com/dgahagan/shelf/releases/tag/v0.162.3) | **A longer title no longer buys a wish named like its series.** A photo of *Dune: House Atreides* whose ISBN was misread as that of *Dune* no longer marks your wish *Dune* as owned; the row waits in the list for you to check. |
 ---
 
 ## Suggesting something

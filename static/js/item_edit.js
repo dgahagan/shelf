@@ -222,8 +222,8 @@ function updateEditSectionVisibility(root) {
     });
 }
 
-// A minimum of players above the maximum is held back here, because the route's
-// refusal draws the form anew and loses what was typed. As in the route, a pair that
+// A minimum of players above the maximum is held back here, so the reason stands at
+// the field and nothing is sent. The route checks again. As in the route, a pair that
 // the form was opened with does not stop another edit. A hidden field never holds a
 // save back: the browser could not show why.
 function checkPlayerLimits(root) {
@@ -252,6 +252,27 @@ document.addEventListener('DOMContentLoaded', function () {
     // values that Back restored came without an input event.
     var save = root.querySelector('#item-edit-form [type="submit"]');
     if (save) save.addEventListener('click', function () { checkPlayerLimits(root); });
+});
+
+// After a save the page leaves, but that load can be stopped, and the old form can save
+// again. Its hidden fields then have to say what is stored now: the route drops a blank in
+// a field drawn empty, and a rating or visibility that did not change. By what was sent,
+// because the person may have typed since. A name sent blank stays on the list.
+function redrawSavedForm(form, sent) {
+    var drawn = form.elements.drawn_empty;
+    drawn.value = drawn.value.split(/\s+/).filter(function (name) {
+        return name && !String(sent.get(name) || '').trim();
+    }).join(' ');
+    [['original_rating', 'rating'], ['original_visibility', 'visibility'],
+     ['drawn_media_type', 'media_type']].forEach(function (pair) {
+        if (form.elements[pair[0]] && sent.has(pair[1])) form.elements[pair[0]].value = sent.get(pair[1]);
+    });
+}
+
+document.addEventListener('htmx:afterRequest', function (event) {
+    var form = event.detail.elt, xhr = event.detail.xhr;
+    if (form.id !== 'item-edit-form' || xhr.status !== 200 || !xhr.getResponseHeader('HX-Redirect')) return;
+    redrawSavedForm(form, event.detail.requestConfig.formData);
 });
 
 // The edit form's two ownership checkboxes (#125). Owned and wishlisted are

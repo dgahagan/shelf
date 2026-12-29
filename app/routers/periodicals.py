@@ -130,11 +130,11 @@ def _assist_message(message: str, *, from_result: bool = False) -> HTMLResponse:
     """Return an HTMX-visible assisted-search message without a silent 4xx.
 
     **Use result** targets the whole scan card. `from_result` sends its refusal
-    to the results slot that holds the pressed button instead, so the
-    confirmation form stays and the user can try another result.
+    to the message place under the pressed result instead, so the confirmation
+    form and the results stay and the user can try another one.
     """
     headers = {
-        "HX-Retarget": "closest [data-periodical-results]",
+        "HX-Retarget": "next [data-use-result-message]",
         "HX-Reswap": "innerHTML",
     } if from_result else None
     return HTMLResponse(

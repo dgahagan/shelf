@@ -52,10 +52,11 @@ its home.
   captured on add. It never replaces one you typed, even if you save yours while
   the search is running. If the title, subtitle, author, ISBN or type changes during
   the search, a text it finds is not saved, and Shelf says so: press the button again.
-  **No synopsis found** means that no source gave a fitting
-  text. Shelf says the same when the sources did not answer, so try again later if you
-  expected one. When the press itself failed, for example because your browser lost the
-  connection to Shelf, the line below the button says that instead.
+  **No synopsis found** means that every source Shelf asked gave an answer, and none
+  had a fitting text. When a source did not answer and no text was found, Shelf says
+  *Not every source answered, so there may still be a synopsis. Try again later.*
+  When the press itself failed, for example because your browser lost the connection
+  to Shelf, the line below the button says that instead.
 
   When it searches by title, the author must match and the title must name your
   book, in any script. The subtitle counts as part of the title, on your item and in
@@ -445,11 +446,12 @@ toast says which problem it is: permission denied, or a page not served over
 HTTPS.
 
 **An ISBN you change is checked when you save.** One whose check digit
-doesn't add up is refused with a banner at the top of the form, and **nothing
-else on the form is saved** — correct it or empty the field and save again.
+doesn't add up is refused, and **nothing on the form is saved**. The reason
+appears directly above **Save**. Everything you typed stays, and so does a cover
+file you chose. Correct the ISBN or empty the field, and save again.
 Entering an ISBN-10 stores both forms (the ISBN-13 and the ISBN-10 it
 implies); a 979 ISBN has no ISBN-10 and stores none. Emptying the field
-clears the ISBN. The same banner appears for a media type, location, game
+clears the ISBN. The form is refused in the same way for a media type, location, game
 platform, disc format, status, rating or visibility Shelf doesn't recognise, and for a
 non-number in a number field.
 

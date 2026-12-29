@@ -1318,3 +1318,131 @@ def test_no_rival_writes_between_the_second_reading_and_the_store(db, monkeypatc
 
     assert synopsis.store_if_empty(item_id, seen, "Fetched") is True
     assert probes and all(probe.startswith("locked") for probe in probes), probes
+
+
+# --- A source that did not answer is not a miss ---------------------------
+
+UNANSWERED = "Not every source answered, so there may still be a synopsis. Try again later."
+NOT_FOUND = "No synopsis found"
+SOURCES = ("google-isbn", "hardcover", "openlibrary-search", "openlibrary-work", "google-search")
+
+
+def _wire(monkeypatch, **answers):
+    """The real clients over a stubbed transport. By default every source of
+    `SOURCES` answers without a book; a keyword (with `_` for `-`) gives one of
+    them a status, an exception to raise, or a JSON body. The Open Library search
+    finds one work of the item's name, so that its work record is asked too.
+    Returns the sources asked."""
+    book = {"title": "Dune", "author_name": ["Frank Herbert"], "key": "/works/OL1W"}
+    empty = {"google-isbn": {"items": []}, "google-search": {"items": []},
+             "hardcover": {"data": {"search": {"results": {"hits": []}}}},
+             "openlibrary-search": {"docs": [book]}, "openlibrary-work": {}}
+    asked = []
+
+    async def send(client, request, **kwargs):
+        url = str(request.url)
+        if url.startswith(GB_URL):
+            by_isbn = request.url.params["q"].startswith("isbn:")
+            source = "google-isbn" if by_isbn else "google-search"
+        elif url.startswith(OL_SEARCH_URL):
+            source = "openlibrary-search"
+        elif url == "https://openlibrary.org/works/OL1W.json":
+            source = "openlibrary-work"
+        elif url == "https://api.hardcover.app/v1/graphql":
+            source = "hardcover"
+        else:
+            raise AssertionError(f"unexpected address {url}")
+        asked.append(source)
+        answer = answers.get(source.replace("-", "_"), empty[source])
+        if isinstance(answer, Exception):
+            raise answer
+        status, body = (answer, {}) if isinstance(answer, int) else (200, answer)
+        return httpx.Response(status, json=body, request=request)
+
+    async def no_wait(seconds):
+        pass
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    monkeypatch.setattr("app.services.outbound._sleep", no_wait)
+    return asked
+
+
+def _press_fetch(client, db, *, token=True, isbn="9780441013593"):
+    if token:
+        db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('hardcover_token', 't')")
+    item_id = _insert_item(db, title="Dune", isbn=isbn, authors="Frank Herbert")
+    db.commit()
+    return client.post(f"/api/items/{item_id}/fetch-synopsis").json()
+
+
+def _every(answer):
+    return {source.replace("-", "_"): answer for source in SOURCES}
+
+
+@pytest.mark.parametrize("answer", [httpx.ConnectError("down"), 429, 500], ids=["no-network", "429", "500"])
+def test_no_source_answers(answer, admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch, **_every(answer))
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": UNANSWERED}
+    assert {"google-isbn", "hardcover", "openlibrary-search", "google-search"} <= set(asked)
+
+
+def test_every_source_answers_without_a_book(admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch)
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": NOT_FOUND}
+    assert set(asked) == set(SOURCES)
+
+
+@pytest.mark.parametrize("answer", [httpx.ConnectError("down"), 503], ids=["raises", "503"])
+@pytest.mark.parametrize("source", SOURCES)
+def test_one_source_does_not_answer(source, answer, admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch, **{source.replace("-", "_"): answer})
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": UNANSWERED}
+    assert source in asked
+
+
+def test_a_source_that_was_not_asked_has_not_failed(admin_client, db, monkeypatch):
+    """No Hardcover token and no Google key."""
+    asked = _wire(monkeypatch, hardcover=500)
+    assert _press_fetch(admin_client, db, token=False) == {"ok": False, "message": NOT_FOUND}
+    assert "hardcover" not in asked
+
+
+@pytest.mark.parametrize("status, message", [
+    (404, NOT_FOUND), (403, UNANSWERED), (429, UNANSWERED), (500, UNANSWERED)])
+def test_an_open_library_work(status, message, admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch, openlibrary_work=status)
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": message}
+    assert "openlibrary-work" in asked
+
+
+@pytest.mark.parametrize("later, answer", [
+    ({}, {"ok": False, "message": UNANSWERED}),
+    ({"google_search": _gb_volume()}, {"ok": True}),
+], ids=["nothing elsewhere", "a text elsewhere"])
+def test_hardcover_answers_200_with_graphql_errors(later, answer, admin_client, db, monkeypatch):
+    asked = _wire(monkeypatch, hardcover={"errors": [{"message": "query timed out"}]}, **later)
+    assert _press_fetch(admin_client, db) == answer
+    assert "hardcover" in asked
+
+
+def test_a_text_found_elsewhere_wins(admin_client, db, monkeypatch):
+    _wire(monkeypatch, google_isbn=429,
+          google_search=_gb_volume(description="A desert planet epic."))
+    assert _press_fetch(admin_client, db) == {"ok": True}
+    assert db.execute("SELECT description FROM items").fetchone()[0] == "A desert planet epic."
+
+
+def test_the_closest_answer_stands_beside_the_sentence(admin_client, db, monkeypatch):
+    _wire(monkeypatch, google_isbn=429, google_search=_gb_volume(title="Dune Messiah"))
+    assert _press_fetch(admin_client, db) == {
+        "ok": False, "message": UNANSWERED, "closest": _closest("Dune Messiah")}
+
+
+def test_a_hardcover_search_that_raises(admin_client, db, monkeypatch):
+    """The real client catches everything itself; the arm is there for one that raises."""
+    async def search(*args, **kwargs):
+        raise httpx.ConnectError("down")
+
+    _wire(monkeypatch)
+    monkeypatch.setattr("app.services.hardcover.search_books", search)
+    assert _press_fetch(admin_client, db) == {"ok": False, "message": UNANSWERED}

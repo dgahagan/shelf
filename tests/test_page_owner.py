@@ -377,7 +377,7 @@ def test_native_submit_loses_nothing_of_a_plain_form():
     """csrf.js sends a plain form with submit(), which leaves out the pressed button."""
     forms = _plain_forms_of_the_base_layout()
     assert sum(map(len, forms.values())) >= 50
-    assert {"item_edit.html", "fragments/settings/library.html", "fragments/music_match.html"} <= {
+    assert {"borrow_requests.html", "fragments/settings/library.html", "fragments/music_match.html"} <= {
         name for name, found in forms.items() if found}
     lost = {name: found for name, group in forms.items() if (found := [
         (f["attrs"].get("action"), what) for f in group if (what := _lost_by_native_submit(f))])}

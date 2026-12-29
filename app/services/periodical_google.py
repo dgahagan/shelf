@@ -29,7 +29,7 @@ def _issue_from_item(item: dict) -> dict | None:
             issn = provider_fields.text(ident.get("identifier"))
             break
 
-    published = str(info.get("publishedDate") or "").strip() or None
+    published = (provider_fields.text(info.get("publishedDate")) or "").strip() or None
     year = None
     if published:
         match = re.search(r"(\d{4})", published)
@@ -38,15 +38,15 @@ def _issue_from_item(item: dict) -> dict | None:
 
     cover_url = None
     for key in ("large", "medium", "thumbnail", "smallThumbnail"):
-        value = (info.get("imageLinks") or {}).get(key)
+        value = provider_fields.text((info.get("imageLinks") or {}).get(key))
         if value:
             cover_url = value.replace("http://", "https://")
             break
 
-    language = None
-    if info.get("language"):
+    language = provider_fields.text(info.get("language"))
+    if language:
         from app.services.national import to_iso639_1
-        language = to_iso639_1(info["language"])
+        language = to_iso639_1(language)
 
     # nfc() raises on a non-string, which would fail the whole search.
     publisher = info.get("publisher")
@@ -56,7 +56,7 @@ def _issue_from_item(item: dict) -> dict | None:
         "google_volume_id": volume_id,
         "title": title,
         "publisher": publisher,
-        "description": info.get("description"),
+        "description": provider_fields.text(info.get("description")),
         "issn": issn,
         "issue_date": published,
         "publish_year": year,

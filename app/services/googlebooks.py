@@ -20,11 +20,22 @@ VOLUMES_URL = "https://www.googleapis.com/books/v1/volumes"
 # anonymous request answered 400 is a malformed query, not a bad credential.
 _AUTH_STATUSES = (400, 401, 403)
 
+_POSITION = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+
 
 def _api_headers(api_key: str | None) -> dict[str, str]:
     """Return credential headers without ever putting the key in a URL."""
     key = (api_key or "").strip()
     return {"X-Goog-Api-Key": key} if key else {}
+
+
+def _position(value) -> int | float | None:
+    """A volume number from Google. A string counts only when the whole of it is
+    a plain number: "1-3" or "Book 2" is no position."""
+    if isinstance(value, str):
+        value = value.strip()
+        return number(float(value)) if _POSITION.fullmatch(value) else None
+    return number(value)
 
 
 async def lookup(
@@ -91,10 +102,11 @@ async def lookup(
         image_links = record(info.get("imageLinks"))
         # Prefer larger images
         for key in ("large", "medium", "thumbnail", "smallThumbnail"):
-            if text(image_links.get(key)):
+            url = text(image_links.get(key))
+            if url:
                 # Google Books returns http URLs and small images by default
                 # Replace zoom parameter for larger images
-                url = image_links[key].replace("http://", "https://")
+                url = url.replace("http://", "https://")
                 if "zoom=1" in url:
                     url = url.replace("zoom=1", "zoom=2")
                 result["cover_url"] = url
@@ -122,9 +134,8 @@ async def lookup(
         # Series info from subtitle or title
         series = record(info.get("seriesInfo"))
         if series:
-            position = series.get("bookDisplayNumber")
             result["series_name"] = text(series.get("title"))
-            result["series_position"] = text(position) or number(position)
+            result["series_position"] = _position(series.get("bookDisplayNumber"))
 
         return provider_result.found("google", result, status=resp.status_code)
     except Exception:
@@ -139,8 +150,13 @@ async def search_by_title_author(
     limit: int = 5,
     *,
     api_key: str | None = None,
+    failed: list[str] | None = None,
 ) -> list[dict]:
-    """Field-scoped volume search. Returns summaries including description."""
+    """Field-scoped volume search. Returns summaries including description.
+
+    `failed`, a list the caller hands in, gets "google" for an answer other than
+    200. A transport error raises and is not noted here.
+    """
     query = f'intitle:"{title}"'
     if author:
         query += f' inauthor:"{author}"'
@@ -152,6 +168,8 @@ async def search_by_title_author(
     )
     if resp.status_code != 200:
         logger.debug("Google Books search failed for %r: HTTP %d", query, resp.status_code)
+        if failed is not None:
+            failed.append("google")
         return []
 
     # synopsis.fetch_description catches only httpx.HTTPError, so a body this
