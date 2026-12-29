@@ -19,8 +19,8 @@ from app.i18n import current_locale
 SMALL_WORDS = {
     "en": "a an and for in is of on or the to",
     "de": "am an auf das dem den der des die ein eine einem einen einer eines fur im in ist oder und vom von zu zum zur",
-    "fr": "a au aux d dans de des du en est et l la le les ou pour sur un une",
-    "it": "a al alla d da dal dalla dei del della delle di e ed gli i il in l la le lo nel nella o per un una uno",
+    "fr": "a au aux d dans de des du en et l la le les ou pour sur un une",
+    "it": "a al alla d da dal dalla dei del della delle di e ed gli i il in l la le lo nel nella o per un una",
     "nl": "aan de een en het in is of op te van voor",
     "pl": "a do i lub na o od w we z za ze",
 }
@@ -28,18 +28,31 @@ _SMALL = {locale: frozenset(words.split()) for locale, words in SMALL_WORDS.item
 
 _COLUMNS = ("title", "subtitle", "authors", "original_title", "series_name", "narrator")
 #: Everything the words are looked for in, folded. On alias `i`.
-_TEXT_SQL = "search_fold(" + " || ' ' || ".join(f"COALESCE(i.{c}, '')" for c in _COLUMNS) + ")"
+#: A line each, so that initials are not joined across two fields.
+_TEXT_SQL = "search_fold(" + " || char(10) || ".join(f"COALESCE(i.{c}, '')" for c in _COLUMNS) + ")"
 
 # Letters that carry their stroke or ligature in the letter, so NFKD keeps them.
 _LETTERS = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "æ": "ae", "œ": "oe", "ı": "i"})
-# The sound marks of kana are Mn like an accent, but が is not か.
-_KEPT_MARKS = "\u3099\u309a"
+# The marks a search ignores: accents, Hebrew points, Arabic vowel signs, and the
+# variation selectors behind an emoji. Every other mark is part of its word: か is
+# not が, and Thai, Hindi, Burmese and Khmer write most vowels as marks.
+_IGNORED_MARKS = re.compile(
+    "[\u0300-\u036f\u0483-\u0489\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed"
+    "\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f\U000e0100-\U000e01ef]")
+# What a word is made of. `\w` alone leaves the marks out. Only the first plane:
+# one character above it makes `re` test this class four times slower.
+_WORD = r"\w" + "".join(
+    c for c in map(chr, range(0x300, 0x10000))
+    if unicodedata.category(c)[0] == "M" and not _IGNORED_MARKS.match(c))
 _APOSTROPHES = "'\u2019\u2018\u02bc`"
 # "L'été" and "dell'arte" are two words; "Lilly's", "don't" and "O'Connor" are one.
 _ELISION = re.compile(rf"\b(l|d|j|n|s|c|m|t|qu|un|all|dall|dell|nell|sull|quell)[{_APOSTROPHES}](?=\w)")
-_DROPPED = re.compile(rf"[{_APOSTROPHES}\"\u201c\u201d\u201e.]")
+# "J. R. R." is one word, as "J.R.R." is.
+_INITIALS = re.compile(r"\b([^\W\d_]\.)[^\S\n]+(?=[^\W\d_]\.)")
+# With the two joiners that only shape the letters beside them.
+_DROPPED = re.compile(rf"[{_APOSTROPHES}\"\u201c\u201d\u201e.\u200c\u200d]")
 # Everything else ends a word, except "+" and "#" after one: "C++" is not "C".
-_BREAKS = re.compile(r"(?:[^\w+#]|_|(?<![\w+#])[+#]+|[+#]+(?=\w))+")
+_BREAKS = re.compile(rf"(?:[^{_WORD}+#]|_|(?<![{_WORD}+#])[+#]+|[+#]+(?=\w))+")
 # Chinese and Japanese (and Thai, Lao, Khmer, Burmese) put no space between words.
 _UNSPACED = re.compile("[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\U00020000-\U0003ffff]")
 
@@ -50,17 +63,18 @@ def fold(text: str | None) -> str:
     as "and", and one space around each word, so `" w"` means "a word starts
     with w"."""
     text = unicodedata.normalize("NFKD", (text or "").casefold()).translate(_LETTERS)
-    text = "".join(c for c in text if c in _KEPT_MARKS or not unicodedata.combining(c))
-    text = _DROPPED.sub("", _ELISION.sub(r"\1 ", unicodedata.normalize("NFC", text)))
+    text = unicodedata.normalize("NFC", _IGNORED_MARKS.sub("", text))
+    text = _DROPPED.sub("", _INITIALS.sub(r"\1", _ELISION.sub(r"\1 ", text)))
     return " " + _BREAKS.sub(" ", text.replace("&", " and ")).strip() + " "
 
 
 def main_words(q: str) -> list[str]:
     """The words an item must have, or all of them when every one is small. The
-    small words are those of the viewer's language, and "&" is one in each."""
+    small words are those of the viewer's language, and "&" is one in each. None
+    for "&" alone, which would find every word that starts with "and"."""
     small = _SMALL.get(current_locale.get(), frozenset())
-    words = [w for w in fold(q.replace("&", " ")).split() if w not in small]
-    return list(dict.fromkeys(words or fold(q).split()))
+    words = fold(q.replace("&", " ")).split()
+    return list(dict.fromkeys([w for w in words if w not in small] or words))
 
 
 def _like(word: str) -> str:

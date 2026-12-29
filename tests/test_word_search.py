@@ -28,6 +28,16 @@ BOOKS = {
     "csharp": ("Learning C#", {}),
     "cats": ("Cats of the World #3", {}),
     "saga": ("Sunlight on the Snow Leopard", {"series_name": "Magic Tree House"}),
+    "hobbit": ("The Hobbit", {"authors": "J. R. R. Tolkien", "narrator": "Rob Inglis", "asin": "B0099RKRTI"}),
+    "rings": ("The Two Towers", {"authors": "J.R.R. Tolkien", "upc": "046442345678"}),
+    "malcolm": ("Malcolm X.", {"authors": "J. K. Author"}),
+    "thai": ("ที่นี่มีแมว", {}),
+    "thai_other": ("ทานมา", {}),
+    "hindi": ("हिन्दी की किताब", {}),
+    "hindi_other": ("हम नदी पर", {}),
+    "andersen": ("The Snow Queen", {"authors": "Hans Christian Andersen"}),
+    "uno": ("Uno Deluxe", {}),
+    "deluxe": ("Scrabble Deluxe", {}),
 }
 
 
@@ -80,6 +90,31 @@ def test_a_sign_that_belongs_to_the_word_counts(books, q, keys):
     assert set(_find(books, q)) == keys
 
 
+@pytest.mark.parametrize("q", ["jrr tolkien", "J.R.R. Tolkien", "J. R. R. Tolkien", "tolkien j.r."])
+def test_initials_are_one_word_however_they_are_spaced(books, q):
+    assert set(_find(books, q)) == {"hobbit", "rings"}
+
+
+def test_initials_are_not_joined_across_two_fields(books):
+    assert _find(books, "jk author malcolm") == ["malcolm"]
+
+
+@pytest.mark.parametrize("q, key", [("ที่นี่", "thai"), ("แมว ที่นี่", "thai"), ("हिन्दी", "hindi"), ("किताब हिन्दी", "hindi"), ("नदी", "hindi_other")])
+def test_a_vowel_sign_stays_in_its_word(books, q, key):
+    assert _find(books, q) == [key]
+
+
+@pytest.mark.parametrize("text, folded", [
+    ("မြန်မာ", " မြန်မာ "), ("ភាសាខ្មែរ", " ភាសាខ្មែរ "), ("क्\u200dष", " क्ष "), ("קָטָן", " קטן "), ("\u2764\ufe0f Love", " love ")])
+def test_only_marks_that_belong_to_the_word_are_kept(text, folded):
+    assert word_search.fold(text) == folded
+
+
+def test_an_ampersand_alone_is_only_the_plain_text(books):
+    assert set(_find(books, "&")) == {"together", "apart"}
+    assert "andersen" in _find(books, "and")
+
+
 def test_a_series_name_finds_its_books(books):
     assert _find(books, "magic tree house") == ["saga"]
 
@@ -93,14 +128,16 @@ def test_scripts_without_spaces(books, q, key):
 
 
 def test_nothing_the_plain_text_finds_is_lost(books, db):
-    """Every piece of every title and author, and of the ISBN, as the search before this one matched it."""
-    texts = [t for title, extra in BOOKS.values() for t in (title, extra.get("authors"), extra.get("original_title")) if t]
+    """Every piece of every title, author, narrator, UPC and ASIN, and of the ISBN, as the search before this one matched it."""
+    columns = ("authors", "original_title", "narrator", "upc", "asin")
+    texts = [t for title, extra in BOOKS.values() for t in (title, *map(extra.get, columns)) if t]
     pieces = {t[a:b] for t in texts for a in range(len(t)) for b in (a + 1, a + 2, a + 5, len(t)) if b <= len(t)}
     pieces |= {"0000", "00003", "%", "_", "-", "&", "'", " ", "%a"}
     for piece in sorted(pieces):
         like = f"%{piece}%"
         before = {r[0] for r in db.execute(
-            "SELECT id FROM items WHERE title LIKE ? OR authors LIKE ? OR isbn LIKE ? OR original_title LIKE ?", [like] * 4)}
+            "SELECT id FROM items WHERE isbn LIKE ? OR title LIKE ? OR " + " OR ".join(f"{c} LIKE ?" for c in columns),
+            [like] * (len(columns) + 2))}
         assert before <= {books[k] for k in _find(books, piece)}, piece
 
 
@@ -114,6 +151,13 @@ def test_small_words_follow_the_language(books, locale):
     assert set(_find(books, "maple and willow")) == {"together", "apart"}  # the title's "&" is an "and"
     assert _find(books, "max & moritz") == ["max"]
     assert _find(books, "max and moritz") == []
+
+
+def test_a_word_with_another_meaning_is_not_small(books, locale):
+    locale("it")
+    assert _find(books, "uno deluxe") == ["uno"]
+    locale("fr")
+    assert word_search.main_words("le vent est") == ["vent", "est"]
 
 
 def test_a_language_without_a_list_needs_every_word(books, locale):
@@ -136,7 +180,7 @@ def test_only_small_words_are_all_needed(books):
     assert word_search.main_words("to the") == ["to", "the"]
 
 
-@pytest.mark.parametrize("q", ["!!!", "%", "-", " ", ""])
+@pytest.mark.parametrize("q", ["!!!", "%", "-", "&", "& &", " ", ""])
 def test_a_search_without_a_word_is_only_the_plain_text(q):
     assert word_search.condition(q) is None
     assert word_search.order(q) is None
@@ -180,6 +224,12 @@ def test_a_later_page_keeps_the_sort(viewer_client, books, route, sort, key, mon
     html = viewer_client.get(route, params=query if route != "/browse" else {k: v for k, v in query.items() if k != "per_page"}).text
     url = re.search(r'hx-get="(/api/search\?[^"]*page=2[^"]*)"', html).group(1).replace("&amp;", "&")
     assert browse_query.read_browse_values(QueryParams(url.split("?")[1]))["sort"] == key
+
+
+@pytest.mark.parametrize("query, sent", [("", []), ("q=moon", []), ("sort=newest", ["newest"]), ("q=moon&sort=title_asc", ["title_asc"])])
+def test_the_form_without_javascript_sends_the_sort_the_address_names(viewer_client, query, sent):
+    form = re.search(r"<noscript>.*?</form>", viewer_client.get(f"/browse?{query}").text, re.S).group(0)
+    assert re.findall(r'name="sort" value="([^"]*)"', form) == sent
 
 
 def test_the_api_ranks_only_when_asked(client, viewer_user, db, books):

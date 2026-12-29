@@ -271,7 +271,9 @@ Title, author, date added, publish year, value — ascending or descending.
 While you search, **Best Match** puts the closest titles first. Shelf changes to
 it by itself when you start a search in the usual order, and back when you
 clear the search. An order you chose stays, also **Most Recent** when you pick
-it during a search.
+it during a search. A search you saved before **Best Match** existed keeps
+**Most Recent**. To change that, open it, pick **Best Match**, and replace it as
+under [Saved searches](#saved-searches).
 **Your Rating** puts your highest-rated items first and the ones you have not
 rated last, by title within each rating.
 Like the column header, the author sort option takes the picked type's word:

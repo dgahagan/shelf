@@ -66,7 +66,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 
 | parameter | meaning |
 |---|---|
-| `q` | Text search. Matches the text as typed in title, authors, ISBN, UPC, ASIN, narrator or original title, or every main word of it in any order in title, subtitle, authors, original title, series or narrator |
+| `q` | Text search. Matches the text as typed in title, authors, ISBN, UPC, ASIN, narrator or original title, or every main word of it in any order in title, subtitle, authors, original title, series or narrator. Small words such as "the" and "and" are optional; which ones follows the token owner's language |
 | `media_type_filter` | One stored media type: `book`, `dvd`, `video_game`, `cd`, `board_game`, … |
 | `media_types_filter` | Strict CSV of distinct canonical media IDs, e.g. `book,dvd`. Matches any selected type, intersected with other filters; cannot combine with a nonempty `media_type_filter` |
 | `source_filter` | Where the record came from, as a stored value — the same values Browse's Source filter offers |

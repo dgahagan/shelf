@@ -79,3 +79,20 @@ def test_a_chosen_sort_is_kept_by_a_search(browse):
     assert "sort=title_asc" in _search(browse, "wordprobe")
     expect(sort).to_have_value("title_asc")
     assert "sort=title_asc" in _search(browse, "")
+
+
+@pytest.mark.parametrize("reload", [False, True])
+def test_best_match_leaves_the_device_sort_alone(browse, reload):
+    sort = browse.locator("select[name=sort]")
+    with browse.expect_response(lambda r: "/api/search" in r.url):
+        sort.select_option("title_asc")
+    _search(browse, "wordprobe")
+    with browse.expect_response(lambda r: "/api/search" in r.url and "sort=best" in r.url):
+        sort.select_option("best")
+    assert browse.evaluate("localStorage.getItem('shelf-sort')") == "title_asc"
+    if reload:
+        expect(browse).to_have_url(re.compile("sort=best"))
+        browse.reload()
+        expect(sort).to_have_value("best")
+    assert "sort=title_asc" in _search(browse, "")
+    expect(sort).to_have_value("title_asc")

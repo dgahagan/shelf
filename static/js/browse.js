@@ -106,8 +106,8 @@ function browsePage() {
             });
             // Persist sort preference on change
             document.querySelector('[name="sort"]')?.addEventListener('change', function(e) {
-                // "Best match" belongs to one search, not to the device.
-                localStorage.setItem('shelf-sort', e.target.value === 'best' ? 'newest' : e.target.value);
+                // "Best match" belongs to one search, so the device's own sort stays.
+                if (e.target.value !== 'best') localStorage.setItem('shelf-sort', e.target.value);
             });
             try {
                 var flash = sessionStorage.getItem('shelf-bulk-flash');
@@ -377,16 +377,19 @@ function browsePage() {
         defaultSort() { return this.searching ? 'best' : 'newest'; },
 
         // A search that starts from the default sort is ranked, and clearing it
-        // goes back to newest. A sort that was chosen stays, and so does one the
-        // address names. Only a start or an end counts, so "Most Recent" picked
-        // during a search survives typing on.
+        // goes back to the device's own sort, or newest. A sort that was chosen
+        // stays, and so does one the address names. Only a start or an end counts,
+        // so "Most Recent" picked during a search survives typing on.
         followSearch() {
             var searching = !!this.searchQuery.trim();
             if (searching === this.searching) return;
             this.searching = searching;
             if (searching && new URLSearchParams(window.location.search).get('sort')) return;
             var sort = document.querySelector('[name="sort"]');
-            if (sort && sort.value === (searching ? 'newest' : 'best')) this.setControlValue('sort', this.defaultSort());
+            if (!sort || sort.value !== (searching ? 'newest' : 'best')) return;
+            var saved = searching ? 'best' : localStorage.getItem('shelf-sort');
+            var known = Array.from(sort.options).some(function(option) { return option.value === saved; });
+            this.setControlValue('sort', known ? saved : 'newest');
         },
 
         // Issue #13: the sort-only fallback set the select's value but fired the

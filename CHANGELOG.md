@@ -18,7 +18,7 @@ All notable changes to Shelf are documented here. The format follows
 - **Browse finds the words you type in any order.** "willow and maple" now finds *Maple & Willow
   Together*: every main word must be there, and capitals, accents, punctuation and small words such
   as "and" no longer matter. The subtitle and the series name are searched too. What a search found
-  before, it still finds.
+  before, it still finds. `q` in the API finds more in the same way.
 
 ## [0.163.0] - 2026-12-28
 

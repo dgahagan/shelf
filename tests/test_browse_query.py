@@ -48,7 +48,7 @@ def _page(values_qs="", page=1, per_page=60):
         return browse_query.page(conn, values, page=page, per_page=per_page)
 
 
-@pytest.mark.parametrize("sort", ["newest", "oldest", "title_asc", "title_desc",
+@pytest.mark.parametrize("sort", ["best", "newest", "oldest", "title_asc", "title_desc",
                                   "author", "year_desc", "year_asc"])
 def test_page_matches_api_search_order(viewer_client, library, sort):
     from app.services.browse_query import SORT_OPTIONS
