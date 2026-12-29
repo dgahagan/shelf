@@ -907,7 +907,7 @@ async def search_items(
     """
     templates = request.app.state.templates
 
-    values = browse_query.read_values(request.query_params)
+    values = browse_query.read_browse_values(request.query_params)
     refusal = items_browse.type_selection_refusal(values)
     if refusal is not None:
         return refusal
@@ -930,9 +930,7 @@ async def search_items(
 
     has_more = (offset + per_page) < total
 
-    load_more_url = "/api/search?" + browse_filters.querystring(
-        values, extra=[f"page={page + 1}"]
-    )
+    load_more_url = browse_query.load_more_url(values, page + 1)
 
     # Page 1: full grid wrapper. Page 2+: just cards/rows (appended via outerHTML swap on load-more).
     if page <= 1:

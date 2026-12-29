@@ -6,6 +6,24 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Browse shows the best match first.** A search in the usual order is now sorted by
+  how well each item fits, and **Best Match** is a new sort order. A sort you chose stays. In the
+  API it is `sort=best`; `newest` is still the default there. See
+  [Search tips](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/browse-and-search.md#search-tips).
+  Contributed by [@danjurgens](https://github.com/danjurgens) in
+  [#353](https://github.com/dgahagan/shelf/pull/353).
+
+### Changed
+
+- **Browse finds the words you type in any order.** "willow and maple" now finds *Maple & Willow
+  Together*: every main word must be there, and capitals, accents, punctuation and small words such
+  as "and" no longer matter. The subtitle and the series name are searched too. What a search found
+  before, it still finds. `q` in the API finds more in the same way.
+  Contributed by [@danjurgens](https://github.com/danjurgens) in
+  [#353](https://github.com/dgahagan/shelf/pull/353).
+
 ## [0.164.3] - 2026-12-29
 
 This release is about small things that went wrong without a good explanation.

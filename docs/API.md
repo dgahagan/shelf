@@ -66,7 +66,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 
 | parameter | meaning |
 |---|---|
-| `q` | Text search: title, authors, ISBN, UPC, ASIN, narrator, original title |
+| `q` | Text search. Matches the text as typed in title, authors, ISBN, UPC, ASIN, narrator or original title, or every main word of it in any order in title, subtitle, authors, original title, series or narrator. Small words such as "the" and "and" are optional; which ones follows the request's `Accept-Language` header, or else the server's default language |
 | `media_type_filter` | One stored media type: `book`, `dvd`, `video_game`, `cd`, `board_game`, … |
 | `media_types_filter` | Strict CSV of distinct canonical media IDs, e.g. `book,dvd`. Matches any selected type, intersected with other filters; cannot combine with a nonempty `media_type_filter` |
 | `source_filter` | Where the record came from, as a stored value — the same values Browse's Source filter offers |
@@ -84,7 +84,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `disc_format` | Films on this disc: `dvd`, `bluray` or `uhd`, or `none` for films with no format recorded. A combo pack is found under each of its formats |
 | `digitization` | Owned DVDs, CDs, vinyl and cassettes in one [digitization state](user-guide/items.md#digitization): `todo` (not digitized), `done`, `verified` or `skipped`. It works with the Digitization feature off too |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
-| `sort` | `newest` (default), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc`, `rating` (the token owner's rating, highest first, unrated last), `series` (series name, then volume; items without a number last in their series, items without a series at the end) |
+| `sort` | `newest` (default), `best` (closest to `q` first; without a `q`, newest first), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc`, `rating` (the token owner's rating, highest first, unrated last), `series` (series name, then volume; items without a number last in their series, items without a series at the end) |
 | `page` | Page number, from `1` (default `1`) |
 | `per_page` | Items a page, `1` to `200` (default `60`) |
 

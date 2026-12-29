@@ -39,6 +39,9 @@ function browsePage() {
         // from sending "q=typed&q=" — Starlette's QueryParams.get() returns the
         // LAST duplicate, so an empty second input used to wipe the search.
         searchQuery: '',
+        searching: false,
+        // Clear all was pressed and no sort picked since.
+        sortCleared: false,
 
         // Getters: an Alpine CSP expression can't call t().
         get selectedLabel() {
@@ -64,6 +67,7 @@ function browsePage() {
             // Returning to a bare /browse re-applies the last filter set.
             // Falls through to the sort-only restore when there's nothing stored
             // (sessionStorage is per-tab, so a new tab always lands here).
+            this.searching = !!this.searchQuery.trim();
             if (!this.restoreFilters()) this.restoreSort();
             this.syncFilters();
             // Capture before htmx serializes either type control. Explicitly
@@ -110,8 +114,10 @@ function browsePage() {
                 if (event.detail.elt && event.detail.elt.id === 'browse-random') this.updateUrl();
             });
             // Persist sort preference on change
-            document.querySelector('[name="sort"]')?.addEventListener('change', function(e) {
-                localStorage.setItem('shelf-sort', e.target.value);
+            document.querySelector('[name="sort"]')?.addEventListener('change', (e) => {
+                this.sortCleared = false;
+                // "Best match" belongs to one search, so the device's own sort stays.
+                if (e.target.value !== 'best') localStorage.setItem('shelf-sort', e.target.value);
             });
             var flash = this.takeBulkFlash();
             if (flash) {
@@ -393,6 +399,28 @@ function browsePage() {
             return el.multiple ? Array.from(el.selectedOptions).map(function(option) { return option.value; }).join(',') : el.value;
         },
 
+        // What the list is sorted by when nobody chose a sort.
+        defaultSort() { return this.searching ? 'best' : 'newest'; },
+
+        // A search that starts from the default sort is ranked, and clearing it
+        // goes back to the device's own sort, or newest. A sort that was chosen
+        // stays, and so does one the address names. Only a start or an end counts,
+        // so "Most Recent" picked during a search survives typing on. After Clear
+        // all, the address may name newest only to outlive a reload (updateUrl).
+        followSearch() {
+            var searching = !!this.searchQuery.trim();
+            if (searching === this.searching) return;
+            this.searching = searching;
+            var cleared = this.sortCleared;
+            this.sortCleared = false;
+            if (searching && !cleared && new URLSearchParams(window.location.search).get('sort')) return;
+            var sort = document.querySelector('[name="sort"]');
+            if (!sort || sort.value !== (searching ? 'newest' : 'best')) return;
+            var saved = searching ? 'best' : localStorage.getItem('shelf-sort');
+            var known = Array.from(sort.options).some(function(option) { return option.value === saved; });
+            this.setControlValue('sort', known ? saved : 'newest');
+        },
+
         // Issue #13: the sort-only fallback set the select's value but fired the
         // request with htmx.trigger, which restoreFilters() had already learned
         // is unreliable at init time (see its comment below) -- so the dropdown
@@ -509,6 +537,8 @@ function browsePage() {
                 any = true;
             });
             if (!any) return false;
+            this.searching = !!this.searchQuery.trim();
+            if (!params.get('sort')) this.setControlValue('sort', this.defaultSort());
             // htmx.ajax rather than htmx.trigger on a control: htmx wires its
             // listeners on DOMContentLoaded, which races Alpine's deferred
             // init, so a synthetic 'change' here can land before htmx is
@@ -537,7 +567,8 @@ function browsePage() {
             this.filterDefs().forEach(function(def) {
                 if (!def.chip) return;
                 var el = document.querySelector('[name="' + def.name + '"]');
-                if (!el || !self.controlValue(el) || self.controlValue(el) === (def.default || '')) return;
+                var usual = def.name === 'sort' ? self.defaultSort() : def.default || '';
+                if (!el || !self.controlValue(el) || self.controlValue(el) === usual) return;
                 var label;
                 var gone = el.tagName === 'SELECT'
                     ? Array.from(el.selectedOptions).some(function(opt) { return opt.hasAttribute('data-gone'); })
@@ -565,19 +596,21 @@ function browsePage() {
             this.filterPills = pills;
         },
 
-        // sort=newest is the default and normally stays out of the address. It
-        // stays in when the address already names it, or when this device's own
-        // sort is another one: restoreSort() would apply that on Back or reload.
+        // The default sort (newest, or best for a search) normally stays out of
+        // the address. It stays in when the address already names it, or when
+        // this device's own sort is another one: restoreSort() would apply that
+        // on Back or reload.
         updateUrl() {
             var params = new URLSearchParams();
             var deviceSort = localStorage.getItem('shelf-sort');
-            var keepNewest = (deviceSort && deviceSort !== 'newest')
-                || new URLSearchParams(window.location.search).get('sort') === 'newest';
+            var usual = this.defaultSort();
+            var keepSort = (deviceSort && deviceSort !== 'newest')
+                || new URLSearchParams(window.location.search).get('sort') === usual;
             var self = this;
             this.urlFilterNames().forEach(function(name) {
                 var el = document.querySelector('[name="' + name + '"]');
                 if (!el) return;
-                if (name === 'sort' && el.value === 'newest' && !keepNewest) return;
+                if (name === 'sort' && el.value === usual && !keepSort) return;
                 var value = self.controlValue(el);
                 if (value) params.set(name, value);
             });
@@ -599,11 +632,11 @@ function browsePage() {
         },
 
         clearFilter(name) {
-            if (name === 'q') this.searchQuery = '';
+            if (name === 'q') { this.searchQuery = ''; this.followSearch(); }
             var def = this.filterDefs().find(function(d) { return d.name === name; });
             var el = document.querySelector('[name="' + name + '"]');
             if (el) {
-                this.setControlValue(name, def ? def.clearTo : '');
+                this.setControlValue(name, name === 'sort' ? this.defaultSort() : def ? def.clearTo : '');
                 // A hidden control's label names the value just cleared. A
                 // checkbox's label is fixed, for the next time it is ticked.
                 if (el.type === 'hidden' && el.dataset.label) el.dataset.label = '';
@@ -619,6 +652,12 @@ function browsePage() {
         clearAllFilters() {
             var self = this;
             this.searchQuery = '';
+            this.searching = false;
+            // A sort picked before is cleared too, so updateUrl must not keep it.
+            var address = new URL(window.location.href);
+            address.searchParams.delete('sort');
+            history.replaceState(history.state, '', address);
+            this.sortCleared = true;
             // clearTo is null for controls clearing must not touch (the
             // grid/list view), and 'newest' for sort -- which is why there is
             // no longer a hand-written exception for sort here.

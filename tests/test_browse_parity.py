@@ -118,6 +118,7 @@ QUERYSTRINGS = [
     "view=list",
     "language=eng&owned=1",
     "tag=signed&media_type_filter=book",
+    "q=two+book",
 ]
 
 
