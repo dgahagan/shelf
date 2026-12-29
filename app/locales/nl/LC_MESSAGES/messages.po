@@ -18,8 +18,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: app/auth.py:642
+#: app/auth.py:477
+msgid "No Shelf account is linked to this sign-in - ask an admin to create one"
+msgstr ""
+
+#: app/auth.py:478
+msgid "Server admins cannot sign in through the proxy here - use a local login"
+msgstr ""
+
+#: app/auth.py:661
 msgid "Switch back to yourself to do this."
+msgstr ""
+
+#: app/auth.py:800
+msgid "You no longer have access here. Shelf refused this request. Reload the page to see why."
 msgstr ""
 
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
@@ -879,15 +891,28 @@ msgstr ""
 msgid "%(feature)s is turned off on this Shelf."
 msgstr ""
 
-#: app/main.py:514
+#: app/main.py:336 app/templates/no_library.html:15
+msgid "You are not in any library yet. Ask an owner for an invite."
+msgstr ""
+
+#: app/main.py:492
+msgid "You are signed out, so nothing was saved. Sign in in another tab, then try again here."
+msgstr ""
+
+#: app/main.py:526
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr ""
 
-#: app/main.py:532
+#: app/main.py:544
 msgid "This page is open for another person or library. Nothing was started. Reload the page to go on as you are now."
 msgstr ""
 
-#: app/main.py:1444 app/routers/cover_review.py:279
+#: app/main.py:667
+#, python-format
+msgid "Too many requests — try again in %(n)s s"
+msgstr "Te veel verzoeken — probeer nogmaals in %(n)s s"
+
+#: app/main.py:1474 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/items.py:889 app/routers/items.py:1247 app/routers/items.py:1389
@@ -8550,10 +8575,6 @@ msgstr ""
 
 #: app/templates/no_library.html:6
 msgid "No library"
-msgstr ""
-
-#: app/templates/no_library.html:15
-msgid "You are not in any library yet. Ask an owner for an invite."
 msgstr ""
 
 #: app/templates/fragments/account_menu.html:166

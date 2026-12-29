@@ -631,6 +631,10 @@ def _boot_server(
                     # Production parity: entrypoint.sh starts uvicorn this way, and the
                     # app does the forwarded-header walk itself (D10).
                     "--no-proxy-headers",
+                    # route.fetch() runs in Playwright's own client. It can reuse a
+                    # connection just as uvicorn closes it at its default 5 s: the
+                    # likely cause of one "socket hang up" on GitHub.
+                    "--timeout-keep-alive", "120",
                 ],
                 cwd=str(APP_DIR),
                 env=env,

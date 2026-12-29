@@ -61,6 +61,7 @@ before you go back to `main`.
 | `make test-cov` | Unit suite with line coverage of `app/`, missing lines per file (reports only; not on any gate) |
 | `make test-e2e` | Playwright E2E, serial; starts its own server. `E2E_SHARD=2/3` runs the second of three slices, as CI does |
 | `make test-e2e-par` | The same suite on 8 workers, each with its own server |
+| `make test-sqlite` | The query-plan tests on SQLite 3.45.1, the version on GitHub's runners. Run it before you push a change to SQL, an index or a query-plan test. The first run downloads and builds that version, so it needs `gcc` and the network |
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
 | `python -m pytest tests/e2e/test_scan.py -v -m e2e` | One E2E file |
@@ -150,7 +151,8 @@ not against the commit the branch was cut from — so a branch that is merely
 behind `main` is not blamed for a restamp `main` made since, while a merge that
 resolved a generated value to the branch's stale side is still caught.
 
-Run `make test`, `make test-e2e` and `make checks-fast` locally before pushing.
+Run `make test`, `make test-e2e` and `make checks-fast` locally before pushing,
+and `make test-sqlite` too if you changed SQL, an index or a query-plan test.
 
 An E2E run may end with an **E2E environment retries** section. Each line
 means Chromium lost one of a page's own `/static/` files to
@@ -516,7 +518,8 @@ See [Architecture](architecture.md) for how the pieces fit.
 
 Read [CONTRIBUTING.md](../CONTRIBUTING.md). Short form: open an issue first
 for anything non-trivial, run `make test`, `make test-e2e` and
-`make checks-fast check-lock check-lock-selftest check-deps check-licenses`,
+`make checks-fast check-lock check-lock-selftest check-deps check-licenses`
+(and `make test-sqlite` if you changed SQL, an index or a query-plan test),
 and fill in the PR template. Run `make css` to see a template change rendered,
 but keep the generated output — `app.css`, `SW_VERSION`, the README badges,
 the `.mo` catalogs — out of the pull request.

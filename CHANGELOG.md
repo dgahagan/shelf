@@ -6,6 +6,21 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.164.2] - 2026-12-29
+
+This release is about the long tasks that show their progress, such as a sync, an import or a search
+for missing covers. When Shelf refused to start one, the page only said *Connection lost*.
+
+### Fixed
+
+- **A task that cannot start says why.** The message now tells you that you are signed out, that you
+  are no longer allowed to do this, that you are in no library any more, or that there were too many
+  requests and how many seconds to wait. If you are signed out, you can sign in in another tab and try again;
+  what you typed on the page stays. See
+  [Troubleshooting](https://github.com/dgahagan/shelf/blob/main/docs/troubleshooting.md).
+- **The Hardcover series lookup keeps its count.** When the connection is cut in the middle, the message
+  now says how many series had been found.
+
 ## [0.164.1] - 2026-12-29
 
 A round of small corrections.
@@ -10938,6 +10953,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.164.2]: https://github.com/dgahagan/shelf/releases/tag/v0.164.2
 [0.164.1]: https://github.com/dgahagan/shelf/releases/tag/v0.164.1
 [0.164.0]: https://github.com/dgahagan/shelf/releases/tag/v0.164.0
 [0.163.1]: https://github.com/dgahagan/shelf/releases/tag/v0.163.1

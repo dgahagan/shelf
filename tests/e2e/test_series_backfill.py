@@ -73,6 +73,26 @@ def test_the_details_of_a_second_run_can_be_opened(live_server, authed_page):
     assert_page_clean(page)
 
 
+def test_a_cut_run_says_how_many_series_it_had_found(live_server, authed_page):
+    """The stream ends with no `done`. Only a run that had begun has a count to give."""
+    page = authed_page
+    page.goto(f"{live_server['url']}/settings?tab=data")
+    panel = page.get_by_test_id("series-backfill")
+    button = panel.get_by_role("button", name="Fetch Missing Series")
+    progress = [{"type": "progress", "current": 1, "total": 3, "title": "Fourth Case", "status": "found"},
+                {"type": "progress", "current": 2, "total": 3, "title": "Standalone", "status": "no series"}]
+    for events, message in (
+            (progress, "Connection lost. Books with a new series: 1."),
+            ([], "Connection lost"),
+            (progress + [{"type": "error", "message": "Hardcover refused the token."}],
+             "Hardcover refused the token.")):
+        _stream(page, *events)
+        button.click()
+        expect(panel.get_by_role("status")).to_have_text(message)
+        expect(button).to_be_enabled()
+        page.unroute("**/api/hardcover/series-backfill/stream?*")
+
+
 # --- against a running server and a stand-in for Hardcover -----------------------
 
 LONG = "Donaudampfschifffahrtsgesellschaftskapitänswitwenrentenbescheid"

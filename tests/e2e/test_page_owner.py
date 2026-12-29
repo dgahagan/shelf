@@ -318,6 +318,50 @@ def test_a_stream_is_refused_at_its_own_button_and_can_be_pressed_again(live_ser
     _stayed(page, url, refusals=0)
 
 
+def test_a_stream_pressed_after_signing_out_elsewhere_says_why(browser, server_factory, signed_in):
+    """A run that is not refused reads the whole library, so it needs its own server."""
+    server = server_factory()
+    creds = _run_setup_wizard(browser, server["url"])
+    page = signed_in(server, creds)
+    base = server["url"]
+    page.goto(f"{base}/settings?tab=data")
+    page.wait_for_load_state("networkidle")
+    url = page.url
+    page.evaluate("window.__samePage = true; window.__toasts = []")
+    other = attach_page_guard(page.context.new_page())
+    other.goto(f"{base}/")
+    with other.expect_navigation(url=f"{base}/login"):
+        other.evaluate("document.querySelector('form[action$=\"/logout\"]').submit()")
+    series = page.get_by_test_id("series-backfill")
+    fetch = series.get_by_role("button", name="Fetch Missing Series")
+
+    def press(button, address, message, sentence):
+        with page.expect_response(lambda r: address in r.url and "page_owner=" in r.url) as answer:
+            button.click()
+        assert answer.value.status == 200
+        expect(message).to_have_text(sentence)
+
+    signed_out = "You are signed out, so nothing was saved. Sign in in another tab, then try again here."
+    backfill = "/api/hardcover/series-backfill/stream"
+    press(fetch, backfill, series.get_by_role("status"), signed_out)
+    page.get_by_test_id("tab-integrations").click()
+    for name in ("komga", "romm"):
+        press(page.locator(f"#{name}-sync"), f"/api/{name}/sync/stream",
+              page.locator(f"#{name}-result"), signed_out)
+    expect(page.get_by_text(re.compile("Connection( to sync stream was)? lost"))).to_have_count(0)
+    assert _toasts(page) == []
+    assert page.evaluate("window.__samePage") is True
+    assert page.url.split("?")[0] == url.split("?")[0]
+
+    _fill_sign_in(other, base, creds)
+    assert_page_clean(other)
+    other.close()
+    page.get_by_test_id("tab-data").click()
+    press(fetch, backfill, series.get_by_role("status"),
+          "Shelf has no Hardcover token. A server admin can save one under Settings → Integrations.")
+    assert page.evaluate("window.__samePage") is True
+
+
 # --- callers that worded a refusal in their own way ---------------------------------
 
 

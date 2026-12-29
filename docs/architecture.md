@@ -78,8 +78,8 @@ nothing.
    the page itself, `/share/{token}`, is still charged. **Sign-in has its own bucket:** `POST /login`, `POST /setup` and
    `POST /join/…` (an invite can create an account) charge a `login:` bucket of 10 a minute keyed on the client's IPv4 address
    or IPv6 /64, and not the per-IP bucket, so browsing cannot lock a user out
-   of signing in and an IPv6 client cannot rotate addresses inside its /64. The client IP is `request.client`, and the one header the limiter
-   reads is `Authorization`, on `/api/v1/` only: a bearer credential there
+   of signing in and an IPv6 client cannot rotate addresses inside its /64. The client IP is `request.client`, and the only header that picks a bucket
+   is `Authorization`, on `/api/v1/` only: a bearer credential there
    draws on its own bucket, keyed on a hash of the credential as the auth
    branch parses it (60 a minute), while the IP bucket is checked but not
    charged; a request the auth branch refuses with `401` is then charged to
@@ -103,10 +103,22 @@ nothing.
    seconds until the bucket has room, rounded up, never above 60. A bearer refusal waits for the later
    of its token bucket and the IP bucket. An htmx request gets an empty body
    and an `HX-Trigger` `shelfRefused` event of kind `rate`, with
-   `retry_after`. Any other caller, and every bearer, gets the plain-text
-   `Rate limit exceeded`. **The server sends what was refused, and the page
+   `retry_after`. A progress stream gets an error frame instead of a `429`,
+   described next. Any other caller, and every bearer, gets the plain-text
+   `Rate limit exceeded`.
+   **A refused stream gets `200` and one error frame.** A page cannot read the
+   status or body of a refused `EventSource`. `auth.is_stream_request` is the
+   one rule for the limit, sign-in, no-library, proxy and role refusals: a
+   `GET` under `/api/`, but not `/api/v1`, whose `Accept` names
+   `text/event-stream`. The header alone is too wide, because a refused write
+   must never read as `200`. The rule comes before the htmx one, so a request
+   with both gets the frame. The limiter's frame has no `Retry-After`, so the
+   wait is in its sentence. A bearer and a sign-in never get the frame.
+   **For an htmx request, the server sends what was refused, and the page
    says it.** RateLimit and BodyLimit both sit outside Auth, which sets the
-   user's language, so neither stage can choose it. `static/js/app.js` words
+   user's language. The one exception is the stream frame: the limiter words it
+   in the browser's language, from `Accept-Language`, and does not ask Auth,
+   because that costs the session lookup a refusal here avoids. `static/js/app.js` words
    the event from the page's own catalog ("Too many requests — try again in
    N s"). A repeat of a refusal whose notice is still up renews that
    notice: it is lifted above any dialog opened since, takes the new wait,
@@ -120,7 +132,8 @@ nothing.
    **Auth sends the same event, of kind `access`,** with its `403` to `/api`
    and htmx requests when the user is in no library or a proxy sign-in is
    refused. The `403` keeps its plain text, which other clients read, and a
-   page navigation gets the notice page without the event. Every repeat of
+   page navigation gets the notice page without the event. A stream gets the
+   error frame instead, with no event. Every repeat of
    `access` renews the one notice. htmx reads `HX-Trigger` itself; for a plain
    `fetch`, `app.js` wraps `window.fetch` and raises the event from a `403`
    that carries it, then hands the caller the same unread response. The same
@@ -179,7 +192,8 @@ nothing.
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
    no users exist, `/login` when unauthenticated (`/login?next=<word>` from
-   `/start` and a location's page, and a 401 with `HX-Redirect` for htmx, see
+   `/start` and a location's page, a 401 with `HX-Redirect` for htmx, and an
+   error frame for a stream, see
    *Where a sign-in returns to* below); sliding refresh past the
    token's half-life, except on a response whose route already set or cleared
    the session cookie (sign-out, a password change), which the refresh would
@@ -193,7 +207,9 @@ nothing.
    [*Managed readers and Reading as*](#managed-readers-and-reading-as) below). Library routes are gated with `require_role` (`admin` / `editor` /
    `viewer`, the active library's owner / member / viewer), instance routes
    with `require_server_admin`, and the Settings page with
-   `require_settings_access` (either). Session length is
+   `require_settings_access` (either). A role refusal is a `403` with
+   `HX-Redirect` for htmx, a plain `403` under `/api/`, a `303` to `/browse`
+   elsewhere, and the error frame for a stream. Session length is
    `SHELF_SESSION_DAYS` (default 7). The session cookie stays
    `SameSite=Strict`, so a browser withholds it on a navigation that starts on
    another site. A cross-site **page** navigation without a session (`GET`,
@@ -235,7 +251,8 @@ nothing.
    [*Managed readers and Reading as*](#managed-readers-and-reading-as)). A signed-in user
    with no membership gets `403` everywhere but the auth paths (`/logout`
    stays reachable) and `/join/`: a page navigation gets the standalone
-   `no_library.html` page, in the user's saved language; an `/api/` or htmx
+   `no_library.html` page, in the user's saved language; a stream gets the
+   error frame, in that language too; any other `/api/` or htmx
    request gets the plain text `No library membership`. A server admin is no
    exception. A bearer whose token's library the user has left gets the
    `/api/v1` 401. The CSRF stage reads
@@ -255,7 +272,9 @@ nothing.
    does not do this job: a sibling subdomain or another port on the same host
    is the *same site*, sends the session cookie, and can read or plant
    `csrf_token`. The gate sits inside Auth, so an anonymous request to a
-   protected path still gets Auth's redirect first. Then the token: an
+   protected path still gets Auth's answer first: the redirect, htmx's `401` or
+   a stream's error frame. A request over its limit is answered earlier still,
+   by RateLimit. Then the token: an
    `X-CSRF-Token` header (HTMX, fetch) or `_csrf` form field must match the
    `csrf_token` cookie on mutating requests outside the skip paths.
 
@@ -356,11 +375,17 @@ the sign-in page says the same for every number. Every other page, the sheet at
 sign-in ends on `/`.
 
 **A request from htmx is told to leave the page instead.** Without a session,
-Auth answers any request with an `HX-Request` header, whatever its method, with
+Auth answers any request with an `HX-Request` header (a stream request aside),
+whatever its method, with
 401, `HX-Redirect: /login` and no body (`auth.auth_required_response`). htmx
 would follow a 303 and paste the sign-in page into the page on screen. This
 answer never carries a `next` word, because the path is a fragment's and not
 the page's. A page load and a `fetch()` without that header still get the 303.
+
+**A stream is told why.** Without a session, a stream request
+(`auth.is_stream_request`) gets `200` and one error frame that says to sign in
+in another tab and try again. The page stays where it is, with anything typed
+on it. The frame is in the browser's language.
 
 ### Proxy sign-in
 
@@ -400,7 +425,7 @@ identity and grants nothing.
 |---|---|
 | Trusted proxy, valid header for an allowed account | That account, `auth_via = "proxy"`. The cookie is not read. No JWT is minted and there is no sliding refresh, so the header is re-read on every request |
 | Trusted proxy, no header, or a duplicated or malformed one | Anonymous. The cookie is **not** honoured, so a proxy path that skips authentication cannot hand over a stale session |
-| Trusted proxy, valid header for an unknown user or a server admin without the opt-in | `403`: `proxy_notice.html` on a navigation, plain text on `/api/` and htmx. After the zero-user `/setup` redirect, so a fresh install still reaches the wizard |
+| Trusted proxy, valid header for an unknown user or a server admin without the opt-in | `403`: `proxy_notice.html` on a navigation, plain English text on `/api/` and htmx. A stream gets `200` and an error frame, in the browser's language. After the zero-user `/setup` redirect, so a fresh install still reaches the wizard |
 | Any other peer | Unchanged: the header is never read, the cookie and password login work as before. This is the break-glass |
 | `/api/v1/`, any peer | Unchanged: bearer token or cookie. The header is never read |
 
@@ -5991,7 +6016,7 @@ Non-root container, HTTPS from first boot by default (`SHELF_TLS=off` hands TLS 
 (a fetch-metadata gate plus a double-submit token), a request-body cap at the edge,
 bcrypt with a constant-cost login path (an unknown username costs the same
 as a wrong password, so timing does not enumerate accounts), short-lived
-sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-in, per-row on paced reads) with `Retry-After` on every refusal, encrypted secrets,
+sliding JWTs, per-IP rate limiting (per-token on `/api/v1`, per-network on sign-in, per-row on paced reads) with `Retry-After` on every `429` and the wait in the error frame of a refused stream, encrypted secrets,
 write-only credential fields, allow-listed image hosts for cover downloads,
 `noindex` + unguessable tokens on share links and invite links, per-library
 roles checked against the membership on every request, and an item visibility
@@ -6129,8 +6154,8 @@ row on the caller's own connection, and raises `UserGone` when it is gone.
 registers one handler for `UserGone`, which returns
 `auth.auth_required_response`: the expired-session answer (htmx: 401 with
 `HX-Redirect: /login`; `/api/`: 401; a page: 303 to `/login`). Auth gives an htmx
-request without a session the same answer, and everything else a 303, `/api/`
-included (see **Where a sign-in returns to**). The handler catches
+request without a session the same answer, a stream an error frame, and
+everything else a 303, `/api/` included (see **Where a sign-in returns to**). The handler catches
 only this exception, never every `IntegrityError`. The module imports
 nothing of the app, so `item_write` and the services call it without a
 cycle. The writers that call it: share links, invites (create and consume),

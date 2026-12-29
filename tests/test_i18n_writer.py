@@ -17,6 +17,7 @@ process. That is harmless here: the app reads `.mo` files through stdlib
 """
 
 import importlib.util
+import itertools
 import shutil
 from pathlib import Path
 
@@ -98,7 +99,46 @@ def test_compile_writes_only_the_mo(i18n_script, weblate_tree, monkeypatch):
                          ids=lambda p: f"{p.parts[-3]}/{p.name}")
 def test_the_committed_catalogs_are_the_writers_own_output(i18n_script, po):
     original = po.read_bytes()
-    assert i18n_script._po_bytes(i18n_script._read(po), i18n_script._header_block(original)) == original
+    written = i18n_script._po_bytes(i18n_script._read(po), i18n_script._header_block(original))
+    # Not `assert written == original`: pytest then compares two whole catalogs,
+    # which takes minutes for each file and looks like a hang on GitHub.
+    if written != original:
+        pytest.fail(_first_difference(po, original, written), pytrace=False)
+
+
+def _first_difference(po, original, written):
+    """One line that says where the file and the writer part ways, and what to do."""
+    pairs = itertools.zip_longest(original.split(b"\n"), written.split(b"\n"), fillvalue=b"(end of file)")
+    number, (have, want) = next((n, p) for n, p in enumerate(pairs, 1) if p[0] != p[1])
+    column = next((i for i, (a, b) in enumerate(zip(have, want)) if a != b), min(len(have), len(want)))
+    # Cut after repr(), which turns one Chinese character into twelve.
+    have, want = (repr(line[max(column - 20, 0):])[:120] for line in (have, want))
+    return (f"{po.parts[-3]}/{po.name} line {number}, byte {column + 1}: {have}, the writer has {want}. "
+            "Run `python scripts/i18n.py update` and commit the .po files")
+
+
+PO = Path("app/locales/zh_Hans/LC_MESSAGES/messages.po")
+
+
+def test_the_first_difference_is_short_and_names_the_line():
+    lines = [b"#: a.py:%d" % n for n in range(20_000)]
+    edited = b"\n".join(lines[:7] + [b"x" * 5_000] + lines[8:])
+    message = _first_difference(PO, edited, b"\n".join(lines))
+    assert message.startswith("zh_Hans/messages.po line 8, byte 1: b'xxx") and "b'#: a.py:7'" in message
+    assert "i18n.py update" in message and len(message) < 500
+
+
+@pytest.mark.parametrize("have, want", [("一", "二"), ("", "二"), ("一", "")])
+def test_two_long_lines_that_differ_late_are_shown_where_they_differ(have, want):
+    same = "书" * 400
+    message = _first_difference(PO, (same + have).encode(), (same + want).encode())
+    shown_have, shown_want = message.split(": ", 1)[1].split(". Run ")[0].split(", the writer has ")
+    assert shown_have != shown_want
+    assert len(message) < 500
+
+
+def test_a_file_that_ends_early_says_so():
+    assert "(end of file)" in _first_difference(PO, b"a", b"a\nb")
 
 
 # --- check(): a stale .mo is advisory on a pull-request build -----------------

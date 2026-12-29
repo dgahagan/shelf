@@ -5928,6 +5928,13 @@ grep -n 'type="submit" class="sr-only"' app/templates/scan.html app/templates/sh
   token or a non-GET bearer the same way. Every other `/api/` path keeps the
   redirect, so a route moved under `/api/v1` changes its anonymous answer
   (`feat/homelab-citizen` T6, `4e5f780`, 2026-10-27).
+- **A stream request gets 200 and an error frame, never the 303.** With
+  `Accept: text/event-stream`, a GET under `/api/` (not `/api/v1`) that is
+  signed out, in no library, refused by the proxy sign-in, below its role or
+  over the limit answers one `{"type":"error"}` frame (G125;
+  `auth.is_stream_request`, plan `refused-streams-say-why`, 2026-12-29). With
+  zero users it is still the `/setup` redirect. A test that sends the header
+  and expects a 303 or a 403 fails.
 - **A signed-in user in no library** gets a **403 page** on a navigation
   (`no_library.html`) and the plain-text `403 No library membership` on
   `/api/` or an htmx request. `/logout` and `/join/…` stay reachable.
@@ -6136,6 +6143,15 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
   "message":…}` frame — every stream consumer in `static/js/` already renders
   that. `features._refusal` branches on `Accept: text/event-stream` first for
   this reason.
+- **Ask `auth.is_stream_request(request)`, not the header alone**, wherever the
+  refused request may be something else than a stream: Auth, the role gates and
+  the limiter do. It wants the header, a GET, and a path under `/api/` that is
+  not `/api/v1`. The header alone would turn a refused *write*, or a refused API
+  client, into a 200. Three older checks were left on their own header test:
+  `features._refusal`, `auth.require_self` and the page-owner check in
+  `AuthMiddleware` (which asks for a GET). Do not copy it from them.
+- **A foreign stream request may read 200 too:** signed out or over the limit,
+  Auth and the limiter answer before the CSRF check. It is refused all the same.
 - **Why:** the browser exposes neither the status nor the body of a failed
   stream to page code; only `onerror` fires, and every consumer's `onerror`
   says "Connection lost". A refusal with a real reason reads as a network
@@ -6664,6 +6680,9 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   which `static/js/app.js` words from the page's own catalog. Keep the fixed
   `"target": "body"`: htmx dispatches `HX-Trigger` on the control that sent
   the request, and a swap that removed it meanwhile swallows the event.
+  **One exception:** the limiter words the error frame of a *stream* itself
+  (G125), in the language of `Accept-Language`, because an `EventSource` cannot
+  read a header. The saved language stays unread there.
   Auth's 403 for `/api` and htmx (no library, a refused proxy sign-in) sends the
   same event with kind `access` and **keeps its text**, which other clients
   read. A plain `fetch` never reads `HX-Trigger`: `app.js` wraps `window.fetch`
@@ -6688,13 +6707,13 @@ python -m pytest tests/test_labels_page.py -q -k Continuation
   `shelfRefused` and its `target`: plan `request-edge-limits` review codex-R1
   (`070ae617`, `efa1580c`, 2026-12-10). Kind `access` and the `fetch` wrapper:
   `defect-sweep-2026-12l` (2026-12-24), pinned by `tests/e2e/test_access_lost.py`.
-- **Verify:** there are two `beforeSwap` overrides: Shelf Fill's, scoped to its
-  summary (`static/js/shelf-fill.js`), and Home's Update dialog, scoped to its
-  error slot (`app/templates/home.html`, G241). No `responseHandling` override
-  exists, so the default still applies elsewhere —
+- **Verify:** both find nothing. Every `beforeSwap` listener only *refuses* a
+  swap (Shelf Fill, Home's Update dialog (G241), the scan guard in `app.js`), so
+  the default still applies to a 4xx —
 
 ```bash
-grep -rn "responseHandling\|htmx:beforeSwap\|htmx:before-swap" static/js/ app/templates/ | grep -v vendor
+grep -rnE "shouldSwap *= *true" static/js/ app/templates/ | grep -v vendor
+grep -rn "responseHandling" static/js/ app/templates/ | grep -v vendor
 ```
 
 - **Status:** the silent press is pinned by `tests/e2e/test_refused_presses.py`; the rest
@@ -10181,3 +10200,32 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k inside_the_submit`
 - **Status:** pinned for the scan queue, by a page script that drops a nested submit
   as Firefox does.
+
+## G331 — When a test is red on GitHub only
+
+- **Rule:** look for what differs between the runs before calling it chance, and
+  take the difference out of the test:
+  - **SQLite.** GitHub's runners have 3.45.1. A query plan can differ there:
+    `make test-sqlite` runs the plan tests on that version.
+  - **The speed.** Wait for the thing itself (a toast, a request that has ended),
+    never for a drawn frame or an idle network after a press. Six times slower:
+    `ctx.new_cdp_session(page).send("Emulation.setCPUThrottlingRate", {"rate": 6})`.
+  - **The input.** A port or a row id in a picture gives another picture on every
+    run, and ZXing cannot read about one good code in forty. Store a fixed address.
+  - **An idle connection.** uvicorn closes one after 5 s, and Playwright's own
+    client (`route.fetch`) can reuse it at that moment: "socket hang up". The
+    browser suite's server keeps idle connections for 120 s.
+- **A job that never ends can be a red test.** `assert` on two long, different
+  texts makes pytest compute their difference, which takes minutes for each
+  translation catalog. Compare first, then `pytest.fail` with the first line that
+  differs (`tests/test_i18n_writer.py`). Pull request #351 met this.
+- **Why:** each of the four causes came once in many runs, so running it again made it green
+  and hid the cause.
+- **Evidence:** four such failures in public CI, seen in December 2026; plan
+  `tests-that-fail-only-on-github` (2026-12-29). The toast and order
+  tests then passed 20 times in a row, also in a slowed browser. The label tests
+  passed 19 of 20: once this PC's network changed after the code had been read
+  (`net::ERR_NETWORK_CHANGED`).
+- **Verify:** `make test-sqlite` passes, and
+  `grep -n "timeout-keep-alive" tests/e2e/conftest.py` finds the server's option.
+- **Status:** documented.

@@ -18,7 +18,7 @@ from tests.e2e.conftest import (
     assert_page_clean, assert_page_quiet, attach_page_guard, insert_item, insert_read,
     open_bulk_actions,
 )
-from tests.e2e.test_location_labels import decode, set_address
+from tests.e2e.test_location_labels import ADDRESS, decode, set_address
 from tests.e2e.test_music_match import assert_reload_is_a_get, bind_release, refuse_an_add
 from tests.e2e.test_sign_out import (
     _cuttable, assert_device_cleared, cached, leave_more_on_the_device, open_store,
@@ -454,12 +454,16 @@ def test_location_page_links_and_sign_in_return_stay_under_the_prefix(server, br
 def test_a_location_label_holds_the_prefixed_address_and_it_opens_the_page(server, browser):
     conn = sqlite3.connect(str(server["data_dir"] / "shelf.db"))
     try:
-        room = conn.execute(
-            "INSERT INTO locations (name, label) VALUES ('Label Room', 'Label Room')").lastrowid
+        # A fixed id and address: the picture does not depend on the server's
+        # port or on the tests that ran before on this shared server.
+        room = 9001
+        conn.execute(
+            "INSERT INTO locations (id, name, label) VALUES (?, 'Label Room', 'Label Room')",
+            (room,))
         conn.commit()
     finally:
         conn.close()
-    set_address(server, server["origin"])
+    set_address(server, ADDRESS)
     try:
         ctx = browser.new_context(device_scale_factor=2)
         pg = _login(ctx, server)
@@ -467,8 +471,8 @@ def test_a_location_label_holds_the_prefixed_address_and_it_opens_the_page(serve
         code = pg.locator(f'[data-label="{room}"] [data-qr]')
         expect(code).to_be_visible()
         address = decode(pg, server["url"], code)
-        assert address == f"{server['origin']}{PREFIX}/location/{room}"
-        pg.goto(address)
+        assert address == f"{ADDRESS}{PREFIX}/location/{room}"
+        pg.goto(server["origin"] + urlsplit(address).path)
         expect(pg.get_by_test_id("location-title")).to_have_text("Label Room")
         assert_page_clean(pg)
         assert_page_quiet(pg)
