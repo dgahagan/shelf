@@ -5,7 +5,6 @@ All notable changes to Shelf are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-
 ### Added
 
 - Pick **Book** on Scan or Shelf Fill. If the shop barcode isn't recognised,

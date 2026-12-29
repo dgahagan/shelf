@@ -7587,10 +7587,10 @@ msgstr "verliehen"
 #: app/templates/fragments/item_copies.html:116
 #: app/templates/fragments/item_copies.html:131
 #: app/templates/fragments/journal_timeline.html:105
+#: app/templates/fragments/retail_book.html:118
 #: app/templates/fragments/settings/library.html:143
 #: app/templates/fragments/settings/tags.html:29
 #: app/templates/item_detail.html:381
-#: app/templates/fragments/retail_book.html:118
 msgid "Edit"
 msgstr "Bearbeiten"
 
