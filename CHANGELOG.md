@@ -5,6 +5,11 @@ All notable changes to Shelf are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+
+- **Your music** used to stop at 250 releases. Use **Next** and **Previous** to
+  reach the rest in artist and title order. The count shows where you are in
+  your collection, and turning a page doesn't search MusicBrainz again.
 
 ## [0.165.1] - 2026-12-29
 
