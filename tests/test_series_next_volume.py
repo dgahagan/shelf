@@ -123,6 +123,21 @@ def test_card_and_page_show_the_next_volume(admin_client, db):
     assert 'id="up-next-control"' not in admin_client.get("/series").text
 
 
+@pytest.mark.parametrize("position", ["two", ""])
+def test_a_position_that_is_not_a_number_is_never_next(admin_client, db, position):
+    """An old row can hold text in the REAL column. It answered 500 on both pages."""
+    ids = _saga(db, v1={"reading_status": "read"})[:2]
+    db.execute("DELETE FROM items WHERE series_position = 4")
+    db.execute("UPDATE items SET series_position = ? WHERE id = ?", (position, ids[1]))
+    db.commit()
+    stored = db.execute("SELECT typeof(series_position) FROM items_live WHERE id = ?", (ids[1],)).fetchone()[0]
+    assert stored == "text"
+    for path in ("/series", "/series/Saga"):
+        page = admin_client.get(path)
+        assert page.status_code == 200, path
+        assert "Saga 2" in page.text and "series-next-volume" not in page.text, path
+
+
 def test_an_unstarted_series_shows_nothing(admin_client, db):
     _saga(db)
     assert "series-next-volume" not in admin_client.get("/series").text

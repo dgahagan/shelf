@@ -34,7 +34,7 @@ msgid "Author"
 msgstr "作者"
 
 #: app/browse_columns.py:64 app/browse_filters.py:379
-#: app/templates/browse.html:550 app/templates/valuation_report.html:83
+#: app/templates/browse.html:551 app/templates/valuation_report.html:83
 msgid "Type"
 msgstr "类型"
 
@@ -62,7 +62,7 @@ msgstr "价值"
 
 #: app/browse_columns.py:69 app/features.py:190 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:93
-#: app/templates/browse.html:82
+#: app/templates/browse.html:82 app/templates/browse.html:485
 #: app/templates/fragments/manual_add_form.html:157
 #: app/templates/item_edit.html:103 app/templates/item_edit.html:273
 #: app/templates/item_edit.html:277 app/templates/location_order.html:42
@@ -117,7 +117,7 @@ msgstr "标签"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr "请选择互不重复的已知媒体类型，且不要同时使用单选和多选类型筛选。"
 
-#: app/browse_filters.py:378 app/templates/browse.html:546
+#: app/browse_filters.py:378 app/templates/browse.html:547
 #: app/templates/fragments/periodical_scan_result.html:30
 #: app/templates/logs.html:31 app/templates/series.html:25
 #: app/templates/trip.html:82
@@ -910,7 +910,7 @@ msgstr "探索"
 msgid "Tools"
 msgstr "工具"
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:541
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:542
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:127
 #: app/templates/location.html:29
 msgid "Browse"
@@ -6443,7 +6443,7 @@ msgstr "列表视图"
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "点选条目即可批量操作：移动、修改类型/状态/系列、打标签或删除。"
 
-#: app/templates/browse.html:224 app/templates/browse.html:562
+#: app/templates/browse.html:224 app/templates/browse.html:563
 #: app/templates/fragments/saved_searches.html:40
 msgid "Saved searches"
 msgstr ""
@@ -6484,12 +6484,12 @@ msgstr "筛选"
 msgid "Search..."
 msgstr "搜索…"
 
-#: app/templates/browse.html:309 app/templates/browse.html:552
+#: app/templates/browse.html:309 app/templates/browse.html:553
 #: app/templates/fragments/filter_counts_oob.html:17
 msgid "All Types"
 msgstr "全部类型"
 
-#: app/templates/browse.html:324 app/templates/browse.html:556
+#: app/templates/browse.html:324 app/templates/browse.html:557
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr "多选类型"
@@ -6625,19 +6625,19 @@ msgstr "年份（从旧到新）"
 msgid "Your Rating"
 msgstr "你的评分"
 
-#: app/templates/browse.html:499
+#: app/templates/browse.html:500
 msgid "Search all my libraries"
 msgstr "搜索我的所有书库"
 
-#: app/templates/browse.html:511
+#: app/templates/browse.html:512
 msgid "Clear all"
 msgstr "全部清除"
 
-#: app/templates/browse.html:559
+#: app/templates/browse.html:560
 msgid "Apply filters"
 msgstr "应用筛选"
 
-#: app/templates/browse.html:575
+#: app/templates/browse.html:576
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr "仅显示 %(total)s 个条目中的前 %(shown)s 个。可用上方的筛选缩小范围；加载更多条目需要 JavaScript。"

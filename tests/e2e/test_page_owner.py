@@ -21,8 +21,8 @@ from playwright.sync_api import expect
 
 from app.auth import hash_password
 from tests.e2e.conftest import (
-    _CONSOLE_ERRORS_ATTR, _SERVER_ERRORS_ATTR, _run_setup_wizard, assert_page_clean, attach_page_guard,
-    insert_item, scoped_connect,
+    _CONSOLE_ERRORS_ATTR, _SERVER_ERRORS_ATTR, _run_setup_wizard, _wait_held, assert_page_clean,
+    attach_page_guard, insert_item, scoped_connect,
 )
 from tests.e2e.test_refused_presses import _WATCH, _toasts
 from tests.e2e.test_scan_queue import _fill_sign_in, _sign_in_again, _somebody_else, _switch_library
@@ -409,6 +409,66 @@ def test_a_repeated_move_to_trash_renews_its_message_with_the_new_count(live_ser
     assert len(sent) == 3
     expect(page.get_by_text("2 selected", exact=True)).to_be_visible()
     _stayed(page, url, refusals=2)
+
+
+def _held_answer(page, part, method="POST"):
+    """Let the request reach Shelf, and keep its answer: the list gets (route, answer)."""
+    held = []
+
+    def hold(route):
+        if route.request.method == method:
+            held.append((route, route.fetch()))
+        else:
+            route.fallback()
+
+    page.route(part, hold)
+    return held
+
+
+def _reload_with(page, held):
+    """Give the kept answer. The page then reloads, as the owner of the moment."""
+    [(route, answer)] = held
+    assert answer.status == 200
+    with page.expect_navigation():
+        route.fulfill(response=answer)
+
+
+def _said_and_nothing_selected(page, message, kind):
+    expect(page.locator("#toast-container")).to_contain_text(message)
+    assert _toasts(page) == [[message, kind]]
+    expect(page.get_by_role("button", name="Select", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("bulk-bar")).to_be_hidden()
+
+
+def test_a_bulk_change_does_not_hand_its_selection_to_somebody_else(live_server, go, elsewhere):
+    """The change went through, and then the owner changed before the reload."""
+    word, items = _seed(live_server, "One", "Two")
+    page = go(f"/browse?q={word}")
+    _select_on_browse(page, items)
+    page.locator('select[x-model="bulkTypeVal"]').select_option("comic")
+    held = _held_answer(page, "**/api/items/bulk-update")
+    page.locator('button[x-show="bulkTypeVal"]').click()
+    _wait_held(page, held)
+    elsewhere(page)
+    _reload_with(page, held)
+    _said_and_nothing_selected(page, "Updated 2 items", "bg-shelf-success")
+
+
+def test_a_partial_move_to_trash_does_not_hand_its_selection_to_somebody_else(
+        live_server, go, second_person):
+    word, items = _seed(live_server, "One", "Two")
+    page = go(f"/browse?q={word}")
+    _select_on_browse(page, items)
+    _dialogs(page)
+    page.route(f"**/api/items/{items[0]}", lambda route: route.fulfill(status=500, body="no"))
+    held = _held_answer(page, f"**/api/items/{items[1]}", "DELETE")
+    _delete_selected(page)
+    _wait_held(page, held)
+    _somebody_else(page, live_server["url"], second_person)
+    _reload_with(page, held)
+    _said_and_nothing_selected(
+        page, "Moved to Trash: 1. Not moved and still selected: 1.", "bg-shelf-error")
+    expect(page.locator(f"a[data-item-id='{items[0]}']")).to_be_visible()
 
 
 def test_the_features_panel_says_the_sentence(live_server, go, second_person):

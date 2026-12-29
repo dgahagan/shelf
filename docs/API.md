@@ -84,7 +84,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `disc_format` | Films on this disc: `dvd`, `bluray` or `uhd`, or `none` for films with no format recorded. A combo pack is found under each of its formats |
 | `digitization` | Owned DVDs, CDs, vinyl and cassettes in one [digitization state](user-guide/items.md#digitization): `todo` (not digitized), `done`, `verified` or `skipped`. It works with the Digitization feature off too |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
-| `sort` | `newest` (default), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc`, `rating` (the token owner's rating, highest first, unrated last) |
+| `sort` | `newest` (default), `oldest`, `title_asc`, `title_desc`, `author`, `year_desc`, `year_asc`, `rating` (the token owner's rating, highest first, unrated last), `series` (series name, then volume; items without a number last in their series, items without a series at the end) |
 | `page` | Page number, from `1` (default `1`) |
 | `per_page` | Items a page, `1` to `200` (default `60`) |
 

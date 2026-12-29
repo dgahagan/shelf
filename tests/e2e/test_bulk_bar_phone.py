@@ -447,11 +447,28 @@ def test_the_row_fits_at_320_px(browse, locale, lang, touch):
         expect(pg.locator(HELP)).to_be_hidden()
     expect(pg.locator("html")).to_have_attribute("lang", lang)
     label = _bar(pg).locator("[x-text='selectedLabel']")
-    for count in (0, COUNT[MANY]):
-        if count:
+    everything = COUNT[MANY]
+    hidden = everything - 1
+    long_text = {
+        "en": f"{everything} selected, {hidden} not in the list",
+        "de": f"{everything} ausgewählt, {hidden} nicht in der Liste",
+    }[lang]
+    button_width = _box(pg, "[data-testid=bulk-actions]")[2]
+    for state in ("nothing", "all", "all but one hidden"):
+        if state == "all":
             _press(pg.locator(SELECT_ALL))
-        expect(label).to_contain_text(str(count))
+            expect(label).to_contain_text(str(everything))
+        elif state == "all but one hidden":
+            # "BulkPhone Many" to "BulkPhone Many 01": one card stays.
+            search = pg.locator("input[name=q]:visible")
+            search.press("End")
+            search.press_sequentially(" 01")
+            expect(_cards(pg)).to_have_count(1)
+            expect(label).to_have_text(long_text)
+        else:
+            expect(label).to_contain_text("0")
         _painted(pg)
+        assert _box(pg, "[data-testid=bulk-actions]")[2] == button_width, state
         boxes = {
             "count": _box(pg, "[x-text='selectedLabel']"),
             "actions": _box(pg, "[data-testid=bulk-actions]"),

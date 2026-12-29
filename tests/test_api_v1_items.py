@@ -308,6 +308,26 @@ def test_sort_by_rating_is_accepted(client, token, library):
     assert len(resp.json()["items"]) == 6
 
 
+def test_sort_by_series(client, token, library, db):
+    def place(key, name, position):
+        db.execute("UPDATE items SET series_name = ?, series_position = ? WHERE id = ?",
+                   (name, position, library[key]))
+
+    place("signed", "Saga", 2)
+    place("dvd", "Saga", 1)
+    # Text an old row can hold: it sorts with the items that have no number.
+    place("wish", "Saga", "two")
+    place("neither", "Saga", None)
+    place("game", "Arc", 5)
+    db.commit()
+
+    resp = client.get(ITEMS, params={"sort": "series"}, headers=token)
+    assert resp.status_code == 200, resp.text
+    # "Neither Book" before "Wishlist Book" by title; "deu" has no series.
+    assert _ids(resp) == [library[k] for k in
+                          ("game", "dvd", "signed", "neither", "wish", "deu")]
+
+
 def test_value_is_null_with_valuation_off_and_honours_a_manual_value(client, token, db, library):
     db.execute("UPDATE items SET estimated_value = 10, manual_value = 25 WHERE id = ?",
                (library["signed"],))

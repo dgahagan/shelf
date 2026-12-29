@@ -8811,6 +8811,17 @@ python -c "from app.services import isbn, upc; r='054792822X'; print(upc.detect_
 - **Evidence:** the Arrange page's automatic sort, 2026-12-23 (diff review
   codex-B1). A move made during the reload was announced and then lost, and
   with the reload stopped **Save order** stayed dead.
+- **Where a press during the reload would be cut off, keep the busy state and
+  clear it after a while instead** (Browse's bulk bar, `reloadAfterBulk`: 10
+  seconds, 2026-12-29). Before clearing it, end the load with `window.stop()`,
+  because a slow load is still out and would cut off the next request. Then take
+  back what was stored for the new page and show its message here: a record left
+  behind selected the items again on a later visit (diff review codex-B1, B4).
+  What the old page still holds must fit what was saved, so set the new
+  selection before the reload too.
+- **Stop the load in a test with a 204**: `page.route(url, lambda r:
+  r.fulfill(status=204))`. `page.evaluate("window.stop()")` hangs, because
+  Playwright's `evaluate` waits while a main-frame load is pending.
 - **Verify:** the sort now reloads only when a copy came or went elsewhere. In
   `static/js/location-order.js`, delete the `setBusy(false);` just above
   `window.location.reload();`, then run
@@ -9677,6 +9688,11 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   timer says. Nothing fails, so the message is simply never seen.
 - **Evidence:** `3626323e` (2026-12-19). `bulkUpdate()` had always called
   `showToast` and then reloaded; found by the plan review of `disc-formats`.
+- **Anything stored for the next page beside the message carries its owner**
+  (`shelfPageOwner()`: person and library) and is used only when it matches.
+  Another tab can sign somebody else in before the reload arrives. The message
+  is always shown (`storeBulkFlash`, 2026-12-29; pinned in
+  `tests/e2e/test_page_owner.py`).
 - **Verify:** `grep -n "showToast\|shelf-bulk-flash\|location.reload" static/js/browse.js`
 - **Status:** pinned by `test_bulk_sets_and_clears_the_disc_format_of_the_films_only`.
 

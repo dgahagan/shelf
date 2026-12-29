@@ -16,6 +16,9 @@ from app import browse_filters
 from app.services import lists
 from app.services import tags as tags_svc
 
+# The name is trimmed of spaces only, as `series_names` does for the Series page.
+_SERIES_NAME = "TRIM(COALESCE(i.series_name, ''))"
+
 SORT_OPTIONS = {
     "newest": ("Most Recent", "i.created_at DESC"),
     "oldest": ("Oldest First", "i.created_at ASC"),
@@ -25,6 +28,15 @@ SORT_OPTIONS = {
     "year_desc": ("Year (Newest)", "(i.publish_year IS NULL), i.publish_year DESC, i.title COLLATE NOCASE ASC"),
     "year_asc": ("Year (Oldest)", "(i.publish_year IS NULL), i.publish_year ASC, i.title COLLATE NOCASE ASC"),
     "rating": ("Your Rating", "(i.rating IS NULL), i.rating DESC, i.title COLLATE NOCASE ASC"),
+    # Items without a series last. The CASE keeps a number left on one of them
+    # from ordering it.
+    "series": (
+        "Series",
+        f"({_SERIES_NAME} = ''), {_SERIES_NAME} COLLATE NOCASE, "
+        f"CASE WHEN {_SERIES_NAME} != '' "
+        "THEN series_sort_text(i.series_position, i.series_label) END, "
+        "i.title COLLATE NOCASE ASC",
+    ),
 }
 
 # A search string longer than this is cut, so a pasted essay cannot become a

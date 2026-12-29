@@ -53,7 +53,9 @@ def next_volume(items: list[dict], kind=BOOK_MEDIA_TYPES) -> dict | None:
     placed = [
         (series_number.sort_key(i["series_position"], i.get("series_label")), i)
         for i in items
-        if i["series_position"] is not None and i["media_type"] in kind
+        # Not a NULL check: an old row can hold text here, which is no number.
+        if series_number.display(i["series_position"], i.get("series_label")) is not None
+        and i["media_type"] in kind
     ]
     by_status: dict[str, list] = {"read": [], "reading": [], "paused": []}
     for pair in placed:

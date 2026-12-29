@@ -153,7 +153,8 @@ def test_bulk_sets_and_clears_the_disc_format_of_the_films_only(live_server, aut
 
     # Let the first toast go, or the second assertion would be satisfied by it.
     expect(toast).not_to_contain_text("Updated", timeout=15_000)
-    _pick_rows(page, film, book)
+    # The book was left alone by the edit, and is still selected with the film.
+    expect(page.get_by_text("2 selected", exact=True)).to_be_visible()
     with page.expect_response(lambda r: r.url.endswith("/api/items/bulk-update")):
         page.get_by_test_id("bulk-disc-format-clear").click()
     expect(toast).to_have_text("Updated 1 item", timeout=10_000)

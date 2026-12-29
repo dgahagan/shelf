@@ -6,6 +6,36 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.164.0] - 2026-12-29
+
+This release makes it easier to edit a whole series at once: you can sort Browse by series, and
+the books you selected stay selected after an edit. Both were asked for by
+[@originalnunch](https://github.com/originalnunch).
+
+### Added
+
+- **Browse sorts by series.** The new sort order **Series** lists items by series name and then by
+  volume, in the same order as the Series page, so 3.9 comes before 3.10. Items without a number
+  come last in their series, and items without a series come at the end. The API and saved searches
+  know it as `sort=series`. See
+  [Sorting](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/browse-and-search.md#sorting).
+
+### Changed
+
+- **Your selection stays after a bulk edit.** After you change the type, add a tag, set who can see
+  the items or mark them as digitized, the same items are still selected, so you can make the next
+  change at once. Press **Done** when you are finished. Nothing stays selected if somebody else
+  signed in or the library was switched in the meantime. See
+  [Bulk editing](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/browse-and-search.md#bulk-editing).
+- **The bar says when a selected item is out of sight.** It reads *3 selected, 3 not in the list*
+  when a filter or a search hides selected items, or when they are further down and not loaded yet.
+  Actions still apply to them.
+
+### Fixed
+
+- **A book with an odd volume number no longer breaks its pages.** An old entry that holds text in
+  place of a number is now treated as having no number.
+
 ## [0.163.1] - 2026-12-29
 
 This release tidies up what you see when you scan a magazine, and the words in **Recent scans**.
@@ -10887,6 +10917,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.164.0]: https://github.com/dgahagan/shelf/releases/tag/v0.164.0
 [0.163.1]: https://github.com/dgahagan/shelf/releases/tag/v0.163.1
 [0.163.0]: https://github.com/dgahagan/shelf/releases/tag/v0.163.0
 [0.162.3]: https://github.com/dgahagan/shelf/releases/tag/v0.162.3

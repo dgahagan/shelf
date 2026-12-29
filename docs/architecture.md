@@ -2144,7 +2144,10 @@ a label is shown only while its leading number still equals
 `series_position`, so a provider that overwrites the number never has to
 clear the label — the display falls back to the number. Members sort
 naturally over the displayed text (3.9 < 3.10). `app/services/series_number.py`
-owns the rule; templates use its `series_number` filter.
+owns the rule; templates use its `series_number` filter. Its `sort_text` gives
+the same order as a text, which `get_db()` registers as the SQLite function
+`series_sort_text` for Browse's series sort; like `book_lang_key`, it may appear
+in no schema object.
 
 **`items.asin` is an inline edition identifier, nullable and deliberately
 not unique.** It holds Audible's product id, upper-cased and checked for

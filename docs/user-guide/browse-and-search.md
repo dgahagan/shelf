@@ -267,13 +267,20 @@ API: a [token](../API.md) reads one library.
 
 ## Sorting
 
-Title, author, date added, publish year, value — ascending or descending.
-**Your Rating** puts your highest-rated items first and the ones you have not
-rated last, by title within each rating.
-Like the column header, the author sort option takes the picked type's word:
-with **Type** set to a music format it reads **Artist**, and so on.
-Sort by "date added, newest first" is the quickest way to check a scanning
-session.
+Pick the order from the sort list:
+
+- **Most Recent** and **Oldest First** — by the date an item was added. Most
+  Recent is the quickest way to check a scanning session.
+- **Title A–Z** and **Title Z–A**
+- **Author** — A to Z. Like the column header, it takes the picked type's word:
+  with **Type** set to a music format it reads **Artist**, and so on.
+- **Year (Newest)** and **Year (Oldest)** — by publish year. Items with no year
+  come last.
+- **Your Rating** — your highest-rated items first and the ones you have not
+  rated last, by title within each rating.
+- **Series** — by series name, then by volume in the order the
+  [Series](series.md) page uses, so 3.9 comes before 3.10. Items without a
+  number come last in their series, and items without a series come at the end.
 
 ## Tags
 
@@ -293,6 +300,18 @@ filters Browse by that tag.
 
 Press **Select**, then tap or click the items you want, or press **Select All** to
 take every item loaded on the page.
+
+After an edit the page reloads with the same items still selected, so you can
+make another change to them. Press **Done** to stop selecting, or **Deselect
+All** to start a new selection. Nothing is selected after the reload if, in the
+meantime, somebody else has signed in or you have switched library in another
+tab.
+
+The count also says how many selected items are not in the list, as in **3
+selected, 3 not in the list**: a filter or search hides them, or they are not
+loaded yet. An action, **Delete Selected** included, still applies to them. This
+happens, for example, when you change the type of items while filtering by
+their old type.
 
 - **In a wide window** a bar with the actions appears once something is selected.
 - **On a phone or in a narrow window** a short row at the bottom shows how many
@@ -325,7 +344,8 @@ The actions are:
   and how many it left alone. It sets the state and never touches a note. The
   bar has it while the feature is on. See
   [Digitization](items.md#digitization)
-- **Delete Selected** — moves the items to Trash. If some cannot be moved,
+- **Delete Selected** — moves the items to Trash, and selecting ends when all of
+  them have moved. If some cannot be moved,
   Shelf says how many it moved and why it stopped, and keeps the rest
   selected so you can press it again. A very large selection can reach the
   request limit; the message then says how many seconds to wait
@@ -345,11 +365,17 @@ message and changes nothing.
 
 ## Selecting across pages
 
-Browse paginates (60 per page). "Select all" selects the current page; narrow
-the filter to operate on a whole set.
+Browse loads 60 items at a time as you scroll. **Select All** adds the items
+loaded so far to your selection. To work on a whole set, narrow the filters,
+scroll to the end of the list, then press **Select All**.
+
+Your selection stays when you change a filter, the search or the sort order, so
+you can collect items from several searches. The count says how many of them are
+[not in the list](#bulk-editing).
 
 ## Search tips
 
 - Search is substring, case-insensitive: `tolk` finds Tolkien.
 - Type an ISBN, or the barcode of a game or disc, to jump straight to that item.
-- Series filter lives on the [Series](series.md) page rather than here.
+- Series filter lives on the [Series](series.md) page rather than here. Browse
+  can [sort by series](#sorting).
