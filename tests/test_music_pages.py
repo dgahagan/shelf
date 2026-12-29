@@ -1,7 +1,7 @@
 """Only visible local releases count towards the pages of Your music."""
 
 import re
-from unittest.mock import AsyncMock
+from unittest.mock import ANY, AsyncMock
 
 import pytest
 
@@ -110,7 +110,7 @@ def test_empty_catalogue_handles_a_stale_bookmark(viewer_client):
     assert 'rel="prev"' not in page.text and 'rel="next"' not in page.text
 
 
-@pytest.mark.parametrize("page", ["0", "-1", "abc", str(MAX_PAGE + 1), str(2 ** 63)])
+@pytest.mark.parametrize("page", ["abc", str(MAX_PAGE + 1), str(2 ** 63), str(-(2 ** 63) - 1)])
 def test_invalid_page_is_rejected_before_lookup(viewer_client, monkeypatch, page):
     lookup = AsyncMock()
     monkeypatch.setattr(musicbrainz, "search_releases", lookup)
@@ -150,5 +150,34 @@ def test_local_paging_still_checks_both_bounds(viewer_client, page):
 def test_a_bad_page_cannot_trigger_a_provider_search(viewer_client, monkeypatch, field, value):
     lookup = AsyncMock()
     monkeypatch.setattr(musicbrainz, "search_releases", lookup)
-    assert viewer_client.get("/music", params={field: value, "page": -1}).status_code == 422
+    assert viewer_client.get("/music", params={field: value, "page": "abc"}).status_code == 422
     lookup.assert_not_awaited()
+
+
+@pytest.mark.parametrize("page", [0, -1])
+@pytest.mark.parametrize("field,value", [
+    ("q", "Release"), ("artist", "Band"), ("barcode", "5050505050531"), ("catalog_number", "CD1"),
+])
+def test_search_with_a_non_positive_page_starts_on_page_one(viewer_client, db, monkeypatch, field, value, page):
+    lookup = AsyncMock(return_value=provider_result.found("musicbrainz", [{"title": "Distinct pressing"}]))
+    monkeypatch.setattr(musicbrainz, "search_releases", lookup)
+    ids = [_album(db) for _ in range(251)]
+    db.commit()
+
+    search = {field: value}
+    first = viewer_client.get("/music", params={**search, "page": page})
+    assert _ids(first) == ids[:250]
+    assert "Matching releases" in first.text and "Distinct pressing" in first.text
+    assert "1–250 of 251" in first.text and 'rel="prev"' not in first.text
+    assert 'data-music-address="/music?page=1"' in first.text
+    assert 'href="/music?page=2#music-catalogue-title"' in first.text and 'hx-get="/music?page=2"' in first.text
+
+    # Even if a client sends the search fields again, a page turn is local.
+    headers = {"HX-Request": "true", "HX-Target": "music-catalogue", "X-Shelf-Page-Owner": first.context["page_owner"]}
+    second = viewer_client.get("/music", params={**search, "page": 2}, headers=headers)
+    assert _ids(second) == ids[250:]
+    assert "Distinct pressing" not in second.text
+    lookup.assert_awaited_once_with(
+        search.get("q", ""), ANY, artist=search.get("artist"), barcode=search.get("barcode"),
+        catalog_number=search.get("catalog_number"), limit=20,
+    )

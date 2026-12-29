@@ -8,7 +8,7 @@ import sqlite3
 from typing import Annotated, NamedTuple
 
 import httpx
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.row_ids import FormInt, QueryInt, RowId, SQLITE_INT_MIN, StoredInt
@@ -157,8 +157,6 @@ async def music_page(
     results: list[dict] = []
     error = None
     if q or artist or barcode or catalog_number:
-        if page < 1:  # Clamp local bookmarks only. A bad page must not start an external search.
-            raise HTTPException(status_code=422)
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             result = await musicbrainz.search_releases(
                 q,
