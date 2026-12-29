@@ -44,17 +44,29 @@ _IGNORED_MARKS = re.compile(
 _WORD = r"\w" + "".join(
     c for c in map(chr, range(0x300, 0x10000))
     if unicodedata.category(c)[0] == "M" and not _IGNORED_MARKS.match(c))
+# "&" and its full-width and small forms, which `fold` reads as "and".
+_AMPERSANDS = str.maketrans("&\uff06\ufe60", "   ")
 _APOSTROPHES = "'\u2019\u2018\u02bc`"
 # "L'été" and "dell'arte" are two words; "Lilly's", "don't" and "O'Connor" are one.
 _ELISION = re.compile(rf"\b(l|d|j|n|s|c|m|t|qu|un|all|dall|dell|nell|sull|quell)[{_APOSTROPHES}](?=\w)")
 # "J. R. R." is one word, as "J.R.R." is.
 _INITIALS = re.compile(r"\b([^\W\d_]\.)[^\S\n]+(?=[^\W\d_]\.)")
+# So is "J R R", typed without the dots. Latin letters only: one-letter words are
+# common in Russian or Greek.
+_BARE_INITIALS = re.compile(r"(?<!\w)[a-z](?:[^\S\n]+[a-z](?![\w+#]))+")
+_SMALL_LETTERS = frozenset(w for words in _SMALL.values() for w in words if len(w) == 1)
 # With the two joiners that only shape the letters beside them.
 _DROPPED = re.compile(rf"[{_APOSTROPHES}\"\u201c\u201d\u201e.\u200c\u200d]")
 # Everything else ends a word, except "+" and "#" after one: "C++" is not "C".
 _BREAKS = re.compile(rf"(?:[^{_WORD}+#]|_|(?<![{_WORD}+#])[+#]+|[+#]+(?=\w))+")
 # Chinese and Japanese (and Thai, Lao, Khmer, Burmese) put no space between words.
 _UNSPACED = re.compile("[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\U00020000-\U0003ffff]")
+
+
+def _join_initials(match: re.Match) -> str:
+    """"j k" as "jk", but not a run of small words only, such as "i w"."""
+    letters = match[0].split()
+    return match[0] if _SMALL_LETTERS.issuperset(letters) else "".join(letters)
 
 
 @lru_cache(maxsize=65536)
@@ -65,6 +77,7 @@ def fold(text: str | None) -> str:
     text = unicodedata.normalize("NFKD", (text or "").casefold()).translate(_LETTERS)
     text = unicodedata.normalize("NFC", _IGNORED_MARKS.sub("", text))
     text = _DROPPED.sub("", _INITIALS.sub(r"\1", _ELISION.sub(r"\1 ", text)))
+    text = _BARE_INITIALS.sub(_join_initials, text)
     return " " + _BREAKS.sub(" ", text.replace("&", " and ")).strip() + " "
 
 
@@ -73,7 +86,7 @@ def main_words(q: str) -> list[str]:
     small words are those of the viewer's language, and "&" is one in each. None
     for "&" alone, which would find every word that starts with "and"."""
     small = _SMALL.get(current_locale.get(), frozenset())
-    words = fold(q.replace("&", " ")).split()
+    words = fold(q.translate(_AMPERSANDS)).split()
     return list(dict.fromkeys([w for w in words if w not in small] or words))
 
 

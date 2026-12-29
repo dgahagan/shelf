@@ -40,6 +40,8 @@ function browsePage() {
         // LAST duplicate, so an empty second input used to wipe the search.
         searchQuery: '',
         searching: false,
+        // Clear all was pressed and no sort picked since.
+        sortCleared: false,
 
         // Getters: an Alpine CSP expression can't call t().
         get selectedLabel() {
@@ -112,7 +114,8 @@ function browsePage() {
                 if (event.detail.elt && event.detail.elt.id === 'browse-random') this.updateUrl();
             });
             // Persist sort preference on change
-            document.querySelector('[name="sort"]')?.addEventListener('change', function(e) {
+            document.querySelector('[name="sort"]')?.addEventListener('change', (e) => {
+                this.sortCleared = false;
                 // "Best match" belongs to one search, so the device's own sort stays.
                 if (e.target.value !== 'best') localStorage.setItem('shelf-sort', e.target.value);
             });
@@ -402,12 +405,15 @@ function browsePage() {
         // A search that starts from the default sort is ranked, and clearing it
         // goes back to the device's own sort, or newest. A sort that was chosen
         // stays, and so does one the address names. Only a start or an end counts,
-        // so "Most Recent" picked during a search survives typing on.
+        // so "Most Recent" picked during a search survives typing on. After Clear
+        // all, the address may name newest only to outlive a reload (updateUrl).
         followSearch() {
             var searching = !!this.searchQuery.trim();
             if (searching === this.searching) return;
             this.searching = searching;
-            if (searching && new URLSearchParams(window.location.search).get('sort')) return;
+            var cleared = this.sortCleared;
+            this.sortCleared = false;
+            if (searching && !cleared && new URLSearchParams(window.location.search).get('sort')) return;
             var sort = document.querySelector('[name="sort"]');
             if (!sort || sort.value !== (searching ? 'newest' : 'best')) return;
             var saved = searching ? 'best' : localStorage.getItem('shelf-sort');
@@ -647,6 +653,11 @@ function browsePage() {
             var self = this;
             this.searchQuery = '';
             this.searching = false;
+            // A sort picked before is cleared too, so updateUrl must not keep it.
+            var address = new URL(window.location.href);
+            address.searchParams.delete('sort');
+            history.replaceState(history.state, '', address);
+            this.sortCleared = true;
             // clearTo is null for controls clearing must not touch (the
             // grid/list view), and 'newest' for sort -- which is why there is
             // no longer a hand-written exception for sort here.

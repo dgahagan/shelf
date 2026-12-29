@@ -90,7 +90,7 @@ def test_a_sign_that_belongs_to_the_word_counts(books, q, keys):
     assert set(_find(books, q)) == keys
 
 
-@pytest.mark.parametrize("q", ["jrr tolkien", "J.R.R. Tolkien", "J. R. R. Tolkien", "tolkien j.r."])
+@pytest.mark.parametrize("q", ["jrr tolkien", "J.R.R. Tolkien", "J. R. R. Tolkien", "tolkien j.r.", "j r r tolkien", "J R R Tolkien"])
 def test_initials_are_one_word_however_they_are_spaced(books, q):
     assert set(_find(books, q)) == {"hobbit", "rings"}
 
@@ -113,6 +113,18 @@ def test_only_marks_that_belong_to_the_word_are_kept(text, folded):
 def test_an_ampersand_alone_is_only_the_plain_text(books):
     assert set(_find(books, "&")) == {"together", "apart"}
     assert "andersen" in _find(books, "and")
+
+
+@pytest.mark.parametrize("q", ["\uff06", "\ufe60"])
+def test_a_wide_ampersand_alone_finds_no_word(books, q):
+    assert "andersen" not in _find(books, q)
+
+
+@pytest.mark.parametrize("text, folded", [
+    ("J K Rowling", " jk rowling "), ("C S Lewis", " cs lewis "), ("Vitamin C", " vitamin c "), ("Malcolm X", " malcolm x "),
+    ("Plan B C++", " plan b c++ "), ("i w lesie", " i w lesie "), ("Lilly's X", " lillys x "), ("я в", " я в ")])
+def test_only_initials_are_joined_without_dots(text, folded):
+    assert word_search.fold(text) == folded
 
 
 def test_a_series_name_finds_its_books(books):

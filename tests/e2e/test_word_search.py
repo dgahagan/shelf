@@ -65,6 +65,24 @@ def test_most_recent_picked_during_a_search_stays(browse):
     expect(sort).to_have_value("newest")
 
 
+@pytest.mark.parametrize("device_sort", ["newest", "title_asc"])
+def test_clear_all_brings_the_ranking_back(browse, device_sort):
+    sort = browse.locator("select[name=sort]")
+    if device_sort != "newest":
+        with browse.expect_response(lambda r: "/api/search" in r.url):
+            sort.select_option(device_sort)
+    _search(browse, "wordprobe")
+    if device_sort == "newest":
+        with browse.expect_response(lambda r: "/api/search" in r.url):
+            sort.select_option("newest")
+        expect(browse).to_have_url(re.compile("sort=newest"))
+    with browse.expect_response(lambda r: "/api/search" in r.url):
+        browse.locator("button:visible", has_text="Clear all").first.click()
+    expect(sort).to_have_value("newest")
+    assert "sort=best" in _search(browse, "wordprobe and willow")
+    expect(sort).to_have_value("best")
+
+
 def test_newest_named_in_the_address_stays(browse):
     browse.goto(browse.url.split("?")[0] + "?sort=newest")
     assert "sort=newest" in _search(browse, "wordprobe")
