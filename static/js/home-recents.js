@@ -77,7 +77,9 @@
         if (!step) return;
         const position = Math.abs(row.scrollLeft);
         const start = direction > 0 ? Math.floor((position + 1) / step) : Math.ceil((position - 1) / step);
-        const count = Math.max(1, Math.floor(row.clientWidth / step));
+        // The last card in sight needs no gap after it. One pixel for rounding.
+        const gap = step - cards[0].getBoundingClientRect().width;
+        const count = Math.max(1, Math.floor((row.clientWidth + gap + 1) / step));
         const sign = getComputedStyle(row).direction === 'rtl' ? -1 : 1;
         row.scrollTo({left: sign * (start + direction * count) * step, behavior: 'instant'});
         refresh();

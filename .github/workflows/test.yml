@@ -327,18 +327,18 @@ jobs:
     # See the `test` job: a skipped `needs` skips the dependent job, and this
     # gate must still run on every pull request.
     if: ${{ !failure() && !cancelled() }}
-    # Four consecutive slices of the serial suite, about 33 minutes each. With
-    # three, a slice took 34 to 49 minutes on 2026-12-29, and two were stopped
-    # by the limit below with no failed test.
-    # tests/test_shard.py checks that the list and the /4 below agree, so
+    # Six consecutive slices of the serial suite, about 400 tests each. With
+    # three, two were stopped by the time limit on 2026-12-29 with no failed
+    # test. Files are never split: with four or five slices, one of them gets
+    # most of the scan tests and took 44 minutes.
+    # tests/test_shard.py checks that the list and the /6 below agree, so
     # no slice can go missing.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04
-    # Files are never split, so the slices differ: the third is the longest, with
-    # about 40 minutes on a slow machine. When it passes 45, add a slice.
+    # When a slice passes 45 minutes, add one.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -380,4 +380,4 @@ jobs:
         run: python scripts/i18n.py compile
 
       - name: Run E2E tests
-        run: make test-e2e E2E_SHARD=${{ matrix.shard }}/4
+        run: make test-e2e E2E_SHARD=${{ matrix.shard }}/6

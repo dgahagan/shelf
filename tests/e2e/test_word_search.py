@@ -83,6 +83,27 @@ def test_clear_all_brings_the_ranking_back(browse, device_sort):
     expect(sort).to_have_value("best")
 
 
+@pytest.mark.parametrize("width", [1280, 390])
+def test_the_search_chip_clears_the_results_too(browse, width):
+    """On a wide page the keyup went to the hidden phone box, which had sent nothing, so htmx saw no change."""
+    browse.set_viewport_size({"width": width, "height": 800})
+    media_type = browse.locator("select[name=media_type_filter]")
+    if width == 1280:
+        with browse.expect_response(lambda r: "/api/search" in r.url):
+            media_type.select_option("book")
+    _search(browse, "wordprobe valley")
+    expect(browse.locator("#item-grid")).not_to_contain_text("Wordprobe & Willow")
+    chip = browse.locator("span", has_text=re.compile("^Search: ")).locator("visible=true").last
+    with browse.expect_response(lambda r: "/api/search" in r.url) as reply:
+        chip.locator("xpath=following-sibling::button").click()
+    assert "wordprobe" not in reply.value.url and "sort=best" not in reply.value.url
+    if width == 1280:
+        assert "media_type_filter=book" in reply.value.url  # the other filters stay
+    expect(browse.locator("#item-grid")).to_contain_text("Wordprobe & Willow")
+    expect(browse.locator("[data-testid=search-input]:visible")).to_have_value("")
+    expect(browse).not_to_have_url(re.compile("q="))
+
+
 def test_newest_named_in_the_address_stays(browse):
     browse.goto(browse.url.split("?")[0] + "?sort=newest")
     assert "sort=newest" in _search(browse, "wordprobe")

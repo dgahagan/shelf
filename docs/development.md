@@ -59,7 +59,7 @@ before you go back to `main`.
 | `make test-fast` | Re-run only the last failures |
 | `make test-verbose` | Per-test output |
 | `make test-cov` | Unit suite with line coverage of `app/`, missing lines per file (reports only; not on any gate) |
-| `make test-e2e` | Playwright E2E, serial; starts its own server. `E2E_SHARD=2/4` runs the second of four slices, as CI does |
+| `make test-e2e` | Playwright E2E, serial; starts its own server. `E2E_SHARD=2/6` runs the second of six slices, as CI does |
 | `make test-e2e-par` | The same suite on 8 workers, each with its own server |
 | `make test-sqlite` | The query-plan tests on SQLite 3.45.1, the version on GitHub's runners. Run it before you push a change to SQL, an index or a query-plan test. The first run downloads and builds that version, so it needs `gcc` and the network |
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
@@ -90,7 +90,7 @@ suites and counts nothing itself.
 `make check-ruff` runs ruff with the rule set in `ruff.toml`, and
 `python -m ruff check --fix app tests scripts` repairs most findings.
 
-**CI has six jobs** in `test.yml`; `test` runs as two and `e2e` as four. Three of
+**CI has six jobs** in `test.yml`; `test` runs as two and `e2e` as six. Three of
 the six behave differently on a pull request than on a push to `main`:
 
 | Job | What it does |
@@ -98,7 +98,7 @@ the six behave differently on a pull request than on a push to `main`:
 | `restamp` | Push to `main` only. Rebuilds with `make css` and `make badges`, recompiles the UI catalogs with `python scripts/i18n.py compile` (compile only, never extraction), then commits **only the generated paths that actually changed** — any of `README.md`, `static/css/app.css`, `static/sw.js`, `app/locales/*/LC_MESSAGES/*.mo`, and never one already current — as `github-actions[bot]` (`Restamp generated output after merge`) and pushes to `main`. `test`, `lint`, `css` and `e2e` below check out whatever this job produced (or the pushed commit unchanged, on a pull request or when nothing needed restamping) rather than the raw push |
 | `test` | Two parallel jobs, each half of the unit and integration tests: `make test TEST_SHARD=1/2` and `2/2` |
 | `lint` | `make check-lock`, `make check-lock-selftest` and `make checks-fast` |
-| `e2e` | Four parallel jobs, each `make css`, then one quarter of the suite: `make test-e2e E2E_SHARD=1/4` to `4/4`. A slice is a run of whole files in order. The suite is always judged against a stylesheet rebuilt from the templates in that checkout |
+| `e2e` | Six parallel jobs, each `make css`, then one sixth of the suite: `make test-e2e E2E_SHARD=1/6` to `6/6`. A slice is a run of whole files in order. The suite is always judged against a stylesheet rebuilt from the templates in that checkout |
 | `css` | Rebuilds with `make css`. The **rebuild** runs on every event, so a template or `static/css/input.css` change (it holds the `@theme` colours and the `@source` paths) that breaks compilation still fails cheaply. The **comparison** against the committed output fails on push to `main` and is advisory (a `::notice::`) on a pull request |
 | `generated-output` | Pull requests only. Fails if the merge result changes `static/css/app.css`, `sw.js`'s `SW_VERSION`, either README badge count, or adds, changes or deletes any `app/locales/**/*.mo`, relative to the base branch |
 

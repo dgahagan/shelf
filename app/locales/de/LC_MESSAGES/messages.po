@@ -2112,7 +2112,7 @@ msgid "Row %(row)s: %(reason)s"
 msgstr "Zeile %(row)s: %(reason)s"
 
 #: app/routers/items_music_scan.py:396 app/routers/items_music_scan.py:400
-#: app/routers/music.py:515
+#: app/routers/music.py:534
 msgid "Could not fetch this release from MusicBrainz"
 msgstr "Diese Veröffentlichung konnte nicht von MusicBrainz abgerufen werden"
 
@@ -2437,124 +2437,124 @@ msgstr "Ungültige Reihenfolge der Exemplare"
 msgid "Invalid sort order"
 msgstr "Ungültige Sortierung"
 
-#: app/routers/music.py:70 app/routers/music.py:511
+#: app/routers/music.py:71 app/routers/music.py:530
 msgid "MusicBrainz is rate-limiting requests. Try again shortly."
 msgstr "MusicBrainz begrenzt gerade die Anfragen. Versuche es gleich noch einmal."
 
-#: app/routers/music.py:71 app/routers/music.py:521
+#: app/routers/music.py:72 app/routers/music.py:540
 msgid "MusicBrainz could not be reached."
 msgstr "MusicBrainz war nicht erreichbar."
 
-#: app/routers/music.py:72
+#: app/routers/music.py:73
 msgid "MusicBrainz rejected the request."
 msgstr "MusicBrainz hat die Anfrage abgelehnt."
 
-#: app/routers/music.py:73 app/routers/music.py:513
+#: app/routers/music.py:74 app/routers/music.py:532
 msgid "No matching releases were found."
 msgstr "Keine passenden Veröffentlichungen gefunden."
 
-#: app/routers/music.py:74
+#: app/routers/music.py:75
 msgid "MusicBrainz search failed."
 msgstr "Die Suche bei MusicBrainz ist fehlgeschlagen."
 
-#: app/routers/music.py:81
+#: app/routers/music.py:82
 msgid "Discogs is rate-limiting requests. Try again shortly."
 msgstr "Discogs begrenzt gerade die Anfragen. Versuche es gleich noch einmal."
 
-#: app/routers/music.py:82
+#: app/routers/music.py:83
 msgid "Discogs could not be reached."
 msgstr "Discogs war nicht erreichbar."
 
-#: app/routers/music.py:83
+#: app/routers/music.py:84
 msgid "Discogs rejected the request. Check the configured token."
 msgstr "Discogs hat die Anfrage abgelehnt. Prüfe das eingerichtete Token."
 
-#: app/routers/music.py:84
+#: app/routers/music.py:85
 msgid "No matching Discogs releases were found."
 msgstr "Keine passenden Veröffentlichungen auf Discogs gefunden."
 
-#: app/routers/music.py:85
+#: app/routers/music.py:86
 msgid "Discogs lookup failed."
 msgstr "Die Abfrage bei Discogs ist fehlgeschlagen."
 
-#: app/routers/music.py:170 app/templates/music.html:70
+#: app/routers/music.py:178 app/templates/music.html:70
 msgid "Choose format"
 msgstr "Format wählen"
 
-#: app/routers/music.py:301
+#: app/routers/music.py:320
 msgid "This release is already in a library or in Trash."
 msgstr "Diese Veröffentlichung ist bereits in einer Bibliothek oder im Papierkorb."
 
-#: app/routers/music.py:336
+#: app/routers/music.py:355
 msgid "This release is already in another library on this server."
 msgstr "Diese Veröffentlichung ist auf diesem Server schon in einer anderen Bibliothek."
 
-#: app/routers/music.py:348
+#: app/routers/music.py:367
 msgid "Choose a music format before adding this release"
 msgstr "Wähle ein Musikformat, bevor du diese Veröffentlichung hinzufügst"
 
-#: app/routers/music.py:381 app/routers/periodicals.py:353
+#: app/routers/music.py:400 app/routers/periodicals.py:353
 msgid "Selected location no longer exists"
 msgstr "Der gewählte Ort existiert nicht mehr"
 
-#: app/routers/music.py:443 app/routers/music.py:708
+#: app/routers/music.py:462 app/routers/music.py:727
 msgid "Editor role required"
 msgstr "Bearbeitungsrecht erforderlich"
 
-#: app/routers/music.py:446 app/routers/music.py:700 app/routers/music.py:780
-#: app/routers/music.py:809 app/routers/music.py:836
+#: app/routers/music.py:465 app/routers/music.py:719 app/routers/music.py:799
+#: app/routers/music.py:828 app/routers/music.py:855
 msgid "Music release not found"
 msgstr "Musik-Veröffentlichung nicht gefunden"
 
-#: app/routers/music.py:449
+#: app/routers/music.py:468
 msgid "This item already has a MusicBrainz release."
 msgstr "Dieser Eintrag ist bereits mit einer MusicBrainz-Veröffentlichung verknüpft."
 
-#: app/routers/music.py:464
+#: app/routers/music.py:483
 msgid "The release format does not match this item."
 msgstr "Das Format der Veröffentlichung passt nicht zu diesem Eintrag."
 
-#: app/routers/music.py:495
+#: app/routers/music.py:514
 msgid "Choose a release or enter a search term."
 msgstr "Wähle eine Veröffentlichung aus oder gib einen Suchbegriff ein."
 
-#: app/routers/music.py:524
+#: app/routers/music.py:543
 msgid "This release has no complete track listing on MusicBrainz, so it cannot be matched."
 msgstr "Für diese Veröffentlichung fehlt auf MusicBrainz eine vollständige Titelliste. Sie kann daher nicht zugeordnet werden."
 
-#: app/routers/music.py:527 app/routers/music.py:544
+#: app/routers/music.py:546 app/routers/music.py:563
 msgid "MusicBrainz returned invalid release details."
 msgstr "MusicBrainz hat ungültige Angaben zur Veröffentlichung geliefert."
 
-#: app/routers/music.py:551
+#: app/routers/music.py:570
 msgid "This review is no longer valid. Review the release again."
 msgstr "Diese Vorschau ist nicht mehr gültig. Prüfe die Veröffentlichung erneut."
 
-#: app/routers/music.py:595 app/routers/music.py:657 app/routers/music.py:811
+#: app/routers/music.py:614 app/routers/music.py:676 app/routers/music.py:830
 msgid "The release could not be saved. No changes were made."
 msgstr "Die Veröffentlichung konnte nicht gespeichert werden. Es wurde nichts geändert."
 
-#: app/routers/music.py:631
+#: app/routers/music.py:650
 msgid "This item has no MusicBrainz release to refresh."
 msgstr "Dieser Eintrag hat keine MusicBrainz-Veröffentlichung, die aktualisiert werden kann."
 
-#: app/routers/music.py:636
+#: app/routers/music.py:655
 msgid "MusicBrainz has no release with this id."
 msgstr "MusicBrainz hat keine Veröffentlichung mit dieser ID."
 
-#: app/routers/music.py:723
+#: app/routers/music.py:742
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
 msgstr "Discogs ist nicht eingerichtet. Trage ein Token unter Einstellungen → Integrationen ein."
 
-#: app/routers/music.py:782
+#: app/routers/music.py:801
 msgid "Discogs is not configured"
 msgstr "Discogs ist nicht eingerichtet"
 
-#: app/routers/music.py:787 app/routers/music.py:789
+#: app/routers/music.py:806 app/routers/music.py:808
 msgid "Invalid Discogs release id"
 msgstr "Ungültige Discogs-Veröffentlichungs-ID"
 
-#: app/routers/music.py:798
+#: app/routers/music.py:817
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs hat keine konkrete Veröffentlichung zurückgegeben"
 
@@ -7129,15 +7129,29 @@ msgstr "Zuletzt hinzugefügt"
 msgid "The latest items to enter your catalogue."
 msgstr "Die neuesten Einträge in deinem Katalog."
 
-#: app/templates/home.html:270
+#: app/templates/home.html:271
 msgid "See more"
 msgstr "Mehr anzeigen"
 
-#: app/templates/home.html:281
+#: app/templates/home.html:274 app/templates/journal.html:61
+#: app/templates/label_sheet_base.html:45 app/templates/logs.html:112
+#: app/templates/music.html:97 app/templates/share.html:13
+#: app/templates/upcoming.html:62
+msgid "Previous"
+msgstr "Zurück"
+
+#: app/templates/home.html:274 app/templates/journal.html:62
+#: app/templates/label_sheet_base.html:46 app/templates/logs.html:118
+#: app/templates/music.html:101 app/templates/share.html:15
+#: app/templates/upcoming.html:63
+msgid "Next"
+msgstr "Weiter"
+
+#: app/templates/home.html:299
 msgid "No items yet."
 msgstr "Noch keine Einträge."
 
-#: app/templates/home.html:281
+#: app/templates/home.html:299
 msgid "Start scanning"
 msgstr "Jetzt scannen"
 
@@ -8013,18 +8027,6 @@ msgstr "%(num)s Min."
 msgid "Quote"
 msgstr "Zitat"
 
-#: app/templates/journal.html:61 app/templates/label_sheet_base.html:45
-#: app/templates/logs.html:112 app/templates/share.html:13
-#: app/templates/upcoming.html:62
-msgid "Previous"
-msgstr "Zurück"
-
-#: app/templates/journal.html:62 app/templates/label_sheet_base.html:46
-#: app/templates/logs.html:118 app/templates/share.html:15
-#: app/templates/upcoming.html:63
-msgid "Next"
-msgstr "Weiter"
-
 #: app/templates/label_sheet_base.html:39
 #: app/templates/label_sheet_base.html:58 app/templates/labels.html:40
 #: app/templates/labels_sheet.html:2
@@ -8426,20 +8428,26 @@ msgstr "Passende Veröffentlichungen"
 msgid "Add release"
 msgstr "Veröffentlichung hinzufügen"
 
-#: app/templates/music.html:92
+#: app/templates/music.html:107
 msgid "Your music"
 msgstr "Deine Musik"
 
-#: app/templates/music.html:93
+#: app/templates/fragments/cover_review_item.html:60
+#: app/templates/music.html:111
+#, python-format
+msgid "%(pos)s of %(total)s"
+msgstr "%(pos)s von %(total)s"
+
+#: app/templates/music.html:113
 #, python-format
 msgid "%(n)s shown"
 msgstr "%(n)s angezeigt"
 
-#: app/templates/music.html:104 app/templates/periodical_publication.html:36
+#: app/templates/music.html:127 app/templates/periodical_publication.html:36
 msgid "View"
 msgstr "Ansehen"
 
-#: app/templates/music.html:110
+#: app/templates/music.html:134
 msgid "No music releases are catalogued yet. Search above to add an exact release."
 msgstr "Noch keine Musik im Katalog. Suche oben, um eine genaue Veröffentlichung hinzuzufügen."
 
@@ -10055,11 +10063,6 @@ msgstr "Alle Cover sind in Ordnung"
 #: app/templates/fragments/cover_review_item.html:40
 msgid "Every item either has a cover or has been marked as not available."
 msgstr "Jeder Eintrag hat ein Cover oder ist als „nicht verfügbar“ markiert."
-
-#: app/templates/fragments/cover_review_item.html:60
-#, python-format
-msgid "%(pos)s of %(total)s"
-msgstr "%(pos)s von %(total)s"
 
 #: app/templates/fragments/cover_review_item.html:68
 msgid "No cover"

@@ -6,16 +6,29 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.166.0] - 2026-12-29
+
+This release lets you page through more of your library in place: the last 24 additions on Home, and
+a music collection of any size. Both are by [@sudo-rpaisley](https://github.com/sudo-rpaisley).
+
 ### Changed
 
-- On Home, swipe along **Recently added** or use Previous and Next to check up
-  to 24 additions. Without JavaScript you still get the first eight and See more.
+- **Recently added on Home goes back 24 items.** Swipe along the row, or use **Previous** and
+  **Next**. Without JavaScript you still get the first eight and **See more**. See
+  [Home](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/home.md).
+  Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#350](https://github.com/dgahagan/shelf/pull/350).
 
 ### Fixed
 
-- **Your music** used to stop at 250 releases. Use **Next** and **Previous** to
-  reach the rest in artist and title order. The count shows where you are in
-  your collection, and turning a page doesn't search MusicBrainz again.
+- **Your music shows every release.** It used to stop at 250. Use **Next** and **Previous** to
+  reach the rest in artist and title order. The count shows where you are in your collection, and
+  turning a page doesn't search MusicBrainz again. See
+  [Music](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/music.md).
+  Contributed by [@sudo-rpaisley](https://github.com/sudo-rpaisley) in
+  [#348](https://github.com/dgahagan/shelf/pull/348).
+- **The × of the "Search" label above the Browse list clears the list too.** On a computer it only
+  emptied the search box; the old results stayed.
 
 ## [0.165.1] - 2026-12-29
 
@@ -11022,6 +11035,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.166.0]: https://github.com/dgahagan/shelf/releases/tag/v0.166.0
 [0.165.1]: https://github.com/dgahagan/shelf/releases/tag/v0.165.1
 [0.165.0]: https://github.com/dgahagan/shelf/releases/tag/v0.165.0
 [0.164.3]: https://github.com/dgahagan/shelf/releases/tag/v0.164.3

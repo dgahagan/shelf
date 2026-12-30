@@ -43,7 +43,7 @@ msgstr "Cijfertoetsen"
 msgid "Full keyboard"
 msgstr "Volledig toetsenbord"
 
-#: static/js/app.js:530 static/js/browse.js:926
+#: static/js/app.js:530 static/js/browse.js:935
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Te veel verzoeken — probeer nogmaals in {n} s"
@@ -65,7 +65,7 @@ msgstr ""
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Geen antwoord van Shelf. Als je een aanpassing hebt gemaakt, ververs dan om te controleren of het opgeslagen is."
 
-#: static/js/app.js:760 static/js/app.js:770 static/js/browse.js:915
+#: static/js/app.js:760 static/js/app.js:770 static/js/browse.js:924
 #: static/js/csrf.js:135 static/js/scan.js:521 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "Je bent afgemeld. Meld je aan en probeer opnieuw."
@@ -93,64 +93,64 @@ msgstr "Selecteer"
 msgid "Press ? for keyboard shortcuts"
 msgstr "Druk op ? voor sneltoetsen"
 
-#: static/js/browse.js:790 static/js/browse.js:851
+#: static/js/browse.js:799 static/js/browse.js:860
 #, python-brace-format
 msgid "Updated {count} item"
 msgstr ""
 
-#: static/js/browse.js:790 static/js/browse.js:851
+#: static/js/browse.js:799 static/js/browse.js:860
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "{count} items bijgewerkt"
 
-#: static/js/browse.js:793 static/js/browse.js:797 static/js/browse.js:854
-#: static/js/browse.js:858 static/js/browse.js:882 static/js/browse.js:886
+#: static/js/browse.js:802 static/js/browse.js:806 static/js/browse.js:863
+#: static/js/browse.js:867 static/js/browse.js:891 static/js/browse.js:895
 msgid "Update failed"
 msgstr "Update gefaald"
 
-#: static/js/browse.js:826 static/js/browse.js:830
+#: static/js/browse.js:835 static/js/browse.js:839
 msgid "Tag update failed"
 msgstr "Label update gefaald"
 
-#: static/js/browse.js:895
+#: static/js/browse.js:904
 #, python-brace-format
 msgid "Move {count} item to Trash?"
 msgstr ""
 
-#: static/js/browse.js:895
+#: static/js/browse.js:904
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "Verplaats {count} items naar de prullenbak?"
 
-#: static/js/browse.js:912
+#: static/js/browse.js:921
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr "Geen antwoord van Shelf. Één item is mogelijk verplaatst; Probeer opnieuw."
 
-#: static/js/browse.js:918
+#: static/js/browse.js:927
 msgid "Shelf did not allow it."
 msgstr "Niet toegestaan door Shelf."
 
-#: static/js/browse.js:937 static/js/components-settings.js:338
+#: static/js/browse.js:946 static/js/components-settings.js:338
 #, python-brace-format
 msgid "Moved {count} item to Trash"
 msgstr ""
 
-#: static/js/browse.js:937 static/js/components-settings.js:338
+#: static/js/browse.js:946 static/js/components-settings.js:338
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "{count} items verplaatst naar de prullenbak"
 
-#: static/js/browse.js:945
+#: static/js/browse.js:954
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr ""
 
-#: static/js/browse.js:947
+#: static/js/browse.js:956
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr "Verplaatst naar prullenbak: {count}. Niet verplaatst en nog geselecteerd: {rest}."
 
-#: static/js/browse.js:952
+#: static/js/browse.js:961
 msgid "No items were moved to Trash."
 msgstr "Bestanden niet verplaatst naar de prullenbak."
 

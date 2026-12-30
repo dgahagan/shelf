@@ -96,6 +96,25 @@ def test_keyboard_reaches_both_ends_and_keeps_focus(recent_server, browser, widt
         context.close()
 
 
+@pytest.mark.parametrize("width, seen", [(320, 1), (375, 2), (390, 2), (430, 2)])
+def test_next_moves_by_the_cards_in_sight(recent_server, browser, width, seen):
+    """Two cards fit a 390 px phone, though the gap after the second does not."""
+    url, ids = recent_server
+    context = browser.new_context(locale="en-US", viewport={"width": width, "height": 900})
+    try:
+        page = attach_page_guard(context.new_page())
+        _login(page, url)
+        cards = _row(page, ids[:24]).locator("li")
+        page.get_by_role("region", name="Recently added").get_by_role("button", name="Next").click()
+        assert cards.evaluate_all("""nodes => {
+            const row = nodes[0].parentElement.getBoundingClientRect();
+            return nodes.findIndex(n => n.getBoundingClientRect().left >= row.left - 1);
+        }""") == seen
+        assert_page_clean(page)
+    finally:
+        context.close()
+
+
 def test_touch_swipe_scrolls_the_row_and_updates_the_buttons(recent_server, browser):
     url, ids = recent_server
     context = browser.new_context(locale="en-US", has_touch=True, viewport={"width": 320, "height": 900})

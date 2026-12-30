@@ -632,7 +632,16 @@ function browsePage() {
         },
 
         clearFilter(name) {
-            if (name === 'q') { this.searchQuery = ''; this.followSearch(); }
+            if (name === 'q') {
+                this.searchQuery = '';
+                this.followSearch();
+                this.setControlValue('q', '');
+                // Not a keyup on the box: `changed` compares with the last value
+                // that box sent, and the first of the two may have sent none.
+                this.updateUrl();
+                this.runSearch(new URLSearchParams(window.location.search));
+                return;
+            }
             var def = this.filterDefs().find(function(d) { return d.name === name; });
             var el = document.querySelector('[name="' + name + '"]');
             if (el) {

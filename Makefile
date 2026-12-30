@@ -91,8 +91,8 @@ test-verbose:
 test-fast:
 	python -m pytest tests/ --ignore=tests/e2e --ignore=tests/contract $(PYTEST_FLAGS) $(PYTEST_PAR) --lf
 
-# E2E_SHARD=2/4 runs the second of four consecutive slices, one server per
-# slice. CI runs all four as parallel jobs; unset, this is the whole suite.
+# E2E_SHARD=2/6 runs the second of six consecutive slices, one server per
+# slice. CI runs all six as parallel jobs; unset, this is the whole suite.
 test-e2e:
 	python -m pytest tests/e2e/ $(PYTEST_FLAGS) -m "e2e and not live" $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
 
@@ -102,7 +102,7 @@ test-e2e:
 # before it. ~7 min against ~50 serial at 8 workers on a 16-core host. A file that reads or wipes the
 # WHOLE library must bring its own server (tests/e2e/test_archive.py shows how).
 # This is the local form at boundaries, for the final run and at release. CI
-# runs four serial slices of `test-e2e` on a push or a pull request, and the
+# runs six serial slices of `test-e2e` on a push or a pull request, and the
 # whole suite serially once a night, which finds a clash between slices (G253).
 E2E_WORKERS ?= 8
 test-e2e-par:
