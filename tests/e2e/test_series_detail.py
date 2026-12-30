@@ -885,3 +885,48 @@ def test_a_book_back_from_trash_shows_what_it_is_on_the_series_list(server_facto
         expect(link).to_be_hidden()
     assert_page_clean(page)
     ctx.close()
+
+
+def test_the_tags_of_a_series_on_a_phone(live_server, authed_page):
+    """#342, at 320 px and with a 40-character tag: add, give to all, take off.
+    Element boxes are measured, not only the width of the document (G43)."""
+    base, data_dir = live_server["url"], live_server["data_dir"]
+    name = "Tagged / Page Saga"
+    long_tag = "W" * 40
+    books = [insert_item(data_dir, title=f"Tagged Vol {n}", isbn=None, series_name=name,
+                         series_position=n, owned=1) for n in (1, 2)]
+    box = authed_page.get_by_test_id("series-tags")
+    chips = authed_page.get_by_test_id("series-tag")
+    button = authed_page.get_by_test_id("series-tags-apply")
+
+    def fits():
+        inside = authed_page.evaluate("""() => [...document.querySelectorAll('#series-tags *')]
+            .filter(e => e.getClientRects().length)
+            .filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth || r.left < 0; })
+            .map(e => e.outerHTML.slice(0, 80))""")
+        assert inside == []
+        assert authed_page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+
+    authed_page.set_viewport_size({"width": 320, "height": 640})
+    authed_page.goto(f"{base}/series/{quote(name, safe='')}")
+    for n, tag in enumerate((long_tag, "Fantasy"), start=1):
+        field = box.get_by_role("combobox", name="Tags for this series")
+        field.fill(tag)
+        field.press("Enter")
+        expect(chips).to_have_count(n)
+    expect(button).to_have_text("Add to 2 books")
+    fits()
+
+    asked = []
+    authed_page.once("dialog", lambda d: (asked.append(d.message), d.accept()))
+    button.click()
+    expect(authed_page.get_by_test_id("series-tags-done")).to_be_visible()
+    assert asked == [f"Add Fantasy, {long_tag} to 2 books? Books that have them stay as they are."]
+    fits()
+
+    chips.filter(has_text="Fantasy").get_by_role("button").click()
+    expect(chips).to_have_count(1)
+    # Off the series, and still on the book.
+    authed_page.goto(f"{base}/item/{books[0]}")
+    expect(authed_page.locator("#item-tags")).to_contain_text("Fantasy")

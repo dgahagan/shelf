@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.169.0](https://github.com/dgahagan/shelf/releases/tag/v0.169.0) | **Check before adding, and omnibus volumes.** An optional switch shows what a scan found and adds it only when you press **Add**, and one book can count as several volumes of its series. |
 | [0.168.0](https://github.com/dgahagan/shelf/releases/tag/v0.168.0) | **The right book for old paperbacks.** Shelf reads the price barcodes of 36 more US paperback publisher numbers, and translators and narrators from Hardcover are no longer saved as authors. |
 | [0.167.0](https://github.com/dgahagan/shelf/releases/tag/v0.167.0) | **Music shows that a search is under way.** The button and the bar at the top show that MusicBrainz is still answering, and a search that finds nothing says so, a contribution by [@larsvilhuber](https://github.com/larsvilhuber). |
 | [0.166.0](https://github.com/dgahagan/shelf/releases/tag/v0.166.0) | **Page through your additions and your music.** Recently added on Home goes back 24 items, and Your music shows every release instead of the first 250, both contributions by [@sudo-rpaisley](https://github.com/sudo-rpaisley). |
 | [0.165.1](https://github.com/dgahagan/shelf/releases/tag/v0.165.1) | **Simplified Chinese is complete again.** About a thousand texts added since 0.120.0 are translated, a contribution by [@litong5969](https://github.com/litong5969). |
-| [0.165.0](https://github.com/dgahagan/shelf/releases/tag/v0.165.0) | **Search by the words you remember.** Browse finds "willow and maple" as *Maple & Willow Together*: any order, no accents, punctuation or small words to worry about, and the best match first. An idea and a contribution by [@danjurgens](https://github.com/danjurgens). |
 ---
 
 ## Suggesting something

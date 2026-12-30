@@ -183,7 +183,10 @@ file written before these columns existed imports exactly as it did.
 **Tags.** Import is **additive**: a `tags` cell adds tags, and never removes
 one the item already has. A file with no `tags` column and a row with an
 empty `tags` cell are the same thing — both leave existing tags alone, so
-there is no way for a CSV row to clear an item's tags.
+there is no way for a CSV row to clear an item's tags. A row that puts a book in a
+series also gives it the [tags of that series](series.md#tags-for-a-whole-series).
+The file has no place for the tags of a series themselves; the portable archive
+carries those.
 
 **A row whose `media_type` is `kids_book`** — an export from Shelf 0.42.x or
 earlier — imports as a `book` **and gains the `Kids` tag**, matching what the
@@ -683,13 +686,16 @@ Five things to know about how copies come back:
   reason, a date that does not exist, a note over 500 characters, or a copy that
   is both in Trash and gone.
 
-And two about tags:
+And three about tags:
 
 - **Each tag carries an optional media-type scope.** An archive written by an
   older Shelf has no scope on its tags, and still imports — those tags arrive
   global, which is what they were. A scope your library does not recognise is
   imported as global rather than losing the tag. A tag you already have keeps
   its own scope; the archive never overwrites it.
+- **The [tags of a series](series.md#tags-for-a-whole-series) are carried.** They
+  are taken when the series has none in your library, and no book is tagged by
+  them: each item brings its own tags. An older Shelf ignores them.
 - **An item whose `media_type` is `kids_book`** — from Shelf 0.42.x or earlier
   — imports as a `book` carrying the `Kids` tag. If the same archive also holds
   the real `book` for that ISBN or barcode, the two become one item once the

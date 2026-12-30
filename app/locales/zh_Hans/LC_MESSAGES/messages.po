@@ -2845,88 +2845,99 @@ msgid "Was at %(old)s, updated to %(new)s"
 msgstr "原在 %(old)s，已更新为 %(new)s"
 
 #: app/routers/series.py:140 app/routers/series.py:146
-#: app/routers/series.py:573 app/routers/series.py:618
-#: app/routers/series.py:690 app/routers/series.py:788
+#: app/routers/series.py:576 app/routers/series.py:621
+#: app/routers/series.py:693 app/routers/series.py:795
+#: app/routers/series_tags.py:39
 msgid "Series not found"
 msgstr "未找到系列"
 
-#: app/routers/series.py:190 app/routers/series.py:497
-#: app/routers/series.py:557 app/routers/series.py:604
-#: app/routers/series.py:670 app/routers/series.py:779
-#: app/routers/series.py:816
+#: app/routers/series.py:193 app/routers/series.py:500
+#: app/routers/series.py:560 app/routers/series.py:607
+#: app/routers/series.py:673 app/routers/series.py:786
+#: app/routers/series.py:823
 msgid "Series name required"
 msgstr "系列名称为必填项"
 
-#: app/routers/series.py:195 app/routers/series.py:821
+#: app/routers/series.py:198 app/routers/series.py:828
 msgid "Hardcover integration not configured"
 msgstr "尚未配置 Hardcover 集成"
 
-#: app/routers/series.py:218
+#: app/routers/series.py:221
 msgid "Only a series with a book in it can be checked on Hardcover."
 msgstr "只有包含图书的系列才能在 Hardcover 上核对。"
 
-#: app/routers/series.py:223
+#: app/routers/series.py:226
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "在 Hardcover 上未找到该系列（或查询失败）"
 
-#: app/routers/series.py:316
+#: app/routers/series.py:319
 msgid "No checked, complete series to add — run Check completeness first"
 msgstr "没有已检查且完整的系列可添加——请先运行「检查完整度」"
 
-#: app/routers/series.py:319
+#: app/routers/series.py:322
 #, python-format
 msgid "%(count)s complete series is already watched"
 msgid_plural "All %(count)s complete series are already watched"
 msgstr[0] "全部 %(count)s 个完整系列均已关注"
 
-#: app/routers/series.py:325
+#: app/routers/series.py:328
 #, python-format
 msgid "Watching %(count)s more series"
 msgid_plural "Watching %(count)s more series"
 msgstr[0] "又关注了 %(count)s 个系列"
 
-#: app/routers/series.py:561
+#: app/routers/series.py:564
 msgid "complete must be '0' or '1'"
 msgstr "complete 必须为 '0' 或 '1'"
 
-#: app/routers/series.py:623
+#: app/routers/series.py:626
 msgid "Only a series with a book in it can be watched."
 msgstr "只有包含图书的系列才能关注。"
 
-#: app/routers/series.py:643
+#: app/routers/series.py:646
 #, python-format
 msgid "Watching %(name)s"
 msgstr "已关注 %(name)s"
 
-#: app/routers/series.py:643
+#: app/routers/series.py:646
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "已取消关注 %(name)s"
 
-#: app/routers/series.py:672
+#: app/routers/series.py:675
 msgid "New series name required"
 msgstr "新系列名称为必填项"
 
-#: app/routers/series.py:675
+#: app/routers/series.py:678
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "系列名称过长（最多 %(max)s 个字符）"
 
-#: app/routers/series.py:680
+#: app/routers/series.py:683
 msgid "That is already the series name"
 msgstr "这已经是当前的系列名称"
 
-#: app/routers/series.py:828
+#: app/routers/series.py:835
 msgid "Only a series with a book in it can be fetched from Hardcover."
 msgstr "只有包含图书的系列才能从 Hardcover 获取。"
 
-#: app/routers/series.py:837
+#: app/routers/series.py:844
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover 上没有该系列的简介——请在下方添加"
 
-#: app/routers/series.py:850
+#: app/routers/series.py:857
 msgid "This series no longer exists."
 msgstr "该系列已不存在。"
+
+#: app/routers/series_tags.py:54
+#, python-format
+msgid "Added the tags to %(count)s book"
+msgid_plural "Added the tags to %(count)s books"
+msgstr[0] ""
+
+#: app/routers/series_tags.py:65 app/routers/tags.py:106
+msgid "Tag name required"
+msgstr "标签名称为必填项"
 
 #: app/routers/settings.py:26
 msgid "Not an encrypted Shelf backup"
@@ -3227,10 +3238,6 @@ msgstr "已为 %(count)s 个条目添加标签 %(tags)s"
 msgid "Removed %(tags)s from %(count)s item(s)"
 msgstr "已从 %(count)s 个条目移除标签 %(tags)s"
 
-#: app/routers/tags.py:106
-msgid "Tag name required"
-msgstr "标签名称为必填项"
-
 #: app/routers/tags.py:136
 msgid "Tag not found on item"
 msgstr "该条目上没有此标签"
@@ -3405,7 +3412,7 @@ msgstr "valuation_history：未合并——%(reason)s"
 msgid "valuation_history: %(count)s row(s) not merged — local valuation history already exists"
 msgstr "valuation_history：%(count)s 行未合并——本地已有估值历史"
 
-#: app/services/archive_plan.py:87 app/services/item_write.py:400
+#: app/services/archive_plan.py:88 app/services/item_write.py:401
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr "无效的可见范围：%(value)r"
@@ -4723,65 +4730,65 @@ msgstr "URL 无效"
 msgid "URL must use http:// or https://"
 msgstr "URL 必须使用 http:// 或 https://"
 
-#: app/services/item_write.py:300
+#: app/services/item_write.py:301
 #, python-format
 msgid "Invalid ISBN: %(value)s"
 msgstr "无效的 ISBN：%(value)s"
 
-#: app/services/item_write.py:317 app/services/reading_imports.py:770
+#: app/services/item_write.py:318 app/services/reading_imports.py:770
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr "未知的媒体类型：%(value)r"
 
-#: app/services/item_write.py:330 app/services/write_targets.py:98
+#: app/services/item_write.py:331 app/services/write_targets.py:98
 #, python-format
 msgid "Location %(value)s not found"
 msgstr "未找到位置 %(value)s"
 
-#: app/services/item_write.py:347
+#: app/services/item_write.py:348
 #, python-format
 msgid "Unknown game platform: %(value)r"
 msgstr "未知的游戏平台：%(value)r"
 
-#: app/services/item_write.py:358
+#: app/services/item_write.py:359
 #, python-format
 msgid "Unknown disc format: %(value)r"
 msgstr "未知碟片格式：%(value)r"
 
-#: app/services/item_write.py:368
+#: app/services/item_write.py:369
 #, python-format
 msgid "Unknown digitization state: %(value)r"
 msgstr "未知数字化状态：%(value)r"
 
-#: app/services/item_write.py:383 app/services/item_write.py:1036
+#: app/services/item_write.py:384 app/services/item_write.py:1042
 #, python-format
 msgid "Invalid reading status: %(value)r"
 msgstr "无效的阅读状态：%(value)r"
 
-#: app/services/item_write.py:422
+#: app/services/item_write.py:423
 msgid "Owned must be 0 or 1"
 msgstr "“已拥有”必须为 0 或 1"
 
-#: app/services/item_write.py:440
+#: app/services/item_write.py:441
 msgid "Wishlisted must be true or false"
 msgstr "“心愿单”必须为 true 或 false"
 
-#: app/services/item_write.py:574 app/services/item_write.py:579
-#: app/services/item_write.py:588
+#: app/services/item_write.py:575 app/services/item_write.py:580
+#: app/services/item_write.py:589
 msgid "An owned item cannot be on the wishlist"
 msgstr "已拥有的条目不能在心愿单中"
 
-#: app/services/item_write.py:967
+#: app/services/item_write.py:972
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s”在回收站中，已占用此 %(field)s。请先从回收站恢复它或将其永久删除，再添加此条目。"
 
-#: app/services/item_write.py:1167
+#: app/services/item_write.py:1173
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s”在回收站中，已占用此 ISBN。请先从回收站恢复它或将其永久删除，再在此使用该 ISBN。"
 
-#: app/services/item_write.py:1184
+#: app/services/item_write.py:1190
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s”在回收站中，已占用此 UPC。请先从回收站恢复它或将其永久删除，再在此使用该 UPC。"
@@ -5569,7 +5576,7 @@ msgstr "未找到简介"
 msgid "The closest answer was “%(title)s”. Its title is different, so its synopsis was not used."
 msgstr "最接近的结果是“%(title)s”。它的标题不同，因此未采用其简介。"
 
-#: app/services/tags.py:156
+#: app/services/tags.py:171
 #, python-format
 msgid "%(n)s selected item(s) no longer exist"
 msgstr "有 %(n)s 个所选条目已不存在"
@@ -6453,6 +6460,7 @@ msgid "Add tag"
 msgstr "添加标签"
 
 #: app/templates/browse.html:143 app/templates/fragments/item_tags.html:11
+#: app/templates/fragments/series_tags.html:16
 msgid "Remove tag"
 msgstr "移除标签"
 
@@ -10798,6 +10806,7 @@ msgid "Start scanning books"
 msgstr "开始扫码录入图书"
 
 #: app/templates/fragments/item_tags.html:19
+#: app/templates/fragments/series_tags.html:22
 msgid "+ tag"
 msgstr "+ 标签"
 
@@ -11948,6 +11957,31 @@ msgstr "在心愿单中"
 #: app/templates/fragments/series_card.html:289
 msgid "Wishlisted"
 msgstr "已加入心愿单"
+
+#: app/templates/fragments/series_tags.html:7
+#: app/templates/fragments/series_tags.html:22
+msgid "Tags for this series"
+msgstr ""
+
+#: app/templates/fragments/series_tags.html:34
+msgid "A book that joins this series gets these tags."
+msgstr ""
+
+#: app/templates/fragments/series_tags.html:37
+#, python-format
+msgid "Add %(tags)s to %(num)s book? Tags it already has stay."
+msgid_plural "Add %(tags)s to %(num)s books? Books that have them stay as they are."
+msgstr[0] ""
+
+#: app/templates/fragments/series_tags.html:38
+#, python-format
+msgid "Add to %(num)s book"
+msgid_plural "Add to %(num)s books"
+msgstr[0] ""
+
+#: app/templates/fragments/series_tags.html:40
+msgid "All books in this series have these tags."
+msgstr ""
 
 #: app/templates/fragments/setup_guide_preview.html:16
 msgid "What we suggest"

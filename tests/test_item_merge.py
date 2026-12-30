@@ -881,3 +881,20 @@ def test_the_packing_list_follows_the_merge(admin_client, kept, other, expected)
     with get_db() as db:
         rows = [tuple(r) for r in db.execute("SELECT item_id, packed FROM trip_items")]
     assert rows == ([] if expected is None else [(keep, expected)])
+
+
+def test_a_removed_tag_stays_removed_after_the_merge(admin_client):
+    """What a person took off the merged-away record is remembered on the kept
+    one, so a sync cannot bring it back (#342, G208)."""
+    from app.services import tags as tags_svc
+    with get_db() as db:
+        keep, gone = (_insert_item(db, title="Same", isbn=None) for _ in range(2))
+        ids = {}
+        for item_id, names in ((keep, ["Both"]), (gone, ["Both", "Theirs"])):
+            tags_svc.attach_tags(db, item_id, names)
+            ids.update({n: tags_svc.tag_ids_for_names(db, [n])[0] for n in names})
+            tags_svc.detach_tags(db, item_id, [ids[n] for n in names])
+    _merge(admin_client, keep, gone)
+    with get_db() as db:
+        rows = [tuple(r) for r in db.execute("SELECT item_id, tag_id FROM item_tags_removed")]
+    assert sorted(rows) == sorted([(keep, ids["Both"]), (keep, ids["Theirs"])])

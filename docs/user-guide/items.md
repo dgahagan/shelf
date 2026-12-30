@@ -390,7 +390,9 @@ its home.
   delete it in [Settings](settings.md#tags).
   Tags can also be set as items arrive: **Default tags** on Scan, Shelf Fill
   and Photo Intake tags everything a session adds (see
-  [Default tags](scanning.md#default-tags)).
+  [Default tags](scanning.md#default-tags)). A series can have tags too, and a
+  book gets them when it joins the series (see
+  [Tags for a whole series](series.md#tags-for-a-whole-series)).
 - **Related Media** — the other items this one belongs with: another format of
   the same work, an adaptation of it, or something simply related. The panel
   shows the whole connected group, so an item reached only through a third item

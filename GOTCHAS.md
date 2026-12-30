@@ -10295,3 +10295,16 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
   `periodicals.render_scan_candidate` bought a wish before any lookup, so both needed the stop.
 - **Verify:** `python -m pytest tests/test_scan_check.py -q -k "writes_nothing or files_at_once"`.
 - **Status:** covered by that file, for the kinds it lists.
+
+## G337 — When a new writer sets `items.series_name`
+
+- **Rule:** choose its `joins=` value (`services/series_defaults.py`). A book that joins a
+  series gets the tags of the series. `AUTO` is the default and leaves out a tag that a person
+  removed from that book; `BY_HAND` is for a person who puts this book in the series;
+  `NOT_A_JOIN` is for a record that brings its own tags. A raw `UPDATE` skips the rule, so it
+  calls `joining` before and `joined` after, as the rename does.
+- **Why:** a sync that passes `BY_HAND` brings back tags people took off. An import that passes
+  nothing adds tags the source did not have.
+- **Evidence:** #342 (2026-12-30), `docs/architecture.md` under *Tags*.
+- **Verify:** `python -m pytest tests/test_series_join.py -k not_automatic -q`.
+- **Status:** covered by that test, which lists every caller that is not automatic.

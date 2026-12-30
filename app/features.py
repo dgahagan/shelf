@@ -192,7 +192,7 @@ FEATURES: dict[str, Feature] = {
         profile="standard",
         nav_tabs=("series",),
         entry_path="/series",
-        modules=("app.routers.series",),
+        modules=("app.routers.series", "app.routers.series_tags"),
         routes=(("GET", "/api/v1/series"),),
     ),
     "stats": Feature(

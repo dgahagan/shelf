@@ -66,12 +66,12 @@ msgid "No reply from Shelf. If you made a change, reload to check whether it was
 msgstr "Shelf 无响应。如果你做了更改，请重新加载以确认是否已保存。"
 
 #: static/js/app.js:762 static/js/app.js:772 static/js/browse.js:924
-#: static/js/csrf.js:135 static/js/scan.js:649 static/js/shelf-fill.js:377
+#: static/js/csrf.js:135 static/js/scan.js:656 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "你已退出登录。请登录后重试。"
 
 #: static/js/app.js:780 static/js/app.js:1198 static/js/scan-queue.js:194
-#: static/js/scan.js:707 static/js/shelf-fill.js:442
+#: static/js/scan.js:714 static/js/shelf-fill.js:442
 msgid "Scan failed"
 msgstr "扫码失败"
 
@@ -386,7 +386,7 @@ msgid "covers"
 msgstr "封面"
 
 #: static/js/components-settings.js:47 static/js/components-settings.js:641
-#: static/js/scan.js:642 static/js/scan.js:649 static/js/scan.js:707
+#: static/js/scan.js:649 static/js/scan.js:656 static/js/scan.js:714
 #: static/js/shelf-fill.js:370 static/js/shelf-fill.js:377
 #: static/js/shelf-fill.js:442
 msgid "error"
@@ -1357,11 +1357,11 @@ msgstr "扫码将条目标记为已读或已完成。"
 msgid "Could not load recent scans"
 msgstr "无法加载最近的扫码记录"
 
-#: static/js/scan.js:375 static/js/scan.js:608
+#: static/js/scan.js:375 static/js/scan.js:612
 msgid "Select a borrower first"
 msgstr "请先选择借阅人"
 
-#: static/js/scan.js:378 static/js/scan.js:612
+#: static/js/scan.js:378 static/js/scan.js:616
 msgid "Select a location first"
 msgstr "请先选择位置"
 
@@ -1373,23 +1373,23 @@ msgstr "无位置"
 msgid "done"
 msgstr "已完成"
 
-#: static/js/scan.js:690
+#: static/js/scan.js:697
 msgid "Choose the matching game below"
 msgstr "请在下方选择匹配的游戏"
 
-#: static/js/scan.js:691
+#: static/js/scan.js:698
 msgid "Choose the matching release below"
 msgstr "请在下方选择匹配的发行版"
 
-#: static/js/scan.js:692
+#: static/js/scan.js:699
 msgid "Choose the matching title below"
 msgstr "请在下方选择匹配的作品"
 
-#: static/js/scan.js:693
+#: static/js/scan.js:700
 msgid "Choose the matching book below"
 msgstr "请在下方选择匹配的图书"
 
-#: static/js/scan.js:693
+#: static/js/scan.js:700
 msgid "Type the five digits below"
 msgstr "请在下方输入五位数字"
 

@@ -203,8 +203,9 @@ alerts** row in Features; it needs an ISBNdb key before it does anything.
 Settings → Library → **Tags** lists every tag with the number of items that
 carry it (items in Trash are not counted). Owners only. A tag is created by
 applying it to an item — on the item page, the edit page, the Browse bulk bar
-or through [Default tags](scanning.md#default-tags) — so there is no **Add**
-here.
+or through [Default tags](scanning.md#default-tags) — or to
+[a series](series.md#tags-for-a-whole-series), so there is no **Add** here. A tag
+that only a series has is listed with 0 items.
 
 - **Rename** — open **Edit**, change the name, **Save tag**. Every item keeps
   the tag under its new name. Renaming onto a name another tag already has
@@ -217,7 +218,7 @@ here.
   of its items fall outside the scope — *3 outside Book* — so a mismatch is
   visible rather than silent.
 - **Delete** — removes the tag from every item carrying it, including items
-  in Trash, after a confirmation. It cannot be undone.
+  in Trash, and from every series, after a confirmation. It cannot be undone.
 
 Saved **Default tags** are not updated. Renaming or deleting a tag leaves the
 old name in any Default tags field on Scan, Shelf Fill or Photo Intake that

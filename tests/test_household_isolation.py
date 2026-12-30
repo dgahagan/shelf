@@ -121,11 +121,12 @@ def _h1_snapshot():
                       "release_watches", "audit_sessions", "valuation_history",
                       "scan_log", "share_links", "periodical_publications",
                       "borrow_requests", "saved_searches", "fill_sessions",
-                      "fill_entries", "trip_items"):
+                      "fill_entries", "trip_items", "series_tags"):
             out[table] = [tuple(r) for r in db.execute(
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),
-                           ("item_tags", "item_id"), ("user_reads", "item_id"),
+                           ("item_tags", "item_id"), ("item_tags_removed", "item_id"),
+                           ("user_reads", "item_id"),
                            ("user_up_next", "item_id"),
                            ("item_links", "item_a_id")):
             out[child] = [tuple(r) for r in db.execute(

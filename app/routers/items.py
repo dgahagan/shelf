@@ -26,7 +26,7 @@ from app.routers.item_edit_answer import Refusal
 from app.routers import items_scan_modes, scan_check, scan_copy_left, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.services import isbn as isbn_svc
-from app.services import rating, series_names, series_number
+from app.services import rating, series_defaults, series_names, series_number
 from app.services import browse_counts
 from app.services import browse_query
 from app.services import cross_library
@@ -963,9 +963,9 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
     placeholders = ",".join("?" for _ in item_ids)
 
     with get_db() as db:
-        if "owned" in filtered:
-            # The funnel reads which items are unowned before it writes, and
-            # the two must see one state (G18).
+        if "owned" in filtered or "series_name" in filtered:
+            # The funnel reads which items are unowned, or not yet in the
+            # series, before it writes, and the two must see one state (G18).
             db.execute("BEGIN IMMEDIATE")
         old_series_names = []
         if "series_name" in filtered:
@@ -989,7 +989,7 @@ async def bulk_update(request: Request, _=Depends(require_role("admin"))):
                 # includes an owned row) whole, before any write (G96).
                 coerced = item_write._coerce_owned(filtered["owned"])
                 filtered["owned"] = coerced
-            updated = update_items_fields(db, item_ids, filtered)
+            updated = update_items_fields(db, item_ids, filtered, joins=series_defaults.BY_HAND)
         except ItemValueError as e:
             return {"ok": False, "message": str(e)}
 
@@ -1283,7 +1283,7 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
         # The form posts `isbn` every time, so an edit that changes it now
         # rewrites isbn10 too — #54's second half.
         try:
-            update_item_fields(db, item_id, fields)
+            update_item_fields(db, item_id, fields, joins=series_defaults.BY_HAND)
         except IdentifierInTrash as e:
             return Refusal(e.code, trashed=e.item_id)
         except ItemValueError as e:

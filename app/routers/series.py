@@ -17,7 +17,7 @@ from app.config import BOOK_MEDIA_TYPES
 from app.database import gc_orphaned_series_meta, get_db, get_setting
 from app.routers import items_common
 from app.services import lists
-from app.services import buy_links, hardcover, series_completeness, series_names, up_next
+from app.services import buy_links, hardcover, series_completeness, series_defaults, series_names, up_next
 from app.services.series_list import find_gaps, series_list  # noqa: F401  find_gaps re-exported: pages.py:28, tests/test_series.py:8
 
 logger = logging.getLogger(__name__)
@@ -162,6 +162,7 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         ).fetchone()
         # rename's merge warning reads every series name, not only this one.
         all_series_names = _all_series_names(db)
+        series_tags = series_defaults.for_page(db, name)
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         cfg = buy_links.configured(db) if feature_enabled("buy_links") else None
 
@@ -177,6 +178,8 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
             "has_hardcover": has_hardcover,
             "radar_on": feature_enabled("release_radar") and feature_enabled("hardcover"),
             "series_names": all_series_names,
+            "series_name": name,
+            "series_tags": series_tags,
         },
     )
 
@@ -709,10 +712,14 @@ async def rename_series(name: str, new_name: str = Form(""),
             (new_name,),
         ).fetchone()
 
+        # The tags too, and here the books that move onto a series with tags
+        # join it (#342). The answer is read before the UPDATE, like the rest.
+        joining = series_defaults.renaming(db, name, new_name)
         db.execute(
             f"UPDATE items SET series_name = ? WHERE {_MATCH_SERIES} AND household_id = (SELECT household_id FROM temp._scope)",
             (new_name, name),
         )
+        series_defaults.joined(db, new_name, joining, series_defaults.BY_HAND)
 
         # The whole meta row follows the series, or the rename quietly loses
         # it. Each group is carried independently, on the same rule: on a

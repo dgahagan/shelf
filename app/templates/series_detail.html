@@ -6,6 +6,8 @@
     <h1 class="text-2xl font-bold wrap-anywhere" data-testid="series-title">{{ series.name }}</h1>
 </div>
 
+{% include "fragments/series_tags.html" %}
+
 {% set s = series %}
 {% set series_host = 'page' %}
 {% include "fragments/series_card.html" %}

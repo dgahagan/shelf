@@ -16,6 +16,7 @@ from app.services import isbn as isbn_svc
 from app.services import item_write
 from app.services import player_limits
 from app.services import rating as rating_svc
+from app.services import series_defaults
 
 
 def _platform_decision(item: dict, known: set[str], archived: dict[str, dict],
@@ -701,6 +702,8 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
         note_name("borrowers", (b or {}).get("name") if isinstance(b, dict) else None)
     for s in library.get("series") or []:
         note_name("series", (s or {}).get("name") if isinstance(s, dict) else None)
+        for tag in series_defaults.tags_to_import(db, s) if isinstance(s, dict) else ():
+            note_name("tags", tag)
 
     # Refused before anything is classified, so plan and apply agree and
     # neither writes on behalf of a record that cannot land.

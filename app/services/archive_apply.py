@@ -25,6 +25,7 @@ from app.services import item_copies
 from app.services import covers
 from app.services import locations as locations_svc
 from app.services import item_write
+from app.services import series_defaults
 from app.services.item_write import insert_item, update_item_fields, was_restored
 
 
@@ -295,14 +296,16 @@ def _location_resolver(db, tree: list[dict], cache: dict[str, int]):
     return get_location_id
 
 
-def _merge_series(db, series_list: list[dict]) -> None:
+def _merge_series(db, series_list: list[dict], get_tag_id) -> None:
     """get-or-create series_meta rows by NOCASE name — never overwrite an
     existing row's columns (existing instance wins on e.g. synopsis
-    conflicts, per the frozen import semantics)."""
+    conflicts, per the frozen import semantics). Its tags follow that rule
+    too: taken only when the local series has none."""
     for s in series_list or []:
         name = (s.get("name") or "").strip()
         if not name:
             continue
+        series_defaults.import_tags(db, s, get_tag_id)
         existing = db.execute(
             "SELECT name FROM series_meta_live WHERE name = ? COLLATE NOCASE", (name,)
         ).fetchone()
@@ -363,7 +366,7 @@ def _apply_item_update(db, item_id: int, item: dict, loc_name: str | None,
         if current is not None and current["location_id"] is None:
             updates["location_id"] = get_location_id(loc_name)
 
-    update_item_fields(db, item_id, updates)
+    update_item_fields(db, item_id, updates, joins=series_defaults.NOT_A_JOIN)
 
 
 
@@ -753,7 +756,7 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
             run.get_tag_id(tag.get("name"))
         for b in library.get("borrowers") or []:
             run.get_borrower_id(b.get("name"))
-        _merge_series(db, library.get("series") or [])
+        _merge_series(db, library.get("series") or [], run.get_tag_id)
 
     # Highest item id that predates this import, snapshotted once. SQLite
     # hands new rows ids above the current maximum, so this cleanly separates
@@ -1095,7 +1098,8 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # `archive_match._classify` has already found no trashed twin, so a refusal
     # here is a race, and it lands in `errors` like any other.
     real_id = insert_item(db, fields,
-                          restore_trashed=trash_stamp is None, shelf_is_chosen=False)
+                          restore_trashed=trash_stamp is None, shelf_is_chosen=False,
+                          joins=series_defaults.NOT_A_JOIN)
     # Read the restore flag BEFORE real_id goes anywhere that
     # could normalise it — `ItemId` loses the flag through int().
     restored = was_restored(real_id)

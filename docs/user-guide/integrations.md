@@ -324,6 +324,10 @@ the first series, stores "Discworld" as the series name and 3 as its position,
 so the volumes group as one series. A series name with no number is kept as it
 is, and a position you set by hand stays when ABS sends none.
 
+**A synced book gets the [tags of the series](series.md#tags-for-a-whole-series) it
+joins**, from Audiobookshelf, Komga and a Hardcover import alike. A later sync of
+the same series adds nothing, and a tag you removed from the book does not come back.
+
 **The first sync after upgrading may count items as Updated.** Every ABS
 item whose record has an ASIN gains it on that sync, which is a change. Later
 syncs go back to counting them as **Unchanged**. ABS fills the ASIN from its

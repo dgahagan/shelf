@@ -123,6 +123,7 @@ from app.services import lists
 from app.services import publish_year
 from app.services import rating as rating_svc
 from app.services import reading
+from app.services import series_defaults
 from app.services import tags
 from app.services import trash
 from app.services import up_next
@@ -867,7 +868,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
 
 def insert_item(db, fields: Mapping[str, Any] | None = None, *,
                 restore_trashed: bool = True, shelf_is_chosen: bool = True,
-                **kwargs) -> int:
+                joins: str = series_defaults.AUTO, **kwargs) -> int:
     """Insert one row into `items` and return its id.
 
     Accepts a dict, keyword arguments, or both. Fields whose value is not
@@ -919,6 +920,10 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     `fill_sessions.claiming`. The last raises `KeyTaken` or `AlreadyResolved`
     (each a `RuntimeError`) when another request already made the decision:
     let it leave the transaction, so the row rolls back with it.
+
+    A row inserted with a `series_name` also gets the tags of that series;
+    `joins` says how (`series_defaults`). A restored row does not join: it is
+    the same book, back in the series it was in.
     """
     values: dict[str, Any] = dict(fields or {})
     values.update(kwargs)
@@ -1002,6 +1007,7 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
         item_copies.sync_primary_location(db, item_id, values["location_id"])
     _apply_membership(db, [item_id], wishlisted, values)
     tags.attach_pending(db, item_id)
+    series_defaults.joined(db, values.get("series_name"), [item_id], joins)
     # The author index (#117b). Not on the restored-twin return above: a
     # restore changes no field, and the trashed row's index is still there.
     if values.get("authors"):
@@ -1246,7 +1252,8 @@ def _execute_update(db, fields: Mapping[str, Any], where: str,
     return values, affected
 
 
-def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
+def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
+                       joins: str = series_defaults.AUTO) -> None:
     """Update user-supplied fields on one item through the value stage.
 
     Same name and value contract as `insert_item` (managed on update: `id`,
@@ -1255,13 +1262,17 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
     it a first copy at its location. Writing `visibility = 'private'`
     declines the item's pending borrow requests in the same transaction
     (`borrow_requests.decline_pending_for_items`), here and in the bulk form.
+    Writing a `series_name` the item was not in gives it the tags of that
+    series, also in both forms; `joins` says how (`series_defaults`).
     """
     fields = dict(fields)
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, [item_id])
     unowned = _unowned_before(db, fields, [item_id])
+    joining = series_defaults.joining(db, fields.get("series_name"), [item_id], joins)
 
     values, _ = _execute_update(db, fields, "id = ?", [item_id], "update_item_fields")
+    series_defaults.joined(db, values.get("series_name"), joining, joins)
     if values.get("visibility") == "private":
         borrow_requests.decline_pending_for_items(db, [item_id])
     if "authors" in values:
@@ -1384,7 +1395,8 @@ def clear_hardcover_user_book_ids(db, user_id: int) -> int:
 
 
 def update_items_fields(db, item_ids: Iterable[int],
-                        fields: Mapping[str, Any]) -> int:
+                        fields: Mapping[str, Any], *,
+                        joins: str = series_defaults.AUTO) -> int:
     """Bulk form: validated once, returning the number of scoped targets.
 
     Accepted assignments count even if a value was already equal. Like the
@@ -1399,8 +1411,10 @@ def update_items_fields(db, item_ids: Iterable[int],
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, ids)
     unowned = _unowned_before(db, fields, ids)
+    joining = series_defaults.joining(db, fields.get("series_name"), ids, joins)
 
     values, affected = _execute_update(db, fields, f"id IN ({marks})", ids, "update_items_fields")
+    series_defaults.joined(db, values.get("series_name"), joining, joins)
     if values.get("visibility") == "private":
         borrow_requests.decline_pending_for_items(db, ids)
     if "authors" in values:

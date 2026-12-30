@@ -1230,7 +1230,7 @@ unscoped connection reads nothing.**
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `fill_sessions_live`,
-  `fill_entries_live`, `valuation_history_live`, `reader_guardians_live`,
+  `fill_entries_live`, `valuation_history_live`, `reader_guardians_live`, `series_tags_live`,
   `scan_log_live`, `periodical_publications_live`, `borrow_requests_live`,
   `checkouts_live` (a
   loan belongs to its item's household, trashed item or not), and
@@ -2032,7 +2032,11 @@ for, `ON DELETE SET NULL`; see *Borrow requests* below) + `checkouts`
 loan, `ON DELETE SET NULL`; NULL means "lender unknown" and nothing else —
 every loan made before the column existed, and every loan an archive
 imports), `borrow_requests` (below), `tags` (`name` unique NOCASE within a household, plus a
-nullable `media_type` **scope**) + `item_tags`, `authors` + `item_authors`
+nullable `media_type` **scope**) + `item_tags`, `series_tags` (the tags of a
+series, keyed `(household_id, series_name, tag_id)`: a series has no id, so the
+key is its trimmed name, NOCASE) and `item_tags_removed` (the tags a person took
+off an item, keyed `(item_id, tag_id)`, a child of `items` with no view) — see
+*Tags* below — `authors` + `item_authors`
 (the author index, below), `series_meta` (Hardcover
 completeness: the counts `hc_total`/`hc_missing` and `hc_books`, the raw book
 list Hardcover returned, as JSON with no status labels. Labels are computed
@@ -2420,7 +2424,8 @@ before its first write, and the preview names the platform; `skip` and
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
 `game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
-periodical tables, `borrow_requests`, `saved_searches` and `trip_items` travel only in a
+periodical tables, `borrow_requests`, `saved_searches`, `trip_items` and
+`item_tags_removed` travel only in a
 database backup (`GOTCHAS.md` G147). A saved search could not be copied as it
 is: its query names locations and authors by this server's ids.
 The manifest's optional `library` key, the exporting library's name, ships
@@ -5479,6 +5484,22 @@ wins. Admins rename, re-scope and delete through two plain form routes,
 `/settings` or `/settings?tag_error=<code>`; a rename collision is caught by
 the household's `UNIQUE(household_id, name COLLATE NOCASE)` key rather than a pre-read. The admin gate is per route,
 since the same router carries the editor routes.
+
+**A series has tags, and a book that joins it gets them.**
+`services/series_defaults.py` owns `series_tags` and the rule. A book *joins*
+when a write leaves it in a series and `series_names.key` of its series was
+another before; there is no live inheritance after that. The rule sits in the
+three write funnels of `item_write`: `joining()` reads which rows are outside the
+series before the `UPDATE` (G217), and `joined()` tags them after it, on the same
+connection (G118). The rename of a series, a raw `UPDATE`, calls the same
+functions. A writer says who it is with `joins=`: `AUTO`, the default, leaves out
+what `item_tags_removed` holds for that book; `BY_HAND` (the edit form, bulk **Set
+series**, a rename onto a series with tags) gives every tag; `NOT_A_JOIN` (the
+archive import, a duplicate merge) gives none. A row restored from Trash does not
+join, and with the Series feature off nothing is given. `tags.detach_tags` is the
+one place that records a removal. `gc_orphaned_series_meta` also drops the tags
+of a series that no item is in, and `tags.gc_orphans` keeps a tag that a series
+uses. `routers/series_tags.py` has the three routes of the series page.
 
 **Add-time defaults ride the insert funnel's transaction.** Two
 `ContextVar` blocks carry what the Scan card sets for a session:

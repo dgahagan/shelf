@@ -44,7 +44,8 @@ from dataclasses import dataclass
 
 from app import household
 from app.services import (borrow_requests, covers, fill_sessions, gifts, item_copies, item_write,
-                          lists, player_limits, reading, series_names, trip, up_next)
+                          lists, player_limits, reading, series_defaults, series_names, trip,
+                          up_next)
 from app.services.isbn import canonical_isbn_pair
 
 FILL = "fill"          # take the other row's value when the kept row has none
@@ -301,6 +302,13 @@ def _reparent_tags(db, keep_id: int, other_id: int) -> None:
         (keep_id, other_id),
     )
     db.execute("DELETE FROM item_tags WHERE item_id = ?", (other_id,))
+    # What a person took off the merged-away record stays off the kept one: a
+    # later sync that puts it in a series must not bring the tag back (G208).
+    db.execute(
+        "UPDATE OR IGNORE item_tags_removed SET item_id = ? WHERE item_id = ?",
+        (keep_id, other_id),
+    )
+    db.execute("DELETE FROM item_tags_removed WHERE item_id = ?", (other_id,))
 
 
 def _reparent_requests(db, keep_id: int, other_id: int) -> None:
@@ -588,7 +596,8 @@ def merge_into(db, keep_id: int, other_id: int) -> dict | None:
         (other_id,),
     )
     if fill:
-        item_write.update_item_fields(db, keep_id, fill)
+        # Its tags came with the merged-away record, so a copied series is no join.
+        item_write.update_item_fields(db, keep_id, fill, joins=series_defaults.NOT_A_JOIN)
     # After the copies moved: written earlier, the location would create a
     # primary copy of its own (G96).
     _settle_location(db, keep_id, other["location_id"])

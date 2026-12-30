@@ -58,6 +58,17 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.170.0
+
+**A series can have tags.** Set them on the series' own page. A book that joins
+the series gets them, and one button adds them to the books already in it. No
+series has tags after the upgrade, so nothing changes until you set some. See
+[Series → Tags for a whole series](user-guide/series.md#tags-for-a-whole-series).
+
+**Three migrations run on first start.** They add two empty tables and an index:
+`series_tags`, and `item_tags_removed`, which remembers the tags you take off an
+item from now on. No item changes.
+
 ### After upgrading to 0.160.0
 
 **If your device is set to light, Shelf is light after this update.** To keep
@@ -1401,6 +1412,9 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
   after a move.
 - **The packing list** (`trip_items`) — it is for one trip. Choose the books
   again on the [Trip list](user-guide/trip-list.md) page.
+- **The record of tags you removed from an item** (`item_tags_removed`) — it keeps
+  a sync from bringing such a tag back. After a move the record starts empty. The
+  tags of a series are in the archive.
 - **Saved searches** (`saved_searches`) — they name this server's locations
   and authors by number, and those numbers can mean something else on another
   server. Save them again after a move.

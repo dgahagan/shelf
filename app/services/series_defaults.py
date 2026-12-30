@@ -1,0 +1,244 @@
+"""The tags of a series, and what a book gets when it joins one (#342).
+
+A series can have tags. A book that **joins** the series gets them at that
+moment, and from then on they are ordinary tags of the book: taking a tag off
+the series changes no book, and taking one off a book changes no series.
+
+**Joining** means that a write leaves the book in the series and it was not in
+it before, by `series_names.key`. The same name again, another case, other
+outer spaces or only another number is no join, and neither is a restore from
+Trash. The three write funnels in `item_write` ask here, and so does the rename
+of a series, which is a raw `UPDATE`.
+
+This module owns `series_tags`. A series has no id, so the key is its name, as
+in `series_meta`; every write stores it without outer spaces. The one statement
+elsewhere is in `tags.delete_tag`.
+
+Every function takes the caller's connection and runs in its transaction, so
+the item and its tags commit together (G118). Nothing here logs (G3).
+"""
+
+from app import household
+from app.features import feature_enabled
+from app.services import series_names, tags
+
+# How a write says who it is (`joins=` on the three funnels).
+#: A sync, an import or an add. It leaves out a tag that a person removed from
+#: this book. The default, so a new writer cannot bring such a tag back.
+AUTO = "auto"
+#: A person put the book in the series: it gets every tag.
+BY_HAND = "by_hand"
+#: Not a join, whatever changed: the record brings its own tags.
+NOT_A_JOIN = "not_a_join"
+
+# The stored name is trimmed already, so this is an equality on the primary
+# key and not `series_names.MATCH_SQL`, whose TRIM() would skip the index. The
+# parameter is `series_names.key(name)`.
+_MATCH = "series_name = ? COLLATE NOCASE"
+# The items of a series. Those names can carry outer spaces.
+_IN_SERIES = series_names.MATCH_SQL.format(col="series_name")
+
+
+def tags_of(db, name: str) -> list:
+    """The tags of series `name`: rows with `id` and `name`, sorted by name."""
+    return db.execute(
+        "SELECT t.id, t.name FROM series_tags_live st JOIN tags_live t ON t.id = st.tag_id "
+        f"WHERE st.{_MATCH} ORDER BY t.name COLLATE NOCASE",
+        (series_names.key(name),),
+    ).fetchall()
+
+
+def add_tag(db, name: str, tag_name: str) -> None:
+    """Give series `name` one tag, making the tag if it is new. No book changes.
+    `tag_name` is already normalised (`tags.normalize_tag`)."""
+    db.execute(
+        "INSERT OR IGNORE INTO series_tags (household_id, series_name, tag_id) VALUES (?, ?, ?)",
+        (household.scope_id(db), name.strip(" "), tags.get_or_create_tag(db, tag_name)),
+    )
+
+
+def remove_tag(db, name: str, tag_id: int) -> bool:
+    """Take one tag off series `name`, and return whether it had it. No book
+    changes. A tag that nothing uses any more is deleted."""
+    cursor = db.execute(
+        f"DELETE FROM series_tags WHERE {_MATCH} AND tag_id = ? "
+        f"AND household_id = {household.SCOPE_SQL}",
+        (series_names.key(name), tag_id),
+    )
+    tags.gc_orphans(db, [tag_id])
+    return cursor.rowcount > 0
+
+
+def _tags_for_joining(db, name, joins: str) -> list[int]:
+    """The ids of the tags a book gets that joins series `name` in this way.
+
+    None while Series is turned off: nobody could see or change them then. The
+    flag is asked last, so a series with no tags costs one indexed lookup.
+    """
+    if joins == NOT_A_JOIN or not isinstance(name, str) or not series_names.key(name):
+        return []
+    ids = [row["id"] for row in tags_of(db, name)]
+    return ids if ids and feature_enabled("series") else []
+
+
+def joining(db, name, item_ids, joins: str) -> list[int]:
+    """Which of `item_ids` are not in series `name` yet. Ask **before** the
+    write, which cannot say what it overwrote (G217), and hand the answer to
+    `joined` after it. Empty when there is nothing to give.
+
+    The physical table: a bulk edit and a rename write books in Trash too, and
+    restoring one later is not a join, so it gets its tags now.
+    """
+    ids = list(item_ids)
+    if not ids or not _tags_for_joining(db, name, joins):
+        return []
+    marks = ", ".join("?" for _ in ids)
+    return [row["id"] for row in db.execute(
+        f"SELECT id FROM items WHERE id IN ({marks}) AND household_id = {household.SCOPE_SQL} "
+        f"AND NOT COALESCE({_IN_SERIES}, 0)",
+        [*ids, series_names.key(name)],
+    ).fetchall()]
+
+
+def joined(db, name, item_ids, joins: str) -> None:
+    """Give the books that just joined series `name` its tags.
+
+    `item_ids` is `joining`'s answer, or a row that was just inserted. `AUTO`
+    leaves out what a person removed from that book (`item_tags_removed`).
+    """
+    ids = list(item_ids)
+    if not ids:
+        return
+    skip = (" WHERE NOT EXISTS (SELECT 1 FROM item_tags_removed "
+            "WHERE item_id = ?1 AND tag_id = ?2)" if joins == AUTO else "")
+    db.executemany(
+        f"INSERT OR IGNORE INTO item_tags (item_id, tag_id) SELECT ?1, ?2{skip}",
+        [(item_id, tag_id) for tag_id in _tags_for_joining(db, name, joins) for item_id in ids],
+    )
+
+
+def renaming(db, name: str, new_name: str) -> list[int]:
+    """Settle the tags when series `name` becomes `new_name`. Call it before
+    the items move, and hand the answer to `joined`, `BY_HAND`, after it.
+
+    Onto a free name the tags move along. Onto a series that has books the two
+    merge, by the rule of the synopsis: the target's own tags win, and the books
+    that arrive join it. A target without tags takes over the source's, and then
+    no book is touched. The items that arrive are read physically, as `joining`
+    does and for its reason.
+    """
+    gc(db, new_name)  # tags an emptied series left behind are nobody's
+    old = series_names.key(name)
+    if tags_of(db, new_name):
+        return [row["id"] for row in db.execute(
+            f"SELECT id FROM items WHERE {_IN_SERIES} AND household_id = {household.SCOPE_SQL}",
+            (old,),
+        ).fetchall()]
+    db.execute(
+        f"UPDATE series_tags SET series_name = ? WHERE {_MATCH} "
+        f"AND household_id = {household.SCOPE_SQL}",
+        (new_name.strip(" "), old),
+    )
+    return []
+
+
+def gc(db, name: str) -> None:
+    """Drop the tags of series `name` once no item is in it, and each tag that
+    nothing else uses. An item in Trash still counts: it can come back.
+
+    `database.gc_orphaned_series_meta` calls this, so every path that takes the
+    last book out by hand does. A sync does not; the tags then stay stored, and
+    work again if the series comes back.
+    """
+    tag_ids = [row["id"] for row in tags_of(db, name)]
+    if not tag_ids or db.execute(
+        f"SELECT 1 FROM items WHERE {_IN_SERIES} AND household_id = {household.SCOPE_SQL} LIMIT 1",
+        (series_names.key(name),),
+    ).fetchone():
+        return
+    db.execute(
+        f"DELETE FROM series_tags WHERE {_MATCH} AND household_id = {household.SCOPE_SQL}",
+        (series_names.key(name),),
+    )
+    tags.gc_orphans(db, tag_ids)
+
+
+# --- the series' own page ---
+
+#: A live book of the series, and a tag of the series it does not have. Two
+#: parameters, both the key of the name.
+_LACKING = (
+    f"FROM items_live i JOIN series_tags_live st ON st.{_MATCH} "
+    f"WHERE {series_names.MATCH_SQL.format(col='i.series_name')} AND NOT EXISTS "
+    "(SELECT 1 FROM item_tags it WHERE it.item_id = i.id AND it.tag_id = st.tag_id)"
+)
+
+
+def has_books(db, name: str) -> bool:
+    """Whether a live item is in series `name`. Its page exists only then."""
+    return db.execute(
+        f"SELECT 1 FROM items_live WHERE {_IN_SERIES} LIMIT 1", (series_names.key(name),)
+    ).fetchone() is not None
+
+
+def lacking(db, name: str) -> int:
+    """How many live books of the series lack at least one of its tags."""
+    key = series_names.key(name)
+    return db.execute(f"SELECT COUNT(DISTINCT i.id) {_LACKING}", (key, key)).fetchone()[0]
+
+
+def give_to_all(db, name: str) -> int:
+    """Give every live book of the series its tags, and return how many books
+    changed. A person asked for all books, so this also adds a tag that was
+    taken off one of them."""
+    changed = lacking(db, name)
+    key = series_names.key(name)
+    db.execute(f"INSERT OR IGNORE INTO item_tags (item_id, tag_id) SELECT i.id, st.tag_id {_LACKING}",
+               (key, key))
+    return changed
+
+
+def for_page(db, name: str) -> dict:
+    """What `fragments/series_tags.html` shows. The template leaves out the
+    count and the suggestions for a viewer."""
+    return {"tags": tags_of(db, name), "lacking": lacking(db, name),
+            "suggestions": tags.get_all_tags(db)}
+
+
+# --- the portable archive ---
+
+def with_tags(db, entries: list[dict]) -> list[dict]:
+    """The archive's `series` entries, each with its `tags`: a list of names. A
+    series that has tags and no entry gets one with just its name and tags."""
+    found: dict[str, tuple[str, list[str]]] = {}
+    for row in db.execute(
+        "SELECT st.series_name, t.name FROM series_tags_live st JOIN tags_live t ON t.id = st.tag_id "
+        "ORDER BY st.series_name COLLATE NOCASE, t.name COLLATE NOCASE"
+    ).fetchall():
+        found.setdefault(series_names.key(row["series_name"]), (row["series_name"], []))[1].append(row["name"])
+    out = [{**entry, "tags": found.pop(series_names.key(entry["name"]), ("", []))[1]}
+           for entry in entries]
+    return out + [{"name": name, "tags": names} for name, names in found.values()]
+
+
+def tags_to_import(db, entry: dict) -> list[str]:
+    """The tag names an import takes from one archived series: none when the
+    series has tags of its own here. Anything that is not a list of names is
+    ignored, because an error would stop the whole import. The preview and the
+    import both ask here, and neither tags a book by it."""
+    name, names = entry.get("name"), entry.get("tags")
+    if not isinstance(name, str) or not name.strip() or not isinstance(names, list):
+        return []
+    if tags_of(db, name.strip()):
+        return []
+    return [n.strip() for n in names if isinstance(n, str) and n.strip()]
+
+
+def import_tags(db, entry: dict, get_tag_id) -> None:
+    """Store what `tags_to_import` answers. `get_tag_id` is the import's own
+    get-or-create, so a new tag keeps the scope the archive gave it."""
+    for tag_id in [get_tag_id(n) for n in tags_to_import(db, entry)]:
+        db.execute(
+            "INSERT OR IGNORE INTO series_tags (household_id, series_name, tag_id) VALUES (?, ?, ?)",
+            (household.scope_id(db), entry["name"].strip(), tag_id),
+        )

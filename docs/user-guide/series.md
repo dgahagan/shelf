@@ -162,7 +162,8 @@ left alone.
 - Each library runs one lookup at a time. If you switched libraries in another
   tab, reload Settings first.
 - A book you took out of a series can get it back, because Shelf cannot tell it
-  from a book that never had one.
+  from a book that never had one. It then gets the [tags of the
+  series](#tags-for-a-whole-series) again, but not one you had removed from it.
 - If such a book still has its old number, the number stays, also beside the
   new series name. You can correct it on the item page.
 
@@ -206,6 +207,46 @@ the last check until you press **Refresh**.
 
 When you rename the series on its page, you land on the page for the new
 name. When you remove all its books, you land on the Series list.
+
+## Tags for a whole series
+
+You can give a series [tags](items.md) of its own, on
+[the series' own page](#a-series-own-page), under **Tags for this series**.
+Members and owners can change them; a viewer sees them as links.
+
+- **A book that joins the series gets these tags**, however it joins: by a scan,
+  an import, a sync, the edit page or **Set series** in Browse. Films and games in
+  the series get them too, and so does a book on your wishlist.
+- From then on they are ordinary tags of the book. If you take one off the book, the
+  series keeps it. If you take one off the series, the books keep it.
+- **Books that are already in the series do not change by themselves.** Press
+  **Add to N books** to give them the tags. The number counts the books that lack
+  at least one. Shelf asks first, and there is no undo. The button means every
+  book, so it also adds a tag that you took off one of them earlier.
+- To take a tag off many books again, search for the series in Browse, select
+  the books and remove the tag in the bar at the bottom.
+
+A few cases to know:
+
+- Saving a book again in the same series, or changing only its number, gives it
+  nothing. Neither does restoring it from Trash.
+- **A sync does not bring back a tag you removed from a book**, also when it puts
+  the book in the series again. If you put the book in the series yourself, it
+  gets all the tags. Shelf remembers only what you remove after the upgrade that
+  added this.
+- **Renaming the series** keeps its tags. When you merge it into a series that
+  has tags, the books that move get those, and the tags of the old series go.
+  When the other series has none, it takes over the tags, and no book changes
+  until you press the button.
+- **Remove all books**, or moving the last book to another series, drops the tags
+  of the series. The books keep theirs.
+- **Audiobookshelf, Komga:** keep the same series name there and in Shelf. After a
+  rename in Shelf only, the next sync can put the books back under the old name,
+  and that series has no tags.
+- Importing a [portable archive](import-and-export.md#portable-archive) and merging
+  duplicates give no book the tags of its series: the records bring their own.
+- While Series is turned off in Settings → **Features**, a book that joins gets
+  nothing.
 
 ## Watching for new volumes
 
@@ -260,7 +301,8 @@ page, open the **⋮** menu:
 
 - **Rename series** — renaming onto an existing name **merges** the two.
   The box reads **Merge into** when the name you type matches an existing
-  series by the rule at the top of this page.
+  series by the rule at the top of this page. What happens to the tags is under
+  [Tags for a whole series](#tags-for-a-whole-series).
 - **Remove all books** (disband) — clears the series from every item in it
   (items stay). **Fetch Missing Series** can
   [fill these books again](#books-you-added-before-connecting-hardcover).

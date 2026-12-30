@@ -480,6 +480,23 @@ def test_cancel_in_the_overlay_starts_the_camera_again(overlay, desk):
     desk.sent_adds()
 
 
+def test_after_cancel_the_item_still_in_view_is_not_asked_about_again(overlay, desk):
+    """The camera reads the barcode again and again. It counts anew once it was away
+    for three seconds; another one counts at once."""
+    page_data = "Alpine.$data(document.querySelector('[x-data=\"scanPage\"]'))"
+    overlay.scan(A)
+    overlay.button("Cancel").click()
+    expect(overlay.box).to_be_hidden()
+    # Seen 2 s ago, twice: together longer than 3 s, and never away.
+    for _ in range(2):
+        desk.pg.evaluate(f"code => {{ const d = {page_data}; d.lastScanTime -= 2000; d.onScan(code); }}", A)
+        expect(overlay.box).to_be_hidden()
+    assert len(desk.held.routes) == 1
+    desk.pg.evaluate(f"() => {{ {page_data}.lastScanTime -= 3000; }}")
+    overlay.scan(A)
+    overlay.asks()
+
+
 def test_scan_next_leaves_the_card_waiting(overlay, desk):
     """26."""
     overlay.scan(A)

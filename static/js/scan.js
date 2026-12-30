@@ -583,7 +583,11 @@ function scanPage() {
         overlayCancel() {
             var card = overlayCard;
             if (this.checkBusy || !card || !cancelCheckCard(card)) return;
+            var code = this.scanResult.isbn;
             this.resumeScanning();
+            // The item is still in front of the camera: do not ask again at once.
+            this.lastScanned = code;
+            this.lastScanTime = Date.now();
         },
 
         async resumeScanning() {
@@ -614,7 +618,10 @@ function scanPage() {
             }
 
             var now = Date.now();
-            if (code === this.lastScanned && now - this.lastScanTime < 3000) return;
+            if (code === this.lastScanned && now - this.lastScanTime < 3000) {
+                this.lastScanTime = now; // still in view: it counts again once it was away for 3 s
+                return;
+            }
             this.lastScanned = code;
             this.lastScanTime = now;
 

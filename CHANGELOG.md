@@ -6,6 +6,26 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.170.0] - 2026-12-30
+
+You can now tag a whole series, and new books get the tags by themselves. Thank you
+[@originalnunch](https://github.com/originalnunch) for the idea.
+
+### Added
+
+- **Tags for a whole series.** Set them on the series' own page. A book that joins the series later gets them at
+  that moment, whether you scan it, edit it or a sync adds it. One button adds them to the books you already have
+  in the series, after it shows you how many. After that they are ordinary tags: you can remove one from a single
+  book, and a sync does not bring it back. Removing a tag from the series changes no book. The portable archive
+  keeps the tags of a series. See
+  [Tags for a whole series](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#tags-for-a-whole-series)
+  ([#342](https://github.com/dgahagan/shelf/issues/342)).
+
+### Fixed
+
+- **Check before adding: after Cancel, the camera no longer asks about the same item again at once.** It asks
+  again when the item was out of view for three seconds.
+
 ## [0.169.0] - 2026-12-30
 
 Two wishes from readers. You can now look at what a scan found before Shelf adds it, and one book can count
@@ -11117,6 +11137,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.170.0]: https://github.com/dgahagan/shelf/releases/tag/v0.170.0
 [0.169.0]: https://github.com/dgahagan/shelf/releases/tag/v0.169.0
 [0.168.0]: https://github.com/dgahagan/shelf/releases/tag/v0.168.0
 [0.167.0]: https://github.com/dgahagan/shelf/releases/tag/v0.167.0

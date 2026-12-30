@@ -8,7 +8,7 @@ from typing import Callable, Sequence
 
 from app import household
 from app.config import DATABASE_PATH, COVERS_DIR
-from app.services import national, series_names, series_number, word_search
+from app.services import national, series_defaults, series_names, series_number, word_search
 
 logger = logging.getLogger(__name__)
 
@@ -1218,6 +1218,27 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
      """INSERT OR IGNORE INTO settings (key, value)
         SELECT 'feature.trip', '0'
         WHERE EXISTS (SELECT 1 FROM users)"""),
+    # The tags of a series (#342): a book that joins the series gets them. A
+    # series has no id, so the key is its name, as in series_meta; every write
+    # stores it trimmed. app/services/series_defaults.py owns the table.
+    # household_id has no foreign key, as in 127: delete_household sweeps the
+    # rows. A numbered entry *and* an identical MIGRATION_TABLES copy (G1).
+    (149, "Add the tags of a series", """CREATE TABLE IF NOT EXISTS series_tags (
+    household_id INTEGER NOT NULL,
+    series_name  TEXT NOT NULL COLLATE NOCASE,
+    tag_id       INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (household_id, series_name, tag_id)
+)"""),
+    (150, "Index the tags of a series by tag",
+     "CREATE INDEX IF NOT EXISTS idx_series_tags_tag ON series_tags(tag_id)"),
+    # A tag that a person took off an item. A sync that puts the item in a
+    # series does not give it back (series_defaults.AUTO). No backfill: what
+    # was removed before the upgrade is not known.
+    (151, "Remember tags removed from an item", """CREATE TABLE IF NOT EXISTS item_tags_removed (
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    tag_id  INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, tag_id)
+)"""),
 )
 
 MIGRATION_TABLES = """
@@ -1518,6 +1539,22 @@ CREATE TABLE IF NOT EXISTS item_tags (
     PRIMARY KEY (item_id, tag_id)
 );
 CREATE INDEX IF NOT EXISTS idx_item_tags_tag ON item_tags(tag_id);
+
+-- The tags of a series, and the tags a person took off an item. Also created
+-- by migrations 149-151 for upgrades. The first is read through
+-- series_tags_live; the second is a child of items and has no view.
+CREATE TABLE IF NOT EXISTS series_tags (
+    household_id INTEGER NOT NULL,
+    series_name  TEXT NOT NULL COLLATE NOCASE,
+    tag_id       INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (household_id, series_name, tag_id)
+);
+CREATE INDEX IF NOT EXISTS idx_series_tags_tag ON series_tags(tag_id);
+CREATE TABLE IF NOT EXISTS item_tags_removed (
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    tag_id  INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, tag_id)
+);
 
 -- The author index (#117b). An index over items.authors, which stays the
 -- record: app/services/author_index.py is the only writer, called from the
@@ -2530,7 +2567,8 @@ def get_game_platforms(db) -> dict[str, str]:
 def gc_orphaned_series_meta(db, *names: str | None) -> None:
     """Delete series_meta rows for any of the given series names that no
     longer have any item pointing at them (case-insensitive, matching the
-    NOCASE collation on both series_meta.name and series_name usage).
+    NOCASE collation on both series_meta.name and series_name usage), and
+    the tags of such a series with them (`series_defaults.gc`).
 
     Pass the OLD series name(s) a write just moved items away from — a
     series_meta row can only go orphaned when its name stops being
@@ -2562,6 +2600,7 @@ def gc_orphaned_series_meta(db, *names: str | None) -> None:
             ")",
             (key, key),
         )
+        series_defaults.gc(db, key)
 
 
 class NewerDatabaseError(RuntimeError):
@@ -2693,7 +2732,7 @@ _DIRECT_TENANT_TABLES = (
     "locations", "tags", "borrowers", "series_meta", "share_links",
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
     "periodical_publications", "borrow_requests", "fill_sessions",
-    "fill_entries", "reader_guardians", "trip_items",
+    "fill_entries", "reader_guardians", "trip_items", "series_tags",
 )
 
 
