@@ -66,7 +66,7 @@
         <template x-if="preview">
             <img :src="preview" alt="{{ _('Shelf photo preview') }}" class="mt-4 rounded-lg max-h-64" x-show="!needsChoice && !viewfinder">
         </template>
-        <p x-show="error" x-cloak class="text-sm text-shelf-error mt-3" x-text="error"></p>
+        <p data-announce="error" x-show="error" x-cloak class="text-sm text-shelf-error mt-3" x-text="error"></p>
     </div>
 
     <!-- Step 1b: high-res photo — show what the model sees, offer tiling -->

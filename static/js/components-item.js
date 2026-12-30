@@ -17,18 +17,28 @@
 // factory, which runs once per component instance.
 
 // The fields of a JSON answer. `null` or a number has none, and reading one off `null`
-// would throw the error that stands for a lost connection below (G296).
+// would throw the error that stands for a lost connection below (G296). The request
+// limit answers in plain text, for programs; here it says how long to wait.
 function answerFields(response) {
+    var wait = response.status === 429 && parseInt(response.headers.get('Retry-After'), 10);
+    if (wait) return {message: t('Too many requests — try again in {n} s').replace('{n}', wait)};
     return response.json().then(d => (d && typeof d === 'object') ? d : {});
 }
 
 // Why a `fetch` brought no result, as a sentence. Without an error Shelf answered and
-// gave no reason; a SyntaxError is an answer that is no JSON (a 500, a 429). Any other
+// gave no reason; a SyntaxError is an answer that is no JSON (a 500). Any other
 // error is `fetch`'s own: no answer came.
 function failureSentence(err) {
     return !err || err instanceof SyntaxError
         ? t('That did not work. Reload the page to see what is saved, then try again.')
         : t('No reply from Shelf. If you made a change, reload to check whether it was saved.');
+}
+
+// The toast for a press that failed. The same sentence again renews the one that is up.
+var failureToast = {text: '', toast: null};
+function showFailure(text) {
+    if (failureToast.toast && failureToast.text === text && failureToast.toast.renew()) return;
+    failureToast = {text: text, toast: showToast(text, 'error')};
 }
 
 // A series name as the server compares it (mergeTarget says how).
@@ -44,6 +54,16 @@ function seriesTagIds(name) {
     return option && option.dataset.tagIds ? option.dataset.tagIds.split(' ') : [];
 }
 
+// The missing books of a series list that the library holds already, perhaps under
+// another series name: id -> the item's address.
+function heldBooks(result) {
+    var held = {};
+    (result ? result.books : []).forEach(b => {
+        if (b.held_item_id) held[b.hardcover_book_id] = shelfUrl('/item/' + b.held_item_id);
+    });
+    return held;
+}
+
 document.addEventListener('alpine:init', function () {
 
     // series.html — per-series card: Hardcover completeness check + add-to-wishlist
@@ -52,7 +72,7 @@ document.addEventListener('alpine:init', function () {
         // per-card state that init() can fill and later methods can trust.
         var rootEl = null;
         return {
-            checking: false, result: false, error: false, added: {},
+            checking: false, result: false, error: '', added: {},
             // Books the server found in the library already: id -> the item's address.
             held: {},
             seriesName: '',
@@ -90,6 +110,7 @@ document.addEventListener('alpine:init', function () {
                 // host carries the attribute; an absent one leaves result null.
                 if (this.onPage) {
                     this.result = JSON.parse(rootEl.dataset.storedResult || 'null');
+                    this.held = heldBooks(this.result);
                 }
                 this.seriesName = this.$el.dataset.seriesName || '';
                 this.description = this.$el.dataset.description || '';
@@ -155,13 +176,13 @@ document.addEventListener('alpine:init', function () {
                     .then(answerFields)
                     .then(d => {
                         self.watching = false;
-                        if (!d.ok) { showToast(d.message || failureSentence(), 'error'); return; }
+                        if (!d.ok) { showFailure(d.message || failureSentence()); return; }
                         self.watched = d.watched;
                         showToast(d.watched ? t('Watching for new volumes') : t('Stopped watching'));
                         // Reload so the not-found line and the filter read fresh state.
                         setTimeout(() => location.reload(), 600);
                     })
-                    .catch(err => { self.watching = false; showToast(failureSentence(err), 'error'); });
+                    .catch(err => { self.watching = false; showFailure(failureSentence(err)); });
             },
             toggleComplete() {
                 this.markingComplete = true;
@@ -178,13 +199,13 @@ document.addEventListener('alpine:init', function () {
                     .then(d => {
                         self.markingComplete = false;
                         self.menuOpen = false;
-                        if (!d.ok) { showToast(d.message || failureSentence(), 'error'); return; }
+                        if (!d.ok) { showFailure(d.message || failureSentence()); return; }
                         showToast(d.complete ? t('Marked complete') : t('Completeness cleared'));
                         // Reload for the same reason rename/disband do: the
                         // badge and the filter both read server-rendered state.
                         setTimeout(() => location.reload(), 600);
                     })
-                    .catch(err => { self.markingComplete = false; showToast(failureSentence(err), 'error'); });
+                    .catch(err => { self.markingComplete = false; showFailure(failureSentence(err)); });
             },
             startRename() {
                 this.menuOpen = false;
@@ -360,7 +381,7 @@ document.addEventListener('alpine:init', function () {
                 return this.onPage ? (this.result ? this.result.books : []) : this.missingBooks;
             },
             check() {
-                this.checking = true; this.error = false;
+                this.checking = true; this.error = '';
                 var self = this;
                 fetch(shelfUrl('/api/series/check?name=' + encodeURIComponent(this.seriesName)))
                     .then(r => r.json())
@@ -370,7 +391,7 @@ document.addEventListener('alpine:init', function () {
                         self.result = d;
                         // The new list knows better: a book marked here since the
                         // last check can be in Trash by now.
-                        self.held = {};
+                        self.held = heldBooks(d);
                         self.added = {};
                         // The server just cached this result, so reflect it on
                         // the badge now rather than making the user reload. The
@@ -435,10 +456,10 @@ document.addEventListener('alpine:init', function () {
                             }
                             showToast(d.restored ? t('Restored from Trash') : t('Added to wishlist'));
                         } else {
-                            showToast(d.message || failureSentence(), 'error');
+                            showFailure(d.message || failureSentence());
                         }
                     })
-                    .catch(err => showToast(failureSentence(err), 'error'));
+                    .catch(err => showFailure(failureSentence(err)));
             }
         };
     });
@@ -476,10 +497,10 @@ document.addEventListener('alpine:init', function () {
                                 : { message: res.message, type: 'info' };
                             document.body.dispatchEvent(new CustomEvent('shelfReloadWithToast', { detail: detail }));
                         } else {
-                            showToast(res.message || failureSentence(), 'error');
+                            showFailure(res.message || failureSentence());
                         }
                     })
-                    .catch(err => { self.busy = false; showToast(failureSentence(err), 'error'); });
+                    .catch(err => { self.busy = false; showFailure(failureSentence(err)); });
             }
         };
     });
@@ -560,21 +581,21 @@ document.addEventListener('alpine:init', function () {
     // The book payload rides on the button's data-book attribute.
     Alpine.data('hcResultCard', function () {
         return {
-            adding: false, added: false, error: false,
+            adding: false, added: false, error: '',
             init() {
                 this.added = this.$el.dataset.added === '1';
             },
             addBook(ev) {
-                this.adding = true; this.error = false;
+                this.adding = true; this.error = '';
                 var d = JSON.parse(ev.currentTarget.dataset.book);
                 fetch(shelfUrl('/api/hardcover/add-to-shelf'), {
                     method: 'POST',
                     headers: window.withReadingAs({ 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() }),
                     body: JSON.stringify(d)
                 })
-                    .then(r => r.json())
-                    .then(r => { this.adding = false; if (r.ok) { this.added = true; showToast(r.restored ? t('Restored from Trash') : t('Added to wishlist')); } else { this.error = r.message; if (r.item_id) this.added = true; } })
-                    .catch(() => { this.adding = false; this.error = t('Failed'); });
+                    .then(answerFields)
+                    .then(r => { this.adding = false; if (r.ok) { this.added = true; showToast(r.restored ? t('Restored from Trash') : t('Added to wishlist')); } else { this.error = r.message || failureSentence(); if (r.item_id) this.added = true; } })
+                    .catch(err => { this.adding = false; this.error = failureSentence(err); });
             }
         };
     });

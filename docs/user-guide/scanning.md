@@ -133,7 +133,10 @@ Shelf adds what a barcode names at once. If you would rather see it first, tick
 
 A scan then shows a card with what Shelf found: the cover, title, author,
 publisher, year, type and code, and the location, tags and status it would get.
-If Shelf filed it as another type than you picked, the card says so. **Nothing is
+(In **Wishlist** mode it names no location, as the page has no location field there.)
+If Shelf filed it as another type than you picked, the card says so. If TMDb, IGDB,
+MusicBrainz or BoardGameGeek did not answer, the card names it, so you can cancel and
+scan again later. **Nothing is
 added until you press Add.** Shelf does not look the item up a second time, so you
 get what the card shows. The card does not list what a book gets because it joins a
 series: the [tags of the series](series.md#tags-for-a-whole-series) and its

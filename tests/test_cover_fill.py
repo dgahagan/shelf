@@ -1319,3 +1319,22 @@ class TestHardcoverImport:
         assert events[-1] == {"type": "session_ended"}
         assert _numbered(0) in asked and _numbered(5) not in asked
         assert _files() == []
+
+
+@pytest.mark.parametrize("stream", [True, False], ids=["stream", "post"])
+def test_a_sweep_gives_a_retyped_item_no_cover_by_its_books_isbn(admin_client, db, monkeypatch, stream):
+    """The ISBN is asked before any type check, so the sweep compares the type first."""
+    first, second = _item(db), _item(db, title="Emma", isbn=OLD)
+    asked = _fetches(monkeypatch, first)
+
+    def retypes_the_next(title):
+        _sets(second, "media_type = 'dvd'")
+        return URL
+
+    _title_search(monkeypatch, retypes_the_next)
+
+    if stream:
+        assert _sweep(admin_client) == (["found", "skipped"], (1, 1))
+    else:
+        assert admin_client.post("/api/covers/bulk-retry").json() == {"success": 1, "failed": 1, "total": 2}
+    assert asked == [URL] and _file(second) is None

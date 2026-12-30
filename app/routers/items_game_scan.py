@@ -49,7 +49,7 @@ async def file_game(request: Request, templates, *, metadata: dict | None, fallb
                    "cover_url": scan_check.cover_address(found.get("cover_url")),
                    "media_type": "video_game", "code": upc_norm},
             find=lambda db: items_common._find_upc_row(db, upc_key, "video_game"),
-            slot={"upc": upc_key, "media_type": "video_game"}, key={"upc": upc_key})
+            slot={"upc": upc_key, "media_type": "video_game"}, key={"upc": upc_key}, provider="IGDB")
 
     # `G18` — guard-then-write, exactly as on the film branch above: take the
     # write lock before the duplicate query so the check and the insert see one

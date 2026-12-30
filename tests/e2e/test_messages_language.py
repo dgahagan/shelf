@@ -103,7 +103,7 @@ def test_the_hardcover_lists_speak_the_account_language(signed_in):
 
     # A code this page does not know, and the one that is not English prose.
     label, log = _log(page, "import", (1, "Dune", "in_trash"), (2, "Emma", "brand_new"))
-    assert _rows(log) == [["in_trash", "Dune"], ["brand_new", "Emma"]]
+    assert _rows(log) == [["in Trash", "Dune"], ["brand_new", "Emma"]]
 
 
 def test_book_rows_and_cover_rows_are_all_shown(signed_in):

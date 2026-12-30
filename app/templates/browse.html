@@ -31,9 +31,9 @@
     <div x-show="selectMode" x-cloak
          :class="selectedIds.length === 0 ? 'lg:hidden' : ''"
          data-testid="bulk-bar" x-ref="bulkBar"
-         class="order-last sticky bottom-0 z-40 mt-auto max-h-[50vh] max-lg:flex max-lg:flex-col lg:overflow-y-auto -mx-4 sm:-mx-6 lg:-mx-8 -mb-6 bg-shelf-card border-t border-shelf-border lg:py-3 lg:px-8 shadow-lg">
+         class="order-last sticky bottom-0 z-40 mt-auto max-h-[50vh] max-lg:flex max-lg:flex-col lg:overflow-y-auto -mx-4 sm:-mx-6 lg:-mx-8 -mb-6 bg-shelf-card border-t border-shelf-border lg:py-3 lg:pl-16 lg:pr-8 shadow-lg">
         <div class="max-lg:min-h-0 max-lg:flex max-lg:flex-col-reverse lg:max-w-7xl lg:mx-auto lg:flex lg:items-center lg:gap-3 lg:flex-wrap">
-            <!-- pl-16: room for the round ? button, which is painted over this corner. -->
+            <!-- pl-16, and lg:pl-16 on the bar: room for the round ? button, which is painted over this corner. -->
             <div class="shrink-0 min-h-16 pl-16 pr-4 sm:pr-6 flex items-center justify-between gap-3 lg:contents">
                 <span class="min-w-0 text-sm text-shelf-muted" x-text="selectedLabel"></span>
                 <button type="button" x-ref="bulkActions" @click="bulkOpen = !bulkOpen" :disabled="selectedIds.length === 0"
@@ -42,6 +42,8 @@
             </div>
             <div id="bulk-panel" :class="bulkOpen ? 'flex' : 'hidden'"
                  class="min-h-0 overflow-y-auto flex-wrap items-center gap-3 py-3 px-4 sm:px-6 border-b border-shelf-border lg:contents">
+            {# These go through bulk-update, which only an owner may use. #}
+            {% if user and user.role == 'admin' %}
             <select x-model="bulkLocationVal" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                 <option value="">{{ _('Move to location...') }}</option>
                 {% for loc in locations %}
@@ -93,7 +95,6 @@
                 <button @click="bulkUpdate({series_name: '__clear__'})"
                         class="px-3 py-1 bg-shelf-bg border border-shelf-border text-shelf-muted rounded-lg text-xs hover:text-shelf-text">{{ _('Clear') }}</button>
             </div>
-            {% if user and user.role == 'admin' %}
             <div class="flex items-center flex-wrap gap-1.5 sm:pl-3 sm:border-l border-shelf-border" data-testid="bulk-language">
                 <label for="bulk-language-select" class="text-sm text-shelf-muted shrink-0">{{ _('Language') }}</label>
                 <select id="bulk-language-select" x-model="bulkLanguageVal"
@@ -196,6 +197,8 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
             </div>
+            {# A viewer may do none of the actions. #}
+            {% if user and user.role in ('admin', 'editor') %}
             <!-- Select mode -->
             <div class="shrink-0 sm:relative">
                 <button @click="toggleSelectMode()"
@@ -214,6 +217,7 @@
                     {{ _('Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting.') }}
                 </div>
             </div>
+            {% endif %}
             <!-- Saved searches: below sm the panel takes the row's width, from sm it hangs from the button. -->
             <div class="shrink-0 sm:relative" @click.outside="savedOpen = false">
                 <button type="button" x-ref="savedButton" @click="savedOpen = !savedOpen"

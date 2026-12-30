@@ -299,10 +299,13 @@ def test_a_wishlist_press_on_upcoming_that_fails_says_why(live_server, authed_pa
         button = row.get_by_test_id("upcoming-row-wishlist")
         pg.route("**/api/hardcover/add-to-shelf", answer)
         for _ in range(2):  # the button works again after a failure
-            pg.evaluate("window.__toasts.length = 0")
-            button.click()
+            with pg.expect_event("requestfinished" if "work" in said else "requestfailed",
+                                 lambda r: r.url.endswith("/add-to-shelf")):
+                button.click()
             expect(pg.locator("#toast-container > div").last).to_have_text(said)
             expect(button).to_be_enabled()
+            pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            # The second one renews the message that is up.
             assert pg.evaluate("window.__toasts") == [said]
         expect(row).to_be_visible()
     finally:

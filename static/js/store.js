@@ -39,6 +39,9 @@
     var HOUSEHOLD_ID = parseInt(document.body.getAttribute('data-household-id'), 10);
     var USER_ID = parseInt(document.body.getAttribute('data-user-id'), 10);
     if (isNaN(HOUSEHOLD_ID)) HOUSEHOLD_ID = null;
+    // A viewer may look, but the server refuses their queue. The page of an older
+    // release does not say who may add; then a scan is queued as before.
+    var MAY_ADD = document.body.getAttribute('data-may-add') !== '0';
     var DATA_KEY = DATA_PREFIX + ':' + HOUSEHOLD_ID + ':' + (isNaN(USER_ID) ? '' : USER_ID);
     var ELSEWHERE_KEY = ELSEWHERE_PREFIX + ':' + HOUSEHOLD_ID + ':' + (isNaN(USER_ID) ? '' : USER_ID);
 
@@ -433,9 +436,11 @@
             if (r.status === 401 || r.status === 403) {
                 var hint = $('sync-hint');
                 return r.json().catch(function () { return null; }).then(function (body) {
-                    hint.textContent = (r.status === 403 && body && body.error === 'feature_disabled')
-                        ? t('Store Mode is turned off on this Shelf. Your queued scans are kept.')
-                        : t('Sign in to Shelf to sync your queued scans.');
+                    hint.textContent = r.status === 401
+                        ? t('Sign in to Shelf to sync your queued scans.')
+                        : body && body.error === 'feature_disabled'
+                            ? t('Store Mode is turned off on this Shelf. Your queued scans are kept.')
+                            : t('Your role in this library cannot add to the wishlist. Your queued scans are kept.');
                     hint.classList.remove('hidden');
                     throw new Error('auth');
                 });
@@ -474,6 +479,7 @@
             // alone (G39: prove ownership before writing).
             if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && index[currentCode]) {
                 renderVerdict(currentCode);
+                sayVerdict();
             }
             return before.length - after.length;
         });
@@ -522,6 +528,8 @@
     // What a code is, by its digits alone. 'book' takes everything that is not
     // clearly something else, so an odd code is still kept for the server.
     function barcodeClass(code) {
+        // EAN-8 or UPC-E, on small goods: never a book.
+        if (/^\d{8}$/.test(code)) return 'short';
         // A magazine's code can carry the 2 or 5 digits printed beside it.
         var magazine = /^977\d{10}(\d{2}|\d{5})?$/.test(code);
         if (!magazine && (!/^\d{12,13}$/.test(code) || /^97[89]\d{10}$/.test(code))) return 'book';
@@ -538,29 +546,41 @@
     // server would file one as "Not a book barcode", so change that first
     // (`store_queue` in app/routers/store.py).
     function joinsQueue(code) {
-        return barcodeClass(code) === 'book';
+        return MAY_ADD && barcodeClass(code) === 'book';
     }
 
     function showVerdict(rawCode) {
         var code = normalizeCode(rawCode);
         if (!code) return;
         currentCode = code;
-        if (renderVerdict(code)) return;
+        if (renderVerdict(code)) { sayVerdict(); return; }
         if (!joinsQueue(code)) {
+            sayVerdict();
             refreshAfterMiss();
             return;
         }
 
         var note = $('verdict-note');
-        if (isQueued(code)) {
+        var added = !isQueued(code);
+        if (!added) {
             note.textContent = t('Already queued for your wishlist.');
         } else {
             enqueue(code);
             note.textContent = navigator.onLine
                 ? t('Added to sync queue — syncing now…')
                 : t('Queued — will be added to your wishlist when back online.');
-            if (navigator.onLine) flushQueue();
         }
+        sayVerdict();
+        if (added && navigator.onLine) flushQueue();
+    }
+
+    // The card for a screen reader, without the author. Called for every check, also
+    // of the same barcode again, which leaves the card as it was.
+    function sayVerdict() {
+        if (!window.shelfAnnounce) return;   // a page cached before announce.js
+        var words = ['verdict-label', 'verdict-title', 'verdict-kind', 'verdict-also-in', 'verdict-note']
+            .map(function (id) { return $(id) ? $(id).textContent : ''; });
+        window.shelfAnnounce(words.filter(Boolean).join('. '));
     }
 
     // Paint the card for `code` from the index. No queueing, no flush —
@@ -607,7 +627,7 @@
             label.classList.add('text-shelf-muted');
             var type = barcodeClass(code);
             title.textContent = (type === 'book' ? t('ISBN {code}') : t('Barcode {code}')).replace('{code}', code);
-            // Three cards with no verdict, because there is none to give.
+            // Four cards with no verdict, because there is none to give.
             label.textContent = '';
             if (type === 'misread') {
                 note.textContent = t('This barcode was not read correctly. Scan it again.');
@@ -615,6 +635,10 @@
             }
             if (type === 'magazine') {
                 note.textContent = t('A magazine barcode does not say which issue it is. Search your titles below.');
+                return false;
+            }
+            if (type === 'short') {
+                note.textContent = t('Shelf cannot check a barcode of eight digits. Search your titles below.');
                 return false;
             }
             if (type === 'product' && !dataMeta.barcodes) {
@@ -625,6 +649,7 @@
             if (!joinsQueue(code)) {
                 note.textContent = isQueued(code)   // by an older copy of this script
                     ? t('Already queued for your wishlist.')
+                    : type === 'book' ? t('Not saved, because you can only look in this library.')
                     : t('Not saved. The same title can have another barcode, so search your titles below.');
             }
             var names = elsewhere[code];
@@ -648,6 +673,7 @@
 
     var SEARCH_SHOWN = 10;
     var searchTimer = null;
+    var byTitle = new Intl.Collator(undefined, { numeric: true });   // season 2 before season 10
 
     // The main part of `fold` in app/services/word_search.py: no case, accents
     // or punctuation, "&" as "and", one space around each word.
@@ -694,7 +720,7 @@
             found.push({ item: items[n], rank: rank, title: text.title });
         });
         found.sort(function (a, b) {
-            return a.rank - b.rank || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
+            return a.rank - b.rank || byTitle.compare(a.title, b.title);
         });
         return found.map(function (f) { return f.item; });
     }
@@ -705,12 +731,10 @@
         var list = $('title-results');
         var note = $('title-search-note');
         var found = searchItems(input.value);
+        var text = '';
         list.textContent = '';
-        note.textContent = '';
         list.classList.toggle('hidden', !found || !found.length);
-        note.classList.add('hidden');
-        if (!found) return;
-        found.slice(0, SEARCH_SHOWN).forEach(function (item) {
+        (found || []).slice(0, SEARCH_SHOWN).forEach(function (item) {
             var li = document.createElement('li');
             var title = document.createElement('p');
             var about = document.createElement('p');
@@ -723,14 +747,16 @@
             li.appendChild(about);
             list.appendChild(li);
         });
-        if (found.length > SEARCH_SHOWN) {
-            note.textContent = t('and {count} more').replace('{count}', found.length - SEARCH_SHOWN);
-        } else if (!found.length) {
-            note.textContent = dataMeta.barcodes
+        if (found && found.length > SEARCH_SHOWN) {
+            text = t('and {count} more').replace('{count}', found.length - SEARCH_SHOWN);
+        } else if (found && !found.length) {
+            text = dataMeta.barcodes
                 ? t('No title on this device matches. Check the spelling.')
                 : noBarcodesText();
         }
-        note.classList.toggle('hidden', !note.textContent);
+        // Written only when it changes: written again, it is spoken again.
+        if (note.textContent !== text) note.textContent = text;
+        note.classList.toggle('hidden', !text);
     }
 
     // --- Camera -----------------------------------------------------------
@@ -773,6 +799,7 @@
             card.classList.remove('hidden');
             card.classList.add('border-shelf-border');
             note.textContent = t('Camera unavailable — use manual entry.');
+            if (window.shelfAnnounce) window.shelfAnnounce(note.textContent, true);
         });
     }
 

@@ -7,6 +7,7 @@ from functools import partial
 from app import config
 from app import household, i18n
 from app.database import get_game_platforms
+from app.services import archive_borrowers
 from app.services import archive_format
 from app.services import archive_match
 from app.services import archive_messages
@@ -305,8 +306,8 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *,
     come after (G85). Writes nothing. An update needs `same_title`, how many
     items the record's title and authors match (`archive_pairs.Paired`).
 
-    `apply_plan` acts on the answer; `plan_archive` only asks whether it raises,
-    to decide if the preview names the record's new platform and locations.
+    `apply_plan` acts on the answer; `plan_archive` only asks whether it raises
+    (`_refuse_bad_record`), and then lists the record as an error.
     One function, so the two cannot drift apart again.
 
     Returns what apply needs next, without `location_id`: for a create, `fields`,
@@ -340,6 +341,15 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *,
     player_limits.drop_inverted_update(db, item_id, updates)
     archive_match.withhold_doubtful(db, item_id, item_norm, updates, same_title)
     return {"updates": updates}
+
+
+def _refuse_bad_record(db, verdict: str, row, item_norm: dict, paired) -> None:
+    """Raise what importing this `create` or `update` would be refused with;
+    `row` is the item an update matched."""
+    if verdict == "update":
+        _record_preflight(db, verdict, item_norm, row["id"], same_title=paired.same_title(item_norm))
+    else:
+        _record_preflight(db, verdict, item_norm)
 
 
 def _has_local_cover(item_id: int) -> bool:
@@ -381,61 +391,6 @@ def _existing_names(db, kind: str, fold=str.casefold) -> set[str]:
     ).fetchall()
     names = ((r["name"] or "").strip() for r in rows)
     return set(names) if fold is None else {fold(n) for n in names}
-
-
-def borrower_names(name: str):
-    """The names an imported borrower may resolve to, in order: `name`, then
-    `name (2)`, `name (3)`, … (borrow requests, decision 6's suffix rule)."""
-    yield name
-    n = 2
-    while True:
-        yield f"{name} ({n})"
-        n += 1
-
-
-def borrower_key(name: str) -> str:
-    """An imported borrower name as one archive name: stripped, ASCII letters
-    folded, everything else as written — SQLite `NOCASE`, never `casefold()`
-    (codex-B1, gemini-F3)."""
-    return name.strip().translate(archive_reader._ASCII_FOLD)
-
-
-def borrower_rows(db) -> list[dict]:
-    """This household's borrowers as `resolve_borrower` reads them: id, name
-    and account link, in id order."""
-    return [dict(r) for r in db.execute(
-        "SELECT id, name, user_id FROM borrowers_live ORDER BY id"
-    )]
-
-
-def resolve_borrower(name: str, rows: list[dict], taken) -> tuple[int | None, str | None]:
-    """Where an imported borrower name lands: `(row id, None)` for an existing
-    row, or `(None, candidate)` for a new row named `candidate`.
-
-    **The one resolver** apply (`archive_apply._get_or_create_borrower`) and
-    the preview (`plan_archive`'s borrower branch) both call, so they agree on
-    every name (codex-B1). `name` is stripped. `rows` are the household's
-    borrowers (`borrower_rows`, plus any row this run has made or, in the
-    preview, would make), and `taken` the row ids other archive names already
-    resolved to. Each candidate of `borrower_names` is compared as SQLite
-    `NOCASE` compares it (ASCII letters folded only), and:
-
-    - a row linked to no account, not taken, is matched (lowest id first);
-    - a candidate any other row holds is skipped: an account-linked row (an
-      import never lands a loan on a linked borrower, codex-R1), or a row
-      another archive name took;
-    - a candidate no row holds is created.
-    """
-    for candidate in borrower_names(name):
-        folded = candidate.translate(archive_reader._ASCII_FOLD)
-        held = [r for r in rows
-                if (r["name"] or "").translate(archive_reader._ASCII_FOLD) == folded]
-        free = [r["id"] for r in held if r["user_id"] is None and r["id"] not in taken]
-        if free:
-            return free[0], None
-        if not held:
-            return None, candidate
-    raise AssertionError("unreachable")  # borrower_names never ends
 
 
 def _location_fold(name: str) -> str:
@@ -590,7 +545,9 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
 
     Items that can never import (no title) are left out of `items` and
     reported in `summary["errors"]`, so the verdict counts always reconcile
-    with the item records. So is a `create`/`update` on a game platform this
+    with the item records. A `create`/`update` with a value apply refuses
+    (`_refuse_bad_record`) is reported there too: it stays in `items`, marked
+    `"refused": true`, and no count includes it. Left out is one on a game platform this
     instance does not have and may not add — `may_create_platforms` is the
     importer's server-admin status, and only a server admin's import may
     register a platform the archive lists. Its slug is in
@@ -624,18 +581,18 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
     # is added under a provisional negative id, and `borrower_claims` maps each
     # archive name (`borrower_key`) to the row id it took, as apply's
     # `borrower_cache` does.
-    borrower_rows_ = borrower_rows(db)
+    borrower_rows = archive_borrowers.borrower_rows(db)
     borrower_claims: dict[str, int] = {}
 
     def note_borrower(name: str) -> None:
-        key = borrower_key(name)
+        key = archive_borrowers.borrower_key(name)
         if key in borrower_claims:
             return
-        row_id, new_name = resolve_borrower(
-            name, borrower_rows_, set(borrower_claims.values()))
+        row_id, new_name = archive_borrowers.resolve_borrower(
+            name, borrower_rows, set(borrower_claims.values()))
         if row_id is None:
             row_id = -(len(pending["borrowers"]) + 1)
-            borrower_rows_.append({"id": row_id, "name": new_name, "user_id": None})
+            borrower_rows.append({"id": row_id, "name": new_name, "user_id": None})
             pending["borrowers"][new_name] = new_name
         borrower_claims[key] = row_id
 
@@ -760,7 +717,6 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
             # a skip writes nothing, and a restore keeps the row's own fields.
             # Checked before any location is noted, since apply refuses the
             # record before it resolves one.
-            passes = False
             if verdict in ("create", "update"):
                 action, slug, reason = platform(item)
                 if action == "refused":
@@ -768,22 +724,20 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
                         platforms_refused.add(slug)
                     errors.append(archive_messages.record(ref, reason, title))
                     continue
-                # Apply refuses a record that fails its preflight before it
-                # registers a platform or resolves a location (G85), so the
-                # preview names neither for it. The record keeps its verdict
-                # here: apply reports it as an error.
                 try:
-                    norm = _normalized_item(item, title, isbn_pair,
-                                            _archive_asin(item)[1], media)
-                    if verdict == "update":
-                        _record_preflight(db, verdict, norm, row["id"],
-                                          same_title=paired.same_title(norm))
-                    else:
-                        _record_preflight(db, verdict, norm)
-                    passes = True
-                except Exception:
-                    passes = False
-                if action == "create" and passes:
+                    _refuse_bad_record(db, verdict, row, _normalized_item(
+                        item, title, isbn_pair, _archive_asin(item)[1], media), paired)
+                except Exception as e:
+                    # It keeps its verdict, which apply compares, but is counted
+                    # as the error apply reports. Its names are not noted: apply
+                    # refuses it before it creates any (G85).
+                    errors.append(archive_messages.record(ref, e, title))
+                    records.append({"ref": ref, "title": title, "verdict": verdict, "basis": basis,
+                                    "cover": "none", "deleted": deleted, "pos": pos,
+                                    "twin": row["id"] if row is not None else None,
+                                    "aside": aside, "refused": True})
+                    continue
+                if action == "create":
                     platforms_create[verdict].add(slug)
 
             if verdict == "create":
@@ -791,8 +745,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
                 # Only an item that is actually created carries its
                 # location/tag names in; a match reuses whatever is there.
                 # Its copies' shelves too: `_import_copies` resolves them.
-                if passes:
-                    note_item_locations(item, with_copies=True)
+                note_item_locations(item, with_copies=True)
                 for tag_name in item_tag_names:
                     note_name("tags", tag_name)
                 if deleted:
@@ -812,8 +765,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
                     cover = "replace"
                 else:
                     cover = "install"
-                if passes:
-                    note_item_locations(item, with_copies=False)
+                note_item_locations(item, with_copies=False)
                 for tag_name in item_tag_names:
                     note_name("tags", tag_name)
             else:
@@ -838,7 +790,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
 
     created_refs = set()
     for rec in records:
-        if rec["verdict"] != "create" or rec["ref"] is None:
+        if rec["verdict"] != "create" or rec["ref"] is None or rec.get("refused"):
             continue
         created_refs.add(_ref_key(rec["ref"]))
 
@@ -864,7 +816,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
         "mode": mode,
         "items": records,
         "summary": {
-            "items_total": len(records),
+            "items_total": sum(counts.values()),
             "create": counts["create"],
             "skip": counts["skip"],
             "update": counts["update"],

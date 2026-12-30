@@ -169,8 +169,8 @@
                         <span x-show="!fetching">{{ _('Fetch synopsis') }}</span>
                         <span x-show="fetching">{{ _('Searching…') }}</span>
                     </button>
-                    <p x-show="failure" x-cloak x-text="failure" data-testid="synopsis-failure" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
-                    <p x-show="closest" x-cloak x-text="closest" data-testid="synopsis-closest" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
+                    <p data-announce="status" x-show="failure" x-cloak x-text="failure" data-testid="synopsis-failure" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
+                    <p data-announce="status" x-show="closest" x-cloak x-text="closest" data-testid="synopsis-closest" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
                 </div>
                 {% endif %}
 
@@ -228,7 +228,7 @@
                         <span x-show="hcPushing">{{ _('Syncing...') }}</span>
                     </button>
                     <template x-if="hcResult && !hcResult.ok">
-                        <p class="text-xs text-shelf-error mt-1" x-text="hcResult.message"></p>
+                        <p data-announce="error" class="text-xs text-shelf-error mt-1" x-text="hcResult.message"></p>
                     </template>
                     <template x-if="hcResult && hcResult.ok && hcResult.status === 'added'">
                         <p class="text-xs text-shelf-success mt-1">{{ _('Added to your Hardcover library') }}</p>

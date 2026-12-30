@@ -66,7 +66,7 @@ def _filers() -> dict:
 
 
 def answer(request: Request, templates, *, filer: str, args: dict, shown: dict, find, slot: dict,
-           key: dict, too_large=None):
+           key: dict, provider: str | None = None, too_large=None):
     """What a scan that asks gets in place of being filed. Reads only.
 
     `filer` and `args` are the filing function and its arguments, except for the
@@ -74,7 +74,8 @@ def answer(request: Request, templates, *, filer: str, args: dict, shown: dict, 
     `shown` is the record for the card, with `code` and `media_type`. `find(db)`
     is the filing function's own duplicate read, and `slot` names the identifier
     its insert would claim, so that an item in Trash is found too. `key` is the
-    lookup key of the "Also in" line. `too_large()` answers for a record that
+    lookup key of the "Also in" line. `provider` is the source `enrich_status` in
+    `args` speaks of, for the line that it did not answer. `too_large()` answers for a record that
     does not fit into a ticket.
     """
     with get_db() as db:
@@ -91,7 +92,7 @@ def answer(request: Request, templates, *, filer: str, args: dict, shown: dict, 
         # A restore keeps what is stored, so that is what the card shows.
         shown = {**gone, "code": shown["code"]}
     return _card(request, templates, filer=filer, args=args, shown=shown, key=key,
-                 note="trash" if gone is not None else "", too_large=too_large)
+                 note="trash" if gone is not None else "", provider=provider, too_large=too_large)
 
 
 def held(request: Request, templates, *, code: str, log_type: str, holder, key: dict,
@@ -128,7 +129,7 @@ def cover_address(*addresses) -> str | None:
 
 
 def _card(request: Request, templates, *, filer: str, args: dict, shown: dict, key: dict,
-          note: str = "", too_large=None):
+          note: str = "", provider: str | None = None, too_large=None):
     scan = active(request)
     ticket = tickets.sign(request, scan, filer, args)
     if ticket is None:
@@ -139,7 +140,9 @@ def _card(request: Request, templates, *, filer: str, args: dict, shown: dict, k
             "This record is too large to check first. Switch off “Check before adding” and scan the item again."))
     media_type = shown["media_type"]
     place = None
-    if scan.location_id is not None and note != "trash":
+    # Wishlist mode hides the location field, so the card names none either. The
+    # wish still gets the one the form holds, as from a scan without the check.
+    if scan.location_id is not None and note != "trash" and scan.mode != "wishlist":
         with get_db() as db:
             place = db.execute("SELECT name FROM locations_live WHERE id = ?", (scan.location_id,)).fetchone()
     status_word = ""
@@ -155,6 +158,10 @@ def _card(request: Request, templates, *, filer: str, args: dict, shown: dict, k
             "shown": shown,
             "title_only": not note and not any(
                 shown.get(k) for k in ("subtitle", "authors", "publisher", "publish_year", "cover_url")),
+            # Why there is so little, when a source failed: `search_status_notice.html`
+            # has no line for the other states.
+            "search_status": args.get("enrich_status") if not note else None,
+            "search_provider": provider,
             "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)),
             "picked_label": i18n.gettext(picked) if picked else "",
             "location_name": place["name"] if place else "",

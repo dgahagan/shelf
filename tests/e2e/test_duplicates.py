@@ -266,6 +266,24 @@ def test_refusal_is_shown_verbatim(live_server, authed_page):
         _cleanup(data_dir, (first, second), (), (borrower,))
 
 
+def test_a_merge_that_gets_no_reply_says_so_in_the_readers_words(live_server, authed_page):
+    data_dir = live_server["data_dir"]
+    title = f"Dupe {uuid.uuid4().hex[:8]}"
+    pair = [insert_item(data_dir, title=title, media_type="book", isbn=None) for _ in range(2)]
+    pg = authed_page
+    try:
+        pg.goto(f"{live_server['url']}/duplicates")
+        group = _group(pg, *pair)
+        _accepting(pg)
+        pg.evaluate("_i18nCatalog = {'network error': 'Netzwerkfehler'}")
+        pg.route("**/api/items/merge", lambda route: route.abort("failed"))
+        group.locator('[data-dup-action="merge"]').click()
+        expect(group.locator("[data-dup-error]")).to_have_text(
+            "That did not go through (Netzwerkfehler) — reload and try again")
+    finally:
+        _cleanup(data_dir, pair)
+
+
 def test_dismiss_then_restore(live_server, authed_page):
     data_dir = live_server["data_dir"]
     base = live_server["url"]

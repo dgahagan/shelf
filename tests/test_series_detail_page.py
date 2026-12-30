@@ -216,6 +216,32 @@ class TestStoredList:
         assert 'data-testid="series-book-missing"' in body
         assert "Refresh" in body
 
+    def test_a_missing_book_held_under_another_series_name_links_to_its_item(self, editor_client, db):
+        """What **+ Wishlist** answers after a press, known before it: on the page
+        as it loads, and in the answer of a new check."""
+        _ember(db)
+        _store(db, "Ember Saga")
+        _token(db)
+        held = _insert_item(db, title="Two", isbn="9789000070701", series_name="Other Cycle",
+                            owned=1, hardcover_book_id=502)
+        # On no list and not owned: + Wishlist adds this one.
+        _insert_item(db, title="Three", isbn="9789000070718", series_name="Other Cycle",
+                     owned=0, hardcover_book_id=503)
+        db.commit()
+
+        def rows():
+            with patch("app.services.hardcover.get_series_books", new=AsyncMock(return_value=BOOKS)):
+                check = editor_client.get("/api/series/check?name=Ember Saga").json()
+            page = _stored(editor_client.get("/series/Ember%20Saga").text)
+            assert check["missing"] == page["missing"] == 2
+            assert check["books"] == page["books"]
+            return [(b["status"], b.get("held_item_id")) for b in page["books"]]
+
+        assert rows() == [("owned", None), ("missing", held), ("missing", None)]
+        db.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?", (held,))
+        db.commit()
+        assert rows() == [("owned", None), ("missing", None), ("missing", None)]
+
     def test_a_scan_flips_the_label_on_the_next_load(self, viewer_client, db):
         _ember(db)
         _store(db, "Ember Saga")

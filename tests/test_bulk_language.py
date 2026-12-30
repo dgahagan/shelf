@@ -53,6 +53,17 @@ def test_browse_renders_language_control_for_admin(admin_client, db):
     assert 'data-testid="bulk-language"' in admin_client.get("/browse").text
 
 
+@pytest.mark.parametrize("role, owner_only, member, select", [
+    ("admin", True, True, True), ("editor", False, True, True), ("viewer", False, False, False)])
+def test_browse_shows_only_the_bulk_actions_a_role_may_use(request, role, owner_only, member, select):
+    """bulk-update refuses a member, and a viewer may use no bulk action at all."""
+    html = request.getfixturevalue(f"{role}_client").get("/browse").text
+    for name in ("bulkLocationVal", "bulkTypeVal", "bulkStatusVal", "bulkWishlistVal", "bulkSeriesVal"):
+        assert (f'x-model="{name}"' in html) == owner_only, name
+    assert ('data-testid="bulk-tag-input"' in html) == member
+    assert ('@click="toggleSelectMode()"' in html) == select
+
+
 def test_browse_omits_language_control_for_editor(editor_client, db):
     _seed(db, n=1)
     assert 'data-testid="bulk-language"' not in editor_client.get("/browse").text

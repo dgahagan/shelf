@@ -47,5 +47,5 @@
             <button type="submit" data-testid="libraries-create" :disabled="busy"
                     class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">{{ _('Create library') }}</button>
         </form>
-        <p x-show="error" x-cloak class="mt-2 text-sm text-shelf-error" role="alert" data-testid="libraries-error" x-text="error"></p>
+        <p x-show="error" x-cloak class="mt-2 text-sm text-shelf-error" data-announce="error" data-testid="libraries-error" x-text="error"></p>
     </div>

@@ -186,7 +186,26 @@ function scanCardToast(root) {
     var type = 'warning';
     if (outcome.ok) type = 'success';
     else if (outcome.info) type = 'info';
-    return {text: text, type: type};
+    // The toast of a red card is a warning too, but it interrupts like an error: the
+    // person is about to scan the next one.
+    return {text: text, type: type, spoken: spokenCard(outcome, label, text, !!errEl),
+        urgent: !outcome.ok && !outcome.warn && !outcome.info};
+}
+
+// What a screen reader hears of a card: the same as the toast. While more scans wait,
+// only the status and the title, or the voice falls far behind the scanner.
+function spokenCard(outcome, label, text, isError) {
+    if (isError || !document.querySelector('form[data-scan-queue-waiting]')) return text;
+    return label + (outcome.title ? ': ' + capScanTitle(outcome.title) : '');
+}
+
+// The camera overlay raises no toast, so its result is said here. The caller passes
+// the object it shows, and nothing when it raised a toast in its place.
+function announceOverlay(result) {
+    if (!result || !window.shelfAnnounce) return;
+    var title = result.title || result.isbn || result.code;
+    shelfAnnounce([result.label, title && capScanTitle(title)].filter(Boolean).join(': '),
+        !result.ok && !result.warn && !result.info);
 }
 
 // --- Translation ---
@@ -309,11 +328,16 @@ function liftToasts(container) {
 //   isUp()      - the toast is still on the page;
 //   renew(text) - lifts it and starts its 3 s again, with the new text if one
 //                 is given. False when the toast has gone.
+// Each toast is also spoken (announce.js), an error at once and the rest in turn, and
+// `spoken` and `urgent` are for a scan card, which says less or interrupts. A renewed toast is
+// spoken again, since somebody pressed again, but at most once a second: a burst of
+// refused polls is one sentence. Nothing else may write to #toast-container
+// (tests/test_announce.py).
 // The refusal of a page drawn for another person or library is renewed here, for
 // every caller: each press on such a page is refused with the same sentence. No
 // other text is, so two failed scans still show two toasts.
 var drawnForAnotherToast = null;
-function showToast(message, type) {
+function showToast(message, type, spoken, urgent) {
     // Structural, not belt-and-braces: makes a pill with nothing in it impossible from any caller.
     message = (message || '').toString().trim() || t('Done');
     var sayOnce = type === 'error' && message === drawnForAnotherText();
@@ -326,6 +350,13 @@ function showToast(message, type) {
     el.textContent = message;
     container.appendChild(el);
     liftToasts(container);
+    var saidAt = 0;
+    function announce(text) {
+        if (!window.shelfAnnounce) return;
+        saidAt = Date.now();
+        shelfAnnounce(text, urgent || type === 'error');
+    }
+    announce(spoken || message);
     var fadeTimer, removeTimer;
     function startTimers() {
         fadeTimer = setTimeout(function() { el.style.opacity = '0'; }, 2700);
@@ -344,6 +375,7 @@ function showToast(message, type) {
             var next = (text || '').toString().trim();
             if (next && next !== el.textContent) el.textContent = next;
             liftToasts(container);
+            if (Date.now() - saidAt >= 1000) announce(el.textContent);
             // It may already be fading out.
             el.style.opacity = '1';
             clearTimeout(fadeTimer);
@@ -666,6 +698,25 @@ function sentByAPress(cfg) {
         }, {once: true});
     });
 })();
+
+// The answer to a scan card (a pick, the five digits, Restore), and to an item added
+// from elsewhere on Scan or Shelf Fill, is a new card and no toast, so it is said here.
+// Not for the barcode form, whose card is toasted by clear-scan-input below, and not
+// where the server sent a toast with the card.
+document.body.addEventListener('htmx:beforeSend', function(evt) {
+    var d = evt.detail;
+    if (!d || !d.xhr || !(isScanRequest(d) || isAddToResults(d))) return;
+    if (d.elt.getAttribute('data-after-request') === 'clear-scan-input') return;
+    var xhr = d.xhr;
+    xhr.addEventListener('load', function() {
+        if (xhr.status < 200 || xhr.status >= 300) return;
+        if ((xhr.getResponseHeader('HX-Trigger') || '').indexOf('showToast') !== -1) return;
+        var card = scanReplyCard(xhr.responseText);
+        if (!card || !window.shelfAnnounce) return;
+        var toast = scanCardToast(card);
+        shelfAnnounce(toast.spoken, toast.urgent);
+    }, {once: true});
+});
 
 // A request that got no reply at all (the XHR's `error`: the network dropped
 // it; `timeout`: htmx.config.timeout ran out) leaves the page as it was, so the
@@ -1185,10 +1236,16 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
         // #scan-results below the fold, so without this the submit looks like
         // a silent no-op. The card is the only input — see GOTCHAS "When
         // adding a response branch to /api/scan".
-        var card = ok && document.querySelector('#scan-results > :first-child');
+        // On Shelf Fill the card appears right under the field, so it is only spoken,
+        // and not when the server sent a toast in its place.
+        var fill = el.id === 'shelf-fill-form';
+        var toasted = fill && (evt.detail.xhr.getResponseHeader('HX-Trigger') || '').indexOf('showToast') !== -1;
+        var card = ok && !toasted &&
+            document.querySelector((fill ? '#shelf-fill-results' : '#scan-results') + ' > :first-child');
         if (card) {
             var toast = scanCardToast(card);
-            showToast(toast.text, toast.type);
+            if (!fill) showToast(toast.text, toast.type, toast.spoken, toast.urgent);
+            else if (window.shelfAnnounce) shelfAnnounce(toast.spoken, toast.urgent);
         }
         // An HTTP error swaps nothing, so say so. Not for a refusal that words
         // its own toast (429, 413 and the auth stage's 403, shelfRefused above), a redirect or a reload. No

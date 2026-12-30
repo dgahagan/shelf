@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.171.0](https://github.com/dgahagan/shelf/releases/tag/v0.171.0) | **Discs, games and music in Store Mode.** Scan a second-hand film in the shop and see whether you already have it, also without a signal, or search your titles. A series can have a default location. |
 | [0.170.0](https://github.com/dgahagan/shelf/releases/tag/v0.170.0) | **Tags for a whole series.** Set tags on a series: new books get them by themselves, and one button adds them to the books already there. |
 | [0.169.0](https://github.com/dgahagan/shelf/releases/tag/v0.169.0) | **Check before adding, and omnibus volumes.** An optional switch shows what a scan found and adds it only when you press **Add**, and one book can count as several volumes of its series. |
 | [0.168.0](https://github.com/dgahagan/shelf/releases/tag/v0.168.0) | **The right book for old paperbacks.** Shelf reads the price barcodes of 36 more US paperback publisher numbers, and translators and narrators from Hardcover are no longer saved as authors. |
 | [0.167.0](https://github.com/dgahagan/shelf/releases/tag/v0.167.0) | **Music shows that a search is under way.** The button and the bar at the top show that MusicBrainz is still answering, and a search that finds nothing says so, a contribution by [@larsvilhuber](https://github.com/larsvilhuber). |
-| [0.166.0](https://github.com/dgahagan/shelf/releases/tag/v0.166.0) | **Page through your additions and your music.** Recently added on Home goes back 24 items, and Your music shows every release instead of the first 250, both contributions by [@sudo-rpaisley](https://github.com/sudo-rpaisley). |
 ---
 
 ## Suggesting something

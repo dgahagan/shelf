@@ -297,7 +297,7 @@ async def file_scan(request: Request, templates, *, release: dict | None, title:
                    "publisher": record.get("label"), "publish_year": year[:4],
                    "media_type": media_type, "code": upc_norm},
             find=lambda db: _guard(db, upc_key, media_type, release_id)[0],
-            slot={"upc": upc_key, "media_type": media_type}, key={"upc": upc_key},
+            slot={"upc": upc_key, "media_type": media_type}, key={"upc": upc_key}, provider=PROVIDER,
             too_large=None if release is None else lambda: _choice_card(
                 request, templates, upc_norm=upc_norm, releases=[release],
                 media_types={release_id: media_type}, location_id=location_id, mode=mode))

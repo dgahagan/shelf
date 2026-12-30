@@ -130,7 +130,8 @@ completion list.
 
 You may hold such a volume already, for example under another series name or on your
 wishlist under another title. Then **+ Wishlist** adds nothing. It says **Already in your
-library** and shows a link to your item in its place.
+library** and shows a link to your item in its place. For a volume whose Hardcover book
+you own or want under another series name, the link is there from the start.
 
 A volume counts as yours when it matches Hardcover's book ID or its title,
 or, failing both, the **series position** you gave it, so a translated

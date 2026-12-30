@@ -259,7 +259,8 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
                    "cover_url": scan_check.cover_address(metadata.get("cover_url")),
                    "media_type": media_type, "code": upc_norm},
             find=lambda db: items_common._find_upc_row(db, upc_key, media_type),
-            slot={"upc": upc_key, "media_type": media_type}, key={"upc": upc_key})
+            slot={"upc": upc_key, "media_type": media_type}, key={"upc": upc_key},
+            provider=enrich_provider)
     # --- Duplicate check, part 2 of 2: media_type-keyed, under the write lock.
     #
     # `G18` — this is a guard-then-write route. The barcode-alone pre-check at

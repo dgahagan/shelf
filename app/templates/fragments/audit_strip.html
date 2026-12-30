@@ -9,7 +9,7 @@
      data-audit-id="{{ session.id if session else '' }}"
      data-audit-location="{{ session.location_id if session and session.scope == 'location' and session.location_id else '' }}">
     {% if error %}
-    <p class="text-sm text-shelf-error mb-2" data-testid="audit-error">{{ error }}</p>
+    <p role="alert" class="text-sm text-shelf-error mb-2" data-testid="audit-error">{{ error }}</p>
     {% endif %}
     {% if session %}
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">

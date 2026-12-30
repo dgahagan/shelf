@@ -111,6 +111,15 @@ def test_a_stream_refused_by_a_role_says_why_to_htmx_too(client, world, ran):
     assert ran == []
 
 
+def test_a_stream_refused_by_a_missing_sign_in_says_why_to_htmx_too(client, world, ran):
+    """The error frame, and not htmx's 401 with its way to the sign-in page."""
+    _sign_out(client, world["me"])
+    resp = client.get(STREAM, headers=SSE | {"HX-Request": "true"}, follow_redirects=False)
+    assert _frames(resp) == [{"type": "error", "message": SIGNED_OUT}]
+    assert "hx-redirect" not in resp.headers and "hx-trigger" not in resp.headers
+    assert ran == []
+
+
 SERVER_ADMIN_STREAMS = {"/api/komga/sync/stream", "/api/romm/sync/stream", "/api/sync/audiobookshelf/stream"}
 EDITOR_STREAMS = {"/api/hardcover/export/stream", "/api/hardcover/import/stream"}
 

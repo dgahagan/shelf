@@ -980,3 +980,11 @@ class TestStoreQueueLostRace:
             (self.ISBN,),
         ).fetchone()
         assert row["w"]
+
+
+@pytest.mark.parametrize("role, may_add", [("admin", True), ("editor", True), ("viewer", False)])
+def test_the_page_says_who_may_add(request, role, may_add):
+    """store.js queues nothing for a viewer: `/api/store/queue` would refuse it."""
+    html = request.getfixturevalue(f"{role}_client").get("/store").text
+    assert f'data-may-add="{int(may_add)}"' in html
+    assert ("added to your wishlist automatically" in html) == may_add

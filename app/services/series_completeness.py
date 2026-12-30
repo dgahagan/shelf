@@ -95,12 +95,15 @@ def classify(books, local) -> list[str]:
     return statuses
 
 
-def build_result(name, books, local, cfg) -> dict:
+def build_result(name, books, local, cfg, held=None) -> dict:
     """The `/api/series/check` response for `books` against `local`.
 
     Every row is a new dict (`{**b, ...}`), so `books` is left exactly as the
     caller passed it — the check route stores that raw list after calling this.
     `cfg` is the buy-links configuration, or None when buy links are off.
+    `held` maps a Hardcover id to the item that holds it under any series name.
+    A missing row with one carries it as `held_item_id`: adding it would add
+    nothing, so the page links to the item. It still counts as missing here.
     """
     out = []
     for b, status in zip(books, classify(books, local)):
@@ -110,6 +113,8 @@ def build_result(name, books, local, cfg) -> dict:
                 asdict(l) for l in buy_links.for_book(
                     cfg, title=b["title"], authors=b.get("authors") or "", isbn13=None)
             ] if cfg else []
+            if held and b["hardcover_book_id"] in held:
+                row["held_item_id"] = held[b["hardcover_book_id"]]
         out.append(row)
 
     missing = sum(1 for b in out if b["status"] == "missing")

@@ -610,6 +610,12 @@ def test_a_book_held_under_another_name_is_said_to_be_held(server_factory, brows
 
     link.click()
     page.wait_for_url(f"{base}/item/{held}")
+    if host == "page":  # the link is there on the next visit too, without a press
+        _store_books(data_dir, name, [{**b, "_missing": True} for b in missing])
+        page.goto(f"{base}/series/{quote(name)}")
+        expect(link).to_have_attribute("href", f"/item/{held}")
+        expect(link).to_be_visible()
+        expect(card.get_by_role("button", name=words["add"])).to_have_count(1)
     assert_page_clean(page)
     ctx.close()
 

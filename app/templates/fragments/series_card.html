@@ -160,7 +160,7 @@
                         data-testid="rename-submit" x-text="renameLabel"></button>
                 <button @click="cancelRename"
                         class="px-3 py-1 bg-shelf-bg border border-shelf-border text-shelf-muted rounded-lg text-xs">{{ _('Cancel') }}</button>
-                <span x-show="renameError" style="display:none" class="text-xs text-shelf-error" x-text="renameError"></span>
+                <span data-announce="error" x-show="renameError" style="display:none" class="text-xs text-shelf-error" x-text="renameError"></span>
             </div>
         </div>
 
@@ -180,7 +180,7 @@
                     <span x-show="!removing">{{ _('Remove books') }}</span>
                     <span x-show="removing" style="display:none">{{ _('Removing…') }}</span>
                 </button>
-                <span x-show="removeError" style="display:none" class="text-xs text-shelf-error" x-text="removeError"></span>
+                <span data-announce="error" x-show="removeError" style="display:none" class="text-xs text-shelf-error" x-text="removeError"></span>
             </div>
         </div>
         {% endif %}
@@ -213,7 +213,7 @@
                     </button>
                     <button @click="cancelEdit"
                             class="px-3 py-1 bg-shelf-bg border border-shelf-border text-shelf-muted rounded-lg text-xs">{{ _('Cancel') }}</button>
-                    <span x-show="descError" style="display:none" class="text-xs text-shelf-error" x-text="descError"></span>
+                    <span data-announce="error" x-show="descError" style="display:none" class="text-xs text-shelf-error" x-text="descError"></span>
                 </div>
             </div>
             {% endif %}
@@ -244,11 +244,11 @@
 
         <!-- Hardcover check results -->
         <template x-if="error">
-            <p class="text-sm text-shelf-error mt-2" x-text="error"></p>
+            <p data-announce="error" class="text-sm text-shelf-error mt-2" x-text="error"></p>
         </template>
         <template x-if="result">
             <div class="mt-3 border-t border-shelf-border pt-3">
-                <p class="text-sm text-shelf-muted mb-2">
+                <p data-announce="status" class="text-sm text-shelf-muted mb-2">
                     {{ _('Hardcover lists') }} <span class="text-shelf-text" x-text="result.total"></span> {{ _('volumes —') }}
                     <span x-show="result.missing === 0 && !result.wishlisted" class="text-shelf-success">{{ _('you have them all!') }}</span>
                     <span x-show="result.missing === 0 && result.wishlisted > 0" class="text-shelf-success">{{ _('none missing;') }} <span x-text="result.wishlisted"></span> {{ _('on your wishlist.') }}</span>

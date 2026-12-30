@@ -13,9 +13,10 @@
     <script src="{{ base_path }}/static/vendor/html5-qrcode-2.3.8.min.js"></script>
     <script src="{{ base_path }}/static/vendor/zxing-browser-0.1.5.min.js"></script>
     <script src="{{ base_path }}/static/js/scanner-engine.js"></script>
+    <script src="{{ base_path }}/static/js/announce.js"></script>
     <script defer src="{{ base_path }}/static/js/store.js"></script>
 </head>
-<body class="min-h-screen" data-household-id="{{ user.household_id if user else '' }}" data-user-id="{{ user.id if user else '' }}">
+<body class="min-h-screen" data-household-id="{{ user.household_id if user else '' }}" data-user-id="{{ user.id if user else '' }}" data-may-add="{{ '1' if user and user.role in ('admin', 'editor') else '0' }}">
     <header class="bg-shelf-card border-b border-shelf-border sticky top-0 z-50">
         <div class="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
             <a href="{{ base_path }}/browse" class="text-sm text-shelf-muted hover:text-shelf-strong transition-colors">&larr; {{ _('Back to Shelf') }}</a>
@@ -70,7 +71,7 @@
             </form>
             <ul id="title-results" data-testid="title-results"
                 class="hidden bg-shelf-card border border-shelf-border rounded-xl p-4 space-y-2"></ul>
-            <p id="title-search-note" data-testid="title-search-note" role="status" class="hidden text-xs text-shelf-muted text-center"></p>
+            <p id="title-search-note" data-testid="title-search-note" data-announce="status" class="hidden text-xs text-shelf-muted text-center"></p>
         </div>
 
         <!-- Pending queue -->
@@ -83,14 +84,14 @@
                 </button>
             </div>
             <ul id="queue-list" class="text-xs text-shelf-muted space-y-1"></ul>
-            <p id="queue-unsaved" data-testid="queue-unsaved" class="text-xs text-shelf-warning hidden">{{ _('This browser could not save these scans. Keep this page open until they sync.') }}</p>
-            <p id="sync-hint" class="text-xs text-shelf-warning hidden"></p>
+            <p id="queue-unsaved" data-announce="error" data-testid="queue-unsaved" class="text-xs text-shelf-warning hidden">{{ _('This browser could not save these scans. Keep this page open until they sync.') }}</p>
+            <p id="sync-hint" data-announce="status" class="text-xs text-shelf-warning hidden"></p>
         </div>
 
         {# Outcome of the last flush. Deliberately OUTSIDE #queue-section:
            that block hides itself once the queue drains, which is exactly
            when this line has something to report. #}
-        <p id="sync-result" data-testid="sync-result"
+        <p id="sync-result" data-announce="status" data-testid="sync-result"
            class="hidden text-xs text-shelf-warning text-center"></p>
 
         <!-- PWA install (revealed only when the browser fires beforeinstallprompt) -->
@@ -100,7 +101,9 @@
         </button>
 
         <p class="text-[11px] text-shelf-muted text-center pt-2">
+            {%- if user and user.role in ('admin', 'editor') %}
             {{ _("Scans of books not in your library are added to your wishlist automatically when you're back online.") }}
+            {%- endif %}
             {{ _('Discs, games and music are only checked, not saved.') }}
         </p>
     </main>

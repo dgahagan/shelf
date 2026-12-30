@@ -2230,7 +2230,7 @@ never reads claims. The archive format stays 3. The export
 selects a borrower's `name` only, and the import resolves an archive
 borrower name against rows with `user_id IS NULL` only
 (`archive_apply._get_or_create_borrower`; the preview walks the same names
-through `archive_plan.borrower_names`). A name held only by a linked row
+through `archive_borrowers.borrower_names`). A name held only by a linked row
 takes the next free suffix, so an imported loan never lands on a linked
 borrower and never shows on that account's Borrowing page.
 
@@ -2395,7 +2395,9 @@ writes) and `archive_history` (the reads, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
 Outside that chain, `archive_messages` (imports only `app.i18n`) holds the
-sentences of the preview's and the import's error list, one function each, and
+sentences of the preview's and the import's error list, one function each,
+`archive_borrowers` says which borrower an imported name lands on (reads only,
+for the preview and the import alike), and
 `archive_tmp` (imports only `app.config`) creates each
 request's temp zip and sweeps stray ones; see **Archive requests are isolated
 from each other** below.
@@ -2505,7 +2507,8 @@ fails its write does not give its item to another record: the others keep the
 partners the preview showed. A record is
 preflighted first (`archive_plan._record_preflight`, and the platform decision in
 `archive_apply._apply_record`), so the preview names every refusal it can
-predict before anything is written (`GOTCHAS.md` G190). It is then written
+predict before anything is written (`GOTCHAS.md` G190): the refused record is one
+of the preview's errors and is in none of its counts. It is then written
 inside its own `SAVEPOINT archive_record` (`ImportRun.savepoint`), taken under
 the `BEGIN IMMEDIATE` `apply_plan` opens before its registry snapshot (G18).
 That savepoint is for what no preview predicts — a value SQLite will not bind,
@@ -4568,6 +4571,27 @@ Native links/Tab/Escape and guarded arrows/Enter preserve keyboard navigation;
 closing returns focus. Editable fields, composition, handled events and modified
 browser shortcuts are left alone. Without JavaScript the launcher button is
 hidden and ordinary navigation is unchanged.
+
+**Whatever Shelf shows a person in answer to something they did, a screen reader
+hears once.** `static/js/announce.js` holds two hidden live regions, one polite and
+one assertive, and `shelfAnnounce(text, urgent)`, which adds each message to one of
+them as a new element. Errors interrupt; successes, warnings and information wait.
+There are four ways in:
+
+- `showToast` announces every toast, and nothing else may write to
+  `#toast-container`. A renewed toast is said again, at most once a second.
+- A message that a script fills or shows carries `data-announce="error"` or
+  `"status"`. One observer speaks it when it appears or its text is written.
+- A message in HTML from the server carries `role="alert"` and no mark. The browser
+  announces an alert that is put into the page itself.
+- A few direct calls, for a sentence that is not on the page in one piece: the Store
+  Mode verdict, the camera overlay, the answer to a scan card, the unsent scans.
+
+A modal `<dialog>` makes the rest of the page inert, and a live region there is
+silent, so the regions move into the open dialog and back. What a page holds when it
+has loaded is not announced, and nothing is said in the first half second. While more
+scans wait, a scan card is announced as its status and title only. Store Mode, setup
+and join load the file without `app.js`; the sign-in page needs only `role="alert"`.
 
 **Every URL Shelf emits carries the base path; every path it receives is
 prefix-free.** With `SHELF_BASE_PATH` unset the prefix is the empty string and

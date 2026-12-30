@@ -7803,7 +7803,7 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 ## G194 — When an archive preview and its apply resolve the same rows by name
 
 - **Rule:** the preview and the apply call one resolver. For borrowers that is
-  `archive_plan.resolve_borrower`, with `borrower_key` as the fold. The fold is
+  `archive_borrowers.resolve_borrower`, with `borrower_key` as the fold. The fold is
   SQLite's `NOCASE`, which folds ASCII `A–Z` only, never Python's `casefold()`.
   Both sides claim rows by row id. The preview also adds each row it would
   create under a provisional id, so later names in the same archive see it.
@@ -10312,3 +10312,20 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Evidence:** #342 (2026-12-30), `docs/architecture.md` under *Tags*.
 - **Verify:** `python -m pytest tests/test_series_join.py -k not_automatic -q`.
 - **Status:** covered by that test, which lists every caller that is not automatic.
+
+## G338 — When a message must be heard by a screen reader
+
+- **Rule:** use `showToast`, a `data-announce` mark or `shelfAnnounce`
+  (`static/js/announce.js`). Do not add a live region of your own, and do not put
+  `role="status"` or `role="alert"` on an element that is hidden while it is empty.
+- **Rule:** in a browser test, read the regions through a recorder that is there before the
+  page (`_RECORD` in `tests/e2e/test_announce.py`): a text leaves its region after 7 s.
+- **Why:** each of these looks right in the markup and says nothing. A region behind an open
+  modal `<dialog>` is inert. A region shown and filled at once is often missed. A region that
+  gets the same text again has not changed, so a second refusal is silent. A mark speaks when
+  the text is *written*, so a script that writes the same words on every keystroke repeats
+  them: write only when they change, as Store Mode's title search does.
+- **Evidence:** built 2026-12-30. The update dialog's error had a role and was hidden while
+  empty, and its second refusal swapped in the same words.
+- **Verify:** `python -m pytest tests/e2e/test_announce.py -m e2e -q -k "dialog or twice"`.
+- **Status:** covered by that file and `tests/test_announce.py`. No test uses a screen reader.

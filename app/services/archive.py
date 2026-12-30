@@ -18,7 +18,8 @@ it is the trust boundary for a hostile file, so its checks must run, and be
 testable, with no database at all (`tests/test_archive_modules.py`).
 
 Outside that chain, `archive_tmp` is a helper that imports only `app.config`:
-it creates each request's own temp zip and sweeps stray ones.
+it creates each request's own temp zip and sweeps stray ones. `archive_borrowers`
+says which borrower an imported name lands on, for the preview and the import.
 """
 from app.services.archive_apply import (
     SELECTION_DEFAULTS,

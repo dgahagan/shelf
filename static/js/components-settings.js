@@ -38,7 +38,7 @@ window.syncWord = function (code) {
     case 'unchanged': return t('unchanged');
     case 'created': return t('created');
     case 'adopted': return t('adopted');
-    case 'in_trash': return t('in_trash');
+    case 'in_trash': return t('in Trash');
     case 'found': return t('found');
     case 'not found': return t('not found');
     case 'no price': return t('no price');
@@ -224,7 +224,7 @@ document.addEventListener('alpine:init', function () {
     // settings.html — Audiobookshelf library selection (nested inside absSync)
     Alpine.data('absLibraries', function () {
         return {
-            libs: false, households: [], deletedIds: [], libsReq: 0, libsLoading: false, libsError: false, libsSaving: false, cleaning: false, cleanResult: false,
+            libs: false, households: [], deletedIds: [], libsReq: 0, libsLoading: false, libsError: '', libsSaving: false, cleaning: false, cleanResult: false,
             excludedIds() { return this.libs.filter(l => !l.included).map(l => l.id); },
             multi() { return this.households.length > 1; },
             // A stale row (its stored target was a deleted library) shows the picker
@@ -298,7 +298,7 @@ document.addEventListener('alpine:init', function () {
                 this.households = hs;
             },
             loadLibs() {
-                this.libsLoading = true; this.libsError = false;
+                this.libsLoading = true; this.libsError = '';
                 this.libsReq += 1;
                 var req = this.libsReq;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'))
@@ -862,6 +862,11 @@ document.addEventListener('alpine:init', function () {
                 if (!this.plan) { return 0; }
                 var s = this.plan.summary;
                 return s.skip - (s.set_aside_count || 0);
+            },
+
+            heldNote() {
+                return this.plural(this.heldCount(), t('{count} item already in your library is skipped either way.'),
+                                   t('{count} items already in your library are skipped either way.'));
             },
 
             verdictSentence() {

@@ -79,7 +79,7 @@
     {# G58/G62: a boolean state the router set, with the copy written here —
        and a plain paragraph, never `data-scan-error`, which would replace the
        whole toast and read this card as a failure. #}
-    <p class="text-sm text-shelf-error mt-3">{{ _('Enter exactly five digits.') }}</p>
+    <p role="alert" class="text-sm text-shelf-error mt-3">{{ _('Enter exactly five digits.') }}</p>
     {% endif %}
 
     <form hx-post="{{ base_path }}{{ scan_action|default('/api/scan', true) }}" hx-target="closest .scan-result" hx-swap="outerHTML" class="mt-4 flex gap-2">{# base-path: ok — scan_action stays prefix-free (shelf_fill.py passes its own); base_path is prepended outside it #}

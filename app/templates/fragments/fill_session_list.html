@@ -25,7 +25,7 @@
                        class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-sm px-2 py-1 text-sm">
                 <button type="submit" class="text-xs text-shelf-accent2 hover:text-shelf-accent">{{ _('Rename') }}</button>
             </form>
-            {% if rename_error and rename_error[0] == s.id %}<p class="text-xs text-shelf-error mt-1" data-fill-rename-error>{{ rename_error[1] }}</p>{% endif %}
+            {% if rename_error and rename_error[0] == s.id %}<p role="alert" class="text-xs text-shelf-error mt-1" data-fill-rename-error>{{ rename_error[1] }}</p>{% endif %}
             <div class="mt-2 flex flex-wrap gap-3 text-xs">
                 {% if s.is_open %}
                 <button type="button" hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ s.id }}/finish" hx-target="#fill-session-list" hx-swap="outerHTML" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Finish') }}</button>

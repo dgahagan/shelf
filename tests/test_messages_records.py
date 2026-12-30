@@ -43,7 +43,7 @@ def test_a_scan_that_cannot_be_resolved_says_why_in_german(german, db):
 def test_overlong_notes_name_both_numbers(german, db):
     s = _elsewhere(db)
     resp = german.post(f"/api/audits/{s['audit']}/notes", data={"notes": "x" * 2001})
-    assert "Notizen dürfen höchstens 2,000 Zeichen lang sein; deine hat 2,001." in resp.text
+    assert "Notizen dürfen höchstens 2000 Zeichen lang sein; deine hat 2001." in resp.text
 
 
 # ── Labels ────────────────────────────────────────────────────────────────────

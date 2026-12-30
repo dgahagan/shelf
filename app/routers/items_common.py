@@ -289,6 +289,7 @@ async def resolve_missing_cover(
         return None
     if expected and any(seen[name] != value for name, value in expected.items()):
         logger.info("Cover job for item %s was dropped: the item changed while it waited", item_id)
+        dropped.append(item_id)
         return None
 
     # The job's own ISBN, not one it recovers below: `seen` takes that one, and

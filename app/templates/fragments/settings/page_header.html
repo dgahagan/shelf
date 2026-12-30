@@ -14,7 +14,7 @@
 {# Known codes only: never reflect arbitrary query-string text. #}
 {% set location_error = request.query_params.get('location_error') %}
 {% if location_error in ('blank', 'duplicate', 'missing') %}
-<div data-testid="location-error-banner"
+<div role="alert" data-testid="location-error-banner"
      class="bg-shelf-bg text-shelf-error border border-shelf-border rounded-lg px-4 py-2 text-sm mb-6">
     {% if location_error == 'blank' %}
     {{ _('Location name is required.') }}
@@ -28,7 +28,7 @@
 
 {% set tag_error = request.query_params.get('tag_error') %}
 {% if tag_error in ('blank', 'duplicate', 'missing', 'scope') %}
-<div data-testid="tag-error-banner"
+<div role="alert" data-testid="tag-error-banner"
      class="bg-shelf-bg text-shelf-error border border-shelf-border rounded-lg px-4 py-2 text-sm mb-6">
     {% if tag_error == 'blank' %}
     {{ _('Tag name is required.') }}

@@ -301,7 +301,7 @@ def _toast(resp):
 
 
 def _reason(resp):
-    [reason] = re.findall(r'<p[^>]*role="alert" data-scan-error>(.*?)</p>', resp.text)
+    [reason] = re.findall(r'<p[^>]* data-scan-error>(.*?)</p>', resp.text)
     return reason
 
 

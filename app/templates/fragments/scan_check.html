@@ -43,6 +43,7 @@
             {% elif title_only %}
             <p class="text-xs text-shelf-warning mt-1">{{ _('Shelf found only the title.') }}</p>
             {% endif %}
+            {% if search_status %}<div class="mt-1">{% include "fragments/search_status_notice.html" %}</div>{% endif %}
             {% if also_in %}
             <p class="text-xs text-shelf-muted wrap-anywhere mt-1" data-testid="scan-also-in">{{ _('Also in %(libraries)s', libraries=also_in|join(', ')) }}</p>
             {% endif %}

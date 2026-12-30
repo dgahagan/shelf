@@ -356,12 +356,11 @@ The actions are:
   selected so you can press it again. A very large selection can reach the
   request limit; the message then says how many seconds to wait
 
-Anyone can use **Select**; what happens next depends on your role. Move,
+**Select** is for members and owners, and the bar shows only what your role may do. Move,
 Change type, Set status, the wishlist action, Set series, Set language and Set
-disc format are for the library's **owners** only — and only an owner sees the
-last two at all. Add tag, Remove tag, Visibility and Digitization are for
-**members and owners** — a viewer does not see them. Delete Selected moves items to Trash and needs a
-**member** or owner. Bulk actions are immediate — filter carefully first.
+disc format are for the library's **owners** only, and only an owner sees them. Add tag, Remove tag, Visibility and Digitization are for
+**members and owners**. Delete Selected moves items to Trash and needs a
+**member** or owner too. Bulk actions are immediate — filter carefully first.
 Only Delete is undoable (restore from Trash); a tag you added by mistake is
 removed the same way it was added, a Visibility change by applying the
 other choice, and a Digitization change by applying the state the items had

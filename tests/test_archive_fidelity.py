@@ -930,6 +930,31 @@ class TestPlatformPreflight:
         assert _platform_rows(db, "pc98") == 0
 
 
+@pytest.mark.parametrize("bad", [{"owned": "maybe"}, {"rating": 11}])
+@pytest.mark.parametrize("mode", ["update", "skip"])
+def test_the_preview_counts_a_refused_record_as_an_error_only(db, tmp_path, mode, bad):
+    """As the import does: one error, nothing updated or created, and no tag,
+    read or loan promised for it. The good record beside it still counts."""
+    if mode == "update":
+        for title in ("Dune", "Emma"):
+            insert_item(db, {"title": title, "media_type": "book", "source": "test"})
+        db.execute("COMMIT")
+    verdict = "update" if mode == "update" else "create"
+    path = _library(tmp_path, items=[
+        {"id": 1, "title": "Dune", "media_type": "book", "tags": ["Sand"], **bad},
+        {"id": 2, "title": "Emma", "media_type": "book"}],
+        reads=[{"item_id": 1, "status": "read", "date_finished": "2024-01-01"}])
+    with read_archive(path) as reader:
+        plan = plan_archive(db, reader, mode=mode)
+        report = apply_plan(db, reader, plan)
+    summary = plan["summary"]
+    assert (summary["items_total"], summary[verdict], summary["error_count"]) == (1, 1, 1)
+    assert sum(summary["by_basis"].values()) == (1 if mode == "update" else 0)
+    assert (summary["reading_log"], summary["would_create"]["tags"]) == (0, [])
+    assert report["updated" if mode == "update" else "imported"] == 1
+    assert summary["errors"] == report["errors"] and report["drifted"] == 0
+
+
 def test_apply_reads_the_platform_registry_under_the_write_lock(db, tmp_path, monkeypatch):
     """G18: the registry snapshot is a read-then-write, so it is taken with
     the write lock already held. A rival writer is locked out at the read."""

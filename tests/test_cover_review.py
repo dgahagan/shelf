@@ -781,7 +781,7 @@ class TestRetryMissingCoversStaysDismissalBlind:
 
         seen = []
 
-        async def fake_resolve(item_id, client):
+        async def fake_resolve(item_id, client, **kwargs):
             seen.append(item_id)
             return False
 

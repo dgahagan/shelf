@@ -81,7 +81,7 @@
             if (r.data && r.data.message) return {ok: false, message: String(r.data.message)};
             return {ok: false, message: failure('HTTP ' + r.status)};
         }, function () {
-            return {ok: false, message: failure('network error')};
+            return {ok: false, message: failure(t('network error'))};
         });
     }
 

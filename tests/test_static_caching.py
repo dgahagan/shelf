@@ -56,7 +56,7 @@ class TestStaticCacheControl:
         assert "no-cache" not in resp.headers.get("cache-control", "")
 
 
-_SHARED_FILES = ["css/app.css", "js/shelf-url.js", "js/scanner-engine.js"]
+_SHARED_FILES = ["css/app.css", "js/shelf-url.js", "js/scanner-engine.js", "js/announce.js"]
 
 
 @pytest.mark.parametrize("name", _SHARED_FILES)

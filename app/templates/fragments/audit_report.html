@@ -58,7 +58,7 @@
 {% endmacro %}
 
 {% if error %}
-<p class="text-sm text-shelf-error mb-3" data-testid="audit-error">{{ error }}</p>
+<p role="alert" class="text-sm text-shelf-error mb-3" data-testid="audit-error">{{ error }}</p>
 {% endif %}
 {% if session.location_deleted %}
 <p class="text-sm text-shelf-warning mb-3">{{ _("This audit's location was deleted, so nothing is expected here any more. Its scans are still listed.") }}</p>

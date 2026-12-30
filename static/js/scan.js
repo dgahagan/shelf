@@ -715,6 +715,7 @@ function scanPage() {
             } finally {
                 // First, so a missing scan-sound.js cannot leave the spinner up.
                 this.scanLoading = false;
+                announceOverlay(this.scanResult);
                 playScanSound(scanSoundFor(outcome));
             }
         }

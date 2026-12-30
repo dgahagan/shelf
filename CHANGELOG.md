@@ -6,6 +6,38 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.172.0] - 2026-12-30
+
+If you use Shelf with a screen reader, it now tells you what everyone else could only see. Some small faults are
+fixed as well, among them buttons on Browse that could never work for a member or a viewer.
+
+### Added
+
+- **Screen readers now speak Shelf's messages:** every short notice, refusals and results on a page, scan results,
+  scans that were not sent, and Store Mode's answer, also while a dialog is open. Errors interrupt, everything else
+  waits its turn. This was checked with automated browser tests and not with a real screen reader. If something is
+  silent, or said twice, please [open an issue](https://github.com/dgahagan/shelf/issues).
+
+### Fixed
+
+- **With Check before adding on, the card says when a film, game, music or board game source did not answer.** In
+  Wishlist mode it no longer names a location.
+- **A member no longer sees bulk actions on Browse that only an owner may use** (Move, Change type, Set status, the
+  wishlist action and Set series), and a viewer no longer sees **Select**. They always failed.
+- **Store Mode for a viewer:** an unknown book is only checked. Before, it was queued and never sent, with the wrong
+  advice to sign in.
+- **Store Mode:** an unknown barcode of eight digits no longer goes on the wishlist as "Unreadable barcode", and the
+  title search shows season 2 before season 10.
+- On Browse in a wide window, the round **?** button no longer covers part of the bulk bar.
+- **On Browse, the grid/list switch, Clear all and the × on the search chip now say when they fail.**
+- **The "Already in your library" link on a series book stays after a reload.**
+- **The archive import preview counts a record it would refuse as an error,** not as a new item or an update.
+- A failed add on Discover says why, **Fetch synopsis** says how long to wait after too many requests, and the same
+  failure twice on Upcoming shows one message.
+- **Retry missing covers** no longer puts a book's cover on an item that was changed to another type while it runs.
+- An odd cover link or page count from Google Books or NeoDB no longer ends a cover or magazine search.
+- Several small texts that were always in English, or wrong for one item, are fixed.
+
 ## [0.171.0] - 2026-12-30
 
 Standing in a shop with a second-hand film in your hand, you can now scan it and see whether you already have it.
@@ -11177,6 +11209,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.172.0]: https://github.com/dgahagan/shelf/releases/tag/v0.172.0
 [0.171.0]: https://github.com/dgahagan/shelf/releases/tag/v0.171.0
 [0.170.0]: https://github.com/dgahagan/shelf/releases/tag/v0.170.0
 [0.169.0]: https://github.com/dgahagan/shelf/releases/tag/v0.169.0

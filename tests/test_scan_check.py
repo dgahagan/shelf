@@ -591,6 +591,38 @@ def test_little_was_found(editor_client, net):
     assert "Shelf found only the title." in _scan(editor_client)
 
 
+@pytest.mark.parametrize("failure, said", [
+    (provider_result.transport_failed, "Could not reach {}"), (provider_result.rate_limited, "{} is rate-limiting us"),
+    (lambda p: provider_result.transport_failed(p, status=503), "{} returned an error"),
+    (lambda p: provider_result.rejected(p, status=401), "{} rejected the configured key"),
+    (provider_result.no_match, None), (provider_result.no_credential, None)])
+@pytest.mark.parametrize("kind, stub, provider, name", [
+    ("film", (tmdb, "search_movies"), "tmdb", "TMDb"), ("unknown game", (igdb, "search_games"), "igdb", "IGDB"),
+    ("unknown record", (musicbrainz, "search_by_barcode"), "musicbrainz", "MusicBrainz"),
+    ("board game", (bgg, "lookup_game"), "bgg", "BGG")])
+def test_the_card_says_when_a_source_did_not_answer(editor_client, net, monkeypatch, kind, stub, provider, name,
+                                                    failure, said):
+    fields = KINDS[kind](net)
+
+    async def failed(*args, **kwargs):
+        return failure(provider)
+
+    monkeypatch.setattr(*stub, failed)
+    page = _scan(editor_client, **fields)
+    assert _status(page) == "scan_check"
+    assert ("data-search-status" in page) is bool(said)
+    if said:
+        assert said.format(name) in page
+    if kind != "board game":  # GameUPC knows the players too
+        assert "Shelf found only the title." in page
+
+
+@pytest.mark.parametrize("mode, named", [("add", True), ("wishlist", False)])
+def test_a_wish_card_names_no_location_the_page_hides(editor_client, db, net, mode, named):
+    page = _scan(editor_client, mode=mode, tags="Signed", location_id=_insert_location(db, "Attic"))
+    assert ("Attic" in page) is named and "Signed" in page
+
+
 @pytest.mark.parametrize("picked, said", [("dvd", True), ("auto", False), ("book", False), ("kids_book", False)])
 def test_the_card_says_when_another_type_was_picked(editor_client, net, picked, said):
     page = _scan(editor_client, media_type=picked)

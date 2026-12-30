@@ -17,7 +17,7 @@ from app.config import BOOK_MEDIA_TYPES
 from app.database import gc_orphaned_series_meta, get_db, get_setting
 from app.routers import items_common
 from app.services import lists
-from app.services import buy_links, hardcover, series_completeness, series_defaults, series_names, up_next
+from app.services import buy_links, hardcover, provider_fields, series_completeness, series_defaults, series_names, up_next
 from app.services.series_list import find_gaps, series_list  # noqa: F401  find_gaps re-exported: pages.py:28, tests/test_series.py:8
 
 logger = logging.getLogger(__name__)
@@ -54,6 +54,17 @@ _BOOK_FAMILY_SQL = (
     f"SELECT EXISTS(SELECT 1 FROM items_live WHERE {_MATCH_SERIES} "
     f"AND media_type IN {_BOOK_FAMILY_IN})"
 )
+
+
+def _held_books(db, books) -> dict:
+    """{Hardcover id: item id} of the listed books that **+ Wishlist** would
+    refuse as already in the library (`hardcover.add_to_shelf`), whatever their
+    series is called."""
+    ids = [i for b in books if (i := provider_fields.whole(b["hardcover_book_id"])) is not None]
+    return {r["hardcover_book_id"]: r["id"] for r in db.execute(
+        "SELECT i.id, i.hardcover_book_id FROM items_live i "
+        "WHERE i.hardcover_book_id IN (SELECT value FROM json_each(?)) "
+        f"AND (i.owned = 1 OR {lists.WISHLISTED_SQL}) ORDER BY i.id DESC", (json.dumps(ids),))}
 
 
 def _series_exists(db, name: str) -> bool:
@@ -177,9 +188,10 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         series_tags = series_defaults.for_page(db, name)
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         cfg = buy_links.configured(db) if feature_enabled("buy_links") else None
+        books = series_completeness.parse_stored_books(row["hc_books"]) if row is not None and row["hc_books"] else None
+        held = _held_books(db, books) if books else None
 
-    books = series_completeness.parse_stored_books(row["hc_books"]) if row is not None and row["hc_books"] else None
-    stored = series_completeness.build_result(entry["name"], books, local, cfg) if books is not None else None
+    stored = series_completeness.build_result(entry["name"], books, local, cfg, held) if books is not None else None
 
     return templates.TemplateResponse(
         request, "series_detail.html",
@@ -238,7 +250,9 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
     if books is None:
         return {"ok": False, "message": i18n.gettext("Series not found on Hardcover (or lookup failed)")}
 
-    result = series_completeness.build_result(name, books, local, cfg)
+    with get_db() as db:
+        held = _held_books(db, books)
+    result = series_completeness.build_result(name, books, local, cfg, held)
 
     # Cache the result only for a series the library actually holds. This is a
     # viewer-role GET, so without the guard any name Hardcover recognises would

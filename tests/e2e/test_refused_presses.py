@@ -18,6 +18,9 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import _run_setup_wizard, assert_page_clean, attach_page_guard, insert_item
+from tests.e2e.test_component_load_guard import (
+    _HC_BOOK, _clear_hardcover_token, _render_hc_results, _set_hardcover_token, _type_hc_query,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -382,6 +385,47 @@ def test_a_browse_filter_that_fails_says_so_and_keeps_its_value(live_server, go,
         page.locator(STATUS).first.select_option("read")
     _expect_toasts(page, [[said, "bg-shelf-error"]])
     expect(page.locator(STATUS).first).to_have_value("read")
+
+
+@FAILURES
+@pytest.mark.parametrize("press", ["list view", "clear", "search chip"])
+def test_a_browse_button_that_fails_says_so(live_server, go, press, failure, said):
+    """These searches belong to no control, so htmx names no event for them."""
+    insert_item(live_server["data_dir"], title="Button Failure Book", reading_status="read")
+    page = go("/browse?q=Button&reading_status=read")
+    page.wait_for_load_state("networkidle")
+    _fail(page, "**/api/search*", failure)
+    button = {"list view": page.get_by_test_id("view-toggle").get_by_role("button").nth(1),
+              "clear": page.get_by_role("button", name="Clear all"),
+              "search chip": page.locator('[\\@click="clearFilter(pill.name)"]').first}[press]
+    with _failed(page, "/api/search", failure):
+        button.click()
+    _expect_toasts(page, [[said, "bg-shelf-error"]])
+
+
+@pytest.mark.parametrize("answer, said", [
+    (lambda route: route.fulfill(status=500, body="Internal Server Error"), GENERAL),
+    (lambda route: route.abort("failed"), NO_REPLY),
+    (lambda route: route.fulfill(status=429, body="Rate limit exceeded", headers={"Retry-After": "13"}),
+     "Too many requests — try again in 13 s"),
+    (lambda route: route.fulfill(json={"ok": False}), GENERAL)], ids=["500", "cut", "429", "no reason"])
+def test_a_discover_card_that_fails_says_why(live_server, go, answer, said):
+    page = go("/discover")
+    _set_hardcover_token(page, live_server["url"], "e2e-fake-hardcover-token")
+    try:
+        page.route("**/api/hardcover/search*", lambda route: route.fulfill(
+            content_type="text/html", body=_render_hc_results(query="probe", results=[_HC_BOOK], user={"role": "admin"})))
+        page.route("**/api/hardcover/add-to-shelf", answer)
+        page.goto(f"{live_server['url']}/discover")
+        page.wait_for_load_state("networkidle")
+        _type_hc_query(page, "probe")
+        card = page.locator('#hc-results [x-data="hcResultCard"]')
+        button = card.get_by_role("button", name="Add to Wishlist")
+        button.click()
+        expect(card.locator("span.text-shelf-error")).to_have_text(said)
+        expect(button).to_be_enabled()
+    finally:
+        _clear_hardcover_token(page, live_server["url"])
 
 
 @FAILURES

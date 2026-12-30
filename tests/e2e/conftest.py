@@ -769,6 +769,12 @@ def playwright_instance():
         yield pw
 
 
+# A message is on the page twice for a moment: where it is shown, and in the hidden
+# region a screen reader reads (static/js/announce.js). `get_by_text(message)` would
+# find one or both, by chance, so nothing is spoken here. test_announce.py turns it on.
+_NOT_SPOKEN = "Object.defineProperty(window, 'shelfAnnounce', {value: () => {}, writable: false})"
+
+
 def dark_by_default(browser):
     """`browser`, whose new contexts report a dark device unless a test asks for light.
 
@@ -780,7 +786,10 @@ def dark_by_default(browser):
 
     def new_context(**kwargs):
         kwargs.setdefault("color_scheme", "dark")
-        return plain(**kwargs)
+        ctx = plain(**kwargs)
+        if not getattr(browser, "speaks", False):
+            ctx.add_init_script(_NOT_SPOKEN)
+        return ctx
 
     browser.new_context = new_context
     return browser

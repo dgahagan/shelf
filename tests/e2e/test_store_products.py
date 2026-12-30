@@ -235,3 +235,51 @@ def test_the_script_runs_on_the_page_of_an_older_release(shop, browser, setup_ad
         assert_page_clean(pg)
     finally:
         ctx.close()
+
+
+def test_a_viewer_and_a_short_barcode_queue_nothing(shop, browser, setup_admin):
+    """A viewer's queue would be refused for good, and eight digits are no book."""
+    ctx = browser.new_context()
+    try:
+        pg = _open(shop, ctx, setup_admin)
+        _scan(pg, "40123455")
+        expect(pg.locator("#verdict-note")).to_have_text(
+            "Shelf cannot check a barcode of eight digits. Search your titles below.")
+        expect(pg.locator("#verdict-label")).to_have_text("")
+        assert _stored_queue(pg) in (None, [])
+
+        # The page as a viewer gets it, with the same script.
+        def as_viewer(route):
+            reply = route.fetch()
+            body = reply.text()
+            assert 'data-may-add="1"' in body
+            route.fulfill(response=reply, body=body.replace('data-may-add="1"', 'data-may-add="0"'))
+
+        vctx = browser.new_context(service_workers="block")
+        try:
+            vpg = _login(shop, vctx, setup_admin)
+            vpg.route("**/store", as_viewer)
+            vpg.goto(f"{shop['url']}/store")
+            expect(vpg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles cached"), timeout=10_000)
+            _scan(vpg, UNKNOWN_BOOK)
+            expect(vpg.locator("#verdict-label")).to_have_text("NOT IN LIBRARY")
+            expect(vpg.locator("#verdict-note")).to_have_text(
+                "Not saved, because you can only look in this library.")
+            assert _stored_queue(vpg) in (None, [])
+        finally:
+            vctx.close()
+    finally:
+        ctx.close()
+
+
+def test_the_title_search_counts_volumes(shop, browser, setup_admin):
+    for n in (10, 2, 1):
+        insert_item(shop["data_dir"], title=f"Zseries Season {n}", media_type="dvd")
+    ctx = browser.new_context()
+    try:
+        pg = _open(shop, ctx, setup_admin)
+        _search(pg, "zseries")
+        expect(_results(pg).locator("p:first-child")).to_have_text(
+            ["Zseries Season 1", "Zseries Season 2", "Zseries Season 10"])
+    finally:
+        ctx.close()

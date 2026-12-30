@@ -79,7 +79,7 @@
                     <span x-text="copiedLine"></span>
                     <span x-show="copyKept">{{ _('Fields you changed while it loaded were kept.') }}</span>
                 </p>
-                <p x-show="copyError" class="text-xs text-shelf-error mt-1" x-text="copyError"></p>
+                <p data-announce="error" x-show="copyError" class="text-xs text-shelf-error mt-1" x-text="copyError"></p>
             </div>
 
             <div class="grid grid-cols-2 gap-3">

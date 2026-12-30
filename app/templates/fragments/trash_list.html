@@ -30,14 +30,14 @@
     </div>
 
     {% if purged is defined %}
-    <div data-testid="trash-purged-notice" role="status"
+    <div data-testid="trash-purged-notice" data-announce="status"
          class="mb-4 rounded-lg border border-shelf-success/40 bg-shelf-success/10 px-4 py-3 text-sm text-shelf-success">
         {{ ngettext('Permanently deleted %(num)s row.', 'Permanently deleted %(num)s rows.', purged) }}
     </div>
     {% endif %}
 
     {% if restored is defined %}
-    <div data-testid="trash-restored-notice" role="status"
+    <div data-testid="trash-restored-notice" data-announce="status"
          class="mb-4 rounded-lg border border-shelf-success/40 bg-shelf-success/10 px-4 py-3 text-sm text-shelf-success">
         {{ ngettext('Restored %(num)s item.', 'Restored %(num)s items.', restored) }}
         {% if skipped %}

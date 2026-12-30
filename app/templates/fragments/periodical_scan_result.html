@@ -36,7 +36,7 @@
     </details>
 
     {% if refusal %}
-    <p class="text-sm text-shelf-error mb-3" role="alert" data-scan-error>{{ refusal }}</p>
+    <p class="text-sm text-shelf-error mb-3" data-scan-error>{{ refusal }}</p>
     {% if location_gone %}
     <p class="text-sm text-shelf-muted mb-3">{{ _('Confirm again to add the issue without a location, or scan it again with another one.') }}</p>
     {% endif %}

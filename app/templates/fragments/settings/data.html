@@ -49,10 +49,10 @@
                 <!-- Result -->
                 <div x-show="retryResult" class="mt-2 text-sm">
                     <template x-if="retryResult && retryResult.error">
-                        <p class="text-shelf-error" x-text="retryResult.error"></p>
+                        <p data-announce="error" class="text-shelf-error" x-text="retryResult.error"></p>
                     </template>
                     <template x-if="retryResult && !retryResult.error">
-                        <p class="text-shelf-muted">
+                        <p data-announce="status" class="text-shelf-muted">
                             {{ _('Found:') }} <span x-text="retryResult.success" class="text-shelf-success"></span>{{ _(', Failed:') }} <span x-text="retryResult.failed"></span>
                             {{ _('of') }} <span x-text="retryResult.total"></span> {{ _('items') }}
                         </p>
@@ -126,10 +126,10 @@
                 <!-- Result -->
                 <div x-show="synResult" class="mt-2 text-sm">
                     <template x-if="synResult && synResult.error">
-                        <p class="text-shelf-error" x-text="synResult.error"></p>
+                        <p data-announce="error" class="text-shelf-error" x-text="synResult.error"></p>
                     </template>
                     <template x-if="synResult && !synResult.error">
-                        <p class="text-shelf-muted">
+                        <p data-announce="status" class="text-shelf-muted">
                             {{ _('Found:') }} <span x-text="synResult.success" class="text-shelf-success"></span>{{ _(', Failed:') }} <span x-text="synResult.failed"></span>
                             {{ _('of') }} <span x-text="synResult.total"></span> {{ _('items') }}
                         </p>
@@ -168,7 +168,8 @@
                     <progress class="block w-full" :value="current" :max="total" aria-label="{{ _('Fetch Missing Series') }}"></progress>
                     <p class="mt-1 truncate"><span x-text="progress"></span> · <span x-text="lastTitle"></span></p>
                 </div>
-                <p x-show="message" role="status" class="mt-2 text-sm" :class="failed ? 'text-shelf-error' : 'text-shelf-muted'" x-text="message"></p>
+                {# Never hidden: a status that is shown and filled at once is often not read. #}
+                <p role="status" class="text-sm" :class="!message ? '' : failed ? 'mt-2 text-shelf-error' : 'mt-2 text-shelf-muted'" x-text="message"></p>
                 <div x-show="log.length > 0" class="mt-2">
                     <button type="button" @click="showLog = !showLog" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors" x-text="logToggle"></button>
                     <div x-show="showLog" class="mt-2 max-h-48 overflow-y-auto bg-shelf-bg rounded-lg p-2 text-xs font-mono space-y-0.5">
@@ -226,11 +227,11 @@
                 </form>
                 <div x-show="importResult" class="mt-2 text-sm" data-testid="csv-import-result">
                     <template x-if="importResult && importResult.error">
-                        <p class="text-shelf-error" x-text="importResult.error"></p>
+                        <p data-announce="error" class="text-shelf-error" x-text="importResult.error"></p>
                     </template>
                     <template x-if="importResult && !importResult.error">
                         <div>
-                            <p class="text-shelf-muted">
+                            <p data-announce="status" class="text-shelf-muted">
                                 <template x-if="importResult.format && importResult.format !== 'generic' && importResult.format !== 'librarything' && importResult.format !== 'audible_cli' && importResult.format !== 'libation'">
                                     <span>{{ _('Detected') }} <span x-text="importResult.format" class="capitalize text-shelf-accent2"></span> {{ _('export ·') }} </span>
                                 </template>
@@ -415,10 +416,10 @@
                 </form>
                 <div x-show="restoreResult" class="mt-2 text-sm">
                     <template x-if="restoreResult && restoreResult.ok">
-                        <p class="text-shelf-success" x-text="restoreResult.message"></p>
+                        <p data-announce="status" class="text-shelf-success" x-text="restoreResult.message"></p>
                     </template>
                     <template x-if="restoreResult && !restoreResult.ok">
-                        <p class="text-shelf-error" x-text="restoreResult.message || restoreResult.error"></p>
+                        <p data-announce="error" class="text-shelf-error" x-text="restoreResult.message || restoreResult.error"></p>
                     </template>
                 </div>
             </div>
@@ -518,9 +519,7 @@
                             <input type="checkbox" x-model="selValuation" class="rounded-sm border-shelf-border bg-shelf-bg">
                             <span x-text="valuationNote()"></span>
                         </label>
-                        <p class="text-xs text-shelf-muted" x-show="heldCount() > 0">
-                            <span x-text="heldCount()"></span> {{ _('items already in your library are skipped either way.') }}
-                        </p>
+                        <p class="text-xs text-shelf-muted" x-show="heldCount() > 0" x-text="heldNote()"></p>
                         <p class="text-xs text-shelf-muted" x-show="plan.summary.restore > 0">
                             <span x-text="plan.summary.restore"></span> {{ _('items in your Trash will be restored — they keep their own details, copies and history.') }}
                         </p>
@@ -543,10 +542,10 @@
                 <!-- Step 3 — what the import actually did -->
                 <div x-show="step === 3" class="text-sm space-y-2">
                     <template x-if="importResult && importResult.error">
-                        <p class="text-shelf-error" x-text="importResult.error"></p>
+                        <p data-announce="error" class="text-shelf-error" x-text="importResult.error"></p>
                     </template>
                     <template x-if="importResult && !importResult.error">
-                        <p class="text-shelf-muted">
+                        <p data-announce="status" class="text-shelf-muted">
                             {{ _('Imported:') }} <span x-text="importResult.imported" class="text-shelf-success"></span>{{ _(', Updated:') }} <span x-text="importResult.updated"></span>{{ _(', Skipped:') }} <span x-text="importResult.skipped"></span>
                             <template x-if="importResult.restored > 0">
                                 <span> {{ _('· Restored:') }} <span x-text="importResult.restored"></span></span>
@@ -585,7 +584,7 @@
                     </button>
                 </div>
 
-                <p class="mt-2 text-sm text-shelf-error" x-show="errorMessage" x-text="errorMessage"></p>
+                <p data-announce="error" class="mt-2 text-sm text-shelf-error" x-show="errorMessage" x-text="errorMessage"></p>
             </div>
         </div>
     </div>

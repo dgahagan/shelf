@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 
 from app import household, live_user
+from app.services import archive_borrowers
 from app.services import archive_format
 from app.services import archive_history
 from app.services import archive_match
@@ -196,7 +197,7 @@ def _get_or_create_by_name(db, table: str, name: str | None, extra: dict | None 
 def _get_or_create_borrower(db, name: str | None, taken) -> int | None:
     """The borrower row an imported borrower name lands on, created if needed.
 
-    Resolved by `archive_plan.resolve_borrower`, the one resolver the preview
+    Resolved by `archive_borrowers.resolve_borrower`, the one resolver the preview
     calls too, so the preview names exactly the rows apply creates (codex-B1).
     A name matches only a row **linked to no account**: an archive carries no
     account, so an imported loan never lands on a linked borrower, where it
@@ -208,8 +209,8 @@ def _get_or_create_borrower(db, name: str | None, taken) -> int | None:
     name = (name or "").strip()
     if not name:
         return None
-    row_id, new_name = archive_plan.resolve_borrower(
-        name, archive_plan.borrower_rows(db), taken)
+    row_id, new_name = archive_borrowers.resolve_borrower(
+        name, archive_borrowers.borrower_rows(db), taken)
     if row_id is not None:
         return row_id
     return db.execute(
@@ -540,8 +541,8 @@ class ImportRun:
         return self.tag_cache[key]
 
     def get_borrower_id(self, name):
-        # The preview keys its claims the same way (`archive_plan.borrower_key`).
-        key = archive_plan.borrower_key(name or "")
+        # The preview keys its claims the same way (`archive_borrowers.borrower_key`).
+        key = archive_borrowers.borrower_key(name or "")
         if not key:
             return None
         if key not in self.borrower_cache:

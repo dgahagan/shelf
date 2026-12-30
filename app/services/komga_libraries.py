@@ -117,8 +117,9 @@ async def fetch_libraries(
         library_id = str(entry.get("id") or "").strip()
         if not library_id:
             continue
-        name = str(entry.get("name") or "").strip() or "Unnamed library"
+        name = str(entry.get("name") or "").strip()
         kind, explicit = library_kind(library_id, name, mappings)
+        name = name or i18n.gettext("Unnamed library")
         libraries.append(
             {
                 "id": library_id,

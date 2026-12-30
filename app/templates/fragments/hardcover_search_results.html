@@ -44,7 +44,7 @@
                 </button>
                 <span x-show="added" class="text-xs text-shelf-success">{{ _('In your library') }}</span>
                 <template x-if="error && !added">
-                    <span class="text-xs text-shelf-error" x-text="error"></span>
+                    <span data-announce="error" class="text-xs text-shelf-error" x-text="error"></span>
                 </template>
                 {% elif book.in_shelf %}
                 <span class="text-xs text-shelf-success">{{ _('In your library') }}</span>

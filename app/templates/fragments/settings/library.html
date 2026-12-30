@@ -117,7 +117,7 @@
 
         {% set location_error = request.query_params.get('location_error') %}
         {% if location_error in ('parent_missing', 'invalid_parent', 'has_children') %}
-        <div data-testid="location-tree-error-banner"
+        <div role="alert" data-testid="location-tree-error-banner"
              class="bg-shelf-bg text-shelf-error border border-shelf-border rounded-lg px-4 py-2 text-sm mb-4">
             {% if location_error == 'parent_missing' %}{{ _('The selected parent location no longer exists.') }}{% endif %}
             {% if location_error == 'invalid_parent' %}{{ _('A location cannot be moved inside itself or one of its children.') }}{% endif %}
@@ -193,7 +193,7 @@
         {{ feature_notes.feature_off_note('lending', can_toggle=user.is_server_admin) }}
 
         {% if borrower_error_message %}
-        <div data-testid="borrower-error-banner"
+        <div role="alert" data-testid="borrower-error-banner"
              class="bg-shelf-bg text-shelf-error border border-shelf-border rounded-lg px-4 py-2 text-sm mb-4">
             {{ borrower_error_message }}
         </div>
@@ -299,7 +299,7 @@
                     </button>
                 </div>
                 <template x-if="ntStatus">
-                    <p class="text-sm mt-1" :class="ntStatus.ok ? 'text-shelf-success' : 'text-shelf-error'" x-text="ntStatus.message"></p>
+                    <p :data-announce="ntStatus.ok ? 'status' : 'error'" class="text-sm mt-1" :class="ntStatus.ok ? 'text-shelf-success' : 'text-shelf-error'" x-text="ntStatus.message"></p>
                 </template>
                 {% if secrets_saved['notify_url'] %}
                 <label class="flex items-center gap-2 text-xs text-shelf-muted mt-1">
@@ -325,7 +325,7 @@
         {% if feature_on('collector') %}
         <p class="text-sm text-shelf-muted mb-4">{{ _('Generated codes read PREFIX-000001. Changing the prefix does not renumber existing labels.') }}</p>
         {% if request.query_params.get('labels_prefix_error') %}
-        <p class="text-sm text-shelf-error mb-3" data-testid="labels-prefix-error">{{ _('The prefix must be 1 to 8 letters or digits.') }}</p>
+        <p role="alert" class="text-sm text-shelf-error mb-3" data-testid="labels-prefix-error">{{ _('The prefix must be 1 to 8 letters or digits.') }}</p>
         {% endif %}
         <form method="POST" action="{{ base_path }}/api/settings/labels" class="space-y-4">
             <div>
@@ -349,7 +349,7 @@
         <p class="text-sm text-shelf-muted mb-4">{{ _('The address other devices use to open Shelf. The codes on printed location labels open it, so labels cannot be printed until it is set. Changing it does not change labels already printed.') }}</p>
         {% set public_address_error = request.query_params.get('public_address_error') %}
         {% if public_address_error in ('too_long', 'scheme', 'extra', 'invalid') %}
-        <p class="text-sm text-shelf-error mb-3" data-testid="public-address-error">
+        <p role="alert" class="text-sm text-shelf-error mb-3" data-testid="public-address-error">
             {% if public_address_error == 'too_long' %}{{ _('The address was not saved. It can be at most 100 characters long.') }}{% endif %}
             {% if public_address_error == 'scheme' %}{{ _('The address was not saved. It must start with http:// or https://.') }}{% endif %}
             {% if public_address_error == 'extra' %}{{ _('The address was not saved. Enter only http or https, the host and an optional port, with nothing after them and no user name or password.') }}{% endif %}

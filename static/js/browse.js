@@ -484,11 +484,15 @@ function browsePage() {
             return !!(el && el.checked);
         },
 
-        runSearch(params) {
+        // `pressed`: a person asked for it, so a failure gets the toast of a
+        // failed press. app.js knows a press by its event (sentByAPress). htmx.ajax
+        // rejects when no reply came, and nobody waits for it here.
+        runSearch(params, pressed) {
             params.set('view', this.viewMode);
             if (this.allLibrariesOn()) params.set('all_libraries', '1');
             htmx.ajax('GET', shelfUrl('/api/search?' + params.toString()),
-                      {target: '#item-grid', swap: 'innerHTML'});
+                      {target: '#item-grid', swap: 'innerHTML', event: pressed ? new Event('click') : undefined})
+                .catch(function() {});
         },
 
         // The library this page was drawn for (empty when the server named none).
@@ -593,7 +597,7 @@ function browsePage() {
                 var el = document.querySelector('[name="' + name + '"]');
                 if (el && this.controlValue(el)) params.set(name, this.controlValue(el));
             });
-            this.runSearch(params);
+            this.runSearch(params, true);
         },
 
         syncFilters() {
@@ -675,7 +679,7 @@ function browsePage() {
                 this.setControlValue('q', '');
                 // Not an input event on the box: this sends at once.
                 this.updateUrl();
-                this.runSearch(new URLSearchParams(window.location.search));
+                this.runSearch(new URLSearchParams(window.location.search), true);
                 return;
             }
             var def = this.filterDefs().find(function(d) { return d.name === name; });
@@ -716,7 +720,7 @@ function browsePage() {
             sessionStorage.removeItem('shelf-browse-lib');
             // runSearch, not a change event on a select: it sends at once and
             // does not depend on which control's search is out.
-            this.runSearch(new URLSearchParams());
+            this.runSearch(new URLSearchParams(), true);
         },
 
         toggleSelectMode() {

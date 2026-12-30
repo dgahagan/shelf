@@ -130,7 +130,7 @@ async def _file_game(
                    "cover_url": scan_check.cover_address(meta.get("cover_url"), meta.get("thumbnail_url")),
                    "media_type": MEDIA_TYPE, "code": log_key},
             find=lambda db: _find_duplicate(db, upc_key, meta.get("bgg_id")),
-            slot={"upc": upc_key, "media_type": MEDIA_TYPE}, key={"upc": upc_key})
+            slot={"upc": upc_key, "media_type": MEDIA_TYPE}, key={"upc": upc_key}, provider="BGG")
 
     existing = None
     item_id = None

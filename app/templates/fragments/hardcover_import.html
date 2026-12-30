@@ -65,10 +65,10 @@
     <!-- Result -->
     <div x-show="importResult" class="mt-3 text-sm">
         <template x-if="importResult && importResult.error">
-            <p class="text-shelf-error" x-text="importResult.error"></p>
+            <p data-announce="error" class="text-shelf-error" x-text="importResult.error"></p>
         </template>
         <template x-if="importResult && !importResult.error">
-            <p class="text-shelf-muted">
+            <p data-announce="status" class="text-shelf-muted">
                 {{ _('Added:') }} <span x-text="importResult.added" class="text-shelf-success"></span>{{ _(', Updated:') }} <span x-text="importResult.updated" class="text-shelf-accent2"></span>{{ _(', Skipped:') }} <span x-text="importResult.skipped"></span>
                 <template x-if="importResult.in_trash > 0">
                     <span class="text-shelf-muted"> {{ _('· In Trash:') }} <span x-text="importResult.in_trash"></span></span>

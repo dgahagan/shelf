@@ -29,6 +29,7 @@
 
         function setStatus(message, ok) {
             status.textContent = message || '';
+            status.dataset.announce = ok === false ? 'error' : 'status';
             status.className = 'text-xs min-h-5 ' + (ok === true ? 'text-shelf-success' : ok === false ? 'text-shelf-error' : 'text-shelf-muted');
         }
 
@@ -137,6 +138,7 @@
         const syncButton = document.getElementById('komga-sync');
         if (syncButton) {
             syncButton.addEventListener('click', function () {
+                result.dataset.announce = 'status';
                 result.textContent = '';
                 progress.textContent = t('Starting Komga sync…');
                 progressBar.style.width = '0%';
@@ -155,13 +157,13 @@
                     } else if (data.type === 'error') {
                         progress.textContent = '';
                         result.textContent = data.message || t('Sync failed');
-                        result.className = 'mt-2 text-xs text-shelf-error';
+                        result.className = 'mt-2 text-xs text-shelf-error'; result.dataset.announce = 'error';
                         stream.close();
                     }
                 };
                 stream.onerror = function () {
                     result.textContent = t('Connection to sync stream was lost');
-                    result.className = 'mt-2 text-xs text-shelf-error';
+                    result.className = 'mt-2 text-xs text-shelf-error'; result.dataset.announce = 'error';
                     stream.close();
                 };
             });

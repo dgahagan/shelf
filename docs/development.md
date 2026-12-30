@@ -65,7 +65,7 @@ before you go back to `main`.
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
 | `python -m pytest tests/e2e/test_scan.py -v -m e2e` | One E2E file |
-| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, colours that ignore the light and dark theme, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits |
+| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, colours that ignore the light and dark theme, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits, the size of the Docker Hub text |
 | `make badges` | Restamp README's two test-count badges from `pytest --co` — CI runs this on the push to `main` (the `restamp` job below); run it locally to see your work, but **never commit the result in a pull request**. Refuses a suite that lost more than 5% of its tests; `make badges SHRINK=1` accepts such a fall once ([below](#readme-test-count-badges)) |
 | `make checks` | All checks incl. `check-lock`, `check-lock-selftest`, `pip-audit`, licenses, `check-base-image` and `check-actions` (network) |
 | `make lock` | Regenerate the hashed `requirements*.txt` locks from the `.in` files |
@@ -76,6 +76,7 @@ before you go back to `main`.
 | `make check-base-image` | Fail if the Dockerfile's base-image digest is not the tag's current one; fix with `make pin-base` (needs Docker Hub) |
 | `make check-workflows` | Fail if a workflow action is not pinned by commit SHA with its exact version in a comment, if a job sets its own Python or Node version, if either is written where the lint cannot read it (inside `{...}`, or with its value on the next line), or if a job has no time limit (offline; part of `checks-fast`) |
 | `make check-actions` | Fail unless every pinned action's SHA is the commit its version tag points at; a lookup that fails is a failure, not a pass (needs GitHub) |
+| `make check-dockerhub` | Fail if `DOCKERHUB_README.md` is over 24,900 bytes: the publish step cuts the Docker Hub page text at 25,000 bytes and reports nothing (offline; part of `checks-fast`) |
 | `make css` | Rebuild `static/css/app.css` and restamp `SW_VERSION` — run it after any template/JS change to see your work, **but leave the output out of a pull request** |
 | `make i18n` | Extract every marked string into each `.po` and compile the `.mo` files. It also fills each empty book-language name from CLDR; a translator's value is never replaced. Commit the `.po`; a pull request leaves the `.mo` out (CI's `restamp` job compiles it on `main`) |
 | `make check-colours` | Fail if a template, a script or text sent from Python has a colour that ignores the light and dark theme ([which to write](#rules-that-bite)) (part of `checks-fast`) |
@@ -368,6 +369,13 @@ passes all three. Assert on the heading, row or control the test is named for.
   prefixes their headers. `make check-base-path` reads templates, scripts
   and `app/**/*.py` and enforces it; a
   deliberate exception carries `base-path: ok — <reason>` on the same line.
+- **A message must reach a screen reader.** `showToast` does it for you. A message
+  that Alpine or a script fills or shows gets `data-announce="error"` or
+  `data-announce="status"` on the element with the text. A message in HTML from the
+  server gets `role="alert"`. Never give one element both, and do not mark a message
+  that also raises a toast: it would be said twice. `tests/test_announce.py` fails on
+  red text shown by Alpine without a mark, and on a second way into the toast
+  container. The rest of the rule is in [architecture.md](architecture.md), *Frontend*.
 - **Name the theme's colours, never a fixed one.** Shelf has a light and a dark
   theme, and you see only the one your device has. Use the `shelf-*` classes, and
   `var(--shelf-…)` in a style or an SVG. The values stand in one list in

@@ -277,12 +277,16 @@ same cache, with no signal.
   again. Nothing is saved.
 - **A magazine's barcode** is the same on every issue, so it gets no verdict.
   Search for its title.
+- **A barcode of eight digits**, on small goods, gets no verdict either.
 - An old American paperback can have a shop barcode in place of an ISBN, and
   other books can share it. Look at the title on the card.
 
 If you scan an unknown disc while online and the cache is more than five minutes
 old, Store Mode fetches it again and corrects the card. So an item that somebody
 at home has just added is found too.
+
+If you are a **viewer** of the library, unknown books are only checked too: only a
+member or an owner can add to the wishlist.
 
 ### Search your titles
 

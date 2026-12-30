@@ -2,9 +2,9 @@
    inside the barcode form on Scan and Shelf Fill; static/js/scan-queue.js fills
    it and finds each part by its data- attribute. Nothing here has a name, so it
    adds no field to the form (G116).
-   The status line is always in the page, empty when there is nothing to say: a
-   screen reader often misses a live region that starts hidden. #}
-<p role="status" data-scan-queue-status data-testid="scan-queue-status" class="text-sm text-shelf-text not-empty:mt-4"></p>
+   The status line has no role: scan-queue.js tells a screen reader about the scans
+   that were not sent, and leaves out the number that wait. #}
+<p data-scan-queue-status data-testid="scan-queue-status" class="text-sm text-shelf-text not-empty:mt-4"></p>
 <div data-scan-queue-failed data-testid="scan-queue-failed" hidden class="mt-2 rounded-lg border border-shelf-warning/40 bg-shelf-warning/10 px-4 py-3">
     <div data-scan-queue-signed-out data-testid="scan-queue-signed-out" hidden class="mb-3 text-sm text-shelf-text">
         <p data-scan-queue-kept>{{ _('You are signed out. Sign in, then open this page again and choose Send again. Your scans are kept.') }}</p>
