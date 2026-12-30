@@ -6,6 +6,39 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.168.0] - 2026-12-30
+
+This release is about getting the right book. Older US paperbacks have a barcode that names only the
+publisher and the price, so Shelf added another book, or even a DVD. And the list of a series from
+Hardcover could show a translation in place of the original. Thank you
+[@duh0dan](https://github.com/duh0dan) and [@originalnunch](https://github.com/originalnunch) for the
+reports and the examples.
+
+### Added
+
+- **Shelf reads the barcodes of many more old paperbacks.** It knew Scholastic's; now it knows 36 more
+  publisher numbers, among them Tor, Berkley, Baen, Bantam, Ballantine and Signet. The five small digits
+  beside the barcode say which book it is. Scan both, or type the digits when Shelf asks for them; until
+  then it adds nothing. Shelf shows the book first and waits for **Add** when it is not sure: when no real
+  book has confirmed that publisher number yet, or when Google refused to look up another possible book, which
+  is common without a Google Books key. If you picked a type that is not a book, such as DVD, nothing changes. See
+  [Older book barcodes](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#legacy-price-point-book-barcodes)
+  ([#340](https://github.com/dgahagan/shelf/issues/340)).
+
+### Changed
+
+- **Translators, narrators and editors from Hardcover are no longer saved as authors.** This covers a scan,
+  the import, the series list and its **+ Wishlist** button. If nobody else is named, they stay. Items you
+  already have do not change; you can correct them on the edit page
+  ([#355](https://github.com/dgahagan/shelf/issues/355)).
+
+### Fixed
+
+- **The Hardcover list of a series shows the original again.** Hardcover marks some single books as
+  collections by mistake. Shelf left those out and showed a translation in their place. Press **Refresh**
+  on the page of the series to get the corrected list
+  ([#355](https://github.com/dgahagan/shelf/issues/355)).
+
 ## [0.167.0] - 2026-12-29
 
 MusicBrainz can take up to half a minute to answer, and until now the Music pages gave no sign that
@@ -11056,6 +11089,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.168.0]: https://github.com/dgahagan/shelf/releases/tag/v0.168.0
 [0.167.0]: https://github.com/dgahagan/shelf/releases/tag/v0.167.0
 [0.166.0]: https://github.com/dgahagan/shelf/releases/tag/v0.166.0
 [0.165.1]: https://github.com/dgahagan/shelf/releases/tag/v0.165.1

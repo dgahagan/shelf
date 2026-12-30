@@ -2416,6 +2416,34 @@ def test_look_it_up_refuses_an_empty_supplement_without_posting(
     assert_page_clean(authed_page)
 
 
+def test_an_unproved_older_book_is_confirmed_with_add(live_server, authed_page):
+    """#340: one match under a publisher number no real book proved is shown
+    first. Its Add sends the ISBN shown, with the whole barcode."""
+    card = _render_status_card(
+        "legacy_ambiguous", isbn="07678300395826000", legacy_unproved=True,
+        legacy_candidates=[{"isbn13": "9780553260007", "isbn10": "0553260006",
+                            "title": "A Bantam Book", "authors": "A. Author"}])
+    posts = []
+
+    def answer(route):
+        posts.append(route.request.post_data)
+        route.fulfill(status=200, content_type="text/html", body=card if len(posts) == 1
+                      else _render_status_card("added", title="A Bantam Book", item_id=7))
+
+    _open_scan_in_mode(authed_page, live_server, "Add")
+    authed_page.route("**/api/scan", answer)
+    authed_page.fill("#isbn-input", "07678300395826000")
+    with authed_page.expect_response(lambda r: "/api/scan" in r.url):
+        authed_page.press("#isbn-input", "Enter")
+    shown = authed_page.locator("#scan-results [data-scan-status=legacy_ambiguous]")
+    expect(shown.locator("[data-scan-title]")).to_have_text("Is this the book in your hand?")
+    with authed_page.expect_response(lambda r: "/api/scan" in r.url):
+        shown.get_by_text("Add", exact=True).click()
+    expect(authed_page.locator("#scan-results [data-scan-status=added]")).to_be_visible()
+    assert "9780553260007" in posts[1] and "07678300395826000" in posts[1]
+    assert_page_clean(authed_page)
+
+
 # --- T7: default tags — persistence, manual-add wiring, datalist re-filter -
 
 

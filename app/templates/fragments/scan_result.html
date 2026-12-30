@@ -3,13 +3,22 @@
      data-scan-status="{{ status }}">
     <div class="flex items-start gap-3">
         <div class="flex-1 min-w-0">
+            {# legacy_unproved: one match, from a publisher number no real book has
+               confirmed yet, so the user checks it before anything is filed (#340). #}
+            {% if legacy_unproved %}
+            <p class="font-medium" data-scan-title>{{ _('Is this the book in your hand?') }}</p>
+            <p class="text-sm text-shelf-muted mt-1" data-scan-detail>
+                {{ _('Shelf worked this out from an older book barcode, and it may be wrong. Nothing is saved until you confirm. Shelf will then remember this barcode.') }}
+            </p>
+            {% else %}
             <p class="font-medium" data-scan-title>{{ _('Which book is this?') }}</p>
             <p class="text-sm text-shelf-muted mt-1" data-scan-detail>
                 {{ _('Older book barcode matches more than one book. Choose the exact title printed on this copy; Shelf will remember this barcode.') }}
             </p>
+            {% endif %}
         </div>
         <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-shelf-warning/20 text-shelf-warning"
-              data-scan-badge>{{ _('choose') }}</span>
+              data-scan-badge>{% if legacy_unproved %}{{ _('check') }}{% else %}{{ _('choose') }}{% endif %}</span>
     </div>
 
     <div class="space-y-2 mt-4">
@@ -38,12 +47,15 @@
                 <span class="block text-sm text-shelf-muted mt-0.5">{{ candidate.authors }}</span>
                 {% endif %}
                 <span class="block text-xs text-shelf-muted mt-1">{{ _('ISBN %(isbn)s', isbn=candidate.isbn10 or candidate.isbn13) }}</span>
+                {% if legacy_unproved %}
+                <span class="inline-block mt-3 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm font-medium">{% if mode in ('add', 'wishlist') %}{{ _('Add') }}{% else %}{{ _('Yes, this book') }}{% endif %}</span>
+                {% endif %}
             </button>
         </form>
         {% endfor %}
     </div>
 
-    <p class="text-xs text-shelf-muted mt-3">{{ _('If none matches, scan the printed ISBN instead.') }}</p>
+    <p class="text-xs text-shelf-muted mt-3">{% if legacy_unproved %}{{ _('If it is another book, scan the printed ISBN instead.') }}{% else %}{{ _('If none matches, scan the printed ISBN instead.') }}{% endif %}</p>
     {%- if fill_session_id %}
     {% include "fragments/fill_decide_later.html" %}
     {%- endif %}
@@ -56,7 +68,7 @@
         <div class="flex-1 min-w-0">
             <p class="font-medium" data-scan-title>{{ _('Older book barcode: five more digits needed') }}</p>
             <p class="text-sm text-shelf-muted mt-1" data-scan-detail>
-                {{ _('This UPC is shared by many Scholastic-era titles. The five digits printed to the right of the barcode say which book — type them and Shelf will look it up.') }}
+                {{ _('Many older books share this barcode. The five small digits to the right of it say which book this is. Type them and Shelf will look it up.') }}
             </p>
         </div>
         <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-shelf-warning/20 text-shelf-warning"

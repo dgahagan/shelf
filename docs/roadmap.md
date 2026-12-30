@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.167.0](https://github.com/dgahagan/shelf/releases/tag/v0.167.0) | **Music shows that a search is under way.** The button and the bar at the top show that MusicBrainz is still answering, and a search that finds nothing says so, a contribution by [@larsvilhuber](https://github.com/larsvilhuber). |
 | [0.166.0](https://github.com/dgahagan/shelf/releases/tag/v0.166.0) | **Page through your additions and your music.** Recently added on Home goes back 24 items, and Your music shows every release instead of the first 250, both contributions by [@sudo-rpaisley](https://github.com/sudo-rpaisley). |
 | [0.165.1](https://github.com/dgahagan/shelf/releases/tag/v0.165.1) | **Simplified Chinese is complete again.** About a thousand texts added since 0.120.0 are translated, a contribution by [@litong5969](https://github.com/litong5969). |
 | [0.165.0](https://github.com/dgahagan/shelf/releases/tag/v0.165.0) | **Search by the words you remember.** Browse finds "willow and maple" as *Maple & Willow Together*: any order, no accents, punctuation or small words to worry about, and the best match first. An idea and a contribution by [@danjurgens](https://github.com/danjurgens). |
 | [0.164.3](https://github.com/dgahagan/shelf/releases/tag/v0.164.3) | **A refused edit keeps what you typed.** The reason stands directly above **Save**, and your text and a chosen cover file stay. **Fetch synopsis** tells you when a source did not answer, and a magazine result that cannot be used leaves the other results on the page. |
-| [0.164.2](https://github.com/dgahagan/shelf/releases/tag/v0.164.2) | **A task that cannot start says why.** When Shelf refuses a sync, an import or a search for missing covers, the page no longer says only *Connection lost*. It tells you that you are signed out, that you are no longer allowed to do this, or how many seconds to wait. |
 ---
 
 ## Suggesting something

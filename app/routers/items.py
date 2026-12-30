@@ -192,6 +192,8 @@ def _legacy_choice_context(
 def _legacy_resolution_message(resolution: legacy_book.LegacyBookResolution) -> str:
     if resolution.outcome == "ambiguous":
         return i18n.gettext("Older book barcode matches more than one book — scan the printed ISBN")
+    if resolution.outcome == "unproved":
+        return i18n.gettext("Is this the book in your hand?")
     if resolution.outcome == "inconclusive":
         return i18n.gettext(
             "Couldn’t safely verify this older book barcode right now — "
@@ -244,14 +246,17 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
     # 17-digit form #88 already resolves, so this rewrite happens *above* mode
     # dispatch — `_get_confirmed_legacy_mapping` does too, and a completed
     # value has to reach it.  Nothing else in this route reads the supplement.
-    completed = legacy_book.complete(raw, legacy_supplement)
+    # A picked DVD, CD or game keeps the ordinary path (#340). The type picker
+    # is hidden in the modes for existing items, so there it says nothing.
+    legacy_applies = mode in _EXISTING_ITEM_MODES or legacy_book.applies_to_pick(raw, media_type)
+    completed = legacy_book.complete(raw, legacy_supplement) if legacy_applies else None
     if completed:
         raw = completed
 
     # A legacy price-point barcode is an identity problem, not an ordinary UPC
     # lookup. Resolve it before any mode can act on an existing item, so an
     # ambiguous or incompletely verified scan cannot mutate a guessed row.
-    legacy_candidates = legacy_book.isbn13_candidates(raw)
+    legacy_candidates = legacy_book.isbn13_candidates(raw) if legacy_applies else ()
     legacy_isbn13 = None
     legacy_metadata = None
     legacy_source = "manual"
@@ -277,11 +282,11 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                 )
             confirmation_accepted = (
                 bool(legacy_confirm_isbn13)
-                and resolution.outcome in {"found", "ambiguous"}
+                and resolution.outcome in {"found", "unproved", "ambiguous"}
                 and selected is not None
             )
 
-            if resolution.outcome == "ambiguous" and not confirmation_accepted:
+            if resolution.outcome in {"unproved", "ambiguous"} and not confirmation_accepted:
                 if legacy_confirm_isbn13:
                     logger.warning(
                         "Rejected unverified legacy UPC+5 confirmation %s -> %s",
@@ -298,6 +303,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                         "isbn": raw,
                         "message": _legacy_resolution_message(resolution),
                         "legacy_candidates": _legacy_choice_context(resolution),
+                        "legacy_unproved": resolution.outcome == "unproved",
                         "media_type": media_type,
                         "location_id": location_id,
                         "platform": platform,
@@ -420,7 +426,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
         # that would file a confident wrong answer (a DVD).  This sits below
         # mode dispatch on purpose: rows already misfiled under the bare UPC
         # must stay findable by lend/return/move/inventory/lookup/quick_rate.
-        bare_upc = legacy_book.incomplete(raw)
+        bare_upc = legacy_book.incomplete(raw) if legacy_applies else None
         if bare_upc:
             return templates.TemplateResponse(
                 request,

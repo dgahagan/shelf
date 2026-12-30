@@ -10264,3 +10264,16 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Evidence:** test drive of 0.167.0 (2026-12-29), `tests/e2e/test_music_busy.py`.
 - **Verify:** `python -m pytest tests/e2e/test_music_busy.py -m e2e -k post_form`.
 - **Status:** covered by that test for the Music forms.
+
+## G335 — When Hardcover's `book.compilation` or `contributions` is read
+
+- **Rule:** ask for `contribution` (the role) with every `contributions` row, and for `details`
+  with every `book_series` row. `_author_names` and `_is_collection` in `services/hardcover.py`
+  read them; do not read either field anywhere else.
+- **Why:** the people list holds translators, narrators and editors beside the author.
+  `book.compilation` is true by mistake on some single books, and `book_series.compilation` was
+  false on every row, real omnibus editions included. `details` tells them apart: "1" or "1-2".
+- **Evidence:** one live query on 2026-12-29 for "Wayward Children" (#355): the English first
+  volume, with 1,694 readers, was dropped, and a Spanish edition with 14 took its place.
+- **Verify:** `python -m pytest tests/test_hardcover_roles.py -q`.
+- **Status:** covered by that file.

@@ -477,19 +477,37 @@ dropdown and scan again. The modes that act on an existing item, such as
 
 ### Legacy price-point book barcodes
 
-Before Bookland EAN, some books — Scholastic paperbacks in particular — carried
-an ordinary UPC-A plus a five-digit supplement. The UPC identifies a publisher
-and a price band shared by many titles; only the supplement says *which* book.
-Treating that UPC as a normal product barcode would file the wrong book.
+Before Bookland EAN, many US paperbacks carried an ordinary UPC-A plus a
+five-digit supplement. The UPC identifies a publisher and a price band shared by
+many titles; only the supplement says *which* book. Treating that UPC as a normal
+product barcode would file the wrong book.
+
+Shelf knows these barcodes for 37 publisher numbers. Among them are Scholastic,
+Tor, Berkley, Baen, Bantam, Dell, Ballantine, Avon, Signet, Ace, Jove, Warner,
+Pocket, DAW, Harlequin and St. Martin's. The list is not complete.
+
+Leave the media type on **Auto**, or choose **Book** or another book type. If you
+choose a type that is not a book, such as **DVD / Blu-ray** or **CD**, Shelf
+treats the barcode as a normal product. Scholastic's barcode is the exception: it
+is always read as a book.
 
 When Shelf recognizes one of these, it works out the small set of ISBNs the
 supplement could mean and looks each one up:
 
-- **One match** — the book is filed, exactly as an ISBN scan would.
-- **Two matches** — Shelf stops and shows both so you can pick the book in your
-  hand. It will not guess. Your choice is remembered, so the next copy of that
+- **One match, and the publisher number is confirmed by a real book** — the book is
+  filed, exactly as an ISBN scan would. This is so for Scholastic, Tor (`0-812`),
+  Berkley (`0-425`) and Baen (`0-671`).
+- **One match for any other publisher number** — Shelf shows the book and asks **Is
+  this the book in your hand?** Nothing is filed until you press **Add**. In the
+  modes for items you already have, such as **Lend**, the button says **Yes, this
+  book**. Your answer is remembered, so the next copy of that barcode files itself.
+- **Two or more matches** — Shelf stops and shows them so you can pick the book in
+  your hand. It will not guess. Your choice is remembered, so the next copy of that
   barcode files itself.
-- **A provider was unreachable** — Shelf says it could not verify the scan
+- **One match, but another possible book could not be looked up** — Shelf asks here
+  too, because the one it could not check may be yours. This is common without a Google
+  Books key: Google often refuses lookups that have none.
+- **No match, and a provider was unreachable** — Shelf says it could not verify the scan
   rather than reporting "not found", because an unanswered lookup is not the
   same as a book that does not exist.
 
@@ -512,8 +530,12 @@ there: scan it in the barcode field. Five digits always answer the older book.
 Your answer is remembered under the **full** 17-digit code, so scanning the bare
 12 digits again asks for the digits again. That is deliberate: the bare code
 alone does not say which book it is — on the order of 100,000 titles share it —
-so remembering an answer under it would put that answer on the next Scholastic
-book you scanned.
+so remembering an answer under it would put that answer on the next book from the
+same publisher that you scanned.
+
+If an older version of Shelf filed one of these books as a DVD, that wrong entry
+stays until you delete it. **Lend**, **Move**, **Lookup** and the other modes for
+existing items still find it by its barcode.
 
 All of this works the same way in [Shelf Fill](shelf-fill.md): the card appears
 without leaving the page, and the book you resolve takes its position on the
@@ -521,8 +543,8 @@ shelf you are filling. The one difference is the escape hatch. On this page the
 card offers **Add it by hand**; Shelf Fill has no by-hand panel, so there it
 offers what its other cards offer — scan the printed ISBN instead.
 
-A barcode whose publisher prefix is **not** confirmed still falls through to the
-ordinary UPC path, unchanged. If a scan will not resolve, scanning the printed
+A barcode whose publisher number Shelf does **not** know is still looked up as an
+ordinary product, and can be filed as something else, such as a DVD. If a scan will not resolve, scanning the printed
 ISBN on the copyright page always works.
 
 For a UPC there is no certain prefix, so Shelf reads the product record it

@@ -3280,6 +3280,12 @@ path files a picture book as a DVD (issue #90). Both the `/api/scan` and
 `/api/shelf-fill/scan` routes intercept, and the card posts back to whichever
 one rendered it, so a resolution inside Shelf Fill keeps its shelf position. A
 publisher prefix the module does not recognise is not intercepted at all.
+The table names a source for each row and marks the prefixes a real book proved:
+a single match under any other prefix, or beside a candidate whose lookup was
+refused, resolves as `unproved` and is shown for
+confirmation, never filed by itself. In Add and Wishlist a picked type outside
+the book family skips the interception (`applies_to_pick`), except for
+Scholastic's prefix; the modes for existing items ignore the pick.
 
 UPCs go to **UPC Item DB** (`services/upcitemdb.py`) for a retail product,
 then TMDb (film or TV), IGDB (game) or MusicBrainz (music). The endpoint is

@@ -165,13 +165,17 @@ class TestLegacyBookAdd:
             "SELECT COUNT(*) FROM items"
         ).fetchone()[0] == 0
 
-    def test_provider_failure_on_a_competing_candidate_fails_closed(
-        self, admin_client, db
+    @pytest.mark.parametrize("refusal", [
+        provider_result.transport_failed("openlibrary"), provider_result.rate_limited("google"),
+    ], ids=["transport", "rate-limit"])
+    def test_provider_failure_on_a_competing_candidate_asks_before_filing(
+        self, admin_client, db, refusal
     ):
+        """Google refuses every lookup without a key, so this is an ordinary scan."""
         async def lookup(isbn, hc_token, client, *, google_api_key=None):
             if isbn == KRISTY_ISBN13:
                 return _found(isbn, "Kristy and the Mother's Day Surprise")
-            return None, "manual", {}, provider_result.transport_failed("openlibrary")
+            return None, "manual", {}, refusal
 
         with patch(
             "app.routers.items_common._lookup_metadata",
@@ -180,10 +184,15 @@ class TestLegacyBookAdd:
             response = admin_client.post(
                 "/api/scan", data={"isbn": KRISTY_UPC5, "mode": "add"}
             )
+            assert "Is this the book in your hand?" in response.text
+            assert "Mother" in response.text
+            enqueue.assert_not_called()
+            assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
 
-        assert "safely verify this older book barcode" in response.text
-        enqueue.assert_not_called()
-        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+            admin_client.post("/api/scan", data={
+                "isbn": KRISTY_UPC5, "mode": "add", "legacy_confirm_isbn13": KRISTY_ISBN13})
+
+        assert [r["isbn"] for r in db.execute("SELECT isbn FROM items")] == [KRISTY_ISBN13]
 
     def test_stale_confirmation_cannot_switch_to_the_other_unique_candidate(
         self, admin_client, db

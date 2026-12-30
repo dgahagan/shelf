@@ -167,6 +167,9 @@ no new check. The page's **N missing** badge counts the same list, so the
 two always agree. On the **Series** list, a card's badge keeps the count from
 the last check until you press **Refresh**.
 
+- A row names the people who wrote the book. Hardcover also lists translators,
+  narrators and editors; Shelf leaves them out, unless nobody else is named.
+- Omnibus editions and box sets are left out.
 - **Refresh** asks Hardcover again and stores the new list. The button reads
   **Check completeness** while no list is stored.
 - The button shows only for a book series, as on the card. A series of games
