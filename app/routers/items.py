@@ -1248,6 +1248,8 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
                     fields["date_started"] if "date_started" in fields else row["date_started"],
                     fields["date_finished"] if "date_finished" in fields else row["date_finished"]):
                 return Refusal("date_order")
+            if fields.get("date_finished") != row["date_finished"] and reading.in_future(fields.get("date_finished")):
+                return Refusal("finish_future")
 
         # Retail barcodes are normal edit fields, but their storage identity is
         # canonical EAN-13. Bookland 978/979 carriers remain ISBN-only.

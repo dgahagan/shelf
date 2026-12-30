@@ -849,6 +849,15 @@ class TestStoreQueueProducts:
         assert [r[0] for r in db.execute("SELECT title FROM items")] == ["Unreadable barcode — xyz"]
         assert db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0] == 1
 
+    def test_one_in_trash_is_said_to_be_there(self, admin_client, db):
+        """It stays in `unknown`, which takes it off the queue, and is not restored."""
+        _insert_item(db, title="Heat", isbn=None, media_type="dvd", upc=self.UPC,
+                     deleted_at="2026-01-01 00:00:00")
+        db.execute("COMMIT")
+        resp = admin_client.post("/api/store/queue", json={"isbns": [self.UPC, "4005556208166"]}).json()
+        assert (resp["unknown"], resp["trashed"]) == ([self.UPC, "4005556208166"], [self.UPC])
+        assert db.execute("SELECT deleted_at FROM items").fetchone()[0]
+
 
 class TestStoreQueueLibrary:
     """D16: a batch names the library it was scanned in; another one is a 409

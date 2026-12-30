@@ -24,6 +24,7 @@ from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES
 from app.database import get_db, get_game_platforms, get_setting
 from app.json_body import json_object
+from app.services import barcode_resolve
 from app.services import covers
 from app.services import cross_library
 from app.services import disc_format
@@ -183,6 +184,13 @@ def _existing_product_result(raw):
     return _held_result(raw, upc_svc.normalize_upc(raw), find)
 
 
+def _in_trash(raw) -> bool:
+    """Whether an item in Trash holds a product barcode that no live item holds. Only
+    for the queue route: its editor sees every item of the library in Trash."""
+    match = barcode_resolve.resolve(raw) if upc_svc.match_codes(raw) else None
+    return bool(match and match["deleted_at"])
+
+
 def _held_result(raw, code, find):
     """The answer for the row `find(db)` reads, or None when it reads none.
 
@@ -234,7 +242,7 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
     that item. The others are in `unknown`, as received, and not in `results`:
     the page takes them off its queue and names them on screen, while an older
     page, which would call every result a wish, does not know the key and keeps
-    them in its queue (G73).
+    them in its queue (G73). `trashed` repeats those of them that an item in Trash holds.
     """
     from app.routers import items_common
 
@@ -262,7 +270,7 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
         hc_token = get_setting(db, "hardcover_token") or None
         google_api_key = get_setting(db, "google_books_api_key") or None
 
-    results, unknown = [], []
+    results, unknown, trashed = [], [], []
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         for raw in isbns:
             pair = isbn_svc.canonical_isbn_pair(raw)
@@ -273,6 +281,8 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                         results.append(existing_result)
                     else:
                         unknown.append(raw)
+                        if _in_trash(raw):
+                            trashed.append(raw)
                     continue
                 # #54's funnel refuses this code, but this route's promise is
                 # that a queued scan is never lost: the user scanned it in a
@@ -409,4 +419,4 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                 results.append(_result(raw, isbn13, "added_bare", False,
                                        item_id=item_id))
 
-    return {"results": results, "unknown": unknown}
+    return {"results": results, "unknown": unknown, "trashed": trashed}

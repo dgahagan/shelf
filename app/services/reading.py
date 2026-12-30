@@ -93,6 +93,7 @@ import re
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import date, timedelta
 
 from app import live_user
 from app.services import journal
@@ -398,6 +399,17 @@ def start_after_end(start: str | None, end: str | None) -> bool:
         return False
     n = min(len(start), len(end))
     return start[:n] > end[:n]
+
+
+def last_finish_day() -> str:
+    """The latest day a finish may have. One day after the server's today, as for
+    a journal entry: a reader east of the server is a day ahead of it."""
+    return (date.today() + timedelta(days=1)).isoformat()
+
+
+def in_future(day: str | None) -> bool:
+    """Whether a finish on `day` (`YYYY-MM-DD`, `YYYY-MM` or `YYYY`) has not come yet."""
+    return bool(day) and day > last_finish_day()
 
 
 def stamped_dates(old_status: str | None, open_read: bool, new_status: str | None,

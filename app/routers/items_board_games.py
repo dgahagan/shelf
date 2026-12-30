@@ -271,7 +271,7 @@ async def scan_upc(request: Request, templates, upc_raw: str, location_id: int |
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         if upc_result is None:
             upc_result = await gameupc.lookup(upc_raw, client, api_key=gameupc_key)
-        if upc_result.outcome == "transport_failed":
+        if scan_outcome.enrich_status(upc_result) == "offline":  # a 5xx falls through, as in _scan_upc
             return items_common._upc_lookup_error(request, templates, upc_raw, MEDIA_TYPE, mode, upc_result)
         found = upc_result.payload if upc_result.found else {"name": None, "candidates": []}
 
@@ -312,12 +312,13 @@ async def scan_upc(request: Request, templates, upc_raw: str, location_id: int |
     in_trash = items_scan_modes.unnamed_in_trash(request, templates, upc_raw, MEDIA_TYPE, mode)
     if in_trash is not None:
         return in_trash
-    items_common._log_scan(upc_raw, MEDIA_TYPE, "not_found", mode=mode)
+    state = search_status or scan_outcome.not_found_status(upc_result)
+    items_common._log_scan(upc_raw, MEDIA_TYPE, "error" if state == "unavailable" else "not_found", mode=mode)
     return templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {"status": "not_found", "isbn": upc_raw, "media_type": MEDIA_TYPE,
          "message": i18n.gettext("Not found — add manually below"), "preview_cover": None,
-         "enrich_status": search_status or scan_outcome.not_found_status(upc_result),
+         "enrich_status": state,
          # search_status is set only by a failed BGG name search, so it names
          # whose state the card shows (#267). A display label, not bgg.PROVIDER.
          "enrich_provider": "BGG" if search_status else "GameUPC",

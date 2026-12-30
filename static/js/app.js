@@ -780,10 +780,11 @@ document.body.addEventListener('htmx:beforeSend', function(evt) {
 //   follows it, whatever sent the request: after a reload the page belongs to somebody
 //   else, and what was typed or scanned is gone with nothing to explain it. The page
 //   stays and says why. The header is only the mark that tells this 409 from others.
-// - A sender marked data-keep-signed-out (the edit form, the tags of a series) keeps the page when its session
+// - A sender marked data-keep-signed-out (the edit form, the tags of a series, Trash) keeps the page when its session
 //   has expired, on any page: the 401 with HX-Redirect would lead to the sign-in page,
 //   and what was typed would be lost. The same for the 403 with HX-Redirect of a role
-//   that was taken away. While the message is up, a repeat renews it.
+//   that was taken away. "nothing-typed" as the value leaves out the words about what was
+//   typed. While the message is up, a repeat renews it.
 // The rest is for Scan and Shelf Fill. A scan answered without a scan card is a
 // failure, and the page stays: its results and an open choice card would be lost with
 // it. The sender is known only at beforeSend (isScanRequest), so the request's XHR is
@@ -836,6 +837,8 @@ document.body.addEventListener('htmx:beforeSend', function(evt) {
         if (sender.hasAttribute('data-keep-signed-out')) {
             evt.preventDefault();
             var reason = xhr.status === 401 ? t('You are signed out. Sign in and try again.')
+                : sender.getAttribute('data-keep-signed-out') === 'nothing-typed'
+                ? t('Your role in this library no longer allows this. Nothing was changed.')
                 : t('Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page.');
             if (reason !== kept.reason || !kept.toast.renew()) kept = {reason: reason, toast: showToast(reason, 'error')};
             return;

@@ -1,6 +1,7 @@
 """The default location of a series: a book that joins the series gets it when
 it has none (#342). The rule is `series_defaults.give_location`."""
 
+import html
 import json
 import re
 import sqlite3
@@ -116,9 +117,12 @@ def test_a_wish_gets_the_location_when_it_is_bought(shelf):
 @pytest.mark.parametrize("chosen", [False, True])
 def test_scanning_a_wish_you_bought(editor_client, shelf, elsewhere, chosen):
     item = _add(owned=0, wishlisted=True, isbn=ISBN)
-    editor_client.post("/api/scan", data={
+    page = editor_client.post("/api/scan", data={
         "isbn": ISBN, "media_type": "book", "mode": "add",
-        "location_id": str(elsewhere) if chosen else ""})
+        "location_id": str(elsewhere) if chosen else ""}).text
+    assert "Now owned" in page
+    # The card names a location that nobody chose.
+    assert ("Location: Shelf 1, the default location of its series" in page) is (not chosen)
     place = elsewhere if chosen else shelf
     assert _where(item) == (place, [place])
 
@@ -572,3 +576,20 @@ def test_the_migration_alone_adds_the_column(tmp_path, db, monkeypatch):
     assert tuple(conn.execute("SELECT description, default_location_id FROM series_meta").fetchone()) == ("Sand", None)
     assert _run_migrations(conn) == []
     conn.close()
+
+
+def test_the_question_before_a_location_is_deleted_names_its_series(admin_client, db, shelf, elsewhere):
+    def question(location_id):
+        page = admin_client.get("/settings").text
+        return html.unescape(re.search(rf'/api/locations/{location_id}/delete"[^>]*?data-confirm="([^"]*)"', page)[1])
+
+    # The series has only a book in Trash here, and no page names it.
+    assert question(shelf) == "Delete location 'Shelf 1'?"
+    _insert_item(db, title="Live", isbn=None, series_name=SAGA)
+    db.commit()
+    assert question(shelf) == f"Delete location 'Shelf 1'? It is the default location of the series '{SAGA}'."
+    assert question(elsewhere) == "Delete location 'Box'?"
+    _insert_item(db, title="Other", isbn=None, series_name=OTHER)
+    store_default_location(db, OTHER, shelf)
+    db.commit()
+    assert question(shelf) == "Delete location 'Shelf 1'? It is the default location of 2 series."

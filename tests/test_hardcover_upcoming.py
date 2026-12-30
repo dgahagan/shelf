@@ -10,6 +10,7 @@ import respx
 
 from app.services import hardcover as hc
 from app.services import provider_result as pr
+from app.services import series_completeness
 
 TODAY = date(2026, 10, 22)
 
@@ -238,3 +239,20 @@ async def test_a_long_series_is_asked_for_whole(ask, nested):
         assert "book: { canonical_id: { _is_null: true } }" in listing
         assert "limit: 1000" in listing
         assert query.count("{") == query.count("}")
+
+
+@pytest.mark.parametrize("nested", [False, True], ids=["root", "through the series"])
+@pytest.mark.parametrize("count, cut", [(999, False), (1000, True)])
+@pytest.mark.asyncio
+@respx.mock
+async def test_a_series_that_fills_the_limit_is_marked_as_cut(nested, count, cut):
+    rows = [_book(n, f"Volume {n}", pos=n, users=100) for n in range(1, count + 1)]
+
+    def answer(request):
+        if "series(where" not in json.loads(request.content)["query"]:
+            return httpx.Response(200, json={"data": {"book_series": [] if nested else rows}})
+        return httpx.Response(200, json={"data": {"series": [{"name": "Long", "book_series": rows}]}})
+
+    respx.route(method="POST", url__regex="graphql").mock(side_effect=answer)
+    books = await hc.get_series_books("Long", "tok")
+    assert series_completeness.build_result("Long", books, [], None)["cut"] is cut

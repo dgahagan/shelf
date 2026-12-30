@@ -46,7 +46,7 @@
             <div class="flex flex-wrap items-end gap-2">
                 <label class="flex flex-col gap-0.5">
                     <span>{{ _('Finished on') }}</span>
-                    <input type="date" name="ended" id="finish-ended-{{ item.id }}" max="{{ fp.today }}" class="{{ ctl }}" value="{{ fp.ended if fp.ended is defined else fp.today }}"{% if fp.fix == 'ended' %} aria-invalid="true" aria-describedby="{{ fid }}" autofocus{% endif %}>
+                    <input type="date" name="ended" id="finish-ended-{{ item.id }}" max="{{ fp.last_day }}" class="{{ ctl }}" value="{{ fp.ended if fp.ended is defined else fp.today }}"{% if fp.fix == 'ended' %} aria-invalid="true" aria-describedby="{{ fid }}" autofocus{% endif %}>
                 </label>
                 <button type="submit" id="finish-submit-{{ item.id }}" data-testid="finish-submit" class="{{ btn }}"{% if fp.fix == 'form' %} autofocus{% endif %}>{{ _('Record') }}</button>
             </div>

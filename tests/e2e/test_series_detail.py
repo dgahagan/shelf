@@ -1010,6 +1010,29 @@ def test_the_default_location_of_a_series_on_a_phone(live_server, authed_page):
     conn.close()
 
 
+def test_a_list_cut_at_the_limit_says_so(server_factory, browser):
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    for name, more in (("Whole Saga", {}), ("Cut Saga", {"list_cut": True})):
+        insert_item(data_dir, title=name, series_name=name)
+        _store_books(data_dir, name, [
+            {"hardcover_book_id": 9001, "title": "Volume", "authors": "A. Writer", "cover_url": None,
+             "year": 2011, "series_position": 7, **more}])
+        page.goto(f"{base}/series/{quote(name)}")
+        expect(page.get_by_test_id("series-missing-row")).to_have_count(1)
+        cut = page.get_by_test_id("series-list-cut")
+        expect(cut).to_be_visible() if more else expect(cut).to_be_hidden()
+    # Owning every volume of a cut list is not owning them all.
+    for name, whole in (("Whole Saga", True), ("Cut Saga", False)):
+        with sqlite3.connect(f"{data_dir}/shelf.db") as conn:
+            conn.execute("UPDATE items SET hardcover_book_id = 9001, series_position = 7 WHERE series_name = ?", (name,))
+        page.goto(f"{base}/series/{quote(name)}")
+        expect(page.get_by_test_id("series-missing-row")).to_have_count(0)
+        expect(page.get_by_test_id("series-list-cut")).to_be_visible(visible=not whole)
+        expect(page.get_by_text("you have them all!")).to_be_visible(visible=whole)
+    assert_page_clean(page)
+    ctx.close()
+
+
 @pytest.mark.parametrize("width", [320, 390])
 def test_a_very_long_word_does_not_widen_the_item_pages_or_stats(server_factory, browser, width):
     """The tag chips have their own test above; here it is a title and a location."""

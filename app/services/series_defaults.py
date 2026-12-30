@@ -98,6 +98,19 @@ def default_location(db, name: str) -> int | None:
     return row["id"] if row else None
 
 
+def series_by_location(db) -> dict[int, list[str]]:
+    """The series that have each location as their default, by location id. A
+    series is named only when this connection sees an item of it."""
+    found: dict[int, list[str]] = {}
+    for row in db.execute(
+        "SELECT m.name, m.default_location_id AS location_id FROM series_meta_live m "
+        "WHERE m.default_location_id IS NOT NULL ORDER BY m.name COLLATE NOCASE"
+    ).fetchall():
+        if has_books(db, row["name"]):
+            found.setdefault(row["location_id"], []).append(row["name"])
+    return found
+
+
 def give_location(db, item_ids) -> None:
     """Give each of `item_ids` the default location of the series it is in now.
 

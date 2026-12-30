@@ -43,7 +43,7 @@ from app.services import tiling
 from app.services import buy_links as buy_links_svc
 from app.services import custom_links as custom_links_svc
 from app.services import release_radar
-from app.services import series_completeness, series_list
+from app.services import series_completeness, series_defaults, series_list
 from app.services import local_day, wrapups
 from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
@@ -887,6 +887,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         borrower_error_message = i18n.gettext(borrower_error) if borrower_error else None
         with get_db() as db:
             locations = location_svc.location_tree(db)
+            location_series = series_defaults.series_by_location(db)
             # Excludes items dismissed from the cover-review queue
             # (items.cover_review_dismissed, migration 32) — this figure and the
             # /cover-review entry point's count are the same number, and an item
@@ -916,7 +917,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             ).fetchall()
             tags = tags_svc.list_tags_with_counts(db)
         ctx.update({
-            "locations": locations, "share_links": share_links, "borrowers": borrowers,
+            "locations": locations, "location_series": location_series, "share_links": share_links, "borrowers": borrowers,
             "borrower_error_message": borrower_error_message,
             "missing_covers": missing_covers, "cover_queue_stats": cover_queue_stats,
             "tags": tags,

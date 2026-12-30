@@ -242,6 +242,18 @@ class TestStoredList:
         db.commit()
         assert rows() == [("owned", None), ("missing", None), ("missing", None)]
 
+    def test_a_list_cut_at_the_limit_still_says_so_after_a_reload(self, editor_client, db):
+        _ember(db)
+        _token(db)
+        db.commit()
+        for more in ({}, {"list_cut": True}):
+            books = [*BOOKS[:2], {**BOOKS[2], **more}]
+            with patch("app.services.hardcover.get_series_books", new=AsyncMock(return_value=books)):
+                check = editor_client.get("/api/series/check?name=Ember Saga").json()
+            page = editor_client.get("/series/Ember%20Saga").text
+            assert check["cut"] is _stored(page)["cut"] is bool(more)
+            assert "This one may have more." in page
+
     def test_a_scan_flips_the_label_on_the_next_load(self, viewer_client, db):
         _ember(db)
         _store(db, "Ember Saga")

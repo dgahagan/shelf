@@ -128,12 +128,13 @@
         {% if locations %}
         <div class="space-y-2 mb-4">
             {% for loc in locations %}
+            {% set series = location_series.get(loc.id, []) %}
             <div class="bg-shelf-bg rounded-lg px-4 py-2" data-testid="location-row-{{ loc.id }}">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <a href="{{ base_path }}/location/{{ loc.id }}" data-testid="location-link-{{ loc.id }}" class="min-w-0 wrap-anywhere hover:text-shelf-accent2 hover:underline">{{ loc.name }}</a>
                     <a href="{{ base_path }}/locations/{{ loc.id }}/arrange" class="text-shelf-accent2 hover:underline text-sm">{{ _('Arrange') }}</a>
                     <form action="{{ base_path }}/api/locations/{{ loc.id }}/delete" method="post" class="inline"
-                          data-confirm="{{ _("Delete location '%(name)s'?", name=loc.name) }}">
+                          data-confirm="{{ _("Delete location '%(name)s'?", name=loc.name) }}{% if series|length == 1 %} {{ _("It is the default location of the series '%(name)s'.", name=series[0]) }}{% elif series %} {{ ngettext('It is the default location of %(num)s series.', 'It is the default location of %(num)s series.', series|length) }}{% endif %}">
                         <button type="submit" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
                             {{ _('Remove') }}
                         </button>

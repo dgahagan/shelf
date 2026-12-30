@@ -170,7 +170,9 @@ its home.
   - **Edit a read's dates** in its row and press **Save**. A read in
     progress has a start date only. Dates are `YYYY-MM-DD`, and a start
     date after the end date is refused, with the reason under the row (the
-    item's **Edit** form refuses the same, for the book's own dates). A
+    item's **Edit** form refuses the same, for the book's own dates). So is an
+    end date in the future; tomorrow is allowed, because the server can be in
+    another time zone. A
     date that came from Hardcover as a month or a year (`2019-05`, `2019`)
     shows as typed text and is kept when you save; to change it, give a
     full day.
@@ -208,7 +210,7 @@ its home.
      not count toward your own reading goal unless you want them to, but they
      do count for a reader. See
      [Books read together](stats-and-valuation.md#books-read-together).
-  3. Check **Finished on**. It starts as today and cannot be in the future.
+  3. Check **Finished on**. It starts as today and cannot be later than tomorrow.
   4. Press **Record**.
 
   A message names who was recorded. The history opens to show the new read if

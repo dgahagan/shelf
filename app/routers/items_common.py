@@ -30,6 +30,7 @@ from app import background, household, i18n
 from app import config as app_config
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
+from app.features import feature_enabled
 from app.services import audnexus, covers, detect, dnb, googlebooks, hardcover, national, openlibrary, provider_result
 from app.services import cover_fill, cover_queue
 from app.services import authors as authors_svc
@@ -39,7 +40,7 @@ from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_items_fields
 from app.services.item_write import update_item_fields as update_item_fields  # the two cover pickers call it here
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
-from app.services import fill_sessions, lists
+from app.services import fill_sessions, lists, series_defaults
 
 logger = logging.getLogger(__name__)
 
@@ -455,7 +456,8 @@ def _duplicate_card(request: Request, templates, code: str, log_type: str, exist
     merged into the context last. The context carries `owned` and
     `on_wishlist`, read in ONE statement so both describe one snapshot: two
     reads let a rival commit between them compose a pair the write funnel
-    forbids (codex-D1). A row trashed since the guard reads as neither.
+    forbids (codex-D1). `series_location` is set for a bought wish that now is at
+    the default location of its series. A row trashed since the guard reads as neither.
 
     In a Shelf Fill claim, a decision someone else made meanwhile raises
     (`fill_sessions.check_claim`) before the scan is logged.
@@ -465,14 +467,19 @@ def _duplicate_card(request: Request, templates, code: str, log_type: str, exist
     _log_scan(code, log_type, status, existing["id"], mode)
     with get_db() as db:
         row = db.execute(
-            f"SELECT i.owned, {lists.WISHLISTED_SQL} AS wishlisted FROM items_live i WHERE i.id = ?",
+            f"SELECT i.owned, {lists.WISHLISTED_SQL} AS wishlisted, i.location_id, i.series_name, "
+            "l.name AS location_name FROM items_live i "
+            "LEFT JOIN locations_live l ON l.id = i.location_id WHERE i.id = ?",
             (existing["id"],),
         ).fetchone()
+        from_series = bool(promoted and row and row["location_name"] and feature_enabled("series")
+                           and series_defaults.default_location(db, row["series_name"] or "") == row["location_id"])
     return templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {"status": status, "isbn": code, "title": existing["title"], "item_id": existing["id"],
          "also_in": _also_in(request, **key),
          "owned": bool(row and row["owned"]), "on_wishlist": bool(row and row["wishlisted"]),
+         "series_location": row["location_name"] if from_series else None,
          **(extra or {})},
     )
 
@@ -716,6 +723,10 @@ async def _scan_upc_game(request: Request, templates, upc_norm: str, product: di
     queries = upcitemdb.game_queries(title, brand)
 
     if not queries:
+        from app.routers import items_scan_modes  # it imports this module
+        in_trash = items_scan_modes.unnamed_in_trash(request, templates, upc_norm, None, mode)
+        if in_trash is not None:
+            return in_trash
         # The film branch's twin: a product-lookup 429 leaves no title, so this
         # returns above the `enrich_status` ladder and is the one place the
         # product record's own failure channel is what the card has to report.

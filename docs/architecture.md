@@ -5167,7 +5167,10 @@ of about 5 million that a browser allows. The answer keeps the shape an older
 an upgrade. A script from before 0.171.0 would also still queue a disc, or have some
 waiting. The flush looks such a barcode up among the items, under the same write
 lock as for an ISBN, and files nothing when none holds it: it names the code in
-`unknown`, beside `results`. `store.js` takes those off the queue and shows them. An
+`unknown`, beside `results`, and repeats in `trashed` those that an item in Trash
+holds. `store.js` takes them off the queue and names them on the page until the person
+dismisses the line or scans something new. They are kept in
+`shelf-store-not-saved:<user>`, which a sign-out leaves alone, as it does the queue. An
 older script does not know the key, so it keeps them in its queue, sends no second
 request in that flush, and the newer script clears them on its first sync.
 

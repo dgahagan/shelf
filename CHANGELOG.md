@@ -6,6 +6,30 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.176.0] - 2026-12-30
+
+Small points from the test drives of the last five releases.
+
+### Added
+
+- **Deleting a location tells you when it is the default location of a series.**
+- **When you scan a wish that you bought, the card names the location** it got from its series.
+- The completeness check says when a series is so long that Shelf reads only its first 1,000 entries.
+
+### Changed
+
+- **A finish date can no longer be in the future.** In a file import, such a date is left out and the rest of the row
+  is imported.
+
+### Fixed
+
+- **With Auto, DVD or Video Game picked, the unknown barcode of an item in Trash offers Restore** instead of "Not found".
+- **When GameUPC answers with an error, the scan card says so.** Before, it told you to check your connection.
+- **If your role changes while Trash is open, the page stays** and says why the button did not work.
+- **Store Mode keeps the list of older scans that were not saved** until you dismiss it or scan something new. It also
+  says when the item is in Trash.
+- A game platform that Shelf already has, such as Nintendo Switch, can no longer be added a second time.
+
 ## [0.175.0] - 2026-12-30
 
 Long series are complete, and a book you bought goes to the shelf of its series.
@@ -11290,6 +11314,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.176.0]: https://github.com/dgahagan/shelf/releases/tag/v0.176.0
 [0.175.0]: https://github.com/dgahagan/shelf/releases/tag/v0.175.0
 [0.174.0]: https://github.com/dgahagan/shelf/releases/tag/v0.174.0
 [0.173.0]: https://github.com/dgahagan/shelf/releases/tag/v0.173.0

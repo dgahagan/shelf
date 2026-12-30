@@ -36,6 +36,9 @@
     // count shelf-store-data* keys as the one dataset.
     var ELSEWHERE_PREFIX = 'shelf-store-elsewhere';
     var QUEUE_KEY = 'shelf-store-queue';
+    // Codes an older queue held that were saved nowhere, by user. Kept at sign-out, as
+    // the queue is: they are written down nowhere else.
+    var NOT_SAVED_PREFIX = 'shelf-store-not-saved';
     var HOUSEHOLD_ID = parseInt(document.body.getAttribute('data-household-id'), 10);
     var USER_ID = parseInt(document.body.getAttribute('data-user-id'), 10);
     if (isNaN(HOUSEHOLD_ID)) HOUSEHOLD_ID = null;
@@ -59,6 +62,7 @@
     var deferredInstall = null;
     var currentCode = null;    // the code the verdict card is showing
     var unsavedQueue = null;   // the queue, while storage lags behind it
+    var trashed = {};          // codes of this library the server said are in Trash
 
     function $(id) { return document.getElementById(id); }
 
@@ -223,6 +227,8 @@
         document.body.setAttribute('data-household-id', String(HOUSEHOLD_ID));
         document.body.setAttribute('data-user-id', String(USER_ID));
         dropForeignDatasets();
+        trashed = {};
+        loadNotSaved();
         return true;
     }
 
@@ -363,7 +369,7 @@
         if (!getQueue().length || !navigator.onLine) return Promise.resolve();
         $('sync-hint').classList.add('hidden');
 
-        var totals = { unreadable: 0, restored: 0, unknown: [], rounds: 0 };
+        var totals = { unreadable: 0, restored: 0, rounds: 0 };
         // Libraries whose batch the server refused (409) during this flush:
         // not retried this flush, and never allowed to hold back the others.
         var blocked = {};
@@ -375,7 +381,7 @@
             // event never sees a settled promise still parked in `inflight`.
             inflight = null;
             if (totals.rounds) {
-                showSyncResult(totals.unreadable, totals.restored, totals.unknown);
+                showSyncResult(totals.unreadable, totals.restored);
                 updateStatus();
             } else {
                 renderQueue();
@@ -475,10 +481,13 @@
                 if (isbnKey) index[isbnKey] = entry;
             });
             var unknown = {};
+            var inTrash = data.trashed || [];   // absent from an older server
             (data.unknown || []).forEach(function (code) {
-                totals.unknown.push(code);
                 unknown[normalizeCode(code)] = handled[normalizeCode(code)] = true;
+                if (hid === HOUSEHOLD_ID && inTrash.indexOf(code) !== -1) trashed[normalizeCode(code)] = true;
             });
+            // Written down before they leave the queue.
+            if ((data.unknown || []).length) addNotSaved(data.unknown, inTrash);
             var before = getQueue();
             var after = before.filter(function (e) {
                 return !(e.household_id === hid && handled[normalizeCode(e.isbn)]);
@@ -498,7 +507,7 @@
     // An ISBN that failed its check digit is still saved, as a titled
     // wishlist row with no ISBN. Say so: the queue block that would otherwise
     // carry the news hides itself the moment the flush empties it.
-    function showSyncResult(unreadable, restored, unknown) {
+    function showSyncResult(unreadable, restored) {
         var el = $('sync-result');
         if (!el) return;
         var parts = [];
@@ -512,12 +521,69 @@
                 ? t('1 restored from Trash.')
                 : t('{count} restored from Trash.').replace('{count}', restored));
         }
-        if (unknown.length) {
-            parts.push(t('Not in library, so not saved: {codes}').replace('{codes}', unknown.join(', ')));
-        }
+        if (!$('not-saved')) parts = parts.concat(notSavedLines().join('. ') || []);   // an older copy of the page
         if (!parts.length) { el.classList.add('hidden'); el.textContent = ''; return; }
         el.textContent = parts.join(' ');
         el.classList.remove('hidden');
+    }
+
+    // The codes of an older queue that were saved nowhere. The line stays, also over a
+    // reload, until it is dismissed or something new is scanned.
+    var notSaved = { codes: [], trashed: [] };
+
+    function notSavedKey() { return NOT_SAVED_PREFIX + ':' + (isNaN(USER_ID) ? '' : USER_ID); }
+
+    function loadNotSaved() {
+        var stored = null;
+        try { stored = JSON.parse(localStorage.getItem(notSavedKey())); } catch (e) { /* corrupted or blocked */ }
+        notSaved = {
+            codes: stored && Array.isArray(stored.codes) ? stored.codes : [],
+            trashed: stored && Array.isArray(stored.trashed) ? stored.trashed : [],
+        };
+        renderNotSaved();
+    }
+
+    // If the browser refuses the write, the line lives as long as the page.
+    function setNotSaved(codes, inTrash) {
+        notSaved = { codes: codes, trashed: inTrash };
+        try {
+            if (codes.length) localStorage.setItem(notSavedKey(), JSON.stringify(notSaved));
+            else localStorage.removeItem(notSavedKey());
+        } catch (e) { /* storage full or unavailable */ }
+        renderNotSaved();
+    }
+
+    function addNotSaved(codes, inTrash) {
+        function join(old, more) {
+            return old.concat(more.filter(function (c) { return old.indexOf(c) === -1; }));
+        }
+        setNotSaved(join(notSaved.codes, codes), join(notSaved.trashed, inTrash));
+    }
+
+    function clearNotSaved() {
+        if (notSaved.codes.length) setNotSaved([], []);
+    }
+
+    // True of every code the server did not save: a disc, a misread, a magazine, eight digits.
+    function notSavedLines() {
+        var rest = notSaved.codes.filter(function (c) { return notSaved.trashed.indexOf(c) === -1; });
+        var lines = [];
+        if (rest.length) {
+            lines.push(t('Older scans that were not saved: {codes}').replace('{codes}', rest.join(', ')));
+        }
+        if (notSaved.trashed.length) {
+            lines.push(t('Not saved, because the item is in Trash: {codes}').replace('{codes}', notSaved.trashed.join(', ')));
+        }
+        return lines;
+    }
+
+    function renderNotSaved() {
+        var box = $('not-saved');
+        if (!box) { showSyncResult(0, 0); return; }   // an older copy of the page
+        var text = notSavedLines().join('. ');
+        box.classList.toggle('hidden', !text);
+        // Written only when it changes: written again, it is spoken again.
+        if ($('not-saved-text').textContent !== text) $('not-saved-text').textContent = text;
     }
 
     function renderQueue() {
@@ -566,6 +632,7 @@
         var code = normalizeCode(rawCode);
         if (!code) return;
         currentCode = code;
+        clearNotSaved();
         if (renderVerdict(code)) { sayVerdict(); return; }
         if (!joinsQueue(code)) {
             sayVerdict();
@@ -658,8 +725,10 @@
                 note.textContent = noBarcodesText();
                 return false;
             }
-            label.textContent = t('NOT IN LIBRARY');
-            if (!joinsQueue(code)) {
+            label.textContent = trashed[code] ? t('IN TRASH') : t('NOT IN LIBRARY');
+            if (trashed[code]) {
+                note.textContent = t('Not saved, because the item is in Trash. You can restore it there.');
+            } else if (!joinsQueue(code)) {
                 note.textContent = type === 'book' && isQueued(code)   // before the role changed
                     ? t('Already queued for your wishlist.')
                     : type === 'book' ? t('Not saved, because you can only look in this library.')
@@ -867,6 +936,7 @@
         dropForeignDatasets();
         adoptLegacyQueue();
         loadLocalData();
+        loadNotSaved();
         updateStatus();
 
         $('manual-form').addEventListener('submit', function (e) {
@@ -892,6 +962,14 @@
         $('camera-toggle').addEventListener('click', toggleCamera);
         $('sync-now').addEventListener('click', function () { flushQueue(); });
         $('install-app').addEventListener('click', promptInstall);
+        if ($('not-saved-dismiss')) $('not-saved-dismiss').addEventListener('click', function () {
+            clearNotSaved();
+            $('camera-toggle').focus();   // the button is gone; the text field would open the keyboard
+        });
+        // Another tab wrote or dismissed the line: a tab with an old copy would undo it.
+        window.addEventListener('storage', function (e) {
+            if (e.key === notSavedKey()) loadNotSaved();
+        });
 
         window.addEventListener('online', function () { updateStatus(); flushQueue().then(refreshData); });
         window.addEventListener('offline', updateStatus);

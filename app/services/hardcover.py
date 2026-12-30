@@ -1166,6 +1166,17 @@ def _parse_series_entries(entries: list) -> list[dict]:
     return books
 
 
+def _series_list(rows) -> list[dict] | None:
+    """The books of a series' rows, None when there are none. When the query gave as
+    many rows as it may, the last book says so with `list_cut`: the route stores the
+    list as it is, and `series_completeness.build_result` reads the mark back."""
+    rows = objects(rows)
+    books = _parse_series_entries(rows)
+    if books and len(rows) >= _SERIES_ROWS:
+        books[-1]["list_cut"] = True
+    return books or None
+
+
 async def get_series_books(series_name: str, token: str, client: httpx.AsyncClient | None = None) -> list[dict] | None:
     """Fetch all books in a named series from Hardcover, ordered by position.
 
@@ -1205,7 +1216,7 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     data = await _graphql(query_root, {"name": series_name}, token=token, client=client)
     rows = objects(record(data).get("book_series"))
     if rows:
-        return _parse_series_entries(rows) or None
+        return _series_list(rows)
 
     query_fallback = f"""
     query ($name: String!) {{
@@ -1226,7 +1237,7 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     data = await _graphql(query_fallback, {"name": series_name}, token=token, client=client)
     series = objects(record(data).get("series"))
     if series:
-        return _parse_series_entries(series[0].get("book_series")) or None
+        return _series_list(series[0].get("book_series"))
 
     return None
 
