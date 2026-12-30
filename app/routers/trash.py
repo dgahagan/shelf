@@ -76,6 +76,14 @@ def _render_list(request: Request, db, *, status_code: int = 200, **state):
     )
 
 
+def _list_and_toast(request, db, message: str, toast_type: str = "success"):
+    """The list, and what one row's button did as a toast: a notice above the list
+    is out of view from about the fourth row on a phone."""
+    response = _render_list(request, db)
+    response.headers["HX-Trigger"] = items_common._toast_header(message, toast_type)
+    return response
+
+
 def _refuse(message: str) -> HTMLResponse:
     """A 400 whose only visible channel is the error toast: htmx never swaps
     a 4xx body, so the body is empty on purpose (G145)."""
@@ -163,7 +171,8 @@ async def restore_item(
     _=Depends(require_role("editor")),
 ):
     """Bring one item back from Trash. Idempotent: an item already live
-    answers the same list; one that does not exist is a 404.
+    answers the list and says that the row is not in Trash anymore; one that does
+    not exist is a 404.
 
     `render=scan` is the Scan page's in-Trash card asking: it answers with the
     `restored` scan card in that card's place, and logs the scan under the
@@ -173,7 +182,8 @@ async def restore_item(
     from_scan = render == "scan"
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if not item_write.restore_item(db, item_id) and not trash.item_is_live(db, item_id):
+        restored = item_write.restore_item(db, item_id)
+        if not restored and not trash.item_is_live(db, item_id):
             db.rollback()
             if not from_scan:
                 return _render_list(request, db, status_code=404, notice="not_found")
@@ -181,7 +191,11 @@ async def restore_item(
         else:
             db.commit()
             if not from_scan:
-                return _render_list(request, db)
+                # Already live: restored in another tab, so nothing happened here.
+                if restored:
+                    return _list_and_toast(
+                        request, db, i18n.ngettext("Restored %(num)s item.", "Restored %(num)s items.", 1) % {"num": 1})
+                return _list_and_toast(request, db, i18n.gettext("That row is not in Trash anymore."), "error")
             live = db.execute(
                 "SELECT media_type FROM items_live WHERE id = ?", (item_id,)
             ).fetchone()
@@ -212,7 +226,7 @@ async def restore_copy(
     `restore_copy` returns `None` for three reasons, so the state is read
     first, under the lock: no such copy is a 404; a copy whose item is in
     Trash is refused (restore the item — its copies come back with it); a
-    copy already live answers the list unchanged.
+    copy already live answers the list and says that it is not in Trash anymore.
     """
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -222,11 +236,14 @@ async def restore_copy(
             return _render_list(request, db, status_code=404, notice="not_found")
         if state == "item_trashed":
             db.rollback()
-            return _render_list(request, db, notice="restore_item_first")
+            return _list_and_toast(request, db, i18n.gettext(
+                "This copy's item is in Trash too — restore the item and its copies come back with it."), "error")
         if state == "trashed":
             item_copies.restore_copy(db, copy_id)
         db.commit()
-        return _render_list(request, db)
+        if state == "trashed":
+            return _list_and_toast(request, db, i18n.gettext("Restored the copy."))
+        return _list_and_toast(request, db, i18n.gettext("That row is not in Trash anymore."), "error")
 
 
 @router.delete("/items/{item_id}")

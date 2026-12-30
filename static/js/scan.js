@@ -543,6 +543,7 @@ function scanPage() {
                 label: outcome.label || t('done'),
                 title: outcome.title,
                 authors: outcome.authors,
+                notice: outcome.notice,
                 cover: outcome.cover,
                 type: type ? type.textContent.trim() : '',
                 addWord: add ? add.textContent.trim() : '',

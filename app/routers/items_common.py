@@ -538,8 +538,8 @@ def _upc_lookup_error(request, templates, upc_norm: str, media_type: str, mode: 
     """The "check connectivity" card for the UPC Item DB product lookup.
 
     Reached from that phase only, on a `transport_failed` `ProviderResult`:
-    `upcitemdb.lookup` records that for `httpx.TimeoutException` and
-    `httpx.NetworkError`, folding everything else into `no_match`, so an
+    `upcitemdb.lookup` records that for any `httpx.HTTPError`, folding
+    everything else into `no_match`, so an
     *unresolvable* barcode reaches the manual-add form while an *unreachable
     network* reaches this card. TMDb has no equivalent handler — a handler
     there would be dead code that reads as live (GOTCHAS G47).

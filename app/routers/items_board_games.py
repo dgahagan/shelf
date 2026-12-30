@@ -33,7 +33,7 @@ from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
-from app.routers import items_common, scan_check
+from app.routers import items_common, items_scan_modes, scan_check
 from app.services import bgg, bgg_tags, cover_fill, covers, fill_sessions, gameupc, item_write, player_limits, provider_result, restore_report, scan_outcome
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
@@ -309,6 +309,9 @@ async def scan_upc(request: Request, templates, upc_raw: str, location_id: int |
                             location_id=location_id, mode=mode, query=found["name"] or "",
                             search_status=search_status)
 
+    in_trash = items_scan_modes.unnamed_in_trash(request, templates, upc_raw, MEDIA_TYPE, mode)
+    if in_trash is not None:
+        return in_trash
     items_common._log_scan(upc_raw, MEDIA_TYPE, "not_found", mode=mode)
     return templates.TemplateResponse(
         request, "fragments/scan_result.html",

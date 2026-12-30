@@ -182,6 +182,8 @@ its home.
     date is required, and the start date is optional. An added read is
     always a finished one. On an item with no reads yet, the form sits
     under its own **Add a past read** heading.
+    A film, a game or a puzzle has its own words here, such as
+    **Add a past play**.
   - **Reads you import from Audiobookshelf** appear here like any other, and
     you can correct or delete them the same way. A read you delete is offered
     again the next time you check. See

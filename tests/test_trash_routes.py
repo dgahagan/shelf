@@ -109,6 +109,12 @@ def _install_lock_probe(monkeypatch, sql_prefix):
     return probe_results
 
 
+def _toast(resp):
+    """What the row's button did: a toast, since a notice over the list may be out of view."""
+    toast = json.loads(resp.headers["HX-Trigger"])["showToast"]
+    return toast["type"], toast["message"]
+
+
 class TestRestoreItem:
     def test_restores_with_loans_tags_and_copies_intact(self, editor_client, db):
         item_id, copies = _item_with_copies(db, "Round Trip")
@@ -119,6 +125,7 @@ class TestRestoreItem:
 
         resp = editor_client.post(f"/api/trash/items/{item_id}/restore")
         assert resp.status_code == 200
+        assert _toast(resp) == ("success", "Restored 1 item.")
         assert db.execute("SELECT 1 FROM items_live WHERE id = ?", (item_id,)).fetchone()
         assert db.execute(
             "SELECT COUNT(*) FROM item_tags WHERE item_id = ?", (item_id,)
@@ -133,7 +140,9 @@ class TestRestoreItem:
     def test_restoring_a_live_item_is_idempotent(self, editor_client, db):
         item_id = _item(db, "Already Live")
         db.commit()
-        assert editor_client.post(f"/api/trash/items/{item_id}/restore").status_code == 200
+        resp = editor_client.post(f"/api/trash/items/{item_id}/restore")
+        assert resp.status_code == 200
+        assert _toast(resp) == ("error", "That row is not in Trash anymore.")
 
     def test_restoring_a_missing_item_is_404(self, editor_client):
         assert editor_client.post("/api/trash/items/99999/restore").status_code == 404
@@ -147,6 +156,7 @@ class TestRestoreCopy:
 
         resp = editor_client.post(f"/api/trash/copies/{secondary}/restore")
         assert resp.status_code == 200
+        assert _toast(resp) == ("success", "Restored the copy.")
         row = db.execute("SELECT * FROM copies_live WHERE id = ?", (secondary,)).fetchone()
         assert row is not None and row["is_primary"] == 0
         assert db.execute(
@@ -203,7 +213,9 @@ class TestRestoreCopy:
         db.commit()
         before = dict(_physical_copy(db, secondary))
 
-        assert editor_client.post(f"/api/trash/copies/{secondary}/restore").status_code == 200
+        resp = editor_client.post(f"/api/trash/copies/{secondary}/restore")
+        assert resp.status_code == 200
+        assert _toast(resp) == ("error", "That row is not in Trash anymore.")
         assert dict(_physical_copy(db, secondary)) == before
 
     def test_missing_copy_is_404(self, editor_client):

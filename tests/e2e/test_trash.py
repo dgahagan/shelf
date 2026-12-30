@@ -179,6 +179,7 @@ def test_delete_from_item_page_then_restore_from_trash_brings_it_back(
             pg.locator(f'[data-testid="trash-restore-item-{item_id}"]').click()
 
         expect(pg.locator(f'[data-testid="trash-item-row-{item_id}"]')).to_have_count(0)
+        expect(pg.locator("#toast-container > div")).to_have_text("Restored 1 item.")
 
         pg.goto(f"{base}/item/{item_id}")
         pg.wait_for_load_state("networkidle")

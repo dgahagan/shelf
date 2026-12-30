@@ -14,6 +14,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
+from tests.e2e.test_scan_check import _check_card
 from tests.e2e.test_scan_failures import PAGES
 from tests.e2e.test_scan_queue import A, B, C, Held, _shown, _status
 from tests.e2e.test_scan_queue import scan_at as scan_at, shelf_id as shelf_id, where as where
@@ -233,6 +234,15 @@ def test_a_toast_kept_for_after_a_reload_is_said_there(pg):
     _hears(pg, ("polite", "Moved to Trash"))
 
 
+def test_a_new_display_name_is_said_after_the_reload_and_not_before(pg):
+    name = pg.locator("input[x-model='displayName']")
+    name.fill(name.input_value())
+    with pg.expect_navigation():
+        pg.get_by_test_id("account-section-profile").get_by_role("button", name="Save").click()
+    _hears(pg, ("polite", "Display name updated"))
+    expect(pg.get_by_test_id("account-name-result")).to_have_count(0)
+
+
 def test_the_sign_in_refusal_is_an_alert(live_server, page):
     page.goto(f"{live_server['url']}/login")
     expect(page.get_by_role("alert")).to_have_count(0)
@@ -335,6 +345,21 @@ def test_the_camera_result_is_said(scan):
     pg.evaluate("Alpine.$data(document.querySelector('[x-data=\"scanPage\"]')).scanPaused = false")
     pg.evaluate(fire, B)
     _hears(pg, ("assertive", "error: Scan failed"))
+
+
+def test_a_check_card_says_that_a_source_did_not_answer(scan):
+    pg, held = scan
+    unanswered = {"content_type": "text/html", "body": _check_card(A, unanswered="Open Library")}
+    notice = "Could not reach Open Library — check connectivity and try again."
+    _type(pg, A)
+    held.wait(1)
+    held.answer(**unanswered)
+    _hears(pg, ("polite", f"Check: Book {A} — Not added yet. {notice}"))
+
+    pg.unroute("**" + SCAN["api"])
+    pg.route("**" + SCAN["api"], lambda route: route.fulfill(**unanswered))
+    pg.evaluate("code => Alpine.$data(document.querySelector('[x-data=\"scanPage\"]')).onScan(code)", A)
+    _hears(pg, ("polite", f"check: Book {A}. {notice}"))
 
 
 def test_shelf_fill_says_each_result_once(scan_at):

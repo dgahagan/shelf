@@ -283,7 +283,7 @@
         <a href="{{ base_path }}/trash" data-testid="scan-copy-in-trash"
            class="inline-block mt-2 px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">{{ _('Open Trash') }}</a>
         {% elif status == 'in_trash' %}
-        <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('In Trash since %(date)s &mdash; restore it to lend, move or rate it', date=(deleted_at or '')[:10]) }}</p>
+        <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('In Trash since %(date)s', date=(deleted_at or '')[:10]) if mode in ('add', 'wishlist') else _('In Trash since %(date)s &mdash; restore it to lend, move or rate it', date=(deleted_at or '')[:10]) }}</p>
         {# A side-trip to a fixed route, so it does not read scan_action
            (G103): it restores this item whatever mode the scan ran in, and the
            route answers with the `restored` card in this card's place. #}

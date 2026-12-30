@@ -17,7 +17,7 @@ from fastapi import Request
 
 from app import i18n
 from app.config import HTTP_TIMEOUT
-from app.routers import items_common, items_film_scan
+from app.routers import items_common, items_film_scan, items_scan_modes
 from app.services import puzzles, scan_outcome, upcitemdb
 from app.services import upc as upc_svc
 
@@ -36,6 +36,9 @@ async def route_scan(request: Request, templates, upc_norm: str, media_type: str
     product = result.payload or {}
     title = " ".join((product.get("title") or "").split())
     if not title:
+        in_trash = items_scan_modes.unnamed_in_trash(request, templates, upc_norm, MEDIA_TYPE, mode)
+        if in_trash is not None:
+            return in_trash
         state = scan_outcome.not_found_status(result)
         items_common._log_scan(upc_norm, MEDIA_TYPE, "error" if state == "unavailable" else "not_found", mode=mode)
         return templates.TemplateResponse(

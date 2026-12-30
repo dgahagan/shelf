@@ -18,64 +18,64 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: static/js/app.js:108
+#: static/js/app.js:111
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr "此页面是为另一个人或另一个书库打开的，未保存任何内容。重新加载页面即可以当前身份继续。"
 
-#: static/js/app.js:117
+#: static/js/app.js:120
 msgid "This page is open for another person or library. Nothing was saved."
 msgstr "此页面是为另一个人或另一个书库打开的，未保存任何内容。"
 
-#: static/js/app.js:169 static/js/app.js:342 static/js/app.js:394
+#: static/js/app.js:172 static/js/app.js:350 static/js/app.js:402
 #: static/js/browse.js:53
 msgid "Done"
 msgstr "完成"
 
-#: static/js/app.js:261
+#: static/js/app.js:269
 msgid "Copy this link:"
 msgstr "复制此链接："
 
-#: static/js/app.js:293
+#: static/js/app.js:301
 msgid "Number pad"
 msgstr "数字键盘"
 
-#: static/js/app.js:293
+#: static/js/app.js:301
 msgid "Full keyboard"
 msgstr "完整键盘"
 
-#: static/js/app.js:564 static/js/browse.js:972 static/js/components-item.js:24
+#: static/js/app.js:572 static/js/browse.js:972 static/js/components-item.js:24
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "请求过多——请在 {n} 秒后重试"
 
-#: static/js/app.js:567
+#: static/js/app.js:575
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "超出 {size} MB 的上限"
 
-#: static/js/app.js:570
+#: static/js/app.js:578
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: static/js/app.js:697 static/js/components-item.js:33
+#: static/js/app.js:705 static/js/components-item.js:33
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr "操作未成功。请重新加载页面查看已保存的内容，然后重试。"
 
-#: static/js/app.js:742 static/js/components-item.js:34
+#: static/js/app.js:750 static/js/components-item.js:34
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Shelf 无响应。如果你做了更改，请重新加载以确认是否已保存。"
 
-#: static/js/app.js:814 static/js/app.js:826 static/js/browse.js:961
-#: static/js/csrf.js:135 static/js/scan.js:656 static/js/shelf-fill.js:377
+#: static/js/app.js:822 static/js/app.js:834 static/js/browse.js:961
+#: static/js/csrf.js:135 static/js/scan.js:657 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "你已退出登录。请登录后重试。"
 
-#: static/js/app.js:815
+#: static/js/app.js:823
 msgid "Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page."
 msgstr ""
 
-#: static/js/app.js:834 static/js/app.js:1258 static/js/scan-queue.js:196
-#: static/js/scan.js:714 static/js/shelf-fill.js:442
+#: static/js/app.js:842 static/js/app.js:1266 static/js/scan-queue.js:196
+#: static/js/scan.js:715 static/js/shelf-fill.js:442
 msgid "Scan failed"
 msgstr "扫码失败"
 
@@ -301,8 +301,8 @@ msgstr "已同步到 Hardcover"
 #: static/js/components-item.js:574 static/js/components-settings.js:208
 #: static/js/components-settings.js:407 static/js/components-settings.js:492
 #: static/js/components-settings.js:534 static/js/components-settings.js:556
-#: static/js/components-settings.js:578 static/js/components.js:362
-#: static/js/components.js:455 static/js/komga-settings.js:71
+#: static/js/components-settings.js:578 static/js/components.js:366
+#: static/js/components.js:459 static/js/komga-settings.js:71
 #: static/js/romm-settings.js:56
 msgid "Connection failed"
 msgstr "连接失败"
@@ -390,7 +390,7 @@ msgid "covers"
 msgstr "封面"
 
 #: static/js/components-settings.js:47 static/js/components-settings.js:651
-#: static/js/scan.js:649 static/js/scan.js:656 static/js/scan.js:714
+#: static/js/scan.js:650 static/js/scan.js:657 static/js/scan.js:715
 #: static/js/shelf-fill.js:370 static/js/shelf-fill.js:377
 #: static/js/shelf-fill.js:442
 msgid "error"
@@ -410,9 +410,9 @@ msgstr "显示详情（{count} 个条目）"
 msgid "Show details ({count} items)"
 msgstr "显示详情（{count} 个条目）"
 
-#: static/js/components-settings.js:154 static/js/components.js:329
-#: static/js/components.js:403 static/js/components.js:495
-#: static/js/components.js:527 static/js/komga-settings.js:11
+#: static/js/components-settings.js:154 static/js/components.js:333
+#: static/js/components.js:407 static/js/components.js:499
+#: static/js/components.js:531 static/js/komga-settings.js:11
 #: static/js/romm-settings.js:10
 msgid "Request failed"
 msgstr "请求失败"
@@ -855,6 +855,7 @@ msgid "Could not save feature settings"
 msgstr "无法保存功能设置"
 
 #: static/js/components.js:157 static/js/components.js:160
+#: static/js/components.js:198
 msgid "Could not save. Try again."
 msgstr "无法保存，请重试。"
 
@@ -862,19 +863,19 @@ msgstr "无法保存，请重试。"
 msgid "Shelf could not confirm this change. The box is ticked to be safe. Reload the page to see what is saved."
 msgstr "Shelf 未能确认此更改。为安全起见，该选项保持勾选。重新加载页面可查看已保存的内容。"
 
-#: static/js/components.js:209
+#: static/js/components.js:213
 msgid "Could not change the language"
 msgstr "无法切换语言"
 
-#: static/js/components.js:230
+#: static/js/components.js:234
 msgid "Could not change the theme"
 msgstr "无法切换主题"
 
-#: static/js/components.js:236
+#: static/js/components.js:240
 msgid "Shelf could not confirm the change of theme. Load the page again to see it."
 msgstr "Shelf 未能确认主题切换。重新加载页面即可看到当前主题。"
 
-#: static/js/components.js:274
+#: static/js/components.js:278
 msgid "Could not save the start page"
 msgstr "无法保存起始页"
 
@@ -1375,11 +1376,11 @@ msgstr "扫码将条目标记为已读或已完成。"
 msgid "Could not load recent scans"
 msgstr "无法加载最近的扫码记录"
 
-#: static/js/scan.js:375 static/js/scan.js:612
+#: static/js/scan.js:375 static/js/scan.js:613
 msgid "Select a borrower first"
 msgstr "请先选择借阅人"
 
-#: static/js/scan.js:378 static/js/scan.js:616
+#: static/js/scan.js:378 static/js/scan.js:617
 msgid "Select a location first"
 msgstr "请先选择位置"
 
@@ -1391,23 +1392,23 @@ msgstr "无位置"
 msgid "done"
 msgstr "已完成"
 
-#: static/js/scan.js:697
+#: static/js/scan.js:698
 msgid "Choose the matching game below"
 msgstr "请在下方选择匹配的游戏"
 
-#: static/js/scan.js:698
+#: static/js/scan.js:699
 msgid "Choose the matching release below"
 msgstr "请在下方选择匹配的发行版"
 
-#: static/js/scan.js:699
+#: static/js/scan.js:700
 msgid "Choose the matching title below"
 msgstr "请在下方选择匹配的作品"
 
-#: static/js/scan.js:700
+#: static/js/scan.js:701
 msgid "Choose the matching book below"
 msgstr "请在下方选择匹配的图书"
 
-#: static/js/scan.js:700
+#: static/js/scan.js:701
 msgid "Type the five digits below"
 msgstr "请在下方输入五位数字"
 
@@ -1427,152 +1428,152 @@ msgstr "摄像头访问失败。请检查浏览器权限和 HTTPS。"
 msgid "These scans were made in another library. Switch to it to sync them."
 msgstr "这些扫码记录是在另一个书库中产生的。切换到该书库即可同步。"
 
-#: static/js/store.js:440
+#: static/js/store.js:442
 msgid "Sign in to Shelf to sync your queued scans."
 msgstr "登录 Shelf 以同步排队中的扫码记录。"
 
-#: static/js/store.js:442
+#: static/js/store.js:444
 msgid "Store Mode is turned off on this Shelf. Your queued scans are kept."
 msgstr "此 Shelf 已关闭书店模式。排队中的扫码记录会保留。"
 
-#: static/js/store.js:443
+#: static/js/store.js:445
 msgid "Your role in this library cannot add to the wishlist. Your queued scans are kept."
 msgstr ""
 
-#: static/js/store.js:497
+#: static/js/store.js:499
 msgid "1 barcode didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "1 个条码未能清晰识别 — 已存入心愿单，稍后再修正。"
 
-#: static/js/store.js:498
+#: static/js/store.js:500
 #, python-brace-format
 msgid "{count} barcodes didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "{count} 个条码未能正确识别——已存入心愿单，稍后修正。"
 
-#: static/js/store.js:502
+#: static/js/store.js:504
 msgid "1 restored from Trash."
 msgstr "1 个已从回收站恢复。"
 
-#: static/js/store.js:503
+#: static/js/store.js:505
 #, python-brace-format
 msgid "{count} restored from Trash."
 msgstr "已从回收站恢复 {count} 个。"
 
-#: static/js/store.js:566 static/js/store.js:651
+#: static/js/store.js:568 static/js/store.js:653
 msgid "Already queued for your wishlist."
 msgstr "已在心愿单队列中。"
 
-#: static/js/store.js:570
+#: static/js/store.js:572
 msgid "Added to sync queue — syncing now…"
 msgstr "已加入同步队列 — 正在同步…"
 
-#: static/js/store.js:571
+#: static/js/store.js:573
 msgid "Queued — will be added to your wishlist when back online."
 msgstr "已排队 — 恢复联网后将加入心愿单。"
 
-#: static/js/store.js:616
+#: static/js/store.js:618
 msgid "OWNED"
 msgstr "已拥有"
 
-#: static/js/store.js:622
+#: static/js/store.js:624
 msgid "ON WISHLIST"
 msgstr "已在心愿单"
 
-#: static/js/store.js:629
+#: static/js/store.js:631
 #, python-brace-format
 msgid "ISBN {code}"
 msgstr "ISBN {code}"
 
-#: static/js/store.js:629
+#: static/js/store.js:631
 #, python-brace-format
 msgid "Barcode {code}"
 msgstr ""
 
-#: static/js/store.js:633
+#: static/js/store.js:635
 msgid "This barcode was not read correctly. Scan it again."
 msgstr ""
 
-#: static/js/store.js:637
+#: static/js/store.js:639
 msgid "A magazine barcode does not say which issue it is. Search your titles below."
 msgstr ""
 
-#: static/js/store.js:641
+#: static/js/store.js:643
 msgid "Shelf cannot check a barcode of eight digits. Search your titles below."
 msgstr ""
 
-#: static/js/store.js:648
+#: static/js/store.js:650
 msgid "NOT IN LIBRARY"
 msgstr "书库中没有"
 
-#: static/js/store.js:652
+#: static/js/store.js:654
 msgid "Not saved, because you can only look in this library."
 msgstr ""
 
-#: static/js/store.js:653
+#: static/js/store.js:655
 msgid "Not saved. The same title can have another barcode, so search your titles below."
 msgstr ""
 
-#: static/js/store.js:657
+#: static/js/store.js:659
 #, python-brace-format
 msgid "Also in {libraries}"
 msgstr "{libraries} 中也有"
 
-#: static/js/store.js:668
+#: static/js/store.js:670
 msgid "This device has no list of your discs, games and music yet. Open Store Mode once while it can reach Shelf."
 msgstr ""
 
-#: static/js/store.js:744
+#: static/js/store.js:746
 msgid "Owned"
 msgstr ""
 
-#: static/js/store.js:744
+#: static/js/store.js:746
 msgid "On wishlist"
 msgstr ""
 
-#: static/js/store.js:751
+#: static/js/store.js:753
 #, python-brace-format
 msgid "and {count} more"
 msgstr ""
 
-#: static/js/store.js:754
+#: static/js/store.js:756
 msgid "No title on this device matches. Check the spelling."
 msgstr ""
 
-#: static/js/store.js:773 static/js/store.js:795
+#: static/js/store.js:775 static/js/store.js:797
 msgid "Scan with Camera"
 msgstr "用摄像头扫码"
 
-#: static/js/store.js:791
+#: static/js/store.js:793
 msgid "Stop Camera"
 msgstr "关闭摄像头"
 
-#: static/js/store.js:801
+#: static/js/store.js:803
 msgid "Camera unavailable — use manual entry."
 msgstr "摄像头不可用 — 请手动输入。"
 
-#: static/js/store.js:842
+#: static/js/store.js:844
 #, python-brace-format
 msgid "{count} title cached"
 msgstr "已缓存 {count} 个书名"
 
-#: static/js/store.js:842
+#: static/js/store.js:844
 #, python-brace-format
 msgid "{count} titles cached"
 msgstr "已缓存 {count} 个书名"
 
-#: static/js/store.js:842
+#: static/js/store.js:844
 msgid "No library data cached yet"
 msgstr "尚未缓存书库数据"
 
-#: static/js/store.js:844
+#: static/js/store.js:846
 #, python-brace-format
 msgid "synced {when}"
 msgstr "同步于 {when}"
 
-#: static/js/store.js:846
+#: static/js/store.js:848
 msgid "online"
 msgstr "在线"
 
-#: static/js/store.js:846
+#: static/js/store.js:848
 msgid "offline"
 msgstr "离线"
 

@@ -75,7 +75,7 @@
     {% set add_form %}
         <form hx-post="{{ base_path }}/api/items/{{ item.id }}/reads" hx-target="#reading-status-section" hx-swap="outerHTML"
               class="mt-3 text-xs text-shelf-muted" data-testid="read-add-form">
-            <p class="font-medium">{{ _('Add a past read') }}</p>
+            <p class="font-medium">{{ _(sl.add_past) }}</p>
             <div class="mt-1 flex flex-wrap items-end gap-2">
                 <label class="flex flex-col gap-0.5">
                     <span>{{ _('Started') }}</span>
@@ -137,7 +137,7 @@
     </details>
     {% else %}
     <details class="mt-2" data-testid="read-add-disclosure"{% if history_open %} open{% endif %}>
-        <summary class="py-2 text-xs text-shelf-muted cursor-pointer hover:text-shelf-text" data-testid="read-add-summary"{% if focus_after_delete %} autofocus{% endif %}>{{ _('Add a past read') }}</summary>
+        <summary class="py-2 text-xs text-shelf-muted cursor-pointer hover:text-shelf-text" data-testid="read-add-summary"{% if focus_after_delete %} autofocus{% endif %}>{{ _(sl.add_past) }}</summary>
         {{ add_form }}
     </details>
     {% endif %}

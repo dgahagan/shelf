@@ -27,14 +27,14 @@ pytestmark = pytest.mark.e2e
 CHIPS = "000000000000"
 
 
-def _check_card(code, title=None, picked="", **shown):
+def _check_card(code, title=None, picked="", unanswered="", **shown):
     title = title or f"Book {code}"
     record = {"title": title, "subtitle": "", "authors": "Frank Herbert", "publisher": "Chilton",
               "publish_year": 1965, "media_type": "book", "code": code, **shown}
     return template_env().get_template("fragments/scan_check.html").render(
         status="scan_check", ticket=f"ticket-{code}", note="", wishlist=False, shown=record,
         title_only=False, media_type_label="Book", picked_label=picked, location_name="", tags=[],
-        status_word="", also_in=[])
+        status_word="", also_in=[], search_status="offline" if unanswered else "", search_provider=unanswered)
 
 
 def _html(body):

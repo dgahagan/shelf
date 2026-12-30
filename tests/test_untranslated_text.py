@@ -293,7 +293,7 @@ def test_stats_names_no_location_apart_from_a_shelf_called_unassigned(admin_clie
     def rows():
         page = admin_client.get("/stats").text
         part = _between(page, "<!-- By Location -->", "<!-- Recent Additions -->")
-        return re.findall(r"<span>([^<]*)</span>\s*<span[^>]*>(\d+)</span>", part)
+        return re.findall(r"<span[^>]*>([^<]*)</span>\s*<span[^>]*>(\d+)</span>", part)
 
     assert rows() == [("Unassigned", "2"), ("Unassigned", "1")]
     # The plain "Unassigned" is the heading over books in no series.

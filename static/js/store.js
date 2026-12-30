@@ -433,10 +433,12 @@
                     return { results: [], mismatch: true };
                 });
             }
-            if (r.status === 401 || r.status === 403) {
+            // Without a session the request ends on the sign-in page, with a 200 (G117).
+            var signedOut = r.redirected || r.status === 401;
+            if (signedOut || r.status === 403) {
                 var hint = $('sync-hint');
                 return r.json().catch(function () { return null; }).then(function (body) {
-                    hint.textContent = r.status === 401
+                    hint.textContent = signedOut
                         ? t('Sign in to Shelf to sync your queued scans.')
                         : body && body.error === 'feature_disabled'
                             ? t('Store Mode is turned off on this Shelf. Your queued scans are kept.')

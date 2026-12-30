@@ -152,7 +152,8 @@ catalogue apps below are read as they are.
   releases back into an empty library. In a CSV from anywhere else, a second row
   with the same title, director and type, and no ISBN, is the same film listed
   twice, and is [left out](#rows-not-imported).
-- **`piece_count`** — a whole number from 1 to 100,000. When two items share a
+- **`piece_count`** — a whole number from 1 to 100,000. The forms a
+  spreadsheet writes, `1,000` and `1000.0`, are read too. When two items share a
   title, creator and type, an **Update** leaves the piece count of both alone, as
   it does the disc format.
 - **`digitization`** — `done`, `verified` or `skipped`, in any case. For an

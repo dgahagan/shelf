@@ -125,6 +125,33 @@ class TestWords:
         assert config.publisher_label("board_game") == config.publisher_label(None) == "Publisher"
         assert config.creator_label("puzzle") == "Artist"
 
+    @pytest.mark.parametrize("media_type, heading", [
+        ("book", "Add a past read"), ("dvd", "Add a past viewing"), ("video_game", "Add a past play"),
+        ("board_game", "Add a past play"), ("puzzle", "Add a past completion")])
+    def test_the_form_for_an_earlier_finish_has_the_words_of_the_type(self, admin_client, db, media_type, heading):
+        item_id = _insert_item(db, title="Old Harbour", isbn=None, media_type=media_type)
+        db.commit()
+        page = admin_client.get(f"/item/{item_id}").text
+        assert heading in page
+        assert ("past read" in page) is (media_type == "book")
+        refused = admin_client.post(f"/api/items/{item_id}/reads", data={"started": "2020-01-01", "ended": ""}).text
+        assert 'data-testid="read-error"' in refused
+        assert ("past read" in refused) is (media_type == "book")
+        added = admin_client.post(f"/api/items/{item_id}/reads", data={"started": "", "ended": "2020-01-01"})
+        assert ("Read added" in added.headers["HX-Trigger"]) is (media_type == "book")
+        assert ("Delete this read?" in added.text) is (media_type == "book")
+
+    @pytest.mark.parametrize("types, words", [
+        (["puzzle"], "1 item on this wishlist"), (["board_game", "book"], "2 items on this wishlist"),
+        (["book"], "1 book on this wishlist"), (["book", "comic"], "2 books on this wishlist")])
+    def test_a_shared_wishlist_says_books_only_of_books(self, admin_client, db, types, words):
+        for n, media_type in enumerate(types):
+            _insert_item(db, title=f"Wish {n}", isbn=None, media_type=media_type, owned=0, wishlisted=True)
+        db.commit()
+        admin_client.post("/api/share", data={"scope": "wishlist"})
+        token = db.execute("SELECT token FROM share_links").fetchone()[0]
+        assert words in admin_client.get(f"/share/{token}").text
+
     def test_a_finished_puzzle_is_counted_as_completed(self, admin_client, db):
         item_id = _puzzle(db)
         done = admin_client.post(f"/api/items/{item_id}/reading-status", data={"status": "read"})
@@ -208,6 +235,29 @@ class TestScan:
         page = _scan(editor_client)
         assert 'data-scan-status="added"' not in page and 'data-scan-status="not_found"' not in page
         assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+
+    @pytest.mark.parametrize("mode", ["add", "wishlist"])
+    def test_a_board_game_in_trash_is_found(self, editor_client, db, upc_db, mode):
+        item_id = _insert_item(db, title="Old Harbour", isbn=None, media_type="board_game", upc=UPC)
+        item_write.trash_item(db, item_id)
+        db.commit()
+        page = _scan(editor_client, mode=mode)
+        assert 'data-scan-status="in_trash"' in page and "Old Harbour" in page
+        assert f"/api/trash/items/{item_id}/restore" in page and "to lend, move" not in page
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
+    def test_a_puzzle_in_trash_gets_the_form_which_makes_it_owned(self, editor_client, db, upc_db):
+        """The form does more than Restore does; also with a board game in Trash beside it."""
+        for kind in ("board_game", "puzzle"):
+            item_write.trash_item(db, _insert_item(db, title="Old", isbn=None, media_type=kind, upc=UPC, owned=0))
+        db.commit()
+        assert 'data-scan-status="not_found"' in _scan(editor_client)
+
+    def test_a_named_puzzle_is_added_beside_a_board_game_in_trash(self, editor_client, db, upc_db):
+        item_write.trash_item(db, _insert_item(db, title="Wrong Type", isbn=None, media_type="board_game", upc=UPC))
+        db.commit()
+        upc_db.names("Old Harbour 1000 Piece Jigsaw Puzzle")
+        assert 'data-scan-status="added"' in _scan(editor_client)
 
     def test_auto_never_guesses_a_puzzle(self, editor_client, db, upc_db, monkeypatch):
         upc_db.names("Old Harbour 1000 Piece Jigsaw Puzzle", "Trefl")
@@ -367,7 +417,11 @@ class TestInAndOut:
         assert (got["media_type"], got["piece_count"], got["publisher"]) == ("puzzle", 1000, "Trefl")
 
     @pytest.mark.parametrize("cell, stored, told", [("500", 500, False), ("", 1000, False), ("0", 1000, False),
-                                                    ("many", 1000, True), ("900000", 1000, True)])
+                                                    ("many", 1000, True), ("900000", 1000, True),
+                                                    ("500.0", 500, False), ('"1,500"', 1500, False),
+                                                    ('"1,500.00"', 1500, False), ("0.0", 1000, False),
+                                                    ("1.500", 1000, True), ("500.5", 1000, True),
+                                                    ('"1,50"', 1000, True)])
     def test_an_update_sets_a_count_it_can_read(self, admin_client, db, cell, stored, told):
         _puzzle(db, piece_count=1000)
         page = self._import(admin_client, f"title,media_type,piece_count\nOld Harbour,puzzle,{cell}\n", "update")

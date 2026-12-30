@@ -66,6 +66,7 @@ function scanCardOutcome(root, needsPlacement) {
     var coverEl = root.querySelector('[data-scan-cover]');
     var badgeEl = root.querySelector('[data-scan-badge]');
     var detailEl = root.querySelector('[data-scan-detail]');
+    var noticeEl = root.querySelector('[data-search-status]');
     return {
         status: status,
         ok: !unplaced && SCAN_OK_STATUSES.indexOf(status) !== -1,
@@ -75,6 +76,8 @@ function scanCardOutcome(root, needsPlacement) {
         title: titleEl ? titleEl.textContent.trim() : null,
         authors: authorsEl ? authorsEl.textContent.trim() : null,
         detail: detailEl ? detailEl.textContent.trim() : null,
+        // On a check card: a source that did not answer, or refused.
+        notice: noticeEl ? noticeEl.textContent.trim() : null,
         cover: coverEl ? coverEl.getAttribute('src') : null
     };
 }
@@ -192,10 +195,14 @@ function scanCardToast(root) {
         urgent: !outcome.ok && !outcome.warn && !outcome.info};
 }
 
-// What a screen reader hears of a card: the same as the toast. While more scans wait,
-// only the status and the title, or the voice falls far behind the scanner.
+// What a screen reader hears of a card: the same as the toast, and the notice about a
+// source that did not answer, which is read on the card. While more scans wait, only
+// the status and the title, or the voice falls far behind the scanner.
 function spokenCard(outcome, label, text, isError) {
-    if (isError || !document.querySelector('form[data-scan-queue-waiting]')) return text;
+    if (isError) return text;
+    if (!document.querySelector('form[data-scan-queue-waiting]')) {
+        return text + (outcome.notice ? '. ' + outcome.notice : '');
+    }
     return label + (outcome.title ? ': ' + capScanTitle(outcome.title) : '');
 }
 
@@ -204,7 +211,8 @@ function spokenCard(outcome, label, text, isError) {
 function announceOverlay(result) {
     if (!result || !window.shelfAnnounce) return;
     var title = result.title || result.isbn || result.code;
-    shelfAnnounce([result.label, title && capScanTitle(title)].filter(Boolean).join(': '),
+    shelfAnnounce([result.label, title && capScanTitle(title)].filter(Boolean).join(': ') +
+        (result.notice ? '. ' + result.notice : ''),
         !result.ok && !result.warn && !result.info);
 }
 
@@ -756,7 +764,7 @@ document.body.addEventListener('htmx:beforeSend', function(evt) {
 //   follows it, whatever sent the request: after a reload the page belongs to somebody
 //   else, and what was typed or scanned is gone with nothing to explain it. The page
 //   stays and says why. The header is only the mark that tells this 409 from others.
-// - A form marked data-keep-signed-out (the edit form) keeps the page when its session
+// - A sender marked data-keep-signed-out (the edit form, the tags of a series) keeps the page when its session
 //   has expired, on any page: the 401 with HX-Redirect would lead to the sign-in page,
 //   and what was typed would be lost. The same for the 403 with HX-Redirect of a role
 //   that was taken away. While the message is up, a repeat renews it.

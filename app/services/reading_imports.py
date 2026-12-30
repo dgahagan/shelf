@@ -404,9 +404,16 @@ def _generic_disc_format(drops: list, row: dict) -> str | None:
         return None
 
 
+# What a spreadsheet makes of 1000: "1,000", "1000.0", "1,000.00". Three zeros after
+# the point are left alone, because "1.000" is one thousand in many countries.
+_SPREADSHEET_COUNT = re.compile(r"([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.0{1,2})?")
+
+
 def _generic_piece_count(drops: list, row: dict) -> int | None:
     """The `piece_count` cell, or None for no opinion: blank, 0 or unreadable."""
-    count = _whole_number(drops, "piece_count", row.get("piece_count"))
+    text = (row.get("piece_count") or "").strip()
+    written = _SPREADSHEET_COUNT.fullmatch(text)
+    count = _whole_number(drops, "piece_count", written[1].replace(",", "") if written else text)
     try:
         return puzzles.parse_pieces(count)
     except ValueError:

@@ -19,8 +19,9 @@ from app.database import get_db
 from app.routers import items_common, scan_copy_left
 from app.services import audits
 from app.services import barcode_resolve
-from app.services import item_copies
+from app.services import item_copies, item_write
 from app.services import reading
+from app.services import upc as upc_svc
 from app.services.item_write import ItemValueError, update_item_fields
 
 
@@ -360,6 +361,23 @@ def _scan_mode_in_trash(request, templates, item: dict, raw: str, mode: str, *,
          "authors": item.get("authors"), "deleted_at": item.get("deleted_at"),
          "copy_in_trash": item.get("copy_in_trash"), "copy_number": item.get("copy_number")},
     )
+
+
+def unnamed_in_trash(request, templates, raw: str, media_type: str, mode: str):
+    """Add/Wishlist, for a barcode no source knows, picked as a puzzle or a board
+    game: the in-Trash card if an item of another type holds it in Trash, else `None`.
+
+    The insert restores a trashed item of the picked type alone, and does more than
+    Restore: it makes a wished item owned and gives the default tags. So one of the
+    picked type goes on to the add-by-hand form. A barcode a source can name is filed.
+    """
+    with get_db() as db:
+        if item_write.trashed_holder(db, {"upc": upc_svc.normalize_upc(raw), "media_type": media_type}):
+            return None
+    match = barcode_resolve.resolve(raw)
+    if not match or not match.get("deleted_at"):
+        return None
+    return _scan_mode_in_trash(request, templates, match, raw, mode)
 
 
 def _copy_label_duplicate(request, templates, raw: str, mode: str):

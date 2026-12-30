@@ -310,8 +310,9 @@ async def lookup(upc: str, client: httpx.AsyncClient) -> provider_result.Provide
     existed for — an unresolvable UPC must reach the scan page's "not found"
     manual-add form rather than an error.
 
-    **A transport failure is not one of those.** `httpx.TimeoutException` and
-    `httpx.NetworkError` are recorded as `transport_failed` rather than folded
+    **A transport failure is not one of those.** Every `httpx.HTTPError` (no
+    connection, a timeout, a connection closed without an answer) is recorded
+    as `transport_failed` rather than folded
     into `no_match`, so `_scan_upc` can render the connectivity card and log
     the scan as `error`. Offline is not "no such record" (GOTCHAS G47).
 
@@ -338,7 +339,7 @@ async def lookup(upc: str, client: httpx.AsyncClient) -> provider_result.Provide
             "brand": item.get("brand"),
             "images": item.get("images") or [],
         }, status=resp.status_code)
-    except (httpx.TimeoutException, httpx.NetworkError):
+    except httpx.HTTPError:
         # Offline is not "no such record". `_scan_upc` renders the
         # connectivity card and logs the scan as `error` off this outcome;
         # telling a self-hoster with broken DNS that the disc was not found

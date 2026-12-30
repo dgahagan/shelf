@@ -112,8 +112,8 @@
         <div class="space-y-3">
             {% for row in by_location %}
             <div>
-                <div class="flex justify-between text-sm mb-1">
-                    <span>{{ row.name if row.name is not none else pgettext('location', 'Unassigned') }}</span>
+                <div class="flex justify-between gap-3 text-sm mb-1">
+                    <span class="min-w-0 wrap-anywhere">{{ row.name if row.name is not none else pgettext('location', 'Unassigned') }}</span>
                     <span class="text-shelf-muted">{{ row.c }}</span>
                 </div>
                 <div class="w-full bg-shelf-bg rounded-full h-2">

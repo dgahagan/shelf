@@ -9,7 +9,7 @@
     <a href="{{ base_path }}/item/{{ item.id }}{% if back.key %}?from={{ back.key }}{% endif %}" class="text-shelf-muted hover:text-shelf-text text-sm mb-4 inline-block">&larr; {{ _('Back to item') }}</a>
 
     <div class="flex items-center justify-between gap-4 mb-6">
-        <div>
+        <div class="min-w-0 wrap-anywhere">
             <p class="text-xs uppercase tracking-wider text-shelf-muted">{{ _('Edit item') }}</p>
             <h1 class="text-2xl font-bold mt-1">{{ item.title }}</h1>
         </div>

@@ -312,8 +312,9 @@ class TestLookup:
 
     @pytest.mark.parametrize(
         "exc",
-        [httpx.ConnectError("offline"), httpx.ReadTimeout("slow")],
-        ids=["connect-error", "read-timeout"],
+        [httpx.ConnectError("offline"), httpx.ReadTimeout("slow"),
+         httpx.RemoteProtocolError("Server disconnected without sending a response.")],
+        ids=["connect-error", "read-timeout", "closed-without-an-answer"],
     )
     async def test_a_transport_failure_propagates(self, exc, fake_fetch):
         """Offline is not "no such record" (GOTCHAS G47).
@@ -322,9 +323,8 @@ class TestLookup:
         Exception` swallowed a broken resolver into `None`, so a self-hoster
         with no DNS was told the disc was not found and the scan was logged
         `not_found`. `_scan_upc`'s connectivity handler was dead code that
-        read as live. `httpx.NetworkError` covers ConnectError/ReadError/
-        WriteError/CloseError; TimeoutException is a separate branch of the
-        hierarchy and needs naming.
+        read as live. A connection that the server closes is a ProtocolError,
+        which is neither a NetworkError nor a TimeoutException.
         """
         fake_fetch.side_effect = exc
         result = await upcitemdb.lookup("1", object())

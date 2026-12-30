@@ -62,6 +62,8 @@ class StatusLabels:
     # The in-progress button's label while the status is "read": pressing it
     # starts a new read of something already finished.
     again: str
+    # The heading of the form that adds an earlier finish with its dates.
+    add_past: str
 
     def options(self):
         """[(stored value, word)] for every reading status, in READING_STATUSES order."""
@@ -79,24 +81,29 @@ class StatusLabels:
 READ_LABELS = StatusLabels(
     "read", N_("Want to Read"), N_("Reading"), N_("Read"), N_("read"),
     N_("Paused"), N_("Did not finish"), N_("Read again"),
+    N_("Add a past read"),
 )
 WATCH_LABELS = StatusLabels(
     "watch", N_("Want to Watch"), N_("Watching"), N_("Watched"), N_("watched"),
     N_("Paused"), N_("Stopped watching"), N_("Watch again"),
+    N_("Add a past viewing"),
 )
 PLAY_LABELS = StatusLabels(
     "play", N_("Want to Play"), N_("Playing"), N_("Played"), N_("played"),
     N_("Paused"), N_("Dropped"), N_("Play again"),
+    N_("Add a past play"),
 )
 # A jigsaw puzzle is done, not played.
 PUZZLE_LABELS = StatusLabels(
     "puzzle", N_("Want to Do"), N_("In progress"), N_("Completed"), N_("completed"),
     N_("Paused"), N_("Did not finish"), N_("Do again"),
+    N_("Add a past completion"),
 )
 # For places that show several types at once.
 NEUTRAL_LABELS = StatusLabels(
     "neutral", N_("Want to"), N_("In progress"), N_("Finished"), N_("finished"),
     N_("Paused"), N_("Did not finish"), N_("Start again"),
+    N_("Add a past finish"),
 )
 
 # Overrides only, as CREATOR_LABELS does; every other type reads.

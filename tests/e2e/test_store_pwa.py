@@ -143,6 +143,27 @@ def test_sync_now_sends_a_scan_whose_own_sync_failed(live_server, browser, setup
         ctx.close()
 
 
+def test_sync_now_without_a_session_says_to_sign_in(live_server, browser, setup_admin):
+    """Shelf answers a signed-out request with a redirect to the sign-in page, so the
+    page reads a 200 and no 401. The scan stays."""
+    ctx = browser.new_context()
+    try:
+        pg = _login(live_server, ctx, setup_admin)
+        pg.goto(f"{live_server['url']}/store")
+        expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles? cached"), timeout=10_000)
+        ctx.clear_cookies()
+        hint = pg.locator("#sync-hint")
+        pg.get_by_test_id("isbn-input").fill(SYNC_NOW_ISBN)
+        pg.get_by_test_id("check-button").click()
+        expect(hint).to_have_text("Sign in to Shelf to sync your queued scans.")
+        pg.get_by_test_id("sync-now").click()
+        expect(hint).to_be_visible()
+        expect(pg.get_by_test_id("queue-count")).to_have_text("1")
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
 NEITHER_ISBN = "9789010000392"
 
 

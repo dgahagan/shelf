@@ -6,6 +6,32 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.174.0] - 2026-12-30
+
+Ten small faults that turned up while testing the last releases.
+
+### Changed
+
+- **Puzzles, games and films have their own words for an earlier finish**, such as "Add a past play". A shared
+  wishlist says "items" when it holds more than books.
+
+### Fixed
+
+- **When UPC Item DB closes the connection, a scan says that the lookup failed.** Before, it said "Not found", as if
+  the barcode were unknown.
+- **A board game in Trash is found when you scan it as a puzzle, and a puzzle when you scan it as a board game**, if
+  no source knows the barcode. The card offers Restore.
+- **CSV import reads a piece count the way a spreadsheet writes it**, such as `1,000` or `1000.0`.
+- **Restoring one item or copy from Trash now shows a message.**
+- **If your role was changed while a series page was open, saving its tags or location keeps the page and says why.**
+  Before, it led to Home without a message.
+- **On a phone, a very long word in a title or a location no longer makes an item's pages or Stats scroll sideways.**
+- **Saving your display name while offline or signed out says that it failed.** Before, nothing happened and the Save
+  button stayed off.
+- **Store Mode: Sync now tells you to sign in when you are signed out.** Your scans stay in the list.
+- **Screen readers** can read "Display name updated" to the end, and with "Check before adding" on they also say that a
+  source did not answer.
+
 ## [0.173.0] - 2026-12-30
 
 Jigsaw puzzles get a place of their own in your library, and notifications speak the language of the person who
@@ -11244,6 +11270,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.174.0]: https://github.com/dgahagan/shelf/releases/tag/v0.174.0
 [0.173.0]: https://github.com/dgahagan/shelf/releases/tag/v0.173.0
 [0.172.0]: https://github.com/dgahagan/shelf/releases/tag/v0.172.0
 [0.171.0]: https://github.com/dgahagan/shelf/releases/tag/v0.171.0

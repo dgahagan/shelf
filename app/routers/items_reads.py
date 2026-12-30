@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse
 
 from app import household, i18n
 from app.auth import require_role
+from app.config import READ_LABELS, status_labels
 from app.database import get_db
 from app.routers import items_common
 from app.row_ids import RowId
@@ -134,15 +135,18 @@ async def add_read(request: Request, item_id: RowId, started: str = Form(""),
     with get_db() as db:
         # The write lock first (G18), then the membership, then the visibility gate.
         db.execute("BEGIN IMMEDIATE")
-        if not membership.actor_is_member(db) or not db.execute(
-                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        item = membership.actor_is_member(db) and db.execute(
+            "SELECT media_type FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        if not item:
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         start, end, error = _dates(started, ended)
         if not error and end is None:
             # An undated read would sort by when it was added and become the
             # latest closed read, moving a read book's summary dates to it.
-            error = i18n.gettext("A past read needs an end date")
+            error = (i18n.gettext("A past read needs an end date")
+                     if status_labels(item["media_type"]) is READ_LABELS
+                     else i18n.gettext("Enter the date it ended"))
         if error:
             db.rollback()
             return _render(request, db, item_id, error={
@@ -151,7 +155,9 @@ async def add_read(request: Request, item_id: RowId, started: str = Form(""),
         before = reading.latest(db, user_id, item_id)
         reading.add_read(db, user_id, item_id, start, end)
         _project(db, user_id, item_id, before)
-        return _render(request, db, item_id, message=i18n.gettext("Read added"))
+        return _render(request, db, item_id, message=(
+            i18n.gettext("Read added") if status_labels(item["media_type"]) is READ_LABELS
+            else i18n.gettext("Added to the history")))
 
 
 @router.post("/items/{item_id}/reads/{read_id}")

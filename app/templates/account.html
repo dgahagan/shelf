@@ -65,7 +65,7 @@
                     {% endif %}
                 </div>
                 <template x-if="nameResult">
-                    <p :data-announce="nameResult.ok ? 'status' : 'error'" data-testid="account-name-result" :class="nameResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="nameResult.message"></p>
+                    <p data-announce="error" data-testid="account-name-result" class="text-sm text-shelf-error" x-text="nameResult.message"></p>
                 </template>
                 <button type="button" @click="saveName()" :disabled="nameSaving || !displayName.trim()"
                         class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">

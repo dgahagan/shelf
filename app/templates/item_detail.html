@@ -74,8 +74,8 @@
                     <p class="text-xs text-shelf-muted" data-testid="buy-links-disclosure">{% if bl.tagged %}{{ _('Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links).') }}{% endif %}{% if bl.ol %} {{ _('Open Library links support the Internet Archive.') }}{% endif %}{% for l in buy_links %}{% if l.store == 'bookshop' %} {{ _('Bookshop.org supports independent bookstores.') }}{% endif %}{% endfor %}</p>
                 </div>{% endif %}
                 {% if custom_links %}<p class="text-sm mb-2 wrap-anywhere" data-testid="custom-links"><span class="text-shelf-muted">{{ _('Look it up:') }}</span>{% for l in custom_links %} <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ l.name }}</a>{% if not loop.last %} &middot;{% endif %}{% endfor %}</p>{% endif %}
-                {% if item.subtitle %}<p class="text-lg text-shelf-muted mb-2">{{ item.subtitle }}</p>{% endif %}
-                {% if item.original_title and item.original_title != item.title %}<p class="text-sm text-shelf-muted mb-2" data-testid="original-title">{{ _('Original title:') }} {{ item.original_title }}</p>{% endif %}
+                {% if item.subtitle %}<p class="text-lg text-shelf-muted mb-2 wrap-anywhere">{{ item.subtitle }}</p>{% endif %}
+                {% if item.original_title and item.original_title != item.title %}<p class="text-sm text-shelf-muted mb-2 wrap-anywhere" data-testid="original-title">{{ _('Original title:') }} {{ item.original_title }}</p>{% endif %}
                 {% if item.authors %}
                 <p class="text-lg mb-4 wrap-break-word">
                     {%- if item_authors %}
@@ -115,7 +115,7 @@
                     <div><span class="text-shelf-muted">{{ _('ISBN:') }}</span> <span class="font-mono">{{ item.isbn }}</span></div>
                     {% endif %}
                     {% if item.series_name %}
-                    <div><span class="text-shelf-muted">{{ _('Series:') }}</span>
+                    <div class="min-w-0 wrap-anywhere"><span class="text-shelf-muted">{{ _('Series:') }}</span>
                         {% if feature_on('series') %}
                         <a href="{{ base_path }}/series/{{ item.series_name|path_segment }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ item.series_name }}</a>{% if item|series_number %} #{{ item|series_number }}{% endif %}
                         {% else %}

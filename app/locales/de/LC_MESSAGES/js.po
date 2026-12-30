@@ -18,64 +18,64 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: static/js/app.js:108
+#: static/js/app.js:111
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gespeichert. Lade die Seite neu, um mit der jetzigen Person und Bibliothek weiterzumachen."
 
-#: static/js/app.js:117
+#: static/js/app.js:120
 msgid "This page is open for another person or library. Nothing was saved."
 msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gespeichert."
 
-#: static/js/app.js:169 static/js/app.js:342 static/js/app.js:394
+#: static/js/app.js:172 static/js/app.js:350 static/js/app.js:402
 #: static/js/browse.js:53
 msgid "Done"
 msgstr "Erledigt"
 
-#: static/js/app.js:261
+#: static/js/app.js:269
 msgid "Copy this link:"
 msgstr "Diesen Link kopieren:"
 
-#: static/js/app.js:293
+#: static/js/app.js:301
 msgid "Number pad"
 msgstr "Zahlenblock"
 
-#: static/js/app.js:293
+#: static/js/app.js:301
 msgid "Full keyboard"
 msgstr "Vollständige Tastatur"
 
-#: static/js/app.js:564 static/js/browse.js:972 static/js/components-item.js:24
+#: static/js/app.js:572 static/js/browse.js:972 static/js/components-item.js:24
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
 
-#: static/js/app.js:567
+#: static/js/app.js:575
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Das überschreitet das Limit von {size} MB"
 
-#: static/js/app.js:570
+#: static/js/app.js:578
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: static/js/app.js:697 static/js/components-item.js:33
+#: static/js/app.js:705 static/js/components-item.js:33
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr "Das hat nicht geklappt. Lade die Seite neu, um zu sehen, was gespeichert ist, und versuche es dann noch einmal."
 
-#: static/js/app.js:742 static/js/components-item.js:34
+#: static/js/app.js:750 static/js/components-item.js:34
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:814 static/js/app.js:826 static/js/browse.js:961
-#: static/js/csrf.js:135 static/js/scan.js:656 static/js/shelf-fill.js:377
+#: static/js/app.js:822 static/js/app.js:834 static/js/browse.js:961
+#: static/js/csrf.js:135 static/js/scan.js:657 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "Du bist abgemeldet. Melde dich an und versuch es erneut."
 
-#: static/js/app.js:815
+#: static/js/app.js:823
 msgid "Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page."
 msgstr ""
 
-#: static/js/app.js:834 static/js/app.js:1258 static/js/scan-queue.js:196
-#: static/js/scan.js:714 static/js/shelf-fill.js:442
+#: static/js/app.js:842 static/js/app.js:1266 static/js/scan-queue.js:196
+#: static/js/scan.js:715 static/js/shelf-fill.js:442
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
@@ -301,8 +301,8 @@ msgstr "Mit Hardcover abgeglichen"
 #: static/js/components-item.js:574 static/js/components-settings.js:208
 #: static/js/components-settings.js:407 static/js/components-settings.js:492
 #: static/js/components-settings.js:534 static/js/components-settings.js:556
-#: static/js/components-settings.js:578 static/js/components.js:362
-#: static/js/components.js:455 static/js/komga-settings.js:71
+#: static/js/components-settings.js:578 static/js/components.js:366
+#: static/js/components.js:459 static/js/komga-settings.js:71
 #: static/js/romm-settings.js:56
 msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
@@ -390,7 +390,7 @@ msgid "covers"
 msgstr "Cover"
 
 #: static/js/components-settings.js:47 static/js/components-settings.js:651
-#: static/js/scan.js:649 static/js/scan.js:656 static/js/scan.js:714
+#: static/js/scan.js:650 static/js/scan.js:657 static/js/scan.js:715
 #: static/js/shelf-fill.js:370 static/js/shelf-fill.js:377
 #: static/js/shelf-fill.js:442
 msgid "error"
@@ -410,9 +410,9 @@ msgstr "Details anzeigen ({count} Eintrag)"
 msgid "Show details ({count} items)"
 msgstr "Details anzeigen ({count} Einträge)"
 
-#: static/js/components-settings.js:154 static/js/components.js:329
-#: static/js/components.js:403 static/js/components.js:495
-#: static/js/components.js:527 static/js/komga-settings.js:11
+#: static/js/components-settings.js:154 static/js/components.js:333
+#: static/js/components.js:407 static/js/components.js:499
+#: static/js/components.js:531 static/js/komga-settings.js:11
 #: static/js/romm-settings.js:10
 msgid "Request failed"
 msgstr "Anfrage fehlgeschlagen"
@@ -855,6 +855,7 @@ msgid "Could not save feature settings"
 msgstr "Die Funktionseinstellungen konnten nicht gespeichert werden"
 
 #: static/js/components.js:157 static/js/components.js:160
+#: static/js/components.js:198
 msgid "Could not save. Try again."
 msgstr "Speichern fehlgeschlagen. Versuch es erneut."
 
@@ -862,19 +863,19 @@ msgstr "Speichern fehlgeschlagen. Versuch es erneut."
 msgid "Shelf could not confirm this change. The box is ticked to be safe. Reload the page to see what is saved."
 msgstr "Shelf konnte diese Änderung nicht bestätigen. Das Kästchen ist zur Sicherheit angehakt. Lade die Seite neu, um zu sehen, was gespeichert ist."
 
-#: static/js/components.js:209
+#: static/js/components.js:213
 msgid "Could not change the language"
 msgstr "Die Sprache konnte nicht geändert werden"
 
-#: static/js/components.js:230
+#: static/js/components.js:234
 msgid "Could not change the theme"
 msgstr "Das Design konnte nicht geändert werden"
 
-#: static/js/components.js:236
+#: static/js/components.js:240
 msgid "Shelf could not confirm the change of theme. Load the page again to see it."
 msgstr "Shelf konnte die Änderung des Designs nicht bestätigen. Lade die Seite neu, um den Stand zu sehen."
 
-#: static/js/components.js:274
+#: static/js/components.js:278
 msgid "Could not save the start page"
 msgstr "Startseite konnte nicht gespeichert werden"
 
@@ -1375,11 +1376,11 @@ msgstr "Scanne, um Einträge als gelesen oder gespielt zu markieren."
 msgid "Could not load recent scans"
 msgstr "Die letzten Scans konnten nicht geladen werden"
 
-#: static/js/scan.js:375 static/js/scan.js:612
+#: static/js/scan.js:375 static/js/scan.js:613
 msgid "Select a borrower first"
 msgstr "Wähle zuerst eine Person aus"
 
-#: static/js/scan.js:378 static/js/scan.js:616
+#: static/js/scan.js:378 static/js/scan.js:617
 msgid "Select a location first"
 msgstr "Wähle zuerst einen Ort aus"
 
@@ -1391,23 +1392,23 @@ msgstr "kein Ort"
 msgid "done"
 msgstr "erledigt"
 
-#: static/js/scan.js:697
+#: static/js/scan.js:698
 msgid "Choose the matching game below"
 msgstr "Wähle unten das passende Spiel"
 
-#: static/js/scan.js:698
+#: static/js/scan.js:699
 msgid "Choose the matching release below"
 msgstr "Wähle unten die passende Veröffentlichung"
 
-#: static/js/scan.js:699
+#: static/js/scan.js:700
 msgid "Choose the matching title below"
 msgstr "Wähle unten den passenden Titel"
 
-#: static/js/scan.js:700
+#: static/js/scan.js:701
 msgid "Choose the matching book below"
 msgstr "Wähle unten das passende Buch"
 
-#: static/js/scan.js:700
+#: static/js/scan.js:701
 msgid "Type the five digits below"
 msgstr "Gib unten die fünf Ziffern ein"
 
@@ -1427,152 +1428,152 @@ msgstr "Kamerazugriff fehlgeschlagen. Prüfe die Browser-Berechtigungen und HTTP
 msgid "These scans were made in another library. Switch to it to sync them."
 msgstr "Diese Scans wurden in einer anderen Bibliothek gemacht. Wechsle dorthin, um sie abzugleichen."
 
-#: static/js/store.js:440
+#: static/js/store.js:442
 msgid "Sign in to Shelf to sync your queued scans."
 msgstr "Melde dich bei Shelf an, um deine gespeicherten Scans abzugleichen."
 
-#: static/js/store.js:442
+#: static/js/store.js:444
 msgid "Store Mode is turned off on this Shelf. Your queued scans are kept."
 msgstr "Der Laden-Modus ist in diesem Shelf ausgeschaltet. Deine gespeicherten Scans bleiben erhalten."
 
-#: static/js/store.js:443
+#: static/js/store.js:445
 msgid "Your role in this library cannot add to the wishlist. Your queued scans are kept."
 msgstr ""
 
-#: static/js/store.js:497
+#: static/js/store.js:499
 msgid "1 barcode didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "1 Barcode wurde nicht sauber gelesen – zum späteren Korrigieren auf deiner Wunschliste gespeichert."
 
-#: static/js/store.js:498
+#: static/js/store.js:500
 #, python-brace-format
 msgid "{count} barcodes didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "{count} Barcodes wurden nicht sauber gelesen – zum späteren Korrigieren auf deiner Wunschliste gespeichert."
 
-#: static/js/store.js:502
+#: static/js/store.js:504
 msgid "1 restored from Trash."
 msgstr "1 aus dem Papierkorb wiederhergestellt."
 
-#: static/js/store.js:503
+#: static/js/store.js:505
 #, python-brace-format
 msgid "{count} restored from Trash."
 msgstr "{count} aus dem Papierkorb wiederhergestellt."
 
-#: static/js/store.js:566 static/js/store.js:651
+#: static/js/store.js:568 static/js/store.js:653
 msgid "Already queued for your wishlist."
 msgstr "Steht schon in der Warteschlange für deine Wunschliste."
 
-#: static/js/store.js:570
+#: static/js/store.js:572
 msgid "Added to sync queue — syncing now…"
 msgstr "Zur Abgleich-Warteschlange hinzugefügt – wird jetzt abgeglichen …"
 
-#: static/js/store.js:571
+#: static/js/store.js:573
 msgid "Queued — will be added to your wishlist when back online."
 msgstr "Gespeichert – kommt auf deine Wunschliste, sobald du wieder online bist."
 
-#: static/js/store.js:616
+#: static/js/store.js:618
 msgid "OWNED"
 msgstr "IM BESITZ"
 
-#: static/js/store.js:622
+#: static/js/store.js:624
 msgid "ON WISHLIST"
 msgstr "AUF DER WUNSCHLISTE"
 
-#: static/js/store.js:629
+#: static/js/store.js:631
 #, python-brace-format
 msgid "ISBN {code}"
 msgstr "ISBN {code}"
 
-#: static/js/store.js:629
+#: static/js/store.js:631
 #, python-brace-format
 msgid "Barcode {code}"
 msgstr ""
 
-#: static/js/store.js:633
+#: static/js/store.js:635
 msgid "This barcode was not read correctly. Scan it again."
 msgstr ""
 
-#: static/js/store.js:637
+#: static/js/store.js:639
 msgid "A magazine barcode does not say which issue it is. Search your titles below."
 msgstr ""
 
-#: static/js/store.js:641
+#: static/js/store.js:643
 msgid "Shelf cannot check a barcode of eight digits. Search your titles below."
 msgstr ""
 
-#: static/js/store.js:648
+#: static/js/store.js:650
 msgid "NOT IN LIBRARY"
 msgstr "NICHT IN DER BIBLIOTHEK"
 
-#: static/js/store.js:652
+#: static/js/store.js:654
 msgid "Not saved, because you can only look in this library."
 msgstr ""
 
-#: static/js/store.js:653
+#: static/js/store.js:655
 msgid "Not saved. The same title can have another barcode, so search your titles below."
 msgstr ""
 
-#: static/js/store.js:657
+#: static/js/store.js:659
 #, python-brace-format
 msgid "Also in {libraries}"
 msgstr "Auch in {libraries}"
 
-#: static/js/store.js:668
+#: static/js/store.js:670
 msgid "This device has no list of your discs, games and music yet. Open Store Mode once while it can reach Shelf."
 msgstr ""
 
-#: static/js/store.js:744
+#: static/js/store.js:746
 msgid "Owned"
 msgstr ""
 
-#: static/js/store.js:744
+#: static/js/store.js:746
 msgid "On wishlist"
 msgstr ""
 
-#: static/js/store.js:751
+#: static/js/store.js:753
 #, python-brace-format
 msgid "and {count} more"
 msgstr ""
 
-#: static/js/store.js:754
+#: static/js/store.js:756
 msgid "No title on this device matches. Check the spelling."
 msgstr ""
 
-#: static/js/store.js:773 static/js/store.js:795
+#: static/js/store.js:775 static/js/store.js:797
 msgid "Scan with Camera"
 msgstr "Mit Kamera scannen"
 
-#: static/js/store.js:791
+#: static/js/store.js:793
 msgid "Stop Camera"
 msgstr "Kamera stoppen"
 
-#: static/js/store.js:801
+#: static/js/store.js:803
 msgid "Camera unavailable — use manual entry."
 msgstr "Kamera nicht verfügbar – gib den Code von Hand ein."
 
-#: static/js/store.js:842
+#: static/js/store.js:844
 #, python-brace-format
 msgid "{count} title cached"
 msgstr "{count} Titel zwischengespeichert"
 
-#: static/js/store.js:842
+#: static/js/store.js:844
 #, python-brace-format
 msgid "{count} titles cached"
 msgstr "{count} Titel zwischengespeichert"
 
-#: static/js/store.js:842
+#: static/js/store.js:844
 msgid "No library data cached yet"
 msgstr "Noch keine Bibliotheksdaten zwischengespeichert"
 
-#: static/js/store.js:844
+#: static/js/store.js:846
 #, python-brace-format
 msgid "synced {when}"
 msgstr "abgeglichen {when}"
 
-#: static/js/store.js:846
+#: static/js/store.js:848
 msgid "online"
 msgstr "online"
 
-#: static/js/store.js:846
+#: static/js/store.js:848
 msgid "offline"
 msgstr "offline"
 

@@ -1008,3 +1008,24 @@ def test_the_default_location_of_a_series_on_a_phone(live_server, authed_page):
         assert conn.execute("SELECT location_id FROM items WHERE id = ?", (book,)).fetchone()[0] is None
         conn.execute("DELETE FROM locations WHERE id = ?", (place_id,))
     conn.close()
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_a_very_long_word_does_not_widen_the_item_pages_or_stats(server_factory, browser, width):
+    """The tag chips have their own test above; here it is a title and a location."""
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    word, room = "W" * 90, "M" * 90
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    with conn:
+        location = conn.execute("INSERT INTO locations (name, household_id) VALUES (?, 1)", (room,)).lastrowid
+    conn.close()
+    item = insert_item(data_dir, title=word, subtitle=word, series_name=word, publisher=word, authors=word, location_id=location)
+    page.set_viewport_size({"width": width, "height": 800})
+    for path, place in ((f"/item/{item}/edit", page.locator("h1")), (f"/item/{item}", page.locator("h1")),
+                        ("/stats", page.get_by_text(room))):
+        page.goto(base + path)
+        expect(place).to_be_visible()
+        assert page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, path
+    assert_page_clean(page)
+    ctx.close()

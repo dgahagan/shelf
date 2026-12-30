@@ -51,11 +51,6 @@
          class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _('That row is not in Trash anymore.') }}
     </div>
-    {% elif notice == 'restore_item_first' %}
-    <div data-testid="trash-notice-restore-item-first" role="alert"
-         class="mb-4 rounded-lg border border-shelf-warning/40 bg-shelf-warning/10 px-4 py-3 text-sm text-shelf-warning">
-        {{ _("This copy's item is in Trash too — restore the item and its copies come back with it.") }}
-    </div>
     {% endif %}
 
     {% if items %}

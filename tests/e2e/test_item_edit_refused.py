@@ -337,3 +337,23 @@ def test_player_limits_in_the_wrong_order_send_nothing(edit):
     page.wait_for_timeout(250)
     assert sent == []
     expect(page.locator("#item-edit-message")).to_be_empty()
+
+
+def test_a_change_on_a_series_page_after_the_role_was_taken_away_stays_there(live_server, signed_in, second_person):
+    """Its tags and default location are sent by htmx too, and the answer would lead Home."""
+    word, [item] = _seed(live_server, "Book")
+    _change(live_server, "UPDATE items SET series_name = ? WHERE id = ?", word, item)
+    page = signed_in(live_server, second_person)
+    page.goto(f"{live_server['url']}/series/{word}")
+    page.wait_for_load_state("networkidle")
+    page.evaluate("window.__samePage = true")
+    _change(live_server, "UPDATE household_members SET role = 'viewer' WHERE user_id = ?", second_person["id"])
+    url, field = page.url, page.locator("#series-tags input[name=name]")
+    field.fill("Fantasy")
+    with page.expect_response(lambda r: r.url.endswith("/tags")) as answer:
+        field.press("Enter")
+    assert answer.value.status == 403
+    page.evaluate(TWO_FRAMES)
+    assert _toasts(page) == [[ROLE_GONE, "bg-shelf-error"]]
+    expect(field).to_have_value("Fantasy")
+    assert page.url == url and page.evaluate("window.__samePage") is True

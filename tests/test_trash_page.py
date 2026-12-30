@@ -256,7 +256,7 @@ def test_restore_item_first_notice_on_a_copy_of_a_trashed_item(editor_client, db
 
     resp = editor_client.post(f"/api/trash/copies/{secondary}/restore")
     assert resp.status_code == 200
-    assert 'data-testid="trash-notice-restore-item-first"' in resp.text
+    assert "restore the item and its copies" in resp.headers["HX-Trigger"]
     assert _count_wrapper(resp.text) == 1
 
 
