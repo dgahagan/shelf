@@ -289,13 +289,20 @@ def _board_game(net):
     return {"code": CATAN_EAN, "media_type": "board_game"}
 
 
+def _puzzle(net):
+    net.product = "Ravensburger Krypt 1000 Piece Puzzle"
+    return {"code": UPC, "media_type": "puzzle"}
+
+
 #: name -> a function that sets the providers up and returns the scan's fields.
 KINDS = {"book": lambda net: {"code": ISBN, "media_type": "book"}, "film": _film, "console": _console,
          "no provider": _no_provider, "game": _game, "unknown game": _unknown_game,
-         "record": _record, "unknown record": _unknown_record, "board game": _board_game}
+         "record": _record, "unknown record": _unknown_record, "board game": _board_game,
+         "puzzle": _puzzle}
 #: The type each one files as.
 FILED_AS = {"book": "book", "film": "dvd", "console": "dvd", "no provider": "magazine", "game": "video_game",
-            "unknown game": "video_game", "record": "cd", "unknown record": "cd", "board game": "board_game"}
+            "unknown game": "video_game", "record": "cd", "unknown record": "cd", "board game": "board_game",
+            "puzzle": "puzzle"}
 kinds = pytest.mark.parametrize("kind", list(KINDS))
 
 

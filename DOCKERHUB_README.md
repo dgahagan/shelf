@@ -137,7 +137,7 @@ key material.
 | **Quick Rate** | Scan to mark items read, watched or played, then rate them with half-stars on the spot |
 
 ### Media Types
-- Books, audiobooks, eBooks, magazines, DVDs, Blu-rays, vinyl, cassettes, CDs, digital music, comics, manga, video games, and board games
+- Books, audiobooks, eBooks, magazines, DVDs, Blu-rays, vinyl, cassettes, CDs, digital music, comics, manga, video games, board games, and jigsaw puzzles
 - **Music by release, not by title** — search MusicBrainz by title, artist, barcode or catalogue number and catalogue the exact pressing: country, date, label, catalogue number, packaging, and real track lists across multiple discs. Two pressings of one album stay distinct and link to each other. Artwork is shown square and uncropped
 - **Periodicals as publication plus issue** — a magazine run is one publication with many issues; a 977 barcode resolves it from its ISSN
 - Link physical and digital formats together, and connect a novel to its audiobook or its film adaptation as a related-media group that shows on every item in it. You build it by hand; only an Audiobookshelf sync, an Audible import and the pressings of one album add links by themselves

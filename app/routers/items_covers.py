@@ -130,6 +130,8 @@ def _search_note(media_type: str | None, creds: dict) -> str | None:
     """
     if media_type in MUSIC_MEDIA_TYPES:
         return i18n.gettext("Use Find cover on the item page to see artwork for the saved release.")
+    if media_type in covers.NO_COVER_SOURCE:
+        return i18n.gettext("Shelf has no cover source for this type. Upload a picture, or paste its address on the edit page.")
     keys = covers.required_credentials(media_type)
     if not keys:
         return None
@@ -155,7 +157,7 @@ def _search_status(result) -> tuple[str | None, str | None]:
 
 def _cover_search_credentials(db, media_type: str | None) -> dict[str, str]:
     """Load required provider credentials plus the optional Google book key."""
-    if media_type in MUSIC_MEDIA_TYPES:
+    if media_type in MUSIC_MEDIA_TYPES or media_type in covers.NO_COVER_SOURCE:
         return {}
     keys = covers.required_credentials(media_type)
     creds = {key: get_setting(db, key) for key in keys}

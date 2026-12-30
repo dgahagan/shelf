@@ -81,8 +81,8 @@ Library, and thinner otherwise.
 - **A translated interface.** In progress. It is on by default, and the French,
   German, Italian and Simplified Chinese catalogs have landed. Each user can pick a
   language or follow the browser; `SHELF_DEFAULT_LANGUAGE` sets the language
-  for everyone else. The German pages are translated. Notifications and the server log are still
-  English. About half of the text is still English in
+  for everyone else. The German pages are translated. Notifications go out in their reader's
+  language. The server log is still English. About half of the text is still English in
   French, about a third in Italian and about a quarter in Simplified Chinese.
   Translating happens
   in the browser on [Weblate](https://hosted.weblate.org/engage/shelf-library/),
@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.172.0](https://github.com/dgahagan/shelf/releases/tag/v0.172.0) | **Shelf's messages, spoken.** A screen reader now hears notices, refusals, scan results and Store Mode's answer. Browse shows each person only the bulk actions that work for them. |
 | [0.171.0](https://github.com/dgahagan/shelf/releases/tag/v0.171.0) | **Discs, games and music in Store Mode.** Scan a second-hand film in the shop and see whether you already have it, also without a signal, or search your titles. A series can have a default location. |
 | [0.170.0](https://github.com/dgahagan/shelf/releases/tag/v0.170.0) | **Tags for a whole series.** Set tags on a series: new books get them by themselves, and one button adds them to the books already there. |
 | [0.169.0](https://github.com/dgahagan/shelf/releases/tag/v0.169.0) | **Check before adding, and omnibus volumes.** An optional switch shows what a scan found and adds it only when you press **Add**, and one book can count as several volumes of its series. |
 | [0.168.0](https://github.com/dgahagan/shelf/releases/tag/v0.168.0) | **The right book for old paperbacks.** Shelf reads the price barcodes of 36 more US paperback publisher numbers, and translators and narrators from Hardcover are no longer saved as authors. |
-| [0.167.0](https://github.com/dgahagan/shelf/releases/tag/v0.167.0) | **Music shows that a search is under way.** The button and the bar at the top show that MusicBrainz is still answering, and a search that finds nothing says so, a contribution by [@larsvilhuber](https://github.com/larsvilhuber). |
 ---
 
 ## Suggesting something

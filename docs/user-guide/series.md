@@ -99,10 +99,10 @@ On the series' own page, **Add to Up Next** puts the volume shown in
 [your Up Next list](home.md#your-up-next-list). The button is not there while
 the volume is in progress.
 
-Books, films, video games and board games are counted separately, so a film never
+Books, films, video games, board games and jigsaw puzzles are counted separately, so a film never
 follows a novel. Audiobooks, ebooks, comics and manga count as books. The line
-has room for one volume: Shelf looks at your books first, then films, video games
-and board games. Music and magazines have no reading status, so they are never
+has room for one volume: Shelf looks at your books first, then films, video games,
+board games and jigsaw puzzles. Music and magazines have no reading status, so they are never
 suggested.
 
 This follows your own reading status, so each member sees their own next volume.
@@ -310,7 +310,8 @@ can tell you when a new book in a series is announced.
   library who has their own notification URL (Account → **Notifications**),
   and to the server-wide URL on Settings → Library → Lending only when a
   server admin owns or is a member of the library. Viewers get none. On a
-  server with more than one library, the title names the library. With no
+  server with more than one library, the title names the library. It is written
+  in [its reader's language](lending.md#the-language-of-a-message). With no
   URL that applies, the page still fills in. Owners and members also see
   new volumes in [the notice bell](home.md#the-notice-bell) for 14 days, with
   or without a URL. The number of

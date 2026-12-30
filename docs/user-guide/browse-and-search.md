@@ -86,17 +86,18 @@ Filter chips along the top, all combinable:
 | Filter | Values |
 |---|---|
 | **Search** | Words from the title, subtitle, original title, author, series or narrator, in any order; or an ISBN, ASIN or barcode. See [Search tips](#search-tips) |
-| **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game |
+| **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game, board game, jigsaw puzzle and the other [media types](scanning.md#media-types) |
 | **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
 | **Include sublocations** | A checkbox beside Location. Ticked, the chosen location also matches everything below it: Garage then finds a book in Garage / Rack / Bin 014. Off by default. It appears once a location has another inside it, and it changes nothing with no location chosen or with "no location" |
-| **Status** | Follows the Type filter: Want to read / Reading / Paused / Did not finish / Read for books, Want to watch / Watching / Paused / Stopped watching / Watched for DVDs, Want to play / Playing / Paused / Dropped / Played for video and board games. With no type chosen it shows Want to / In progress / Paused / Did not finish / Finished, and each choice spans every type — one Did not finish choice finds stopped films and dropped games too |
+| **Status** | Follows the Type filter: Want to read / Reading / Paused / Did not finish / Read for books, Want to watch / Watching / Paused / Stopped watching / Watched for DVDs, Want to play / Playing / Paused / Dropped / Played for video and board games, Want to Do / In progress / Paused / Did not finish / Completed for jigsaw puzzles. With no type chosen it shows Want to / In progress / Paused / Did not finish / Finished, and each choice spans every type — one Did not finish choice finds stopped films and dropped games too |
 | **Rating** | Your own rating: 5★, 4★ or more, 3★ or more, 2★ or more, 1★ or more, or Unrated. "4★ or more" includes 4½ |
 | **Owned** | All / Owned / Wishlist / Not owned or wishlisted |
 | **Lent out** | Items currently checked out |
 | **Tag** | Any custom tag |
 | **Author** | One author, set by clicking their name on an [item page](items.md#whats-on-the-page) |
 | **Language** | Edition language (captured on lookup). Only languages your library contains are listed, by name, once each. A book stored with an older three-letter code, such as `gle` for Irish, is listed and found under its language. Chinese (Traditional), Chinese (Simplified) and plain Chinese are separate choices: plain Chinese means no script was recorded |
+| **Pieces** | Jigsaw puzzles by size: under 500, 500–999, 1,000–1,999, or 2,000 or more pieces. It appears once a puzzle in your library has a number of [pieces](items.md#jigsaw-puzzles) |
 | **Disc format** | DVD, Blu-ray, 4K UHD or Unspecified. It appears once a film in your library has a [disc format](items.md#disc-formats). A combo pack is listed under each of its formats, so the numbers can add up to more than the result total, which counts it once. **Unspecified** finds the films with no format recorded, and never a book or a game |
 | **Digitization** | Not digitized, Digitized, Digitized and checked, or Skipped. It finds only the DVDs, CDs, vinyl and cassettes you own. It appears while the [Digitization](items.md#digitization) feature is on and your library owns at least one of them. See [Which stack is next?](#which-stack-is-next) |
 | **Source** | How the item arrived — a sync (RomM, Komga, Audiobookshelf), a metadata provider, a CSV import, Photo Intake, or Manual. Only sources your library actually contains are listed |

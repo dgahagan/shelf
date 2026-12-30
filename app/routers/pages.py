@@ -12,7 +12,7 @@ from app.features import require_feature
 from app.i18n import N_
 from app.config import (
     MEDIA_TYPES, DEFAULT_PAGE_SIZE, MAX_PAGE, BOOK_MEDIA_TYPES, MUSIC_MEDIA_TYPES, STATUS_MEDIA_TYPES,
-    status_labels, READ_LABELS, WATCH_LABELS, PLAY_LABELS,
+    status_labels, FINISHED_LABELS,
     MAX_INGEST_LONG_EDGE, MIN_INGEST_LONG_EDGE,
 )
 from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
@@ -679,8 +679,8 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
 
     read_pairs = sorted(book_by_year.items())
     finished_this_year = [
-        (by_key.get(k, {}).get(current_year, 0), i18n.gettext(labels.done_lower))
-        for k, labels in (("read", READ_LABELS), ("watch", WATCH_LABELS), ("play", PLAY_LABELS))
+        (by_key.get(labels.key, {}).get(current_year, 0), i18n.gettext(labels.done_lower))
+        for labels in FINISHED_LABELS
     ]
     finished_this_year = [(n, word) for n, word in finished_this_year if n > 0]
 

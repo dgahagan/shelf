@@ -24,8 +24,8 @@ so does a CSV, except where a deleted row matches an item you have.
 **Import / Export → Export CSV** writes one row per item:
 
 `title, authors, isbn, media_type, platform, disc_format, digitization,
-digitization_note, publisher, publish_year, page_count, language, series_name,
-series_position, location, source, estimated_value, manual_value, owned,
+digitization_note, publisher, publish_year, page_count, piece_count, language,
+series_name, series_position, location, source, estimated_value, manual_value, owned,
 wishlisted, deleted, tags`
 
 `location` is the location's full path, such as `Office / Shelf 2`.
@@ -33,6 +33,8 @@ wishlisted, deleted, tags`
 `disc_format` is a film's [disc format](items.md#disc-formats): `dvd`, `bluray`,
 `uhd`, or several joined by commas, such as `bluray,uhd`. It is empty when none
 is recorded.
+`piece_count` is the number of [pieces of a jigsaw puzzle](items.md#jigsaw-puzzles).
+Its brand is in `publisher`.
 `digitization` is a disc's or tape's [digitization state](items.md#digitization):
 `done`, `verified` (Digitized and checked) or `skipped`. It is empty for an item
 that is not digitized. `digitization_note` is its note.
@@ -150,6 +152,9 @@ catalogue apps below are read as they are.
   releases back into an empty library. In a CSV from anywhere else, a second row
   with the same title, director and type, and no ISBN, is the same film listed
   twice, and is [left out](#rows-not-imported).
+- **`piece_count`** — a whole number from 1 to 100,000. When two items share a
+  title, creator and type, an **Update** leaves the piece count of both alone, as
+  it does the disc format.
 - **`digitization`** — `done`, `verified` or `skipped`, in any case. For an
   item that is not digitized, leave the cell empty.
 - **`digitization_note`** — free text, up to 500 characters.
@@ -170,8 +175,8 @@ catalogue apps below are read as they are.
 A cell in one of these columns that Shelf cannot read — `vol. 3` as a series
 number, `£5 (2 for 1)` as a value, a negative value, an unknown platform —
 is a **row error**. That row is not imported, and nothing it named is
-created; the rest of the file still imports. `disc_format`, `digitization` and
-`digitization_note` are the exceptions: the row imports without the value (see
+created; the rest of the file still imports. `disc_format`, `piece_count`,
+`digitization` and `digitization_note` are the exceptions: the row imports without the value (see
 **Not imported** below).
 
 **An empty cell leaves a field alone.** For these columns an empty cell and a
@@ -275,7 +280,7 @@ is not listed. Re-importing Shelf's own export lists only `source`.
 In Shelf's own format, a full date in the year column (`2013-07-08`) gives its
 year.
 
-A page count or year that Shelf cannot read, such as `unknown` or
+A page count, piece count or year that Shelf cannot read, such as `unknown` or
 `c. 2023`, is listed here too, marked *not a number Shelf can read*. It is
 not a row error: the row still imports without that value, and in
 **Update** mode the item keeps the value it already has. A blank cell or

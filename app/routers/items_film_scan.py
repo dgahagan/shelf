@@ -242,6 +242,9 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
     `disc_format` is written by the insert alone: a duplicate, a promoted
     wishlist film and a restored one keep the value they have.
 
+    A jigsaw puzzle is filed here too (`items_puzzle_scan`): its record alone
+    carries a `publisher` and a `piece_count`.
+
     A scan that asks first (#340) gets the check card, and nothing is written.
     A pick on a choice card never asks: choosing was the check.
     """
@@ -255,6 +258,7 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
                   "enrich_provider": enrich_provider, "detect_reason": detect_reason,
                   "detect_overrode": detect_overrode, "disc_format": disc_format},
             shown={"title": metadata["title"], "authors": metadata.get("authors"),
+                   "publisher": metadata.get("publisher"),
                    "publish_year": metadata.get("publish_year"),
                    "cover_url": scan_check.cover_address(metadata.get("cover_url")),
                    "media_type": media_type, "code": upc_norm},
@@ -285,6 +289,8 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
                     media_type=media_type,
                     publish_year=metadata.get("publish_year"),
                     authors=metadata.get("authors"),
+                    publisher=metadata.get("publisher"),
+                    piece_count=metadata.get("piece_count"),
                     duration_mins=metadata.get("duration_mins"),
                     location_id=location_id,
                     upc=upc_key,

@@ -155,7 +155,8 @@ use the same ntfy or webhook URLs and formats as the
   Borrowing page instead.
 
 A cancelled request sends nothing. A message that cannot be sent never
-undoes the request or the approval.
+undoes the request or the approval. These texts are the English ones; each
+message is written in [its reader's language](#the-language-of-a-message).
 
 ## Seeing what's out
 
@@ -207,7 +208,8 @@ formats:
 - **ntfy** — a topic URL like `https://ntfy.sh/my-shelf` (self-hosted ntfy
   works too). You'll get a push notification on your phone.
 - **Webhook (JSON)** — POSTs `{title, message}` to any URL: Home Assistant,
-  Discord/Slack via a relay, n8n.
+  Discord/Slack via a relay, n8n. The two field names never change. Their
+  values are text for a person, in the [language of its reader](#the-language-of-a-message).
 
 **Send test** (**Test** on the Account page) fires one immediately. Once
 set, a daily digest lists the overdue loans for that URL; each URL gets at
@@ -229,6 +231,34 @@ A URL must start with `http://` or `https://` and name a host; private and
 home-network addresses are fine. A URL with a space, a line break or a port
 that is not a number is refused when you save it. If one person's URL stops
 working, the other reminders are still sent.
+
+### The language of a message
+
+Every message Shelf sends to a URL is written in the language of the person who
+gets it: reminders, borrow requests and their answers, price drops, new releases
+and the test message.
+
+- **Your own URL** — the language you picked on the
+  [Account page](users-and-roles.md#the-account-page). If yours is on
+  **Automatic**, it is the server's language, because Shelf has no browser to
+  ask when it sends a message.
+- **The server-wide URL** — the server's language.
+- **One URL that several people saved** — a digest or a new borrow request goes
+  there once. It is in their language when they all have the same one, else in
+  the server's. The server-wide URL follows this rule too when people saved it as
+  their own, except for its overdue reminders, which are always in the server's
+  language. A message meant for one person, about the loans they made or the
+  request they asked for, stays in that person's language.
+
+The server's language is
+[`SHELF_DEFAULT_LANGUAGE`](../configuration.md#environment-variables), or English
+when that is not set. Only the words change: titles, names and replies stay as
+they were typed, and amounts and dates look the same in every language. A text
+that is not translated yet arrives in English.
+
+If a program reads your webhook, do not match on words in `title` or `message`.
+To keep them in English, use the server-wide URL with no `SHELF_DEFAULT_LANGUAGE`
+set, or pick English on the Account page of the person whose URL it is.
 
 ## History
 

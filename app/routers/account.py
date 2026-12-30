@@ -385,7 +385,8 @@ async def test_notify_url(request: Request, user=Depends(require_role("viewer"))
         return {"ok": False, "message": i18n.gettext("Unknown notification format")}
     if url_err := notify.validate_url(url):
         return {"ok": False, "message": url_err}
-    ok = await notify.send_test(url, fmt)
+    # As the real messages will come: the saved language, not this browser's.
+    ok = await notify.send_test(url, fmt, i18n.person_locale(user["language"]))
     return {
         "ok": ok,
         "message": i18n.gettext("Test notification sent") if ok

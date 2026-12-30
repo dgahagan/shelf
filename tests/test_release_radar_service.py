@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.services import provider_result, release_radar
+from app.services import notify_text, provider_result, release_radar
 from tests.conftest import _insert_item
 
 TODAY = date(2026, 10, 22)
@@ -195,7 +195,7 @@ class TestDigest:
                 "release_date": None}]
         week = [{"title": "Vol 4", "series_name": "Dune", "series_position": 4,
                  "release_date": "2026-10-25"}]
-        title, body = release_radar.build_digest(new, week)
+        title, body = notify_text.releases("en", new, week)
         assert title == "Shelf: 4 release updates"
         assert body == (
             "New:\nVol 5 — Dune #5 — 2026-12-06\nVol 5.5 — Dune #5.5 — date TBA\n"
@@ -203,9 +203,9 @@ class TestDigest:
         )
 
     def test_singular_title_and_omitted_section(self):
-        title, body = release_radar.build_digest(
-            [], [{"title": "Vol 4", "series_name": "Dune", "series_position": None,
-                  "release_date": "2026-10-25"}])
+        title, body = notify_text.releases(
+            "en", [], [{"title": "Vol 4", "series_name": "Dune", "series_position": None,
+                        "release_date": "2026-10-25"}])
         assert title == "Shelf: 1 release update"
         assert body == "Out this week:\nVol 4 — Dune — 2026-10-25"
 
@@ -242,7 +242,7 @@ class TestDescribeLastRun:
 
 class TestRunPass:
     async def _run(self, upcoming, send=None, **kw):
-        args = {"cap": 50, "targets": [("http://n.test/t", "ntfy")], "today": TODAY}
+        args = {"cap": 50, "targets": [("http://n.test/t", "ntfy", "en")], "today": TODAY}
         args.update(kw)
         send = send or AsyncMock(return_value=True)
         with patch("app.services.hardcover.get_series_upcoming", upcoming), \
@@ -454,8 +454,8 @@ class TestVisibleRows:
 
 
 SECRET_URL = "https://u:pw@ntfy.example/secret-topic?auth=tok"
-A = ("http://a.test/x", "ntfy")
-B = ("http://b.test/y", "webhook")
+A = ("http://a.test/x", "ntfy", "en")
+B = ("http://b.test/y", "webhook", "en")
 
 
 class TestIterRecent:
@@ -556,7 +556,7 @@ class TestRunPassTargets:
         _seed_watched(db)
         calls = []
         with caplog.at_level(logging.DEBUG):
-            result = await self._run(db, [(SECRET_URL, "ntfy"), B], calls, raise_for={SECRET_URL})
+            result = await self._run(db, [(SECRET_URL, "ntfy", "en"), B], calls, raise_for={SECRET_URL})
         assert [c[0] for c in calls] == [SECRET_URL, B[0]]
         assert result["sent"] is True
         assert _rows(db)[0]["notified_at"] is not None
@@ -572,10 +572,10 @@ class TestRunPassTargets:
     def test_library_name_goes_in_the_title_only_when_given(self):
         new = [{"title": "Vol 5", "authors": "A", "series_name": "S", "series_position": 5,
                 "release_date": "2026-12-06", "release_year": None}]
-        plain = release_radar.build_digest(new, [])
-        named = release_radar.build_digest(new, [], "Riverside")
+        plain = notify_text.releases("en", new, [])
+        named = notify_text.releases("en", new, [], "Riverside")
         assert plain[0] == "Shelf: 1 release update"
-        assert release_radar.build_digest(new, [], None) == plain
+        assert notify_text.releases("en", new, [], None) == plain
         assert named[0] == "Shelf · Riverside: 1 release update"
         assert named[1] == plain[1]
 

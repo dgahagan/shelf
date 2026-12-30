@@ -189,7 +189,7 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
             if row.get(key) is not None:
                 updates[key] = row[key]
         if not twins:
-            for key in ("disc_format", *digitization.COLUMNS):
+            for key in ("disc_format", "piece_count", *digitization.COLUMNS):
                 if row.get(key) is not None:
                     updates[key] = row[key]
         if row.get("series_position") is not None:
@@ -651,7 +651,7 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
 
     # Only keys with a value: a None would bypass the SCHEMA
     # default, and location_id=None would still call the seam.
-    extra = {k: norm[k] for k in ("language", "platform", "disc_format",
+    extra = {k: norm[k] for k in ("language", "platform", "disc_format", "piece_count",
                                   *digitization.COLUMNS, "manual_value",
                                   "estimated_value", *FILL_EMPTY)
              if norm.get(k) is not None}

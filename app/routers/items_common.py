@@ -579,7 +579,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     # write lock and the promote have to live here too (G18): BEGIN IMMEDIATE
     # first, the promote inside the block, `_log_scan` after it (G3). A scan
     # that asks before it adds buys nothing here: its card asks (#340).
-    from app.routers import items_board_games, items_film_scan, items_music_scan, scan_check
+    from app.routers import items_board_games, items_film_scan, items_music_scan, items_puzzle_scan, scan_check
     asks = scan_check.active(request) is not None
     promoted = False
     with get_db() as db:
@@ -596,7 +596,10 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     # --- Board games ask GameUPC, not UPC Item DB (#167): a Board Game pick
     # always, Auto once board games are set up (see `route_scan`). Below the
     # duplicate check, so a game already on the shelf costs no lookup. A music
-    # pick asks MusicBrainz first (#251).
+    # pick asks MusicBrainz first (#251). A puzzle pick never reaches detection.
+    routed = await items_puzzle_scan.route_scan(request, templates, upc_norm, media_type, location_id, mode)
+    if routed is not None:
+        return routed
     routed = await items_board_games.route_scan(request, templates, upc_norm, media_type, location_id, mode=mode)
     if routed is not None:
         return routed

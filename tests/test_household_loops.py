@@ -361,10 +361,10 @@ async def test_price_alerts_route_each_library_to_its_own_people(routed):
     with patch("app.services.price_alerts.run_pass", new=_target_recorder(seen)):
         assert await check_price_alerts() is True
     assert seen == [
-        (1, [(SERVER_URL, "ntfy")], first),
-        (2, [(MEMBER_URL, "ntfy")], "Second"),
+        (1, [(SERVER_URL, "ntfy", "en")], first),
+        (2, [(MEMBER_URL, "ntfy", "en")], "Second"),
     ]
-    assert all(SERVER_URL not in [u for u, _ in targets] for hid, targets, _ in seen if hid == 2)
+    assert all(SERVER_URL not in [u for u, *_ in targets] for hid, targets, _ in seen if hid == 2)
 
 
 @pytest.mark.asyncio
@@ -378,8 +378,8 @@ async def test_price_alerts_reach_the_server_wide_url_for_an_admin_member(routed
     with patch("app.services.price_alerts.run_pass", new=_target_recorder(seen)):
         assert await check_price_alerts() is True
     assert [(hid, targets) for hid, targets, _ in seen] == [
-        (1, [(SERVER_URL, "ntfy")]),
-        (2, [(MEMBER_URL, "ntfy"), (SERVER_URL, "ntfy")]),
+        (1, [(SERVER_URL, "ntfy", "en")]),
+        (2, [(MEMBER_URL, "ntfy", "en"), (SERVER_URL, "ntfy", "en")]),
     ]
 
 
@@ -422,8 +422,8 @@ async def test_release_radar_routes_each_library_to_its_own_people(routed):
     with patch("app.services.release_radar.run_pass", new=_radar_recorder(seen)):
         assert await check_release_radar() is True
     assert seen == [
-        (1, [(SERVER_URL, "ntfy")], first),
-        (2, [(MEMBER_URL, "ntfy")], "Second"),
+        (1, [(SERVER_URL, "ntfy", "en")], first),
+        (2, [(MEMBER_URL, "ntfy", "en")], "Second"),
     ]
 
 
@@ -439,8 +439,8 @@ async def test_release_radar_reaches_the_server_wide_url_for_an_admin_member(rou
     with patch("app.services.release_radar.run_pass", new=_radar_recorder(seen)):
         assert await check_release_radar() is True
     assert [(hid, targets) for hid, targets, _ in seen] == [
-        (1, [(SERVER_URL, "ntfy")]),
-        (2, [(MEMBER_URL, "ntfy"), (SERVER_URL, "ntfy")]),
+        (1, [(SERVER_URL, "ntfy", "en")]),
+        (2, [(MEMBER_URL, "ntfy", "en"), (SERVER_URL, "ntfy", "en")]),
     ]
 
 

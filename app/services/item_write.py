@@ -121,6 +121,7 @@ from app.services import isbn as isbn_svc
 from app.services import item_copies
 from app.services import lists
 from app.services import publish_year
+from app.services import puzzles
 from app.services import rating as rating_svc
 from app.services import reading
 from app.services import series_defaults
@@ -159,6 +160,11 @@ class UnknownPlatform(ItemValueError):
 class InvalidDiscFormat(ItemValueError):
     code = "invalid_disc_format"
     field = "disc_format"
+
+
+class InvalidPieceCount(ItemValueError):
+    code = "invalid_piece_count"
+    field = "piece_count"
 
 
 class InvalidDigitization(ItemValueError):
@@ -279,8 +285,8 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
 
     Raises the matching `ItemValueError` subclass: `InvalidIsbn`,
     `UnknownMediaType`, `UnknownLocationError`, `UnknownPlatform`,
-    `InvalidDiscFormat`, `InvalidDigitization`, `DigitizationNoteTooLong`,
-    `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned`,
+    `InvalidDiscFormat`, `InvalidPieceCount`, `InvalidDigitization`,
+    `DigitizationNoteTooLong`, `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned`,
     `InvalidVisibility`.
     """
     out: dict[str, Any] = dict(fields)
@@ -357,6 +363,15 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
         except ValueError:
             raise InvalidDiscFormat(
                 i18n.gettext("Unknown disc format: %(value)r") % {"value": raw}, value=raw) from None
+
+    if "piece_count" in out:
+        raw = out["piece_count"]
+        try:
+            out["piece_count"] = puzzles.parse_pieces(raw)
+        except ValueError:
+            raise InvalidPieceCount(
+                i18n.gettext("A piece count is a whole number from 1 to 100,000, not %(value)r")
+                % {"value": raw}, value=raw) from None
 
     # Checked whatever the media type or ownership, as the disc format is: both
     # values stay on an item that is sold or changes type.
@@ -888,8 +903,8 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
 
     Raises `ItemValueError` (a `ValueError`) — `InvalidIsbn`,
     `UnknownMediaType`, `UnknownLocationError`, `UnknownPlatform`,
-    `InvalidDiscFormat`, `InvalidDigitization`, `DigitizationNoteTooLong`,
-    `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned` — when a value fails its invariant; see
+    `InvalidDiscFormat`, `InvalidPieceCount`, `InvalidDigitization`,
+    `DigitizationNoteTooLong`, `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned` — when a value fails its invariant; see
     `validate_item_fields`. `sqlite3.IntegrityError` still
     reaches the caller — which now means a **lost race**, exactly as the
     handlers' comments say, rather than an ordinary duplicate: a live twin is

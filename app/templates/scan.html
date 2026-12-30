@@ -282,9 +282,10 @@
             <p x-show="mediaType === 'board_game'" class="text-xs text-shelf-muted mb-4" style="display:none">{{ _('Search BoardGameGeek for board games by title.') }}</p>
             {# Was true under Auto, which asserted a book search under a
                setting that means "I don't know". Auto gets its own arm. #}
-            <p x-show="mediaType !== 'video_game' && mediaType !== 'dvd' && mediaType !== 'board_game' && mediaType !== 'auto'" class="text-xs text-shelf-muted mb-4">{{ _('Search Open Library for books by title, author, or keyword.') }}</p>
+            <p x-show="mediaType !== 'video_game' && mediaType !== 'dvd' && mediaType !== 'board_game' && mediaType !== 'puzzle' && mediaType !== 'auto'" class="text-xs text-shelf-muted mb-4">{{ _('Search Open Library for books by title, author, or keyword.') }}</p>
             <p x-show="mediaType === 'auto'" class="text-xs text-shelf-muted mb-4" style="display:none">{{ _('Title search has no barcode to detect from, so it searches books. Pick a media type above to search TMDb or IGDB instead.') }}</p>
-            <div class="flex gap-3">
+            <p x-show="mediaType === 'puzzle'" class="text-xs text-shelf-muted" style="display:none">{{ _('Shelf has no title search for jigsaw puzzles. Use Add by hand below.') }}</p>
+            <div class="flex gap-3" x-show="mediaType !== 'puzzle'">
                 <input type="text" id="title-search-input"
                        :placeholder="titlePlaceholder"
                        class="flex-1 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden"
@@ -322,7 +323,8 @@
                    component is mounted by every not_found card, and several
                    can sit on this page at once. #}
                 <div x-data="manualAddForm" data-manual-host="panel"
-                     data-creator-labels='{{ translated_creator_labels() | tojson }}'>
+                     data-creator-labels='{{ translated_creator_labels() | tojson }}'
+                     data-publisher-labels='{{ translated_publisher_labels() | tojson }}'>
                     {% set manual_host = 'panel' %}
                     {% include "fragments/manual_add_form.html" with context %}
                 </div>

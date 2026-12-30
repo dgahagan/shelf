@@ -11,7 +11,7 @@ from app.services import lists
 from app.services import locations as location_svc
 from app.services import tags as tags_svc
 from app.services.item_write import trash_item
-from tests.conftest import _assert_ownership_partition, _insert_item
+from tests.conftest import _assert_ownership_partition, _insert_item, _insert_location
 from tests.test_legacy_book import KRISTY_SUPPLEMENT, KRISTY_UPC
 from tests.test_legacy_book_scan import KRISTY_ISBN13, KRISTY_UPC5
 
@@ -1051,3 +1051,18 @@ class TestSharedIsbnPicksTheShelfEdition:
         assert not lists.is_member(db, lists.WISHLIST, book)
         assert self._record(db, ebook) == before
         _assert_ownership_partition(db)
+
+
+def test_an_unknown_barcode_gives_an_add_form_on_the_shelf_being_filled(admin_client, db):
+    """With no session open the form had no location, and the item was saved without one."""
+    _insert_location(db, "Hall")
+    shelf = location_svc.create_location(db, "Puzzle Shelf")
+    db.commit()
+    miss = AsyncMock(return_value=provider_result.no_match("upcitemdb"))
+    with patch.object(upcitemdb, "lookup", miss):
+        page = admin_client.post("/api/shelf-fill/scan", data={
+            "isbn": "012345678905", "location_id": str(shelf), "media_type": "puzzle"})
+    assert page.status_code == 200
+    select = page.text[page.text.index('name="location_id"'):]
+    select = select[:select.index("</select>")]
+    assert re.findall(r'<option value="(\d*)"[^>]* selected', select) == [str(shelf)]

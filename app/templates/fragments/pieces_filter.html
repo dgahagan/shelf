@@ -1,0 +1,22 @@
+{# Pieces (jigsaw puzzles). The wrapper is always rendered, as the disc format's
+   is: an out-of-band swap only replaces an element the page already has. #}
+<span id="pieces-control"{% if pieces_oob %} hx-swap-oob="true"{% endif %} class="contents">
+{% if has_pieces_filter or active_pieces %}
+    <select id="pieces-filter" name="pieces" data-testid="pieces-filter" aria-label="{{ _('Pieces') }}"
+            hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
+            hx-include="{{ filter_includes('pieces') }}"
+            class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+        <option value="" {{ 'selected' if not active_pieces else '' }}>{{ _('Any number of pieces') }}</option>
+        {% for key, label in piece_labels.items() %}
+        {% set count = piece_counts.get(key, 0) %}
+        {% if count or active_pieces == key %}
+        <option value="{{ key }}" {{ 'selected' if active_pieces == key else '' }}>{{ label }} ({{ count }})</option>
+        {% endif %}
+        {% endfor %}
+        {# A value no option names stays selected, so the control never lies about state. #}
+        {% if active_pieces and active_pieces not in piece_labels %}
+        <option value="{{ active_pieces }}" selected>{{ active_pieces }} (0)</option>
+        {% endif %}
+    </select>
+{% endif %}
+</span>

@@ -381,6 +381,8 @@ pre-ISBN books, retro game cartridges, discs with a scuffed UPC:
   choose the platform **before** you scan, and Shelf searches only that
   platform's games.
 
+There is no title search for **jigsaw puzzles**: use [Add by hand](#add-by-hand).
+
 An empty result box tells you *why* it is empty, in the same words the scan
 card uses: a rejected key, a provider that is rate-limiting us, a provider that
 answered with a server error, or a provider Shelf could not reach at all.
@@ -441,8 +443,10 @@ anywhere else switches you to Add mode so the panel is there when you land.
 - **Wishlist mode** works here too: switch the Scan page to Wishlist and what
   you add by hand goes on the wishlist rather than the shelf.
 - The **creator field** renames itself to match the type — Author(s) for
-  books, Developer for games, Director for discs, Artist for music.
-- The **platform** picker appears only for video games.
+  books, Developer for games, Director for discs, Artist for music and
+  jigsaw puzzles.
+- The **platform** picker appears only for video games, and **Pieces** only for
+  jigsaw puzzles. A puzzle's publisher is called **Brand**.
 - The card's [default tags](#default-tags) and [default reading
   status](#default-reading-status) apply here too.
 
@@ -527,6 +531,25 @@ own and a DVD on your wishlist. On **Auto**, a scan answers with the one you own
 and leaves the wish alone. To mark the wish as bought, choose its type in the
 dropdown and scan again. The modes that act on an existing item, such as
 **Lend**, **Move** and **Lookup**, always take the one you own.
+
+### Jigsaw puzzles
+
+Set the media type to **Jigsaw Puzzle** before you scan puzzles. **Auto** never
+picks it, because nothing in a barcode says "puzzle".
+
+Shelf asks UPC Item DB, the product list it asks for discs and games, what the
+barcode is called:
+
+- **It has a name:** the puzzle is added under that name, with the brand if the
+  list has one. If the name says how many pieces there are, such as *1000 Piece*,
+  Shelf fills that in too. Shop names can be long, so you may want to tidy the title.
+- **It has no name:** the card shows the add-by-hand form with the barcode already
+  filled in.
+
+With [Check before adding](#check-before-adding) on, you see the name and the brand
+first. A barcode that starts with 978 or 979 is an ISBN, also on a puzzle box, so
+Shelf looks for a book. Use [Add by hand](#add-by-hand) for such a puzzle: there the
+type you choose counts.
 
 ### Legacy price-point book barcodes
 

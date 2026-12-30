@@ -576,6 +576,11 @@ the requester's own URL only, and **never to the server-wide URL**: it is
 about one person, and the shared destination may be read by someone outside
 the library. See [Lending → Request notifications](lending.md#request-notifications).
 
+Each message is in the language of the person who gets it, and the server-wide
+URL's are in the server's language. A webhook's body is always
+`{title, message}`; only the text in it is translated. See
+[Lending → The language of a message](lending.md#the-language-of-a-message).
+
 Each library's digest is sent once to each URL, so two people who saved the
 same URL get one message. On a server with more than one library, the title
 names the library. Each overdue loan is in one digest at most; a loan with

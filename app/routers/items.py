@@ -665,6 +665,8 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         pub_year = None
 
     platform = (form.get("platform") or "").strip() or None
+    # The funnel judges it (`InvalidPieceCount`), as it does the platform.
+    piece_count = (form.get("piece_count") or "").strip() or None
     language = form.get("language", "").strip() or None
 
     # #19 "copy from" prefill: series_name + location_id are optional and
@@ -710,6 +712,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
                             publisher=form.get("publisher"),
                             publish_year=pub_year,
                             platform=platform,
+                            piece_count=piece_count,
                             series_name=series_name,
                             location_id=location_id,
                             language=language,
@@ -1120,7 +1123,8 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
                     "series_position", "narrator", "duration_mins", "location_id", "notes",
                     "reading_status", "date_started", "date_finished", "owned", "wishlisted",
                     "platform", "manual_value", "language", "asin",
-                    "min_players", "max_players", "min_age", "original_title", "disc_format"):
+                    "min_players", "max_players", "min_age", "piece_count", "original_title",
+                    "disc_format"):
             val = form.get(key)
             if val == "" and key in drawn_empty:
                 continue  # empty when drawn and still empty: keep what was filled in since
@@ -1189,7 +1193,7 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
         row = db.execute(
             "SELECT isbn, upc, media_type, series_name, reading_status, date_started, "
             "date_finished, location_id, min_players, max_players, platform, disc_format, "
-            "min_age, narrator, asin FROM items_live WHERE id = ?",
+            "min_age, piece_count, narrator, asin FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
         # Missing or in Trash — a stale edit form must not write to either.

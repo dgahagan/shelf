@@ -22,6 +22,7 @@ TYPE_FIELDS = {
     "min_players": "board_game",
     "max_players": "board_game",
     "min_age": "board_game",
+    "piece_count": "puzzle",
     "narrator": "audiobook",
     "asin": "audiobook",
 }

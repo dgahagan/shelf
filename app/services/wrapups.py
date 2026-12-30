@@ -4,7 +4,7 @@ A wrap-up covers one month or one year, and must agree with `stats()` in
 app/routers/pages.py:
 
 - finished: `app/services/finishes.py` says what counts, for Stats and here.
-  The verb (read/watch/play) comes from `status_labels(media_type)`.
+  The verb (read, watch, play or do) comes from `status_labels(media_type)`.
 - `finished` and `finished_total` count reads. The tiles and the top author
   count items, so a book read twice shows one cover and cannot make its
   author "top" alone.
@@ -33,15 +33,12 @@ from datetime import date
 
 from app import i18n
 from app.i18n import N_
-from app.config import PLAY_LABELS, READ_LABELS, WATCH_LABELS, status_labels
+from app.config import FINISHED_LABELS, status_labels
 from app.services import finishes, journal, local_day, reading_goals
 
 # [0-9], not \d: \d accepts digits of other scripts. Used with fullmatch, not an
 # anchored match: `$` accepts a trailing line feed.
 _PERIOD_RE = re.compile(r"[0-9]{4}(-(0[1-9]|1[0-2]))?")
-
-# read/watch/play order, matching finished_this_year in stats() (pages.py).
-_VERB_ORDER = (("read", READ_LABELS), ("watch", WATCH_LABELS), ("play", PLAY_LABELS))
 
 #: SQL: when an item was added, by the server's clock.
 _ADDED = local_day.local_stamp("created_at")
@@ -132,8 +129,8 @@ def summarize(db, period: Period, cap: int = 24) -> Summary:
         by_verb_key[verb_key] = by_verb_key.get(verb_key, 0) + count
 
     finished = [
-        (by_verb_key.get(verb_key, 0), i18n.gettext(labels.done_lower))
-        for verb_key, labels in _VERB_ORDER
+        (by_verb_key.get(labels.key, 0), i18n.gettext(labels.done_lower))
+        for labels in FINISHED_LABELS
     ]
     finished = [(count, word) for count, word in finished if count > 0]
     finished_total = sum(by_verb_key.values())

@@ -81,6 +81,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `language` | A language code: usually two letters (`ja`), or a code with its script (`zh-Hant`, `zh-Hans`). It also finds other stored spellings of the same language: `ga` finds `gle`, and `gle` finds `ga`. A code Shelf does not know is matched exactly |
 | `players` | Board games for this many players (`10` means 10 or more) |
 | `play_time` | Board games by length: `short`, `medium`, `long`, `epic` |
+| `pieces` | Jigsaw puzzles by piece count: `small` (under 500), `medium` (500–999), `large` (1,000–1,999), `huge` (2,000 or more) |
 | `disc_format` | Films on this disc: `dvd`, `bluray` or `uhd`, or `none` for films with no format recorded. A combo pack is found under each of its formats |
 | `digitization` | Owned DVDs, CDs, vinyl and cassettes in one [digitization state](user-guide/items.md#digitization): `todo` (not digitized), `done`, `verified` or `skipped`. It works with the Digitization feature off too |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
@@ -156,7 +157,7 @@ same rule as the Stats page.
 
 `GET /api/v1/items/{id}` adds `description`, `page_count`, `narrator`,
 `duration_mins`, `platform`, `original_title`, `min_players`, `max_players`,
-`min_age`, `date_started`, `date_finished` (the token owner's own, like
+`min_age`, `piece_count`, `date_started`, `date_finished` (the token owner's own, like
 `reading_status`), `digitization`, `digitization_note`, `disc_formats`, and
 `copies`: each copy's `id`,
 `copy_number`, `location`, `condition` and `is_primary`, in copy-number order.

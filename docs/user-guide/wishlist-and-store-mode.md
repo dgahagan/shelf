@@ -148,7 +148,8 @@ The digest goes to each owner and member of the library who has set their
 own notification URL (Account menu → **Account** → **Notifications**). It
 goes to the server-wide URL under Settings → Library → **Lending** only when
 a server admin owns or is a member of the library. Viewers get no digest. It
-uses the same ntfy or webhook format as [loan reminders](lending.md#reminders).
+uses the same ntfy or webhook format as [loan reminders](lending.md#reminders),
+and is written in [its reader's language](lending.md#the-language-of-a-message).
 On a server with more than one library, the title names the library, like
 `Shelf · Riverside: 2 wishlist price drops`. Two people who saved the same URL
 get one message. With no URL that applies, prices are still recorded, and

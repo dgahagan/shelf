@@ -608,6 +608,7 @@ document.addEventListener('alpine:init', function () {
         var rootEl = null;
         var isPanel = false;
         var creatorLabels = {};
+        var publisherLabels = {};
         // What "Copy from" may fill besides the type, which has its own rules.
         var COPY_FIELDS = ['authors', 'publisher', 'publish_year', 'platform',
                            'series_name', 'location_id'];
@@ -674,6 +675,11 @@ document.addEventListener('alpine:init', function () {
                 } catch (e) {
                     creatorLabels = {};
                 }
+                try {
+                    publisherLabels = JSON.parse(rootEl.dataset.publisherLabels || '{}');
+                } catch (e) {
+                    publisherLabels = {};
+                }
 
                 var sel = rootEl.querySelector('[name="media_type"]');
                 this.mediaType = initialMediaType(sel);
@@ -696,6 +702,9 @@ document.addEventListener('alpine:init', function () {
             // precedent for one under the CSP build.
             get creatorLabel() {
                 return creatorLabels[this.mediaType] || t('Author(s)');
+            },
+            get publisherLabel() {
+                return publisherLabels[this.mediaType] || t('Publisher');
             },
 
             // The title goes in through a function, because it may hold `$&` (G206).

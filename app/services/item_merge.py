@@ -83,6 +83,7 @@ MERGE_RULES = {
     "min_players": FILL,
     "max_players": FILL,
     "min_age": FILL,
+    "piece_count": FILL,
     "bgg_id": FILL,
 
     # Typed by a person, and nothing can fetch it again.

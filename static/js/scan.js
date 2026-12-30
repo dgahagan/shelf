@@ -134,7 +134,7 @@ function scanPage() {
         get barcodePlaceholder() {
             if (this.barcodeOnly) return t('Scan barcode...');
             if (this.mediaType === 'auto') return t('Scan any barcode...');
-            return (this.mediaType === 'video_game' || this.mediaType === 'board_game') ? t('Scan UPC barcode...') : t('Scan or type ISBN...');
+            return ['video_game', 'board_game', 'puzzle'].indexOf(this.mediaType) !== -1 ? t('Scan UPC barcode...') : t('Scan or type ISBN...');
         },
         get titlePlaceholder() {
             return {auto: t('Title or author...'), video_game: t('Game title...'), board_game: t('Game title...'), dvd: t('Movie or TV title...')}[this.mediaType] ||

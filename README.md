@@ -3,8 +3,8 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-29253%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![E2E tests](https://img.shields.io/badge/e2e%20tests-2566%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-29422%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![E2E tests](https://img.shields.io/badge/e2e%20tests-2567%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
 
@@ -31,7 +31,7 @@ Most home library apps are cloud-hosted, mobile-only, or require you to manually
 - **Multi-user, several libraries** — share with your household by sending an invite link, as an owner, member or viewer. One server can hold several separate libraries — yours, a friend's, the kids' — each private to its own members, and you switch between the ones you belong to from the account menu. A child can have a reading history with no login: an owner or member adds them as a **reader**, and the reader's guardians record their reading by *reading as* them from the account menu, with a banner naming the reader and one click back. A story read together is recorded once for everyone who heard it. See [Libraries & members](docs/user-guide/libraries-and-sharing.md) and [Users & roles → Readers](docs/user-guide/users-and-roles.md#readers)
 - **Search by the words you remember** — in any order, without minding accents, punctuation or small words, and the best match comes first. See [Search tips](docs/user-guide/browse-and-search.md#search-tips)
 - **Search across your libraries** — in more than one library? Browse can search them all at once, and a scan says when another of your libraries already owns that barcode, so the family stops buying the same book twice. Only the title, author and type cross over, and an item marked private never does. See [Browse & search](docs/user-guide/browse-and-search.md#searching-all-your-libraries)
-- **More than books** — catalog audiobooks, eBooks, DVDs, CDs, comics, manga, video games, and board games. Link physical and digital formats together
+- **More than books** — catalog audiobooks, eBooks, DVDs, CDs, comics, manga, video games, board games, and jigsaw puzzles. Link physical and digital formats together
 - **Video game support** — scan UPC barcodes for modern games or search IGDB by title for retro cartridges (Atari 2600, NES, SNES, etc.). Cover art, publisher, series, and platform tracking with a customizable platform list
 - **Lend with confidence** — track who borrowed what with the Lend/Return scan modes and a "Lent Out" filter on the browse page
 - **Shelf audits** — start an audit of a shelf or the whole library, scan from any device (or several at once, or after a reload), and finish for a report: found, moved here, seen elsewhere, on loan, missing and unexpected. Mark the missing copies; the next scan of one clears it. See [Audits](docs/user-guide/audits.md)
@@ -145,6 +145,7 @@ of this whole directory carries the keys next to the data they protect.
 - **Retail barcodes on the edit form** — the Identifiers section takes a UPC/EAN as well as an ISBN, with the same camera scanner. UPC-A is canonicalised to EAN-13 and checksummed; 978/979 Bookland codes are refused, because they belong in the ISBN field. See [Editing barcodes](docs/user-guide/editing-barcodes.md)
 - **Video game support** — scan UPC barcodes for modern games or search IGDB by title for retro cartridges. Platform tracking with a customizable platform list (30+ platforms from Atari 2600 to PS5)
 - **Board game support** — scan a board game's barcode (matched to BoardGameGeek through GameUPC) or search BoardGameGeek by title. Players, play time, minimum age, designers and box art per printing, with a link back to BGG
+- **Jigsaw puzzles** — brand, number of pieces and your own picture of the box, filled in by hand or started from the barcode's product name. Filter Browse by size, and mark a puzzle as Want to Do, In progress or Completed
 
 ### Scan Modes
 

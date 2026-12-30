@@ -85,6 +85,7 @@ FIELD_LABELS = {
     "narrator": N_("Narrator"),
     "original_title": N_("Original title"),
     "page_count": N_("Page count"),
+    "piece_count": N_("Piece count"),
     "platform": N_("Platform"),
     "publish_year": N_("Publish year"),
     "publisher": N_("Publisher"),

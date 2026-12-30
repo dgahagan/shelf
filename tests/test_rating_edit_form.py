@@ -151,10 +151,10 @@ def test_an_editors_rating_is_the_editors_own(client, people, item_id):
 
 def test_a_rated_item_keeps_the_status_block_visible_for_any_type(client, people, db):
     """The block hides for types without a status; a rating keeps it shown."""
-    iid = _insert_item(db, title="Rated Game", isbn="9780000000033", media_type="board_game")
+    iid = _insert_item(db, title="Rated Album", isbn="9780000000033", media_type="cd")
     db.commit()
     signed_in(client, people["owner"])
-    block = re.compile(r'data-media-types="book audiobook ebook comic manga dvd video_game" data-always-visible="(\w+)"')
+    block = re.compile(r'data-media-types="book audiobook ebook comic manga dvd video_game board_game puzzle" data-always-visible="(\w+)"')
     assert block.search(client.get(f"/item/{iid}/edit").text).group(1) == "false"
     _rate(client, iid, "3")
     assert block.search(client.get(f"/item/{iid}/edit").text).group(1) == "true"

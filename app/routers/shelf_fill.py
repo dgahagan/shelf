@@ -767,11 +767,12 @@ async def shelf_fill_scan(
             choices=context["results"], fallback_title=context["fallback_title"],
             location_id=location_id, mode="add", pick_action="/api/shelf-fill/film-pick",
             disc_format=context["disc_format"], **card)
-    if card and _asks(response, context):
-        # Passed through untouched without a session; with one, the same card
-        # again with Decide later and the entry it resolves (T9).
+    if (card or status == "not_found") and _asks(response, context):
+        # The same card again. With a session: with Decide later and the entry it
+        # resolves (T9). Always: the add form starts on the shelf being filled, or
+        # an item typed in there would be saved with no location.
         return request.app.state.templates.TemplateResponse(
-            request, response.template.name, {**context, **card})
+            request, response.template.name, {**context, **card, "fill_location_id": location_id})
     return _place_and_render(request, response, raw, location_id, fill, defaults, entry_id,
                              claimed)
 

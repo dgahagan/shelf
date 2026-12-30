@@ -6924,6 +6924,11 @@ grep -rn "import gettext as _" app/routers/            # expect no hits
 - **Also:** never pass `gettext()` a subscript. The extractor reads
   `gettext(row["label"])` as the string "label" and adds it to every catalog.
   Put the value in a local variable first. Evidence: `2e1c76fd`, 2026-12-20.
+- **Also:** text for somebody other than the person of the request (a
+  notification) must name its locale: write it as a function in
+  `app/services/notify_text.py`, or wrap it in `i18n.speaking(locale)`. A
+  background task runs in a copy of the actor's context, so a bare `gettext`
+  there answers in the actor's language (`tests/test_notify_language.py`).
 
 ## G155 — When the Audiobookshelf sync gains a field in its `desired` dict
 

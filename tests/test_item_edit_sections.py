@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 
@@ -32,7 +33,7 @@ def test_item_edit_is_sectioned_without_changing_the_save_contract():
         "title", "subtitle", "authors", "publisher", "publish_year", "isbn",
         "page_count", "series_name", "series_position", "narrator",
         "duration_mins", "asin", "date_started", "date_finished",
-        "min_players", "max_players", "min_age",
+        "min_players", "max_players", "min_age", "piece_count",
     ):
         assert f'field("{field}"' in template
 
@@ -46,7 +47,7 @@ def test_item_edit_is_sectioned_without_changing_the_save_contract():
     # Media-specific groups stay in the DOM so changing Media Type can reveal
     # them immediately without changing what the form submits.
     assert 'data-media-types="book audiobook ebook comic manga"' in template
-    assert template.count('data-media-types="video_game audiobook board_game dvd"') == 2
+    assert template.count('data-media-types="video_game audiobook board_game dvd puzzle"') == 2
     assert 'name="disc_format"' in template
     assert 'item.platform or item.disc_format or item.narrator' in template
     assert 'data-media-types="board_game"' in template
@@ -63,3 +64,19 @@ def test_item_edit_is_sectioned_without_changing_the_save_contract():
     assert 'hx-post="{{ base_path }}/api/items/{{ item.id }}/cover-url"' in template
     assert 'hx-include="#edit-cover-url"' in template
     assert 'hx-vals=\'{"return_to":"edit"}\'' in template
+
+
+def test_every_type_with_a_status_or_a_barcode_can_edit_it():
+    """Board games were left out of both lists, and records of the barcode's."""
+    from app.config import STATUS_MEDIA_TYPES
+    template = (ROOT / "app/templates/item_edit.html").read_text(encoding="utf-8")
+    lists = {
+        "status": re.search(r'data-media-types="([^"]*)"[^>]*item\.reading_status', template),
+        "section": re.search(r'id="edit-identifiers"[^>]*?data-media-types="([^"]*)"', template),
+        "barcode": re.search(r'data-upc-editor data-media-types="([^"]*)"', template),
+    }
+    shown = {name: set(found.group(1).split()) for name, found in lists.items()}
+    assert shown["status"] == STATUS_MEDIA_TYPES
+    with_barcode = {"dvd", "cd", "vinyl", "cassette", "comic", "video_game", "board_game", "puzzle"}
+    assert shown["barcode"] == with_barcode
+    assert shown["section"] == with_barcode | {"book", "audiobook", "ebook", "manga"}

@@ -95,7 +95,7 @@
                 {% endif %}
             </div>
             <div class="grid grid-cols-2 gap-3">
-                <input type="text" name="publisher" placeholder="{{ _('Publisher') }}"
+                <input type="text" name="publisher" {% if manual_host == 'panel' %}:placeholder="publisherLabel"{% else %}placeholder="{{ _(publisher_label(media_type)) }}"{% endif %}
                        {%- if manual_host == 'panel' %} value="{{ manual_prefill.publisher if manual_prefill else '' }}"{% endif %}
                        class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                 <input type="number" name="publish_year" placeholder="{{ _('Year') }}"
@@ -150,6 +150,15 @@
                 </select>
             </div>
             {% endif %}
+            {# As the platform above: x-show for the eye, :disabled for the data. #}
+            {% if manual_host == 'panel' or media_type == 'puzzle' %}
+            {% set pieces_shown = manual_prefill and manual_prefill.media_type == 'puzzle' %}
+            <div{% if manual_host == 'panel' %} x-show="mediaType === 'puzzle'"{% if not pieces_shown %} style="display:none"{% endif %}{% endif %}>
+                <input type="number" name="piece_count" min="1" max="100000" inputmode="numeric" placeholder="{{ _('Pieces') }}" aria-label="{{ _('Pieces') }}"
+                       {%- if manual_host == 'panel' %} :disabled="mediaType !== 'puzzle'"{% endif %}
+                       class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+            </div>
+            {% endif %}
             <div class="grid grid-cols-2 gap-3">
                 {# Short placeholders to match the fields above ("Publisher",
                    "Year") — only Title is marked required. "Location
@@ -162,7 +171,7 @@
                     <option value="">{{ _('Location') }}</option>
                     {% for loc in locations or [] %}
                     <option value="{{ loc.id }}"{% if manual_prefill and manual_prefill.location_id == loc.id %} selected{% endif %}
-                        {%- if fill_session_id and fill_snapshot.location_id == loc.id|string %} selected{% endif %}>{{ loc.name }}</option>
+                        {%- if fill_location_id == loc.id %} selected{% endif %}>{{ loc.name }}</option>
                     {% endfor %}
                 </select>
             </div>

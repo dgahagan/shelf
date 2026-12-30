@@ -1247,6 +1247,9 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     (152, "Add series_meta default location",
      "ALTER TABLE series_meta ADD COLUMN default_location_id INTEGER "
      "REFERENCES locations(id) ON DELETE SET NULL"),
+    # How many pieces a jigsaw puzzle has (#339). Migration-only, like 56.
+    # NULL on every row; app.services.puzzles holds the limits.
+    (153, "Add items piece count", "ALTER TABLE items ADD COLUMN piece_count INTEGER"),
 )
 
 MIGRATION_TABLES = """

@@ -8,7 +8,7 @@ filters themselves are declared in `app/browse_filters.py`.
 from app import browse_filters, i18n
 from app.i18n import N_
 from app.features import feature_enabled
-from app.services import digitization, disc_format, lists
+from app.services import digitization, disc_format, lists, puzzles
 from app.services.locations import SUBTREE_SQL, UNDER_CTE
 
 # Display names for `items.source` in the Browse Source filter. The dropdown is
@@ -177,18 +177,23 @@ def filter_counts(db, values: dict, total: int) -> dict:
     # Whether the board game selects render at all: decided over the whole
     # library, not the filtered rows, so a swap that narrows to books keeps
     # the select in the page (with no options) instead of leaving a stale copy.
-    has_players, has_play_time, has_disc_format = db.execute(
+    has_players, has_play_time, has_disc_format, has_pieces = db.execute(
         "SELECT EXISTS(SELECT 1 FROM items_live WHERE min_players IS NOT NULL), "
         "EXISTS(SELECT 1 FROM items_live WHERE media_type = 'board_game' "
         "AND duration_mins IS NOT NULL), "
         "EXISTS(SELECT 1 FROM items_live WHERE media_type = 'dvd' "
-        "AND disc_format IS NOT NULL)"
+        "AND disc_format IS NOT NULL), "
+        "EXISTS(SELECT 1 FROM items_live WHERE media_type = 'puzzle' "
+        "AND piece_count IS NOT NULL)"
     ).fetchone()
     disc_format_counts = _disc_format_counts(db, _count_where("disc_format"))
     has_digitization, digitization_counts = _digitization_state(
         db, values, _count_where("digitization"))
     player_counts = _player_counts(db, _count_where("players"))
-    play_time_counts = _play_time_counts(db, _count_where("play_time"))
+    play_time_counts = _bucket_counts(
+        db, _count_where("play_time"), browse_filters.PLAY_TIME_BUCKETS, "board_game", "duration_mins")
+    piece_counts = _bucket_counts(
+        db, _count_where("pieces"), puzzles.PIECE_BUCKETS, "puzzle", "piece_count")
     active_players, players_missing = _players_state(values["players"], player_counts)
 
     return {
@@ -230,6 +235,10 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "active_players": active_players,
         "players_missing": players_missing,
         "active_play_time": values["play_time"],
+        "has_pieces_filter": bool(has_pieces),
+        "piece_counts": piece_counts,
+        "piece_labels": {k: i18n.gettext(label) for k, label in puzzles.PIECE_LABELS.items()},
+        "active_pieces": values["pieces"],
         "has_disc_format_filter": bool(has_disc_format),
         "disc_format_counts": disc_format_counts,
         "active_disc_format": values["disc_format"],
@@ -341,29 +350,30 @@ def _player_counts(db, where_params) -> dict[int, int]:
     return dict(sorted(counts.items()))
 
 
-def _play_time_counts(db, where_params) -> dict[str, int]:
-    """{bucket: board games in it}, in bucket order; empty with no play times."""
+def _bucket_counts(db, where_params, buckets, media_type: str, column: str) -> dict[str, int]:
+    """{bucket: items of the type in it}, in bucket order; empty when no item has
+    the number. `browse_filters._bucket` is the filter these counts stand beside."""
     where, params = where_params
     join = " AND" if where else " WHERE"
     cases = []
     case_params: list = []
-    for key, (low, high) in browse_filters.PLAY_TIME_BUCKETS.items():
+    for key, (low, high) in buckets.items():
         cond = []
         if low is not None:
-            cond.append("i.duration_mins >= ?")
+            cond.append(f"i.{column} >= ?")
             case_params.append(low)
         if high is not None:
-            cond.append("i.duration_mins <= ?")
+            cond.append(f"i.{column} <= ?")
             case_params.append(high)
         cases.append(f"COALESCE(SUM({' AND '.join(cond)}), 0) AS {key}")
     row = db.execute(
         f"SELECT COUNT(*) AS total, {', '.join(cases)} FROM items_live i {where}{join} "
-        "i.media_type = 'board_game' AND i.duration_mins IS NOT NULL",
+        f"i.media_type = '{media_type}' AND i.{column} IS NOT NULL",
         case_params + params,
     ).fetchone()
     if not row["total"]:
         return {}
-    return {key: row[key] for key in browse_filters.PLAY_TIME_BUCKETS}
+    return {key: row[key] for key in buckets}
 
 
 def _disc_format_counts(db, where_params) -> dict[str, int]:

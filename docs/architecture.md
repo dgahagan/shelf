@@ -2897,10 +2897,11 @@ the item for the same reason the table exists at all: two copies of one book are
 two objects, and they may sit apart.
 
 **Media families are declared in `app/config.py`, beside the types themselves.**
-`MEDIA_TYPES` is the flat list of twelve; three frozensets name the families
+`MEDIA_TYPES` is the flat list of fourteen; three frozensets name the families
 over it — `BOOK_MEDIA_TYPES` (book, audiobook, eBook, comic, manga),
 `PERIODICAL_MEDIA_TYPES` (magazine) and `MUSIC_MEDIA_TYPES` (vinyl, cassette,
-cd, digital music). `dvd` and `video_game` belong to no family, deliberately.
+cd, digital music). `dvd`, `video_game`,
+`board_game` and `puzzle` belong to no family, deliberately.
 Routes, templates and services share one membership test rather than each
 re-deciding what counts as a book. `manga` is what the arrangement is for: it
 needed a `MEDIA_TYPES` entry and a place in `BOOK_MEDIA_TYPES` and no table at
@@ -4388,7 +4389,7 @@ library's targets, and its title label (`notify.library_label`: the
 household's name when the server has more than one household, else `None`),
 on one unscoped connection closed before any `household_scope` pass or send
 (G3). Memberships are re-read on every pass, so a role change applies at the
-next one. The digest is built once per library and sent to each target in
+next one. The digest is built for each target in its language and sent in
 turn, each in its own `try`; one that raises or refuses does not stop the
 rest, and the warning names only the exception type (G76). The result is one
 digest per recipient per library: a person in two libraries gets two. With a
@@ -4396,6 +4397,24 @@ label the title reads `Shelf · <library>: …`; without one it is `Shelf: …`,
 byte for byte as before. An ntfy title travels in the `X-Title` header, so a
 non-ASCII one (the `·`, an accented name) is sent as one RFC 2047
 encoded-word; the webhook format keeps the title in its JSON body.
+
+**A notification is written in its reader's language, not the actor's**
+(`app/services/notify_text.py`). That module holds the text of every message.
+Each function takes the locale first and runs inside `i18n.speaking(locale)`,
+which puts the previous locale back, so a text depends neither on the request
+that caused it (a background task runs in a copy of the actor's context) nor on
+the message a loop built before it. The locale is `i18n.person_locale(saved)`:
+the reader's `users.language`, else `i18n.library_locale()`, and always English
+with `SHELF_I18N` off. `notify_targets` returns `Target(url, fmt, locale)`. The
+people who saved one URL are merged into one target: with one language between
+them it is that one, else `library_locale()`. The server-wide URL adds no
+language of its own, so it is `library_locale()` unless people saved it too. A
+lender's own digest and a decision on a request are for one person and use that
+person's locale; the server-wide loan digest uses `library_locale()`. The
+Account page's test uses the reader's locale, not the browser's, so it looks
+like the messages that will follow. The webhook body is always
+`{title, message}`, and only words are translated: amounts and dates keep one
+form.
 
 **Borrow-request messages are sent per event, not by a pass**
 (`app/services/borrow_notify.py`). A route that asked, approved or declined
@@ -4418,7 +4437,7 @@ it is sent from a short-lived thread, and so is one dispatched after the
 response's tasks have started (a task the request spawned keeps a copy of its
 context). One transaction's declines are gathered once per request id, then
 coalesced to one message per requester and library: `an item — declined`, or
-`<N> requests declined` in the requester's language. `plan` re-counts the
+`<N> requests declined`. `plan` re-counts the
 still-declined rows in one query first, because a `ROLLBACK TO SAVEPOINT` does
 not drop an `after_commit` callback.
 Each target is sent in its own `try`, and a failure logs only the exception
@@ -5336,6 +5355,17 @@ the viewer's language first; **Update from BGG** fills only empty fields and a
 missing cover, never a value already on the item. It chooses the empty fields
 under the write lock, so a value saved during the lookup counts. A game with no
 BGG id is found by its title, so a new title during the lookup drops the match.
+
+**Jigsaw puzzles** (`puzzle`, #339) have no metadata source. The piece count is
+the one new column, `items.piece_count`; a type with a single number of its own
+does not earn a side table, as a board game's players do not. `services/puzzles.py`
+holds its limits, the ranges of Browse's **Pieces** filter and the reading of a
+count out of a product name; the write funnel applies the limits on every path. The
+brand is `publisher`, under another label (`config.publisher_label`). A scan with
+the type picked goes to `items_puzzle_scan.py` before detection, asks UPC Item DB
+for the name, and files through `items_film_scan.file_film` like a disc, or
+answers with the add-by-hand card. Auto never picks the type. `covers.NO_COVER_SOURCE`
+keeps the cover search from asking the book providers about a puzzle.
 
 BGG's categories ("Puzzle", "Party Game", …) and a handful of mechanics a
 player picks a game by ("Cooperative", "Trick-taking", …) are filed as

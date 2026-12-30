@@ -27,7 +27,8 @@ def held_volumes(items) -> list[float]:
 #: The kinds that share one set of numbers and one progress, in the order a card
 #: asks them. The books come first because the page itself is about books. Music
 #: and magazines carry no reading status, so they are never suggested.
-_KINDS = (BOOK_MEDIA_TYPES, frozenset({"dvd"}), frozenset({"video_game"}), frozenset({"board_game"}))
+_KINDS = (BOOK_MEDIA_TYPES, frozenset({"dvd"}), frozenset({"video_game"}),
+          frozenset({"board_game"}), frozenset({"puzzle"}))
 
 
 def next_volume(items: list[dict], kind=BOOK_MEDIA_TYPES) -> dict | None:

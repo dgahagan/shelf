@@ -21,6 +21,7 @@ its home.
   | Books, ebooks, audiobooks, comics | Google Books and Open Library — the exact ISBN edition first, followed by the other editions of the same work Open Library knows; title matches only when neither source has that edition | by source and match (`Open Library · ISBN match`, `Google Books · Check edition`); another edition's tile reads `Open Library · Check edition` with a second line giving its year, publisher and (when known) language, e.g. `1965 · Chilton Book Company` |
   | DVDs and Blu-rays | the film's poster set on TMDb — films only, so a TV season or series gets the posters of a film found by its title, or none; use **Upload** or **Use image from URL** for those | by language (`TMDb · EN`) — the same film's posters differ mostly by language |
   | Video games | IGDB cover art **and** key artwork, as separate tiles | by game and kind (`IGDB · Portal · cover`) |
+  | Jigsaw puzzles | nothing: no service Shelf asks has their pictures, so there is no **Find cover** button. Use **Upload** or **Use image from URL** | — |
   | Music | the Cover Art Archive's images for the exact MusicBrainz release saved on the item, never a search by title. See [Music → Artwork](music.md#artwork) | by what the image shows (Front, Back, Disc) |
 
   For **books and comics**, the default search uses the item's stored ISBN
@@ -121,8 +122,9 @@ its home.
   finished. Books, audiobooks, ebooks, comics and manga are read (Want to
   read / Reading / Paused / Did not finish / Read), DVDs and Blu-rays are
   watched (Want to watch / Watching / Paused / Stopped watching / Watched),
-  and video games and board games are played (Want to play / Playing /
-  Paused / Dropped / Played).
+  video games and board games are played (Want to play / Playing /
+  Paused / Dropped / Played), and jigsaw puzzles are done (Want to Do / In
+  progress / Paused / Did not finish / Completed).
 
   The item page shows Want to, the in-progress word and the finished word as
   the main buttons. **Paused** and **Did not finish** (Stopped watching,
@@ -286,7 +288,7 @@ its home.
 - **Add to Up Next** — a button under the status puts the item at the end of
   [your Up Next list](home.md#your-up-next-list), the things you mean to read,
   watch or play next, in the order you choose. It is on books, audiobooks,
-  ebooks, comics, manga, DVDs, video games and board games, owned or not, and
+  ebooks, comics, manga, DVDs, video games, board games and jigsaw puzzles, owned or not, and
   not while the item is in progress. Adding an item does not change its
   status, so a book you have read can wait there for a re-read. Once it is in
   the list, the button reads **Remove from Up Next**, and **Added to Up Next**
@@ -857,7 +859,7 @@ Scanning something that is in Trash, or adding it again by its ISBN or barcode,
 restores it rather than making a duplicate. An item you owned comes back as it
 was. One you did not own, such as a wishlist item, becomes owned and goes on the
 location you chose, unless you add it in **Wishlist** mode. A film,
-video game or board game added by title alone is not looked for in Trash, so it
+video game, board game or jigsaw puzzle added by title alone is not looked for in Trash, so it
 becomes a new item. The existing-item scan modes do not restore: they report the
 item as *In Trash* and offer **Restore** — see [Scanning](scanning.md).
 
@@ -880,6 +882,32 @@ row you typed Video Game, looked up by title when you confirm. The intake path
 matches on title alone, so it takes an exact match only and marks the row
 **declined** rather than guess — platform is not part of that match, so a
 multi-platform title may need the platform set by hand afterwards.
+
+## Jigsaw puzzles
+
+A puzzle has a **brand** (such as Ravensburger), a number of **pieces**, a year,
+a barcode, a cover you upload, and everything else an item has: notes, tags, a
+location, copies, lending, the wishlist and a value. The artist goes in the
+creator field.
+
+No service Shelf asks knows jigsaw puzzles, so you fill the details in yourself:
+with [Add by hand](scanning.md#add-by-hand), or by
+[scanning the barcode](scanning.md#jigsaw-puzzles), which often finds the name.
+
+**Pieces** is a whole number from 1 to 100,000, or empty. Browse has a
+[Pieces filter](browse-and-search.md#filters) once a puzzle in your library has one.
+
+**Is a piece missing?** There is no field for it. Add the tag `Missing pieces`,
+so you can find those puzzles in Browse, and write in the notes which ones are
+missing.
+
+**Did you file your puzzles as board games with a tag such as `Puzzle`?** Shelf
+does not change them by itself. In Browse, filter by the type Board Game and that
+tag, press **Select**, then **Select All**, and use
+[**Change type**](browse-and-search.md#bulk-editing) to make them Jigsaw Puzzle.
+Look through the list first: a board game that Shelf looked up on BoardGameGeek
+can have the tag `Puzzle` too. The items keep their notes, tags, copies and
+barcodes. Add the pieces on each one's edit page.
 
 ## DVDs / Blu-rays
 

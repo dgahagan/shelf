@@ -178,7 +178,7 @@ class TestPass:
         """One library, its server admin as owner, only the server-wide URL
         set: one send, to that URL, with the unlabelled title."""
         from app.main import check_price_alerts
-        from app.services import price_alerts
+        from app.services import notify_text
         a, b = _seed_two(db)
         for item_id in (a, b):
             db.execute("INSERT INTO price_history (item_id, price) VALUES (?, 20.0)", (item_id,))
@@ -188,7 +188,7 @@ class TestPass:
             assert await check_price_alerts() is True
         send.assert_awaited_once()
         url, title, body, fmt = send.await_args.args
-        expected = price_alerts.build_digest([
+        expected = notify_text.price_drops("en", [
             {"title": "Dune", "previous": 20.0, "price": 10.0},
             {"title": "Emma", "previous": 20.0, "price": 10.0},
         ])

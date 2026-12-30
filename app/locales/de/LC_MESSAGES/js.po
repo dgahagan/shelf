@@ -307,16 +307,20 @@ msgstr "Mit Hardcover abgeglichen"
 msgid "Connection failed"
 msgstr "Verbindung fehlgeschlagen"
 
-#: static/js/components-item.js:698 static/js/intake.js:420
+#: static/js/components-item.js:704 static/js/intake.js:420
 msgid "Author(s)"
 msgstr "Autor(en)"
 
-#: static/js/components-item.js:705
+#: static/js/components-item.js:707
+msgid "Publisher"
+msgstr ""
+
+#: static/js/components-item.js:714
 #, python-brace-format
 msgid "Copied fields from {title} — edit anything below before adding."
 msgstr "Felder aus {title} übernommen – ändere unten, was nötig ist, bevor du den Eintrag hinzufügst."
 
-#: static/js/components-item.js:754 static/js/components-item.js:758
+#: static/js/components-item.js:763 static/js/components-item.js:767
 msgid "Could not copy from that item."
 msgstr "Von diesem Eintrag konnte nichts übernommen werden."
 

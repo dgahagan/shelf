@@ -304,16 +304,20 @@ msgstr "Sincronizzato con Hardcover"
 msgid "Connection failed"
 msgstr "Connessione non riuscita"
 
-#: static/js/components-item.js:698 static/js/intake.js:420
+#: static/js/components-item.js:704 static/js/intake.js:420
 msgid "Author(s)"
 msgstr "Autore/i"
 
-#: static/js/components-item.js:705
+#: static/js/components-item.js:707
+msgid "Publisher"
+msgstr ""
+
+#: static/js/components-item.js:714
 #, python-brace-format
 msgid "Copied fields from {title} — edit anything below before adding."
 msgstr ""
 
-#: static/js/components-item.js:754 static/js/components-item.js:758
+#: static/js/components-item.js:763 static/js/components-item.js:767
 msgid "Could not copy from that item."
 msgstr "Impossibile copiare da questo elemento."
 

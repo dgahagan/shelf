@@ -245,6 +245,11 @@ async def title_search(
         return await search_dvds(request, q=q, _=_)
     if media_type == "board_game":
         return await items_board_games.search_board_games(request, q=q, _=_)
+    if media_type == "puzzle":  # no source has them, and a book search would file a book
+        return HTMLResponse(
+            '<p class="text-sm text-shelf-muted" data-testid="no-title-search">'
+            + html.escape(i18n.gettext("Shelf has no title search for jigsaw puzzles. Use Add by hand below."))
+            + "</p>")
     # The `auto` guard. `scan.html`'s hx-include carries #media-type here, so once
     # Auto is in that picker this route receives `auto` — and there is no
     # barcode on this path, so `auto` has nothing to mean. Resolve it (and any

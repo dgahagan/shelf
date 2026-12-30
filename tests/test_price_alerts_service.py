@@ -9,7 +9,7 @@ import httpx
 import pytest
 import respx
 
-from app.services import isbndb, price_alerts
+from app.services import isbndb, notify_text, price_alerts
 from tests.conftest import _insert_item
 
 ISBN_A = "9780000000026"
@@ -246,10 +246,10 @@ class TestRecentDrops:
 class TestDigest:
     def test_title_pluralisation_and_money(self, db):
         db.commit()
-        one = price_alerts.build_digest([{"title": "Dune", "previous": 20.0, "price": 15.0}])
+        one = notify_text.price_drops("en", [{"title": "Dune", "previous": 20.0, "price": 15.0}])
         assert one[0] == "Shelf: 1 wishlist price drop"
         assert one[1] == "Dune — $20.00 → $15.00 (−25%)"
-        two = price_alerts.build_digest([
+        two = notify_text.price_drops("en", [
             {"title": "A", "previous": 10.0, "price": 8.0},
             {"title": "B", "previous": 1000.0, "price": 500.0},
         ])
@@ -260,17 +260,17 @@ class TestDigest:
     def test_money_goes_through_format_money(self, db):
         db.commit()
         with patch("app.currency.format_money", side_effect=lambda v: f"<{v}>"):
-            _, body = price_alerts.build_digest([{"title": "X", "previous": 4.0, "price": 2.0}])
+            _, body = notify_text.price_drops("en", [{"title": "X", "previous": 4.0, "price": 2.0}])
         assert "<4.0> → <2.0>" in body
 
     def test_library_name_goes_in_the_title_only_when_given(self, db):
         db.commit()
         drops = [{"title": "Dune", "previous": 20.0, "price": 15.0},
                  {"title": "Emma", "previous": 10.0, "price": 5.0}]
-        plain = price_alerts.build_digest(drops)
-        named = price_alerts.build_digest(drops, "Riverside")
+        plain = notify_text.price_drops("en", drops)
+        named = notify_text.price_drops("en", drops, "Riverside")
         assert plain[0] == "Shelf: 2 wishlist price drops"
-        assert price_alerts.build_digest(drops, None) == plain
+        assert notify_text.price_drops("en", drops, None) == plain
         assert named[0] == "Shelf · Riverside: 2 wishlist price drops"
         assert named[1] == plain[1]  # the body is unchanged
 
@@ -401,7 +401,7 @@ def cache_stubs():
 
 class TestRunPass:
     async def _run(self, **kw):
-        args = {"threshold": 15, "cap": 100, "targets": [("http://n.test/t", "ntfy")]}
+        args = {"threshold": 15, "cap": 100, "targets": [("http://n.test/t", "ntfy", "en")]}
         args.update(kw)
         return await price_alerts.run_pass("key", **args)
 
@@ -532,7 +532,7 @@ class TestRunPassTargets:
     async def test_every_target_gets_the_same_digest(self, db, cache_stubs):
         await self._one_drop(db)
         calls = []
-        result = await self._run(calls, [("http://a.test/x", "ntfy"), ("http://b.test/y", "webhook")])
+        result = await self._run(calls, [("http://a.test/x", "ntfy", "en"), ("http://b.test/y", "webhook", "en")])
         assert [(c[0], c[3]) for c in calls] == [("http://a.test/x", "ntfy"), ("http://b.test/y", "webhook")]
         assert calls[0][1:3] == calls[1][1:3]
         assert calls[0][1] == "Shelf: 1 wishlist price drop"
@@ -543,7 +543,7 @@ class TestRunPassTargets:
         calls = []
         with caplog.at_level(logging.DEBUG):
             result = await self._run(
-                calls, [(SECRET_URL, "ntfy"), ("http://b.test/y", "ntfy")], raise_for={SECRET_URL})
+                calls, [(SECRET_URL, "ntfy", "en"), ("http://b.test/y", "ntfy", "en")], raise_for={SECRET_URL})
         assert [c[0] for c in calls] == [SECRET_URL, "http://b.test/y"]
         assert result["sent"] is True
         failed = [r for r in caplog.records if r.getMessage() == "Price-drop digest send failed: RuntimeError"]
@@ -558,9 +558,9 @@ class TestRunPassTargets:
     async def test_every_target_refusing_is_not_sent(self, db, cache_stubs):
         await self._one_drop(db)
         calls = []
-        urls = [("http://a.test/x", "ntfy"), ("http://b.test/y", "ntfy")]
-        result = await self._run(calls, urls, refuse_for={u for u, _ in urls})
-        assert [c[0] for c in calls] == [u for u, _ in urls]
+        urls = [("http://a.test/x", "ntfy", "en"), ("http://b.test/y", "ntfy", "en")]
+        result = await self._run(calls, urls, refuse_for={u for u, *_ in urls})
+        assert [c[0] for c in calls] == [u for u, *_ in urls]
         assert result["sent"] is False and result["drops"] == 1
         from app.database import get_db
         with get_db() as d:

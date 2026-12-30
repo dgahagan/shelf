@@ -38,6 +38,8 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
                                        # (disc_format.parse); None when absent,
                                        # blank or unreadable (the last is
                                        # reported in "dropped")
+        "piece_count": int | None,    # generic only — None when absent, blank, 0
+                                       # or not a count (reported)
         "digitization": str | None,   # generic only — a stored state
                                        # (digitization.parse_state); None as above
         "digitization_note": str | None,  # generic only — None when absent,
@@ -69,6 +71,7 @@ from app.services import bib_normalize
 from app.services import digitization
 from app.services import disc_format
 from app.services import isbn as isbn_svc
+from app.services import puzzles
 from app.services import rating as rating_svc
 from app.services import series_number
 from app.services import tags as tags_svc
@@ -401,6 +404,16 @@ def _generic_disc_format(drops: list, row: dict) -> str | None:
         return None
 
 
+def _generic_piece_count(drops: list, row: dict) -> int | None:
+    """The `piece_count` cell, or None for no opinion: blank, 0 or unreadable."""
+    count = _whole_number(drops, "piece_count", row.get("piece_count"))
+    try:
+        return puzzles.parse_pieces(count)
+    except ValueError:
+        drops.append(("piece_count", "invalid_number"))
+        return None
+
+
 def _generic_digitization(drops: list, row: dict) -> str | None:
     """The `digitization` cell as a stored state, or None for no opinion."""
     try:
@@ -468,6 +481,7 @@ def normalize_generic(row: dict) -> dict:
         "language": language,
         "platform": (row.get("platform") or "").strip() or None,
         "disc_format": _generic_disc_format(dropped, row),
+        "piece_count": _generic_piece_count(dropped, row),
         "digitization": _generic_digitization(dropped, row),
         "digitization_note": _generic_digitization_note(dropped, row),
         "location": (row.get("location") or "").strip() or None,
@@ -973,7 +987,7 @@ CONSUMED_COLUMNS: dict[str, frozenset[str]] = {
         "series", "owned", "wishlisted", "deleted", "tags",
         "series_position", "series_number", "series_#", "series_index",
         "manual_value", "estimated_value", "language", "platform", "location",
-        "disc_format", "digitization", "digitization_note",
+        "disc_format", "piece_count", "digitization", "digitization_note",
     }),
     GOODREADS: frozenset({
         "title", "author", "additional_authors", "exclusive_shelf", "isbn13",

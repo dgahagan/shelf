@@ -29,7 +29,7 @@ Set these in your `.env` file next to `docker-compose.yml`, or with `-e` on
 | `TZ` | *(unset — UTC)* | The server's time zone, as a name such as `Europe/Berlin`. It decides which day Shelf calls today: when a loan becomes overdue, and which month an added item counts in on Stats and in a wrap-up. Compose passes only the variables its file names, so `.env` alone is not enough: add `- TZ=Europe/Berlin` under `environment:` in `docker-compose.yml` |
 | `DATA_DIR` | `/data` | Where the database, covers and certs live. Only relevant outside Docker |
 | `SHELF_I18N` | *(unset — on)* | The translated interface is on: each user's Language choice on the Account page, else the browser's language, else `SHELF_DEFAULT_LANGUAGE`. Text not yet translated shows in English. `off` (or `0`, `false`, `no`) keeps Shelf in English for everyone and hides the picker |
-| `SHELF_DEFAULT_LANGUAGE` | *(unset)* | The language for a user who has not picked one and whose browser asks for none Shelf has (`de`, `fr`, `it`, `zh_Hans`). Unset means English. |
+| `SHELF_DEFAULT_LANGUAGE` | *(unset)* | The language for a user who has not picked one and whose browser asks for none Shelf has (`de`, `fr`, `it`, `zh_Hans`). Unset means English. Also the language of the server-wide notification URL, and of notifications to a person who has not picked one: see [Lending → The language of a message](user-guide/lending.md#the-language-of-a-message) |
 | `SHELF_DISABLE_RATE_LIMIT` | *(unset)* | Turns off rate limiting — the per-IP limit, the sign-in limit and the per-token limit on `/api/v1`. For tests and local development only |
 | `SHELF_DISABLE_PRICE_ALERTS` | *(unset)* | Stops the nightly wishlist price-alert check from starting, so it never calls ISBNdb. For tests only — the test suite sets it; leave it unset in production |
 | `SHELF_DISABLE_RELEASE_RADAR` | *(unset)* | Stops the daily release-radar check from starting, so it never calls Hardcover. For tests only — the test suite sets it; leave it unset in production |
@@ -382,7 +382,7 @@ See [Users & roles → The Account page](user-guide/users-and-roles.md#the-accou
   such an audiobook, or when you press **Fill details from Audible**.
 - Media types are a fixed list: book, audiobook, eBook, magazine,
   DVD / Blu-ray, vinyl, cassette, CD, digital music, comic / graphic novel,
-  Manga, video game, board game. A kids' book is a **book carrying a `Kids` tag**, not a
+  Manga, video game, board game, jigsaw puzzle. A kids' book is a **book carrying a `Kids` tag**, not a
   media type of its own — see [Items → Tags](user-guide/items.md).
   `kids_book` is still accepted on *input* (a CSV, an archive, or a device
   whose cached form still offers it) and is stored as `book`; from a CSV or

@@ -6,6 +6,39 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.173.0] - 2026-12-30
+
+Jigsaw puzzles get a place of their own in your library, and notifications speak the language of the person who
+gets them. Thank you [@Warlord71](https://github.com/Warlord71) for suggesting the puzzles.
+
+### Added
+
+- **Jigsaw puzzles are a media type of their own.** A puzzle has a brand, a number of pieces, a year, a barcode and a
+  picture you upload, plus what every item has: tags, locations, copies, lending, the wishlist and a value. Its status
+  reads Want to Do, In progress or Completed. Fill it in by hand, or set the type to Jigsaw Puzzle and scan: when the
+  product list knows the barcode, Shelf fills in the name, the brand and often the pieces. Browse can filter by number
+  of pieces, and the CSV file, the archive and the API carry it. If you filed puzzles as board games, you can change
+  them all at once. See
+  [Jigsaw puzzles](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#jigsaw-puzzles)
+  ([#339](https://github.com/dgahagan/shelf/issues/339)).
+
+### Changed
+
+- **Notifications sent to ntfy or a webhook are in the language of the person who gets them,** instead of always in
+  English. It is the language you picked on the Account page; somebody on Automatic gets the server's language. The
+  server-wide address uses `SHELF_DEFAULT_LANGUAGE`. A webhook's body is still `{title, message}`, but a program that
+  looks for English words in it can miss a message. See the
+  [upgrade notes](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#after-upgrading-to-01730).
+
+### Fixed
+
+- **On the edit page, a board game has fields for its status, rating and barcode, and a record or cassette for its
+  barcode.** Before, they appeared only when the item already had one.
+- **Shelf Fill keeps the shelf when it does not know a barcode.** The add-by-hand form now has the shelf you are
+  filling as its location. Without a session, the item was saved with no location.
+- An overdue reminder says "1 day out", not "1 days out", and the test notification no longer speaks only of loan
+  reminders.
+
 ## [0.172.0] - 2026-12-30
 
 If you use Shelf with a screen reader, it now tells you what everyone else could only see. Some small faults are
@@ -11211,6 +11244,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.173.0]: https://github.com/dgahagan/shelf/releases/tag/v0.173.0
 [0.172.0]: https://github.com/dgahagan/shelf/releases/tag/v0.172.0
 [0.171.0]: https://github.com/dgahagan/shelf/releases/tag/v0.171.0
 [0.170.0]: https://github.com/dgahagan/shelf/releases/tag/v0.170.0

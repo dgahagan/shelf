@@ -87,6 +87,8 @@ _ITEM_COLUMNS = (
     "disc_format",
     # Migrations 133 and 134; absent in older archives, so NULL on import.
     "digitization", "digitization_note",
+    # Migration 153; absent in older archives, so NULL on import.
+    "piece_count",
     "created_at", "updated_at",
 ) + household.PERSONAL_ITEM_COLUMNS
 

@@ -13,7 +13,7 @@ import httpx
 
 from app import i18n
 from app.database import get_db, get_setting
-from app.services import isbn, isbndb, lists, notify
+from app.services import isbn, isbndb, lists, notify, notify_text
 
 logger = logging.getLogger(__name__)
 
@@ -169,30 +169,6 @@ def recent_drops(db, *, days: int = 14, after_id: int = 0) -> list[dict]:
     return list(by_item.values())
 
 
-def build_digest(drops: list[dict], library: str | None = None) -> tuple[str, str]:
-    """Title and body for a drop digest.
-
-    Each drop is `{"title", "previous", "price"}`. With `library` set (a
-    server with more than one library), the title names it:
-    `Shelf · <library>: …`; with None it is `Shelf: …`. Money goes through
-    `format_money`, which reads the display currency on its own connection,
-    so call this outside any open write block.
-    """
-    from app.currency import format_money
-
-    n = len(drops)
-    prefix = f"Shelf · {library}" if library else "Shelf"
-    title = f"{prefix}: {n} wishlist price drop{'' if n == 1 else 's'}"
-    lines = []
-    for d in drops:
-        pct = round(drop_pct(d["previous"], d["price"]))
-        lines.append(
-            f"{d['title']} — {format_money(d['previous'])} → "
-            f"{format_money(d['price'])} (−{pct}%)"
-        )
-    return title, "\n".join(lines)
-
-
 def price_line(db, item_id: int) -> dict | None:
     """The item-detail list-price line, or None with no priced observation.
 
@@ -227,16 +203,16 @@ def price_line(db, item_id: int) -> dict | None:
 
 
 async def run_pass(api_key: str, *, threshold: int, cap: int,
-                   targets: list[tuple[str, str]], library: str | None = None) -> dict:
+                   targets: list[notify.Target], library: str | None = None) -> dict:
     """One nightly pass. Returns `{looked_up, failed, failed_status, drops, sent}`.
 
     `failed` counts lookups ISBNdb did not answer (`failed_status` is the last
     one's HTTP status, None for no response). A refused key stops the pass.
 
-    `targets` is the library's `[(url, fmt), …]` from `notify.notify_targets`,
+    `targets` is what `notify.notify_targets` returned for the library,
     resolved by the caller outside this household's scope. The digest is built
-    once and sent to each target in turn; one that raises or refuses does not
-    stop the rest. `sent` is true when any target accepted.
+    for each target in its own language and sent in turn; one that raises or
+    refuses does not stop the rest. `sent` is true when any target accepted.
     """
     with get_db() as db:
         candidates = select_candidates(db, cap)
@@ -275,9 +251,9 @@ async def run_pass(api_key: str, *, threshold: int, cap: int,
 
     sent = False
     if drops and targets:
-        title, body = build_digest(drops, library)
-        for url, fmt in targets:
+        for url, fmt, locale in targets:
             try:
+                title, body = notify_text.price_drops(locale, drops, library)
                 ok = await notify.send_notification(url, title, body, fmt)
             except Exception as exc:
                 # The type only: an httpx error's string embeds the URL (G76).

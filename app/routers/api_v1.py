@@ -223,7 +223,8 @@ def _text(value) -> str | None:
     return None if value is None else str(value)
 
 
-_INT_DETAIL_FIELDS = {"page_count", "duration_mins", "min_players", "max_players", "min_age"}
+_INT_DETAIL_FIELDS = {"page_count", "duration_mins", "min_players", "max_players", "min_age",
+                      "piece_count"}
 
 
 def _cover_url(row) -> str | None:
@@ -432,6 +433,7 @@ class ItemDetail(Item):
     min_players: int | None
     max_players: int | None
     min_age: int | None
+    piece_count: int | None
     date_started: str | None
     date_finished: str | None
     # Null unless the feature is on and this is an owned disc or tape.
@@ -443,7 +445,7 @@ class ItemDetail(Item):
 
 
 _DETAIL_FIELDS = ("description", "page_count", "narrator", "duration_mins", "platform",
-                  "original_title", "min_players", "max_players", "min_age",
+                  "original_title", "min_players", "max_players", "min_age", "piece_count",
                   "date_started", "date_finished")
 
 

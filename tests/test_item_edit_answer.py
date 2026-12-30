@@ -36,6 +36,7 @@ REFUSALS = {
                          "That game platform isn't in your platform list"),
     "invalid_disc_format": ({"media_type": "dvd"}, {"disc_format": "wax"},
                             "That disc format isn't one Shelf knows"),
+    "invalid_piece_count": ({"media_type": "puzzle"}, {"piece_count": "0"}, "A piece count is a whole number from 1"),
     "invalid_reading_status": ({}, {"reading_status": "skimmed"}, "That status isn't one Shelf recognises."),
     "invalid_rating": ({}, {"rating": "11"}, "A rating runs from half a star to five stars."),
     "invalid_owned": ({}, {"owned": "2"}, "Owned must be on or off."),

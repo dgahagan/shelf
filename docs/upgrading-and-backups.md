@@ -58,6 +58,34 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.173.0
+
+**Notifications are in the language of the person who gets them.** They were
+always in English. A message to somebody's own URL is now in the language they
+picked on the Account page; the server-wide URL uses `SHELF_DEFAULT_LANGUAGE`,
+or English when that is not set. With neither set, nothing changes. A new text
+that is not translated yet arrives in English.
+
+**If a program reads your webhook,** the body is still `{title, message}`, but
+the text in it can now be in another language. A program that looks for English
+words, such as "overdue", can miss a message. See
+[Lending → The language of a message](user-guide/lending.md#the-language-of-a-message)
+for how to keep English.
+
+Two English texts changed as well: a loan that is one day out reads "1 day out",
+and the test message reads "Notifications from Shelf are working!".
+
+**There is a new media type, Jigsaw Puzzle.** Nothing you have changes type. If you
+filed puzzles as board games with a tag, you can change them all at once. See
+[Items → Jigsaw puzzles](user-guide/items.md#jigsaw-puzzles).
+
+**Two exports have a new field.** The CSV file has a `piece_count` column after
+`page_count`, so a script that reads columns by position needs a look. An archive
+with puzzles imports into an older Shelf without the puzzles.
+
+**One migration runs on first start.** It adds an empty column,
+`items.piece_count`. No item changes.
+
 ### After upgrading to 0.171.0
 
 **A series can have a default location.** Set it on the series' own page. A book

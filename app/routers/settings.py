@@ -660,7 +660,8 @@ async def notify_test(request: Request):
     if url_err := validate_url(url):
         return {"ok": False, "message": url_err}
 
-    ok = await send_test(url, fmt)
+    # The server-wide URL is nobody's own, so it speaks the server's language.
+    ok = await send_test(url, fmt, i18n.library_locale())
     return {"ok": ok, "message": i18n.gettext("Test notification sent") if ok else i18n.gettext("Send failed — check the URL and server logs")}
 
 

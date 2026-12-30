@@ -397,6 +397,7 @@ FILL_VALUES = {
     "min_players": (2, 1),
     "max_players": (4, 6),
     "min_age": (10, 12),
+    "piece_count": (500, 1000),
     "bgg_id": (13, 42),
 }
 
