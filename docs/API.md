@@ -16,7 +16,7 @@ curl -k -H "Authorization: Bearer shelf_…" https://shelf.lan:18888/api/v1/item
 [Homelab integration → API tokens](homelab-integration.md#api-tokens) says how
 to turn the feature on and make a token. A token works under `/api/v1/` only.
 It reads only, with the **viewer** role, unless you tick **Allow changes** when
-you make it; see [Writing: scan](#writing-scan).
+you make it; see [Writing: scan](#writing-scan-lend-return).
 A token reads **one library**: the one its owner was looking at when they
 made it. Switching libraries in the browser does not change what a token
 reads, and a token stops working if its owner leaves that library. To read
@@ -39,7 +39,7 @@ starts with that path, and so does every `cover_url` Shelf returns.
 ## Routes
 
 Every route below answers `GET` and `HEAD`, and sends `Cache-Control: no-store`.
-The one route that writes is under [Writing: scan](#writing-scan).
+The routes that write are under [Writing: scan](#writing-scan-lend-return).
 
 | route | returns | needs the feature |
 |---|---|---|

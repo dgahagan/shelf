@@ -73,7 +73,7 @@ def test_a_private_item_is_only_already_in_the_library(client, db, writer, mode,
     client.cookies.clear()
     resp = _scan(client, writer, mode)
     # A move moves nothing, so it must not answer `ok`.
-    ok, status = (False, "not_changed") if mode == "move" else (True, "duplicate")
+    ok, status = (False, "not_changed") if mode in ("move", "lend", "return") else (True, "duplicate")
     assert resp.json() == {
         "ok": ok, "status": status, "message": "Already in the library",
         "item_id": None, "title": None, "authors": None,
@@ -231,6 +231,17 @@ def test_lend_then_return_by_item_id(client, db, writer):
     assert again.json()["status"] == "already_checked_out"
     back = client.post(f"/api/v1/items/{item_id}/return", headers=writer)
     assert back.json()["status"] == "returned"
+
+
+def test_lend_refuses_an_unknown_body_field(client, db, writer):
+    item_id = _insert_item(db, title="Dune", isbn=None)
+    borrower_id = _insert_borrower(db, name="Sam")
+    db.execute("COMMIT")
+    client.cookies.clear()
+    resp = client.post(f"/api/v1/items/{item_id}/lend", headers=writer,
+                       json={"borrower_id": borrower_id, "due": "2027-01-01"})
+    assert (resp.status_code, resp.json()["parameter"]) == (422, "due")
+    assert db.execute("SELECT COUNT(*) FROM checkouts").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize("action", ["lend", "return"])

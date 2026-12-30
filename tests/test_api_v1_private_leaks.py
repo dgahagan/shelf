@@ -68,6 +68,9 @@ def _check(db, client, headers, item_id, private, *, acts, **body):
     if answer["item_id"] == item_id:
         leaks.append("its id was returned")
     assert not leaks, f"{', '.join(leaks)}: {answer}"
+    # Asked to move or lend or return, and did not: an app must not see success.
+    if body["mode"] in ("move", "lend", "return"):
+        assert (answer["ok"], answer["status"]) == (False, "not_changed"), answer
 
 
 BOTH = pytest.mark.parametrize("private", [False, True], ids=["public-control", "private"])

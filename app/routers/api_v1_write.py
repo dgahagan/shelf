@@ -93,6 +93,8 @@ class ScanRequest(BaseModel):
 
 
 class LendRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     borrower_id: int = Field(ge=1, le=2**53)
 
 
@@ -117,7 +119,7 @@ def _already_in_library(mode: str) -> dict:
 
     Adding it is a duplicate; any other change was asked for and did not happen.
     """
-    status = "not_changed" if mode == "move" else "duplicate"
+    status = "not_changed" if mode in ("move", "lend", "return") else "duplicate"
     return _answer(status, message=i18n.gettext("Already in the library"))
 
 
@@ -229,7 +231,7 @@ async def lend(
         return items_scan_modes._scan_mode_lend(
             request, request.app.state.templates, item, body.borrower_id, item.get("isbn") or "")
 
-    return await _run(request, handler)
+    return await _run(request, "lend", handler)
 
 
 @router.post("/items/{item_id}/return", response_model=ScanResult, dependencies=[Depends(_no_store)])
@@ -246,7 +248,7 @@ async def give_back(
         return items_scan_modes._scan_mode_return(
             request, request.app.state.templates, item, item.get("isbn") or "")
 
-    return await _run(request, handler)
+    return await _run(request, "return", handler)
 
 
 @router.api_route("/borrowers", methods=["GET", "HEAD"], response_model=BorrowerList,
