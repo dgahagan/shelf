@@ -87,7 +87,7 @@ def test_a_merge_says_when_it_drops_the_tags_of_this_series(live_server, authed_
     finally:
         conn.close()
 
-    def warns(own, target):
+    def check(own, target, warns):
         page.goto(f"{live_server['url']}/series/{quote(own, safe='')}")
         page.wait_for_load_state("networkidle")
         page.get_by_test_id("series-actions").click()
@@ -95,12 +95,14 @@ def test_a_merge_says_when_it_drops_the_tags_of_this_series(live_server, authed_
         page.get_by_test_id("rename-input").fill(target)
         label = "Rename" if target == "Mergetag Free" else "Merge into"
         expect(page.get_by_test_id("rename-submit")).to_contain_text(label)
-        return page.get_by_test_id("rename-drops-tags").is_visible()
+        # The warning is drawn after the label: wait, before saying that there is none too.
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        expect(page.get_by_test_id("rename-drops-tags")).to_be_visible(visible=warns)
 
-    assert warns("Mergetag Old", "mergetag OTHER ") is True
+    check("Mergetag Old", "mergetag OTHER ", True)
     for own, target in (("Mergetag Old", "Mergetag Free"), ("Mergetag Old", "Mergetag Bare"),
                         ("Mergetag Old", "Mergetag Same"), ("Mergetag Bare", "Mergetag Other")):
-        assert warns(own, target) is False, (own, target)
+        check(own, target, False)
 
 
 def test_the_stored_list_shows_on_load_with_no_click(live_server, authed_page):
