@@ -118,7 +118,17 @@ document.addEventListener('alpine:init', function () {
                     }
                     el.scrollIntoView({ block: 'center' });
                     el.focus({ preventScroll: true });
+                    keep(10);
                 };
+                // The tab that closes may go a few frames later. The page then moves
+                // up by its height and the field is far off screen: scroll again.
+                const keep = (frames) => requestAnimationFrame(() => {
+                    const el = document.getElementById(id);
+                    if (!el || el !== document.activeElement) return;
+                    const box = el.getBoundingClientRect();
+                    if (box.bottom < 0 || box.top > window.innerHeight) el.scrollIntoView({ block: 'center' });
+                    if (frames > 0) keep(frames - 1);
+                });
                 this.$nextTick(() => reveal(10));
             }
         };

@@ -118,3 +118,26 @@ def test_a_second_link_on_the_open_page_opens_its_own_field(live_server, authed_
 
     assert authed_page.evaluate("window.sameDocument") is True
     assert_page_quiet(authed_page)
+
+
+def test_a_page_that_moves_after_the_jump_still_shows_the_field(live_server, authed_page):
+    """On a slow device the tab that closes goes after the scroll. A tall block over the
+    page stands for it here: it is taken out three frames after the field has focus."""
+    base = f"{live_server['url']}/settings?tab=integrations"
+    authed_page.goto(f"{base}#tmdb_api_key")
+    _assert_shown_below_the_bar(authed_page, "integrations", "tmdb_api_key")
+    authed_page.evaluate("""() => {
+        document.documentElement.style.overflowAnchor = 'none';
+        const tall = document.createElement('div');
+        tall.id = 'late';
+        tall.style.height = '3000px';
+        document.querySelector('main').prepend(tall);
+        const frames = (n, then) => requestAnimationFrame(() => n ? frames(n - 1, then) : then());
+        document.addEventListener('focusin', (e) => {
+            if (e.target.id === 'isbndb_api_key') frames(2, () => tall.remove());
+        });
+    }""")
+    authed_page.goto(f"{base}#isbndb_api_key")
+    expect(authed_page.locator("#late")).to_have_count(0)
+    _assert_shown_below_the_bar(authed_page, "integrations", "isbndb_api_key")
+    assert_page_quiet(authed_page)

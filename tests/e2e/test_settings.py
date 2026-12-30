@@ -819,7 +819,8 @@ def test_a_vision_refusal_is_replaced_and_gone_after_a_save(vision_card):
     }, 200), {once: true})""")
     page.route("**/settings", lambda route: held.append(route))
     form.locator("#ollama_ingest_long_edge").fill("896")
-    save.click()
+    # Without no_wait_after the click may wait for the load that is held here.
+    save.click(no_wait_after=True)
     for _ in range(100):
         if held:
             break

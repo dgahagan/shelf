@@ -20,6 +20,8 @@ fixed as well, among them buttons on Browse that could never work for a member o
 
 ### Fixed
 
+- **A link to one field in Settings shows that field on a slow device too.** The page could move after the jump and
+  leave the field off screen.
 - **With Check before adding on, the card says when a film, game, music or board game source did not answer.** In
   Wishlist mode it no longer names a location.
 - **A member no longer sees bulk actions on Browse that only an owner may use** (Move, Change type, Set status, the
