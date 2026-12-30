@@ -882,6 +882,51 @@ function sentByAPress(cfg) {
     });
 })();
 
+// --- Busy state for a form that loads a new page ---
+// A plain form (no htmx) navigates, and until the next page arrives nothing on
+// this one changes: a MusicBrainz search or add can take several seconds, and
+// the button looks as if the tap was lost. A form marked `data-busy-submit`
+// shows what an htmx request shows: its submit button aria-busy and disabled,
+// and the loading bar. The next page replaces both. A page the browser restores
+// from its back-forward cache is reset, so the button works again after Back.
+// - Marked after the submit event's task: a listener after this one may still
+//   cancel the submit (checked then), and a submitter disabled during the event
+//   would drop its name and value from the form data.
+// - A disabled default button also stops Enter in a field from submitting the
+//   form a second time (implicit submission skips a disabled default button).
+(function() {
+    var bar = document.getElementById('htmx-indicator');
+    var marked = [];
+
+    document.addEventListener('submit', function(evt) {
+        var form = evt.target;
+        if (!form || !form.hasAttribute || !form.hasAttribute('data-busy-submit')) return;
+        var btn = evt.submitter || form.querySelector('button[type=submit], input[type=submit]');
+        setTimeout(function() {
+            if (evt.defaultPrevented) return;
+            if (btn && !btn.disabled) {
+                btn.setAttribute('aria-busy', 'true');
+                btn.disabled = true;
+                marked.push(btn);
+            }
+            if (bar) {
+                bar.style.opacity = '1';
+                bar.style.width = (30 + Math.random() * 30) + '%';
+            }
+        }, 0);
+    });
+
+    window.addEventListener('pageshow', function(evt) {
+        if (!evt.persisted) return;
+        marked.forEach(function(btn) {
+            btn.removeAttribute('aria-busy');
+            btn.disabled = false;
+        });
+        marked = [];
+        if (bar) { bar.style.opacity = '0'; bar.style.width = '0'; }
+    });
+})();
+
 // --- Focus trap ---
 // Wraps Tab / Shift-Tab inside `container`. Returns true when it handled the
 // event (the key was Tab, unmodified, and focus was on the edge control).
