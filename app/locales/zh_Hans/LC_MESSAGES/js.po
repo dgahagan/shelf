@@ -70,7 +70,7 @@ msgstr "Shelf 无响应。如果你做了更改，请重新加载以确认是否
 msgid "You are signed out. Sign in and try again."
 msgstr "你已退出登录。请登录后重试。"
 
-#: static/js/app.js:778 static/js/app.js:1126 static/js/scan-queue.js:194
+#: static/js/app.js:778 static/js/app.js:1140 static/js/scan-queue.js:194
 #: static/js/scan.js:585 static/js/shelf-fill.js:442
 msgid "Scan failed"
 msgstr "扫码失败"

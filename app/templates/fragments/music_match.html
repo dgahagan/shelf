@@ -23,9 +23,15 @@
         </details>
         {% endfor %}
     </div>
-    <form method="post" action="{{ base_path }}/api/music/items/{{ item.id }}/match/save">
+    <form method="post" action="{{ base_path }}/api/music/items/{{ item.id }}/match/save" data-busy-submit>
         <input type="hidden" name="review" value="{{ review }}">
-        <p>{{ _('Save attaches this release and its track listing. Tick only the catalogue fields you want to replace.') }}</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p>{{ _('Save attaches this release and its track listing. Tick only the catalogue fields you want to replace.') }}</p>
+            {% if changes|length > 1 %}
+            <button type="button" data-check-all="fields" data-testid="match-tick-all"
+                    class="px-3 py-1 text-sm bg-shelf-bg border border-shelf-border rounded-lg hover:text-shelf-accent2">{{ _('Tick all boxes') }}</button>
+            {% endif %}
+        </div>
         {% set labels = {'title': _('Title'), 'authors': _('Artist'), 'publisher': _('Label:'), 'publish_year': _('Year')} %}
         {% for name, value in changes.items() %}
         <label class="flex items-start gap-3 mt-3 p-3 rounded-lg bg-shelf-bg cursor-pointer">
@@ -36,6 +42,8 @@
         {% endfor %}
         <div class="flex flex-wrap items-center gap-4 mt-4">
             <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg">{{ _('Save') }}</button>
+            <button type="submit" name="then" value="refresh" data-testid="match-save-refresh"
+                    class="px-4 py-2 bg-shelf-bg border border-shelf-border rounded-lg">{{ _('Save and refresh metadata') }}</button>
             <a href="{{ base_path }}/music/item/{{ item.id }}" class="text-shelf-muted hover:text-shelf-text">{{ _('Cancel') }}</a>
         </div>
     </form>

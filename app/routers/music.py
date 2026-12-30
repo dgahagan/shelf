@@ -603,6 +603,7 @@ def _save_reviewed(db, request, item_id, key, review, fields):
 @router.post("/api/music/items/{item_id}/match/save")
 async def save_music_match(
     request: Request, item_id: RowId, review: str = Form(""), fields: list[str] = Form(default=[]),
+    then: str = Form(""),
     _=Depends(require_role("editor")), __=Depends(require_feature("music")),
 ):
     key = music_match.review_key()
@@ -614,6 +615,10 @@ async def save_music_match(
         refusal = _Refusal(409, i18n.gettext("The release could not be saved. No changes were made."))
     if refusal:
         return _match_refused(request, item_id, refusal)
+    if then == "refresh":
+        # "Save and refresh metadata": the save is committed; the refresh is the
+        # item page's own Refresh, and a refusal there leaves the save in place.
+        return await _refresh_release(request, item_id)
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)
 
 
@@ -639,6 +644,11 @@ async def refresh_music_release(
     _=Depends(require_role("editor")),
     __=Depends(require_feature("music")),
 ):
+    return await _refresh_release(request, item_id)
+
+
+async def _refresh_release(request, item_id):
+    """Refresh metadata: look the item's release up again and save it (also after a match's Save)."""
     with get_db() as db:
         item = db.execute(
             "SELECT * FROM items_live WHERE id = ?", (item_id,)
