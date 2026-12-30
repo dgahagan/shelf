@@ -11,7 +11,7 @@
             {% for tag in tags %}
             <div class="bg-shelf-bg rounded-lg px-4 py-2" data-testid="tag-row-{{ tag.id }}">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span>
+                    <span class="min-w-0 wrap-anywhere">
                         {{ tag.name }}
                         <span class="text-shelf-muted text-xs">{{ _('%(n)s active item(s)', n=tag.count) }}</span>
                         {% if tag.media_type and tag.out_of_scope_count > 0 %}

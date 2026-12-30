@@ -930,3 +930,9 @@ def test_the_tags_of_a_series_on_a_phone(live_server, authed_page):
     # Off the series, and still on the book.
     authed_page.goto(f"{base}/item/{books[0]}")
     expect(authed_page.locator("#item-tags")).to_contain_text("Fantasy")
+    # The long tag is now on a book and in the tag list of Settings.
+    for path in (f"/item/{books[0]}", "/settings"):
+        authed_page.goto(base + path)
+        expect(authed_page.get_by_text(long_tag).first).to_be_visible()
+        assert authed_page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, path

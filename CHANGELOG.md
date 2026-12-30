@@ -25,6 +25,7 @@ You can now tag a whole series, and new books get the tags by themselves. Thank 
 
 - **Check before adding: after Cancel, the camera no longer asks about the same item again at once.** It asks
   again when the item was out of view for three seconds.
+- **On a phone, a long tag no longer makes the Settings page or an item's page scroll sideways.**
 
 ## [0.169.0] - 2026-12-30
 
