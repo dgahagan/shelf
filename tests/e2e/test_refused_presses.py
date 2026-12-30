@@ -466,7 +466,7 @@ def test_a_filter_changed_again_before_its_answer_stays_quiet(live_server, go):
 
 
 def test_equal_failures_renew_one_message_and_another_text_gets_its_own(go):
-    """`page.clock` moves the toast's 3 s, so the edges are exact. While it stands
+    """`page.clock` moves the toast's 8 s, so the edges are exact. While it stands
     still no frame comes, so the recorder is read directly (G236). Not through `_toasts`
     or `_settled`: the made-up XHR sends no `loadend`, so the count of requests in
     flight never gets back to 0."""
@@ -492,19 +492,19 @@ def test_equal_failures_renew_one_message_and_another_text_gets_its_own(go):
         }""", body)
 
     one = [GENERAL]
-    for after in (0, 900, 900, 900):  # four presses within 3 s
+    for after in (0, 900, 900, 900):  # four presses within 8 s
         assert fire(after, "") == [one, one]
-    # 2.9 s after the last, which is 5.6 s after the first, it is still the same one.
-    assert fire(2900, "") == [one, one]
+    # 7.9 s after the last, which is 10.6 s after the first, it is still the same one.
+    assert fire(7900, "") == [one, one]
     # Another text stands beside it, and is renewed in its turn.
     assert fire(100, "Said by Shelf") == [[GENERAL, "Said by Shelf"]] * 2
     assert fire(100, "Said by Shelf") == [[GENERAL, "Said by Shelf"]] * 2
     # Back to the first words: that message is still up, so it is renewed (A, B, A).
     assert fire(100, "") == [[GENERAL, "Said by Shelf"]] * 2
     # The other one was not, so it goes first.
-    assert fire(2950, "") == [[GENERAL, "Said by Shelf"], [GENERAL]]
+    assert fire(7950, "") == [[GENERAL, "Said by Shelf"], [GENERAL]]
     # Once it has gone, the same failure is a new message.
-    toasts, up = fire(4000, "Said by Shelf")
+    toasts, up = fire(9000, "Said by Shelf")
     assert toasts == [GENERAL, "Said by Shelf", "Said by Shelf"] and up == ["Said by Shelf"]
 
 

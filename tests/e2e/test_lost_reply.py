@@ -5,7 +5,7 @@ verb is not GET, or when a person pressed for a GET (a filter, the cover picker:
 tests/e2e/test_refused_presses.py), and none for any other GET. The listeners sit on the XHR, added at
 `htmx:beforeSend`, so a sender another swap removed still reports. Toasts are counted by a
 `MutationObserver` installed before the first navigation and filtered on the
-exact sentence (G82): a toast removes itself after 3 s, so the DOM cannot say
+exact sentence (G82): a toast removes itself after 8 s, so the DOM cannot say
 how many were raised. The observer callback is asynchronous, so a synthetic
 dispatch is followed by `await Promise.resolve()` before the count is read.
 
@@ -171,7 +171,7 @@ def test_a_lost_read_is_quiet_and_the_recorder_is_alive(server_factory, browser)
 
 
 def test_a_burst_raises_one_toast_per_window(server_factory, browser):
-    """The window is the life of the toast that is up: 3 s from the last fire
+    """The window is the life of the toast that is up: 8 s from the last fire
     that renewed it, whichever event or verb that was. Each fire is a request:
     htmx:beforeSend with its own XHR, then `error` or `timeout` on that XHR.
     `page.clock` moves the toast's timers, so the edges are exact."""
@@ -206,17 +206,17 @@ def test_a_burst_raises_one_toast_per_window(server_factory, browser):
         # A timeout inside the window of an error.
         assert fire(90, "timeout", verb("put")) == 1
         # The last moment of that toast, and then of the one this renewed.
-        assert fire(2999, "error", verb("post")) == 1
-        assert fire(2999, "error", verb("post")) == 1
+        assert fire(7999, "error", verb("post")) == 1
+        assert fire(7999, "error", verb("post")) == 1
         # The toast has gone, so the repeat raises a new one.
-        assert fire(3000, "timeout", verb("put")) == 2
+        assert fire(8000, "timeout", verb("put")) == 2
         # An error inside the window of a timeout.
         assert fire(100, "error", verb("post")) == 2
         # Nothing is up for any of these, and none of them raises a toast.
-        assert fire(4000, "timeout", verb("get")) == 2
-        assert fire(4000, "error", verb("GET")) == 2
-        assert fire(4000, "error", {}) == 2
-        assert fire(4000, "timeout", None) == 2
+        assert fire(9000, "timeout", verb("get")) == 2
+        assert fire(9000, "error", verb("GET")) == 2
+        assert fire(9000, "error", {}) == 2
+        assert fire(9000, "timeout", None) == 2
 
         # A GET that a person pressed for speaks, whichever way it was lost.
         def pressed_get(how):

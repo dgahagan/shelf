@@ -45,7 +45,8 @@ duplicating it. Any of these will do:
 
 A result card says *Now owned — was on your wishlist*. The item goes on the
 location you chose for the add. If you chose none, it goes on the location
-saved with the wish, if there is one. Scanning it in **Wishlist** mode, or
+saved with the wish, if there is one, and else to the
+[default location of its series](series.md#default-location-for-a-series). Scanning it in **Wishlist** mode, or
 adding it from a title search in that mode, changes nothing.
 
 Share it as a gift list with a public link — see [Sharing](sharing.md). Or
@@ -269,6 +270,10 @@ same cache, with no signal.
 
 - **An unknown one is only checked, not saved.** The card says *Not saved*, and
   nothing is queued or added to your wishlist.
+- **A disc still waiting from an older version** of Shelf, which did queue it, is
+  not added either. At the next sync it leaves the queue, and the page names its
+  barcode: *Not in library, so not saved*. A row called *Not a book barcode (ISBN)*
+  that an older version already made stays on your wishlist until you delete it.
 - **Not in library means this barcode.** The same film has another barcode as a
   DVD, as a Blu-ray and in another country. So a miss does not say that you do
   not have the film: [search your titles](#search-your-titles) for it.

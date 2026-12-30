@@ -363,7 +363,7 @@
         if (!getQueue().length || !navigator.onLine) return Promise.resolve();
         $('sync-hint').classList.add('hidden');
 
-        var totals = { unreadable: 0, restored: 0, rounds: 0 };
+        var totals = { unreadable: 0, restored: 0, unknown: [], rounds: 0 };
         // Libraries whose batch the server refused (409) during this flush:
         // not retried this flush, and never allowed to hold back the others.
         var blocked = {};
@@ -375,7 +375,7 @@
             // event never sees a settled promise still parked in `inflight`.
             inflight = null;
             if (totals.rounds) {
-                showSyncResult(totals.unreadable, totals.restored);
+                showSyncResult(totals.unreadable, totals.restored, totals.unknown);
                 updateStatus();
             } else {
                 renderQueue();
@@ -413,7 +413,10 @@
     // every result, so there is no per-status branch here: every answered
     // code is indexed under what was sent and under its ISBN-13, and dropped
     // from the queue by what was sent. A failed round throws before anything
-    // is written (G137), so the index only ever holds answers.
+    // is written (G137), so the index only ever holds answers. `unknown` holds the
+    // codes that are no book's and that the library does not know. An older copy of
+    // this script queued them. They leave the queue too, are saved nowhere, and are
+    // named on screen, since the queue was the only record of them.
     function flushRound(batch, hid, totals, blocked) {
         var isbns = batch.map(function (e) { return e.isbn; });
         return fetch(shelfUrl('/api/store/queue'), {
@@ -471,6 +474,11 @@
                 if (key) index[key] = entry;
                 if (isbnKey) index[isbnKey] = entry;
             });
+            var unknown = {};
+            (data.unknown || []).forEach(function (code) {
+                totals.unknown.push(code);
+                unknown[normalizeCode(code)] = handled[normalizeCode(code)] = true;
+            });
             var before = getQueue();
             var after = before.filter(function (e) {
                 return !(e.household_id === hid && handled[normalizeCode(e.isbn)]);
@@ -479,7 +487,7 @@
             // The card still showing a code this round answered now shows
             // the server's answer. A card moved on to another code is left
             // alone (G39: prove ownership before writing).
-            if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && index[currentCode]) {
+            if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && (index[currentCode] || unknown[currentCode])) {
                 renderVerdict(currentCode);
                 sayVerdict();
             }
@@ -487,10 +495,10 @@
         });
     }
 
-    // A barcode that failed its check digit is still saved, as a titled
+    // An ISBN that failed its check digit is still saved, as a titled
     // wishlist row with no ISBN. Say so: the queue block that would otherwise
     // carry the news hides itself the moment the flush empties it.
-    function showSyncResult(unreadable, restored) {
+    function showSyncResult(unreadable, restored, unknown) {
         var el = $('sync-result');
         if (!el) return;
         var parts = [];
@@ -503,6 +511,9 @@
             parts.push(restored === 1
                 ? t('1 restored from Trash.')
                 : t('{count} restored from Trash.').replace('{count}', restored));
+        }
+        if (unknown.length) {
+            parts.push(t('Not in library, so not saved: {codes}').replace('{codes}', unknown.join(', ')));
         }
         if (!parts.length) { el.classList.add('hidden'); el.textContent = ''; return; }
         el.textContent = parts.join(' ');
@@ -545,8 +556,8 @@
     // Whether an unknown code is put on the wishlist by itself. THE place to
     // change that for discs, games and music: add 'product' here, and the card
     // stops saying "Not saved". People scan many discs only to check them. The
-    // server would file one as "Not a book barcode", so change that first
-    // (`store_queue` in app/routers/store.py).
+    // server files none of them, so change that first (`store_queue` in
+    // app/routers/store.py).
     function joinsQueue(code) {
         return MAY_ADD && barcodeClass(code) === 'book';
     }
@@ -649,7 +660,7 @@
             }
             label.textContent = t('NOT IN LIBRARY');
             if (!joinsQueue(code)) {
-                note.textContent = isQueued(code)   // by an older copy of this script
+                note.textContent = type === 'book' && isQueued(code)   // before the role changed
                     ? t('Already queued for your wishlist.')
                     : type === 'book' ? t('Not saved, because you can only look in this library.')
                     : t('Not saved. The same title can have another barcode, so search your titles below.');

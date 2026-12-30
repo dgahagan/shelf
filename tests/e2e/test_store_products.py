@@ -272,6 +272,35 @@ def test_a_viewer_and_a_short_barcode_queue_nothing(shop, browser, setup_admin):
         ctx.close()
 
 
+def test_a_disc_queued_by_an_older_script_is_named_and_not_saved(shop, browser, setup_admin):
+    """0.169 and older queued every barcode. The first sync takes such a scan off
+    the queue, says which one it was, and puts nothing on the wishlist."""
+    ctx = browser.new_context()
+    try:
+        pg = _open(shop, ctx, setup_admin)
+        ctx.set_offline(True)
+        pg.evaluate("(q) => localStorage.setItem('shelf-store-queue', JSON.stringify(q))", [
+            {"isbn": code, "at": "2026-12-01T00:00:00.000Z", "household_id": 1}
+            for code in (UNKNOWN_EAN, OWNED_EAN, "40123455")])
+        # The card does not promise the wishlist for it while it waits.
+        _scan(pg, UNKNOWN_EAN)
+        expect(pg.locator("#verdict-note")).to_have_text(NOT_SAVED)
+        ctx.set_offline(False)  # the page syncs by itself
+        expect(pg.get_by_test_id("sync-result")).to_have_text(
+            f"Not in library, so not saved: {UNKNOWN_EAN}, 40123455")
+        expect(pg.locator("#queue-section")).to_be_hidden()
+        assert _stored_queue(pg) == []
+        _scan(pg, UNKNOWN_EAN)
+        expect(pg.locator("#verdict-label")).to_have_text("NOT IN LIBRARY")
+        expect(pg.locator("#verdict-note")).to_have_text(NOT_SAVED)
+        with sqlite3.connect(f"{shop['data_dir']}/shelf.db") as conn:
+            assert conn.execute("SELECT COUNT(*) FROM items WHERE title LIKE ? OR title LIKE '%40123455%'",
+                                (f"%{UNKNOWN_EAN}%",)).fetchone()[0] == 0
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
 def test_the_title_search_counts_volumes(shop, browser, setup_admin):
     for n in (10, 2, 1):
         insert_item(shop["data_dir"], title=f"Zseries Season {n}", media_type="dvd")

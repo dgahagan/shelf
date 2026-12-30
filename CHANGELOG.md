@@ -6,6 +6,26 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.175.0] - 2026-12-30
+
+Long series are complete, and a book you bought goes to the shelf of its series.
+
+### Changed
+
+- **A book on your wishlist gets the default location of its series when you buy it,** if it has no location yet.
+  E-books, digital music and synced items still get none.
+- **Error messages stay on the screen for 8 seconds instead of 3,** so there is time to read them. Other messages stay
+  3 seconds. The same error again renews the one on the screen.
+
+### Fixed
+
+- **Check completeness and the release radar see all volumes of a long series.** Before, translations filled up
+  Hardcover's answer, and Discworld stopped at volume 10. Press **Refresh** on the page of a series
+  to update it.
+- **Store Mode:** a disc or game that an older version left waiting on your phone no longer goes on your wishlist as "Not
+  a book barcode". The page shows its barcode and says that it is not in your library. Such entries that are already on
+  your wishlist stay until you delete them.
+
 ## [0.174.0] - 2026-12-30
 
 Ten small faults that turned up while testing the last releases.
@@ -11270,6 +11290,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.175.0]: https://github.com/dgahagan/shelf/releases/tag/v0.175.0
 [0.174.0]: https://github.com/dgahagan/shelf/releases/tag/v0.174.0
 [0.173.0]: https://github.com/dgahagan/shelf/releases/tag/v0.173.0
 [0.172.0]: https://github.com/dgahagan/shelf/releases/tag/v0.172.0

@@ -8,6 +8,7 @@ when the device is back online. The barcode of any other unknown product (a
 disc, a game) is only checked, never queued: `joinsQueue` in static/js/store.js.
 """
 import logging
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,9 +46,12 @@ QUEUE_BATCH_LIMIT = 50
 # bounded here rather than trusting the client's string length.
 _RAW_CODE_MAX = 32
 
-#: Titles of a queued scan that is no usable ISBN (library language, G58).
+#: Title of a queued scan that is no usable ISBN (library language, G58).
 UNREADABLE = NC_("item", "Unreadable barcode")
-NOT_AN_ISBN = NC_("item", "Not a book barcode (ISBN)")
+
+#: Codes of no book beside the 12 and 13 digits of `detect_barcode_type`: the
+#: eight digits on small goods, and a magazine with its 2 or 5 extra digits.
+_SHORT_OR_MAGAZINE = re.compile(r"\d{8}|977\d{12}|977\d{15}")
 
 
 @router.get("/store")
@@ -154,6 +158,13 @@ def _existing_row_result(raw, isbn13):
     return _held_result(raw, isbn13, find)
 
 
+def _is_no_book(raw) -> bool:
+    """Whether a queued code is no book's by its digits alone, misread or not.
+    `barcodeClass` in static/js/store.js queues none of these."""
+    return (upc_svc.detect_barcode_type(raw) == "upc"
+            or _SHORT_OR_MAGAZINE.fullmatch(upc_svc.normalize_barcode(raw)) is not None)
+
+
 def _existing_product_result(raw):
     """Answer a product barcode (a disc, a game) that an item here holds, of any
     type, or None. The owned item wins, as it does on the device."""
@@ -215,9 +226,15 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
     fails the #54 value funnel (a misread check digit, say) is saved the
     same way, without an ISBN, rather than dropped: the client removes a
     flushed code from its queue, so returning a bare refusal would lose the
-    scan outright. A product barcode (a disc, a game) that an item here holds is
-    answered as that item. The page no longer queues those, but a copy of it
-    from an older release still can (G239).
+    scan outright.
+
+    A barcode that is no book's (a disc, a game) is only answered, never filed.
+    The page no longer queues those, but one from an older release did, and an
+    old copy of it still can (G239). One that an item here holds is answered as
+    that item. The others are in `unknown`, as received, and not in `results`:
+    the page takes them off its queue and names them on screen, while an older
+    page, which would call every result a wish, does not know the key and keeps
+    them in its queue (G73).
     """
     from app.routers import items_common
 
@@ -245,16 +262,18 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
         hc_token = get_setting(db, "hardcover_token") or None
         google_api_key = get_setting(db, "google_books_api_key") or None
 
-    results = []
+    results, unknown = [], []
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         for raw in isbns:
             pair = isbn_svc.canonical_isbn_pair(raw)
             if pair is None:
-                if upc_svc.detect_barcode_type(raw) == "upc":
+                if _is_no_book(raw):
                     existing_result = _existing_product_result(raw)
                     if existing_result is not None:
                         results.append(existing_result)
-                        continue
+                    else:
+                        unknown.append(raw)
+                    continue
                 # #54's funnel refuses this code, but this route's promise is
                 # that a queued scan is never lost: the user scanned it in a
                 # shop and has no other record of it. Keep it as a bare
@@ -264,12 +283,8 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                 # Before #54 a bad check digit passed the permissive
                 # `to_isbn13` and landed here as a normal add.
                 label = raw.strip()[:_RAW_CODE_MAX] or "(empty)"
-                # A valid product code that is no ISBN (a game, a puzzle) read
-                # perfectly; only a misread ISBN is "unreadable". The title is
-                # stored data, so it is in the library's language.
-                heading = (i18n.library_pgettext("item", NOT_AN_ISBN)
-                           if upc_svc.detect_barcode_type(label) == "upc"
-                           else i18n.library_pgettext("item", UNREADABLE))
+                # The title is stored data, so it is in the library's language.
+                heading = i18n.library_pgettext("item", UNREADABLE)
                 with get_db() as db:
                     item_id = insert_item(
                         db,
@@ -394,4 +409,4 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                 results.append(_result(raw, isbn13, "added_bare", False,
                                        item_id=item_id))
 
-    return {"results": results}
+    return {"results": results, "unknown": unknown}

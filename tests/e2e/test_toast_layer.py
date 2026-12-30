@@ -233,7 +233,7 @@ def test_a_lost_save_is_told_over_the_update_dialog(
 
     # A second lost reply inside the first toast's life would renew that toast,
     # so wait for it to go: Enter must raise one of its own.
-    expect(first).to_have_count(0)
+    expect(first).to_have_count(0, timeout=10_000)
     number.fill("40")
     with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
         number.press("Enter")
@@ -270,13 +270,13 @@ def test_a_second_lost_save_lifts_and_renews_the_notice_behind_the_dialog(
 
     # Late enough that the first toast's own timers would end it before the
     # last look below.
-    page.clock.run_for(1500)
+    page.clock.run_for(4000)
     note.fill("a draft worth keeping")
     with page.expect_event("requestfailed", predicate=lambda r: r.method == "POST"):
         _press(save, context_kwargs)
     # The button is free again once htmx has finished with the lost request.
     expect(save).to_be_enabled()
-    page.clock.run_for(2500)
+    page.clock.run_for(7500)
     toast = page.locator("#toast-container > div").filter(has_text=_LOST)
     assert toast.count() == 1, "the second failure did not renew the notice"
     over = _shoot(page, toast)
@@ -310,13 +310,58 @@ def test_a_second_refusal_lifts_the_notice_and_shows_its_own_wait(
     # 2 s later the same bucket has 5 s left: the same refusal, a new wait.
     page.clock.run_for(2000)
     _refuse(page, 5)
-    page.clock.run_for(2500)
+    page.clock.run_for(7500)
     assert toast.count() == 1, "the second refusal did not renew the notice"
     over = _shoot(page, toast)
     expect(toast).to_have_text("Too many requests — try again in 5 s")
     assert _raised(page, "Too many requests") == 1
 
     assert _colours(page, behind, over) == [_DIMMED, _ERROR]
+    assert_page_clean(page)
+
+
+def test_an_error_stays_eight_seconds_and_the_others_three(live_server, setup_admin, sign_in):
+    page = sign_in(live_server, setup_admin, _DESKTOP, _as_script(_HINT_SEEN))
+    page.clock.install()
+    page.goto(f"{live_server['url']}/")
+    page.wait_for_load_state("networkidle")
+    _pause_clock(page)
+    for kind in ("success", "info", "warning", "error"):
+        _raise(page, f"a {kind} notice", kind)
+    up = page.locator("#toast-container > div")
+    page.clock.run_for(2999)
+    assert up.count() == 4
+    page.clock.run_for(1)
+    assert up.all_text_contents() == ["a error notice"]
+    page.clock.run_for(4999)
+    assert up.count() == 1
+    page.clock.run_for(1)
+    assert up.count() == 0
+    assert_page_clean(page)
+
+
+def test_an_equal_error_renews_the_one_that_is_up(live_server, setup_admin, sign_in):
+    """Nine scans refused for the same reason show one notice, not a column of nine."""
+    page = sign_in(live_server, setup_admin, _DESKTOP, _as_script(_HINT_SEEN))
+    page.clock.install()
+    page.goto(f"{live_server['url']}/")
+    page.wait_for_load_state("networkidle")
+    _pause_clock(page)
+    up = page.locator("#toast-container > div")
+    for _ in range(9):
+        _raise(page, "Select a location first", "error")
+        page.clock.run_for(1000)
+    assert up.all_text_contents() == ["Select a location first"]
+    _raise(page, "Another error", "error")
+    page.evaluate("showToast('Saved', 'success'); showToast('Saved', 'success')")
+    assert up.all_text_contents() == ["Select a location first", "Another error", "Saved", "Saved"]
+    page.clock.run_for(3000)
+    page.evaluate("showToast('Select a location first', 'error')")
+    assert up.all_text_contents() == ["Another error", "Select a location first"]
+    page.clock.run_for(5000)
+    assert up.all_text_contents() == ["Select a location first"]
+    page.clock.run_for(3000)
+    assert up.count() == 0
     assert_page_clean(page)
 
 
@@ -331,11 +376,11 @@ def test_a_repeat_during_the_fade_restores_the_toast_and_a_later_one_raises_anot
     toast = page.locator("#toast-container > div").filter(has_text=_LOST)
 
     _lose_a_reply(page)
-    page.clock.run_for(2800)
+    page.clock.run_for(7800)
     expect(toast).to_have_css("opacity", "0")
     _lose_a_reply(page)
     expect(toast).to_have_css("opacity", "1")
-    page.clock.run_for(2999)   # 5,799 ms after the first
+    page.clock.run_for(7999)   # 15,799 ms after the first
     assert toast.count() == 1
     page.clock.run_for(1)
     assert toast.count() == 0
@@ -416,10 +461,10 @@ def test_the_container_closes_with_its_last_toast_and_not_before(
     first = _raise(page, "First of two")
     page.wait_for_timeout(1000)
     second = _raise(page, "Second of two")
-    expect(first).to_have_count(0)
+    expect(first).to_have_count(0, timeout=10_000)
     assert _container_open(page) is True
     assert second.is_visible()
-    expect(second).to_have_count(0)
+    expect(second).to_have_count(0, timeout=10_000)
     assert _container_open(page) is False
     assert_page_clean(page)
 
@@ -449,7 +494,7 @@ def test_a_browser_without_popovers_still_shows_toasts(live_server, setup_admin,
     # Blank text renews the toast and keeps its sentence.
     assert page.evaluate("() => window.__renewed.renew('   ')") is True
     expect(_toast(page, "Wait 10 s")).to_have_count(1)
-    expect(page.locator("#toast-container > div")).to_have_count(0)
+    expect(page.locator("#toast-container > div")).to_have_count(0, timeout=10_000)
     assert page.evaluate("() => [window.__renewed.isUp(), window.__renewed.renew()]") == [False, False]
     assert _colours(page, shot) == [_ERROR]
     assert_page_clean(page)

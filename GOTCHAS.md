@@ -4129,7 +4129,7 @@ git grep -n -B 2 "if existing is None:" -- app/routers/
 ## G82 — When a test asserts how many toasts a page raised
 
 - **Rule:** Do not count them in the DOM. `showToast` deletes its own element
-  after 3000ms (`static/js/app.js`), so any read of `#toast-container` is a
+  after 3 s, an error after 8 s (`static/js/app.js`), so any read of `#toast-container` is a
   read of *what has not been removed yet*, not of what was raised. Record the
   appends instead: a `MutationObserver` installed through
   `page.add_init_script` **before the first navigation**, filtered on the
@@ -10304,7 +10304,7 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 ## G337 — When a new writer sets `items.series_name`
 
 - **Rule:** choose its `joins=` value (`services/series_defaults.py`). A book that joins a
-  series gets the tags of the series, and its default location when it is owned and has none. `AUTO` is the default and leaves out a tag that a person
+  series gets the tags of the series, and its default location when it is owned and has none; a wish gets that when it is bought. `AUTO` is the default and leaves out a tag that a person
   removed from that book; `SYNC` is `AUTO` for a server whose records are files, and gives
   no default location; `BY_HAND` is for a person who puts this book in the series;
   `NOT_A_JOIN` is for a record that brings its own tags. A raw `UPDATE` skips the rule, so it

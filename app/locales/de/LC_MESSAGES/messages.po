@@ -3264,17 +3264,12 @@ msgstr "Shelf konnte den Platz im Regal nicht speichern."
 msgid "Scan the disc's barcode again"
 msgstr "Scanne den Barcode der Disc erneut"
 
-#: app/routers/store.py:49
+#: app/routers/store.py:50
 msgctxt "item"
 msgid "Unreadable barcode"
 msgstr "Unlesbarer Barcode"
 
-#: app/routers/store.py:50
-msgctxt "item"
-msgid "Not a book barcode (ISBN)"
-msgstr "Kein Buch-Barcode (ISBN)"
-
-#: app/routers/store.py:226
+#: app/routers/store.py:243
 msgid "Invalid JSON body"
 msgstr "Ungültiger JSON-Inhalt"
 
@@ -4893,7 +4888,7 @@ msgstr ""
 msgid "Unknown digitization state: %(value)r"
 msgstr "Unbekannter Stand der Digitalisierung: %(value)r"
 
-#: app/services/item_write.py:399 app/services/item_write.py:1063
+#: app/services/item_write.py:399 app/services/item_write.py:1064
 #, python-format
 msgid "Invalid reading status: %(value)r"
 msgstr "Ungültiger Lesestatus: %(value)r"
@@ -4911,17 +4906,17 @@ msgstr "„Auf der Wunschliste“ muss wahr oder falsch sein"
 msgid "An owned item cannot be on the wishlist"
 msgstr "Ein Eintrag im Besitz kann nicht auf der Wunschliste stehen"
 
-#: app/services/item_write.py:993
+#: app/services/item_write.py:994
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "„%(title)s“ liegt im Papierkorb und nutzt schon denselben Wert (%(field)s). Stelle ihn aus dem Papierkorb wieder her oder lösche ihn endgültig, bevor du diesen Eintrag hinzufügst."
 
-#: app/services/item_write.py:1194
+#: app/services/item_write.py:1195
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "„%(title)s“ liegt im Papierkorb und nutzt diese ISBN schon. Stelle ihn aus dem Papierkorb wieder her oder lösche ihn endgültig, bevor du diese ISBN hier verwendest."
 
-#: app/services/item_write.py:1211
+#: app/services/item_write.py:1212
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "„%(title)s“ liegt im Papierkorb und nutzt diese UPC schon. Stelle ihn aus dem Papierkorb wieder her oder lösche ihn endgültig, bevor du diese UPC hier verwendest."
@@ -12334,7 +12329,7 @@ msgid "Default location"
 msgstr ""
 
 #: app/templates/fragments/series_tags.html:59
-msgid "Used for a book that joins this series and has no location."
+msgid "Used when a book without a location joins this series or is bought."
 msgstr ""
 
 #: app/templates/fragments/setup_guide_preview.html:16

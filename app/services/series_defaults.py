@@ -6,8 +6,8 @@ moment, and from then on they are ordinary tags of the book: taking a tag off
 the series changes no book, and taking one off a book changes no series.
 
 A series can also have one **default location**, `series_meta.default_location_id`.
-A book that joins gets it only when it has none (`give_location` has the whole
-rule), and nothing moves when the default changes. `routers/series.py` writes the
+A book that joins, or that is bought while it is in the series, gets it only when
+it has none (`give_location` has the whole rule), and nothing moves when the default changes. `routers/series.py` writes the
 column, beside the other columns of that row; this module reads it, clears it for
 an emptied series, and takes it from an archive.
 
@@ -124,6 +124,13 @@ def give_location(db, item_ids) -> None:
     from app.services import item_write  # deferred: it imports this module
     for row in rows:
         item_write.update_item_fields(db, row["id"], {"location_id": row["location_id"]})
+
+
+def bought(db, item_ids, joins: str, *, shelf_named: bool = False) -> None:
+    """Give the items that just became owned the location of their series. As a
+    wish they could get none. `joins` and `shelf_named` are as in `joined`."""
+    if item_ids and joins not in (SYNC, NOT_A_JOIN) and not shelf_named:
+        give_location(db, item_ids)
 
 
 def _tags_for_joining(db, name, joins: str) -> list[int]:

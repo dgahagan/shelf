@@ -56,8 +56,8 @@ card is reached through the real router with no request leaving the machine.
 
 Toast timing
 ------------
-`app.js`'s `showToast` removes its own element after 3000ms
-(`setTimeout(function() { el.remove(); }, 3000)`), so a DOM-presence check
+`app.js`'s `showToast` removes its own element after 3 s, an error
+after 8 s, so a DOM-presence check
 run any time after that races a real timer and is not what "at most one
 toast across repeated swaps" needs to prove — a page that fires two toasts a
 tick apart and later has zero in the DOM would look identical to a page that

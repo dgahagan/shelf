@@ -122,7 +122,7 @@ nothing.
    the event from the page's own catalog ("Too many requests — try again in
    N s"). A repeat of a refusal whose notice is still up renews that
    notice: it is lifted above any dialog opened since, takes the new wait,
-   and starts its 3 seconds again. A repeat is the same
+   and starts its 8 seconds again. A repeat is the same
    deadline, within 2 seconds, for `rate`, and the same size cap for `body`.
    A burst shows one toast, and a second bucket's different wait still shows
    its own. Once the notice has gone, a repeat raises a new one. A lost reply
@@ -5164,9 +5164,12 @@ shorter form (`packData`: rows, and no code that another one implies). Measured
 with 35,000 made-up items: 4.5 MB as answered, 2.5 million characters as stored,
 of about 5 million that a browser allows. The answer keeps the shape an older
 `store.js` can read, because the worker can run that one on the first load after
-an upgrade. That script would also still queue a disc, so the flush looks a
-product barcode up among the items, under the same write lock as for an ISBN,
-before it files an unreadable row.
+an upgrade. A script from before 0.171.0 would also still queue a disc, or have some
+waiting. The flush looks such a barcode up among the items, under the same write
+lock as for an ISBN, and files nothing when none holds it: it names the code in
+`unknown`, beside `results`. `store.js` takes those off the queue and shows them. An
+older script does not know the key, so it keeps them in its queue, sends no second
+request in that flush, and the newer script clears them on its first sync.
 
 **The dataset and the queue are per library.** The
 page carries the identity it was rendered for (`data-household-id`,
@@ -5581,12 +5584,14 @@ uses. `routers/series_tags.py` has the four routes of the series page.
 The default location is `series_meta.default_location_id` (`ON DELETE SET NULL`),
 written by `store_default_location` in `routers/series.py`. `joined()` ends in
 `give_location()`: a live, owned book with no location on itself or on a live copy
-gets it, through `update_item_fields`, which makes the first copy (G96). It is left
+gets it, through `update_item_fields`, which makes the first copy (G96). An item
+that turns from unowned to owned gets it by the same rule (`bought()`, called by
+`item_write._copy_what_became_owned`). It is left
 out when the update names `location_id` itself, for e-books and digital music, for a
 row whose `source` is `audiobookshelf`, `komga` or `romm`, and for every write of
-those three (`joins=SYNC`), because a file on a shelf would get a physical copy. A
-wish gets none, also not when it is bought: `item_write._copy_what_became_owned` is
-the one place that would change that. A rename settles in three steps: `renaming()`
+those three (`joins=SYNC`), because a file on a shelf would get a physical copy. `NOT_A_JOIN` leaves it out too,
+also for a copy that comes back after it had left. A wish gets none until it is
+bought. A rename settles in three steps: `renaming()`
 before the items move, `joined()` after, and only then does the target take over what
 the source alone had, so that no book is touched by it. The archive carries the
 default as `default_location`, a path; preview and import both keep such a location

@@ -334,22 +334,30 @@ function liftToasts(container) {
 // Returns a handle, so a caller whose message repeats can renew the toast it
 // already has up instead of adding another:
 //   isUp()      - the toast is still on the page;
-//   renew(text) - lifts it and starts its 3 s again, with the new text if one
+//   renew(text) - lifts it and starts its time again, with the new text if one
 //                 is given. False when the toast has gone.
 // Each toast is also spoken (announce.js), an error at once and the rest in turn, and
 // `spoken` and `urgent` are for a scan card, which says less or interrupts. A renewed toast is
 // spoken again, since somebody pressed again, but at most once a second: a burst of
 // refused polls is one sentence. Nothing else may write to #toast-container
 // (tests/test_announce.py).
-// The refusal of a page drawn for another person or library is renewed here, for
-// every caller: each press on such a page is refused with the same sentence. No
-// other text is, so two failed scans still show two toasts.
-var drawnForAnotherToast = null;
+// An error whose sentence is still up is renewed here, for every caller. It goes to
+// the end, where a new one would stand, and blinks once, so a press is answered. At 8 s each, nine equal ones cover the Scan button of
+// a phone. Other words, and every other type, get a toast of their own.
+var errorsUp = [];  // the toasts of the errors that are still up
 function showToast(message, type, spoken, urgent) {
     // Structural, not belt-and-braces: makes a pill with nothing in it impossible from any caller.
     message = (message || '').toString().trim() || t('Done');
-    var sayOnce = type === 'error' && message === drawnForAnotherText();
-    if (sayOnce && drawnForAnotherToast && drawnForAnotherToast.renew()) return drawnForAnotherToast;
+    if (type === 'error') {
+        errorsUp = errorsUp.filter(function(up) { return up.isUp(); });
+        for (var i = 0; i < errorsUp.length; i++) {
+            if (errorsUp[i].says(message)) {
+                errorsUp[i].renew('', spoken, urgent);
+                errorsUp[i].toTheEnd();
+                return errorsUp[i];
+            }
+        }
+    }
     var container = document.getElementById('toast-container');
     // The page's own ground as the text colour: these fills are light in the dark theme.
     var colors = {success: 'bg-shelf-success', error: 'bg-shelf-error', warning: 'bg-shelf-warning', info: 'bg-shelf-accent2'};
@@ -365,25 +373,33 @@ function showToast(message, type, spoken, urgent) {
         shelfAnnounce(text, urgent || type === 'error');
     }
     announce(spoken || message);
+    // An error stays longer: it is often a whole sentence, and says what to do.
+    var life = type === 'error' ? 8000 : 3000;
     var fadeTimer, removeTimer;
     function startTimers() {
-        fadeTimer = setTimeout(function() { el.style.opacity = '0'; }, 2700);
+        fadeTimer = setTimeout(function() { el.style.opacity = '0'; }, life - 300);
         removeTimer = setTimeout(function() {
             el.remove();
             // The last toast takes the empty container out of the top layer.
             if (container.showPopover && !container.children.length && container.matches(':popover-open')) container.hidePopover();
-        }, 3000);
+        }, life);
     }
     startTimers();
     var toast = {
         isUp: function() { return el.isConnected; },
-        renew: function(text) {
+        says: function(text) { return el.textContent === text; },
+        toTheEnd: function() {
+            container.appendChild(el);
+            if (el.animate) el.animate([{opacity: 0.3}, {opacity: 1}], 300);
+        },
+        renew: function(text, say, now) {
             if (!el.isConnected) return false;
             // Blank text keeps the old sentence, so a pill is never empty here either.
             var next = (text || '').toString().trim();
             if (next && next !== el.textContent) el.textContent = next;
             liftToasts(container);
-            if (Date.now() - saidAt >= 1000) announce(el.textContent);
+            if (now) urgent = true;
+            if (Date.now() - saidAt >= 1000) announce(say || el.textContent);
             // It may already be fading out.
             el.style.opacity = '1';
             clearTimeout(fadeTimer);
@@ -392,7 +408,7 @@ function showToast(message, type, spoken, urgent) {
             return true;
         }
     };
-    if (sayOnce) drawnForAnotherToast = toast;
+    if (type === 'error') errorsUp.push(toast);
     return toast;
 }
 
@@ -554,7 +570,7 @@ document.body.addEventListener('showToast', function(e) {
 // for a 4xx (G145), so this fires although nothing is swapped.
 // A burst (several cover polls throttled together) would stack identical
 // toasts, so a refusal whose toast is still up renews that toast: it is lifted
-// over a dialog opened since, its 3 s start again, and it takes the new text,
+// over a dialog opened since, its 8 s start again, and it takes the new text,
 // because a toast renewed for a long time would go on naming an old wait. The
 // toast is the only clock: once it has gone, a repeat raises a new one.
 // "The same refusal" is the same deadline within 2 s for `rate` (two polls of
@@ -734,7 +750,7 @@ document.body.addEventListener('htmx:beforeSend', function(evt) {
 // otherwise, while a search and a poll stay quiet. Not every request is a
 // change, which is why the sentence says "if you made a change". One message, so
 // one toast: while it is up, another lost reply renews it (lifts it over a dialog
-// opened since, and starts its 3 s again) and adds none. Once it has gone, the
+// opened since, and starts its time again) and adds none. Once it has gone, the
 // next one raises a new toast. The window is the toast's own life, so the two
 // cannot drift apart.
 // htmx dispatches htmx:sendError and htmx:timeout

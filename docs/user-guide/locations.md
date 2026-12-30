@@ -34,7 +34,7 @@ It is also cleared as the default of any series that used it.
 ## Set a location for a whole series
 
 A series can have a default location. A book that joins the series and has no
-location gets it. See
+location gets it, and so does a book of the series on your wishlist when you buy it. See
 [Series → Default location](series.md#default-location-for-a-series).
 
 ## Finding what else is here

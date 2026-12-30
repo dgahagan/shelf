@@ -100,13 +100,77 @@ def test_a_wish_and_a_file_get_none_and_still_get_the_tags(shelf, fields):
     assert _where(moved) == (None, [])
 
 
-def test_a_wish_that_is_bought_gets_none(editor_client, shelf):
-    """Open question for the owner. `item_write._copy_what_became_owned` names
-    the one line that changes this."""
-    item = _add(owned=0, wishlisted=True)
+# --- a wish that is bought --------------------------------------------------------
+
+def test_a_wish_gets_the_location_when_it_is_bought(shelf):
+    one, two, three = (_add(owned=0, wishlisted=True) for _ in range(3))
+    outside = _add(owned=0, wishlisted=True, series_name="Dune")
+    with get_db() as db:
+        item_write.update_item_fields(db, one, {"owned": 1})
+        item_write.update_items_fields(db, [two, three, outside], {"owned": 1})
+        item_write.update_item_fields(db, outside, {"title": "Again"})
+    assert [_where(i) for i in (one, two, three)] == [(shelf, [shelf])] * 3
+    assert _where(outside) == (None, [])
+
+
+@pytest.mark.parametrize("chosen", [False, True])
+def test_scanning_a_wish_you_bought(editor_client, shelf, elsewhere, chosen):
+    item = _add(owned=0, wishlisted=True, isbn=ISBN)
+    editor_client.post("/api/scan", data={
+        "isbn": ISBN, "media_type": "book", "mode": "add",
+        "location_id": str(elsewhere) if chosen else ""})
+    place = elsewhere if chosen else shelf
+    assert _where(item) == (place, [place])
+
+
+def test_the_location_saved_with_the_wish_wins(shelf, elsewhere):
+    item = _add(owned=0, wishlisted=True, location_id=elsewhere)
+    with get_db() as db:
+        item_write.update_item_fields(db, item, {"owned": 1})
+    assert _where(item) == (elsewhere, [elsewhere])
+
+
+def test_buying_a_wish_and_clearing_its_shelf_means_no_shelf(shelf, elsewhere):
+    item = _add(owned=0, wishlisted=True, location_id=elsewhere)
+    with get_db() as db:
+        item_write.update_item_fields(db, item, {"owned": 1, "location_id": None})
+    assert _where(item) == (None, [])
+
+
+@pytest.mark.parametrize("fields", [
+    {"media_type": "ebook"}, {"media_type": "digital_music"}, {"source": "audiobookshelf"},
+    {"source": "komga"}, {"source": "romm"}])
+def test_a_wished_file_gets_none_when_it_is_bought(shelf, fields):
+    item = _add(owned=0, wishlisted=True, **fields)
     with get_db() as db:
         item_write.update_item_fields(db, item, {"owned": 1})
     assert _where(item) == (None, [])
+
+
+@pytest.mark.parametrize("joins", [series_defaults.SYNC, series_defaults.NOT_A_JOIN])
+def test_a_sync_and_an_archive_buy_nothing(shelf, joins):
+    item = _add(owned=0, wishlisted=True)
+    with get_db() as db:
+        item_write.update_item_fields(db, item, {"owned": 1}, joins=joins)
+    assert _where(item) == (None, [])
+
+
+def test_a_wish_out_of_trash_that_is_bought_gets_it(shelf):
+    item = _add(owned=0, wishlisted=True, isbn=ISBN)
+    with get_db() as db:
+        item_write.trash_item(db, item)
+        assert item_write.insert_item(db, title="Dune", isbn=ISBN) == item
+    assert _where(item) == (shelf, [shelf])
+
+
+def test_a_copy_that_comes_back_is_as_it_was(db, shelf):
+    item = _insert_item(db, title="Lent for good", isbn=None)
+    copy = item_copies.add_copy(db, item, {})
+    item_copies.depart_copy(db, copy, on="2026-01-01", reason="sold", note=None)
+    item_write.update_item_fields(db, item, {"owned": 0, "series_name": SAGA})
+    assert item_copies.return_copy(db, copy)["became_owned"]
+    db.commit()
+    assert _where(item) == (None, [None])
 
 
 def test_a_book_bought_while_it_joins_gets_it(shelf):

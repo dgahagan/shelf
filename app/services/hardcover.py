@@ -1083,6 +1083,12 @@ async def sync_reading_statuses(token: str) -> dict:
 # --- Series completeness (see .devdocs/archive/completed/SERIES_TRACKING.md) ---
 
 
+# What the queries for a series' books ask for. A translation is a row of its own,
+# with the original's id in `canonical_id`, and both parsers below drop it. Without
+# the filter those rows use up the limit: Discworld ended at volume 10 of 41.
+_OWN_BOOKS = "book: { canonical_id: { _is_null: true } }"
+_SERIES_ROWS = 1000
+
 _ONE_VOLUME = re.compile(r"\d+(?:\.\d+)?")
 _SEVERAL_VOLUMES = re.compile(r"\d\s*(?:[-\u2013,;&+]|and)\s*\d")
 
@@ -1186,9 +1192,9 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     query_root = f"""
     query ($name: String!) {{
       book_series(
-        where: {{ series: {{ name: {{ _eq: $name }} }} }},
+        where: {{ series: {{ name: {{ _eq: $name }} }}, {_OWN_BOOKS} }},
         order_by: {{ position: asc }},
-        limit: 100
+        limit: {_SERIES_ROWS}
       ) {{
           position
           details
@@ -1205,7 +1211,11 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     query ($name: String!) {{
       series(where: {{ name: {{ _eq: $name }} }}, limit: 1) {{
         name
-        book_series(order_by: {{ position: asc }}, limit: 100) {{
+        book_series(
+          where: {{ {_OWN_BOOKS} }},
+          order_by: {{ position: asc }},
+          limit: {_SERIES_ROWS}
+        ) {{
           position
           details
           {book_fields}
@@ -1332,9 +1342,9 @@ async def get_series_upcoming(
     query_root = f"""
     query ($name: String!) {{
       book_series(
-        where: {{ series: {{ name: {{ _eq: $name }} }} }},
+        where: {{ series: {{ name: {{ _eq: $name }} }}, {_OWN_BOOKS} }},
         order_by: {{ position: asc }},
-        limit: 100
+        limit: {_SERIES_ROWS}
       ) {{
           position
           details
@@ -1353,7 +1363,11 @@ async def get_series_upcoming(
     query ($name: String!) {{
       series(where: {{ name: {{ _eq: $name }} }}, limit: 1) {{
         name
-        book_series(order_by: {{ position: asc }}, limit: 100) {{
+        book_series(
+          where: {{ {_OWN_BOOKS} }},
+          order_by: {{ position: asc }},
+          limit: {_SERIES_ROWS}
+        ) {{
           position
           details
           {book_fields}

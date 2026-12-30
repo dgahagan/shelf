@@ -58,6 +58,16 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.175.0
+
+**A wish gets the default location of its series when you buy it**, if it has no
+location. Before, it got none. Books you own already do not move. See
+[Series → Default location](user-guide/series.md#default-location-for-a-series).
+
+**Store Mode adds no more *Not a book barcode* rows.** A disc that a phone still has
+waiting from an older version leaves the queue at the next sync, and the page names
+its barcode. Rows that are on your wishlist already stay there.
+
 ### After upgrading to 0.173.0
 
 **Notifications are in the language of the person who gets them.** They were

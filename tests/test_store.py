@@ -838,11 +838,16 @@ class TestStoreQueueProducts:
         with household.public_scope():
             assert store_router._existing_product_result(self.UPC) is None
 
-    def test_an_unknown_product_still_gets_its_titled_row(self, admin_client, db):
-        result = self._post(admin_client, self.UPC)
-        assert result["status"] == "unreadable" and result["owned"] is False
-        assert result["title"] == f"Not a book barcode (ISBN) — {self.UPC}"
-        assert self._count(db) == 1
+    @pytest.mark.parametrize("code", [
+        UPC, "085391163725", "0-85391-16372-5", "4005556208167", "40123455",
+        "9771234567003", "977123456700312", "977123456700312345"])
+    def test_an_unknown_one_is_named_and_filed_nowhere(self, admin_client, db, code):
+        """It is no result: an older page reads each result as a wish."""
+        resp = admin_client.post("/api/store/queue", json={"isbns": [code, "xyz"]})
+        assert resp.json()["unknown"] == [code]
+        assert [r["code"] for r in resp.json()["results"]] == ["xyz"]
+        assert [r[0] for r in db.execute("SELECT title FROM items")] == ["Unreadable barcode — xyz"]
+        assert db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0] == 1
 
 
 class TestStoreQueueLibrary:

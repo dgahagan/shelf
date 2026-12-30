@@ -265,8 +265,9 @@ library has a [location](locations.md).
   in Browse, select them and set the location in the bar at the bottom.
 - If you clear the location of a book in the same save that puts it in the series,
   it stays without one.
-- **A book on your wishlist gets none**, and also none when you buy it later,
-  unless you choose a location then.
+- **A book on your wishlist gets it when you buy it**, that is, when Shelf marks it
+  as owned. Until then it gets none. A location you choose then, or saved with the
+  wish, stays.
 - **E-books, digital music and items that came from Audiobookshelf, Komga or RomM
   get none.** They are files, and a location would give them a physical copy.
 - **Renaming the series** keeps its default location. When you merge it into a

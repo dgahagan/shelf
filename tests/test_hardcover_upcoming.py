@@ -207,3 +207,34 @@ async def test_query_reaches_api_url_through_outbound_acquire(monkeypatch):
     assert route.call_count == 1 and res.found
     body = json.loads(route.calls[0].request.content)
     assert "release_date" in body["query"] and body["variables"] == {"name": "S"}
+
+
+# --- a long series ---------------------------------------------------------------
+
+@pytest.mark.parametrize("ask", [hc.get_series_books, hc.get_series_upcoming])
+@pytest.mark.parametrize("nested", [False, True], ids=["root", "through the series"])
+@pytest.mark.asyncio
+@respx.mock
+async def test_a_long_series_is_asked_for_whole(ask, nested):
+    """Discworld ended at volume 10: its translations used up the first 100 rows.
+    Each query leaves them out and asks for more rows than a series has."""
+    rows = [_book(n, f"Volume {n}", pos=n, users=100) for n in range(1, 151)]
+    sent = []
+
+    def answer(request):
+        query = json.loads(request.content)["query"]
+        sent.append(query)
+        if "series(where" not in query:
+            return httpx.Response(200, json={"data": {"book_series": [] if nested else rows}})
+        return httpx.Response(200, json={"data": {"series": [{"name": "Long", "book_series": rows}]}})
+
+    respx.route(method="POST", url__regex="graphql").mock(side_effect=answer)
+    found = await ask("Long", "tok")
+    books = found if isinstance(found, list) else found.payload
+    assert [b["series_position"] for b in books] == list(range(1, 151))
+    assert len(sent) == (2 if nested else 1)
+    for query in sent:
+        listing = query[query.index("book_series("):]
+        assert "book: { canonical_id: { _is_null: true } }" in listing
+        assert "limit: 1000" in listing
+        assert query.count("{") == query.count("}")

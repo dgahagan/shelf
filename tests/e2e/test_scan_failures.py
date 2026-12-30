@@ -7,7 +7,7 @@ say that you are signed out. An HTTP
 error on a typed scan must say something.
 
 Toasts are recorded by a `MutationObserver` installed before the first
-navigation (G82): a toast removes itself after 3 s. The recorder takes every
+navigation (G82): a toast removes itself after 8 s. The recorder takes every
 toast, so "one toast" also means "no 'Done' beside it". A 500 and an aborted
 request log a console error, so these tests end with `assert_page_clean` (G168).
 Cards are rendered from the real templates.
