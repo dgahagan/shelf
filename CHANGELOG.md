@@ -6,6 +6,27 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.167.0] - 2026-12-29
+
+MusicBrainz can take up to half a minute to answer, and until now the Music pages gave no sign that
+your press had arrived. The idea and the work are by [@larsvilhuber](https://github.com/larsvilhuber).
+
+### Changed
+
+- **Music shows that a search is under way.** The button you press is disabled and the bar at the top
+  moves until the answer is there. This covers the MusicBrainz search, **Add release**, **Review**,
+  **Refresh metadata** and **Use this pressing**. If you stop a search with Escape, the button works
+  again at once.
+  Contributed by [@larsvilhuber](https://github.com/larsvilhuber) in
+  [#361](https://github.com/dgahagan/shelf/pull/361).
+
+### Fixed
+
+- **A search that finds nothing says so.** The Music page stayed empty, so "nothing found" looked
+  like "nothing happened".
+  Contributed by [@larsvilhuber](https://github.com/larsvilhuber) in
+  [#361](https://github.com/dgahagan/shelf/pull/361).
+
 ## [0.166.0] - 2026-12-29
 
 This release lets you page through more of your library in place: the last 24 additions on Home, and
@@ -11035,6 +11056,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.167.0]: https://github.com/dgahagan/shelf/releases/tag/v0.167.0
 [0.166.0]: https://github.com/dgahagan/shelf/releases/tag/v0.166.0
 [0.165.1]: https://github.com/dgahagan/shelf/releases/tag/v0.165.1
 [0.165.0]: https://github.com/dgahagan/shelf/releases/tag/v0.165.0

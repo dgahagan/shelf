@@ -10252,3 +10252,15 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Evidence:** `tests/test_scan_surrogates.py` while its fix was missing (2026-12-29).
 - **Verify:** remove `drop_surrogates` from the scan and run that file with `-n 2`.
 - **Status:** documented.
+
+## G334 — When a script listens to the submit of a plain POST form
+
+- **Rule:** `evt.defaultPrevented` does not mean that the form stays. `csrf.js` cancels every
+  plain POST submit, asks `/api/page-check`, and sends the form with `form.submit()`, which
+  raises no second event. Listen to `shelf:form-held` (taken) and `shelf:form-kept` (stays).
+  Test with a real press on a POST form; a GET form goes the normal way.
+- **Why:** the busy state of #361 worked for the search, a GET form, and never for the five
+  POST forms. Every test was green, because they all used the search.
+- **Evidence:** test drive of 0.167.0 (2026-12-29), `tests/e2e/test_music_busy.py`.
+- **Verify:** `python -m pytest tests/e2e/test_music_busy.py -m e2e -k post_form`.
+- **Status:** covered by that test for the Music forms.

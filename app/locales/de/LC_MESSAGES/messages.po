@@ -2268,7 +2268,7 @@ msgstr "Kein Zielort ausgewählt"
 #: app/templates/fragments/item_copy_edit.html:49
 #: app/templates/fragments/trash_list.html:156
 #: app/templates/fragments/trip_row.html:33 app/templates/intake.html:56
-#: app/templates/intake.html:246 app/templates/music.html:77
+#: app/templates/intake.html:246 app/templates/music.html:82
 #: app/templates/valuation_report.html:69
 msgid "No location"
 msgstr "Ohne Ort"
@@ -2449,7 +2449,7 @@ msgstr "MusicBrainz war nicht erreichbar."
 msgid "MusicBrainz rejected the request."
 msgstr "MusicBrainz hat die Anfrage abgelehnt."
 
-#: app/routers/music.py:74 app/routers/music.py:532
+#: app/routers/music.py:74 app/routers/music.py:532 app/templates/music.html:49
 msgid "No matching releases were found."
 msgstr "Keine passenden Veröffentlichungen gefunden."
 
@@ -2477,7 +2477,7 @@ msgstr "Keine passenden Veröffentlichungen auf Discogs gefunden."
 msgid "Discogs lookup failed."
 msgstr "Die Abfrage bei Discogs ist fehlgeschlagen."
 
-#: app/routers/music.py:178 app/templates/music.html:70
+#: app/routers/music.py:178 app/templates/music.html:75
 msgid "Choose format"
 msgstr "Format wählen"
 
@@ -7135,14 +7135,14 @@ msgstr "Mehr anzeigen"
 
 #: app/templates/home.html:274 app/templates/journal.html:61
 #: app/templates/label_sheet_base.html:45 app/templates/logs.html:112
-#: app/templates/music.html:97 app/templates/share.html:13
+#: app/templates/music.html:102 app/templates/share.html:13
 #: app/templates/upcoming.html:62
 msgid "Previous"
 msgstr "Zurück"
 
 #: app/templates/home.html:274 app/templates/journal.html:62
 #: app/templates/label_sheet_base.html:46 app/templates/logs.html:118
-#: app/templates/music.html:101 app/templates/share.html:15
+#: app/templates/music.html:106 app/templates/share.html:15
 #: app/templates/upcoming.html:63
 msgid "Next"
 msgstr "Weiter"
@@ -8420,34 +8420,34 @@ msgstr "Katalognummer"
 msgid "Search MusicBrainz"
 msgstr "MusicBrainz durchsuchen"
 
-#: app/templates/music.html:48
+#: app/templates/music.html:53
 msgid "Matching releases"
 msgstr "Passende Veröffentlichungen"
 
-#: app/templates/music.html:80
+#: app/templates/music.html:85
 msgid "Add release"
 msgstr "Veröffentlichung hinzufügen"
 
-#: app/templates/music.html:107
+#: app/templates/music.html:112
 msgid "Your music"
 msgstr "Deine Musik"
 
 #: app/templates/fragments/cover_review_item.html:60
-#: app/templates/music.html:111
+#: app/templates/music.html:116
 #, python-format
 msgid "%(pos)s of %(total)s"
 msgstr "%(pos)s von %(total)s"
 
-#: app/templates/music.html:113
+#: app/templates/music.html:118
 #, python-format
 msgid "%(n)s shown"
 msgstr "%(n)s angezeigt"
 
-#: app/templates/music.html:127 app/templates/periodical_publication.html:36
+#: app/templates/music.html:132 app/templates/periodical_publication.html:36
 msgid "View"
 msgstr "Ansehen"
 
-#: app/templates/music.html:134
+#: app/templates/music.html:139
 msgid "No music releases are catalogued yet. Search above to add an exact release."
 msgstr "Noch keine Musik im Katalog. Suche oben, um eine genaue Veröffentlichung hinzuzufügen."
 

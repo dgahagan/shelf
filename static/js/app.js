@@ -894,36 +894,61 @@ function sentByAPress(cfg) {
 //   would drop its name and value from the form data.
 // - A disabled default button also stops Enter in a field from submitting the
 //   form a second time (implicit submission skips a disabled default button).
+// - A load the reader stops brings no new page and fires no event here. Escape
+//   resets the page at once; the browser's Stop button only after a minute.
 (function() {
     var bar = document.getElementById('htmx-indicator');
     var marked = [];
+    var timer = null;
 
-    document.addEventListener('submit', function(evt) {
-        var form = evt.target;
-        if (!form || !form.hasAttribute || !form.hasAttribute('data-busy-submit')) return;
-        var btn = evt.submitter || form.querySelector('button[type=submit], input[type=submit]');
-        setTimeout(function() {
-            if (evt.defaultPrevented) return;
-            if (btn && !btn.disabled) {
-                btn.setAttribute('aria-busy', 'true');
-                btn.disabled = true;
-                marked.push(btn);
-            }
-            if (bar) {
-                bar.style.opacity = '1';
-                bar.style.width = (30 + Math.random() * 30) + '%';
-            }
-        }, 0);
-    });
-
-    window.addEventListener('pageshow', function(evt) {
-        if (!evt.persisted) return;
+    function reset() {
+        clearTimeout(timer);
+        timer = null;
         marked.forEach(function(btn) {
             btn.removeAttribute('aria-busy');
             btn.disabled = false;
         });
         marked = [];
         if (bar) { bar.style.opacity = '0'; bar.style.width = '0'; }
+    }
+
+    function mark(form, submitter) {
+        var btn = submitter || form.querySelector('button[type=submit], input[type=submit]');
+        if (btn && !btn.disabled) {
+            btn.setAttribute('aria-busy', 'true');
+            btn.disabled = true;
+            marked.push(btn);
+        }
+        if (bar) {
+            bar.style.opacity = '1';
+            bar.style.width = (30 + Math.random() * 30) + '%';
+        }
+        clearTimeout(timer);
+        timer = setTimeout(reset, 60000);
+    }
+    function isOurs(form) {
+        return !!(form && form.hasAttribute && form.hasAttribute('data-busy-submit'));
+    }
+
+    document.addEventListener('submit', function(evt) {
+        if (!isOurs(evt.target)) return;
+        setTimeout(function() {
+            if (!evt.defaultPrevented) mark(evt.target, evt.submitter);
+        }, 0);
+    });
+    // A POST form is cancelled by csrf.js, which asks a question and then sends the
+    // form itself. It says so here, and says when the form stays after all.
+    document.addEventListener('shelf:form-held', function(evt) {
+        if (isOurs(evt.target)) mark(evt.target, evt.detail.submitter);
+    });
+    document.addEventListener('shelf:form-kept', function(evt) {
+        if (isOurs(evt.target)) reset();
+    });
+    window.addEventListener('pageshow', function(evt) {
+        if (evt.persisted) reset();
+    });
+    document.addEventListener('keydown', function(evt) {
+        if (evt.key === 'Escape' && timer) reset();
     });
 })();
 
