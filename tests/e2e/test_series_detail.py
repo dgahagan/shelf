@@ -71,6 +71,38 @@ def test_item_link_opens_the_page_and_rename_lands_on_the_new_name(live_server, 
         _drop_meta(data_dir, "Qux / Quux")
 
 
+def test_a_merge_says_when_it_drops_the_tags_of_this_series(live_server, authed_page):
+    page, data_dir = authed_page, live_server["data_dir"]
+    tags = {"Mergetag Old": ("Mt One", "Mt Two"), "Mergetag Other": ("Mt Three",),
+            "Mergetag Same": ("Mt One", "Mt Two", "Mt Three"), "Mergetag Bare": ()}
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    try:
+        for series, names in tags.items():
+            insert_item(data_dir, title=f"{series} 1", series_name=series, series_position=1)
+            for name in names:
+                conn.execute("INSERT OR IGNORE INTO tags (household_id, name) VALUES (1, ?)", (name,))
+                conn.execute("INSERT INTO series_tags (household_id, series_name, tag_id) "
+                             "SELECT 1, ?, id FROM tags WHERE household_id = 1 AND name = ?", (series, name))
+            conn.commit()
+    finally:
+        conn.close()
+
+    def warns(own, target):
+        page.goto(f"{live_server['url']}/series/{quote(own, safe='')}")
+        page.wait_for_load_state("networkidle")
+        page.get_by_test_id("series-actions").click()
+        page.get_by_test_id("rename-series").click()
+        page.get_by_test_id("rename-input").fill(target)
+        label = "Rename" if target == "Mergetag Free" else "Merge into"
+        expect(page.get_by_test_id("rename-submit")).to_contain_text(label)
+        return page.get_by_test_id("rename-drops-tags").is_visible()
+
+    assert warns("Mergetag Old", "mergetag OTHER ") is True
+    for own, target in (("Mergetag Old", "Mergetag Free"), ("Mergetag Old", "Mergetag Bare"),
+                        ("Mergetag Old", "Mergetag Same"), ("Mergetag Bare", "Mergetag Other")):
+        assert warns(own, target) is False, (own, target)
+
+
 def test_the_stored_list_shows_on_load_with_no_click(live_server, authed_page):
     base, data_dir = live_server["url"], live_server["data_dir"]
     name = "Lumen Stored Saga"
@@ -936,3 +968,35 @@ def test_the_tags_of_a_series_on_a_phone(live_server, authed_page):
         expect(authed_page.get_by_text(long_tag).first).to_be_visible()
         assert authed_page.evaluate(
             "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, path
+
+
+def test_the_default_location_of_a_series_on_a_phone(live_server, authed_page):
+    """#342, at 320 px and with a long path: a real press saves it, it is still
+    chosen after a reload, and the book already there does not move."""
+    base, data_dir = live_server["url"], live_server["data_dir"]
+    name = "Placed / Page Saga"
+    place = "Living Room / " + "W" * 60
+    book = insert_item(data_dir, title="Placed Vol 1", isbn=None, series_name=name, owned=1)
+    with sqlite3.connect(data_dir / "shelf.db") as conn:
+        place_id = conn.execute("INSERT INTO locations (name) VALUES (?)", (place,)).lastrowid
+    conn.close()
+    select = authed_page.get_by_label("Default location")
+    save = authed_page.get_by_test_id("series-default-location-save")
+
+    authed_page.set_viewport_size({"width": 320, "height": 640})
+    for value, toast in ((str(place_id), "Default location saved"), ("", "Default location cleared")):
+        authed_page.goto(f"{base}/series/{quote(name, safe='')}")
+        select.select_option(value)
+        save.click()
+        expect(authed_page.get_by_text(toast)).to_be_visible()
+        authed_page.goto(f"{base}/series/{quote(name, safe='')}")
+        expect(select).to_have_value(value)
+        for box in (select.bounding_box(), save.bounding_box()):
+            assert box["x"] >= 0 and box["x"] + box["width"] <= 320
+        assert authed_page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+
+    with sqlite3.connect(data_dir / "shelf.db") as conn:
+        assert conn.execute("SELECT location_id FROM items WHERE id = ?", (book,)).fetchone()[0] is None
+        conn.execute("DELETE FROM locations WHERE id = ?", (place_id,))
+    conn.close()

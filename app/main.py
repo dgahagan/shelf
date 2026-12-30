@@ -489,7 +489,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 # A stream would show the page of a 303 as "Connection lost",
                 # so it gets the reason as an error frame (G125).
                 if is_stream_request(request):
-                    return stream_refusal(i18n.gettext("You are signed out, so nothing was saved. Sign in in another tab, then try again here."))
+                    return stream_refusal(i18n.gettext("You are signed out, so nothing was started. Sign in in another tab, then try again here."))
                 # htmx would follow a 303 and paste the sign-in page into the
                 # old one, so it is told to leave the page instead. No `next`
                 # word: the path is a fragment's, not the page's.

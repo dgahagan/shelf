@@ -236,6 +236,7 @@ A few cases to know:
   added this.
 - **Renaming the series** keeps its tags. When you merge it into a series that
   has tags, the books that move get those, and the tags of the old series go.
+  Shelf says so before you press **Merge into**.
   When the other series has none, it takes over the tags, and no book changes
   until you press the button.
 - **Remove all books**, or moving the last book to another series, drops the tags
@@ -247,6 +248,33 @@ A few cases to know:
   duplicates give no book the tags of its series: the records bring their own.
 - While Series is turned off in Settings → **Features**, a book that joins gets
   nothing.
+
+## Default location for a series
+
+If all volumes of a series stand in one place, you can set that place once. On
+[the series' own page](#a-series-own-page), choose it under **Default location**
+and press **Save**. Members and owners can do this. The list is there once your
+library has a [location](locations.md).
+
+- **A book that joins the series gets this location, if it has none.** "Joins"
+  means the same as for [tags](#tags-for-a-whole-series). A location you chose for
+  the scan, or in the form, stays.
+- **No book moves.** Setting, changing or clearing the default changes only what
+  happens to the next book. To move the books already there, search for the series
+  in Browse, select them and set the location in the bar at the bottom.
+- If you clear the location of a book in the same save that puts it in the series,
+  it stays without one.
+- **A book on your wishlist gets none**, and also none when you buy it later,
+  unless you choose a location then.
+- **E-books, digital music and items that came from Audiobookshelf, Komga or RomM
+  get none.** They are files, and a location would give them a physical copy.
+- **Renaming the series** keeps its default location. When you merge it into a
+  series that has one, that one stays, and the books that move and have no location
+  get it. When the other series has none, it takes over the default, and no book
+  moves.
+- Deleting the location, **Remove all books** and moving the last book to another
+  series clear the default.
+- The [portable archive](import-and-export.md#portable-archive) carries it.
 
 ## Watching for new volumes
 

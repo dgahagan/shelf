@@ -296,11 +296,13 @@ def _location_resolver(db, tree: list[dict], cache: dict[str, int]):
     return get_location_id
 
 
-def _merge_series(db, series_list: list[dict], get_tag_id) -> None:
+def _merge_series(db, series_list: list[dict], get_tag_id, tree: set[str],
+                  get_location_id) -> None:
     """get-or-create series_meta rows by NOCASE name — never overwrite an
     existing row's columns (existing instance wins on e.g. synopsis
-    conflicts, per the frozen import semantics). Its tags follow that rule
-    too: taken only when the local series has none."""
+    conflicts, per the frozen import semantics). Its tags and its default
+    location follow that rule too: each is taken only when the local series has
+    none."""
     for s in series_list or []:
         name = (s.get("name") or "").strip()
         if not name:
@@ -309,18 +311,18 @@ def _merge_series(db, series_list: list[dict], get_tag_id) -> None:
         existing = db.execute(
             "SELECT name FROM series_meta_live WHERE name = ? COLLATE NOCASE", (name,)
         ).fetchone()
-        if existing:
-            continue
-        db.execute(
-            "INSERT INTO series_meta (name, description, source, complete, "
-            "hc_total, hc_missing, hc_checked_at, updated_at, household_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                name, s.get("description"), s.get("source"), s.get("complete"),
-                s.get("hc_total"), s.get("hc_missing"), s.get("hc_checked_at"),
-                s.get("updated_at"), household.scope_id(db),
-            ),
-        )
+        if not existing:
+            db.execute(
+                "INSERT INTO series_meta (name, description, source, complete, "
+                "hc_total, hc_missing, hc_checked_at, updated_at, household_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    name, s.get("description"), s.get("source"), s.get("complete"),
+                    s.get("hc_total"), s.get("hc_missing"), s.get("hc_checked_at"),
+                    s.get("updated_at"), household.scope_id(db),
+                ),
+            )
+        series_defaults.import_location(db, s, tree, get_location_id)
 
 
 
@@ -748,7 +750,8 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
 
     if item_work:
         referenced = archive_plan._referenced_locations(
-            library, {entry["name"]: entry for entry in library["locations"]})
+            library, {entry["name"]: entry for entry in library["locations"]}
+        ) - series_defaults.locations_to_import(db, library)
         for loc in library["locations"]:
             if loc["name"] not in referenced:
                 run.get_location_id(loc["name"])
@@ -756,7 +759,8 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
             run.get_tag_id(tag.get("name"))
         for b in library.get("borrowers") or []:
             run.get_borrower_id(b.get("name"))
-        _merge_series(db, library.get("series") or [], run.get_tag_id)
+        _merge_series(db, library.get("series") or [], run.get_tag_id,
+                      {loc["name"] for loc in library["locations"]}, run.get_location_id)
 
     # Highest item id that predates this import, snapshotted once. SQLite
     # hands new rows ids above the current maximum, so this cleanly separates

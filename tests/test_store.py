@@ -295,11 +295,68 @@ class TestStoreData:
         item = data["items"][0]
         assert "9780441013593" in item["codes"]
 
-    def test_items_without_isbn_excluded(self, admin_client, db):
-        _insert_item(db, title="No ISBN", isbn=None)
+    def test_an_item_with_no_code_is_there_for_the_title_search(self, admin_client, db):
+        _insert_item(db, title="Wished Film", isbn=None, media_type="dvd", owned=0, wishlisted=True)
         db.execute("COMMIT")
         data = admin_client.get("/api/store/data").json()
-        assert data["count"] == 0
+        assert data["count"] == 1
+        assert data["barcodes"] is True
+        assert data["items"] == [{"title": "Wished Film", "authors": None, "owned": False,
+                                  "codes": [], "kind": "DVD / Blu-ray"}]
+
+    @pytest.mark.parametrize("stored, codes", [
+        ("0085391163725", ["0085391163725", "085391163725"]),
+        # A row the old padding migration had to leave at 12 digits.
+        ("085391163725", ["0085391163725", "085391163725"]),
+        ("5051892007191", ["5051892007191"]),
+        # A magazine's code is on every issue, so it proves nothing about one.
+        ("9771234567003", []),
+        ("", []),
+    ])
+    def test_a_product_has_every_form_of_its_barcode(self, admin_client, db, stored, codes):
+        _insert_item(db, title="Disc", isbn=None, media_type="dvd", upc=stored)
+        db.execute("COMMIT")
+        assert admin_client.get("/api/store/data").json()["items"][0]["codes"] == codes
+
+    @pytest.mark.parametrize("fields, kind", [
+        ({"media_type": "dvd", "disc_format": "dvd,bluray"}, "Blu-ray + DVD"),
+        ({"media_type": "dvd"}, "DVD / Blu-ray"),
+        ({"media_type": "video_game", "platform": "ps5"}, "Video Game · PlayStation 5"),
+        ({"media_type": "video_game"}, "Video Game"),
+        ({"media_type": "cd"}, "CD"),
+        ({"media_type": "audiobook"}, "Audiobook"),
+        ({"media_type": "book"}, None),
+    ])
+    def test_kind_says_what_an_item_is(self, admin_client, db, fields, kind):
+        _insert_item(db, title="Thing", isbn=None, **fields)
+        db.execute("COMMIT")
+        assert admin_client.get("/api/store/data").json()["items"][0].get("kind") == kind
+
+    def test_products_nobody_wants_or_that_are_in_trash_stay_away(self, admin_client, db):
+        for title, fields in {
+            "Neither": {"owned": 0},
+            "Trashed": {"deleted_at": "2026-01-01 00:00:00"},
+        }.items():
+            _insert_item(db, title=title, isbn=None, media_type="cd", **fields)
+        db.execute("COMMIT")
+        assert admin_client.get("/api/store/data").json()["items"] == []
+
+    def test_a_viewer_never_gets_a_private_item(self, viewer_client, db):
+        """With and without a barcode: the title search needs no code."""
+        for n, visibility in enumerate(("private", "private", "household")):
+            _insert_item(db, title=f"{visibility} film {n}", isbn=None, media_type="dvd",
+                         upc="5051892007191" if n == 0 else None, visibility=visibility)
+        db.execute("COMMIT")
+        resp = viewer_client.get("/api/store/data")
+        assert [i["title"] for i in resp.json()["items"]] == ["household film 2"]
+        assert "private film" not in resp.text and "5051892007191" not in resp.text
+
+    def test_the_title_search_waits_for_its_script(self, admin_client):
+        """Right after an upgrade the page can run with the previous store.js,
+        which has no search: the block shows only when the new one says so."""
+        page = admin_client.get("/store").text
+        block = re.search(r'<div id="title-search-block"[^>]*class="([^"]*)"', page)
+        assert "hidden" in block[1].split()
 
     def test_viewer_can_read(self, client, viewer_user):
         from app.auth import create_token
@@ -717,6 +774,75 @@ class TestStoreQueueContract:
                 "restored"} <= statuses
         assert statuses <= set(self.EXPECTED.values()), (
             f"untested statuses: {sorted(statuses - set(self.EXPECTED.values()))}")
+
+
+class TestStoreQueueProducts:
+    """The page queues no product barcode, but one from an older release does
+    (G239). An item that holds the code answers for it."""
+
+    UPC = "0085391163725"
+
+    def _post(self, client, code):
+        resp = client.post("/api/store/queue", json={"isbns": [code]})
+        assert resp.status_code == 200
+        return resp.json()["results"][0]
+
+    def _count(self, db):
+        return db.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+
+    @pytest.mark.parametrize("scanned", ["085391163725", "0085391163725"])
+    def test_an_owned_disc_answers_and_writes_nothing(self, admin_client, db, scanned):
+        item_id = _insert_item(db, title="Heat", isbn=None, media_type="dvd", upc=self.UPC)
+        db.execute("COMMIT")
+        assert self._post(admin_client, scanned) == {
+            "isbn": self.UPC, "code": scanned, "status": "duplicate", "owned": True,
+            "title": "Heat", "item_id": item_id}
+        assert self._count(db) == 1
+
+    def test_the_owned_item_wins_over_a_wished_one(self, admin_client, db):
+        _insert_item(db, title="Wished", isbn=None, media_type="cd", upc=self.UPC,
+                     owned=0, wishlisted=True)
+        _insert_item(db, title="Mine", isbn=None, media_type="dvd", upc=self.UPC)
+        db.execute("COMMIT")
+        assert self._post(admin_client, self.UPC)["title"] == "Mine"
+
+    def test_a_neither_disc_gains_the_wish(self, admin_client, db):
+        item_id = _insert_item(db, title="Heat", isbn=None, media_type="dvd", upc=self.UPC, owned=0)
+        db.execute("COMMIT")
+        result = self._post(admin_client, self.UPC)
+        assert (result["status"], result["owned"], result["item_id"]) == ("wishlisted", False, item_id)
+        assert self._count(db) == 1
+        from app.services import lists
+        assert db.execute(f"SELECT {lists.WISHLISTED_SQL} FROM items i").fetchone()[0]
+        log = db.execute("SELECT media_type, result FROM scan_log ORDER BY id DESC LIMIT 1").fetchone()
+        assert tuple(log) == ("dvd", "wishlisted")
+
+    def test_the_guard_reads_under_the_write_lock(self, admin_client, db, monkeypatch):
+        from app.routers import store as store_router
+
+        _insert_item(db, title="Heat", isbn=None, media_type="dvd", upc=self.UPC, owned=0)
+        db.execute("COMMIT")
+        probed = []
+        _install_lock_probe(monkeypatch, store_router, lambda sql: "i.upc IN" in sql, probed)
+        self._post(admin_client, self.UPC)
+        assert probed and probed[-1].startswith("locked"), probed
+
+    @pytest.mark.parametrize("fields", [
+        {"visibility": "private"}, {"deleted_at": "2026-01-01 00:00:00"}])
+    def test_a_disc_the_reader_may_not_see_is_not_named(self, admin_client, db, fields):
+        from app import household
+        from app.routers import store as store_router
+
+        _insert_item(db, title="Hidden Disc", isbn=None, media_type="dvd", upc=self.UPC, **fields)
+        db.execute("COMMIT")
+        with household.public_scope():
+            assert store_router._existing_product_result(self.UPC) is None
+
+    def test_an_unknown_product_still_gets_its_titled_row(self, admin_client, db):
+        result = self._post(admin_client, self.UPC)
+        assert result["status"] == "unreadable" and result["owned"] is False
+        assert result["title"] == f"Not a book barcode (ISBN) — {self.UPC}"
+        assert self._count(db) == 1
 
 
 class TestStoreQueueLibrary:

@@ -135,7 +135,9 @@ A scan then shows a card with what Shelf found: the cover, title, author,
 publisher, year, type and code, and the location, tags and status it would get.
 If Shelf filed it as another type than you picked, the card says so. **Nothing is
 added until you press Add.** Shelf does not look the item up a second time, so you
-get what the card shows.
+get what the card shows. The card does not list what a book gets because it joins a
+series: the [tags of the series](series.md#tags-for-a-whole-series) and its
+[default location](series.md#default-location-for-a-series).
 
 - **Add** adds it, or puts it on your wishlist if you scanned in **Wishlist** mode.
 - **Cancel** removes the card. Nothing was added, and the scan is not in **Recent
@@ -910,7 +912,7 @@ there to stop a second purchase of a book the family already has.
 - **What it never reads:** a [copy label](#scanning-a-copy-label) or a
   periodical issue. Those belong to one library.
 - **Not in Inventory or Shelf Fill.** [Store Mode](wishlist-and-store-mode.md)
-  has its own offline version: a *Not in library* scan of a book another of
+  has its own offline version: a *Not in library* scan of something another of
   your libraries owns says *Also in* too. See
   [More than one library](wishlist-and-store-mode.md#more-than-one-library).
 

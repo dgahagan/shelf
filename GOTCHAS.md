@@ -10299,12 +10299,16 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 ## G337 — When a new writer sets `items.series_name`
 
 - **Rule:** choose its `joins=` value (`services/series_defaults.py`). A book that joins a
-  series gets the tags of the series. `AUTO` is the default and leaves out a tag that a person
-  removed from that book; `BY_HAND` is for a person who puts this book in the series;
+  series gets the tags of the series, and its default location when it is owned and has none. `AUTO` is the default and leaves out a tag that a person
+  removed from that book; `SYNC` is `AUTO` for a server whose records are files, and gives
+  no default location; `BY_HAND` is for a person who puts this book in the series;
   `NOT_A_JOIN` is for a record that brings its own tags. A raw `UPDATE` skips the rule, so it
-  calls `joining` before and `joined` after, as the rename does.
+  calls `joining` before and `joined` after, as the rename does. Code that describes the
+  copy of a book it just inserted uses `item_copies.describe_first_copy`, not `add_copy`: the
+  default location may have made that copy already.
 - **Why:** a sync that passes `BY_HAND` brings back tags people took off. An import that passes
-  nothing adds tags the source did not have.
+  nothing adds tags the source did not have. A location makes a physical copy (G96), so a
+  synced audiobook would get one, and a LibraryThing row would get two.
 - **Evidence:** #342 (2026-12-30), `docs/architecture.md` under *Tags*.
 - **Verify:** `python -m pytest tests/test_series_join.py -k not_automatic -q`.
 - **Status:** covered by that test, which lists every caller that is not automatic.

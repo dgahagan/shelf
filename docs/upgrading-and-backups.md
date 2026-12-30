@@ -58,6 +58,16 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.171.0
+
+**A series can have a default location.** Set it on the series' own page. A book
+that joins the series and has no location gets it. No series has one after the
+upgrade, so nothing changes until you set it, and no book moves when you do. See
+[Series → Default location](user-guide/series.md#default-location-for-a-series).
+
+**One migration runs on first start.** It adds an empty column,
+`series_meta.default_location_id`. No item changes.
+
 ### After upgrading to 0.170.0
 
 **A series can have tags.** Set them on the series' own page. A book that joins

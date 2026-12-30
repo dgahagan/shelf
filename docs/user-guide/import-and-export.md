@@ -185,7 +185,9 @@ one the item already has. A file with no `tags` column and a row with an
 empty `tags` cell are the same thing — both leave existing tags alone, so
 there is no way for a CSV row to clear an item's tags. A row that puts a book in a
 series also gives it the [tags of that series](series.md#tags-for-a-whole-series).
-The file has no place for the tags of a series themselves; the portable archive
+If the row names no location, the book can also get the
+[default location](series.md#default-location-for-a-series) of that series.
+The file has no place for the tags or the default location of a series themselves; the portable archive
 carries those.
 
 **A row whose `media_type` is `kids_book`** — an export from Shelf 0.42.x or
@@ -696,6 +698,9 @@ And three about tags:
 - **The [tags of a series](series.md#tags-for-a-whole-series) are carried.** They
   are taken when the series has none in your library, and no book is tagged by
   them: each item brings its own tags. An older Shelf ignores them.
+- **The [default location of a series](series.md#default-location-for-a-series) is
+  carried** in the same way: it is taken when the series has none in your library,
+  and no item moves by it.
 - **An item whose `media_type` is `kids_book`** — from Shelf 0.42.x or earlier
   — imports as a `book` carrying the `Kids` tag. If the same archive also holds
   the real `book` for that ISBN or barcode, the two become one item once the

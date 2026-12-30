@@ -41,7 +41,7 @@
         <!-- Manual entry -->
         <form id="manual-form" class="flex gap-2">
             <input id="isbn-input" data-testid="isbn-input" type="text" inputmode="numeric" autocomplete="off"
-                   placeholder="{{ _('Type or paste ISBN...') }}"
+                   placeholder="{{ _('ISBN or barcode') }}"
                    class="flex-1 min-w-0 bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             <button type="submit" data-testid="check-button"
                     class="px-4 py-3 bg-shelf-hover text-shelf-text rounded-xl text-sm hover:bg-shelf-border transition-colors">
@@ -53,9 +53,24 @@
         <div id="verdict" data-testid="verdict" class="hidden rounded-xl border p-5 text-center space-y-1">
             <p id="verdict-label" class="text-2xl font-bold tracking-tight"></p>
             <p id="verdict-title" class="text-sm text-shelf-text"></p>
+            <p id="verdict-kind" data-testid="verdict-kind" class="text-sm text-shelf-text hidden"></p>
             <p id="verdict-authors" class="text-xs text-shelf-muted"></p>
             <p id="verdict-note" class="text-xs text-shelf-muted"></p>
             <p id="verdict-also-in" data-testid="verdict-also-in" class="text-xs text-shelf-muted wrap-anywhere hidden"></p>
+        </div>
+
+        {# Hidden until store.js shows it: right after an upgrade the page can run
+           with the previous store.js, which has no search. #}
+        <div id="title-search-block" data-testid="title-search-block" class="hidden space-y-2">
+            <form id="title-search-form" role="search">
+                <label for="title-search" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Search your titles') }}</label>
+                <input id="title-search" data-testid="title-search" type="search" autocomplete="off" enterkeyhint="search"
+                       placeholder="{{ _('Title or author') }}"
+                       class="w-full bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+            </form>
+            <ul id="title-results" data-testid="title-results"
+                class="hidden bg-shelf-card border border-shelf-border rounded-xl p-4 space-y-2"></ul>
+            <p id="title-search-note" data-testid="title-search-note" role="status" class="hidden text-xs text-shelf-muted text-center"></p>
         </div>
 
         <!-- Pending queue -->
@@ -86,6 +101,7 @@
 
         <p class="text-[11px] text-shelf-muted text-center pt-2">
             {{ _("Scans of books not in your library are added to your wishlist automatically when you're back online.") }}
+            {{ _('Discs, games and music are only checked, not saved.') }}
         </p>
     </main>
 {# Store Mode loads no app.js; store.js reads this catalog itself. #}

@@ -645,6 +645,11 @@ def _copy_what_became_owned(db, item_ids: list[int]) -> None:
     an item that write already gave a copy, or that had one, is left alone. It
     is the change that counts: `owned = 1` written over an owned item with no
     copies is no evidence of an object.
+
+    A wish that is bought does not get the default location of its series (#342):
+    it joined as a wish. To change that, call
+    `series_defaults.give_location(db, item_ids)` after the check below. Both
+    update funnels, and so every purchase, pass here.
     """
     if not item_ids:
         return
@@ -921,9 +926,10 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     (each a `RuntimeError`) when another request already made the decision:
     let it leave the transaction, so the row rolls back with it.
 
-    A row inserted with a `series_name` also gets the tags of that series;
-    `joins` says how (`series_defaults`). A restored row does not join: it is
-    the same book, back in the series it was in.
+    A row inserted with a `series_name` also gets the tags of that series, and
+    its default location when it is owned and has none; `joins` says how
+    (`series_defaults`). A restored row does not join: it is the same book,
+    back in the series it was in.
     """
     values: dict[str, Any] = dict(fields or {})
     values.update(kwargs)
@@ -1263,7 +1269,8 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
     declines the item's pending borrow requests in the same transaction
     (`borrow_requests.decline_pending_for_items`), here and in the bulk form.
     Writing a `series_name` the item was not in gives it the tags of that
-    series, also in both forms; `joins` says how (`series_defaults`).
+    series, and its default location when it is owned, has none and `fields`
+    names none, also in both forms; `joins` says how (`series_defaults`).
     """
     fields = dict(fields)
     wishlisted = _pop_wishlisted(fields)
@@ -1272,7 +1279,8 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
     joining = series_defaults.joining(db, fields.get("series_name"), [item_id], joins)
 
     values, _ = _execute_update(db, fields, "id = ?", [item_id], "update_item_fields")
-    series_defaults.joined(db, values.get("series_name"), joining, joins)
+    series_defaults.joined(db, values.get("series_name"), joining, joins,
+                           shelf_named="location_id" in values)
     if values.get("visibility") == "private":
         borrow_requests.decline_pending_for_items(db, [item_id])
     if "authors" in values:
@@ -1414,7 +1422,8 @@ def update_items_fields(db, item_ids: Iterable[int],
     joining = series_defaults.joining(db, fields.get("series_name"), ids, joins)
 
     values, affected = _execute_update(db, fields, f"id IN ({marks})", ids, "update_items_fields")
-    series_defaults.joined(db, values.get("series_name"), joining, joins)
+    series_defaults.joined(db, values.get("series_name"), joining, joins,
+                           shelf_named="location_id" in values)
     if values.get("visibility") == "private":
         borrow_requests.decline_pending_for_items(db, ids)
     if "authors" in values:

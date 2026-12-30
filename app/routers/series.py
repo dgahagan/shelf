@@ -83,6 +83,15 @@ def _all_series_names(db) -> list[str]:
     ).fetchall()]
 
 
+def _tag_ids_by_series(db, names) -> dict[str, str]:
+    """{name: its tag ids as "3 5"} for the series in `names` that have tags.
+    rename's merge warning reads it to say when a merge drops tags."""
+    ids: dict[str, list[str]] = {}
+    for row in db.execute("SELECT series_name, tag_id FROM series_tags_live ORDER BY tag_id"):
+        ids.setdefault(series_names.key(row["series_name"]), []).append(str(row["tag_id"]))
+    return {n: " ".join(ids[series_names.key(n)]) for n in names if series_names.key(n) in ids}
+
+
 @router.get("/series")
 async def series_page(request: Request, q: str = "", _=Depends(require_role("viewer")),
                       __=Depends(require_feature("series"))):
@@ -93,6 +102,7 @@ async def series_page(request: Request, q: str = "", _=Depends(require_role("vie
     with get_db() as db:
         series = series_list(db, q=q or None)
         all_series_names = _all_series_names(db) if q else [s["name"] for s in series]
+        series_tag_ids = _tag_ids_by_series(db, all_series_names)
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         if not q:
             _unassigned_where = (
@@ -116,6 +126,7 @@ async def series_page(request: Request, q: str = "", _=Depends(require_role("vie
         {
             "series_list": series,
             "series_names": all_series_names,
+            "series_tag_ids": series_tag_ids,
             "q": q,
             "has_hardcover": has_hardcover,
             # The radar needs both flags; every watch control hides otherwise.
@@ -162,6 +173,7 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         ).fetchone()
         # rename's merge warning reads every series name, not only this one.
         all_series_names = _all_series_names(db)
+        series_tag_ids = _tag_ids_by_series(db, all_series_names)
         series_tags = series_defaults.for_page(db, name)
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         cfg = buy_links.configured(db) if feature_enabled("buy_links") else None
@@ -178,6 +190,7 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
             "has_hardcover": has_hardcover,
             "radar_on": feature_enabled("release_radar") and feature_enabled("hardcover"),
             "series_names": all_series_names,
+            "series_tag_ids": series_tag_ids,
             "series_name": name,
             "series_tags": series_tags,
         },
@@ -338,6 +351,7 @@ _META_GROUPS = (
     ("description", "source", "updated_at"),
     ("hc_checked_at", "hc_total", "hc_missing", "hc_books"),
     ("complete",),
+    ("default_location_id",),
 )
 
 
@@ -449,17 +463,32 @@ def _gc_empty_series_meta(db, name: str) -> None:
     Distinct from database.gc_orphaned_series_meta, which drops rows no item
     references any more. This one drops rows whose every meaningful column is
     empty — the state a cleared synopsis leaves behind on a series that was
-    never marked complete and never checked against Hardcover (no counts, no
-    check date and no stored Hardcover list).
+    never marked complete, never checked against Hardcover (no counts, no
+    check date and no stored Hardcover list) and has no default location.
     """
     db.execute(
         f"DELETE FROM series_meta WHERE {_MATCH_META} "
         "AND household_id = (SELECT household_id FROM temp._scope) "
         "AND description IS NULL AND complete IS NULL "
         "AND hc_total IS NULL AND hc_missing IS NULL AND hc_checked_at IS NULL "
-        "AND hc_books IS NULL",
+        "AND hc_books IS NULL AND default_location_id IS NULL",
         (name,),
     )
+
+
+def store_default_location(db, name: str, location_id: int | None) -> None:
+    """Set or clear the default location of a series (#342). No book moves: only
+    a book that joins later gets it (`series_defaults.give_location`). The caller
+    holds the write lock and has checked that the location is this library's."""
+    _fold_padded_meta(db, name)
+    db.execute(
+        "INSERT INTO series_meta (name, default_location_id, household_id) VALUES (?, ?, ?) "
+        "ON CONFLICT(household_id, name) DO UPDATE SET "
+        "default_location_id = excluded.default_location_id "
+        "WHERE series_meta.household_id = excluded.household_id",
+        (name, location_id, household.scope_id(db)),
+    )
+    _gc_empty_series_meta(db, name)
 
 
 def _upsert_series_description(db, name: str, description: str, source: str) -> None:
@@ -699,7 +728,7 @@ async def rename_series(name: str, new_name: str = Form(""),
         ).fetchone())
         src_meta = db.execute(
             "SELECT description, source, complete, hc_total, hc_missing, hc_checked_at, "
-            f"hc_books FROM series_meta_live WHERE {_MATCH_META}",
+            f"hc_books, default_location_id FROM series_meta_live WHERE {_MATCH_META}",
             (name,),
         ).fetchone()
         # Fold the destination's padded rows first, so the TRIM read below
@@ -712,14 +741,19 @@ async def rename_series(name: str, new_name: str = Form(""),
             (new_name,),
         ).fetchone()
 
-        # The tags too, and here the books that move onto a series with tags
-        # join it (#342). The answer is read before the UPDATE, like the rest.
+        # The tags and the default location too, and here the books that move onto
+        # a series that has them join it (#342). The answer is read before the
+        # UPDATE, like the rest. What only the source has moves after the join.
         joining = series_defaults.renaming(db, name, new_name)
         db.execute(
             f"UPDATE items SET series_name = ? WHERE {_MATCH_SERIES} AND household_id = (SELECT household_id FROM temp._scope)",
             (new_name, name),
         )
         series_defaults.joined(db, new_name, joining, series_defaults.BY_HAND)
+        series_defaults.take_over_tags(db, name, new_name)
+        if src_meta and src_meta["default_location_id"] is not None and (
+                series_defaults.default_location(db, new_name) is None):
+            store_default_location(db, new_name, src_meta["default_location_id"])
 
         # The whole meta row follows the series, or the rename quietly loses
         # it. Each group is carried independently, on the same rule: on a

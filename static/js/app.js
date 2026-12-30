@@ -535,7 +535,7 @@ document.body.addEventListener('showToast', function(e) {
             msg = t('That is larger than the {size} MB limit').replace('{size}', String(Math.round(Number(d.limit_bytes) / 1048576)));
             key = Number(d.limit_bytes);
         } else if (d.kind === 'access') {
-            msg = t('You no longer have access here. Shelf refused this request. Reload the page to see why.');
+            msg = t('You no longer have access here. Shelf refused this request.');
             key = 'access';
         } else {
             return;
@@ -707,7 +707,8 @@ function sentByAPress(cfg) {
 //   stays and says why. The header is only the mark that tells this 409 from others.
 // - A form marked data-keep-signed-out (the edit form) keeps the page when its session
 //   has expired, on any page: the 401 with HX-Redirect would lead to the sign-in page,
-//   and what was typed would be lost. While the message is up, a repeat renews it.
+//   and what was typed would be lost. The same for the 403 with HX-Redirect of a role
+//   that was taken away. While the message is up, a repeat renews it.
 // The rest is for Scan and Shelf Fill. A scan answered without a scan card is a
 // failure, and the page stays: its results and an open choice card would be lost with
 // it. The sender is known only at beforeSend (isScanRequest), so the request's XHR is
@@ -733,7 +734,7 @@ function sentByAPress(cfg) {
 //   marks the request successful (G237).
 (function() {
     var scans = new WeakSet(), adds = new WeakSet();
-    var signedOut = null;  // the message of a form that keeps the page
+    var kept = {reason: '', toast: null};  // the message of a form that keeps the page
     document.body.addEventListener('htmx:beforeSend', function(evt) {
         var d = evt.detail;
         if (!d || !d.xhr) return;
@@ -756,13 +757,15 @@ function sentByAPress(cfg) {
             showToast(announceDrawnForAnother(xhr), 'error');
             return;
         }
-        if (xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
+        if ((xhr.status !== 401 && xhr.status !== 403) || !xhr.getResponseHeader('HX-Redirect')) return;
         if (sender.hasAttribute('data-keep-signed-out')) {
             evt.preventDefault();
-            if (!signedOut || !signedOut.renew()) signedOut = showToast(t('You are signed out. Sign in and try again.'), 'error');
+            var reason = xhr.status === 401 ? t('You are signed out. Sign in and try again.')
+                : t('Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page.');
+            if (reason !== kept.reason || !kept.toast.renew()) kept = {reason: reason, toast: showToast(reason, 'error')};
             return;
         }
-        if (!scanPage) return;
+        if (!scanPage || xhr.status !== 401) return;
         if (!(scans.has(xhr) || adds.has(xhr) || scansOnlyInMemory())) {
             if (sender.hasAttribute('data-cover-pending')) evt.preventDefault();
             return;

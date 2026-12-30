@@ -383,6 +383,8 @@ answer never carries a `next` word, because the path is a fragment's and not
 the page's. A page load and a `fetch()` without that header still get the 303.
 The item edit form is marked `data-keep-signed-out`: for it, `app.js` refuses the
 401 at `htmx:beforeOnLoad`, so the page stays with what was typed, and says why.
+It does the same with the 403 and `HX-Redirect` of a role gate, when the role was
+taken away while the form was open.
 
 **A stream is told why.** Without a session, a stream request
 (`auth.is_stream_request`) gets `200` and one error frame that says to sign in
@@ -1335,9 +1337,10 @@ unscoped connection reads nothing.**
     warning and the card renders without the line.
   - **Store Mode's offline dataset** (`owned_codes`, called by
     `GET /api/store/data` in `routers/store.py` after its own `get_db()`
-    block has closed). Each other library's owned rows with an ISBN are
-    reduced to the sorted union of their `isbn.match_codes` — the same
-    expansion the dataset uses for its own items — and returned as
+    block has closed). Each other library's owned rows with an ISBN or a UPC
+    are reduced to the sorted union of their `isbn.match_codes` and
+    `upc.match_codes` — the same expansion the dataset uses for its own items
+    — and returned as
     `elsewhere: [{"name", "codes"}]`, one entry per library that has any.
     No title, author or item id. It is best-effort per library like
     `owners`: a `sqlite3.Error` in one library's read drops that library,
@@ -5101,8 +5104,28 @@ meaningful: it compares document `scrollWidth` against `clientWidth`, which an
 inner scroll container does not affect.
 
 Store Mode is a PWA: a service worker precaches the
-store page and the library ISBN set lives in the browser; unknown scans
-queue locally and flush via `/api/store/queue`. **Both are per library.** The
+store page and the library's owned and wishlisted items live in the browser;
+unknown books queue locally and flush via `/api/store/queue`. **An unknown
+product barcode is only checked.** `barcodeClass` in `store.js` decides by the
+digits what a code is, after the list had no answer: a book, a product, a
+magazine (977, which names no issue, so it gets no verdict) or a misread.
+`joinsQueue` is the one place that says which of them the queue takes.
+
+`GET /api/store/data` sends every owned or wishlisted row, also one with no code
+(`codes: []`), for the title search, which runs on the device. `kind` is a ready
+label (a film's disc format, a game's platform, else the type; absent for a plain
+book). `barcodes: true` tells the page that the list has more than ISBNs: one
+that an older `store.js` stored has no such key, and then a disc gets no verdict
+in place of a wrong "not in library". On the device the list is stored in a
+shorter form (`packData`: rows, and no code that another one implies). Measured
+with 35,000 made-up items: 4.5 MB as answered, 2.5 million characters as stored,
+of about 5 million that a browser allows. The answer keeps the shape an older
+`store.js` can read, because the worker can run that one on the first load after
+an upgrade. That script would also still queue a disc, so the flush looks a
+product barcode up among the items, under the same write lock as for an ISBN,
+before it files an unreadable row.
+
+**The dataset and the queue are per library.** The
 page carries the identity it was rendered for (`data-household-id`,
 `data-user-id`); the dataset lives under `shelf-store-data:<household>:<user>`,
 and every other `shelf-store-data*` key is removed on load, so a switch of
@@ -5485,7 +5508,7 @@ wins. Admins rename, re-scope and delete through two plain form routes,
 the household's `UNIQUE(household_id, name COLLATE NOCASE)` key rather than a pre-read. The admin gate is per route,
 since the same router carries the editor routes.
 
-**A series has tags, and a book that joins it gets them.**
+**A series has tags and a default location, and a book that joins it gets them.**
 `services/series_defaults.py` owns `series_tags` and the rule. A book *joins*
 when a write leaves it in a series and `series_names.key` of its series was
 another before; there is no live inheritance after that. The rule sits in the
@@ -5499,7 +5522,21 @@ archive import, a duplicate merge) gives none. A row restored from Trash does no
 join, and with the Series feature off nothing is given. `tags.detach_tags` is the
 one place that records a removal. `gc_orphaned_series_meta` also drops the tags
 of a series that no item is in, and `tags.gc_orphans` keeps a tag that a series
-uses. `routers/series_tags.py` has the three routes of the series page.
+uses. `routers/series_tags.py` has the four routes of the series page.
+
+The default location is `series_meta.default_location_id` (`ON DELETE SET NULL`),
+written by `store_default_location` in `routers/series.py`. `joined()` ends in
+`give_location()`: a live, owned book with no location on itself or on a live copy
+gets it, through `update_item_fields`, which makes the first copy (G96). It is left
+out when the update names `location_id` itself, for e-books and digital music, for a
+row whose `source` is `audiobookshelf`, `komga` or `romm`, and for every write of
+those three (`joins=SYNC`), because a file on a shelf would get a physical copy. A
+wish gets none, also not when it is bought: `item_write._copy_what_became_owned` is
+the one place that would change that. A rename settles in three steps: `renaming()`
+before the items move, `joined()` after, and only then does the target take over what
+the source alone had, so that no book is touched by it. The archive carries the
+default as `default_location`, a path; preview and import both keep such a location
+out of the ones only items name (`locations_to_import`).
 
 **Add-time defaults ride the insert funnel's transaction.** Two
 `ContextVar` blocks carry what the Scan card sets for a session:

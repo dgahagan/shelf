@@ -19,7 +19,7 @@ from typing import Any
 
 from app import household, i18n
 from app.config import MEDIA_TYPES
-from app.services import isbn as isbn_svc
+from app.services import isbn as isbn_svc, series_defaults
 from app.services.item_write import IdentifierInTrash, insert_item, update_item_fields
 
 KOMGA_KINDS = frozenset({"comic", "manga"})
@@ -135,7 +135,7 @@ def _fill_missing_fields(db, item_id: int, candidate: dict[str, Any]) -> None:
         if current in (None, "") and incoming not in (None, ""):
             fields[name] = incoming
     if fields:
-        update_item_fields(db, item_id, fields)
+        update_item_fields(db, item_id, fields, joins=series_defaults.SYNC)
 
 
 def _reclassify_owned_record(db, existing, kind: str, media_type: str) -> None:
@@ -207,7 +207,7 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
         item_id = existing["item_id"]
         if existing["source"] == "komga":
             try:
-                update_item_fields(db, item_id, _refresh_fields(fields))
+                update_item_fields(db, item_id, _refresh_fields(fields), joins=series_defaults.SYNC)
             except IdentifierInTrash as exc:
                 raise KomgaPersistenceError(
                     i18n.gettext(
@@ -248,6 +248,7 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
                     "owned": 1,
                 },
                 restore_trashed=False,
+                joins=series_defaults.SYNC,
             )
         except IdentifierInTrash as exc:
             # A trashed ISBN twin with no Komga record of its own. Refused

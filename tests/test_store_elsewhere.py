@@ -89,7 +89,7 @@ def test_one_library_user_gets_an_empty_list(admin_client):
 
 def test_key_order(two_libs):
     assert list(_data(two_libs)) == [
-        "generated_at", "household_id", "user_id", "count", "items", "elsewhere"]
+        "generated_at", "household_id", "user_id", "barcodes", "count", "items", "elsewhere"]
 
 
 def test_other_librarys_owned_public_item_is_listed_by_name(two_libs):
@@ -116,6 +116,16 @@ def test_owned_only_not_private_not_trashed(two_libs):
 def test_a_library_whose_only_owned_item_has_no_isbn_is_omitted(two_libs):
     _put(2, title="No ISBN", isbn=None)
     assert _data(two_libs)["elsewhere"] == []
+
+
+def test_another_librarys_disc_gives_its_barcodes_and_no_title(two_libs):
+    _put(2, title="Their Secret Film", media_type="dvd", upc="0085391163725", disc_format="bluray")
+    _put(2, title="Private Film", media_type="dvd", upc="5051892007191", visibility="private")
+    _put(2, title="Wished Film", media_type="cd", upc="4005556208166", owned=0, wishlisted=True)
+    _put(2, title="Magazine", media_type="magazine", upc="9771234567003")
+    data = _data(two_libs)
+    assert data["elsewhere"] == [{"name": "Second", "codes": ["0085391163725", "085391163725"]}]
+    assert "Film" not in str(data)
 
 
 def test_private_item_is_absent_even_for_the_other_librarys_owner(admin_client, admin_user):

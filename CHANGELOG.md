@@ -6,6 +6,45 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.171.0] - 2026-12-30
+
+Standing in a shop with a second-hand film in your hand, you can now scan it and see whether you already have it.
+A series can also have a default location, and eight small faults are fixed. Thank you
+[@originalnunch](https://github.com/originalnunch) for the idea of the default location.
+
+### Added
+
+- **Store Mode knows your discs, games and music.** Scan one in the shop and it says **Owned**, **On wishlist** or
+  **Not in library**, also without a signal. Open **Store** once while online after you upgrade, so that the device
+  gets the new list. See
+  [Discs, games and music](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/wishlist-and-store-mode.md#discs-games-and-music).
+- **Search your titles in Store Mode,** also without a signal. It shows what each item is, so you find the DVD you
+  have when the Blu-ray in your hand has another barcode.
+- **A default location for a series.** Choose it on the series' own page. A book that joins the series and has no
+  location gets it. No book moves when you set or change it. A book on your wishlist gets none, and neither do
+  e-books, digital music and items from Audiobookshelf, Komga or RomM. The portable archive carries it. See
+  [Default location for a series](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#default-location-for-a-series)
+  ([#342](https://github.com/dgahagan/shelf/issues/342)).
+
+### Changed
+
+- **An unknown disc or game scanned in Store Mode is only checked, not saved.** Before, each one left an entry "Not a
+  book barcode" on your wishlist, even for a disc you own. An unknown book still goes on your wishlist.
+
+### Fixed
+
+- **On Browse, messages no longer cover the fields of the open bulk bar.** They now show above it.
+- **After Clear all, the next search on Browse is sorted by best match again,** also after a reload or Back. Pasting
+  into the search box starts the search too.
+- **If your role is taken away while you edit an item, Save keeps what you typed** and says why it was refused.
+- **Before you merge a series into one that has its own tags,** Shelf now says that the tags of the old series are
+  dropped.
+- A very long word in a title or a location name no longer makes the Scan page scroll sideways on a phone.
+- A book whose old volume number was stored as text no longer shows a "#" with nothing after it.
+- Searching Music for a barcode without digits now says so and keeps what you typed.
+- When Shelf refuses a sync, an export or another request, the message no longer promises a reason after a reload,
+  and no longer speaks of saving when nothing was being saved.
+
 ## [0.170.0] - 2026-12-30
 
 You can now tag a whole series, and new books get the tags by themselves. Thank you
@@ -11138,6 +11177,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.171.0]: https://github.com/dgahagan/shelf/releases/tag/v0.171.0
 [0.170.0]: https://github.com/dgahagan/shelf/releases/tag/v0.170.0
 [0.169.0]: https://github.com/dgahagan/shelf/releases/tag/v0.169.0
 [0.168.0]: https://github.com/dgahagan/shelf/releases/tag/v0.168.0

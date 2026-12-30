@@ -15,20 +15,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: app/auth.py:477
-msgid "No Shelf account is linked to this sign-in - ask an admin to create one"
+#: app/auth.py:478 app/templates/proxy_notice.html:29
+msgid "No Shelf account is linked to this sign-in. Ask an admin to create one."
 msgstr ""
 
-#: app/auth.py:478
-msgid "Server admins cannot sign in through the proxy here - use a local login"
+#: app/auth.py:479 app/templates/proxy_notice.html:23
+msgid "Server admins cannot sign in through the proxy on this server. Open Shelf directly to sign in."
 msgstr ""
 
-#: app/auth.py:661
+#: app/auth.py:662
 msgid "Switch back to yourself to do this."
 msgstr ""
 
-#: app/auth.py:800
-msgid "You no longer have access here. Shelf refused this request. Reload the page to see why."
+#: app/auth.py:801
+msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
@@ -895,7 +895,7 @@ msgid "You are not in any library yet. Ask an owner for an invite."
 msgstr ""
 
 #: app/main.py:492
-msgid "You are signed out, so nothing was saved. Sign in in another tab, then try again here."
+msgid "You are signed out, so nothing was started. Sign in in another tab, then try again here."
 msgstr ""
 
 #: app/main.py:526
@@ -1611,7 +1611,7 @@ msgstr "Il titolo è obbligatorio"
 msgid "Added to wishlist"
 msgstr "Aggiunto alla lista desideri"
 
-#: app/routers/hardcover.py:273 app/templates/fragments/series_card.html:283
+#: app/routers/hardcover.py:273 app/templates/fragments/series_card.html:286
 msgid "Already in your library"
 msgstr "Già nella tua biblioteca"
 
@@ -1832,7 +1832,8 @@ msgstr "Anno di pubblicazione non valido"
 
 #: app/routers/items.py:678 app/routers/location_order.py:84
 #: app/routers/location_order.py:107 app/routers/location_page.py:23
-#: app/services/item_copies.py:332 app/services/locations.py:77
+#: app/routers/series_tags.py:97 app/services/item_copies.py:332
+#: app/services/locations.py:77
 msgid "Location not found"
 msgstr "Posizione non trovata"
 
@@ -2114,7 +2115,7 @@ msgid "Row %(row)s: %(reason)s"
 msgstr ""
 
 #: app/routers/items_music_scan.py:416 app/routers/items_music_scan.py:420
-#: app/routers/music.py:534
+#: app/routers/music.py:540
 msgid "Could not fetch this release from MusicBrainz"
 msgstr ""
 
@@ -2439,11 +2440,11 @@ msgstr "Ordine delle copie non valido"
 msgid "Invalid sort order"
 msgstr "Ordinamento non valido"
 
-#: app/routers/music.py:71 app/routers/music.py:530
+#: app/routers/music.py:71 app/routers/music.py:536
 msgid "MusicBrainz is rate-limiting requests. Try again shortly."
 msgstr "MusicBrainz sta limitando il numero di richieste. Riprova tra poco."
 
-#: app/routers/music.py:72 app/routers/music.py:540
+#: app/routers/music.py:72 app/routers/music.py:546
 msgid "MusicBrainz could not be reached."
 msgstr "Impossibile contattare MusicBrainz."
 
@@ -2451,7 +2452,7 @@ msgstr "Impossibile contattare MusicBrainz."
 msgid "MusicBrainz rejected the request."
 msgstr "MusicBrainz ha rifiutato la richiesta."
 
-#: app/routers/music.py:74 app/routers/music.py:532 app/templates/music.html:49
+#: app/routers/music.py:74 app/routers/music.py:538 app/templates/music.html:49
 msgid "No matching releases were found."
 msgstr "Nessuna uscita corrisponde alla ricerca."
 
@@ -2479,84 +2480,88 @@ msgstr "Nessuna uscita su Discogs corrisponde alla ricerca."
 msgid "Discogs lookup failed."
 msgstr "Consultazione di Discogs non riuscita."
 
-#: app/routers/music.py:178 app/templates/music.html:75
+#: app/routers/music.py:164
+msgid "A barcode is made of digits. Correct it or clear the field, then search again."
+msgstr ""
+
+#: app/routers/music.py:184 app/templates/music.html:75
 msgid "Choose format"
 msgstr "Scegli il formato"
 
-#: app/routers/music.py:320
+#: app/routers/music.py:326
 msgid "This release is already in a library or in Trash."
 msgstr "Questa uscita è già in una biblioteca o nel Cestino."
 
-#: app/routers/music.py:355
+#: app/routers/music.py:361
 msgid "This release is already in another library on this server."
 msgstr ""
 
-#: app/routers/music.py:367
+#: app/routers/music.py:373
 msgid "Choose a music format before adding this release"
 msgstr "Scegli un formato musicale prima di aggiungere quest'uscita"
 
-#: app/routers/music.py:400 app/routers/periodicals.py:357
+#: app/routers/music.py:406 app/routers/periodicals.py:357
 msgid "Selected location no longer exists"
 msgstr "La posizione scelta non esiste più"
 
-#: app/routers/music.py:462 app/routers/music.py:727
+#: app/routers/music.py:468 app/routers/music.py:733
 msgid "Editor role required"
 msgstr "Serve il ruolo di editor"
 
-#: app/routers/music.py:465 app/routers/music.py:719 app/routers/music.py:799
-#: app/routers/music.py:828 app/routers/music.py:855
+#: app/routers/music.py:471 app/routers/music.py:725 app/routers/music.py:805
+#: app/routers/music.py:834 app/routers/music.py:861
 msgid "Music release not found"
 msgstr "Uscita musicale non trovata"
 
-#: app/routers/music.py:468
+#: app/routers/music.py:474
 msgid "This item already has a MusicBrainz release."
 msgstr "Questo elemento è già collegato a un’uscita di MusicBrainz."
 
-#: app/routers/music.py:483
+#: app/routers/music.py:489
 msgid "The release format does not match this item."
 msgstr "Il formato dell’uscita non corrisponde a quello di questo elemento."
 
-#: app/routers/music.py:514
+#: app/routers/music.py:520
 msgid "Choose a release or enter a search term."
 msgstr "Scegli un’uscita o inserisci un termine di ricerca."
 
-#: app/routers/music.py:543
+#: app/routers/music.py:549
 msgid "This release has no complete track listing on MusicBrainz, so it cannot be matched."
 msgstr "Su MusicBrainz manca la tracklist completa di questa uscita, quindi non è possibile abbinarla."
 
-#: app/routers/music.py:546 app/routers/music.py:563
+#: app/routers/music.py:552 app/routers/music.py:569
 msgid "MusicBrainz returned invalid release details."
 msgstr "I dati dell’uscita ricevuti da MusicBrainz non sono validi."
 
-#: app/routers/music.py:570
+#: app/routers/music.py:576
 msgid "This review is no longer valid. Review the release again."
 msgstr "Questa anteprima non è più valida. Esamina di nuovo l’uscita."
 
-#: app/routers/music.py:614 app/routers/music.py:676 app/routers/music.py:830
+#: app/routers/music.py:620 app/routers/music.py:682 app/routers/music.py:836
 msgid "The release could not be saved. No changes were made."
 msgstr "Impossibile salvare l’uscita. Non è stata apportata alcuna modifica."
 
-#: app/routers/music.py:650
+#: app/routers/music.py:656
 msgid "This item has no MusicBrainz release to refresh."
 msgstr ""
 
-#: app/routers/music.py:655
+#: app/routers/music.py:661
 msgid "MusicBrainz has no release with this id."
 msgstr ""
 
-#: app/routers/music.py:742
+#: app/routers/music.py:748
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
 msgstr "Discogs non è configurato. Aggiungi un token in Impostazioni → Integrazioni."
 
-#: app/routers/music.py:801
+#: app/routers/music.py:807
 msgid "Discogs is not configured"
 msgstr "Discogs non è configurato"
 
-#: app/routers/music.py:806 app/routers/music.py:808
+#: app/routers/music.py:812 app/routers/music.py:814
 msgid "Invalid Discogs release id"
 msgstr "ID dell'uscita Discogs non valido"
 
-#: app/routers/music.py:817
+#: app/routers/music.py:823
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs non ha restituito un'uscita precisa"
 
@@ -2853,103 +2858,111 @@ msgstr "era in %(old)s, spostato in %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "Era in %(old)s, spostato in %(new)s"
 
-#: app/routers/series.py:140 app/routers/series.py:146
-#: app/routers/series.py:576 app/routers/series.py:621
-#: app/routers/series.py:693 app/routers/series.py:795
-#: app/routers/series_tags.py:39
+#: app/routers/series.py:151 app/routers/series.py:157
+#: app/routers/series.py:605 app/routers/series.py:650
+#: app/routers/series.py:722 app/routers/series.py:829
+#: app/routers/series_tags.py:41
 msgid "Series not found"
 msgstr "Serie non trovata"
 
-#: app/routers/series.py:193 app/routers/series.py:500
-#: app/routers/series.py:560 app/routers/series.py:607
-#: app/routers/series.py:673 app/routers/series.py:786
-#: app/routers/series.py:823
+#: app/routers/series.py:206 app/routers/series.py:529
+#: app/routers/series.py:589 app/routers/series.py:636
+#: app/routers/series.py:702 app/routers/series.py:820
+#: app/routers/series.py:857
 msgid "Series name required"
 msgstr "Il nome della serie è obbligatorio"
 
-#: app/routers/series.py:198 app/routers/series.py:828
+#: app/routers/series.py:211 app/routers/series.py:862
 msgid "Hardcover integration not configured"
 msgstr "L'integrazione con Hardcover non è configurata"
 
-#: app/routers/series.py:221
+#: app/routers/series.py:234
 msgid "Only a series with a book in it can be checked on Hardcover."
 msgstr ""
 
-#: app/routers/series.py:226
+#: app/routers/series.py:239
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "Serie non trovata su Hardcover (o ricerca non riuscita)"
 
-#: app/routers/series.py:319
+#: app/routers/series.py:332
 msgid "No checked, complete series to add — run Check completeness first"
 msgstr ""
 
-#: app/routers/series.py:322
+#: app/routers/series.py:335
 #, python-format
 msgid "%(count)s complete series is already watched"
 msgid_plural "All %(count)s complete series are already watched"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/routers/series.py:328
+#: app/routers/series.py:341
 #, python-format
 msgid "Watching %(count)s more series"
 msgid_plural "Watching %(count)s more series"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/routers/series.py:564
+#: app/routers/series.py:593
 msgid "complete must be '0' or '1'"
 msgstr "complete deve essere '0' o '1'"
 
-#: app/routers/series.py:626
+#: app/routers/series.py:655
 msgid "Only a series with a book in it can be watched."
 msgstr ""
 
-#: app/routers/series.py:646
+#: app/routers/series.py:675
 #, python-format
 msgid "Watching %(name)s"
 msgstr "Segui %(name)s"
 
-#: app/routers/series.py:646
+#: app/routers/series.py:675
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "Non segui più %(name)s"
 
-#: app/routers/series.py:675
+#: app/routers/series.py:704
 msgid "New series name required"
 msgstr "Il nuovo nome della serie è obbligatorio"
 
-#: app/routers/series.py:678
+#: app/routers/series.py:707
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "Nome della serie troppo lungo (massimo %(max)s caratteri)"
 
-#: app/routers/series.py:683
+#: app/routers/series.py:712
 msgid "That is already the series name"
 msgstr "La serie si chiama già così"
 
-#: app/routers/series.py:835
+#: app/routers/series.py:869
 msgid "Only a series with a book in it can be fetched from Hardcover."
 msgstr ""
 
-#: app/routers/series.py:844
+#: app/routers/series.py:878
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover non ha una sinossi per questa serie: aggiungila qui sotto"
 
-#: app/routers/series.py:857
+#: app/routers/series.py:891
 msgid "This series no longer exists."
 msgstr ""
 
-#: app/routers/series_tags.py:54
+#: app/routers/series_tags.py:56
 #, python-format
 msgid "Added the tags to %(count)s book"
 msgid_plural "Added the tags to %(count)s books"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/routers/series_tags.py:65 app/routers/tags.py:106
+#: app/routers/series_tags.py:67 app/routers/tags.py:106
 msgid "Tag name required"
 msgstr "Il nome del tag è obbligatorio"
+
+#: app/routers/series_tags.py:100
+msgid "Default location saved"
+msgstr ""
+
+#: app/routers/series_tags.py:101
+msgid "Default location cleared"
+msgstr ""
 
 #: app/routers/settings.py:26
 msgid "Not an encrypted Shelf backup"
@@ -3166,17 +3179,17 @@ msgstr ""
 msgid "Scan the disc's barcode again"
 msgstr ""
 
-#: app/routers/store.py:47
+#: app/routers/store.py:49
 msgctxt "item"
 msgid "Unreadable barcode"
 msgstr ""
 
-#: app/routers/store.py:48
+#: app/routers/store.py:50
 msgctxt "item"
 msgid "Not a book barcode (ISBN)"
 msgstr ""
 
-#: app/routers/store.py:171
+#: app/routers/store.py:226
 msgid "Invalid JSON body"
 msgstr "Corpo JSON non valido"
 
@@ -3615,25 +3628,25 @@ msgstr ""
 msgid "Barcode conflict with Shelf item %(id)s — %(title)s (%(barcode)s)"
 msgstr ""
 
-#: app/services/audiobookshelf.py:409
+#: app/services/audiobookshelf.py:410
 #, python-format
 msgid "Failed to connect: HTTP %(code)s"
 msgstr ""
 
-#: app/services/audiobookshelf.py:482
+#: app/services/audiobookshelf.py:483
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr ""
 
-#: app/services/audiobookshelf.py:538
+#: app/services/audiobookshelf.py:539
 msgid "unknown item"
 msgstr ""
 
-#: app/services/audiobookshelf.py:541
+#: app/services/audiobookshelf.py:542
 #, python-format
 msgid "Missing title — Audiobookshelf item %(item)s"
 msgstr ""
 
-#: app/services/audiobookshelf.py:550
+#: app/services/audiobookshelf.py:551
 #, python-format
 msgid "Missing Audiobookshelf item ID — %(title)s"
 msgstr ""
@@ -4773,7 +4786,7 @@ msgstr ""
 msgid "Unknown digitization state: %(value)r"
 msgstr ""
 
-#: app/services/item_write.py:384 app/services/item_write.py:1042
+#: app/services/item_write.py:384 app/services/item_write.py:1048
 #, python-format
 msgid "Invalid reading status: %(value)r"
 msgstr ""
@@ -4791,17 +4804,17 @@ msgstr "\"In lista desideri\" deve essere vero o falso"
 msgid "An owned item cannot be on the wishlist"
 msgstr "Un elemento posseduto non può essere nella lista desideri"
 
-#: app/services/item_write.py:972
+#: app/services/item_write.py:978
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s” è nel cestino e usa già questo %(field)s. Ripristinalo dal cestino o eliminalo definitivamente prima di aggiungere questo elemento."
 
-#: app/services/item_write.py:1173
+#: app/services/item_write.py:1179
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s” è nel cestino e usa già questo ISBN. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo ISBN."
 
-#: app/services/item_write.py:1190
+#: app/services/item_write.py:1196
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s” è nel cestino e usa già questo UPC. Ripristinalo dal cestino o eliminalo definitivamente prima di usare qui questo UPC."
@@ -5816,7 +5829,8 @@ msgstr ""
 #: app/templates/fragments/reading_goal.html:61
 #: app/templates/fragments/reading_status.html:127
 #: app/templates/fragments/saved_searches.html:94
-#: app/templates/fragments/series_card.html:208
+#: app/templates/fragments/series_card.html:211
+#: app/templates/fragments/series_tags.html:55
 #: app/templates/fragments/settings/buy_links.html:53
 #: app/templates/fragments/settings/custom_links.html:29
 #: app/templates/fragments/settings/discogs.html:22
@@ -6593,7 +6607,7 @@ msgstr ""
 
 #: app/templates/browse.html:370
 #: app/templates/fragments/filter_counts_oob.html:35
-#: app/templates/fragments/series_card.html:270 app/templates/home.html:75
+#: app/templates/fragments/series_card.html:273 app/templates/home.html:75
 #: app/templates/music_item.html:34 app/templates/stats.html:16
 msgid "Owned"
 msgstr "Posseduti"
@@ -6604,7 +6618,7 @@ msgstr "Posseduti"
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:135
-#: app/templates/fragments/series_card.html:235
+#: app/templates/fragments/series_card.html:238
 #: app/templates/fragments/settings/data.html:330
 #: app/templates/fragments/settings/data.html:364 app/templates/home.html:8
 #: app/templates/home.html:79 app/templates/item_detail.html:66
@@ -7126,9 +7140,9 @@ msgstr ""
 #: app/templates/fragments/item_copy_edit.html:118
 #: app/templates/fragments/music_match.html:39
 #: app/templates/fragments/scan_check.html:61
-#: app/templates/fragments/series_card.html:159
-#: app/templates/fragments/series_card.html:173
-#: app/templates/fragments/series_card.html:212 app/templates/home.html:226
+#: app/templates/fragments/series_card.html:162
+#: app/templates/fragments/series_card.html:176
+#: app/templates/fragments/series_card.html:215 app/templates/home.html:226
 #: app/templates/intake.html:49 app/templates/item_edit.html:400
 #: app/templates/scan.html:95 app/templates/trip.html:117
 msgid "Cancel"
@@ -7442,17 +7456,17 @@ msgstr "era %(price)s il %(date)s"
 msgid "Buy:"
 msgstr "Acquista:"
 
-#: app/templates/fragments/series_card.html:297
+#: app/templates/fragments/series_card.html:300
 #: app/templates/item_detail.html:71
 msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
 msgstr "Link di affiliazione con i tuoi tag (Impostazioni &rarr; Biblioteca &rarr; Link di acquisto)."
 
-#: app/templates/fragments/series_card.html:298
+#: app/templates/fragments/series_card.html:301
 #: app/templates/item_detail.html:71
 msgid "Open Library links support the Internet Archive."
 msgstr "I link a Open Library sostengono l'Internet Archive."
 
-#: app/templates/fragments/series_card.html:299
+#: app/templates/fragments/series_card.html:302
 #: app/templates/item_detail.html:71
 msgid "Bookshop.org supports independent bookstores."
 msgstr "Bookshop.org sostiene le librerie indipendenti."
@@ -7769,9 +7783,10 @@ msgstr "Dati principali del catalogo e della lettura."
 msgid "Media Type"
 msgstr "Tipo di media"
 
-#: app/templates/item_edit.html:117 app/templates/item_edit.html:167
-#: app/templates/item_edit.html:298 app/templates/item_edit.html:360
-#: app/templates/scan.html:152 app/templates/scan.html:261
+#: app/templates/fragments/series_tags.html:50 app/templates/item_edit.html:117
+#: app/templates/item_edit.html:167 app/templates/item_edit.html:298
+#: app/templates/item_edit.html:360 app/templates/scan.html:152
+#: app/templates/scan.html:261
 msgid "None"
 msgstr "Nessuno"
 
@@ -8622,16 +8637,8 @@ msgstr ""
 msgid "No Shelf account"
 msgstr ""
 
-#: app/templates/proxy_notice.html:23
-msgid "Server admins cannot sign in through the proxy on this server. Open Shelf directly to sign in."
-msgstr ""
-
 #: app/templates/proxy_notice.html:26
 msgid "Signed out of Shelf. Sign out of your proxy to end the session."
-msgstr ""
-
-#: app/templates/proxy_notice.html:29
-msgid "No Shelf account is linked to this sign-in. Ask an admin to create one."
 msgstr ""
 
 #: app/templates/proxy_notice.html:31
@@ -9246,32 +9253,44 @@ msgid "Loading library data…"
 msgstr "Caricamento dei dati della biblioteca…"
 
 #: app/templates/store.html:44
-msgid "Type or paste ISBN..."
-msgstr "Scrivi o incolla l'ISBN..."
+msgid "ISBN or barcode"
+msgstr ""
 
 #: app/templates/store.html:48
 msgid "Check"
 msgstr "Controlla"
 
-#: app/templates/store.html:64
+#: app/templates/store.html:66
+msgid "Search your titles"
+msgstr ""
+
+#: app/templates/store.html:68
+msgid "Title or author"
+msgstr ""
+
+#: app/templates/store.html:79
 msgid "Pending sync ("
 msgstr "In attesa di sincronizzazione ("
 
-#: app/templates/store.html:67
+#: app/templates/store.html:82
 msgid "Sync now"
 msgstr "Sincronizza ora"
 
-#: app/templates/store.html:71
+#: app/templates/store.html:86
 msgid "This browser could not save these scans. Keep this page open until they sync."
 msgstr ""
 
-#: app/templates/store.html:84
+#: app/templates/store.html:99
 msgid "Install Shelf on this device"
 msgstr "Installa Shelf su questo dispositivo"
 
-#: app/templates/store.html:88
+#: app/templates/store.html:103
 msgid "Scans of books not in your library are added to your wishlist automatically when you're back online."
 msgstr "I libri scansionati che non sono in biblioteca vengono aggiunti alla lista desideri appena torni online."
+
+#: app/templates/store.html:104
+msgid "Discs, games and music are only checked, not saved."
+msgstr ""
 
 #: app/templates/trash.html:9
 #, python-format
@@ -9398,7 +9417,7 @@ msgstr "Non significa che non arrivi nulla: Hardcover potrebbe non elencare anco
 msgid "announced — date TBA"
 msgstr "annunciato, data da definire"
 
-#: app/templates/fragments/series_card.html:287 app/templates/upcoming.html:43
+#: app/templates/fragments/series_card.html:290 app/templates/upcoming.html:43
 msgid "+ Wishlist"
 msgstr "+ Lista desideri"
 
@@ -9885,7 +9904,7 @@ msgid "Missing so far"
 msgstr ""
 
 #: app/templates/fragments/audit_report.html:112
-#: app/templates/fragments/series_card.html:272
+#: app/templates/fragments/series_card.html:275
 #: app/templates/fragments/trip_row.html:37
 msgid "Missing"
 msgstr ""
@@ -11942,73 +11961,77 @@ msgstr "I libri di entrambe le serie verranno riuniti sotto"
 msgid ", keeping their positions as-is."
 msgstr ", mantenendo le loro posizioni."
 
-#: app/templates/fragments/series_card.html:167
+#: app/templates/fragments/series_card.html:155
+msgid "The other series has tags of its own, so the tags of this series are dropped. The books keep their tags, and the ones that move also get the tags of the other series."
+msgstr ""
+
+#: app/templates/fragments/series_card.html:170
 msgid "Remove all books from this series?"
 msgstr "Rimuovere tutti i libri da questa serie?"
 
-#: app/templates/fragments/series_card.html:169
+#: app/templates/fragments/series_card.html:172
 #, python-format
 msgid "will no longer belong to &ldquo;%(name)s&rdquo;. The books stay in your library."
 msgstr "non apparterranno più a &ldquo;%(name)s&rdquo;. I libri restano nella tua biblioteca."
 
-#: app/templates/fragments/series_card.html:177
+#: app/templates/fragments/series_card.html:180
 msgid "Remove books"
 msgstr "Rimuovi i libri"
 
-#: app/templates/fragments/series_card.html:178
+#: app/templates/fragments/series_card.html:181
 msgid "Removing…"
 msgstr "Rimozione in corso…"
 
-#: app/templates/fragments/series_card.html:194
+#: app/templates/fragments/series_card.html:197
 msgid "Edit synopsis"
 msgstr "Modifica sinossi"
 
-#: app/templates/fragments/series_card.html:195
+#: app/templates/fragments/series_card.html:198
 msgid "+ Add synopsis"
 msgstr "+ Aggiungi sinossi"
 
-#: app/templates/fragments/series_card.html:201
+#: app/templates/fragments/series_card.html:204
 msgid "What is this series about?"
 msgstr "Di cosa parla questa serie?"
 
-#: app/templates/fragments/series_card.html:209
+#: app/templates/fragments/series_card.html:212
 #: app/templates/fragments/settings/integrations.html:228
 msgid "Saving…"
 msgstr "Salvataggio…"
 
-#: app/templates/fragments/series_card.html:249
+#: app/templates/fragments/series_card.html:252
 msgid "Hardcover lists"
 msgstr "Hardcover elenca"
 
-#: app/templates/fragments/series_card.html:249
+#: app/templates/fragments/series_card.html:252
 msgid "volumes —"
 msgstr "volumi:"
 
-#: app/templates/fragments/series_card.html:250
+#: app/templates/fragments/series_card.html:253
 msgid "you have them all!"
 msgstr "li hai tutti!"
 
-#: app/templates/fragments/series_card.html:251
+#: app/templates/fragments/series_card.html:254
 msgid "none missing;"
 msgstr "nessuno mancante;"
 
-#: app/templates/fragments/series_card.html:251
+#: app/templates/fragments/series_card.html:254
 msgid "on your wishlist."
 msgstr "nella lista desideri."
 
-#: app/templates/fragments/series_card.html:252
+#: app/templates/fragments/series_card.html:255
 msgid "1 missing:"
 msgstr "1 mancante:"
 
-#: app/templates/fragments/series_card.html:253
+#: app/templates/fragments/series_card.html:256
 msgid "missing:"
 msgstr "mancanti:"
 
-#: app/templates/fragments/series_card.html:271
+#: app/templates/fragments/series_card.html:274
 msgid "On wishlist"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:289
+#: app/templates/fragments/series_card.html:292
 msgid "Wishlisted"
 msgstr "In lista desideri"
 
@@ -12037,6 +12060,14 @@ msgstr[1] ""
 
 #: app/templates/fragments/series_tags.html:40
 msgid "All books in this series have these tags."
+msgstr ""
+
+#: app/templates/fragments/series_tags.html:46
+msgid "Default location"
+msgstr ""
+
+#: app/templates/fragments/series_tags.html:57
+msgid "Used for a book that joins this series and has no location."
 msgstr ""
 
 #: app/templates/fragments/setup_guide_preview.html:16

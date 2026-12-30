@@ -6,6 +6,7 @@ both halves: no template carries its own copy, and each rendered page shows
 the typed label — or the number, when a provider has made the label stale.
 """
 
+import re
 from pathlib import Path
 
 from tests.conftest import _insert_item
@@ -94,3 +95,37 @@ def test_a_stale_label_shows_the_number(admin_client, db):
     body = admin_client.get(f"/item/{item_id}").text
     assert "#12" in body
     assert "#44a" not in body
+
+
+def _bare(body):
+    """A number sign with nothing after it, as the text on the page reads."""
+    return re.findall(r"[^\n]*#(?=\s*(?:<|\n))[^\n]*", re.sub(r"(?s)<script.*?</script>", "", body))
+
+
+def test_old_text_in_the_number_column_shows_no_number_sign(admin_client, client, db):
+    """Until 0.164.3 a text such as "1-3" could be stored as the number."""
+    location_id = _location(db)
+    first = _seed(db, "First", 1.0, None, owned=1, reading_status="read")
+    odd = _seed(db, "Odd", "1-3", None, owned=1)
+    _place(db, odd, location_id)
+    db.execute("COMMIT")
+    kind = db.execute("SELECT typeof(series_position) FROM items WHERE id = ?", (odd,)).fetchone()[0]
+    assert kind == "text"
+    assert admin_client.post("/api/share", data={"scope": "collection", "label": "L"},
+                             follow_redirects=False).status_code == 303
+    token = db.execute("SELECT token FROM share_links ORDER BY id DESC LIMIT 1").fetchone()["token"]
+
+    pages = (f"/item/{odd}", f"/item/{first}", "/api/search?view=list&page=1", "/series", "/series/Saga",
+             f"/locations/{location_id}/arrange", "/trip?plan=1", f"/share/{token}")
+    found = {url: _bare(admin_client.get(url).text) for url in pages}
+    assert found == {url: [] for url in pages}
+
+
+def test_no_template_asks_whether_there_is_a_value_before_the_number():
+    """`{% if row|series_number %}` and not `row.series_position is not none`:
+    a stored text is a value and no number."""
+    text = {str(p.relative_to(TEMPLATES)): p.read_text() for p in TEMPLATES.rglob("*.html")}
+    number = re.compile(r"\{% if ([^%]+) %\}(?:(?!\{%).)*?#\{\{ \w+\|series_number \}\}", re.S)
+    guards = {(name, m[1]) for name, body in text.items() for m in number.finditer(body)}
+    assert len(guards) >= 7
+    assert {g for g in guards if not g[1].endswith("|series_number")} == set()

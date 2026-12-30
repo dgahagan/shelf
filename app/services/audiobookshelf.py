@@ -17,7 +17,7 @@ from app.services import provider_fields
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
 from app.services import isbn as isbn_svc
-from app.services import isbn_holder
+from app.services import isbn_holder, series_defaults
 
 logger = logging.getLogger(__name__)
 
@@ -341,7 +341,7 @@ def _sync_item(*, abs_id, lib_id, title: str, media_type: str, sent: dict) -> _I
                     desired["isbn"] = None
                 changed = any(existing[key] != value for key, value in desired.items())
                 if changed:
-                    update_item_fields(db, existing["id"], desired)
+                    update_item_fields(db, existing["id"], desired, joins=series_defaults.SYNC)
                 status = "updated" if changed else "unchanged"
                 return _ItemOutcome(status, title, status, item_id=existing["id"],
                                     fetch_cover=not existing["cover_path"])
@@ -354,6 +354,7 @@ def _sync_item(*, abs_id, lib_id, title: str, media_type: str, sent: dict) -> _I
                 abs_library_id=lib_id,
                 source="audiobookshelf",
                 restore_trashed=False,
+                joins=series_defaults.SYNC,
                 # Pre-cleaned by the caller: an invalid ISBN or ASIN is
                 # dropped, not refused (G72).
                 **sent,

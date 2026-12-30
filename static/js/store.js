@@ -1,13 +1,15 @@
 /* Store Mode — offline "do I own this?" checks. See .devdocs/archive/completed/PWA_STORE_MODE.md.
  *
  * Library data lives in localStorage (fetched from /api/store/data whenever
- * online); scans are matched against it entirely client-side. Unknown scans
- * queue in localStorage and flush to /api/store/queue when back online. If
+ * online); scans are matched against it entirely client-side. Unknown books
+ * queue in localStorage and flush to /api/store/queue when back online; any
+ * other unknown barcode is only checked (`joinsQueue`). If
  * the browser refuses the write, the queue lives in memory until it syncs or
  * a later write succeeds, and the queue block says so.
  *
  * The cache holds two things: the active library's dataset (titles, authors,
- * owned/wishlist) under DATA_KEY, and — under ELSEWHERE_KEY — the owned codes
+ * owned/wishlist, what each item is) under DATA_KEY, in the short form of
+ * `packData`, and — under ELSEWHERE_KEY — the owned codes
  * of the user's other libraries, by library name only (no titles). The second
  * only adds an "Also in <library>" line to a miss; it is written after the
  * first and is the one dropped when storage runs out.
@@ -40,9 +42,15 @@
     var DATA_KEY = DATA_PREFIX + ':' + HOUSEHOLD_ID + ':' + (isNaN(USER_ID) ? '' : USER_ID);
     var ELSEWHERE_KEY = ELSEWHERE_PREFIX + ':' + HOUSEHOLD_ID + ':' + (isNaN(USER_ID) ? '' : USER_ID);
 
-    var index = {};            // normalized code -> {title, authors, owned}
+    var index = {};            // normalized code -> {title, authors, owned, kind}
+    var items = [];            // every item, also those with no code
+    var searchTexts = null;    // items[n] as the search compares it; built on first use
     var elsewhere = {};        // normalized code -> [other library name, ...]
-    var dataMeta = { generated_at: null, count: 0 };
+    var dataMeta = { generated_at: null, count: 0, barcodes: false };
+    var refreshing = 0;        // list fetches that are out
+    var refreshedAt = 0;       // when the list last came in
+    var missRefreshAt = 0;     // when an unknown product last asked for it
+    var MISS_REFRESH_MS = 5 * 60 * 1000;
     var scanner = null;
     var lastScan = { code: null, at: 0 };
     var deferredInstall = null;
@@ -64,12 +72,78 @@
 
     function buildIndex(data) {
         index = {};
-        (data.items || []).forEach(function (item) {
+        items = data.items || [];
+        searchTexts = null;
+        items.forEach(function (item) {
             (item.codes || []).forEach(function (code) {
+                // One code on two items: the one you own answers.
+                if (index[code] && index[code].owned && !item.owned) return;
                 index[code] = item;
             });
         });
-        dataMeta = { generated_at: data.generated_at, count: data.count || 0 };
+        dataMeta = {
+            generated_at: data.generated_at,
+            count: data.count || 0,
+            barcodes: !!data.barcodes,
+        };
+    }
+
+    // The other forms of a 13-digit code, which the server sends beside it: an
+    // ISBN-10, or a UPC of 12 digits.
+    function shorterForms(code) {
+        if (!/^\d{13}$/.test(code)) return [];
+        if (code.charAt(0) === '0') return [code.slice(1)];
+        if (code.slice(0, 3) !== '978') return [];
+        var sum = 0;
+        for (var i = 0; i < 9; i++) sum += (10 - i) * Number(code.charAt(3 + i));
+        var check = (11 - sum % 11) % 11;
+        return [code.slice(3, 12) + (check === 10 ? 'X' : check)];
+    }
+
+    // The dataset as it is stored: under half the size of the answer, so that a
+    // large library fits in localStorage. Each item is a row, a kind is a place
+    // in one list, and a code that `shorterForms` gives back is left out. There
+    // is no `items` and no `count`, so a store.js from before this form (after a
+    // downgrade) says that it has no data, and does not answer from an empty list.
+    function packData(data) {
+        var kinds = [];
+        var places = {};
+        var packed = {};
+        Object.keys(data).forEach(function (k) {
+            if (k !== 'items' && k !== 'count') packed[k] = data[k];
+        });
+        packed.rows = (data.items || []).map(function (item) {
+            var kind = item.kind || '';
+            if (!Object.prototype.hasOwnProperty.call(places, kind)) places[kind] = kinds.push(kind) - 1;
+            var spare = {};
+            (item.codes || []).forEach(function (code) {
+                shorterForms(code).forEach(function (form) { spare[form] = true; });
+            });
+            return [item.title, item.authors || 0, item.owned ? 1 : 0, places[kind]].concat(
+                (item.codes || []).filter(function (code) { return !spare[code]; }));
+        });
+        packed.kinds = kinds;
+        return packed;
+    }
+
+    // Also reads the list an older store.js stored, which is the server's answer.
+    function unpackData(stored) {
+        if (!stored.rows) return stored;
+        return {
+            generated_at: stored.generated_at,
+            barcodes: stored.barcodes,
+            count: stored.rows.length,
+            items: stored.rows.map(function (row) {
+                var codes = row.slice(4);
+                codes.slice().forEach(function (code) {
+                    codes = codes.concat(shorterForms(code));
+                });
+                return {
+                    title: row[0], authors: row[1] || null, owned: !!row[2],
+                    kind: stored.kinds[row[3]], codes: codes,
+                };
+            }),
+        };
     }
 
     // Rebuilt whole from each answer, never merged: a library the user left,
@@ -115,7 +189,7 @@
     function loadLocalData() {
         try {
             var raw = localStorage.getItem(DATA_KEY);
-            if (raw) buildIndex(JSON.parse(raw));
+            if (raw) buildIndex(unpackData(JSON.parse(raw)));
         } catch (e) { /* corrupted cache — refresh will replace it */ }
         // Its own try: a corrupt note cache must not cost the own index.
         try {
@@ -151,6 +225,7 @@
 
     function refreshData() {
         if (!navigator.onLine) return Promise.resolve();
+        refreshing++;
         return fetch(shelfUrl('/api/store/data'), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(function (data) {
@@ -162,6 +237,7 @@
                 // costs only the offline copy.
                 buildIndex(own);
                 buildElsewhere(others);
+                refreshedAt = Date.now();
                 // The own dataset is stored first. The other libraries' codes
                 // come second and, if storage is full, are the ones dropped: a
                 // later offline reload then shows no note rather than a stale
@@ -170,7 +246,7 @@
                 // write throw. Those are the expendable bytes: free them and
                 // retry once, or the own dataset would stay stale on every
                 // later refresh while the note kept its space.
-                var ownJson = JSON.stringify(own);
+                var ownJson = JSON.stringify(packData(own));
                 var ownStored = false;
                 try {
                     try { localStorage.setItem(DATA_KEY, ownJson); }
@@ -189,10 +265,26 @@
                 } catch (e) {
                     try { localStorage.removeItem(ELSEWHERE_KEY); } catch (e2) { /* storage unavailable */ }
                 }
-                if (switched && currentCode) renderVerdict(currentCode);
+                // The card of a product follows the new list too: the item may
+                // have been added since the last one.
+                if (currentCode && (switched || barcodeClass(currentCode) !== 'book')) {
+                    renderVerdict(currentCode);
+                }
+                renderSearch();
                 updateStatus();
             })
-            .catch(function () { updateStatus(); });
+            .catch(function () { updateStatus(); })
+            .then(function () { refreshing--; });
+    }
+
+    // An unknown product may only be new since the list was fetched. A book does
+    // not need this: the server answers its queued scan.
+    function refreshAfterMiss() {
+        var now = Date.now();
+        if (!navigator.onLine || refreshing) return;
+        if (now - Math.max(refreshedAt, missRefreshAt) < MISS_REFRESH_MS) return;
+        missRefreshAt = now;
+        refreshData();
     }
 
     // --- Queue ------------------------------------------------------------
@@ -363,8 +455,13 @@
                     authors: null,
                     owned: !!res.owned,
                 };
-                if (key) index[key] = entry;
                 var isbnKey = normalizeCode(res.isbn);
+                // New here, so the title search must find it as well.
+                if (!index[key] && !index[isbnKey]) {
+                    items.push(entry);
+                    searchTexts = null;
+                }
+                if (key) index[key] = entry;
                 if (isbnKey) index[isbnKey] = entry;
             });
             var before = getQueue();
@@ -422,11 +519,37 @@
 
     // --- Verdict ----------------------------------------------------------
 
+    // What a code is, by its digits alone. 'book' takes everything that is not
+    // clearly something else, so an odd code is still kept for the server.
+    function barcodeClass(code) {
+        // A magazine's code can carry the 2 or 5 digits printed beside it.
+        var magazine = /^977\d{10}(\d{2}|\d{5})?$/.test(code);
+        if (!magazine && (!/^\d{12,13}$/.test(code) || /^97[89]\d{10}$/.test(code))) return 'book';
+        var ean = magazine ? code.slice(0, 13) : (code.length === 12 ? '0' + code : code);
+        var sum = 0;
+        for (var i = 0; i < 13; i++) sum += Number(ean.charAt(i)) * (i % 2 ? 3 : 1);
+        if (sum % 10) return 'misread';
+        return magazine ? 'magazine' : 'product';
+    }
+
+    // Whether an unknown code is put on the wishlist by itself. THE place to
+    // change that for discs, games and music: add 'product' here, and the card
+    // stops saying "Not saved". People scan many discs only to check them. The
+    // server would file one as "Not a book barcode", so change that first
+    // (`store_queue` in app/routers/store.py).
+    function joinsQueue(code) {
+        return barcodeClass(code) === 'book';
+    }
+
     function showVerdict(rawCode) {
         var code = normalizeCode(rawCode);
         if (!code) return;
         currentCode = code;
         if (renderVerdict(code)) return;
+        if (!joinsQueue(code)) {
+            refreshAfterMiss();
+            return;
+        }
 
         var note = $('verdict-note');
         if (isQueued(code)) {
@@ -449,6 +572,7 @@
         var title = $('verdict-title');
         var authors = $('verdict-authors');
         var note = $('verdict-note');
+        var kind = $('verdict-kind');   // absent on an older copy of the page
         var alsoIn = $('verdict-also-in');
 
         // Cleared on every call: a flush re-renders currentCode, and a note
@@ -462,6 +586,10 @@
         title.textContent = ''; authors.textContent = ''; note.textContent = '';
 
         var hit = index[code];
+        if (kind) {
+            kind.textContent = (hit && hit.kind) || '';
+            kind.classList.toggle('hidden', !kind.textContent);
+        }
         if (hit && hit.owned) {
             card.classList.add('border-shelf-success', 'bg-shelf-success/10');
             label.classList.add('text-shelf-success');
@@ -477,8 +605,28 @@
         } else {
             card.classList.add('border-shelf-border', 'bg-shelf-card');
             label.classList.add('text-shelf-muted');
+            var type = barcodeClass(code);
+            title.textContent = (type === 'book' ? t('ISBN {code}') : t('Barcode {code}')).replace('{code}', code);
+            // Three cards with no verdict, because there is none to give.
+            label.textContent = '';
+            if (type === 'misread') {
+                note.textContent = t('This barcode was not read correctly. Scan it again.');
+                return false;
+            }
+            if (type === 'magazine') {
+                note.textContent = t('A magazine barcode does not say which issue it is. Search your titles below.');
+                return false;
+            }
+            if (type === 'product' && !dataMeta.barcodes) {
+                note.textContent = noBarcodesText();
+                return false;
+            }
             label.textContent = t('NOT IN LIBRARY');
-            title.textContent = t('ISBN {code}').replace('{code}', code);
+            if (!joinsQueue(code)) {
+                note.textContent = isQueued(code)   // by an older copy of this script
+                    ? t('Already queued for your wishlist.')
+                    : t('Not saved. The same title can have another barcode, so search your titles below.');
+            }
             var names = elsewhere[code];
             if (names && names.length) {
                 alsoIn.textContent = t('Also in {libraries}').replace('{libraries}', function () {
@@ -488,6 +636,101 @@
             }
         }
         return !!hit;
+    }
+
+    // The list on the device is from an older release, or there is none.
+    function noBarcodesText() {
+        return t('This device has no list of your discs, games and music yet. Open Store Mode once while it can reach Shelf.');
+    }
+
+    // --- Title search -----------------------------------------------------
+    // Runs on the device only, over this library's list.
+
+    var SEARCH_SHOWN = 10;
+    var searchTimer = null;
+
+    // The main part of `fold` in app/services/word_search.py: no case, accents
+    // or punctuation, "&" as "and", one space around each word.
+    function fold(text) {
+        return ' ' + String(text || '').toLowerCase().normalize('NFKD')
+            .replace(/[\u0300-\u036f\u0483-\u0489\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u20d0-\u20ff\ufe00-\ufe0f]/g, '')
+            .normalize('NFC')
+            .replace(/[\u0142\u00f8\u0111\u00e6\u0153\u00df\u0131]/g, function (c) {
+                return { '\u0142': 'l', '\u00f8': 'o', '\u0111': 'd', '\u00e6': 'ae',
+                         '\u0153': 'oe', '\u00df': 'ss', '\u0131': 'i' }[c];
+            })
+            .replace(/&/g, ' and ')
+            // "L'\u00e9t\u00e9" is two words, "O'Connor" is one.
+            .replace(/(^|[^a-z0-9])(l|d|j|n|s|c|m|t|qu|un|all|dall|dell|nell|sull|quell)['\u2019\u2018\u02bc`](?=[a-z0-9])/g, '$1$2 ')
+            .replace(/\b([a-z]\.)\s+(?=[a-z]\.)/g, '$1')   // "J. R. R." as "J.R.R."
+            .replace(/['\u2019\u2018\u02bc`".\u201c\u201d\u201e\u200c\u200d]/g, '')
+            .replace(/[\u0000-\u002f\u003a-\u0060\u007b-\u00bf\u2000-\u206f\u3000-\u3004\u3008-\u3020\u30fb]+/g, ' ')
+            .trim() + ' ';
+    }
+
+    // Chinese, Japanese, Thai, Lao, Khmer and Burmese put no space between words.
+    var UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/;
+
+    // Every typed word starts a word of the title or the author. The very title
+    // comes first, so that the limit cannot hide it, then what you own.
+    function searchItems(query) {
+        var phrase = fold(query);
+        var words = phrase.trim().split(' ').filter(Boolean);
+        if (!words.length) return null;
+        if (!searchTexts) {
+            searchTexts = items.map(function (item) {
+                var title = fold(item.title);
+                return { title: title, all: title + fold(item.authors) };
+            });
+        }
+        var found = [];
+        searchTexts.forEach(function (text, n) {
+            var all = words.every(function (w) {
+                return text.all.indexOf(UNSPACED.test(w) ? w : ' ' + w) !== -1;
+            });
+            if (!all) return;
+            var rank = (text.title === phrase ? 0 : 4) + (items[n].owned ? 0 : 2)
+                + (text.title.indexOf(phrase.trimEnd()) === 0 ? 0 : 1);
+            found.push({ item: items[n], rank: rank, title: text.title });
+        });
+        found.sort(function (a, b) {
+            return a.rank - b.rank || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
+        });
+        return found.map(function (f) { return f.item; });
+    }
+
+    function renderSearch() {
+        var input = $('title-search');
+        if (!input) return;   // an older copy of the page
+        var list = $('title-results');
+        var note = $('title-search-note');
+        var found = searchItems(input.value);
+        list.textContent = '';
+        note.textContent = '';
+        list.classList.toggle('hidden', !found || !found.length);
+        note.classList.add('hidden');
+        if (!found) return;
+        found.slice(0, SEARCH_SHOWN).forEach(function (item) {
+            var li = document.createElement('li');
+            var title = document.createElement('p');
+            var about = document.createElement('p');
+            title.className = 'text-sm text-shelf-text wrap-anywhere';
+            about.className = 'text-xs text-shelf-muted wrap-anywhere';
+            title.textContent = item.title;
+            about.textContent = [item.kind, item.authors, item.owned ? t('Owned') : t('On wishlist')]
+                .filter(Boolean).join(' · ');
+            li.appendChild(title);
+            li.appendChild(about);
+            list.appendChild(li);
+        });
+        if (found.length > SEARCH_SHOWN) {
+            note.textContent = t('and {count} more').replace('{count}', found.length - SEARCH_SHOWN);
+        } else if (!found.length) {
+            note.textContent = dataMeta.barcodes
+                ? t('No title on this device matches. Check the spelling.')
+                : noBarcodesText();
+        }
+        note.classList.toggle('hidden', !note.textContent);
     }
 
     // --- Camera -----------------------------------------------------------
@@ -591,6 +834,21 @@
             var v = $('isbn-input').value;
             if (v.trim()) { showVerdict(v); $('isbn-input').value = ''; }
         });
+        // Absent when the service worker serves an older copy of the page. The
+        // block starts hidden, because an older store.js would not run it.
+        if ($('title-search')) {
+            $('title-search-block').classList.remove('hidden');
+            $('title-search').addEventListener('input', function () {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(renderSearch, 150);
+            });
+            $('title-search-form').addEventListener('submit', function (e) {
+                e.preventDefault();
+                clearTimeout(searchTimer);
+                renderSearch();
+                $('title-search').blur();   // puts the phone's keyboard away
+            });
+        }
         $('camera-toggle').addEventListener('click', toggleCamera);
         $('sync-now').addEventListener('click', function () { flushQueue(); });
         $('install-app').addEventListener('click', promptInstall);

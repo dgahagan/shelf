@@ -1616,6 +1616,53 @@ def test_every_scan_status_toasts_non_empty_text(live_server, authed_page, statu
     assert_page_clean(authed_page)
 
 
+_UNBROKEN = "W" * 126
+
+
+def _unbroken(value):
+    """The same context with every text on the card as one long word."""
+    if isinstance(value, dict):
+        return {k: v if k in ("id", "isbn13", "barcode_ean") else _unbroken(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_unbroken(v) for v in value]
+    return _UNBROKEN if value and isinstance(value, str) else value
+
+
+def _long_cards():
+    keep = {"media_type", "mode", "deleted_at", "source", "raw_barcode", "page_owner"}
+    for status, ctx in _STATUS_CASES.items():
+        long = {k: v if k in keep else _unbroken(v) for k, v in ctx.items()}
+        yield status, _render_status_card(status, isbn=_UNBROKEN, **long)
+    get = template_env().get_template
+    yield "magazine search", get("fragments/periodical_assisted_results.html").render(
+        candidates=[{"title": _UNBROKEN, "publisher": _UNBROKEN, "google_volume_id": "v"}], raw_barcode="977")
+    yield "film choice", get("fragments/dvd_search_results.html").render(
+        from_scan=True, status="film_choice", fallback_title=_UNBROKEN,
+        results=[{"title": _UNBROKEN, "kind": "movie", "tmdb_id": 1}])
+    yield "no film", get("fragments/dvd_search_results.html").render(query=_UNBROKEN)
+
+
+def test_no_scan_card_widens_a_phone_page(live_server, authed_page):
+    """One word of 126 letters, in every text a card can show."""
+    page = authed_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{live_server['url']}/scan")
+    page.wait_for_load_state("networkidle")
+    wide = {}
+    for name, card in _long_cards():
+        over = page.evaluate("""(html) => {
+            const list = document.querySelector('#scan-results');
+            list.innerHTML = html;
+            const root = document.documentElement;
+            return [root.scrollWidth - root.clientWidth, list.textContent.includes('W'.repeat(126))];
+        }""", card)
+        # Only the older barcode's question shows no text of the reader's or a provider's.
+        assert over[1] or name == "legacy_incomplete", name
+        if over[0] > 0:
+            wide[name] = over[0]
+    assert wide == {}
+
+
 _MOVED_DETAIL = "Office Shelf \u2192 Loft Box"
 
 

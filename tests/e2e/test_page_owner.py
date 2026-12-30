@@ -341,7 +341,7 @@ def test_a_stream_pressed_after_signing_out_elsewhere_says_why(browser, server_f
         assert answer.value.status == 200
         expect(message).to_have_text(sentence)
 
-    signed_out = "You are signed out, so nothing was saved. Sign in in another tab, then try again here."
+    signed_out = "You are signed out, so nothing was started. Sign in in another tab, then try again here."
     backfill = "/api/hardcover/series-backfill/stream"
     press(fetch, backfill, series.get_by_role("status"), signed_out)
     page.get_by_test_id("tab-integrations").click()

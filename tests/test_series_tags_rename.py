@@ -1,6 +1,7 @@
 """The tags of a series follow its name: rename, merge, Remove all, and moving
 out the last book (#342)."""
 
+import re
 from urllib.parse import quote
 
 import pytest
@@ -132,3 +133,17 @@ def test_a_book_in_trash_still_holds_the_series(admin_client, db):
     db.commit()
     admin_client.post(f"/api/items/{last}", data={"series_name": ""}, follow_redirects=False)
     assert _state()[0] == ["Fantasy"]
+
+
+@pytest.mark.parametrize("page", ["/series", "/series?q=dune", "/series/Dune%20Saga"])
+def test_the_page_names_the_tags_of_each_series_for_the_merge_warning(editor_client, db, page):
+    """`mergeDropsTags` in components-item.js compares the ids."""
+    for n, series in enumerate((" Dune Saga ", NEW, "Bare Dune")):
+        _book(db, f"Dune {n}", series)
+    _give(db, "dune saga", "Fantasy", "Sand")
+    _give(db, NEW, "Fantasy")
+    db.commit()
+    ids = {r["name"]: r["id"] for r in db.execute("SELECT id, name FROM tags")}
+    options = re.findall(r'<option value="([^"]+)"(?: data-tag-ids="([^"]*)")?></option>',
+                         editor_client.get(page).text.split('id="series-names"')[1])
+    assert dict(options) == {"Dune Saga": f"{ids['Fantasy']} {ids['Sand']}", NEW: str(ids["Fantasy"]), "Bare Dune": ""}

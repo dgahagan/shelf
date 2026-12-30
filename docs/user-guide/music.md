@@ -15,6 +15,8 @@ Open **Explore → Music** from the navigation bar. Search MusicBrainz by any co
 - UPC/EAN barcode;
 - catalogue number.
 
+A barcode without a single digit is not searched: Shelf says so and keeps what you typed.
+
 Shelf searches MusicBrainz **releases**, not only release groups, so different pressings can retain their own country, date, label, catalogue number, packaging and medium format.
 
 Choose the matching result, confirm the Shelf format and optional physical location, then add it. If Shelf refuses to add it, the Music page shows the reason and adds nothing; your browser's **Back** returns to your search and runs it again.

@@ -1,5 +1,5 @@
-{# The tags of a series, on its own page (#342). Needs `series_name` and
-   `series_tags`, from series_defaults.for_page. The three routes in
+{# The tags and the default location of a series, on its own page (#342). Needs
+   `series_name` and `series_tags`, from series_defaults.for_page. The four routes in
    app/routers/series_tags.py answer with this whole fragment. #}
 {% set can_edit = user and user.role in ('admin', 'editor') %}
 <div id="series-tags" class="mb-6" data-testid="series-tags">
@@ -40,5 +40,21 @@
     <p class="text-xs text-shelf-muted mt-1" data-testid="series-tags-done">{{ _('All books in this series have these tags.') }}</p>
     {% endif %}
     {% endif %}
+    {% endif %}
+    {% if can_edit and series_tags.locations %}
+    <form hx-post="{{ base_path }}/api/series/{{ series_name|path_segment }}/default-location" hx-target="#series-tags" hx-swap="outerHTML" hx-disabled-elt="find button" class="mt-4">
+        <label for="series-default-location" class="block text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Default location') }}</label>
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="series-default-location" name="location_id" autocomplete="off" data-narrow-ok
+                    class="w-full sm:w-auto max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1 text-sm text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">
+                <option value="">{{ _('None') }}</option>
+                {% for loc in series_tags.locations %}
+                <option value="{{ loc.id }}" {% if series_tags.default_location_id == loc.id %}selected{% endif %}>{{ loc.name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="w-full sm:w-auto px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs disabled:opacity-50" data-testid="series-default-location-save">{{ _('Save') }}</button>
+        </div>
+        <p class="text-xs text-shelf-muted mt-2">{{ _('Used for a book that joins this series and has no location.') }}</p>
+    </form>
     {% endif %}
 </div>

@@ -437,11 +437,12 @@ def test_merging_duplicates_is_no_join(admin_client, db, saga):
 
 def test_the_callers_that_are_not_automatic():
     """A writer that passes `joins=` made a decision; a new one belongs here.
-    Every other caller is `AUTO`, which cannot bring a removed tag back."""
+    Every other caller is `AUTO`, which cannot bring a removed tag back. A server
+    whose records are files says `SYNC`, so its books get no location."""
     found = []
     for path in APP.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.Attribute) and node.attr in ("BY_HAND", "NOT_A_JOIN"):
+            if isinstance(node, ast.Attribute) and node.attr in ("BY_HAND", "NOT_A_JOIN", "SYNC"):
                 found.append((str(path.relative_to(APP)), node.attr))
     assert sorted(found) == [
         ("routers/items.py", "BY_HAND"),        # bulk Set series
@@ -449,5 +450,12 @@ def test_the_callers_that_are_not_automatic():
         ("routers/series.py", "BY_HAND"),       # a rename onto a series with tags
         ("services/archive_apply.py", "NOT_A_JOIN"),  # a record refreshed
         ("services/archive_apply.py", "NOT_A_JOIN"),  # a record created
+        ("services/audiobookshelf.py", "SYNC"),
+        ("services/audiobookshelf.py", "SYNC"),
         ("services/item_merge.py", "NOT_A_JOIN"),
+        ("services/komga_records.py", "SYNC"),
+        ("services/komga_records.py", "SYNC"),
+        ("services/komga_records.py", "SYNC"),
+        ("services/romm_records.py", "SYNC"),
+        ("services/romm_records.py", "SYNC"),
     ]

@@ -765,7 +765,7 @@ def test_a_403_puts_the_box_back_and_is_said_once(live_server, authed_page, shar
     expect(box).to_be_checked(checked=bool(start))
     expect(box).to_be_focused()
     assert page.evaluate("window.__toasts") == [
-        "You no longer have access here. Shelf refused this request. Reload the page to see why."
+        "You no longer have access here. Shelf refused this request."
         if worded else "Could not save. Try again."]
     page.unroute(SHARE)
     assert_page_clean(page)

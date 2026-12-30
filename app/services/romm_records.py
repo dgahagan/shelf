@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from app import household
+from app.services import series_defaults
 from app.services.item_write import insert_item, update_item_fields
 
 
@@ -115,7 +116,8 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
                 "RomM identity is attached to a non-RomM catalogue item; "
                 "resolve that link explicitly before syncing"
             )
-        update_item_fields(db, existing["item_id"], _refresh_fields(fields))
+        update_item_fields(db, existing["item_id"], _refresh_fields(fields),
+                           joins=series_defaults.SYNC)
         db.execute(
             "UPDATE romm_records SET platform_id = ?, updated_at = datetime('now') "
             "WHERE romm_id = ?",
@@ -134,6 +136,7 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
             "owned": 1,
         },
         restore_trashed=False,
+        joins=series_defaults.SYNC,
     )
     db.execute(
         "INSERT INTO romm_records (romm_id, item_id, platform_id) VALUES (?, ?, ?)",

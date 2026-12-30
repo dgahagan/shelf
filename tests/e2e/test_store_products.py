@@ -1,0 +1,237 @@
+"""E2E: Store Mode for discs, games and music, by barcode and by title.
+
+"Offline" here also cuts the server off, because `set_offline` does not stop
+the service worker's own requests (G243).
+"""
+import json
+import re
+import sqlite3
+
+import pytest
+from playwright.sync_api import expect
+
+from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.test_sign_out import _cuttable
+from tests.e2e.test_store_pwa import _login, _scan, _stored_queue, _wait_for_sw_control
+
+pytestmark = pytest.mark.e2e
+
+OWNED_UPC12 = "085391163725"
+OWNED_EAN = "0" + OWNED_UPC12
+TWICE_EAN = "5051892007191"
+UNKNOWN_EAN = "4005556208166"
+LATER_EAN = "5060756414006"
+MISREAD = "4005556208167"
+MAGAZINE = "9771234567003"
+BOOK_ISBN = "9780441013593"
+UNKNOWN_BOOK = "9780306406157"
+BOX_EAN = "5000000000012"
+
+NOT_SAVED = "Not saved. The same title can have another barcode, so search your titles below."
+NO_LIST = ("This device has no list of your discs, games and music yet. "
+           "Open Store Mode once while it can reach Shelf.")
+
+
+@pytest.fixture(scope="module")
+def shop(live_server, setup_admin, browser):
+    """The rows every test here reads. The admin signs in first (state rows)."""
+    data = live_server["data_dir"]
+    ctx = browser.new_context()
+    _login(live_server, ctx, setup_admin)
+    ctx.close()
+
+    def film(title, **kw):
+        return insert_item(data, title=title, **{"media_type": "dvd", **kw})
+
+    film("Zheat", upc=OWNED_EAN, disc_format="dvd", authors="Michael Mann")
+    film("Zheat", disc_format="bluray", owned=0, wishlisted=True)  # wished by title: no barcode
+    # One code on two items, in both orders of the list.
+    film("Zdouble Wished", upc=TWICE_EAN, owned=0, wishlisted=True)
+    insert_item(data, title="Zdouble Owned", media_type="cd", upc=TWICE_EAN)
+    film("Zdouble Wished Too", media_type="vinyl", upc=TWICE_EAN, owned=0, wishlisted=True)
+    insert_item(data, title="Zdune", isbn=BOOK_ISBN, authors="Frank Herbert")
+    film("L’Été Zamélie <b>& Łódź</b>")
+    film("Zbox", upc=BOX_EAN, owned=0, wishlisted=True)
+    for n in range(12):
+        film(f"Alpha Zbox {n:02d}")
+    return live_server
+
+
+def _open(server, ctx, setup_admin):
+    pg = _login(server, ctx, setup_admin)
+    pg.goto(f"{server['url']}/store")
+    expect(pg.get_by_test_id("status-line")).to_contain_text(re.compile(r"titles cached"), timeout=10_000)
+    return pg
+
+
+def _search(pg, text):
+    pg.get_by_test_id("title-search").fill(text)
+
+
+def _results(pg):
+    return pg.locator("#title-results li")
+
+
+def test_products_and_titles_with_no_connection(shop, browser, setup_admin):
+    with _cuttable(shop) as (server, cut):
+        ctx = browser.new_context(locale="en-US", viewport={"width": 390, "height": 844})
+        try:
+            pg = _open(server, ctx, setup_admin)
+            _wait_for_sw_control(pg)
+            cut()
+            ctx.set_offline(True)
+            pg.reload()
+            expect(pg.get_by_test_id("status-line")).to_contain_text("offline", timeout=10_000)
+            card = pg.get_by_test_id("verdict")
+            kind = pg.get_by_test_id("verdict-kind")
+            note = pg.locator("#verdict-note")
+
+            for code in (OWNED_UPC12, OWNED_EAN):
+                _scan(pg, code)
+                expect(pg.locator("#verdict-label")).to_have_text("OWNED")
+                expect(pg.locator("#verdict-title")).to_have_text("Zheat")
+                expect(kind).to_have_text("DVD")
+                _scan(pg, BOOK_ISBN)
+                expect(pg.locator("#verdict-title")).to_have_text("Zdune")
+                expect(kind).to_be_hidden()
+            _scan(pg, "0441013597")  # the ISBN-10 the device works out itself
+            expect(pg.locator("#verdict-title")).to_have_text("Zdune")
+            _scan(pg, TWICE_EAN)
+            expect(pg.locator("#verdict-title")).to_have_text("Zdouble Owned")
+            _scan(pg, BOX_EAN)
+            expect(pg.locator("#verdict-label")).to_have_text("ON WISHLIST")
+
+            # Only checked: none of these is kept.
+            _scan(pg, UNKNOWN_EAN)
+            expect(card).to_contain_text("NOT IN LIBRARY")
+            expect(card).to_contain_text(f"Barcode {UNKNOWN_EAN}")
+            expect(note).to_have_text(NOT_SAVED)
+            _scan(pg, MISREAD)
+            expect(note).to_have_text("This barcode was not read correctly. Scan it again.")
+            expect(card).not_to_contain_text("NOT IN LIBRARY")
+            for code in (MAGAZINE, MAGAZINE + "05"):
+                _scan(pg, code)
+                expect(note).to_contain_text("A magazine barcode does not say which issue it is.")
+                expect(card).not_to_contain_text("NOT IN LIBRARY")
+            assert _stored_queue(pg) == []
+
+            # A book that is not known is kept, as before.
+            _scan(pg, UNKNOWN_BOOK)
+            expect(card).to_contain_text(f"ISBN {UNKNOWN_BOOK}")
+            expect(note).to_have_text("Queued — will be added to your wishlist when back online.")
+            assert _stored_queue(pg) == [UNKNOWN_BOOK]
+
+            _search(pg, "ZHE")
+            expect(_results(pg)).to_have_text([
+                "ZheatDVD · Michael Mann · Owned", "ZheatBlu-ray · On wishlist"])
+            _search(pg, "mann zheat")
+            expect(_results(pg)).to_have_count(1)
+            # Case, accents and marks do not count, and a title is text, not HTML.
+            _search(pg, "ete zamelie and lodz")
+            expect(_results(pg)).to_have_count(1)
+            expect(_results(pg).locator("p").first).to_have_text("L’Été Zamélie <b>& Łódź</b>")
+            # The very title is first although it is only wished and ten others are owned.
+            _search(pg, "zbox")
+            expect(_results(pg)).to_have_count(10)
+            expect(_results(pg).first).to_contain_text("On wishlist")
+            expect(pg.get_by_test_id("title-search-note")).to_have_text("and 3 more")
+            _search(pg, "heat")  # not the start of a word
+            expect(pg.get_by_test_id("title-search-note")).to_have_text(
+                "No title on this device matches. Check the spelling.")
+            expect(_results(pg)).to_have_count(0)
+            _search(pg, "")
+            expect(pg.get_by_test_id("title-search-note")).to_be_hidden()
+            assert pg.evaluate(
+                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+            assert_page_clean(pg)
+        finally:
+            ctx.close()
+
+
+def test_a_list_from_an_older_release_gives_no_verdict_on_a_disc(shop, browser, setup_admin):
+    """The phone got the new page at home, on Browse say, but Store was not open
+    since. Its list holds books only, so "not in library" would be a guess."""
+    with _cuttable(shop) as (server, cut):
+        ctx = browser.new_context(locale="en-US")
+        try:
+            pg = _open(server, ctx, setup_admin)
+            _wait_for_sw_control(pg)
+            pg.evaluate(
+                "(old) => { const k = Object.keys(localStorage).find(k => k.startsWith('shelf-store-data'));"
+                " localStorage.setItem(k, old); }",
+                json.dumps({"generated_at": "2026-12-01T00:00:00+00:00", "household_id": 1, "user_id": 1,
+                            "count": 1, "items": [{"title": "Old List Book", "authors": None,
+                                                   "owned": True, "codes": [BOOK_ISBN]}]}))
+            cut()
+            ctx.set_offline(True)
+            pg.reload()
+            expect(pg.get_by_test_id("status-line")).to_contain_text("1 title cached", timeout=10_000)
+            _scan(pg, BOOK_ISBN)
+            expect(pg.locator("#verdict-title")).to_have_text("Old List Book")
+            _scan(pg, OWNED_EAN)
+            expect(pg.locator("#verdict-note")).to_have_text(NO_LIST)
+            expect(pg.get_by_test_id("verdict")).not_to_contain_text("NOT IN LIBRARY")
+            _search(pg, "zheat")
+            expect(pg.get_by_test_id("title-search-note")).to_have_text(NO_LIST)
+            _search(pg, "old list")
+            expect(_results(pg)).to_have_count(1)
+            assert_page_clean(pg)
+        finally:
+            ctx.close()
+
+
+def test_a_miss_fetches_a_stale_list_once_and_corrects_the_card(shop, browser, setup_admin):
+    ctx = browser.new_context(locale="en-US", service_workers="block")
+    try:
+        pg = _open(shop, ctx, setup_admin)
+        fetches, posts = [], []
+        pg.on("request", lambda r: fetches.append(r.url) if r.url.endswith("/api/store/data") else None)
+        pg.on("request", lambda r: posts.append(r.url) if r.url.endswith("/api/store/queue") else None)
+        insert_item(shop["data_dir"], title="Zlater", media_type="video_game", upc=LATER_EAN)
+
+        # The list is seconds old: no new fetch, so the miss stands.
+        _scan(pg, LATER_EAN)
+        expect(pg.locator("#verdict-note")).to_have_text(NOT_SAVED)
+        assert fetches == []
+
+        pg.evaluate("() => { const now = Date.now; Date.now = () => now() + 6 * 60 * 1000; }")
+        _scan(pg, LATER_EAN)
+        expect(pg.locator("#verdict-label")).to_have_text("OWNED")
+        expect(pg.get_by_test_id("verdict-kind")).to_have_text("Video Game")
+        _scan(pg, UNKNOWN_EAN)
+        expect(pg.locator("#verdict-note")).to_have_text(NOT_SAVED)
+        pg.wait_for_timeout(300)
+        assert len(fetches) == 1 and posts == []
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+        conn = sqlite3.connect(str(shop["data_dir"] / "shelf.db"))
+        conn.execute("DELETE FROM items WHERE title = 'Zlater'")
+        conn.commit()
+        conn.close()
+
+
+def test_the_script_runs_on_the_page_of_an_older_release(shop, browser, setup_admin):
+    """The worker can hold the old page beside the new script (G239)."""
+    ctx = browser.new_context(locale="en-US", service_workers="block")
+    try:
+        pg = _login(shop, ctx, setup_admin)
+
+        def old_page(route):
+            body = route.fetch().text()
+            for part in (r'<div id="title-search-block".*?</div>', r'<p id="verdict-kind".*?</p>'):
+                body, n = re.subn(part, "", body, flags=re.S)
+                assert n == 1, part
+            route.fulfill(body=body, content_type="text/html")
+
+        pg.route("**/store", old_page)
+        pg.goto(f"{shop['url']}/store")
+        expect(pg.get_by_test_id("status-line")).to_contain_text("titles cached", timeout=10_000)
+        assert pg.locator("#title-search").count() == 0
+        _scan(pg, OWNED_UPC12)
+        expect(pg.locator("#verdict-label")).to_have_text("OWNED")
+        _scan(pg, UNKNOWN_EAN)
+        expect(pg.locator("#verdict-label")).to_have_text("NOT IN LIBRARY")
+        assert_page_clean(pg)
+    finally:
+        ctx.close()

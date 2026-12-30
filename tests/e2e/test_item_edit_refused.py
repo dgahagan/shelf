@@ -31,6 +31,8 @@ pytestmark = pytest.mark.e2e
 
 BAD_ISBN = "That ISBN's check digit doesn't add up — correct it or clear the field. Nothing else you typed was saved."
 BAD_UPC = "That UPC / EAN isn't a valid retail barcode — correct it or clear the field. Nothing was saved."
+ROLE_GONE = ("Your role in this library no longer allows this. "
+             "Nothing was saved, but what you typed is still on this page.")
 NOTE = "A long note.\n" + "Typed with care, and only here. " * 40
 
 
@@ -274,6 +276,32 @@ def test_a_repeated_save_while_signed_out_renews_the_message(edit):
 
     _press_again_in_the_fade(page, press, SIGNED_OUT)
     assert page.evaluate("window.__samePage") is True
+
+
+def test_a_save_after_the_role_was_taken_away_keeps_everything(live_server, signed_in, second_person):
+    """The answer would lead away, to Home. A role given back lets the same form go through."""
+    _, [item] = _seed(live_server, "Book")
+    page = signed_in(live_server, second_person)
+    page.goto(f"{live_server['url']}/item/{item}/edit")
+    page.wait_for_load_state("networkidle")
+    page.evaluate("window.__samePage = true")
+    page.item, page.path = item, f"/api/items/{item}"
+    page.locator("#notes").fill(NOTE)
+    _choose_cover(page)
+    before, url = _item_rows(live_server, page.item), page.url
+    me = second_person["id"]
+    [[role]] = _sql(live_server, "SELECT role FROM household_members WHERE user_id = ?", me)
+    _change(live_server, "UPDATE household_members SET role = 'viewer' WHERE user_id = ?", me)
+    for _ in range(2):
+        assert _save(page).status == 403
+        # The second press renews the message.
+        assert _toasts(page) == [[ROLE_GONE, "bg-shelf-error"]]
+        expect(page.locator("#notes")).to_have_value(NOTE)
+        assert _chosen_cover(page) == [IMAGE.name]
+        assert page.url == url and page.evaluate("window.__samePage") is True
+        assert _item_rows(live_server, page.item) == before
+    _change(live_server, "UPDATE household_members SET role = ? WHERE user_id = ?", role, me)
+    _save_and_land(live_server, page)
 
 
 @pytest.mark.parametrize("first", ["save", "cover"])

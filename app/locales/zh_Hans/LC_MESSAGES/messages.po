@@ -18,21 +18,21 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: app/auth.py:477
-msgid "No Shelf account is linked to this sign-in - ask an admin to create one"
-msgstr "没有与此登录关联的 Shelf 账号——请让管理员创建一个"
+#: app/auth.py:478 app/templates/proxy_notice.html:29
+msgid "No Shelf account is linked to this sign-in. Ask an admin to create one."
+msgstr "此登录身份未关联任何 Shelf 账号。请联系管理员创建。"
 
-#: app/auth.py:478
-msgid "Server admins cannot sign in through the proxy here - use a local login"
-msgstr "服务器管理员不能在此通过代理登录——请使用本地登录"
+#: app/auth.py:479 app/templates/proxy_notice.html:23
+msgid "Server admins cannot sign in through the proxy on this server. Open Shelf directly to sign in."
+msgstr "此服务器上，服务器管理员不能通过反向代理登录。请直接打开 Shelf 登录。"
 
-#: app/auth.py:661
+#: app/auth.py:662
 msgid "Switch back to yourself to do this."
 msgstr "切换回你自己的身份才能执行此操作。"
 
-#: app/auth.py:800
-msgid "You no longer have access here. Shelf refused this request. Reload the page to see why."
-msgstr "你已无权访问此处。Shelf 拒绝了此请求。请重新加载页面查看原因。"
+#: app/auth.py:801
+msgid "You no longer have access here. Shelf refused this request."
+msgstr ""
 
 #: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
 #: app/templates/intake.html:216 app/templates/item_edit.html:77
@@ -894,8 +894,8 @@ msgid "You are not in any library yet. Ask an owner for an invite."
 msgstr "你还不属于任何书库。请向所有者索取邀请。"
 
 #: app/main.py:492
-msgid "You are signed out, so nothing was saved. Sign in in another tab, then try again here."
-msgstr "你已退出登录，因此未保存任何内容。请在另一个标签页登录，然后回到这里重试。"
+msgid "You are signed out, so nothing was started. Sign in in another tab, then try again here."
+msgstr ""
 
 #: app/main.py:526
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
@@ -1606,7 +1606,7 @@ msgstr "标题为必填项"
 msgid "Added to wishlist"
 msgstr "已加入心愿单"
 
-#: app/routers/hardcover.py:273 app/templates/fragments/series_card.html:283
+#: app/routers/hardcover.py:273 app/templates/fragments/series_card.html:286
 msgid "Already in your library"
 msgstr "已在你的书库中"
 
@@ -1826,7 +1826,8 @@ msgstr "无效的出版年份"
 
 #: app/routers/items.py:678 app/routers/location_order.py:84
 #: app/routers/location_order.py:107 app/routers/location_page.py:23
-#: app/services/item_copies.py:332 app/services/locations.py:77
+#: app/routers/series_tags.py:97 app/services/item_copies.py:332
+#: app/services/locations.py:77
 msgid "Location not found"
 msgstr "未找到位置"
 
@@ -2107,7 +2108,7 @@ msgid "Row %(row)s: %(reason)s"
 msgstr "第 %(row)s 行：%(reason)s"
 
 #: app/routers/items_music_scan.py:416 app/routers/items_music_scan.py:420
-#: app/routers/music.py:534
+#: app/routers/music.py:540
 msgid "Could not fetch this release from MusicBrainz"
 msgstr "无法从 MusicBrainz 获取这个发行版"
 
@@ -2430,11 +2431,11 @@ msgstr "无效的册排序"
 msgid "Invalid sort order"
 msgstr "无效的排序"
 
-#: app/routers/music.py:71 app/routers/music.py:530
+#: app/routers/music.py:71 app/routers/music.py:536
 msgid "MusicBrainz is rate-limiting requests. Try again shortly."
 msgstr "MusicBrainz 正在限制请求频率。请稍后重试。"
 
-#: app/routers/music.py:72 app/routers/music.py:540
+#: app/routers/music.py:72 app/routers/music.py:546
 msgid "MusicBrainz could not be reached."
 msgstr "无法连接到 MusicBrainz。"
 
@@ -2442,7 +2443,7 @@ msgstr "无法连接到 MusicBrainz。"
 msgid "MusicBrainz rejected the request."
 msgstr "MusicBrainz 拒绝了请求。"
 
-#: app/routers/music.py:74 app/routers/music.py:532 app/templates/music.html:49
+#: app/routers/music.py:74 app/routers/music.py:538 app/templates/music.html:49
 msgid "No matching releases were found."
 msgstr "未找到匹配的发行版。"
 
@@ -2470,84 +2471,88 @@ msgstr "未找到匹配的 Discogs 发行版。"
 msgid "Discogs lookup failed."
 msgstr "Discogs 查询失败。"
 
-#: app/routers/music.py:178 app/templates/music.html:75
+#: app/routers/music.py:164
+msgid "A barcode is made of digits. Correct it or clear the field, then search again."
+msgstr ""
+
+#: app/routers/music.py:184 app/templates/music.html:75
 msgid "Choose format"
 msgstr "选择格式"
 
-#: app/routers/music.py:320
+#: app/routers/music.py:326
 msgid "This release is already in a library or in Trash."
 msgstr "此发行版已在某个书库或回收站中。"
 
-#: app/routers/music.py:355
+#: app/routers/music.py:361
 msgid "This release is already in another library on this server."
 msgstr "这个发行版已在本服务器的另一个书库中。"
 
-#: app/routers/music.py:367
+#: app/routers/music.py:373
 msgid "Choose a music format before adding this release"
 msgstr "添加此发行版前请先选择音乐格式"
 
-#: app/routers/music.py:400 app/routers/periodicals.py:357
+#: app/routers/music.py:406 app/routers/periodicals.py:357
 msgid "Selected location no longer exists"
 msgstr "所选位置已不存在"
 
-#: app/routers/music.py:462 app/routers/music.py:727
+#: app/routers/music.py:468 app/routers/music.py:733
 msgid "Editor role required"
 msgstr "需要编辑者权限"
 
-#: app/routers/music.py:465 app/routers/music.py:719 app/routers/music.py:799
-#: app/routers/music.py:828 app/routers/music.py:855
+#: app/routers/music.py:471 app/routers/music.py:725 app/routers/music.py:805
+#: app/routers/music.py:834 app/routers/music.py:861
 msgid "Music release not found"
 msgstr "未找到音乐发行版"
 
-#: app/routers/music.py:468
+#: app/routers/music.py:474
 msgid "This item already has a MusicBrainz release."
 msgstr "此条目已关联 MusicBrainz 发行版。"
 
-#: app/routers/music.py:483
+#: app/routers/music.py:489
 msgid "The release format does not match this item."
 msgstr "发行版的格式与此条目不符。"
 
-#: app/routers/music.py:514
+#: app/routers/music.py:520
 msgid "Choose a release or enter a search term."
 msgstr "请选择发行版或输入搜索词。"
 
-#: app/routers/music.py:543
+#: app/routers/music.py:549
 msgid "This release has no complete track listing on MusicBrainz, so it cannot be matched."
 msgstr "MusicBrainz 上没有此发行版的完整曲目列表，因此无法匹配。"
 
-#: app/routers/music.py:546 app/routers/music.py:563
+#: app/routers/music.py:552 app/routers/music.py:569
 msgid "MusicBrainz returned invalid release details."
 msgstr "MusicBrainz 返回的发行版信息无效。"
 
-#: app/routers/music.py:570
+#: app/routers/music.py:576
 msgid "This review is no longer valid. Review the release again."
 msgstr "此预览已失效。请重新核对发行版。"
 
-#: app/routers/music.py:614 app/routers/music.py:676 app/routers/music.py:830
+#: app/routers/music.py:620 app/routers/music.py:682 app/routers/music.py:836
 msgid "The release could not be saved. No changes were made."
 msgstr "无法保存发行版。未作任何更改。"
 
-#: app/routers/music.py:650
+#: app/routers/music.py:656
 msgid "This item has no MusicBrainz release to refresh."
 msgstr "此条目没有可刷新的 MusicBrainz 发行版。"
 
-#: app/routers/music.py:655
+#: app/routers/music.py:661
 msgid "MusicBrainz has no release with this id."
 msgstr "MusicBrainz 没有此 ID 对应的发行版。"
 
-#: app/routers/music.py:742
+#: app/routers/music.py:748
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
 msgstr "尚未配置 Discogs。请在「设置 → 集成」中添加令牌。"
 
-#: app/routers/music.py:801
+#: app/routers/music.py:807
 msgid "Discogs is not configured"
 msgstr "尚未配置 Discogs"
 
-#: app/routers/music.py:806 app/routers/music.py:808
+#: app/routers/music.py:812 app/routers/music.py:814
 msgid "Invalid Discogs release id"
 msgstr "无效的 Discogs 发行版 ID"
 
-#: app/routers/music.py:817
+#: app/routers/music.py:823
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs 未返回具体的发行版"
 
@@ -2844,100 +2849,108 @@ msgstr "原在 %(old)s，已更新为 %(new)s"
 msgid "Was at %(old)s, updated to %(new)s"
 msgstr "原在 %(old)s，已更新为 %(new)s"
 
-#: app/routers/series.py:140 app/routers/series.py:146
-#: app/routers/series.py:576 app/routers/series.py:621
-#: app/routers/series.py:693 app/routers/series.py:795
-#: app/routers/series_tags.py:39
+#: app/routers/series.py:151 app/routers/series.py:157
+#: app/routers/series.py:605 app/routers/series.py:650
+#: app/routers/series.py:722 app/routers/series.py:829
+#: app/routers/series_tags.py:41
 msgid "Series not found"
 msgstr "未找到系列"
 
-#: app/routers/series.py:193 app/routers/series.py:500
-#: app/routers/series.py:560 app/routers/series.py:607
-#: app/routers/series.py:673 app/routers/series.py:786
-#: app/routers/series.py:823
+#: app/routers/series.py:206 app/routers/series.py:529
+#: app/routers/series.py:589 app/routers/series.py:636
+#: app/routers/series.py:702 app/routers/series.py:820
+#: app/routers/series.py:857
 msgid "Series name required"
 msgstr "系列名称为必填项"
 
-#: app/routers/series.py:198 app/routers/series.py:828
+#: app/routers/series.py:211 app/routers/series.py:862
 msgid "Hardcover integration not configured"
 msgstr "尚未配置 Hardcover 集成"
 
-#: app/routers/series.py:221
+#: app/routers/series.py:234
 msgid "Only a series with a book in it can be checked on Hardcover."
 msgstr "只有包含图书的系列才能在 Hardcover 上核对。"
 
-#: app/routers/series.py:226
+#: app/routers/series.py:239
 msgid "Series not found on Hardcover (or lookup failed)"
 msgstr "在 Hardcover 上未找到该系列（或查询失败）"
 
-#: app/routers/series.py:319
+#: app/routers/series.py:332
 msgid "No checked, complete series to add — run Check completeness first"
 msgstr "没有已检查且完整的系列可添加——请先运行「检查完整度」"
 
-#: app/routers/series.py:322
+#: app/routers/series.py:335
 #, python-format
 msgid "%(count)s complete series is already watched"
 msgid_plural "All %(count)s complete series are already watched"
 msgstr[0] "全部 %(count)s 个完整系列均已关注"
 
-#: app/routers/series.py:328
+#: app/routers/series.py:341
 #, python-format
 msgid "Watching %(count)s more series"
 msgid_plural "Watching %(count)s more series"
 msgstr[0] "又关注了 %(count)s 个系列"
 
-#: app/routers/series.py:564
+#: app/routers/series.py:593
 msgid "complete must be '0' or '1'"
 msgstr "complete 必须为 '0' 或 '1'"
 
-#: app/routers/series.py:626
+#: app/routers/series.py:655
 msgid "Only a series with a book in it can be watched."
 msgstr "只有包含图书的系列才能关注。"
 
-#: app/routers/series.py:646
+#: app/routers/series.py:675
 #, python-format
 msgid "Watching %(name)s"
 msgstr "已关注 %(name)s"
 
-#: app/routers/series.py:646
+#: app/routers/series.py:675
 #, python-format
 msgid "Stopped watching %(name)s"
 msgstr "已取消关注 %(name)s"
 
-#: app/routers/series.py:675
+#: app/routers/series.py:704
 msgid "New series name required"
 msgstr "新系列名称为必填项"
 
-#: app/routers/series.py:678
+#: app/routers/series.py:707
 #, python-format
 msgid "Series name too long (max %(max)s chars)"
 msgstr "系列名称过长（最多 %(max)s 个字符）"
 
-#: app/routers/series.py:683
+#: app/routers/series.py:712
 msgid "That is already the series name"
 msgstr "这已经是当前的系列名称"
 
-#: app/routers/series.py:835
+#: app/routers/series.py:869
 msgid "Only a series with a book in it can be fetched from Hardcover."
 msgstr "只有包含图书的系列才能从 Hardcover 获取。"
 
-#: app/routers/series.py:844
+#: app/routers/series.py:878
 msgid "Hardcover has no synopsis for this series — add one below"
 msgstr "Hardcover 上没有该系列的简介——请在下方添加"
 
-#: app/routers/series.py:857
+#: app/routers/series.py:891
 msgid "This series no longer exists."
 msgstr "该系列已不存在。"
 
-#: app/routers/series_tags.py:54
+#: app/routers/series_tags.py:56
 #, python-format
 msgid "Added the tags to %(count)s book"
 msgid_plural "Added the tags to %(count)s books"
 msgstr[0] ""
 
-#: app/routers/series_tags.py:65 app/routers/tags.py:106
+#: app/routers/series_tags.py:67 app/routers/tags.py:106
 msgid "Tag name required"
 msgstr "标签名称为必填项"
+
+#: app/routers/series_tags.py:100
+msgid "Default location saved"
+msgstr ""
+
+#: app/routers/series_tags.py:101
+msgid "Default location cleared"
+msgstr ""
 
 #: app/routers/settings.py:26
 msgid "Not an encrypted Shelf backup"
@@ -3154,17 +3167,17 @@ msgstr "Shelf 未能保存它在这一层书架上的位置。"
 msgid "Scan the disc's barcode again"
 msgstr "请重新扫描光盘的条码"
 
-#: app/routers/store.py:47
+#: app/routers/store.py:49
 msgctxt "item"
 msgid "Unreadable barcode"
 msgstr "条码无法识别"
 
-#: app/routers/store.py:48
+#: app/routers/store.py:50
 msgctxt "item"
 msgid "Not a book barcode (ISBN)"
 msgstr "不是图书条码（ISBN）"
 
-#: app/routers/store.py:171
+#: app/routers/store.py:226
 msgid "Invalid JSON body"
 msgstr "无效的 JSON 请求体"
 
@@ -3603,25 +3616,25 @@ msgstr "与 Shelf 条目 %(id)s 的 ISBN 冲突——%(title)s（%(isbn)s）"
 msgid "Barcode conflict with Shelf item %(id)s — %(title)s (%(barcode)s)"
 msgstr "与 Shelf 条目 %(id)s 的条码冲突——%(title)s（%(barcode)s）"
 
-#: app/services/audiobookshelf.py:409
+#: app/services/audiobookshelf.py:410
 #, python-format
 msgid "Failed to connect: HTTP %(code)s"
 msgstr "连接失败：HTTP %(code)s"
 
-#: app/services/audiobookshelf.py:482
+#: app/services/audiobookshelf.py:483
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr "Shelf 无法读取任何 Audiobookshelf 媒体库，因此未同步任何内容。请重试，或检查 Audiobookshelf 服务器。"
 
-#: app/services/audiobookshelf.py:538
+#: app/services/audiobookshelf.py:539
 msgid "unknown item"
 msgstr "未知条目"
 
-#: app/services/audiobookshelf.py:541
+#: app/services/audiobookshelf.py:542
 #, python-format
 msgid "Missing title — Audiobookshelf item %(item)s"
 msgstr "缺少标题——Audiobookshelf 条目 %(item)s"
 
-#: app/services/audiobookshelf.py:550
+#: app/services/audiobookshelf.py:551
 #, python-format
 msgid "Missing Audiobookshelf item ID — %(title)s"
 msgstr "缺少 Audiobookshelf 条目 ID——%(title)s"
@@ -4760,7 +4773,7 @@ msgstr "未知碟片格式：%(value)r"
 msgid "Unknown digitization state: %(value)r"
 msgstr "未知数字化状态：%(value)r"
 
-#: app/services/item_write.py:384 app/services/item_write.py:1042
+#: app/services/item_write.py:384 app/services/item_write.py:1048
 #, python-format
 msgid "Invalid reading status: %(value)r"
 msgstr "无效的阅读状态：%(value)r"
@@ -4778,17 +4791,17 @@ msgstr "“心愿单”必须为 true 或 false"
 msgid "An owned item cannot be on the wishlist"
 msgstr "已拥有的条目不能在心愿单中"
 
-#: app/services/item_write.py:972
+#: app/services/item_write.py:978
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this %(field)s. Restore it from Trash, or delete it permanently, before adding this item."
 msgstr "“%(title)s”在回收站中，已占用此 %(field)s。请先从回收站恢复它或将其永久删除，再添加此条目。"
 
-#: app/services/item_write.py:1173
+#: app/services/item_write.py:1179
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this ISBN. Restore it from Trash, or delete it permanently, before using this ISBN here."
 msgstr "“%(title)s”在回收站中，已占用此 ISBN。请先从回收站恢复它或将其永久删除，再在此使用该 ISBN。"
 
-#: app/services/item_write.py:1190
+#: app/services/item_write.py:1196
 #, python-format
 msgid "“%(title)s” is in Trash and already uses this UPC. Restore it from Trash, or delete it permanently, before using this UPC here."
 msgstr "“%(title)s”在回收站中，已占用此 UPC。请先从回收站恢复它或将其永久删除，再在此使用该 UPC。"
@@ -5802,7 +5815,8 @@ msgstr "只有「书店模式」能离线使用。请时不时在联网时打开
 #: app/templates/fragments/reading_goal.html:61
 #: app/templates/fragments/reading_status.html:127
 #: app/templates/fragments/saved_searches.html:94
-#: app/templates/fragments/series_card.html:208
+#: app/templates/fragments/series_card.html:211
+#: app/templates/fragments/series_tags.html:55
 #: app/templates/fragments/settings/buy_links.html:53
 #: app/templates/fragments/settings/custom_links.html:29
 #: app/templates/fragments/settings/discogs.html:22
@@ -6577,7 +6591,7 @@ msgstr "包含下级位置"
 
 #: app/templates/browse.html:370
 #: app/templates/fragments/filter_counts_oob.html:35
-#: app/templates/fragments/series_card.html:270 app/templates/home.html:75
+#: app/templates/fragments/series_card.html:273 app/templates/home.html:75
 #: app/templates/music_item.html:34 app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
@@ -6588,7 +6602,7 @@ msgstr "已拥有"
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/series_card.html:135
-#: app/templates/fragments/series_card.html:235
+#: app/templates/fragments/series_card.html:238
 #: app/templates/fragments/settings/data.html:330
 #: app/templates/fragments/settings/data.html:364 app/templates/home.html:8
 #: app/templates/home.html:79 app/templates/item_detail.html:66
@@ -7109,9 +7123,9 @@ msgstr "备注（可选）"
 #: app/templates/fragments/item_copy_edit.html:118
 #: app/templates/fragments/music_match.html:39
 #: app/templates/fragments/scan_check.html:61
-#: app/templates/fragments/series_card.html:159
-#: app/templates/fragments/series_card.html:173
-#: app/templates/fragments/series_card.html:212 app/templates/home.html:226
+#: app/templates/fragments/series_card.html:162
+#: app/templates/fragments/series_card.html:176
+#: app/templates/fragments/series_card.html:215 app/templates/home.html:226
 #: app/templates/intake.html:49 app/templates/item_edit.html:400
 #: app/templates/scan.html:95 app/templates/trip.html:117
 msgid "Cancel"
@@ -7425,17 +7439,17 @@ msgstr "%(date)s 时为 %(price)s"
 msgid "Buy:"
 msgstr "购买："
 
-#: app/templates/fragments/series_card.html:297
+#: app/templates/fragments/series_card.html:300
 #: app/templates/item_detail.html:71
 msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
 msgstr "附带你自己联盟标签的推广链接（设置 &rarr; 书库 &rarr; 购买链接）。"
 
-#: app/templates/fragments/series_card.html:298
+#: app/templates/fragments/series_card.html:301
 #: app/templates/item_detail.html:71
 msgid "Open Library links support the Internet Archive."
 msgstr "Open Library 链接支持互联网档案馆（Internet Archive）。"
 
-#: app/templates/fragments/series_card.html:299
+#: app/templates/fragments/series_card.html:302
 #: app/templates/item_detail.html:71
 msgid "Bookshop.org supports independent bookstores."
 msgstr "Bookshop.org 支持独立书店。"
@@ -7751,9 +7765,10 @@ msgstr "核心目录元数据与阅读信息。"
 msgid "Media Type"
 msgstr "媒体类型"
 
-#: app/templates/item_edit.html:117 app/templates/item_edit.html:167
-#: app/templates/item_edit.html:298 app/templates/item_edit.html:360
-#: app/templates/scan.html:152 app/templates/scan.html:261
+#: app/templates/fragments/series_tags.html:50 app/templates/item_edit.html:117
+#: app/templates/item_edit.html:167 app/templates/item_edit.html:298
+#: app/templates/item_edit.html:360 app/templates/scan.html:152
+#: app/templates/scan.html:261
 msgid "None"
 msgstr "无"
 
@@ -8598,17 +8613,9 @@ msgstr "已退出 Shelf"
 msgid "No Shelf account"
 msgstr "没有 Shelf 账号"
 
-#: app/templates/proxy_notice.html:23
-msgid "Server admins cannot sign in through the proxy on this server. Open Shelf directly to sign in."
-msgstr "此服务器上，服务器管理员不能通过反向代理登录。请直接打开 Shelf 登录。"
-
 #: app/templates/proxy_notice.html:26
 msgid "Signed out of Shelf. Sign out of your proxy to end the session."
 msgstr "已退出 Shelf。如需结束会话，请再从反向代理退出登录。"
-
-#: app/templates/proxy_notice.html:29
-msgid "No Shelf account is linked to this sign-in. Ask an admin to create one."
-msgstr "此登录身份未关联任何 Shelf 账号。请联系管理员创建。"
 
 #: app/templates/proxy_notice.html:31
 #, python-format
@@ -9216,32 +9223,44 @@ msgid "Loading library data…"
 msgstr "正在加载书库数据…"
 
 #: app/templates/store.html:44
-msgid "Type or paste ISBN..."
-msgstr "输入或粘贴 ISBN..."
+msgid "ISBN or barcode"
+msgstr ""
 
 #: app/templates/store.html:48
 msgid "Check"
 msgstr "查询"
 
-#: app/templates/store.html:64
+#: app/templates/store.html:66
+msgid "Search your titles"
+msgstr ""
+
+#: app/templates/store.html:68
+msgid "Title or author"
+msgstr ""
+
+#: app/templates/store.html:79
 msgid "Pending sync ("
 msgstr "待同步 ("
 
-#: app/templates/store.html:67
+#: app/templates/store.html:82
 msgid "Sync now"
 msgstr "立即同步"
 
-#: app/templates/store.html:71
+#: app/templates/store.html:86
 msgid "This browser could not save these scans. Keep this page open until they sync."
 msgstr "此浏览器无法保存这些扫码。请保持此页面打开，直到同步完成。"
 
-#: app/templates/store.html:84
+#: app/templates/store.html:99
 msgid "Install Shelf on this device"
 msgstr "在此设备上安装 Shelf"
 
-#: app/templates/store.html:88
+#: app/templates/store.html:103
 msgid "Scans of books not in your library are added to your wishlist automatically when you're back online."
 msgstr "扫到书库中没有的图书，会在恢复联网后自动加入心愿单。"
+
+#: app/templates/store.html:104
+msgid "Discs, games and music are only checked, not saved."
+msgstr ""
 
 #: app/templates/trash.html:9
 #, python-format
@@ -9366,7 +9385,7 @@ msgstr "这并不代表没有新卷：Hardcover 可能还没收录。"
 msgid "announced — date TBA"
 msgstr "已公布——日期待定"
 
-#: app/templates/fragments/series_card.html:287 app/templates/upcoming.html:43
+#: app/templates/fragments/series_card.html:290 app/templates/upcoming.html:43
 msgid "+ Wishlist"
 msgstr "+ 心愿单"
 
@@ -9850,7 +9869,7 @@ msgid "Missing so far"
 msgstr "目前缺失"
 
 #: app/templates/fragments/audit_report.html:112
-#: app/templates/fragments/series_card.html:272
+#: app/templates/fragments/series_card.html:275
 #: app/templates/fragments/trip_row.html:37
 msgid "Missing"
 msgstr "缺少"
@@ -11888,73 +11907,77 @@ msgstr "两个系列的图书将合并到"
 msgid ", keeping their positions as-is."
 msgstr "，各自的序号保持不变。"
 
-#: app/templates/fragments/series_card.html:167
+#: app/templates/fragments/series_card.html:155
+msgid "The other series has tags of its own, so the tags of this series are dropped. The books keep their tags, and the ones that move also get the tags of the other series."
+msgstr ""
+
+#: app/templates/fragments/series_card.html:170
 msgid "Remove all books from this series?"
 msgstr "要将所有图书移出此系列吗？"
 
-#: app/templates/fragments/series_card.html:169
+#: app/templates/fragments/series_card.html:172
 #, python-format
 msgid "will no longer belong to &ldquo;%(name)s&rdquo;. The books stay in your library."
 msgstr "将不再属于 &ldquo;%(name)s&rdquo;。这些图书仍保留在书库中。"
 
-#: app/templates/fragments/series_card.html:177
+#: app/templates/fragments/series_card.html:180
 msgid "Remove books"
 msgstr "移出图书"
 
-#: app/templates/fragments/series_card.html:178
+#: app/templates/fragments/series_card.html:181
 msgid "Removing…"
 msgstr "移除中…"
 
-#: app/templates/fragments/series_card.html:194
+#: app/templates/fragments/series_card.html:197
 msgid "Edit synopsis"
 msgstr "编辑简介"
 
-#: app/templates/fragments/series_card.html:195
+#: app/templates/fragments/series_card.html:198
 msgid "+ Add synopsis"
 msgstr "+ 添加简介"
 
-#: app/templates/fragments/series_card.html:201
+#: app/templates/fragments/series_card.html:204
 msgid "What is this series about?"
 msgstr "这个系列讲的是什么？"
 
-#: app/templates/fragments/series_card.html:209
+#: app/templates/fragments/series_card.html:212
 #: app/templates/fragments/settings/integrations.html:228
 msgid "Saving…"
 msgstr "正在保存…"
 
-#: app/templates/fragments/series_card.html:249
+#: app/templates/fragments/series_card.html:252
 msgid "Hardcover lists"
 msgstr "Hardcover 列出"
 
-#: app/templates/fragments/series_card.html:249
+#: app/templates/fragments/series_card.html:252
 msgid "volumes —"
 msgstr "卷——"
 
-#: app/templates/fragments/series_card.html:250
+#: app/templates/fragments/series_card.html:253
 msgid "you have them all!"
 msgstr "你已全部拥有！"
 
-#: app/templates/fragments/series_card.html:251
+#: app/templates/fragments/series_card.html:254
 msgid "none missing;"
 msgstr "没有缺卷；"
 
-#: app/templates/fragments/series_card.html:251
+#: app/templates/fragments/series_card.html:254
 msgid "on your wishlist."
 msgstr "在心愿单中。"
 
-#: app/templates/fragments/series_card.html:252
+#: app/templates/fragments/series_card.html:255
 msgid "1 missing:"
 msgstr "缺少 1 卷："
 
-#: app/templates/fragments/series_card.html:253
+#: app/templates/fragments/series_card.html:256
 msgid "missing:"
 msgstr "缺少："
 
-#: app/templates/fragments/series_card.html:271
+#: app/templates/fragments/series_card.html:274
 msgid "On wishlist"
 msgstr "在心愿单中"
 
-#: app/templates/fragments/series_card.html:289
+#: app/templates/fragments/series_card.html:292
 msgid "Wishlisted"
 msgstr "已加入心愿单"
 
@@ -11981,6 +12004,14 @@ msgstr[0] ""
 
 #: app/templates/fragments/series_tags.html:40
 msgid "All books in this series have these tags."
+msgstr ""
+
+#: app/templates/fragments/series_tags.html:46
+msgid "Default location"
+msgstr ""
+
+#: app/templates/fragments/series_tags.html:57
+msgid "Used for a book that joins this series and has no location."
 msgstr ""
 
 #: app/templates/fragments/setup_guide_preview.html:16

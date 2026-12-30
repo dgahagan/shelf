@@ -2,7 +2,7 @@
 <div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4"
      data-scan-status="{{ status }}">
     <div class="flex items-start gap-3">
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 wrap-anywhere">
             {# legacy_unproved: one match, from a publisher number no real book has
                confirmed yet, so the user checks it before anything is filed (#340). #}
             {% if legacy_unproved %}
@@ -41,7 +41,7 @@
             <input type="hidden" name="fill_entry" value="{{ fill_entry }}">
             {%- endif %}
             <button type="submit"
-                    class="w-full text-left bg-shelf-bg border border-shelf-border rounded-lg px-4 py-3 hover:border-shelf-accent hover:bg-shelf-hover transition-colors">
+                    class="w-full text-left wrap-anywhere bg-shelf-bg border border-shelf-border rounded-lg px-4 py-3 hover:border-shelf-accent hover:bg-shelf-hover transition-colors">
                 <span class="block font-medium text-shelf-text">{{ candidate.title }}</span>
                 {% if candidate.authors %}
                 <span class="block text-sm text-shelf-muted mt-0.5">{{ candidate.authors }}</span>
@@ -65,7 +65,7 @@
 <div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4"
      data-scan-status="{{ status }}">
     <div class="flex items-start gap-3">
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 wrap-anywhere">
             <p class="font-medium" data-scan-title>{{ _('Older book barcode: five more digits needed') }}</p>
             <p class="text-sm text-shelf-muted mt-1" data-scan-detail>
                 {{ _('Many older books share this barcode. The five small digits to the right of it say which book this is. Type them and Shelf will look it up.') }}
@@ -148,7 +148,7 @@
         {% else %}
         <div class="w-12 h-16 bg-shelf-hover rounded-sm flex items-center justify-center text-shelf-muted text-lg">?</div>
         {% endif %}
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 wrap-anywhere">
             <p class="font-medium font-mono" data-scan-title>{{ isbn }}</p>
             <p class="text-sm text-shelf-muted">{{ message }}{% if preview_cover %} {{ _('(cover found on Amazon)') }}{% endif %}</p>
             {# G58: a state name and a bare provider name from the router, the
@@ -258,7 +258,7 @@
     </div>
     {% endif %}
 
-    <div class="flex-1 min-w-0">
+    <div class="flex-1 min-w-0 wrap-anywhere">
         {# Statuses with a title link #}
         {% if status in ('added', 'wishlisted', 'duplicate', 'copy_added', 'checked_out', 'returned', 'moved', 'confirmed', 'relocated', 'found', 'marked_read', 'already_checked_out', 'not_checked_out', 'elsewhere', 'promoted', 'restored', 'in_trash', 'copy_left') %}
         <p class="font-medium truncate" data-scan-title>

@@ -327,6 +327,9 @@ is, and a position you set by hand stays when ABS sends none.
 **A synced book gets the [tags of the series](series.md#tags-for-a-whole-series) it
 joins**, from Audiobookshelf, Komga and a Hardcover import alike. A later sync of
 the same series adds nothing, and a tag you removed from the book does not come back.
+Books from Audiobookshelf and Komga do not get the
+[default location](series.md#default-location-for-a-series) of a series, because they
+are files. A book from a Hardcover import can get it.
 
 **The first sync after upgrading may count items as Updated.** Every ABS
 item whose record has an ASIN gains it on that sync, which is a change. Later

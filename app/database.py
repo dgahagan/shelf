@@ -1239,6 +1239,14 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     tag_id  INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
     PRIMARY KEY (item_id, tag_id)
 )"""),
+    # The default location of a series (#342): a book that joins the series and
+    # has no location gets it (series_defaults.give_location). NULL on every
+    # row, so an upgrade changes nothing. Placed as hc_books is (111): after it
+    # in MIGRATION_TABLES and _COPY_SERIES_META_NEW, and last in
+    # _COPY_SERIES_META_OLD, with no comma or comment on the line (G193).
+    (152, "Add series_meta default location",
+     "ALTER TABLE series_meta ADD COLUMN default_location_id INTEGER "
+     "REFERENCES locations(id) ON DELETE SET NULL"),
 )
 
 MIGRATION_TABLES = """
@@ -1593,6 +1601,7 @@ CREATE TABLE IF NOT EXISTS series_meta (
     hc_missing    INTEGER DEFAULT NULL,
     hc_checked_at TEXT DEFAULT NULL,
     hc_books      TEXT DEFAULT NULL,
+    default_location_id INTEGER REFERENCES locations(id) ON DELETE SET NULL,
     PRIMARY KEY (household_id, name)
 );
 
@@ -2025,7 +2034,8 @@ _COPY_SERIES_META_OLD = """CREATE TABLE IF NOT EXISTS series_meta (
     hc_total      INTEGER DEFAULT NULL,
     hc_missing    INTEGER DEFAULT NULL,
     hc_checked_at TEXT DEFAULT NULL,
-    hc_books      TEXT DEFAULT NULL
+    hc_books      TEXT DEFAULT NULL,
+    default_location_id INTEGER REFERENCES locations(id) ON DELETE SET NULL
 );"""
 _COPY_SERIES_META_NEW = """CREATE TABLE IF NOT EXISTS series_meta (
     name          TEXT COLLATE NOCASE,
@@ -2038,6 +2048,7 @@ _COPY_SERIES_META_NEW = """CREATE TABLE IF NOT EXISTS series_meta (
     hc_missing    INTEGER DEFAULT NULL,
     hc_checked_at TEXT DEFAULT NULL,
     hc_books      TEXT DEFAULT NULL,
+    default_location_id INTEGER REFERENCES locations(id) ON DELETE SET NULL,
     PRIMARY KEY (household_id, name)
 );"""
 

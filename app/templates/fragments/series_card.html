@@ -151,6 +151,9 @@
             <p x-show="mergeTarget" style="display:none" class="text-xs text-shelf-warning mt-1">
                 {{ _("Both series' books will be combined under") }} <span x-text="mergeTarget"></span>{{ _(', keeping their positions as-is.') }}
             </p>
+            <p x-show="mergeDropsTags" style="display:none" class="text-xs text-shelf-warning mt-1" data-testid="rename-drops-tags">
+                {{ _('The other series has tags of its own, so the tags of this series are dropped. The books keep their tags, and the ones that move also get the tags of the other series.') }}
+            </p>
             <div class="flex items-center gap-2 mt-2">
                 <button @click="submitRename" :disabled="renameSaving"
                         class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs disabled:opacity-50"
@@ -228,7 +231,7 @@
                         <span class="text-[10px] text-shelf-muted text-center leading-tight">{{ item.title[:40] }}</span>
                     </div>
                     {% endif %}
-                    {% if item.series_position is not none %}
+                    {% if item|series_number %}
                     <span data-testid="series-number-badge" class="absolute top-1 left-1 max-w-[calc(100%-0.5rem)] break-all bg-black/70 text-white text-[10px] px-1 rounded-sm">#{{ item|series_number }}</span>
                     {% endif %}
                     {% if item.wishlisted %}

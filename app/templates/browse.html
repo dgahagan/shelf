@@ -30,7 +30,7 @@
          one wrapping row, shown once something is selected. -->
     <div x-show="selectMode" x-cloak
          :class="selectedIds.length === 0 ? 'lg:hidden' : ''"
-         data-testid="bulk-bar"
+         data-testid="bulk-bar" x-ref="bulkBar"
          class="order-last sticky bottom-0 z-40 mt-auto max-h-[50vh] max-lg:flex max-lg:flex-col lg:overflow-y-auto -mx-4 sm:-mx-6 lg:-mx-8 -mb-6 bg-shelf-card border-t border-shelf-border lg:py-3 lg:px-8 shadow-lg">
         <div class="max-lg:min-h-0 max-lg:flex max-lg:flex-col-reverse lg:max-w-7xl lg:mx-auto lg:flex lg:items-center lg:gap-3 lg:flex-wrap">
             <!-- pl-16: room for the round ? button, which is painted over this corner. -->
@@ -288,7 +288,7 @@
             <input type="search" name="q" data-testid="search-input" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
                    x-model="searchQuery"
                    @input="followSearch()"
-                   hx-get="{{ base_path }}/api/search" hx-trigger="keyup changed delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
+                   hx-get="{{ base_path }}/api/search" hx-trigger="input delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
                    class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden flex-1 min-w-0">
         </div>
@@ -297,7 +297,7 @@
             <input type="search" name="q" data-testid="search-input" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
                    x-model="searchQuery"
                    @input="followSearch()"
-                   hx-get="{{ base_path }}/api/search" hx-trigger="keyup changed delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
+                   hx-get="{{ base_path }}/api/search" hx-trigger="input delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
                    class="hidden sm:block bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden w-48">
 

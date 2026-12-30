@@ -22,7 +22,7 @@ from tests.e2e.conftest import (
 
 pytestmark = pytest.mark.e2e
 
-GONE = "You no longer have access here. Shelf refused this request. Reload the page to see why."
+GONE = "You no longer have access here. Shelf refused this request."
 CODE = "9780000194022"
 EVENT = json.dumps({"shelfRefused": {"target": "body", "kind": "access"}})
 

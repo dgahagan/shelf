@@ -31,6 +31,19 @@ function failureSentence(err) {
         : t('No reply from Shelf. If you made a change, reload to check whether it was saved.');
 }
 
+// A series name as the server compares it (mergeTarget says how).
+function foldSeriesName(s) {
+    return s.trim().replace(/[A-Z]/g, c => c.toLowerCase());
+}
+
+// The ids of a series' tags, from the page's one list of series names.
+function seriesTagIds(name) {
+    var list = document.getElementById('series-names');
+    var option = Array.from(list ? list.options : [])
+        .find(o => foldSeriesName(o.value) === foldSeriesName(name));
+    return option && option.dataset.tagIds ? option.dataset.tagIds.split(' ') : [];
+}
+
 document.addEventListener('alpine:init', function () {
 
     // series.html — per-series card: Hardcover completeness check + add-to-wishlist
@@ -189,10 +202,17 @@ document.addEventListener('alpine:init', function () {
                 // ASCII A-Z folded, nothing else (so Élan and élan differ).
                 // Match the same way here. The card's own name is a no-op
                 // rename, not a merge.
-                var fold = function (s) { return s.trim().replace(/[A-Z]/g, c => c.toLowerCase()); };
-                var draft = fold(this.renameDraft);
-                if (!draft || draft === fold(this.seriesName)) return '';
-                return this.seriesNames.find(n => fold(n) === draft) || '';
+                var draft = foldSeriesName(this.renameDraft);
+                if (!draft || draft === foldSeriesName(this.seriesName)) return '';
+                return this.seriesNames.find(n => foldSeriesName(n) === draft) || '';
+            },
+            // A target with tags keeps its own, and those of this series go
+            // (series_defaults.renaming). False when the target has all of them.
+            get mergeDropsTags() {
+                var target = this.mergeTarget;
+                if (!target) return false;
+                var theirs = seriesTagIds(target);
+                return theirs.length > 0 && seriesTagIds(this.seriesName).some(id => !theirs.includes(id));
             },
             get renameLabel() {
                 if (this.renameSaving) return t('Saving…');

@@ -712,7 +712,7 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
             # fail; and the copy lands in the item's own savepoint
             # (G118), so a copy that fails anyway takes the item
             # with it.
-            item_copies.add_copy(db, new_id, norm["copy"])
+            item_copies.describe_first_copy(db, new_id, norm["copy"])
         if audible:
             out.audible_created = new_id
         if isbn_val:

@@ -1848,5 +1848,5 @@ class TestArchiveSeriesColumnsUnchanged:
         assert len(rows) == 1
         assert set(rows[0]) == {"name", "description", "source", "complete", "hc_total",
                                 "hc_missing", "hc_checked_at", "updated_at",
-                                "tags"}  # #342: an older Shelf ignores it, so no bump
+                                "tags", "default_location"}  # #342: an older Shelf ignores both, so no bump
         assert archive_format.FORMAT_VERSION == 3

@@ -223,8 +223,8 @@ from the one you are looking at:
   libraries that owns the same barcode. See
   [Scanning](scanning.md#also-in-another-library).
 - **Store Mode.** Its offline cache holds which of your other libraries own
-  a book with an ISBN, by library name only — no titles, no private items.
-  A *Not in library* scan of such a book says *Also in* and names them. See
+  an ISBN or a barcode, by library name only — no titles, no private items.
+  A *Not in library* scan of such an item says *Also in* and names them. See
   [Wishlist & Store Mode](wishlist-and-store-mode.md#more-than-one-library).
 - **Borrowing.** Account menu → **Borrowing** lists your own borrow requests
   and the loans to you in every library you belong to, the one you are
@@ -238,8 +238,8 @@ from the one you are looking at:
 In search and scans, Shelf shows only the **title, author and type** of an
 item another library **owns**, and the library's name. No cover, location,
 loan, tag, note, rating or link crosses over, and nothing is changed there.
-Store Mode carries less: only the ISBNs another library owns and that
-library's name, never a title.
+Store Mode carries less: only the ISBNs and barcodes another library owns and
+that library's name, never a title.
 The Borrowing page shows the title and authors of an item you asked for or
 have on loan, with the dates, the status and the library's reply. It never
 shows a cover, location, link or another person's name. Cancelling your own
@@ -280,8 +280,7 @@ them back.
 
 A page that was already open when the membership ended stays on the screen. When
 you next rate, scan or save something there, it says *You no longer have access
-here. Shelf refused this request. Reload the page to see why.* After a reload you
-see the message above.
+here. Shelf refused this request.* After a reload you see the message above.
 
 ## What stays server-wide
 

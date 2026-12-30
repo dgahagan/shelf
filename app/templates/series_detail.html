@@ -15,6 +15,6 @@
 {# rename's merge warning reads every series name in the library, not only
    this page's one (components-item.js, seriesCard.mergeTarget). #}
 <datalist id="series-names">
-    {% for n in series_names %}<option value="{{ n }}"></option>{% endfor %}
+    {% for n in series_names %}<option value="{{ n }}"{% if n in series_tag_ids %} data-tag-ids="{{ series_tag_ids[n] }}"{% endif %}></option>{% endfor %}
 </datalist>
 {% endblock %}

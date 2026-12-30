@@ -692,7 +692,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
     # Locations mirror apply's narrower rule: only nodes no item or copy
     # references are seeded up front; a referenced one is noted below, by
     # the records that would actually create it.
-    referenced = _referenced_locations(library, tree_nodes)
+    referenced = _referenced_locations(library, tree_nodes) - series_defaults.locations_to_import(db, library)
     for loc in library["locations"]:
         if loc["name"] not in referenced:
             note_location(loc["name"])

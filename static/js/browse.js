@@ -40,7 +40,8 @@ function browsePage() {
         // LAST duplicate, so an empty second input used to wipe the search.
         searchQuery: '',
         searching: false,
-        // Clear all was pressed and no sort picked since.
+        // Clear all was pressed and no sort picked since. updateUrl() stores it
+        // with the filter set, for a reload, Back and the way back to Browse.
         sortCleared: false,
 
         // Getters: an Alpine CSP expression can't call t().
@@ -68,6 +69,7 @@ function browsePage() {
             // Falls through to the sort-only restore when there's nothing stored
             // (sessionStorage is per-tab, so a new tab always lands here).
             this.searching = !!this.searchQuery.trim();
+            this.sortCleared = this.wasSortCleared();
             if (!this.restoreFilters()) this.restoreSort();
             this.syncFilters();
             // Capture before htmx serializes either type control. Explicitly
@@ -119,6 +121,8 @@ function browsePage() {
                 // "Best match" belongs to one search, so the device's own sort stays.
                 if (e.target.value !== 'best') localStorage.setItem('shelf-sort', e.target.value);
             });
+            // $nextTick: the bar is a child, so its x-ref does not exist yet.
+            this.$nextTick(() => this.keepToastsAboveBulkBar());
             var flash = this.takeBulkFlash();
             if (flash) {
                 showToast(flash.message, flash.type);
@@ -217,7 +221,29 @@ function browsePage() {
             this._gridObserver = observer;
         },
 
+        // While the bulk bar is on screen, messages show above it: its fields are
+        // still needed when the message of the last edit is up. The bar is higher
+        // or lower with its panel, its wrapping row and the length of a short list,
+        // so its place is measured. With no bar, the class in base.html decides.
+        keepToastsAboveBulkBar() {
+            var bar = this.$refs.bulkBar;
+            var toasts = document.getElementById('toast-container');
+            if (!bar || !toasts || !window.ResizeObserver) return;
+            var place = function() {
+                var box = bar.getBoundingClientRect();
+                toasts.style.bottom = box.height ? Math.max(window.innerHeight - box.top + 8, 16) + 'px' : '';
+            };
+            // The bar's own size, hidden included, and the list that pushes it down.
+            this._barObserver = new ResizeObserver(place);
+            this._barObserver.observe(bar);
+            this._barObserver.observe(this.$root);
+            window.addEventListener('resize', place);
+            this._placeToasts = place;
+        },
+
         destroy() {
+            if (this._barObserver) this._barObserver.disconnect();
+            if (this._placeToasts) window.removeEventListener('resize', this._placeToasts);
             if (this._exclusiveFilterHandler) document.removeEventListener('change', this._exclusiveFilterHandler, true);
             if (this._searchSentHandler) document.removeEventListener('htmx:beforeSend', this._searchSentHandler);
             if (this._searchReplyHandler) document.removeEventListener('htmx:beforeSwap', this._searchReplyHandler);
@@ -397,6 +423,15 @@ function browsePage() {
         controlValue(el) {
             if (el.type === 'checkbox') return el.checked ? el.value : '';
             return el.multiple ? Array.from(el.selectedOptions).map(function(option) { return option.value; }).join(',') : el.value;
+        },
+
+        // Whether the `sort=newest` in the address, or in the set restoreFilters()
+        // replays, was put there by Clear all and not chosen. Only for the very
+        // address it was stored with: a link that names newest means it.
+        wasSortCleared() {
+            var stored = sessionStorage.getItem('shelf-browse-qs');
+            return !!stored && sessionStorage.getItem('shelf-browse-sort-cleared') === '1'
+                && (!window.location.search || window.location.search === '?' + stored);
         },
 
         // What the list is sorted by when nobody chose a sort.
@@ -629,6 +664,8 @@ function browsePage() {
                 sessionStorage.removeItem('shelf-browse-qs');
                 sessionStorage.removeItem('shelf-browse-lib');
             }
+            if (qs && this.sortCleared) sessionStorage.setItem('shelf-browse-sort-cleared', '1');
+            else sessionStorage.removeItem('shelf-browse-sort-cleared');
         },
 
         clearFilter(name) {
@@ -636,8 +673,7 @@ function browsePage() {
                 this.searchQuery = '';
                 this.followSearch();
                 this.setControlValue('q', '');
-                // Not a keyup on the box: `changed` compares with the last value
-                // that box sent, and the first of the two may have sent none.
+                // Not an input event on the box: this sends at once.
                 this.updateUrl();
                 this.runSearch(new URLSearchParams(window.location.search));
                 return;
@@ -650,11 +686,8 @@ function browsePage() {
                 // checkbox's label is fixed, for the next time it is ticked.
                 if (el.type === 'hidden' && el.dataset.label) el.dataset.label = '';
                 el.removeAttribute('data-gone');
-                // A hidden input ignores keyup, so it listens for change like
-                // a select or a checkbox does; text inputs keep their keyup
-                // trigger.
-                var isChange = el.tagName === 'SELECT' || el.type === 'hidden' || el.type === 'checkbox';
-                htmx.trigger(el, isChange ? 'change' : 'keyup');
+                // Every filter but the search, handled above, listens for change.
+                htmx.trigger(el, 'change');
             }
         },
 

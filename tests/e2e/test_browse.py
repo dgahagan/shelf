@@ -62,9 +62,8 @@ def test_browse_search(live_server, authed_page):
 
     # Two search inputs exist (mobile hidden, desktop visible) — use the visible one
     search = authed_page.locator("input[name=q]:visible").first
-    search.fill("Lantern")
     with authed_page.expect_response(lambda r: "/api/search" in r.url and "q=Lantern" in r.url):
-        search.press("Enter")
+        search.fill("Lantern")
 
     expect(lantern).to_be_visible()
     expect(compass).to_have_count(0)
@@ -156,9 +155,8 @@ def test_browse_search_survives_other_filter_change_on_narrow_viewport(live_serv
     authed_page.wait_for_load_state("networkidle")
 
     search = authed_page.locator("input[name=q]:visible").first
-    search.fill("Narrow Foundation")
     with authed_page.expect_response(lambda r: "/api/search" in r.url):
-        search.press("Enter")
+        search.fill("Narrow Foundation")
 
     grid = authed_page.locator("#item-grid")
     expect(grid).to_contain_text("Narrow Foundation")

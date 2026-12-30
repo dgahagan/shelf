@@ -32,7 +32,7 @@
        string, because the middleware never reads a body (G9).
        htmx sends the form, so a refusal keeps everything typed and a chosen cover;
        `action` is the way without htmx. The page stays when the person is signed out
-       as well (`data-keep-signed-out`, app.js). `hx-disinherit` is for the Use URL
+       or may no longer edit as well (`data-keep-signed-out`, app.js). `hx-disinherit` is for the Use URL
        button inside: with the form's `hx-sync` it and a save would cancel each other.
        No `novalidate`: the browser holds back two player limits in the wrong order. #}
     <form id="item-edit-form" action="{{ base_path }}/api/items/{{ item.id }}?reading_as={{ reading_as.id if (reading_as is defined and reading_as) else 'self' }}" method="post" enctype="multipart/form-data"
