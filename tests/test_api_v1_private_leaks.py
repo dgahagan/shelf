@@ -97,6 +97,23 @@ def test_upc5_book_in_trash(client, db, writer, providers, private, mode, acts):
     _check(db, client, writer, item_id, private, acts=acts, code=KRISTY_UPC5, mode=mode)
 
 
+# A private item of another type does not stand in the way of this one: the Scan
+# page files the paper book beside a private ebook, and so does a token.
+@pytest.mark.parametrize("mode,status", [("add", "added"), ("wishlist", "wishlisted")])
+def test_a_private_ebook_does_not_block_the_paper_book(client, db, writer, providers, mode, status):
+    item_id = _insert_item(db, title="Hidden ebook", isbn=KRISTY_ISBN13, media_type="ebook")
+    _private(db, item_id, True)
+    before = _state(db, item_id)
+    client.cookies.clear()
+    resp = client.post("/api/v1/scan", headers=writer,
+                       json={"code": KRISTY_ISBN13, "mode": mode, "media_type": "book"})
+    answer = resp.json()
+    assert (answer["ok"], answer["status"]) == (True, status), answer
+    assert answer["item_id"] not in (None, item_id)
+    assert "Hidden" not in resp.text
+    assert _state(db, item_id) == before
+
+
 # 3. Two records on one ISBN: a public audiobook and a private wished-for book.
 @BOTH
 def test_two_records_on_one_isbn(client, db, writer, providers, private):

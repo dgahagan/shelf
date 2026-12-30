@@ -13,7 +13,7 @@ A token is a credential for apps, scripts and dashboards. It has these limits:
 - **It reads only, unless you allow changes.** A token is accepted under
   `/api/v1/` and nowhere else. On any other path it is ignored, as if no
   credential was sent. Without **Allow changes** it works for `GET` (and
-  `HEAD`) alone, and any other method answers `401`. Give a dashboard a token
+  `HEAD`) alone, and any other method answers `403`. Give a dashboard a token
   without it.
 - **It never acts above member.** A read-only token acts with the **viewer**
   role, whatever its owner's role is. A token that allows changes can do what

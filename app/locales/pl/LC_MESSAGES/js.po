@@ -177,7 +177,7 @@ msgid "checked {date}"
 msgstr ""
 
 #: static/js/components-item.js:156 static/js/components-item.js:160
-#: static/js/components-item.js:239 static/js/components-settings.js:1368
+#: static/js/components-item.js:239 static/js/components-settings.js:1370
 #: static/js/komga-settings.js:45 static/js/location-order.js:196
 #: static/js/romm-settings.js:41
 msgid "Saving…"
@@ -841,16 +841,16 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: static/js/components-settings.js:1235 static/js/components-settings.js:1274
+#: static/js/components-settings.js:1237 static/js/components-settings.js:1276
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr ""
 
-#: static/js/components-settings.js:1394
+#: static/js/components-settings.js:1396
 msgid "Could not refresh feature settings"
 msgstr ""
 
-#: static/js/components-settings.js:1410
+#: static/js/components-settings.js:1412
 msgid "Could not save feature settings"
 msgstr ""
 

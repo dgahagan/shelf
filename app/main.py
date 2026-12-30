@@ -302,6 +302,15 @@ def _v1_unauthorized(message: str) -> JSONResponse:
     )
 
 
+def _v1_read_only() -> JSONResponse:
+    """A good token that may not write: 403, so an app does not drop it as revoked."""
+    return JSONResponse(
+        {"error": "forbidden", "ok": False,
+         "message": "Tokens are read-only: only GET is accepted with a bearer token"},  # i18n: ok — API error for programs
+        status_code=403,
+    )
+
+
 async def _bearer_dispatch(request: Request, call_next, header: str) -> Response:
     """A request under /api/v1 that carries an Authorization header.
 
@@ -314,17 +323,14 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
     from app.services import api_tokens
 
     writing = request.method not in ("GET", "HEAD")
-    read_only = "Tokens are read-only: only GET is accepted with a bearer token"
-    if writing and request.method != "POST":
-        return _v1_unauthorized(read_only)
     raw = api_tokens.parse_bearer(header)
     user = api_tokens.resolve(raw) if raw else None
     if not user:
         return _v1_unauthorized("Invalid or revoked API token")
     if user.get("household_id") is None:
         return _v1_unauthorized("Invalid or revoked API token")
-    if writing and not user.get("token_can_write"):
-        return _v1_unauthorized(read_only)
+    if writing and (request.method != "POST" or not user.get("token_can_write")):
+        return _v1_read_only()
     request.state.user = user
     household.current_household.set(user["household_id"])
     household.current_user.set(user["id"])

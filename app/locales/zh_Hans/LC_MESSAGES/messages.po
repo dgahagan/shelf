@@ -913,8 +913,8 @@ msgid "API tokens"
 msgstr "API 令牌"
 
 #: app/features.py:459
-msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
-msgstr "供仪表盘和脚本使用的只读 API 令牌，以及它们读取的 /api/v1 接口。"
+msgid "API tokens for apps, dashboards and scripts, and the /api/v1 endpoints they use."
+msgstr ""
 
 #: app/features.py:470
 msgid "Minimal"
@@ -954,28 +954,28 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:338 app/templates/no_library.html:15
+#: app/main.py:357 app/templates/no_library.html:15
 msgid "You are not in any library yet. Ask an owner for an invite."
 msgstr "你还不属于任何书库。请向所有者索取邀请。"
 
-#: app/main.py:494
+#: app/main.py:513
 msgid "You are signed out, so nothing was started. Sign in in another tab, then try again here."
 msgstr ""
 
-#: app/main.py:528
+#: app/main.py:547
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr "此页面是为另一个人或另一个书库打开的，未保存任何内容。重新加载页面即可以当前身份继续。"
 
-#: app/main.py:546
+#: app/main.py:565
 msgid "This page is open for another person or library. Nothing was started. Reload the page to go on as you are now."
 msgstr "此页面是为另一个人或另一个书库打开的，未开始任何操作。重新加载页面即可以当前身份继续。"
 
-#: app/main.py:669
+#: app/main.py:688
 #, python-format
 msgid "Too many requests — try again in %(n)s s"
 msgstr "请求过多——请在 %(n)s 秒后重试"
 
-#: app/main.py:1470 app/routers/cover_review.py:279
+#: app/main.py:1492 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:853
@@ -1112,7 +1112,7 @@ msgstr "首页"
 msgid "Ask a server administrator to connect Audiobookshelf first"
 msgstr "请先让服务器管理员连接 Audiobookshelf"
 
-#: app/routers/account.py:121 app/templates/account.html:262
+#: app/routers/account.py:121 app/templates/account.html:269
 msgid "The Audiobookshelf server address has changed since you saved your key. Enter your key again."
 msgstr "自你保存密钥后，Audiobookshelf 服务器地址已更改。请重新输入密钥。"
 
@@ -1259,23 +1259,31 @@ msgstr "未选择任何图书。"
 msgid "Your key now opens another Audiobookshelf account. Nothing was imported. Check for finished books again."
 msgstr "你的密钥现在对应另一个 Audiobookshelf 账号，未导入任何内容。请重新检查已读完的图书。"
 
-#: app/routers/api_tokens.py:64
+#: app/routers/api_tokens.py:65
 msgid "Give the token a name"
 msgstr "请为令牌命名"
 
-#: app/routers/api_tokens.py:67
+#: app/routers/api_tokens.py:68
 #, python-format
 msgid "Keep the name to %(max)s characters or fewer"
 msgstr "名称不能超过 %(max)s 个字符"
 
-#: app/routers/api_tokens.py:75
+#: app/routers/api_tokens.py:73
+msgid "Only someone who can edit this library can make a token that changes it"
+msgstr ""
+
+#: app/routers/api_tokens.py:81
 #, python-format
 msgid "You already have %(max)s tokens — revoke one first"
 msgstr "已有 %(max)s 个令牌，请先撤销一个"
 
-#: app/routers/api_tokens.py:93
+#: app/routers/api_tokens.py:99
 msgid "Token not found"
 msgstr "找不到该令牌"
+
+#: app/routers/api_v1_write.py:107
+msgid "Already in the library"
+msgstr ""
 
 #: app/routers/archive.py:39
 msgid "Preview expired — upload the archive again."
@@ -6028,8 +6036,8 @@ msgstr "已安装的应用打开时显示"
 msgid "Store is the only page that works offline. Open it now and then while online to keep its list fresh and send queued scans."
 msgstr "只有「书店模式」能离线使用。请时不时在联网时打开它，以更新列表并发送排队的扫码。"
 
-#: app/templates/account.html:72 app/templates/account.html:229
-#: app/templates/account.html:294 app/templates/account.html:354
+#: app/templates/account.html:72 app/templates/account.html:236
+#: app/templates/account.html:301 app/templates/account.html:361
 #: app/templates/fragments/digitization_control.html:65
 #: app/templates/fragments/item_copy_departure.html:68
 #: app/templates/fragments/item_copy_edit.html:114
@@ -6117,8 +6125,8 @@ msgid "Your name also appears on items you finished before today and on finishes
 msgstr "今天之前完成的条目，以及 Hardcover 定时同步带入的完成记录，也会显示你的名字。之后加入书库的人同样能看到。查看者看不到名字。你的评分、日期、手记和未完成的条目仍为私密。"
 
 #: app/templates/account.html:138
-msgid "Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see."
-msgstr "供仪表盘和脚本使用的只读令牌。令牌只能读取 <code>/api/v1</code>，能看到的内容不会超出「查看者」角色。"
+msgid "Tokens for apps, dashboards and scripts. A token works on <code>/api/v1</code> only. It is read-only unless you allow changes."
+msgstr ""
 
 #: app/templates/account.html:140
 msgid "Token name, e.g. homepage"
@@ -6128,41 +6136,49 @@ msgstr "令牌名称，例如 homepage"
 msgid "Create"
 msgstr "创建"
 
-#: app/templates/account.html:152
+#: app/templates/account.html:150
+msgid "Allow changes"
+msgstr ""
+
+#: app/templates/account.html:158
 msgid "This is the only time the token is shown."
 msgstr "令牌只显示这一次，请立即复制保存。"
 
-#: app/templates/account.html:158
+#: app/templates/account.html:164
 #: app/templates/fragments/settings/integrations.html:594
 msgid "Copy"
 msgstr "复制"
 
-#: app/templates/account.html:162
+#: app/templates/account.html:168
 msgid "No tokens yet."
 msgstr "还没有令牌。"
 
-#: app/templates/account.html:170
+#: app/templates/account.html:176
+msgid "can make changes"
+msgstr ""
+
+#: app/templates/account.html:177
 #: app/templates/fragments/settings/users.html:127
 msgid "no library"
 msgstr "无书库"
 
-#: app/templates/account.html:171
+#: app/templates/account.html:178
 msgid "created"
 msgstr "创建于"
 
-#: app/templates/account.html:172
+#: app/templates/account.html:179
 msgid "last used"
 msgstr "最近使用"
 
-#: app/templates/account.html:177
+#: app/templates/account.html:184
 #: app/templates/fragments/settings/data.html:353
 #: app/templates/fragments/settings/users.html:134
 #: app/templates/fragments/sharing_invites.html:71
 msgid "Revoke"
 msgstr "撤销"
 
-#: app/templates/account.html:189 app/templates/account.html:255
-#: app/templates/account.html:319
+#: app/templates/account.html:196 app/templates/account.html:262
+#: app/templates/account.html:326
 #: app/templates/fragments/settings/integrations.html:81
 #: app/templates/fragments/settings/integrations.html:290
 #: app/templates/fragments/settings/integrations.html:394
@@ -6176,36 +6192,36 @@ msgstr "撤销"
 msgid "Saved — leave blank to keep"
 msgstr "已保存——留空则保持不变"
 
-#: app/templates/account.html:189
+#: app/templates/account.html:196
 #: app/templates/fragments/settings/integrations.html:290
 msgid "Your Hardcover API token"
 msgstr "你的 Hardcover API 令牌"
 
-#: app/templates/account.html:191
+#: app/templates/account.html:198
 msgid "Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own."
 msgstr "阅读状态同步、推送、导入和导出都使用这个 Hardcover 账号。每位读者各自关联自己的账号。"
 
-#: app/templates/account.html:193 app/templates/account.html:259
+#: app/templates/account.html:200 app/templates/account.html:266
 #: app/templates/fragments/settings/feature_off_note.html:19
 msgid "Turned off by the server administrator."
 msgstr "已被服务器管理员关闭。"
 
-#: app/templates/account.html:193
+#: app/templates/account.html:200
 msgid "You can still save a token for when it is turned back on."
 msgstr "你仍可以先保存令牌，等功能重新开启时使用。"
 
-#: app/templates/account.html:199
+#: app/templates/account.html:206
 msgid "The server's Hardcover token is in use for your account until you save your own."
 msgstr "在你保存自己的令牌之前，你的账号使用服务器的 Hardcover 令牌。"
 
-#: app/templates/account.html:203
+#: app/templates/account.html:210
 #: app/templates/fragments/settings/integrations.html:38
 #: app/templates/fragments/settings/integrations.html:78
 msgid "API Token"
 msgstr "API 令牌"
 
-#: app/templates/account.html:211 app/templates/account.html:275
-#: app/templates/account.html:340
+#: app/templates/account.html:218 app/templates/account.html:282
+#: app/templates/account.html:347
 #: app/templates/fragments/settings/integrations.html:87
 #: app/templates/fragments/settings/integrations.html:273
 #: app/templates/fragments/settings/integrations.html:296
@@ -6214,7 +6230,7 @@ msgstr "API 令牌"
 msgid "Test"
 msgstr "测试"
 
-#: app/templates/account.html:212 app/templates/account.html:276
+#: app/templates/account.html:219 app/templates/account.html:283
 #: app/templates/fragments/settings/integrations.html:88
 #: app/templates/fragments/settings/integrations.html:297
 #: app/templates/fragments/settings/integrations.html:401
@@ -6224,13 +6240,13 @@ msgstr "测试"
 msgid "Testing..."
 msgstr "正在测试…"
 
-#: app/templates/account.html:218 app/templates/account.html:283
+#: app/templates/account.html:225 app/templates/account.html:290
 #: app/templates/fragments/settings/integrations.html:304
 msgid "Connected as"
 msgstr "已连接为"
 
-#: app/templates/account.html:233 app/templates/account.html:298
-#: app/templates/account.html:358
+#: app/templates/account.html:240 app/templates/account.html:305
+#: app/templates/account.html:365
 #: app/templates/fragments/fill_session_panel.html:38
 #: app/templates/fragments/settings/library.html:138
 #: app/templates/fragments/settings/library.html:212
@@ -6242,72 +6258,72 @@ msgstr "已连接为"
 msgid "Remove"
 msgstr "移除"
 
-#: app/templates/account.html:246
+#: app/templates/account.html:253
 msgid "Hardcover import and export"
 msgstr "Hardcover 导入和导出"
 
-#: app/templates/account.html:255
+#: app/templates/account.html:262
 msgid "Your Audiobookshelf API key"
 msgstr "你的 Audiobookshelf API 密钥"
 
-#: app/templates/account.html:257
+#: app/templates/account.html:264
 msgid "Your finished books are read from this Audiobookshelf account. Each reader connects their own."
 msgstr "你读完的书将从此 Audiobookshelf 账号读取。每个人各自连接自己的账号。"
 
-#: app/templates/account.html:259
+#: app/templates/account.html:266
 msgid "You can still save a key for when it is turned back on."
 msgstr "你仍可先保存密钥，等功能重新开启后使用。"
 
-#: app/templates/account.html:266
+#: app/templates/account.html:273
 #: app/templates/fragments/settings/komga.html:25
 msgid "API key"
 msgstr "API 密钥"
 
-#: app/templates/account.html:280
+#: app/templates/account.html:287
 msgid "An Audiobookshelf administrator can make an API key for your account."
 msgstr "Audiobookshelf 管理员可以为你的账号创建 API 密钥。"
 
-#: app/templates/account.html:307
+#: app/templates/account.html:314
 msgid "Check for finished books"
 msgstr "检查已读完的书"
 
-#: app/templates/account.html:309
+#: app/templates/account.html:316
 msgid "Shows what an import would add. Nothing is changed until you import."
 msgstr "显示导入会添加的内容。导入前不会更改任何内容。"
 
-#: app/templates/account.html:320
+#: app/templates/account.html:327
 msgid "Notifications"
 msgstr "通知"
 
-#: app/templates/account.html:321
+#: app/templates/account.html:328
 msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
 msgstr "你借出条目的逾期提醒，以及你拥有或所属的每个书库的降价汇总和新卷汇总，都会发送到这里。"
 
-#: app/templates/account.html:323
+#: app/templates/account.html:330
 msgid "Lending is turned off, so no reminders are sent."
 msgstr "借出功能已关闭，因此不会发送提醒。"
 
-#: app/templates/account.html:327
+#: app/templates/account.html:334
 #: app/templates/fragments/settings/library.html:283
 msgid "Notification URL (ntfy topic or webhook)"
 msgstr "通知 URL（ntfy 主题或 webhook）"
 
-#: app/templates/account.html:330
+#: app/templates/account.html:337
 #: app/templates/fragments/related_media_search.html:15
 msgid "Format"
 msgstr "格式"
 
-#: app/templates/account.html:332
+#: app/templates/account.html:339
 #: app/templates/fragments/settings/library.html:287
 msgid "ntfy"
 msgstr "ntfy"
 
-#: app/templates/account.html:333
+#: app/templates/account.html:340
 #: app/templates/fragments/settings/library.html:288
 msgid "Webhook (JSON)"
 msgstr "Webhook (JSON)"
 
-#: app/templates/account.html:341
+#: app/templates/account.html:348
 #: app/templates/fragments/settings/library.html:298
 msgid "Sending..."
 msgstr "正在发送…"

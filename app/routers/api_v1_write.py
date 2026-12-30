@@ -13,7 +13,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app import i18n
 from app.auth import require_role
@@ -37,6 +37,7 @@ STATUSES = {
     "duplicate": True,
     "found": True,
     "moved": True,
+    "not_changed": False,
     "not_found": False,
     "not_owned": False,
     "in_trash": False,
@@ -72,6 +73,9 @@ class TokenInfo(BaseModel):
 
 
 class ScanRequest(BaseModel):
+    # A misspelt `mode` must not fall back to `add`.
+    model_config = ConfigDict(extra="forbid")
+
     code: str = Field(min_length=1, max_length=64)
     mode: str = "add"
     media_type: str = "auto"
@@ -94,9 +98,13 @@ def _answer(status: str, *, message: str | None = None, item_id: int | None = No
             "title": title, "authors": authors}
 
 
-def _already_in_library() -> dict:
-    """All a token is told about an item it may not read."""
-    return _answer("duplicate", message=i18n.gettext("Already in the library"))
+def _already_in_library(mode: str) -> dict:
+    """All a token is told about an item it may not read.
+
+    Adding it is a duplicate; any other change was asked for and did not happen.
+    """
+    status = "not_changed" if mode == "move" else "duplicate"
+    return _answer(status, message=i18n.gettext("Already in the library"))
 
 
 def _is_token(request: Request) -> bool:
@@ -133,7 +141,7 @@ def _from_card(response) -> dict:
         title=context.get("title"), authors=context.get("authors"))
 
 
-async def _run(request: Request, handler) -> dict:
+async def _run(request: Request, mode: str, handler) -> dict:
     """Call a Scan page handler and answer as this credential may hear it.
 
     For a token the database refuses every write to a private item while the
@@ -147,12 +155,12 @@ async def _run(request: Request, handler) -> dict:
         except sqlite3.Error:
             if not refused:
                 raise
-            return _already_in_library()
+            return _already_in_library(mode)
     if refused:
-        return _already_in_library()
+        return _already_in_library(mode)
     result = _from_card(response)
     if result["item_id"] and private_guard.is_private(result["item_id"]):
-        return _already_in_library()
+        return _already_in_library(mode)
     return result
 
 
@@ -168,9 +176,11 @@ async def scan(
     if body.media_type != "auto" and body.media_type not in MEDIA_TYPES:
         return _invalid("media_type")
     code = body.code.strip()
-    if _is_token(request) and _names_private_item(code):
-        return _already_in_library()
-    return await _run(request, lambda: items.scan_isbn(
+    # Not asked for add and wishlist: the handler may file this one beside a
+    # private item of another type, and the database refuses what it may not do.
+    if _is_token(request) and body.mode not in ("add", "wishlist") and _names_private_item(code):
+        return _already_in_library(body.mode)
+    return await _run(request, body.mode, lambda: items.scan_isbn(
         request, isbn=code, media_type=body.media_type,
         location_id=body.location_id, platform="", mode=body.mode,
         borrower_id=None, legacy_confirm_isbn13="",

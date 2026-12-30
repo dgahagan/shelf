@@ -221,7 +221,9 @@ that library. It never gets server administration.
 
 A scan answers `{"ok", "status", "message", "item_id", "title", "authors"}`,
 with HTTP `200` whatever the outcome. `ok` says whether the scan found or did
-what was asked. `status` is one of these, and `ok` follows from it:
+what was asked. `status` is one of these, and `ok` follows from it. New statuses
+may be added later, so for one your app does not know, go by `ok`. `message` is
+for people to read, not for programs.
 
 | `status` | `ok` | meaning |
 |---|---|---|
@@ -232,6 +234,7 @@ what was asked. `status` is one of these, and `ok` follows from it:
 | `duplicate` | `true` | Already in the library |
 | `found` | `true` | `lookup` found it |
 | `moved` | `true` | Moved to the location |
+| `not_changed` | `false` | Already in the library, and nothing was changed |
 | `not_found` | `false` | No record for this barcode |
 | `not_owned` | `false` | `move` or `lookup` of something not in the library |
 | `in_trash` | `false` | The item is in Trash; nothing was done |
@@ -240,16 +243,18 @@ what was asked. `status` is one of these, and `ok` follows from it:
 | `needs_choice` | `false` | Shelf needs someone to pick between matches. Nothing was filed; finish on the web |
 | `error` | `false` | Refused; `message` says why |
 
-A scan of an item marked private answers only that it is already in the library
-(`duplicate`, with no id, title or authors), and changes nothing. That holds by
+A scan of an item marked private answers only that it is already in the library,
+with no id, title or authors, and changes nothing: `duplicate` for `add`,
+`wishlist` and `lookup`, and `not_changed` for `move`. A private item of another
+type does not stop `add` or `wishlist` from filing yours. That holds by
 whatever route the scan reaches the item, in Trash or not.
 
 ## Errors
 
 | status | body `error` | when |
 |---|---|---|
-| `401` | `unauthorized` | No credential, a token that is wrong or revoked, or a write with a token that cannot write |
-| `403` | `forbidden` | The signed-in person's role does not allow it |
+| `401` | `unauthorized` | No credential, or a token that is wrong or revoked |
+| `403` | `forbidden` | A write with a token that cannot write, or the signed-in person's role does not allow it |
 | `403` | `feature_disabled` | The route's feature is off. A browser opening the address gets the "turned off" page instead |
 | `404` | `not_found` | No item has this id, it is in Trash, or (for a cover) it has no cover |
 | `422` | `invalid_parameter` | A query parameter or body field is unknown, repeated or out of range |

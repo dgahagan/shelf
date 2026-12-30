@@ -28,24 +28,29 @@ def writer(client, editor_user, db):
 def test_a_read_token_cannot_scan(client, editor_user, db):
     headers = _token(db, editor_user, can_write=False)
     client.cookies.clear()
-    assert _scan(client, headers).status_code == 401
+    resp = _scan(client, headers)
+    # 403, not 401: the token is good, so an app must not drop it as revoked.
+    assert resp.status_code == 403
+    assert (resp.json()["error"], resp.json()["ok"]) == ("forbidden", False)
+    assert resp.headers["cache-control"] == "no-store"
 
 
 def test_a_viewers_write_token_cannot_scan(client, viewer_user, db):
     headers = _token(db, viewer_user, can_write=True)
     client.cookies.clear()
-    assert _scan(client, headers).status_code == 401
+    assert _scan(client, headers).status_code == 403
 
 
-@pytest.mark.parametrize("change", [
-    "UPDATE household_members SET role = 'viewer' WHERE user_id = ?",
-    "DELETE FROM household_members WHERE user_id = ?",
+# Demoted, the token is read-only (403); removed from the library, it is dead (401).
+@pytest.mark.parametrize("change,status", [
+    ("UPDATE household_members SET role = 'viewer' WHERE user_id = ?", 403),
+    ("DELETE FROM household_members WHERE user_id = ?", 401),
 ])
-def test_an_owner_who_loses_the_role_loses_the_write(client, editor_user, db, writer, change):
+def test_an_owner_who_loses_the_role_loses_the_write(client, editor_user, db, writer, change, status):
     assert _scan(client, writer).status_code == 200
     db.execute(change, (editor_user["id"],))
     db.commit()
-    assert _scan(client, writer).status_code == 401
+    assert _scan(client, writer).status_code == status
 
 
 def test_lookup_finds_an_owned_book_without_a_csrf_token(client, db, writer):
@@ -67,8 +72,10 @@ def test_a_private_item_is_only_already_in_the_library(client, db, writer, mode,
     before = tuple(db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone())
     client.cookies.clear()
     resp = _scan(client, writer, mode)
+    # A move moves nothing, so it must not answer `ok`.
+    ok, status = (False, "not_changed") if mode == "move" else (True, "duplicate")
     assert resp.json() == {
-        "ok": True, "status": "duplicate", "message": "Already in the library",
+        "ok": ok, "status": status, "message": "Already in the library",
         "item_id": None, "title": None, "authors": None,
     }
     assert "Secret" not in resp.text
@@ -100,7 +107,21 @@ def test_a_write_token_reaches_nothing_outside_v1(client, writer):
 
 @pytest.mark.parametrize("method", ["put", "patch", "delete"])
 def test_other_methods_stay_refused(client, writer, method):
-    assert client.request(method, SCAN, headers=writer).status_code == 401
+    assert client.request(method, SCAN, headers=writer).status_code == 403
+
+
+def test_a_wrong_token_is_still_unauthorized(client):
+    client.cookies.clear()
+    resp = _scan(client, {"Authorization": "Bearer shelf_wrong"})
+    assert resp.status_code == 401
+
+
+def test_an_unknown_body_field_is_refused_and_nothing_is_filed(client, db, writer):
+    # A misspelt `mode` must not fall back to `add`.
+    resp = client.post(SCAN, json={"code": ISBN, "mod": "lookup"}, headers=writer)
+    assert resp.status_code == 422
+    assert (resp.json()["error"], resp.json()["parameter"]) == ("invalid_parameter", "mod")
+    assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize("mode", ["inventory", "lend", "quick_rate"])
@@ -124,19 +145,19 @@ def test_token_info_says_whether_it_may_write(client, editor_user, db):
 
 
 @pytest.mark.parametrize("has_column", [True, False])
-def test_migration_149_runs_with_or_without_the_column(tmp_path, has_column):
+def test_migration_154_runs_with_or_without_the_column(tmp_path, has_column):
     from app import database
 
     path = tmp_path / "old.db"
     database.prepare_database(path)
     with database.get_db(path) as db:
-        db.execute("DELETE FROM schema_version WHERE version = 149")
+        db.execute("DELETE FROM schema_version WHERE version = 154")
         if not has_column:
             db.execute("ALTER TABLE api_tokens DROP COLUMN can_write")
     database.prepare_database(path)
     with database.get_db(path) as db:
         assert "can_write" in [r["name"] for r in db.execute("PRAGMA table_info(api_tokens)")]
-        assert db.execute("SELECT 1 FROM schema_version WHERE version = 149").fetchone()
+        assert db.execute("SELECT 1 FROM schema_version WHERE version = 154").fetchone()
 
 
 def test_every_status_the_scan_names_is_documented():
