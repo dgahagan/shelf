@@ -21,9 +21,9 @@ from app.database import get_db, get_setting, gc_orphaned_series_meta
 from app.json_body import json_object
 from app.services import finish_together, isbn_holder, membership, reading
 from app.routers.series import MAX_SERIES_NAME
-from app.routers import item_edit_answer, items_browse, items_common
+from app.routers import item_edit_answer, items_book_scan, items_browse, items_common
 from app.routers.item_edit_answer import Refusal
-from app.routers import items_scan_modes, scan_copy_left, scan_inventory
+from app.routers import items_scan_modes, scan_check, scan_copy_left, scan_inventory
 from app.routers import periodicals as periodicals_router
 from app.services import isbn as isbn_svc
 from app.services import rating, series_names, series_number
@@ -38,7 +38,7 @@ from app.services.item_write import (IdentifierInTrash, ItemValueError,
 from app.services import item_write  # _coerce_owned (bulk update), promote_wishlisted (scan), trash_item (delete)
 from app.services import hardcover, covers
 from app.services import detect, edit_form
-from app.services import cover_queue
+from app.services import cover_queue as cover_queue  # the tests patch its queue here; items_book_scan enqueues
 from app.services import legacy_book
 from app.services import periodicals as periodicals_svc
 from app.services import scan_outcome
@@ -218,6 +218,9 @@ async def scan_isbn(
     legacy_supplement: str = Form(""),
     tags: str = Form(""), reading_status: str = Form(""),
     audit_id: str = Form(""),
+    # Annotated, so that a direct call that leaves it out (Shelf Fill, the API)
+    # gets "" and not FastAPI's Form object, which counts as true.
+    check: Annotated[str, Form()] = "",
     _=Depends(require_role("editor")),
 ):
     """Thin wrapper: whatever `_scan_isbn_inner` files takes the default tags and reading status in its own transaction (G118)."""
@@ -225,6 +228,8 @@ async def scan_isbn(
     # page's persisted value, and an int field would 422 on a corrupt one
     # before the handler could ignore it.
     audit_id = numbers.whole(audit_id, 1) if mode == "inventory" else None
+    scan_check.start(request, check=check, code=isbn, mode=mode, location_id=location_id, tags=tags,
+                     reading_status=reading_status, media_type=media_type)
     try:
         with tags_svc.default_tags(tags), item_write.default_reading_status(reading_status):
             return await _scan_isbn_inner(request, isbn, media_type, location_id, platform, mode,
@@ -445,6 +450,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                     "borrower_id": borrower_id,
                     "tags": tags,
                     "reading_status": reading_status,
+                    "check": scan_check.active(request) is not None,
                 },
             )
 
@@ -504,11 +510,15 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
     # it becomes owned (#125). The read and that write share one write lock,
     # taken first (G18); the scan is logged after the block (G3).
     promoted = False
+    asks = scan_check.active(request) is not None  # then a wish is not bought yet
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         existing = isbn_holder.live_item(db, isbn13, media_type)
-        if existing and mode != "wishlist":
+        if existing and mode != "wishlist" and not asks:
             promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
+    if existing and asks:
+        return scan_check.held(request, templates, code=isbn13, log_type=media_type, holder=existing,
+                               key={"isbn": isbn13, "media_type": media_type})
     if existing:
         return items_common._duplicate_card(request, templates, isbn13, media_type, existing, promoted, mode, isbn=isbn13, media_type=media_type)
 
@@ -592,65 +602,10 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                 },
             )
 
-        try:
-            item_id = items_common._save_item(metadata, isbn13, media_type, location_id,
-                                              source, hc_ids, owned=mode != "wishlist")
-        except item_write.ItemValueError as e:  # a stale location (#54): deleted during the lookup
-            return templates.TemplateResponse(request, "fragments/scan_result.html", {"status": "error", "isbn": isbn13, "message": str(e)})
-        except sqlite3.IntegrityError:
-            # A second scan of the same ISBN — a double submit, or two
-            # devices — can win the insert during this request's own
-            # metadata lookup: the same race the duplicate check above
-            # defends against under its write lock, just a wider window.
-            # Re-run that exact check rather than let the UNIQUE violation
-            # reach the caller as a 500 (F-BUG-1).
-            with get_db() as db:
-                db.execute("BEGIN IMMEDIATE")
-                existing = isbn_holder.live_item(db, isbn13, media_type)
-                promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
-            if existing is None:
-                raise
-            return items_common._duplicate_card(request, templates, isbn13, media_type, existing, promoted, mode, isbn=isbn13, media_type=media_type)
-
-        # Queue the cover instead of downloading it in-request. The
-        # hints are the exact three inputs the download used to take, so
-        # the worker runs the same chain this request would have.
-        hc_cover = metadata.get("cover_url") if source == "hardcover" else hc_ids.get("cover_url")
-        cover_queue.enqueue(item_id, hints={
-            "cover_url": metadata.get("cover_url") if source != "hardcover" else None,
-            "cover_id": metadata.get("cover_id"),
-            "hardcover_cover_url": hc_cover,
-        })
-
-
-    # Read the restore flag before the id is used for anything else.
-    status = restore_report.restored_status(
-        item_id, "wishlisted" if mode == "wishlist" else "added")
-    items_common._log_scan(isbn13, media_type, status, item_id, mode)
-
-    card = ({"title": metadata["title"], "authors": metadata.get("authors"),
-             "cover_path": None, "cover_pending": True}
-            if status != "restored" else restore_report.restored_card(item_id))
-    resp = templates.TemplateResponse(
-        request, "fragments/scan_result.html",
-        {
-            "status": status,
-            "isbn": isbn13,
-            **card,
-            "item_id": item_id,
-            "source": source,
-            "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)), "media_type": media_type,
-            # T5 renders these; T4 only has to carry them.
-            "detect_reason": detect_reason,
-            "detect_overrode": detect_overrode,
-            "also_in": items_common._also_in(request, isbn=isbn13, media_type=media_type),
-        },
-    )
-    return resp
-
-
-
-
+    return await items_book_scan.file_book(
+        request, templates, metadata=metadata, source=source, hc_ids=hc_ids, isbn13=isbn13,
+        media_type=media_type, location_id=location_id, mode=mode,
+        detect_reason=detect_reason, detect_overrode=detect_overrode)
 
 
 #: The tag "Save anyway" files an unidentified scan under (library language).

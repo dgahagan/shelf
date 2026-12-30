@@ -43,7 +43,7 @@ from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_db
-from app.routers import items_common, music
+from app.routers import items_common, music, scan_check
 from app.services import fill_sessions, item_add, item_write, musicbrainz, provider_result, restore_report, scan_outcome, upcitemdb
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
@@ -277,10 +277,30 @@ async def file_scan(request: Request, templates, *, release: dict | None, title:
     With a release, `music.insert_release_item` (source `musicbrainz`, the
     `music_releases` row in the same transaction, G118). Without one, the
     title alone (source `upc`), with `enrich_status` saying why.
+
+    A scan that asks first (#340) gets the check card, and nothing is written.
+    A release with too many tracks for its ticket answers with the choice card
+    of that one release, whose pick looks it up again by its exact id.
     """
     upc_key = upc_svc.normalize_upc(upc_norm) if upc_norm else None
     release_id = (release or {}).get("musicbrainz_release_id")
     owned = mode != "wishlist"
+    if scan_check.active(request):
+        record = release or {}
+        year = record.get("release_date") or record.get("first_release_date") or ""
+        return scan_check.answer(
+            request, templates, filer="music",
+            args={"release": release, "title": title, "media_type": media_type, "upc_norm": upc_norm,
+                  "enrich_status": enrich_status, "detect_reason": detect_reason,
+                  "detect_overrode": detect_overrode},
+            shown={"title": record.get("title") or title, "authors": record.get("artist_credit"),
+                   "publisher": record.get("label"), "publish_year": year[:4],
+                   "media_type": media_type, "code": upc_norm},
+            find=lambda db: _guard(db, upc_key, media_type, release_id)[0],
+            slot={"upc": upc_key, "media_type": media_type}, key={"upc": upc_key},
+            too_large=None if release is None else lambda: _choice_card(
+                request, templates, upc_norm=upc_norm, releases=[release],
+                media_types={release_id: media_type}, location_id=location_id, mode=mode))
     existing = None
     item_id = None
     value_error = None

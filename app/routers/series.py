@@ -151,7 +151,7 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         # legacy padded name opens its page with its items.
         # Book rows only, as in the check route (#271).
         local = db.execute(
-            "SELECT id, title, owned, hardcover_book_id, series_position, "
+            "SELECT id, title, owned, hardcover_book_id, series_position, series_label, "
             f"{lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
             f"WHERE {_MATCH_SERIES} AND i.media_type IN {_BOOK_FAMILY_IN}",
             (name, *BOOK_FAMILY_TYPES),
@@ -199,7 +199,7 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
         # can be a correct match at any pass of classify, not even a tie-in
         # whose title equals a novel's (#271).
         local = db.execute(
-            "SELECT id, title, owned, hardcover_book_id, series_position, "
+            "SELECT id, title, owned, hardcover_book_id, series_position, series_label, "
             f"{lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
             f"WHERE {_MATCH_SERIES} AND i.media_type IN {_BOOK_FAMILY_IN}",
             (name, *BOOK_FAMILY_TYPES),

@@ -85,7 +85,7 @@ from app.services import release_notes
 from app.services import update_check
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip
+from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip, scan_check
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -1940,6 +1940,7 @@ app.include_router(saved_searches.router)
 app.include_router(notices.router)
 app.include_router(items_board_games.router)
 app.include_router(items_music_scan.router)
+app.include_router(scan_check.router)
 app.include_router(locations.router)
 app.include_router(location_order.router)
 app.include_router(location_page.router)

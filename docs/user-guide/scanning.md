@@ -125,6 +125,54 @@ their own list, and you see it only in the library, and as the person, it was
 made for. It is gone when you close the tab. If the browser blocks or runs out
 of storage, a reload can lose it too.
 
+## Check before adding
+
+Shelf adds what a barcode names at once. If you would rather see it first, tick
+**Check before adding** below the barcode field. It is there in **Add** and
+**Wishlist** mode, it is off until you tick it, and this device remembers it.
+
+A scan then shows a card with what Shelf found: the cover, title, author,
+publisher, year, type and code, and the location, tags and status it would get.
+If Shelf filed it as another type than you picked, the card says so. **Nothing is
+added until you press Add.** Shelf does not look the item up a second time, so you
+get what the card shows.
+
+- **Add** adds it, or puts it on your wishlist if you scanned in **Wishlist** mode.
+- **Cancel** removes the card. Nothing was added, and the scan is not in **Recent
+  scans**.
+
+You can go on scanning while cards wait. Each card keeps the mode, location, tags
+and status its scan was made with, even if you change them. A line below the
+switch says how many are waiting, such as *2 scans waiting for Add*. A scanner's
+Enter never presses **Add**. Scanning a barcode again does not answer its card
+either: it brings a second one.
+
+A waiting card is good for two hours. After that, **Add** asks you to scan the
+item again. **Reloading or leaving the page drops the cards that wait.** Changing
+the mode does not.
+
+These scans show the card:
+
+- a new item of any type: a book, film, game, record or board game. For an
+  [older book](#legacy-price-point-book-barcodes) it comes once you have typed the
+  five digits;
+- something on your wishlist, scanned in **Add** mode. **Add** marks it as owned;
+- something in Trash. **Add** brings it back as it was.
+
+These do not, because there is nothing to check or the card asks already:
+
+- something you own: you see the existing item, as always;
+- a card with a choice, such as several films, records or board games, or *Is this
+  the book in your hand?*. What you pick is added at once;
+- a new magazine issue, which has a form of its own to confirm;
+- a barcode that was not found;
+- **Add** on a [title search](#title-search-no-barcode) result, and **Add by hand**;
+- every other mode, and [Shelf Fill](shelf-fill.md).
+
+**With the camera**, the result over the picture has **Add** and **Cancel** too.
+**Cancel** starts the camera again. **Scan Next** also does, and leaves the card
+waiting in the list below.
+
 ## Sounds
 
 A scan plays a short sound when Shelf has answered, so you can scan along a
@@ -132,7 +180,7 @@ shelf without looking at the screen:
 
 - **One short note:** done.
 - **Two notes:** look at the screen. It may be a duplicate, a choice for you
-  to make, an item that is in Trash, or a copy that has left.
+  to make, a card that waits for [Add](#check-before-adding), an item that is in Trash, or a copy that has left.
 - **Three falling notes:** it failed. Shelf found nothing for the code, refused
   it, or did not answer. A code that got no answer is listed under the barcode
   field (see [Scans that were not sent](#scans-that-were-not-sent)).
@@ -154,7 +202,7 @@ device last left in one of them opens in **Add**.
 
 | Mode | What happens on each scan |
 |---|---|
-| **Add** | Look up metadata, download the cover, add the item as owned. Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. If a barcode belongs to something you own and to a wish, **Auto** answers with the one you own (see [Media types](#media-types)). Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish. Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
+| **Add** | Look up metadata, download the cover, add the item as owned. To see it before it is added, tick [Check before adding](#check-before-adding). Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. If a barcode belongs to something you own and to a wish, **Auto** answers with the one you own (see [Media types](#media-types)). Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish. Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
 | **Wishlist** | Same lookup, but the item is added to your wishlist, not as owned. A [title search](#title-search-no-barcode) result you add goes on the wishlist too. An item already in your library is left as it is |
 | **Lend** | Pick a borrower first; each scan checks that item out to them. Optional due date |
 | **Return** | Each scan checks the item back in, whoever had it |

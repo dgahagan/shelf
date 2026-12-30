@@ -24,7 +24,7 @@
          data-watched="{{ '1' if s.watched else '' }}"
          data-watch-state="{{ s.watch_state }}"
          {%- if s.next_volume and not s.next_volume.current %}
-         data-next-position="{{ s.next_volume['item'].series_position }}"
+         data-next-position="{{ s.next_volume.at }}"
          {%- endif %}
          {%- if s.next_volume and not s.next_volume.books %}
          data-next-other="1"

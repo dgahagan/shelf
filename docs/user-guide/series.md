@@ -25,7 +25,8 @@ shortcut goes too.
   44a before 44b, and 1.5 between 1 and 2.
 - **Gaps** — positions with no item are flagged when the numbering has holes
   (you have #1, #2 and #4). Only whole numbers count: `44a` fills 44, and
-  `2.5` or `3.10` fill no whole position.
+  `2.5` or `3.10` fill no whole position. [An omnibus](#an-omnibus) fills each
+  volume it lists.
 - **Complete** — mark a series finished so it stops nagging about gaps; the
   badge shows on the card.
 - **Next for you** or **You are on** — the volume to read next, or the one you are
@@ -39,6 +40,25 @@ shortcut goes too.
   series whose name contains what you typed, in any case. **Complete** and
   **Incomplete** then narrow the results further. The **Unassigned** block
   is hidden while a search is active. **Clear** shows every series again.
+
+## An omnibus
+
+One book can hold several volumes. List them in **Series #** on the book's edit
+page: `8, 15, 19` for three volumes, or `1-3` for a range
+([what you can type](items.md)). Lists you typed before Shelf could read them
+count too.
+
+- Every volume in the list counts as yours: in the gaps, in **you own N of …**
+  on the item page, and in Hardcover's list. If the omnibus is on your wishlist,
+  each volume reads **On wishlist**.
+- The omnibus is still one item with one status. When you finish it, you have
+  finished all its volumes.
+- It stands at its first number, in the order and for
+  [your next volume](#your-next-volume). After you finish `8, 15, 19`, the next
+  volume is #9. When you get to #15 later, it is passed over.
+- An omnibus you have not read is suggested for each volume in it.
+- The badge on the **Series** list changes at the next **Refresh**, as for any
+  other change.
 
 ## Where a scanned book's series comes from
 
@@ -114,8 +134,9 @@ library** and shows a link to your item in its place.
 
 A volume counts as yours when it matches Hardcover's book ID or its title,
 or, failing both, the **series position** you gave it, so a translated
-edition or a volume added by ISBN scan is still found. Each of your volumes
-fills one position at most.
+edition or a volume added by ISBN scan is still found. Each of your books
+fills one position at most, and [an omnibus](#an-omnibus) one for each volume it
+lists.
 When [buy links](wishlist-and-store-mode.md#buy-links) are set up, each
 missing volume also carries Bookshop.org and Amazon search links that use
 your own affiliate tags.

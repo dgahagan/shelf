@@ -6,6 +6,34 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.169.0] - 2026-12-30
+
+Two wishes from readers. You can now look at what a scan found before Shelf adds it, and one book can count
+as several volumes of its series. Thank you [@duh0dan](https://github.com/duh0dan) and
+[@originalnunch](https://github.com/originalnunch) for the ideas.
+
+### Added
+
+- **Check before adding.** A new switch on the **Scan** page. When it is on, a scan shows what Shelf found, with
+  **Add** and **Cancel**, and saves nothing until you press **Add**. You can scan a whole pile first and answer
+  the cards afterwards. It also asks before it marks something on your wishlist as bought, or brings an item
+  back from Trash. It works in the camera view too. The switch is off by default, and each device remembers its
+  own choice. A page reload removes the cards that still wait. Shelf Fill does not have it. See
+  [Check before adding](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#check-before-adding)
+  ([#340](https://github.com/dgahagan/shelf/issues/340)).
+- **An omnibus counts as every volume in it.** List the volumes in **Series #** on the edit page, for example
+  `8, 15, 19` or `1-3`. The gaps, your next volume, and the comparison with Hardcover's list then count all of
+  them. It is still one book with one status. Lists you typed before count too. See
+  [An omnibus](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#an-omnibus)
+  ([#354](https://github.com/dgahagan/shelf/issues/354)).
+
+### Changed
+
+- **"You own N of 1–12" on an item's page counts volumes, not items.** Two editions of volume 2 now count once,
+  and a novella such as 2.5 is not counted ([#354](https://github.com/dgahagan/shelf/issues/354)).
+- **API:** `owned_positions` of a series lists every volume of an omnibus, so it can be longer than
+  `owned_count` ([#354](https://github.com/dgahagan/shelf/issues/354)).
+
 ## [0.168.0] - 2026-12-30
 
 This release is about getting the right book. Older US paperbacks have a barcode that names only the
@@ -11089,6 +11117,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.169.0]: https://github.com/dgahagan/shelf/releases/tag/v0.169.0
 [0.168.0]: https://github.com/dgahagan/shelf/releases/tag/v0.168.0
 [0.167.0]: https://github.com/dgahagan/shelf/releases/tag/v0.167.0
 [0.166.0]: https://github.com/dgahagan/shelf/releases/tag/v0.166.0

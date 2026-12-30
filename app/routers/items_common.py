@@ -19,7 +19,6 @@ attribute, and a from-import binds a copy that patching cannot reach.
 import html
 import json
 import logging
-import sqlite3
 from contextlib import nullcontext
 
 import httpx
@@ -40,7 +39,7 @@ from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_items_fields
 from app.services.item_write import update_item_fields as update_item_fields  # the two cover pickers call it here
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
-from app.services import fill_sessions, lists, restore_report
+from app.services import fill_sessions, lists
 
 logger = logging.getLogger(__name__)
 
@@ -577,21 +576,26 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     # This is the primary promotion site (#125, triage codex-R2) — most
     # existing UPCs are caught here, not at the race guards below — so the
     # write lock and the promote have to live here too (G18): BEGIN IMMEDIATE
-    # first, the promote inside the block, `_log_scan` after it (G3).
+    # first, the promote inside the block, `_log_scan` after it (G3). A scan
+    # that asks before it adds buys nothing here: its card asks (#340).
+    from app.routers import items_board_games, items_film_scan, items_music_scan, scan_check
+    asks = scan_check.active(request) is not None
     promoted = False
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         existing = _find_barcode_row(db, upc_key, media_type)
-        if existing and mode != "wishlist":
+        if existing and mode != "wishlist" and not asks:
             promoted = item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
+    if existing and asks:
+        return scan_check.held(request, templates, code=upc_norm, log_type=existing["media_type"],
+                               holder=existing, key={"upc": upc_key})
     if existing:
         return _duplicate_card(request, templates, upc_norm, existing["media_type"], existing, promoted, mode, upc=upc_key)
 
     # --- Board games ask GameUPC, not UPC Item DB (#167): a Board Game pick
     # always, Auto once board games are set up (see `route_scan`). Below the
     # duplicate check, so a game already on the shelf costs no lookup. A music
-    # pick asks MusicBrainz first (#251). Deferred: both routers import this module.
-    from app.routers import items_board_games, items_film_scan, items_music_scan
+    # pick asks MusicBrainz first (#251).
     routed = await items_board_games.route_scan(request, templates, upc_norm, media_type, location_id, mode=mode)
     if routed is not None:
         return routed
@@ -761,87 +765,12 @@ async def _scan_upc_game(request: Request, templates, upc_norm: str, product: di
     # No `has_provider`: a video game always has IGDB.
     enrich_status = scan_outcome.enrich_status(igdb_result)
 
-    # Save item — IGDB metadata if found, else title-only under the barcode's
-    # title field (F1: `game_queries` puts it first)
-    source = "igdb" if metadata else "upc"
-    game_title = metadata["title"] if metadata else queries[0]
+    from app.routers import items_game_scan  # deferred: it imports this module
+    return await items_game_scan.file_game(
+        request, templates, metadata=metadata, fallback_title=queries[0], upc_norm=upc_norm,
+        location_id=location_id, platform=platform, mode=mode, enrich_status=enrich_status,
+        detect_reason=detect_reason, detect_overrode=detect_overrode)
 
-    # `G18` — guard-then-write, exactly as on the film branch above: take the
-    # write lock before the duplicate query so the check and the insert see one
-    # state, and turn a lost race into the duplicate card rather than a 500.
-    upc_key = upc_svc.normalize_upc(upc_norm)
-    existing = None
-    item_id = None
-    value_error = None
-    with get_db() as db:
-        db.execute("BEGIN IMMEDIATE")
-        existing = _find_upc_row(db, upc_key, "video_game")
-        if existing is None:
-            try:
-                item_id = insert_item(
-                    db,
-                    title=game_title,
-                    description=metadata.get("description") if metadata else None,
-                    media_type="video_game",
-                    publisher=metadata.get("publisher") if metadata else None,
-                    publish_year=metadata.get("publish_year") if metadata else None,
-                    series_name=metadata.get("series_name") if metadata else None,
-                    platform=platform,
-                    location_id=location_id,
-                    upc=upc_key,
-                    source=source,
-                    owned=0 if mode == "wishlist" else 1,
-                    wishlisted=(mode == "wishlist"),
-                )
-            except ItemValueError as e:  # unknown platform or stale location (#54)
-                value_error = str(e)
-            except sqlite3.IntegrityError:
-                existing = _find_upc_row(db, upc_key, "video_game")
-                if existing is None:
-                    raise
-        promoted = bool(existing) and mode != "wishlist" and item_write.promote_wishlisted(db, existing["id"], location_id=location_id)
-
-    # Outside the write transaction — _log_scan opens its own connection.
-    if value_error:
-        _log_scan(upc_norm, "video_game", "error", None, mode)
-        return templates.TemplateResponse(
-            request, "fragments/scan_result.html",
-            {"status": "error", "isbn": upc_norm, "message": value_error},
-        )
-    if existing:
-        return _duplicate_card(request, templates, upc_norm, "video_game", existing, promoted, mode, upc=upc_key)
-
-    # Download cover — skipped on a restored row that already has one, the
-    # same rule as the film branch above.
-    cover_path = None
-    cover_url = metadata.get("cover_url") if metadata else None
-    if cover_url and not restore_report.keeps_stored_cover(item_id):
-        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-            cover_path = await covers._download_to_item(item_id, cover_url, client)
-        if cover_path:
-            with get_db() as db:
-                covers.set_item_cover(db, item_id, cover_path, touch=False)
-
-    status = restore_report.restored_status(item_id, "wishlisted" if mode == "wishlist" else "added")
-    _log_scan(upc_norm, "video_game", status, item_id, mode)
-
-    resp = templates.TemplateResponse(
-        request, "fragments/scan_result.html",
-        {
-            "status": status, "isbn": upc_norm,
-            **({"title": game_title,
-                "authors": metadata.get("developer") if metadata else None,
-                "cover_path": cover_path}
-               if status != "restored" else restore_report.restored_card(item_id)),
-            "item_id": item_id,
-            "source": source, "media_type_label": i18n.gettext("Video Game"), "media_type": "video_game",
-            # T5 renders these; T4 only has to carry them.
-            "detect_reason": detect_reason, "detect_overrode": detect_overrode,
-            "enrich_status": enrich_status, "enrich_provider": "IGDB",
-            "also_in": _also_in(request, upc=upc_key),
-        },
-    )
-    return resp
 
 
 def _manual_form_locations():

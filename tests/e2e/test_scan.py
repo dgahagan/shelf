@@ -1018,8 +1018,8 @@ def test_camera_overlay_reads_the_right_fields_through_a_real_scan_with_a_notice
 def test_a_cover_less_overlay_result_requests_no_cover(live_server, authed_page):
     """`x-show` hides the element; it does not stop `:src` from evaluating.
 
-    `scan.js:242` assigns `cover: null` whenever the card carries no cover, so
-    the unguarded binding `'/' + scanResult.cover` produced the string
+    scan.js assigns `cover: null` whenever the card carries no cover, so an
+    unguarded binding that built a path from it produced the string
     `/null` and the browser fetched it — a 404 on every camera scan of a
     cover-less result. Alpine removes an attribute bound to `null`, so the
     guarded binding emits no `src` at all.
@@ -1054,7 +1054,7 @@ def test_an_overlay_result_with_a_cover_still_requests_it(live_server, authed_pa
         "() => { const root = document.querySelector('[x-data=\"scanPage\"]');"
         " Alpine.$data(root).cameraActive = true;"
         " Alpine.$data(root).scanResult = {ok: true, warn: false, label: 'added',"
-        "     title: 'Goodfellas', authors: null, cover: 'covers/7.jpg',"
+        "     title: 'Goodfellas', authors: null, cover: '/covers/7.jpg',"
         "     isbn: '085391163121'}; }"
     )
     cover = authed_page.locator("img[alt=''][src='/covers/7.jpg']")

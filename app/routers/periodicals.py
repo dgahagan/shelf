@@ -12,7 +12,7 @@ from app.auth import page_owner as request_page_owner, require_role
 from app.features import feature_enabled, require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES
 from app.database import get_db, get_setting
-from app.routers import items_common
+from app.routers import items_common, scan_check
 from app.services import cover_queue, item_add, periodical_google, periodical_records, periodical_scan, periodicals
 from app.services import restore_report
 from app.services.item_write import UnknownLocationError, insert_item, validated_location_id
@@ -189,17 +189,21 @@ async def render_scan_candidate(
         return HTMLResponse(i18n.gettext("Not a valid periodical barcode"), status_code=400)
 
     bought = False
+    asks = scan_check.active(request) is not None  # then a wish is not bought yet (#340)
+    already = {"message": i18n.gettext("This periodical issue is already in the collection")}
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")  # G18: a held wish is bought below
         existing = _find_periodical_item(db, raw)
-        if existing:
+        if existing and not asks:
             bought = item_add.answer_holder(
                 db, existing["id"], owned=mode != "wishlist", location_id=location_id).bought
+    if existing and asks:
+        return scan_check.held(request, templates, code=serial.full_code, log_type="magazine",
+                               holder=existing, key={}, extra=already)
     if existing:
         return items_common._duplicate_card(
             request, templates, serial.full_code, "magazine", existing, bought, mode,
-            extra=None if bought else {
-                "message": i18n.gettext("This periodical issue is already in the collection")},
+            extra=None if bought else already,
         )
 
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:

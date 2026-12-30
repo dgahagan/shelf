@@ -284,6 +284,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT title FROM items WHERE id = ? AND deleted_at IS NOT NULL": 1,
+        # trashed_record — what the check card of a scan shows of the item in
+        # Trash that Add would restore. The view hides exactly that row.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT id, title, subtitle, authors, publisher, publish_year, cover_path, media_type "
+        "FROM items WHERE id = ? AND deleted_at IS NOT NULL": 1,
         # _write_personal — the funnel's user_item_state upsert (Households
         # 2b). It selects the item ids with the item statement's own WHERE,
         # and _execute_update's UPDATE matches trashed rows too, so the view

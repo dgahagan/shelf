@@ -44,7 +44,9 @@ var SCAN_WARN_STATUSES = [
 // the card below lists them and nothing is filed yet.
 // 'film_choice' is a film barcode whose TMDb match is doubtful: the card
 // below lists the candidates and nothing is filed yet.
-var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm', 'board_game_choice', 'music_choice', 'film_choice', 'put_aside'];
+// 'scan_check' is a scan made with "Check before adding" on: the card shows what
+// was found, and nothing is filed before Add.
+var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm', 'board_game_choice', 'music_choice', 'film_choice', 'scan_check', 'put_aside'];
 
 // `ok` promises that nothing is left to do, so an item filed without its place
 // on the shelf is a `warn`, whatever its status:

@@ -75,7 +75,17 @@ its home.
   **Series #** keeps what you type: `44a`, `3.10` and `3.6-8` stay exactly
   as written. It must start with a number, which Shelf uses to find gaps
   and to match Hardcover's volumes (`44a` counts as 44, `3.10` as 3.1).
-  Clear the field to remove it. On the item page, the series name opens
+  Clear the field to remove it.
+
+  For an omnibus, list its volumes: `8, 15, 19`, `1-3` or `1-3, 5`. Every
+  volume then counts as yours in the [series](series.md#an-omnibus). Put a
+  space after each comma, because `3,5` can also mean 3.5. (`8,15,19`, with
+  three numbers or more, works too.) You can also use `;`, `&` or `+`. A range
+  runs between two whole numbers and holds 100 volumes at most. Any other text,
+  such as `3.6-8`, counts as its first number only. The field takes 32
+  characters, and a book belongs to one series.
+
+  On the item page, the series name opens
   [that series' own page](series.md#a-series-own-page).
 
   **Fill details from Audible** appears on an audiobook that has an ASIN, for

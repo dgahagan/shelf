@@ -2175,7 +2175,11 @@ series progress. `series_label` (TEXT) holds what the user typed (`3.10`,
 a label is shown only while its leading number still equals
 `series_position`, so a provider that overwrites the number never has to
 clear the label — the display falls back to the number. Members sort
-naturally over the displayed text (3.9 < 3.10). `app/services/series_number.py`
+naturally over the displayed text (3.9 < 3.10). A label can list the volumes of
+an omnibus (`8, 15, 19`, `1-3`). `series_number.volumes` is the one reader of
+such a list, and the completeness check, the gaps and the next volume count
+with it instead of the bare position, so a query for them selects both columns.
+`app/services/series_number.py`
 owns the rule; templates use its `series_number` filter. Its `sort_text` gives
 the same order as a text, which `get_db()` registers as the SQLite function
 `series_sort_text` for Browse's series sort; like `book_lang_key`, it may appear
@@ -3286,6 +3290,26 @@ refused, resolves as `unproved` and is shown for
 confirmation, never filed by itself. In Add and Wishlist a picked type outside
 the book family skips the interception (`applies_to_pick`), except for
 Scholastic's prefix; the modes for existing items ignore the pick.
+
+**A scan can stop before it writes** (#340). With *Check before adding* on, the Scan
+form sends `check=1`, and in Add and Wishlist mode `items.scan_isbn` sets
+`request.state.scan_check` (`scan_check.start`). Nothing else sets it: a pick on a
+choice card, Shelf Fill and a direct call of `scan_isbn` file at once. The lookup runs
+as always. Each function that would then file the item looks at
+`scan_check.active(request)` first and answers with `routers/scan_check.answer`
+instead: the `scan_check` card, or the normal duplicate card if the item is owned.
+`scan_check.held` does the same for an item found before the lookup, so that a wish is
+not bought by the scan. The card holds everything Add needs in a **signed ticket**
+(`services/scan_check.py`): the scan's own mode, location, tags and status, the name of
+the filing function and its arguments. It is a JWT under a key of its own, valid for two hours for one
+person, library, reader and session, and 256 KB at most. No table and no `scan_log` row is written.
+**`POST /api/scan/add`** takes the ticket alone and calls that same function, without the
+stop. So the result is the one a plain scan gives, with no second metadata lookup, and
+the function's duplicate check under the write lock makes a second press harmless. The
+functions are `items_book_scan.file_book`, `items_game_scan.file_game`,
+`items_film_scan.file_film`, `items_music_scan.file_scan`, `items_board_games._file_game`
+and `scan_check._buy`; their arguments must survive JSON. A music release too large for
+a ticket gets the choice card with that one release, whose pick looks it up again.
 
 UPCs go to **UPC Item DB** (`services/upcitemdb.py`) for a retail product,
 then TMDb (film or TV), IGDB (game) or MusicBrainz (music). The endpoint is
@@ -5196,6 +5220,7 @@ two independent changes together pushed the module past the cap.
 `items_film_scan.py` is a third of this shape: the film tail of the UPC scan,
 moved out of `items_common.py` at that module's own size cap. It declares no
 router; `/api/dvds/add` and `/api/shelf-fill/film-pick` call its `pick_film`.
+`items_book_scan.py` and `items_game_scan.py` hold the same tail for a book and a game.
 
 - **Every `items` column has a declared merge rule, and the kept item mirrors
   its primary copy.** `item_merge.MERGE_RULES` names each column's rule: fill

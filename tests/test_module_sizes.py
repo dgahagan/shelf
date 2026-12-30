@@ -27,6 +27,8 @@ LIMITS = {
     "app/routers/items_scan_modes.py": (400, "one module per mode, if it comes to that"),
     "app/routers/scan_inventory.py": (300, "one arm per module — plan 2 rewrites this one"),
     "app/routers/items_common.py": (900, "move domain logic to app/services/"),
+    "app/routers/items_book_scan.py": (200, "it files one book; a lookup belongs in items.py"),
+    "app/routers/items_game_scan.py": (200, "it files one game; the IGDB lookup belongs in items_common.py"),
     "app/routers/items_covers.py": (600, "split the bulk-sweep routes out"),
     "app/routers/cover_review.py": (400, "split the queue's actions from its page"),
     "app/routers/cover_review_actions.py": (300, "one verb per module if it grows again"),

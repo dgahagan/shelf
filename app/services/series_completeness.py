@@ -12,7 +12,7 @@ import json
 import math
 from dataclasses import asdict
 
-from app.services import buy_links
+from app.services import buy_links, series_number
 
 _TYPOGRAPHIC = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
 
@@ -36,7 +36,8 @@ def classify(books, local) -> list[str]:
 
     `books` is Hardcover's list (each with `hardcover_book_id`, `title` and
     `series_position`). `local` is any sequence of mappings with `id`,
-    `title`, `owned`, `wishlisted`, `hardcover_book_id` and `series_position`.
+    `title`, `owned`, `wishlisted`, `hardcover_book_id`, `series_position` and
+    `series_label`, which lists the volumes of an omnibus.
     Neither is modified. Callers pass book rows only: Hardcover lists books,
     so a game row is never a correct match (#271).
     """
@@ -48,17 +49,24 @@ def classify(books, local) -> list[str]:
     # an owned volume reads as missing (#166). The position it was shelved at
     # is still a series fact.
     by_pos: dict[float, list] = {}
+    held = {r["id"]: series_number.volumes(r["series_position"], r["series_label"]) for r in local}
     for r in local:
-        pos = position(r["series_position"])
-        if pos is not None:
+        for pos in held[r["id"]]:
             by_pos.setdefault(pos, []).append(r)
 
     # Pass 1: id and title matches. They run over every book before any
     # position fallback, so a row a later book matches by id or title is
     # already claimed when the fallback looks for a candidate — one local
     # book cannot fill two positions, whatever order Hardcover lists them in.
+    # An omnibus fills each of its volumes once, so claims are (row, volume): a
+    # match takes the volume it stands at, or the only one the row has.
     matches = [by_hc_id.get(b["hardcover_book_id"]) or by_title.get(title_key(b["title"])) for b in books]
-    claimed = {m["id"] for m in matches if m}
+    claimed = {
+        (m["id"], pos)
+        for b, m in zip(books, matches) if m
+        for pos in held[m["id"]]
+        if len(held[m["id"]]) == 1 or pos == position(b["series_position"])
+    }
 
     # Pass 2: the position fallback. An owned row wins a shared position over
     # an unowned one, and that rule holds for a position an id/title match
@@ -69,13 +77,13 @@ def classify(books, local) -> list[str]:
         if matches[i] is not None and matches[i]["owned"]:
             continue
         pos = position(b["series_position"])
-        free = [r for r in by_pos.get(pos, ()) if r["id"] not in claimed] if pos is not None else []
+        free = [r for r in by_pos.get(pos, ()) if (r["id"], pos) not in claimed] if pos is not None else []
         candidate = next((r for r in free if r["owned"]), None)
         if candidate is None and matches[i] is None:
             candidate = free[0] if free else None
         if candidate is not None:
             matches[i] = candidate
-            claimed.add(candidate["id"])
+            claimed.add((candidate["id"], pos))
 
     statuses = []
     for match in matches:

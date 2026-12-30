@@ -59,11 +59,12 @@
         {# So that the route can tell a type changed here from one changed in another tab. #}
         <input type="hidden" name="drawn_media_type" value="{{ item.media_type }}">
 
-        {% macro field(name, label, value, type="text", placeholder="", step="", inputmode="") %}
+        {% macro field(name, label, value, type="text", placeholder="", step="", inputmode="", help="") %}
         <div>
             <label for="{{ name }}" class="block text-sm font-medium text-shelf-muted mb-1">{{ label }}</label>
-            <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if step %} step="{{ step }}"{% endif %}
+            <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if step %} step="{{ step }}"{% endif %}{% if help %} aria-describedby="{{ name }}-help"{% endif %}
                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+            {% if help %}<p id="{{ name }}-help" class="text-xs text-shelf-muted mt-1">{{ help }}</p>{% endif %}
         </div>
         {% endmacro %}
 
@@ -207,7 +208,7 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {{ field("series_name", _("Series"), item.series_name) }}
-                {{ field("series_position", _("Series #"), item|series_number, type="text") }}
+                {{ field("series_position", _("Series #"), item|series_number, type="text", help=_("For an omnibus, list its volumes: 8, 15, 19 or 1-3")) }}
                 {{ field("page_count", _("Pages"), item.page_count, type="number") }}
             </div>
         </section>

@@ -93,6 +93,42 @@ def test_the_stored_list_shows_on_load_with_no_click(live_server, authed_page):
         _drop_meta(data_dir, name)
 
 
+def test_a_list_typed_as_the_series_number_counts_every_volume(live_server, authed_page):
+    """#354: an omnibus holds #8, #15 and #19 once they are typed in Series #."""
+    base, data_dir = live_server["url"], live_server["data_dir"]
+    name = "Omnibus Typed Saga"
+    item = insert_item(data_dir, title="Omnibus Typed Book", isbn=None,
+                       series_name=name, series_position=8, owned=1)
+    _store_books(data_dir, name, [
+        {"hardcover_book_id": 919200 + n, "title": f"Omnibus Part {n}", "authors": "A. Writer",
+         "cover_url": None, "year": 2001, "series_position": n, "_missing": n != 8}
+        for n in (8, 9, 15, 19)])
+    owned = authed_page.get_by_test_id("series-book-owned").filter(visible=True)
+    try:
+        authed_page.goto(f"{base}/series/{quote(name)}")
+        expect(owned).to_have_count(1)
+
+        authed_page.set_viewport_size({"width": 360, "height": 740})
+        authed_page.goto(f"{base}/item/{item}/edit")
+        number = authed_page.get_by_label("Series #")
+        expect(number).to_have_accessible_description("For an omnibus, list its volumes: 8, 15, 19 or 1-3")
+        expect(authed_page.locator("#series_position-help")).to_be_visible()
+        assert authed_page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+        number.fill("8, 15, 19")
+        with authed_page.expect_navigation():
+            authed_page.get_by_test_id("save-btn").click()
+        expect(authed_page.get_by_test_id("series-progress")).to_contain_text("you own 3 of 1–19")
+
+        authed_page.goto(f"{base}/series/{quote(name)}")
+        expect(owned).to_have_count(3)
+        missing = authed_page.get_by_test_id("series-missing-row").filter(visible=True)
+        expect(missing).to_have_count(1)
+        expect(missing).to_contain_text("Omnibus Part 9")
+    finally:
+        _drop_meta(data_dir, name)
+
+
 def test_remove_all_on_the_page_lands_on_the_list(live_server, authed_page):
     base, data_dir = live_server["url"], live_server["data_dir"]
     name = "Vanish Page Saga"

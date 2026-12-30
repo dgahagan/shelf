@@ -10277,3 +10277,21 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
   volume, with 1,694 readers, was dropped, and a Spanish edition with 14 took its place.
 - **Verify:** `python -m pytest tests/test_hardcover_roles.py -q`.
 - **Status:** covered by that file.
+
+## G336 — When a scan gets a new way to file an item, or `scan_isbn` a new caller
+
+- **Rule:** a function that files what a scan found asks `scan_check.active(request)` before its
+  first write, and answers with `scan_check.answer` (or `held`, for an item found before the
+  lookup). Give it a row in `_filers()` and in `KINDS` of `tests/test_scan_check.py`. Only
+  `items.scan_isbn` may call `scan_check.start`, and a caller that cannot show the card (Shelf
+  Fill, the API) does not pass `check`. Declare it `Annotated[str, Form()] = ""`: with
+  `= Form("")` a direct call gets the Form object, which counts as true.
+- **Rule:** a filing function's arguments are in tickets signed up to two hours ago, also across
+  an upgrade. When you rename or remove one, or change what one means, change the key's label in
+  `services/scan_check.py` too, so that an old ticket is refused and not read wrongly.
+- **Why:** without the stop the item is filed although "Check before adding" is on, and no error
+  says so.
+- **Evidence:** built for #340 on 2026-12-30. The barcode checks in `items_common._scan_upc` and
+  `periodicals.render_scan_candidate` bought a wish before any lookup, so both needed the stop.
+- **Verify:** `python -m pytest tests/test_scan_check.py -q -k "writes_nothing or files_at_once"`.
+- **Status:** covered by that file, for the kinds it lists.

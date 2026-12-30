@@ -52,7 +52,7 @@ from fastapi import Request
 from app import i18n, numbers
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_setting
-from app.routers import items_common
+from app.routers import items_common, scan_check
 from app.services import (
     covers, item_write, provider_result, restore_report, scan_outcome, title_lookup, tmdb, upcitemdb,
 )
@@ -241,9 +241,25 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
 
     `disc_format` is written by the insert alone: a duplicate, a promoted
     wishlist film and a restored one keep the value they have.
+
+    A scan that asks first (#340) gets the check card, and nothing is written.
+    A pick on a choice card never asks: choosing was the check.
     """
     if media_type != "dvd":
         disc_format = None
+    if scan_check.active(request):
+        return scan_check.answer(
+            request, templates, filer="film",
+            args={"metadata": metadata, "source": source, "media_type": media_type,
+                  "upc_norm": upc_norm, "upc_key": upc_key, "enrich_status": enrich_status,
+                  "enrich_provider": enrich_provider, "detect_reason": detect_reason,
+                  "detect_overrode": detect_overrode, "disc_format": disc_format},
+            shown={"title": metadata["title"], "authors": metadata.get("authors"),
+                   "publish_year": metadata.get("publish_year"),
+                   "cover_url": scan_check.cover_address(metadata.get("cover_url")),
+                   "media_type": media_type, "code": upc_norm},
+            find=lambda db: items_common._find_upc_row(db, upc_key, media_type),
+            slot={"upc": upc_key, "media_type": media_type}, key={"upc": upc_key})
     # --- Duplicate check, part 2 of 2: media_type-keyed, under the write lock.
     #
     # `G18` — this is a guard-then-write route. The barcode-alone pre-check at

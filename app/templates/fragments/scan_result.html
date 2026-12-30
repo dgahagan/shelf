@@ -94,6 +94,10 @@
         {%- if fill_entry %}
         <input type="hidden" name="fill_entry" value="{{ fill_entry }}">
         {%- endif %}
+        {%- if check %}
+        {# The digits are not a check of the book they name, so that scan asks too. #}
+        <input type="hidden" name="check" value="1">
+        {%- endif %}
         {# `required` and not `pattern` alone: pattern does not reject an empty
            value, so without it "Look it up" on an untouched field posts and the
            same card comes back with nothing to say (diff-review codex B2).

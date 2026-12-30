@@ -351,6 +351,13 @@
         // In the capture phase, so the focus has left the pressed button before
         // app.js disables it (G237).
         document.addEventListener('shelf:camera-scan', function () { byCamera = true; });
+        // Cancel on a check card sends nothing, but the card and its button are gone,
+        // and the focus with them (scan.js).
+        document.addEventListener('shelf:scan-cancelled', function () {
+            if (byCamera || cameraOpen) return;
+            taken++;
+            field.focus({ preventScroll: true });
+        });
         document.addEventListener('shelf:camera-open', function (evt) { cameraOpen = evt.detail; });
         document.addEventListener('htmx:beforeRequest', function (evt) {
             var d = evt.detail;

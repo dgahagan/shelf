@@ -1071,6 +1071,30 @@ def _restore_default_status(db, item_id: int, status: str) -> None:
         update_item_fields(db, item_id, {"reading_status": status})
 
 
+def trashed_record(db, item_id: int) -> dict | None:
+    """What the card of a scan that asks first shows of an item **in Trash**,
+    or None. A restore leaves every stored field alone, so the card shows the
+    stored ones and not the provider's."""
+    row = db.execute(
+        "SELECT id, title, subtitle, authors, publisher, publish_year, cover_path, media_type "
+        "FROM items WHERE id = ? AND deleted_at IS NOT NULL "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (item_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def trashed_holder(db, values: Mapping[str, Any]) -> dict | None:
+    """`trashed_record` of the item in Trash that an insert of `values` would
+    restore, or None. `values` holds the media type and the identifiers as the
+    insert would claim them: an ISBN-13, or a barcode in its stored form."""
+    pair = isbn_svc.canonical_isbn_pair(values["isbn"]) if values.get("isbn") else None
+    if pair is not None:
+        values = {**values, "isbn": pair[0], "isbn10": pair[1]}
+    hit = _trashed_twin(db, values)
+    return trashed_record(db, hit[0]["id"]) if hit is not None else None
+
+
 def trashed_title(db, item_id: int) -> str | None:
     """The title of `item_id` **if it is in Trash**, else None.
 

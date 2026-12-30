@@ -43,11 +43,10 @@ from app.services import tiling
 from app.services import buy_links as buy_links_svc
 from app.services import custom_links as custom_links_svc
 from app.services import release_radar
-from app.services import series_completeness
+from app.services import series_completeness, series_list
 from app.services import local_day, wrapups
 from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
-from app.routers.series import find_gaps
 from app.routers import journal as journal_routes
 from app.routers import related_media
 from app.services import copy_departures, item_copies, item_template, item_write
@@ -454,13 +453,15 @@ async def item_detail(
         series_progress = None
         if item["series_name"] and item["series_name"].strip():
             siblings = db.execute(
-                "SELECT owned, series_position FROM items_live "
+                "SELECT owned, series_position, series_label FROM items_live "
                 "WHERE series_name = ? COLLATE NOCASE",
                 (item["series_name"],),
             ).fetchall()
-            positions = [r["series_position"] for r in siblings]
-            whole = [int(p) for p in positions
-                     if isinstance(p, (int, float)) and float(p).is_integer() and p >= 1]
+            # Volumes, not rows: an omnibus holds several, and two editions of
+            # one volume are one.
+            volumes = series_list.held_volumes(siblings)
+            whole = {int(n) for n in volumes if n.is_integer() and n >= 1}
+            owned = whole.intersection(series_list.held_volumes(r for r in siblings if r["owned"]))
             meta = db.execute(
                 "SELECT hc_total, hc_books FROM series_meta_live "
                 "WHERE name = ? COLLATE NOCASE",
@@ -472,10 +473,10 @@ async def item_detail(
                     and series_completeness.parse_stored_books(meta["hc_books"]) is None:
                 meta = None
             series_progress = {
-                "count": len(siblings),
-                "owned": sum(1 for r in siblings if r["owned"]),
+                "count": max(len(siblings), len(volumes)),
+                "owned": len(owned),
                 "top": max(whole) if whole else None,
-                "gaps": find_gaps(positions),
+                "gaps": series_list.find_gaps(volumes),
                 "hc_total": meta["hc_total"] if meta else None,
             }
         # The list-price line reads history only for the live item on screen;

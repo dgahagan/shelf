@@ -139,6 +139,11 @@ Sources disagree. **Edit** the record; **Find cover** for another image;
 **Fetch synopsis** if the description is missing. For German books, make
 sure you're on 0.11+ (DNB source).
 
+**A scan adds the wrong book, film or game.** Some barcodes stand for more than one
+item, and some product records are wrong. Move the item to Trash, and add the right one
+by title or by its printed ISBN. To see what Shelf found before it is added, tick
+[Check before adding](user-guide/scanning.md#check-before-adding) on the Scan page.
+
 **A German title or author shows small boxes, and a search for the full
 title finds nothing.** DNB marks a title's leading article and a name's
 particle with invisible non-sorting characters, and before 0.27.2 they were

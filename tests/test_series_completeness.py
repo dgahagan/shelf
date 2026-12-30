@@ -9,9 +9,9 @@ import copy
 from app.services import buy_links, series_completeness as sc
 
 
-def _local(id_, title, pos=None, *, owned=1, wishlisted=0, hc_id=None):
+def _local(id_, title, pos=None, *, label=None, owned=1, wishlisted=0, hc_id=None):
     return {"id": id_, "title": title, "owned": owned, "wishlisted": wishlisted,
-            "hardcover_book_id": hc_id, "series_position": pos}
+            "hardcover_book_id": hc_id, "series_position": pos, "series_label": label}
 
 
 def _book(hc_id, title, pos, authors="A"):
