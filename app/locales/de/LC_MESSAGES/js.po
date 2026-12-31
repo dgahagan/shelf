@@ -26,7 +26,7 @@ msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wu
 msgid "This page is open for another person or library. Nothing was saved."
 msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gespeichert."
 
-#: static/js/app.js:172 static/js/app.js:350 static/js/app.js:418
+#: static/js/app.js:172 static/js/app.js:364 static/js/app.js:432
 #: static/js/browse.js:53
 msgid "Done"
 msgstr "Erledigt"
@@ -35,50 +35,50 @@ msgstr "Erledigt"
 msgid "Copy this link:"
 msgstr "Diesen Link kopieren:"
 
-#: static/js/app.js:301
+#: static/js/app.js:315
 msgid "Number pad"
 msgstr "Zahlenblock"
 
-#: static/js/app.js:301
+#: static/js/app.js:315
 msgid "Full keyboard"
 msgstr "Vollständige Tastatur"
 
-#: static/js/app.js:588 static/js/browse.js:972 static/js/components-item.js:24
+#: static/js/app.js:602 static/js/browse.js:972 static/js/components-item.js:24
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
 
-#: static/js/app.js:591
+#: static/js/app.js:605
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Das überschreitet das Limit von {size} MB"
 
-#: static/js/app.js:594
+#: static/js/app.js:608
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: static/js/app.js:721 static/js/components-item.js:33
+#: static/js/app.js:735 static/js/components-item.js:33
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr "Das hat nicht geklappt. Lade die Seite neu, um zu sehen, was gespeichert ist, und versuche es dann noch einmal."
 
-#: static/js/app.js:766 static/js/components-item.js:34
+#: static/js/app.js:780 static/js/components-item.js:34
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:839 static/js/app.js:853 static/js/browse.js:961
+#: static/js/app.js:853 static/js/app.js:867 static/js/browse.js:961
 #: static/js/csrf.js:135 static/js/scan.js:657 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "Du bist abgemeldet. Melde dich an und versuch es erneut."
 
-#: static/js/app.js:841
+#: static/js/app.js:855
 msgid "Your role in this library no longer allows this. Nothing was changed."
 msgstr ""
 
-#: static/js/app.js:842
+#: static/js/app.js:856
 msgid "Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page."
 msgstr ""
 
-#: static/js/app.js:861 static/js/app.js:1285 static/js/scan-queue.js:196
+#: static/js/app.js:875 static/js/app.js:1299 static/js/scan-queue.js:196
 #: static/js/scan.js:715 static/js/shelf-fill.js:442
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"

@@ -34,7 +34,7 @@ msgstr "切换回你自己的身份才能执行此操作。"
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: app/browse_columns.py:62 app/templates/fragments/music_match.html:29
+#: app/browse_columns.py:62 app/templates/fragments/music_match.html:35
 #: app/templates/intake.html:216 app/templates/item_edit.html:77
 #: app/templates/location_order.html:42 app/templates/valuation_report.html:80
 msgid "Title"
@@ -89,7 +89,7 @@ msgstr "出版社"
 
 #: app/browse_columns.py:71 app/services/audnexus.py:208
 #: app/templates/fragments/manual_add_form.html:101
-#: app/templates/fragments/music_match.html:29 app/templates/item_edit.html:94
+#: app/templates/fragments/music_match.html:35 app/templates/item_edit.html:94
 msgid "Year"
 msgstr "年份"
 
@@ -395,8 +395,8 @@ msgstr "导演"
 
 #: app/config.py:184 app/config.py:187
 #: app/templates/fragments/music_discogs.html:74
-#: app/templates/fragments/music_match.html:29
-#: app/templates/fragments/music_match.html:46 app/templates/music.html:28
+#: app/templates/fragments/music_match.html:35
+#: app/templates/fragments/music_match.html:52 app/templates/music.html:28
 #: app/templates/music.html:29
 msgid "Artist"
 msgstr "艺术家"
@@ -2577,12 +2577,12 @@ msgstr "添加此发行版前请先选择音乐格式"
 msgid "Selected location no longer exists"
 msgstr "所选位置已不存在"
 
-#: app/routers/music.py:468 app/routers/music.py:733
+#: app/routers/music.py:468 app/routers/music.py:739
 msgid "Editor role required"
 msgstr "需要编辑者权限"
 
-#: app/routers/music.py:471 app/routers/music.py:725 app/routers/music.py:805
-#: app/routers/music.py:834 app/routers/music.py:861
+#: app/routers/music.py:471 app/routers/music.py:731 app/routers/music.py:811
+#: app/routers/music.py:840 app/routers/music.py:867
 msgid "Music release not found"
 msgstr "未找到音乐发行版"
 
@@ -2610,31 +2610,31 @@ msgstr "MusicBrainz 返回的发行版信息无效。"
 msgid "This review is no longer valid. Review the release again."
 msgstr "此预览已失效。请重新核对发行版。"
 
-#: app/routers/music.py:620 app/routers/music.py:682 app/routers/music.py:836
+#: app/routers/music.py:622 app/routers/music.py:688 app/routers/music.py:842
 msgid "The release could not be saved. No changes were made."
 msgstr "无法保存发行版。未作任何更改。"
 
-#: app/routers/music.py:656
+#: app/routers/music.py:662
 msgid "This item has no MusicBrainz release to refresh."
 msgstr "此条目没有可刷新的 MusicBrainz 发行版。"
 
-#: app/routers/music.py:661
+#: app/routers/music.py:667
 msgid "MusicBrainz has no release with this id."
 msgstr "MusicBrainz 没有此 ID 对应的发行版。"
 
-#: app/routers/music.py:748
+#: app/routers/music.py:754
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
 msgstr "尚未配置 Discogs。请在「设置 → 集成」中添加令牌。"
 
-#: app/routers/music.py:807
+#: app/routers/music.py:813
 msgid "Discogs is not configured"
 msgstr "尚未配置 Discogs"
 
-#: app/routers/music.py:812 app/routers/music.py:814
+#: app/routers/music.py:818 app/routers/music.py:820
 msgid "Invalid Discogs release id"
 msgstr "无效的 Discogs 发行版 ID"
 
-#: app/routers/music.py:823
+#: app/routers/music.py:829
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs 未返回具体的发行版"
 
@@ -6043,7 +6043,7 @@ msgstr "只有「书店模式」能离线使用。请时不时在联网时打开
 #: app/templates/fragments/item_copy_edit.html:114
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
-#: app/templates/fragments/music_match.html:38
+#: app/templates/fragments/music_match.html:44
 #: app/templates/fragments/reading_goal.html:61
 #: app/templates/fragments/reading_status.html:127
 #: app/templates/fragments/saved_searches.html:94
@@ -7366,7 +7366,7 @@ msgstr "备注（可选）"
 
 #: app/templates/fragments/item_copy_departure.html:72
 #: app/templates/fragments/item_copy_edit.html:118
-#: app/templates/fragments/music_match.html:39
+#: app/templates/fragments/music_match.html:45
 #: app/templates/fragments/scan_check.html:62
 #: app/templates/fragments/series_card.html:162
 #: app/templates/fragments/series_card.html:176
@@ -8671,23 +8671,23 @@ msgid "Find a release"
 msgstr "查找发行版"
 
 #: app/templates/fragments/music_discogs.html:69
-#: app/templates/fragments/music_match.html:46 app/templates/music.html:24
+#: app/templates/fragments/music_match.html:52 app/templates/music.html:24
 #: app/templates/music.html:25
 msgid "Release title"
 msgstr "发行版标题"
 
 #: app/templates/fragments/music_discogs.html:79
-#: app/templates/fragments/music_match.html:47 app/templates/music.html:32
+#: app/templates/fragments/music_match.html:53 app/templates/music.html:32
 msgid "Barcode"
 msgstr "条码"
 
 #: app/templates/fragments/music_discogs.html:84
-#: app/templates/fragments/music_match.html:47 app/templates/music.html:36
+#: app/templates/fragments/music_match.html:53 app/templates/music.html:36
 #: app/templates/music.html:37
 msgid "Catalogue number"
 msgstr "目录编号"
 
-#: app/templates/fragments/music_match.html:53 app/templates/music.html:41
+#: app/templates/fragments/music_match.html:59 app/templates/music.html:41
 msgid "Search MusicBrainz"
 msgstr "搜索 MusicBrainz"
 
@@ -8752,7 +8752,7 @@ msgid "Country:"
 msgstr "国家/地区："
 
 #: app/templates/fragments/music_discogs.html:39
-#: app/templates/fragments/music_match.html:29 app/templates/music_item.html:55
+#: app/templates/fragments/music_match.html:35 app/templates/music_item.html:55
 msgid "Label:"
 msgstr "厂牌："
 
@@ -11304,11 +11304,15 @@ msgstr "。此处显示的数据为实时请求，不会复制到 Shelf 的发�
 msgid "Match MusicBrainz release"
 msgstr "匹配 MusicBrainz 发行版"
 
-#: app/templates/fragments/music_match.html:28
+#: app/templates/fragments/music_match.html:29
 msgid "Save attaches this release and its track listing. Tick only the catalogue fields you want to replace."
 msgstr "保存后将关联此发行版及其曲目列表。请仅勾选要替换的目录字段。"
 
-#: app/templates/fragments/music_match.html:60
+#: app/templates/fragments/music_match.html:32
+msgid "Tick all boxes"
+msgstr ""
+
+#: app/templates/fragments/music_match.html:66
 msgid "Review"
 msgstr "核对"
 

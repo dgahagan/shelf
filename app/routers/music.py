@@ -616,10 +616,16 @@ async def save_music_match(
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")
             refusal = _save_reviewed(db, request, item_id, key, review, fields)
+            saved = None if refusal else db.execute(
+                "SELECT musicbrainz_release_id FROM music_releases WHERE item_id = ?", (item_id,)).fetchone()
     except (sqlite3.IntegrityError, ItemValueError):
         refusal = _Refusal(409, i18n.gettext("The release could not be saved. No changes were made."))
     if refusal:
         return _match_refused(request, item_id, refusal)
+    # Save filed the complete release and its track list; only the cover is left.
+    # It fills a missing cover and never replaces one.
+    if saved and saved[0]:
+        await _apply_release_artwork(item_id, saved[0])
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)
 
 

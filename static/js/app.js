@@ -271,6 +271,20 @@ function copyLink(link) {
     });
 }
 
+// --- "Tick all" button for a group of checkboxes ---
+// <button type="button" data-check-all="NAME"> ticks every enabled checkbox named NAME in its form.
+document.addEventListener('click', function(evt) {
+    var btn = evt.target && evt.target.closest ? evt.target.closest('[data-check-all]') : null;
+    if (!btn || !btn.form) return;
+    var name = btn.getAttribute('data-check-all');
+    Array.prototype.forEach.call(btn.form.querySelectorAll('input[type=checkbox]'), function(box) {
+        if (box.name === name && !box.disabled && !box.checked) {
+            box.checked = true;
+            box.dispatchEvent(new Event('change', {bubbles: true}));
+        }
+    });
+});
+
 // --- Number pad on the barcode fields ---
 // A typed ISBN or copy barcode is digits (plus an ISBN-10's X, which a number
 // pad lacks, and a SHF- copy code), so the fields open the number pad and a

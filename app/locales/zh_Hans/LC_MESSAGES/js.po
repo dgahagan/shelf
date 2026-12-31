@@ -26,7 +26,7 @@ msgstr "此页面是为另一个人或另一个书库打开的，未保存任何
 msgid "This page is open for another person or library. Nothing was saved."
 msgstr "此页面是为另一个人或另一个书库打开的，未保存任何内容。"
 
-#: static/js/app.js:172 static/js/app.js:350 static/js/app.js:418
+#: static/js/app.js:172 static/js/app.js:364 static/js/app.js:432
 #: static/js/browse.js:53
 msgid "Done"
 msgstr "完成"
@@ -35,50 +35,50 @@ msgstr "完成"
 msgid "Copy this link:"
 msgstr "复制此链接："
 
-#: static/js/app.js:301
+#: static/js/app.js:315
 msgid "Number pad"
 msgstr "数字键盘"
 
-#: static/js/app.js:301
+#: static/js/app.js:315
 msgid "Full keyboard"
 msgstr "完整键盘"
 
-#: static/js/app.js:588 static/js/browse.js:972 static/js/components-item.js:24
+#: static/js/app.js:602 static/js/browse.js:972 static/js/components-item.js:24
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "请求过多——请在 {n} 秒后重试"
 
-#: static/js/app.js:591
+#: static/js/app.js:605
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "超出 {size} MB 的上限"
 
-#: static/js/app.js:594
+#: static/js/app.js:608
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: static/js/app.js:721 static/js/components-item.js:33
+#: static/js/app.js:735 static/js/components-item.js:33
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr "操作未成功。请重新加载页面查看已保存的内容，然后重试。"
 
-#: static/js/app.js:766 static/js/components-item.js:34
+#: static/js/app.js:780 static/js/components-item.js:34
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Shelf 无响应。如果你做了更改，请重新加载以确认是否已保存。"
 
-#: static/js/app.js:839 static/js/app.js:853 static/js/browse.js:961
+#: static/js/app.js:853 static/js/app.js:867 static/js/browse.js:961
 #: static/js/csrf.js:135 static/js/scan.js:657 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "你已退出登录。请登录后重试。"
 
-#: static/js/app.js:841
+#: static/js/app.js:855
 msgid "Your role in this library no longer allows this. Nothing was changed."
 msgstr ""
 
-#: static/js/app.js:842
+#: static/js/app.js:856
 msgid "Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page."
 msgstr ""
 
-#: static/js/app.js:861 static/js/app.js:1285 static/js/scan-queue.js:196
+#: static/js/app.js:875 static/js/app.js:1299 static/js/scan-queue.js:196
 #: static/js/scan.js:715 static/js/shelf-fill.js:442
 msgid "Scan failed"
 msgstr "扫码失败"
