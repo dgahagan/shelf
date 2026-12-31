@@ -17,7 +17,7 @@ A token is a credential for apps, scripts and dashboards. It has these limits:
   without it.
 - **It never acts above member.** A read-only token acts with the **viewer**
   role, whatever its owner's role is. A token that allows changes can do what
-  [Writing: scan](API.md#writing-scan) lists, and only while its owner may edit
+  [Writing: scan](API.md#writing-scan-lend-return) lists, and only while its owner may edit
   the library. No token can download a backup or change a setting.
 - **It never sees a private item.** An item an owner or member marked
   **Owners and members only** is missing from everything a token reads: lists,

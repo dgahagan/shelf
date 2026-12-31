@@ -95,7 +95,7 @@ msgstr ""
 msgid "Value"
 msgstr ""
 
-#: app/browse_columns.py:73 app/features.py:190 app/nav.py:51
+#: app/browse_columns.py:73 app/features.py:191 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:94
 #: app/templates/browse.html:84 app/templates/browse.html:93
 #: app/templates/browse.html:95 app/templates/browse.html:496
@@ -218,7 +218,7 @@ msgstr ""
 msgid "Disc format"
 msgstr ""
 
-#: app/browse_filters.py:425 app/features.py:421 app/services/duplicates.py:95
+#: app/browse_filters.py:425 app/features.py:422 app/services/duplicates.py:95
 #: app/templates/fragments/digitization_filter.html:6
 #: app/templates/fragments/digitization_root.html:12
 msgid "Digitization"
@@ -756,248 +756,248 @@ msgstr ""
 msgid "Turning off Lending pauses overdue reminders in every library."
 msgstr ""
 
-#: app/features.py:191
+#: app/features.py:192
 msgid "Track series, find gaps and mark series complete."
 msgstr ""
 
-#: app/features.py:199 app/templates/home.html:38 app/templates/home.html:138
+#: app/features.py:200 app/templates/home.html:38 app/templates/home.html:138
 msgid "Statistics"
 msgstr ""
 
-#: app/features.py:200
+#: app/features.py:201
 msgid "Charts and counts about your collection."
 msgstr ""
 
-#: app/features.py:209
+#: app/features.py:210
 msgid "Reading journal"
 msgstr ""
 
-#: app/features.py:210
+#: app/features.py:211
 msgid "Dated progress, notes and quotes for what you are reading, private to you."
 msgstr ""
 
-#: app/features.py:218 app/templates/store.html:32
+#: app/features.py:219 app/templates/store.html:32
 msgid "Store Mode"
 msgstr ""
 
-#: app/features.py:219
+#: app/features.py:220
 msgid "An offline page for checking what you own while out shopping."
 msgstr ""
 
-#: app/features.py:229 app/templates/fragments/account_menu.html:114
+#: app/features.py:230 app/templates/fragments/account_menu.html:114
 #: app/templates/fragments/settings/data.html:333 app/templates/sharing.html:2
 #: app/templates/sharing.html:6
 msgid "Sharing"
 msgstr ""
 
-#: app/features.py:230
+#: app/features.py:231
 msgid "Public read-only links to your collection."
 msgstr ""
 
-#: app/features.py:242 app/nav.py:65 app/templates/gifts.html:2
+#: app/features.py:243 app/nav.py:65 app/templates/gifts.html:2
 #: app/templates/gifts.html:6
 msgid "Gift ideas"
 msgstr ""
 
-#: app/features.py:243
+#: app/features.py:244
 msgid "Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."
 msgstr ""
 
-#: app/features.py:250
+#: app/features.py:251
 msgid "Valuation"
 msgstr ""
 
-#: app/features.py:251
+#: app/features.py:252
 msgid "Price lookups and the insurance valuation report."
 msgstr ""
 
-#: app/features.py:259 app/features.py:270
+#: app/features.py:260 app/features.py:271
 msgid "Needs an ISBNdb key, which is a paid service."
 msgstr ""
 
-#: app/features.py:263 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:264 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr ""
 
-#: app/features.py:264
+#: app/features.py:265
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr ""
 
-#: app/features.py:274 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:275 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr ""
 
-#: app/features.py:275
+#: app/features.py:276
 msgid "Open Library, Bookshop.org and Amazon links on wishlisted books and missing series volumes. Bookshop.org and Amazon carry your own affiliate tags; Open Library supports the Internet Archive."
 msgstr ""
 
-#: app/features.py:280
+#: app/features.py:281
 msgid "Choose which shops to link to. There is nothing to pay."
 msgstr ""
 
-#: app/features.py:284 app/nav.py:52 app/templates/item_detail.html:393
+#: app/features.py:285 app/nav.py:52 app/templates/item_detail.html:393
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
 msgstr ""
 
-#: app/features.py:285
+#: app/features.py:286
 msgid "Music releases with Discogs details."
 msgstr ""
 
-#: app/features.py:293 app/nav.py:53
+#: app/features.py:294 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr ""
 
-#: app/features.py:294
+#: app/features.py:295
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr ""
 
-#: app/features.py:306 app/nav.py:60 app/templates/location.html:32
+#: app/features.py:307 app/nav.py:60 app/templates/location.html:32
 #: app/templates/shelf_fill.html:2 app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr ""
 
-#: app/features.py:307
+#: app/features.py:308
 msgid "Place items on shelves and see how full each location is."
 msgstr ""
 
-#: app/features.py:314 app/services/browse_counts.py:35
+#: app/features.py:315 app/services/browse_counts.py:35
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr ""
 
-#: app/features.py:315
+#: app/features.py:316
 msgid "Add many books at once from a photo of a shelf."
 msgstr ""
 
-#: app/features.py:323
+#: app/features.py:324
 msgid "Needs a vision service. Most charge for use; Ollama is free on your own machine."
 msgstr ""
 
-#: app/features.py:327 app/services/duplicates.py:97
+#: app/features.py:328 app/services/duplicates.py:97
 msgid "Hardcover"
 msgstr ""
 
-#: app/features.py:328
+#: app/features.py:329
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr ""
 
-#: app/features.py:352 app/features.py:454
+#: app/features.py:353 app/features.py:455
 msgid "Needs a free Hardcover token."
 msgstr ""
 
-#: app/features.py:356
+#: app/features.py:357
 msgid "Audiobookshelf sync"
 msgstr ""
 
-#: app/features.py:357
+#: app/features.py:358
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr ""
 
-#: app/features.py:371
+#: app/features.py:372
 msgid "Needs your own Audiobookshelf server and its API key."
 msgstr ""
 
-#: app/features.py:375
+#: app/features.py:376
 msgid "Komga"
 msgstr ""
 
-#: app/features.py:376
+#: app/features.py:377
 msgid "Link comics and manga to a Komga server."
 msgstr ""
 
-#: app/features.py:389
+#: app/features.py:390
 msgid "Needs your own Komga server and its API key."
 msgstr ""
 
-#: app/features.py:393
+#: app/features.py:394
 msgid "RomM"
 msgstr ""
 
-#: app/features.py:394
+#: app/features.py:395
 msgid "Link video games to a RomM server."
 msgstr ""
 
-#: app/features.py:407
+#: app/features.py:408
 msgid "Needs your own RomM server and its API token."
 msgstr ""
 
-#: app/features.py:412 app/nav.py:62 app/templates/trip.html:2
+#: app/features.py:413 app/nav.py:62 app/templates/trip.html:2
 #: app/templates/trip.html:34
 msgid "Trip list"
 msgstr ""
 
-#: app/features.py:413
+#: app/features.py:414
 msgid "Suggests unread books for a trip and keeps one packing list for the library."
 msgstr ""
 
-#: app/features.py:422
+#: app/features.py:423
 msgid "Record which discs and tapes you have copied to a server, and list what is left."
 msgstr ""
 
-#: app/features.py:428
+#: app/features.py:429
 msgid "Collector tools"
 msgstr ""
 
-#: app/features.py:429
+#: app/features.py:430
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr ""
 
-#: app/features.py:441 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:442 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr ""
 
-#: app/features.py:442
+#: app/features.py:443
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr ""
 
-#: app/features.py:458 app/templates/account.html:135
+#: app/features.py:459 app/templates/account.html:135
 #: app/templates/fragments/settings/users.html:112
 msgid "API tokens"
 msgstr ""
 
-#: app/features.py:459
+#: app/features.py:460
 msgid "API tokens for apps, dashboards and scripts, and the /api/v1 endpoints they use."
 msgstr ""
 
-#: app/features.py:470
+#: app/features.py:471
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:470
+#: app/features.py:471
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:471
+#: app/features.py:472
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:471
+#: app/features.py:472
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:473
+#: app/features.py:474
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:474
+#: app/features.py:475
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:617 app/features.py:651
+#: app/features.py:618 app/features.py:652
 msgid "Turn it off anyway?"
 msgstr ""
 
-#: app/features.py:678
+#: app/features.py:679
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr ""
 
-#: app/features.py:684 app/templates/feature_disabled.html:7
+#: app/features.py:685 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr ""
@@ -1331,7 +1331,7 @@ msgstr ""
 msgid "Token not found"
 msgstr ""
 
-#: app/routers/api_v1_write.py:107
+#: app/routers/api_v1_write.py:123
 msgid "Already in the library"
 msgstr ""
 

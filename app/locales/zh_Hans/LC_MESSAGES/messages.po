@@ -95,7 +95,7 @@ msgstr "评分"
 msgid "Value"
 msgstr "价值"
 
-#: app/browse_columns.py:73 app/features.py:190 app/nav.py:51
+#: app/browse_columns.py:73 app/features.py:191 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:94
 #: app/templates/browse.html:84 app/templates/browse.html:93
 #: app/templates/browse.html:95 app/templates/browse.html:496
@@ -218,7 +218,7 @@ msgstr ""
 msgid "Disc format"
 msgstr "碟片格式"
 
-#: app/browse_filters.py:425 app/features.py:421 app/services/duplicates.py:95
+#: app/browse_filters.py:425 app/features.py:422 app/services/duplicates.py:95
 #: app/templates/fragments/digitization_filter.html:6
 #: app/templates/fragments/digitization_root.html:12
 msgid "Digitization"
@@ -748,248 +748,248 @@ msgstr "把条目借给借阅人、跟踪借出情况并发送逾期提醒。"
 msgid "Turning off Lending pauses overdue reminders in every library."
 msgstr "关闭「借出」会暂停所有书库的逾期提醒。"
 
-#: app/features.py:191
+#: app/features.py:192
 msgid "Track series, find gaps and mark series complete."
 msgstr "跟踪系列、找出缺卷并标记系列已集齐。"
 
-#: app/features.py:199 app/templates/home.html:38 app/templates/home.html:138
+#: app/features.py:200 app/templates/home.html:38 app/templates/home.html:138
 msgid "Statistics"
 msgstr "统计"
 
-#: app/features.py:200
+#: app/features.py:201
 msgid "Charts and counts about your collection."
 msgstr "藏品的图表与数量统计。"
 
-#: app/features.py:209
+#: app/features.py:210
 msgid "Reading journal"
 msgstr "阅读手记"
 
-#: app/features.py:210
+#: app/features.py:211
 msgid "Dated progress, notes and quotes for what you are reading, private to you."
 msgstr "为正在读的内容记录带日期的进度、笔记和摘录，仅自己可见。"
 
-#: app/features.py:218 app/templates/store.html:32
+#: app/features.py:219 app/templates/store.html:32
 msgid "Store Mode"
 msgstr "书店模式"
 
-#: app/features.py:219
+#: app/features.py:220
 msgid "An offline page for checking what you own while out shopping."
 msgstr "外出购物时离线查询自己已有哪些藏品的页面。"
 
-#: app/features.py:229 app/templates/fragments/account_menu.html:114
+#: app/features.py:230 app/templates/fragments/account_menu.html:114
 #: app/templates/fragments/settings/data.html:333 app/templates/sharing.html:2
 #: app/templates/sharing.html:6
 msgid "Sharing"
 msgstr "分享"
 
-#: app/features.py:230
+#: app/features.py:231
 msgid "Public read-only links to your collection."
 msgstr "藏品的公开只读链接。"
 
-#: app/features.py:242 app/nav.py:65 app/templates/gifts.html:2
+#: app/features.py:243 app/nav.py:65 app/templates/gifts.html:2
 #: app/templates/gifts.html:6
 msgid "Gift ideas"
 msgstr "礼物清单"
 
-#: app/features.py:243
+#: app/features.py:244
 msgid "Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."
 msgstr "让指定的查看者把你的心愿单当作礼物清单查看并认领条目，而你永远不会知道谁认领了什么。"
 
-#: app/features.py:250
+#: app/features.py:251
 msgid "Valuation"
 msgstr "估值"
 
-#: app/features.py:251
+#: app/features.py:252
 msgid "Price lookups and the insurance valuation report."
 msgstr "价格查询与保险估值报告。"
 
-#: app/features.py:259 app/features.py:270
+#: app/features.py:260 app/features.py:271
 msgid "Needs an ISBNdb key, which is a paid service."
 msgstr "需要 ISBNdb 密钥，这是一项付费服务。"
 
-#: app/features.py:263 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:264 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr "降价提醒"
 
-#: app/features.py:264
+#: app/features.py:265
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr "每晚检查心愿单的标价，降价时发送汇总。"
 
-#: app/features.py:274 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:275 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr "购买链接"
 
-#: app/features.py:275
+#: app/features.py:276
 msgid "Open Library, Bookshop.org and Amazon links on wishlisted books and missing series volumes. Bookshop.org and Amazon carry your own affiliate tags; Open Library supports the Internet Archive."
 msgstr "在心愿单图书和系列缺卷上显示 Open Library、Bookshop.org 与 Amazon 链接。Bookshop.org 与 Amazon 附带你自己的联盟标签；Open Library 支持互联网档案馆（Internet Archive）。"
 
-#: app/features.py:280
+#: app/features.py:281
 msgid "Choose which shops to link to. There is nothing to pay."
 msgstr "选择要链接到哪些商店，无需付费。"
 
-#: app/features.py:284 app/nav.py:52 app/templates/item_detail.html:393
+#: app/features.py:285 app/nav.py:52 app/templates/item_detail.html:393
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
 msgstr "音乐"
 
-#: app/features.py:285
+#: app/features.py:286
 msgid "Music releases with Discogs details."
 msgstr "音乐发行版，附 Discogs 详细信息。"
 
-#: app/features.py:293 app/nav.py:53
+#: app/features.py:294 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr "期刊"
 
-#: app/features.py:294
+#: app/features.py:295
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr "杂志等期刊，按刊物分组。"
 
-#: app/features.py:306 app/nav.py:60 app/templates/location.html:32
+#: app/features.py:307 app/nav.py:60 app/templates/location.html:32
 #: app/templates/shelf_fill.html:2 app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr "定位上架"
 
-#: app/features.py:307
+#: app/features.py:308
 msgid "Place items on shelves and see how full each location is."
 msgstr "将条目上架，并查看各位置的占用情况。"
 
-#: app/features.py:314 app/services/browse_counts.py:35
+#: app/features.py:315 app/services/browse_counts.py:35
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr "拍照入库"
 
-#: app/features.py:315
+#: app/features.py:316
 msgid "Add many books at once from a photo of a shelf."
 msgstr "拍一张书架照片，一次添加多本书。"
 
-#: app/features.py:323
+#: app/features.py:324
 msgid "Needs a vision service. Most charge for use; Ollama is free on your own machine."
 msgstr "需要视觉识别服务。多数收费；Ollama 可在自己的机器上免费使用。"
 
-#: app/features.py:327 app/services/duplicates.py:97
+#: app/features.py:328 app/services/duplicates.py:97
 msgid "Hardcover"
 msgstr "Hardcover"
 
-#: app/features.py:328
+#: app/features.py:329
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr "「发现」、阅读状态同步，以及与 Hardcover 互相导入导出。"
 
-#: app/features.py:352 app/features.py:454
+#: app/features.py:353 app/features.py:455
 msgid "Needs a free Hardcover token."
 msgstr "需要免费的 Hardcover 令牌。"
 
-#: app/features.py:356
+#: app/features.py:357
 msgid "Audiobookshelf sync"
 msgstr "Audiobookshelf 同步"
 
-#: app/features.py:357
+#: app/features.py:358
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr "从 Audiobookshelf 媒体库导入并关联条目。"
 
-#: app/features.py:371
+#: app/features.py:372
 msgid "Needs your own Audiobookshelf server and its API key."
 msgstr "需要你自己的 Audiobookshelf 服务器及其 API 密钥。"
 
-#: app/features.py:375
+#: app/features.py:376
 msgid "Komga"
 msgstr "Komga"
 
-#: app/features.py:376
+#: app/features.py:377
 msgid "Link comics and manga to a Komga server."
 msgstr "将漫画关联到 Komga 服务器。"
 
-#: app/features.py:389
+#: app/features.py:390
 msgid "Needs your own Komga server and its API key."
 msgstr "需要你自己的 Komga 服务器及其 API 密钥。"
 
-#: app/features.py:393
+#: app/features.py:394
 msgid "RomM"
 msgstr "RomM"
 
-#: app/features.py:394
+#: app/features.py:395
 msgid "Link video games to a RomM server."
 msgstr "将电子游戏关联到 RomM 服务器。"
 
-#: app/features.py:407
+#: app/features.py:408
 msgid "Needs your own RomM server and its API token."
 msgstr "需要你自己的 RomM 服务器及其 API 令牌。"
 
-#: app/features.py:412 app/nav.py:62 app/templates/trip.html:2
+#: app/features.py:413 app/nav.py:62 app/templates/trip.html:2
 #: app/templates/trip.html:34
 msgid "Trip list"
 msgstr "旅行书单"
 
-#: app/features.py:413
+#: app/features.py:414
 msgid "Suggests unread books for a trip and keeps one packing list for the library."
 msgstr "为旅行推荐未读图书，并为整个书库保留一份打包清单。"
 
-#: app/features.py:422
+#: app/features.py:423
 msgid "Record which discs and tapes you have copied to a server, and list what is left."
 msgstr "记录哪些碟片和磁带已复制到服务器，并列出还剩哪些。"
 
-#: app/features.py:428
+#: app/features.py:429
 msgid "Collector tools"
 msgstr "收藏工具"
 
-#: app/features.py:429
+#: app/features.py:430
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr "册条码标签、书架盘点与重复项查找。"
 
-#: app/features.py:441 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:442 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr "新卷雷达"
 
-#: app/features.py:442
+#: app/features.py:443
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr "关注系列的新卷公告，每天发送汇总。"
 
-#: app/features.py:458 app/templates/account.html:135
+#: app/features.py:459 app/templates/account.html:135
 #: app/templates/fragments/settings/users.html:112
 msgid "API tokens"
 msgstr "API 令牌"
 
-#: app/features.py:459
+#: app/features.py:460
 msgid "API tokens for apps, dashboards and scripts, and the /api/v1 endpoints they use."
 msgstr ""
 
-#: app/features.py:470
+#: app/features.py:471
 msgid "Minimal"
 msgstr "精简"
 
-#: app/features.py:470
+#: app/features.py:471
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr "扫码、编目和浏览，不含任何可选功能。"
 
-#: app/features.py:471
+#: app/features.py:472
 msgid "Standard"
 msgstr "标准"
 
-#: app/features.py:471
+#: app/features.py:472
 msgid "The everyday extras for a home library."
 msgstr "家庭书库的日常扩展功能。"
 
-#: app/features.py:473
+#: app/features.py:474
 msgid "Everything"
 msgstr "全部"
 
-#: app/features.py:474
+#: app/features.py:475
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr "所有功能，包括分享、估值、拍照入库和各项集成。"
 
-#: app/features.py:617 app/features.py:651
+#: app/features.py:618 app/features.py:652
 msgid "Turn it off anyway?"
 msgstr "仍要关闭吗？"
 
-#: app/features.py:678
+#: app/features.py:679
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr "仍要应用 %(profile)s 吗？"
 
-#: app/features.py:684 app/templates/feature_disabled.html:7
+#: app/features.py:685 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
@@ -1323,7 +1323,7 @@ msgstr "已有 %(max)s 个令牌，请先撤销一个"
 msgid "Token not found"
 msgstr "找不到该令牌"
 
-#: app/routers/api_v1_write.py:107
+#: app/routers/api_v1_write.py:123
 msgid "Already in the library"
 msgstr ""
 

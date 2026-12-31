@@ -1,4 +1,4 @@
-"""What a companion app needs to change on `/api/v1`: scan a barcode.
+"""What a companion app needs to change on `/api/v1`: scan a barcode, lend and return.
 
 Each write needs a token made with "Allow changes" (or a signed-in editor). The
 work is done by the handler the Scan page uses; this module only turns its
@@ -20,12 +20,13 @@ from app.auth import require_role
 from app.config import MEDIA_TYPES
 from app.database import get_db
 from app.features import require_feature
-from app.routers import items
+from app.routers import items, items_scan_modes
+from app.row_ids import RowId
 from app.services import barcode_resolve, private_guard
 
 router = APIRouter(prefix="/api/v1", tags=["v1-write"])
 
-SCAN_MODES = ("add", "wishlist", "move", "lookup")
+SCAN_MODES = ("add", "wishlist", "move", "lookup", "lend", "return")
 
 #: Every status a scan can answer with, and whether it is `ok`: did the scan
 #: find or do what was asked? Part of the contract, and listed in docs/API.md.
@@ -38,6 +39,10 @@ STATUSES = {
     "found": True,
     "moved": True,
     "not_changed": False,
+    "checked_out": True,
+    "returned": True,
+    "already_checked_out": False,
+    "not_checked_out": False,
     "not_found": False,
     "not_owned": False,
     "in_trash": False,
@@ -64,6 +69,10 @@ class Named(BaseModel):
     name: str
 
 
+class BorrowerList(BaseModel):
+    borrowers: list[Named]
+
+
 class LocationList(BaseModel):
     locations: list[Named]
 
@@ -80,6 +89,13 @@ class ScanRequest(BaseModel):
     mode: str = "add"
     media_type: str = "auto"
     location_id: int | None = Field(default=None, ge=1, le=2**53)
+    borrower_id: int | None = Field(default=None, ge=1, le=2**53)
+
+
+class LendRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    borrower_id: int = Field(ge=1, le=2**53)
 
 
 def _no_store(response: Response) -> None:
@@ -103,7 +119,7 @@ def _already_in_library(mode: str) -> dict:
 
     Adding it is a duplicate; any other change was asked for and did not happen.
     """
-    status = "not_changed" if mode == "move" else "duplicate"
+    status = "not_changed" if mode in ("move", "lend", "return") else "duplicate"
     return _answer(status, message=i18n.gettext("Already in the library"))
 
 
@@ -183,8 +199,69 @@ async def scan(
     return await _run(request, body.mode, lambda: items.scan_isbn(
         request, isbn=code, media_type=body.media_type,
         location_id=body.location_id, platform="", mode=body.mode,
-        borrower_id=None, legacy_confirm_isbn13="",
+        borrower_id=body.borrower_id, legacy_confirm_isbn13="",
         legacy_supplement="", tags="", reading_status="", audit_id="", _=user))
+
+
+def _item_for(request: Request, item_id: int) -> dict | None:
+    """The live item this credential may act on: a token never a private one."""
+    if _is_token(request) and private_guard.is_private(item_id):
+        return None
+    with get_db() as db:
+        row = db.execute("SELECT * FROM items_live WHERE id = ?", (item_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def _not_found() -> JSONResponse:
+    return JSONResponse(
+        {"error": "not_found", "ok": False, "message": "Item not found"}, status_code=404)  # i18n: ok — API error for programs
+
+
+@router.post("/items/{item_id}/lend", response_model=ScanResult, dependencies=[Depends(_no_store)])
+async def lend(
+    request: Request, item_id: RowId, body: LendRequest,
+    _=Depends(require_role("editor")),
+    __=Depends(require_feature("api")),
+    ___=Depends(require_feature("lending")),
+):
+    item = _item_for(request, item_id)
+    if not item:
+        return _not_found()
+    async def handler():
+        return items_scan_modes._scan_mode_lend(
+            request, request.app.state.templates, item, body.borrower_id, item.get("isbn") or "")
+
+    return await _run(request, "lend", handler)
+
+
+@router.post("/items/{item_id}/return", response_model=ScanResult, dependencies=[Depends(_no_store)])
+async def give_back(
+    request: Request, item_id: RowId,
+    _=Depends(require_role("editor")),
+    __=Depends(require_feature("api")),
+    ___=Depends(require_feature("lending")),
+):
+    item = _item_for(request, item_id)
+    if not item:
+        return _not_found()
+    async def handler():
+        return items_scan_modes._scan_mode_return(
+            request, request.app.state.templates, item, item.get("isbn") or "")
+
+    return await _run(request, "return", handler)
+
+
+@router.api_route("/borrowers", methods=["GET", "HEAD"], response_model=BorrowerList,
+                  dependencies=[Depends(_no_store)])
+async def borrowers(
+    _=Depends(require_role("editor")),
+    __=Depends(require_feature("api")),
+    ___=Depends(require_feature("lending")),
+):
+    """Who an item can be lent to; only for a credential that can lend."""
+    with get_db() as db:
+        rows = db.execute("SELECT id, name FROM borrowers_live ORDER BY name").fetchall()
+    return {"borrowers": [dict(r) for r in rows]}
 
 
 @router.api_route("/locations", methods=["GET", "HEAD"], response_model=LocationList,

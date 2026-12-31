@@ -217,10 +217,12 @@ def test_turning_it_on_changes_the_item_page_and_nothing_else(client, world):
                   "share 1", "owner on share 0", "owner on share 1"}
     without = {f"{v1}/cover", *(f"token /api/v1/{n}" for n in
                                 ("stats", "loans", "upcoming", "openapi.json",
-                                "locations", "token"))}
+                                "locations", "token", "borrowers"))}
     assert with_title | without == set(after[None])
     for name, (status, text) in after[None].items():
-        assert status == 200 and (TITLE in text) == (name in with_title), (name, status)
+        # Borrowers answer a write token only; the walk's token reads.
+        expected = 403 if name.endswith("/borrowers") else 200
+        assert status == expected and (TITLE in text) == (name in with_title), (name, status)
     assert after[None][f"{v1}/cover"][1] == COVER.hex()
 
     may_change = {who: {page, f"hx {page}"} for who in ("owner", "member", "sharer")}
