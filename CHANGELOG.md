@@ -4,14 +4,34 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.181.0] - 2026-12-31
+
+An app can now change your library, if you let it: it can scan, lend and return with an API token that you made for that.
+Every token you already have stays read-only.
 
 ### Added
 
-- API tokens can be allowed to make changes. A write token can scan through
-  `POST /api/v1/scan`, lend and return, so a companion app can keep your library. Tokens stay
-  read-only unless you tick **Allow changes**, and existing tokens do not change.
-  A token never reads or changes a private item.
+- **API tokens can be allowed to make changes.** Tick **Allow changes** when you make a token on the Account page. An app
+  can then use `POST /api/v1/scan` to add, wish for, look up, move, lend and return by barcode, and lend or return an item
+  by its id. It can also read your borrowers and locations. Such a token cannot delete items or change settings, and it
+  can make changes only while you may edit the library. It never sees or changes a private item: a scan of one says only
+  that it is already in the library. If another item has the same barcode, the scan uses that one. [API](docs/API.md#writing-scan-lend-return) has the details. Asked for in
+  [#352](https://github.com/dgahagan/shelf/issues/352). Contributed by [@joshmans](https://github.com/joshmans) in
+  [#357](https://github.com/dgahagan/shelf/pull/357) and [#358](https://github.com/dgahagan/shelf/pull/358).
+- The token lists, on the Account page and in Settings → Users, mark the tokens that can make changes.
+
+### Changed
+
+- In `/api/v1`, every error in JSON now has `ok`, `error` and `message`: also for an address that does not exist, a wrong
+  method, a body that cannot be read, an id that is not a whole number and a call from another site. The status codes are
+  the same.
+- The OpenAPI schema of `/api/v1` lists the errors that each address can answer.
+- On the Account page, **Create** is now below the name of a new token. After it, the keyboard focus is on **Copy**.
+
+### Fixed
+
+- **Add** and **Wishlist** say that a book is in Trash, and offer **Restore**, when no source knows its ISBN. Before, the
+  Scan page said only that it was not found.
 
 ## [0.180.0] - 2026-12-31
 
@@ -11447,6 +11467,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.181.0]: https://github.com/dgahagan/shelf/releases/tag/v0.181.0
 [0.180.0]: https://github.com/dgahagan/shelf/releases/tag/v0.180.0
 [0.179.0]: https://github.com/dgahagan/shelf/releases/tag/v0.179.0
 [0.178.0]: https://github.com/dgahagan/shelf/releases/tag/v0.178.0

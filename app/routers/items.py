@@ -562,6 +562,9 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
             )
 
         if not metadata:
+            in_trash = items_book_scan.unnamed_in_trash(request, templates, isbn13, media_type, mode)
+            if in_trash is not None:
+                return in_trash
             # G47 applied to the book path: a cascade that could not reach
             # anybody is not a book that does not exist. Only an Open
             # Library exception used to reach this card; the other three

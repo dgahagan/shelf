@@ -20,6 +20,7 @@ from app.auth import require_role
 from app.config import MEDIA_TYPES
 from app.database import get_db
 from app.features import require_feature
+from app.i18n import N_
 from app.routers import items, items_scan_modes
 from app.row_ids import RowId
 from app.services import barcode_resolve, private_guard
@@ -54,6 +55,20 @@ STATUSES = {
 # Cards that ask a person to pick, whichever template draws them.
 _CHOICES = frozenset({"legacy_ambiguous", "film_choice", "music_choice"})
 
+# What an app says where the scan card has a form, a button or nothing. The
+# card's own words point at the page ("add manually below"), so never these.
+_MESSAGES = {
+    "not_found": N_("Shelf found no record for this barcode. You can add it by hand in Shelf."),
+    "in_trash": N_("This is in Trash. Nothing was changed. You can restore it in Shelf."),
+    "legacy_incomplete": N_("This is an older book barcode. Scan it together with the 5 digits printed beside it."),
+}
+_NEEDS_CHOICE = N_("Shelf needs more from you for this barcode. Nothing was changed. "
+                   "Scan it on the Scan page in Shelf.")
+# A source that refused or failed: the record may exist after all.
+_NOT_ASKED = frozenset({"rejected", "quota", "offline", "unavailable"})
+_NOT_FOUND_FOR_NOW = N_("Shelf found no record for this barcode, but not every source answered. "
+                        "Try again later, or add it by hand in Shelf.")
+
 
 class ScanResult(BaseModel):
     ok: bool
@@ -62,6 +77,8 @@ class ScanResult(BaseModel):
     item_id: int | None
     title: str | None
     authors: str | None
+    #: Only `lookup` answers it, for an item it found: a wish is found too.
+    owned: bool | None
 
 
 class Named(BaseModel):
@@ -86,8 +103,10 @@ class ScanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: str = Field(min_length=1, max_length=64)
-    mode: str = "add"
-    media_type: str = "auto"
+    # Checked in the route, which names the field in its refusal. The schema
+    # lists the values all the same.
+    mode: str = Field(default="add", json_schema_extra={"enum": list(SCAN_MODES)})
+    media_type: str = Field(default="auto", description="auto, or a media type such as book or dvd")
     location_id: int | None = Field(default=None, ge=1, le=2**53)
     borrower_id: int | None = Field(default=None, ge=1, le=2**53)
 
@@ -109,9 +128,9 @@ def _invalid(parameter: str) -> JSONResponse:
 
 
 def _answer(status: str, *, message: str | None = None, item_id: int | None = None,
-            title: str | None = None, authors: str | None = None) -> dict:
+            title: str | None = None, authors: str | None = None, owned: bool | None = None) -> dict:
     return {"ok": STATUSES[status], "status": status, "message": message, "item_id": item_id,
-            "title": title, "authors": authors}
+            "title": title, "authors": authors, "owned": owned}
 
 
 def _already_in_library(mode: str) -> dict:
@@ -128,16 +147,17 @@ def _is_token(request: Request) -> bool:
 
 
 def _names_private_item(code: str) -> bool:
-    """Whether the handler would act on a private item, asked before it does.
+    """Whether the code finds a private item and no other, asked before the
+    handler runs.
 
     `barcode_resolve` is how the handler finds an item, and it also finds one
-    in Trash, which no view shows.
+    in Trash, which no view shows. In the guard's scope it prefers an item that
+    is not private, here as in the handler.
     """
-    for candidate in (code, items._get_confirmed_legacy_mapping(code)):
-        match = barcode_resolve.resolve(candidate) if candidate else None
-        if match and match.get("visibility") == "private":
-            return True
-    return False
+    codes = (code, items._get_confirmed_legacy_mapping(code))
+    with private_guard.refusing_private_writes():
+        found = [match for c in codes if c and (match := barcode_resolve.resolve(c))]
+    return bool(found) and all(match["visibility"] == "private" for match in found)
 
 
 def _from_card(response) -> dict:
@@ -149,12 +169,28 @@ def _from_card(response) -> dict:
     context = getattr(response, "context", None) or {}
     status = context.get("status")
     if status in _CHOICES or response.template.name != "fragments/scan_result.html":
-        return _answer("needs_choice")
+        return _answer("needs_choice", message=i18n.gettext(_NEEDS_CHOICE))
     message = context.get("message")
+    if status == "not_found" and context.get("enrich_status") in _NOT_ASKED:
+        message = i18n.gettext(_NOT_FOUND_FOR_NOW)
+    elif status in _MESSAGES:
+        own = _MESSAGES[status]  # a local, never a subscript (G154)
+        message = i18n.gettext(own)
     return _answer(
         status if status in STATUSES else "error",
         message=str(message) if message else None, item_id=context.get("item_id"),
-        title=context.get("title"), authors=context.get("authors"))
+        title=context.get("title"), authors=context.get("authors"),
+        owned=bool(context.get("owned")) if status == "found" else None)
+
+
+def _with_authors(result: dict) -> dict:
+    """Fill in the authors: some cards name only the title. Called for an item
+    this credential may read."""
+    if result["item_id"] and result["authors"] is None:
+        with get_db() as db:
+            row = db.execute("SELECT authors FROM items_live WHERE id = ?", (result["item_id"],)).fetchone()
+        result["authors"] = row["authors"] if row else None
+    return result
 
 
 async def _run(request: Request, mode: str, handler) -> dict:
@@ -164,7 +200,7 @@ async def _run(request: Request, mode: str, handler) -> dict:
     handler runs, and an answer about one is replaced.
     """
     if not _is_token(request):
-        return _from_card(await handler())
+        return _with_authors(_from_card(await handler()))
     with private_guard.refusing_private_writes() as refused:
         try:
             response = await handler()
@@ -177,7 +213,7 @@ async def _run(request: Request, mode: str, handler) -> dict:
     result = _from_card(response)
     if result["item_id"] and private_guard.is_private(result["item_id"]):
         return _already_in_library(mode)
-    return result
+    return _with_authors(result)
 
 
 @router.post("/scan", response_model=ScanResult, dependencies=[Depends(_no_store)])
@@ -212,6 +248,11 @@ def _item_for(request: Request, item_id: int) -> dict | None:
     return dict(row) if row else None
 
 
+def _code(item: dict) -> str:
+    """What the scan log shows for a loan by id: the barcode a scan would have read."""
+    return item.get("isbn") or item.get("upc") or ""
+
+
 def _not_found() -> JSONResponse:
     return JSONResponse(
         {"error": "not_found", "ok": False, "message": "Item not found"}, status_code=404)  # i18n: ok — API error for programs
@@ -229,7 +270,7 @@ async def lend(
         return _not_found()
     async def handler():
         return items_scan_modes._scan_mode_lend(
-            request, request.app.state.templates, item, body.borrower_id, item.get("isbn") or "")
+            request, request.app.state.templates, item, body.borrower_id, _code(item))
 
     return await _run(request, "lend", handler)
 
@@ -246,7 +287,7 @@ async def give_back(
         return _not_found()
     async def handler():
         return items_scan_modes._scan_mode_return(
-            request, request.app.state.templates, item, item.get("isbn") or "")
+            request, request.app.state.templates, item, _code(item))
 
     return await _run(request, "return", handler)
 

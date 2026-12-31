@@ -191,7 +191,10 @@ nothing.
    comes from `auth.identify`: the trusted proxy's header when
    [proxy sign-in](#proxy-sign-in) is on and the request came from that proxy,
    else the session cookie. Auth records which one in `request.state.auth_via`
-   (`"proxy"`, `"cookie"` or `None`). Otherwise: JWT in an HTTP-only
+   (`"proxy"`, `"cookie"`, `"bearer"` or `None`). One function, `_set_request_state`,
+   writes every value Auth leaves on a request, for the bearer branch too, so
+   code that a page and `/api/v1` share never meets a missing one
+   (`tests/test_api_v1_bearer_state.py`). Otherwise: JWT in an HTTP-only
    cookie, `Secure` only when `request.url.scheme` is `https`; redirects to
    `/setup` when
    no users exist, `/login` when unauthenticated (`/login?next=<word>` from
@@ -273,8 +276,12 @@ nothing.
    which covers the GET event streams). The browser's own `Sec-Fetch-Site`
    decides when present: only `same-origin` and `none` pass. Without it, the
    `Origin` host and port must equal `Host` (scheme ignored, since a TLS proxy
-   changes it; `null` is refused). With neither header — a script, `curl`, an
-   `/api/v1` bearer client — the token check alone applies. `SameSite=Strict`
+   changes it; `null` is refused). Under `/api/v1/` this stage's refusals are
+   JSON, elsewhere plain text. With neither header — a script or
+   `curl` — the token check alone applies. A `/api/v1` request with an
+   `Authorization` header passes the gate but skips the token check: Auth has
+   already decided by the bearer and ignored every cookie, so there is nothing
+   a forged request could borrow. `SameSite=Strict`
    does not do this job: a sibling subdomain or another port on the same host
    is the *same site*, sends the session cookie, and can read or plant
    `csrf_token`. The gate sits inside Auth, so an anonymous request to a
@@ -684,13 +691,43 @@ who turned it on. A managed reader cannot.
 release.** They are the UI's HTMX endpoints and answer HTML fragments.
 `app/routers/api_v1.py` holds the versioned JSON routes — `stats`, `items`,
 `items/{id}`, `items/{id}/cover`, `loans`, `series`, `upcoming` and
-`openapi.json` — all `GET`+`HEAD`, all `no-store`, each gated by role, then
+`openapi.json` — and `api_v1_write.py` what a companion app needs to make
+changes: `POST` `scan`, `items/{id}/lend` and `items/{id}/return`, and the reads
+`borrowers`, `locations` and `token`. Every read answers `GET`+`HEAD`. All are
+`no-store`, each gated by role, then
 `api`, then the feature that owns its data (listed in that feature's
 `routes`, so the registry lints see it). The bearer branch of `AuthMiddleware`
 reads a token on this prefix and nowhere else (G117). Every route declares a
 `response_model`, except the cover route, which serves bytes and is the one
 pinned exemption; `tests/test_api_v1_contract.py` pins every model's field set
 to the additive-only promise in `docs/API.md`.
+
+**A v1 write runs the Scan page's handler.** The write routes call
+`items.scan_isbn` and the lend and return handlers of `items_scan_modes`, and
+turn the scan card's context into JSON, so the page and the API cannot drift
+apart. A card from another template, or one that asks for a choice, is
+`needs_choice`: nothing was filed. The API has its own words where the card's
+point at the page (`_MESSAGES`).
+
+**`services/private_guard.py` keeps a token off private items.** A write has to
+see a private item, or a scan of one would file a second copy, so the scope does
+not hide it (see [*Item visibility*](#item-visibility)). The guard works where a
+row is written, because a scan finds items by more routes than their barcode.
+Inside `refusing_private_writes()` every connection carries TEMP triggers that
+roll back a write to a private item, or to a row of any table with an `item_id`
+that names one; only the scan log is left out. They also mark the refusal, so a
+handler that catches the error cannot hide it. The route then answers *Already
+in the library* with no id, title or authors, and asks `is_private` again about
+any item a card names. Where a private item and another one hold the same code,
+the reads that find an item by its code take the other one
+(`private_guard.prefer_shared`), so a token can still act on it. A cookie session is not guarded: its person may see the
+item. The links between two items (`item_links`) have no `item_id` and are not
+guarded: a scanned CD can still be linked to a private release of the same
+work, which only owners and members see.
+
+**Errors.** A v1 refusal in JSON has `ok`, `error` and `message`. The router's own
+404 and 405 and the body parser's 400 get that shape in `http_error_handler`
+(`app/main.py`) and keep their `detail`.
 
 **One query per fact.** A v1 route never carries its own SQL for something a
 page already reads. `app/services/browse_query.py` pages the Browse item set
@@ -971,9 +1008,10 @@ above every `{name:path}` route), each gated `series`, `release_radar`,
 `hardcover`. Its settings route, `POST /api/settings/release-radar`, is
 configuration and ungated. The pass is under *Background tasks*.
 
-**API tokens** (`api`, Everything profile) owns two modules:
+**API tokens** (`api`, Everything profile) owns three modules:
 `app/routers/api_v1.py` (`GET /api/v1/stats`, viewer — the versioned JSON
-surface, every route declaring a `response_model`, which a test enforces) and
+surface, every route declaring a `response_model`, which a test enforces),
+`app/routers/api_v1_write.py` (scan, lend and return, editor) and
 `app/routers/api_tokens.py` (`/api/tokens`: list own and create, viewer;
 revoke own, viewer, or any, server admin; `GET /api/tokens/all`, server
 admin). Its client
@@ -1226,7 +1264,7 @@ unscoped connection reads nothing.**
   confirms it, with the signed-in user as the actor. A bearer request: the library the token was made in. A share link: the token
   is resolved on a connection of its own, then the page's reads run inside
   the link's household and `public_scope()`, with no user. A bearer request
-  carries the token's owner as its user, and `current_public`. A background pass: it reads every household id,
+  carries the token's owner as its user, and for a read `current_public`. A background pass: it reads every household id,
   then runs its body once per household inside `household_scope(hid)`; its
   cadence check, stamp and summary stay instance-wide, outside the loop. The
   Audiobookshelf sync is the exception: its pass calls `sync()` once, and
@@ -1327,7 +1365,7 @@ unscoped connection reads nothing.**
   name. No item id, cover, location or loan state leaves the
   connection. Nothing is written, logged per library or cached on the
   server (Store Mode's browser keeps its codes; see the PWA section). A request
-  that already carries `current_public` (a bearer token or a share link)
+  that already carries `current_public` (a read with a bearer token, or a share link)
   reads nothing: both loops return `[]`. A server admin reads only the
   libraries they are a member of. Four consumers:
   - **Browse's "Search all my libraries"** (`browse_context`, called by
@@ -1857,11 +1895,15 @@ order:
 
 | context | `sees_private` |
 |---|---|
-| `current_public` is set: a share page or a cross-library read (`public_scope()`), or a bearer request | 0 |
+| `current_public` is set: a share page or a cross-library read (`public_scope()`), or a `GET` or `HEAD` with a bearer token | 0 |
 | no user in scope: a background loop, a migration, the boot connection, a CLI tool | 1 |
 | a user whose membership in the scoped household is `owner` or `member` | 1 |
 | a user who is a viewer there, or not a member | 0 |
 | a user in scope and no `household_members` table to ask | 0 |
+
+A `POST` with a bearer token is not in the first row: its owner is a member, so it
+reads 1, and `services/private_guard.py` does the rest (see
+[*The `/api/v1` surface*](#the-apiv1-surface)).
 
 Whether a user is in scope asks the scope user; the role lookup asks the
 actor when one is set (`_scope.actor_id`, see

@@ -772,7 +772,8 @@ def require_settings_access():
 
 def auth_required_response(request: Request) -> Response:
     """The expired-session answer: 401 with `HX-Redirect: /login` for htmx,
-    401 `Unauthorized` for `/api/`, otherwise a 303 to `/login`.
+    401 JSON for `/api/v1/`, 401 `Unauthorized` for the rest of `/api/`,
+    otherwise a 303 to `/login`.
 
     One builder for its three callers: `AuthMiddleware` (htmx requests only), a
     dependency that finds no user, and the `live_user.UserGone` handler in
@@ -782,6 +783,9 @@ def auth_required_response(request: Request) -> Response:
         resp = HTMLResponse(status_code=401)
         resp.headers["HX-Redirect"] = "/login"
         return resp
+    if request.url.path.startswith("/api/v1/"):
+        return JSONResponse({"error": "unauthorized", "ok": False, "message": "Unauthorized"},  # i18n: ok — API error for programs
+                            status_code=401, headers={"WWW-Authenticate": "Bearer"})
     if request.url.path.startswith("/api/"):
         return HTMLResponse("Unauthorized", status_code=401)
     return RedirectResponse(url="/login", status_code=303)
@@ -809,9 +813,10 @@ def _opens_a_page(request: Request) -> bool:
 def _raise_insufficient_role(request: Request, why: str = _ROLE_REFUSAL):
     """Raise the refusal of a role or server-admin gate, on every branch: an
     error frame for a stream (`is_stream_request`), 403 with `HX-Redirect` for
-    htmx, otherwise a 303 to `/browse`. Under `/api/` a plain form or a link gets
-    a 303 to Home, and everything else 403 `Forbidden`, which app.js knows by that
-    word (`refusalSentence`). The page that follows a refused change says `why`."""
+    htmx, 403 JSON under `/api/v1`, otherwise a 303 to `/browse`. Under any other
+    `/api/` path a plain form or a link gets a 303 to Home, and everything else
+    403 `Forbidden`, which app.js knows by that word (`refusalSentence`). The page
+    that follows a refused change says `why`."""
     if is_stream_request(request):
         raise _ResponseException(stream_refusal(i18n.gettext(
             "You no longer have access here. Shelf refused this request.")))

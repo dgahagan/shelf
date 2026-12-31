@@ -116,7 +116,8 @@ def test_a_bearer_write_is_refused_before_csrf(client, viewer_user, db, method):
     assert resp.status_code == 403
     assert resp.json() == {
         "error": "forbidden", "ok": False,
-        "message": "Tokens are read-only: only GET is accepted with a bearer token"}
+        "message": "This token may not make changes: it was made without Allow changes, "
+                   "or its owner may no longer edit this library"}
     assert resp.headers["cache-control"] == "no-store"
 
 

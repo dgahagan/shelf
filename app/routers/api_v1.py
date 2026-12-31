@@ -693,6 +693,44 @@ _SCHEMA_DESCRIPTION = (
 )
 
 
+_ERROR_SCHEMA = {
+    "type": "object",
+    "required": ["ok", "error", "message"],
+    "properties": {
+        "ok": {"type": "boolean", "enum": [False]},
+        "error": {"type": "string", "enum": [
+            "bad_request", "unauthorized", "forbidden", "feature_disabled", "not_found",
+            "method_not_allowed", "invalid_parameter"]},
+        "message": {"type": "string", "description": "For people to read"},
+        "parameter": {"type": "string", "description": "With invalid_parameter: the parameter or field"},
+        "feature": {"type": "string", "description": "With feature_disabled: the feature"},
+        "detail": {"type": "string", "description": "With 400, 404 and 405 from the server itself"},
+    },
+}
+
+
+def _describe_errors(path: str, operation: dict) -> None:
+    """The refusals this operation really sends, in place of FastAPI's own 422."""
+    said = {
+        401: "No credential, or a token that is wrong or revoked",
+        403: "Not allowed, or the feature is turned off",
+    }
+    if "{item_id}" in path:
+        said[404] = "No such item"
+    if "requestBody" in operation:
+        said[400] = "The body could not be read"
+    if operation.get("parameters") or "requestBody" in operation:
+        said[422] = "A parameter or a field is unknown or has a wrong value"
+    responses = operation["responses"]
+    for status, description in sorted(said.items()):
+        responses[str(status)] = {"description": description, "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    responses["429"] = {
+        "description": "Too many requests",
+        "headers": {"Retry-After": {"description": "Seconds to wait", "schema": {"type": "integer"}}},
+        "content": {"text/plain": {"schema": {"type": "string"}}}}
+
+
 def _schema() -> dict:
     global _SCHEMA
     if _SCHEMA is None:
@@ -713,9 +751,15 @@ def _schema() -> dict:
                 routes=[r for r in [*router.routes, *api_v1_write.router.routes]
                         if getattr(r, "include_in_schema", False)],
             )
-        for operations in schema.get("paths", {}).values():
+        for path, operations in schema.get("paths", {}).items():
             operations.pop("head", None)
-        schema.setdefault("components", {})["securitySchemes"] = {
+            for operation in operations.values():
+                _describe_errors(path, operation)
+        schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+        for unused in ("HTTPValidationError", "ValidationError"):
+            schemas.pop(unused, None)
+        schemas["Error"] = _ERROR_SCHEMA
+        schema["components"]["securitySchemes"] = {
             "bearer": {"type": "http", "scheme": "bearer"}
         }
         schema["security"] = [{"bearer": []}]

@@ -55,17 +55,19 @@ behind the same proxy adds the prefix itself: `https://home.example/shelf/api/v1
 2. Open the account menu (your name, top right) → **Account**, and scroll to
    **API tokens**.
 3. Type a name that says where the token goes, for example `homepage`, and
-   click **Create**.
+   click **Create**. Tick **Allow changes** first only for an app that scans,
+   lends or returns. A viewer does not have that box.
 4. Click **Copy**, and put the token in your dashboard's secret store now.
    If the browser allows no copy at all, the token is selected in its box so
    you can copy it by hand.
 
-The list shows each token's name, the start of the token, when it was
-created and when it was last used. "Last used" updates at most once a
+The list shows each token's name, whether it can make changes, the start of the
+token, when it was created and when it was last used. "Last used" updates at most once a
 minute. **Revoke** deletes a token at once, and the next request with it
 answers `401`. Each user can have up to 25 tokens.
 
-A server admin sees every user's tokens, and the library each one reads, under
+A server admin sees every user's tokens, the library each one reads and which
+ones can make changes, under
 Settings → **Users** → **API tokens**, and can revoke any of them. Use this to stop a leaked token when
 its owner is not available.
 

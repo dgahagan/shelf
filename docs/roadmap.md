@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.180.0](https://github.com/dgahagan/shelf/releases/tag/v0.180.0) | **Shelf says why.** When it refuses a change, leaves out a date or cannot reach a source, it now tells you. Date pickers are dark in the dark theme. |
 | [0.179.0](https://github.com/dgahagan/shelf/releases/tag/v0.179.0) | **Better with a screen reader, part two.** Lending and returning are announced, and every field and button says what it is for. |
 | [0.178.0](https://github.com/dgahagan/shelf/releases/tag/v0.178.0) | **Tested with a screen reader.** Filters, buttons, charts and dialogs now have names, a refused sign-in is read out, and saving something says so for everybody. |
 | [0.177.0](https://github.com/dgahagan/shelf/releases/tag/v0.177.0) | **What a used one sold for, and merging what you own.** Store Mode can link to eBay's sold items after a scan, and merging duplicates asks when you may own more than one. |
 | [0.176.0](https://github.com/dgahagan/shelf/releases/tag/v0.176.0) | **Small points from five test drives.** Trash offers Restore for more barcodes, a finish date can no longer be in the future, and the scan card names the shelf of a bought book. |
-| [0.175.0](https://github.com/dgahagan/shelf/releases/tag/v0.175.0) | **Long series are complete.** Shelf now sees every volume of a series such as Discworld, and a book you buy goes to the shelf of its series. |
 ---
 
 ## Suggesting something

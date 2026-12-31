@@ -1,4 +1,5 @@
-"""API bearer tokens: mint, list, revoke, and resolve to a viewer-capped user.
+"""API bearer tokens: mint, list, revoke, and resolve to a user capped at viewer,
+or at editor for a token that may write.
 
 The raw token exists only in the return value of ``create``. The table holds
 its sha256 hash and a short display prefix. No module-level state (G13).
@@ -79,12 +80,19 @@ def create(db, user_id: int, name: str, *, household_id: int,
     }
 
 
+# What a list says of a token: can it make changes now? Not what it was made
+# with: a token whose owner may no longer edit its library can change nothing.
+_WRITES_NOW = ("(t.can_write AND EXISTS (SELECT 1 FROM household_members m "
+               "WHERE m.household_id = t.household_id AND m.user_id = t.user_id "
+               "AND m.role IN ('owner', 'member'))) AS can_write")
+
+
 def list_for_user(db, user_id: int) -> list[dict]:
     rows = db.execute(
         # LEFT JOIN: a token whose library is NULL (minted before 2a by a user
         # with no membership) still lists, so it can be seen and revoked.
         "SELECT t.id, t.name, t.prefix, t.last_used_at, t.created_at, "
-        "t.household_id, t.can_write, h.name AS household_name "
+        f"t.household_id, {_WRITES_NOW}, h.name AS household_name "
         "FROM api_tokens t LEFT JOIN households h ON h.id = t.household_id "
         "WHERE t.user_id = ? ORDER BY t.id",
         (user_id,),
@@ -95,7 +103,7 @@ def list_for_user(db, user_id: int) -> list[dict]:
 def list_all(db) -> list[dict]:
     rows = db.execute(
         "SELECT t.id, t.user_id, t.name, t.prefix, t.last_used_at, t.created_at, "
-        "u.username, u.display_name, t.household_id, t.can_write, h.name AS household_name "
+        f"u.username, u.display_name, t.household_id, {_WRITES_NOW}, h.name AS household_name "
         "FROM api_tokens t JOIN users u ON u.id = t.user_id "
         "LEFT JOIN households h ON h.id = t.household_id "
         "ORDER BY u.username, t.id"
@@ -129,8 +137,8 @@ def resolve(raw: str) -> dict | None:
       A lock error on the advisory touch is swallowed.
 
     The returned role is "viewer", or "editor" for a write token whose owner
-    may edit: the cap lives here, in the one place a token becomes a user. ``last_used_at`` is touched at most once per
-    TOUCH_SECONDS, and the UPDATE is only issued when due, because even a
+    may edit: the cap lives here, in the one place a token becomes a user.
+    ``last_used_at`` is touched at most once per TOUCH_SECONDS, and the UPDATE is only issued when due, because even a
     zero-row UPDATE takes SQLite's writer lock (G153).
     """
     if not raw or len(raw) > MAX_TOKEN_LEN or not raw.startswith(TOKEN_PREFIX):

@@ -40,7 +40,7 @@ from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_items_fields
 from app.services.item_write import update_item_fields as update_item_fields  # the two cover pickers call it here
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
-from app.services import fill_sessions, lists, series_defaults
+from app.services import fill_sessions, lists, private_guard, series_defaults
 
 logger = logging.getLogger(__name__)
 
@@ -526,10 +526,10 @@ def _find_barcode_row(db, upc_key: str, media_type: str):
     longer the disc. Its `music_releases` row tells, not the release id, which
     `music_catalog.save_release` clears when the disc is filed again.
     """
-    rows = db.execute(
-        "SELECT id, title, media_type FROM items_live WHERE upc = ? "
+    rows = private_guard.prefer_shared(db.execute(
+        "SELECT id, title, media_type, visibility FROM items_live WHERE upc = ? "
         "ORDER BY media_type IS NOT ?, owned = 0, id", (upc_key, media_type)
-    ).fetchall()
+    ).fetchall())
     if media_type not in MUSIC_MEDIA_TYPES:
         return rows[0] if rows else None
     for row in rows:

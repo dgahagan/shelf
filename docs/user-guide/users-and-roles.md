@@ -349,7 +349,7 @@ access to another library, an owner of that library sends them an invite. See
 
 The **Libraries** card on the same tab lists every library with its member and
 owner counts, and creates new ones. The **API tokens** card lists every user's
-tokens and the library each one reads, and a server admin can revoke any of
+tokens, the library each one reads and which ones can make changes, and a server admin can revoke any of
 them — the way to stop a leaked token without its owner.
 
 Every user changes their **own** display name, password, language, theme and app start
@@ -442,12 +442,19 @@ The Hardcover token, the Audiobookshelf key and the notification URL are
 stored encrypted and are never shown again after you save them.
 
 With the API tokens feature on, the Account page also has an **API tokens**
-section, for every role. A token lets a dashboard or script read `/api/v1/`. It
-is read-only, it never acts above **viewer** whatever your role, it reads only
-the library you were looking at when you made it, and it is shown once, when
-you create it. A token never sees an item marked
-[private](#private-items), even when an owner or member made it. A password
-or role change does not end a token; revoke it from
+section, for every role. A token lets a dashboard, a script or an app read
+`/api/v1/`. It works for the library you were looking at when you made it, and
+it is shown once, when you create it. A token never sees an item marked
+[private](#private-items), even when an owner or member made it.
+
+A token is read-only, as a **viewer**, unless you tick **Allow changes** when
+you make it. Only owners and members have that box. An app with such a token
+can scan items into the library, move them, lend them and take them back. It cannot
+delete items or change settings. The list of tokens says **can make changes**
+beside the name of such a token. If you lose the member or owner role in the library, the token
+stops making changes and can still read, and the list no longer says so.
+
+A password or role change does not end a token; revoke it from
 the same section. A token stops working if you leave its library. See
 [Homelab integration](../homelab-integration.md).
 

@@ -13,7 +13,8 @@ from app.features import feature_enabled, require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.routers import items_common, scan_check
-from app.services import cover_queue, item_add, periodical_google, periodical_records, periodical_scan, periodicals
+from app.services import (cover_queue, item_add, periodical_google, periodical_records, periodical_scan,
+                          periodicals, private_guard)
 from app.services import restore_report
 from app.services.item_write import UnknownLocationError, insert_item, validated_location_id
 
@@ -164,15 +165,15 @@ def _find_periodical_item(db, raw: str) -> dict | None:
     if serial is None or not serial.supplement:
         return None
 
-    rows = db.execute(
+    rows = private_guard.prefer_shared(db.execute(
         """SELECT i.*, l.name AS location_name
            FROM periodical_issues pi
            JOIN items_live i ON i.id = pi.item_id
            LEFT JOIN locations_live l ON l.id = i.location_id
            WHERE pi.barcode_ean = ? AND pi.barcode_supplement = ?
-           ORDER BY i.id LIMIT 2""",
+           ORDER BY i.id""",
         (serial.ean13, serial.supplement),
-    ).fetchall()
+    ).fetchall())
     return dict(rows[0]) if len(rows) == 1 else None
 
 

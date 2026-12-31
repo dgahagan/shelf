@@ -212,7 +212,7 @@ msgid "checked {date}"
 msgstr ""
 
 #: static/js/components-item.js:159 static/js/components-item.js:163
-#: static/js/components-item.js:242 static/js/components-settings.js:1403
+#: static/js/components-item.js:242 static/js/components-settings.js:1409
 #: static/js/komga-settings.js:45 static/js/location-order.js:198
 #: static/js/romm-settings.js:41
 msgid "Saving…"
@@ -889,25 +889,25 @@ msgstr "Copié"
 msgid "Copy"
 msgstr "Copier"
 
-#: static/js/components-settings.js:1266 static/js/components-settings.js:1307
+#: static/js/components-settings.js:1268 static/js/components-settings.js:1313
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr "Révoquer le jeton {name} ?"
 
-#: static/js/components-settings.js:1272 static/js/components-settings.js:1312
+#: static/js/components-settings.js:1274 static/js/components-settings.js:1318
 msgid "Token revoked"
 msgstr ""
 
-#: static/js/components-settings.js:1429
+#: static/js/components-settings.js:1435
 msgid "Could not refresh feature settings"
 msgstr ""
 
-#: static/js/components-settings.js:1440 static/js/komga-settings.js:56
+#: static/js/components-settings.js:1446 static/js/komga-settings.js:56
 #: static/js/romm-settings.js:46
 msgid "Saved"
 msgstr "Enregistré"
 
-#: static/js/components-settings.js:1449
+#: static/js/components-settings.js:1455
 msgid "Could not save feature settings"
 msgstr "Impossible d’enregistrer les réglages des fonctionnalités"
 

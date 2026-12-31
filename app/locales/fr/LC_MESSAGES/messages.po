@@ -30,15 +30,15 @@ msgstr ""
 msgid "Switch back to yourself to do this."
 msgstr ""
 
-#: app/auth.py:797
+#: app/auth.py:801
 msgid "Your role in this library no longer allows this. Nothing was changed."
 msgstr ""
 
-#: app/auth.py:798
+#: app/auth.py:802
 msgid "Your account no longer allows this. Nothing was changed."
 msgstr ""
 
-#: app/auth.py:817
+#: app/auth.py:822
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
@@ -998,32 +998,32 @@ msgstr "Appliquer « %(profile)s » quand même ?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s est désactivé sur ce Shelf."
 
-#: app/main.py:357 app/templates/no_library.html:15
+#: app/main.py:387 app/templates/no_library.html:15
 msgid "You are not in any library yet. Ask an owner for an invite."
 msgstr ""
 
-#: app/main.py:513
+#: app/main.py:536
 msgid "You are signed out, so nothing was started. Sign in in another tab, then try again here."
 msgstr ""
 
-#: app/main.py:547
+#: app/main.py:570
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr ""
 
-#: app/main.py:565
+#: app/main.py:588
 msgid "This page is open for another person or library. Nothing was started. Reload the page to go on as you are now."
 msgstr ""
 
-#: app/main.py:688
+#: app/main.py:711
 #, python-format
 msgid "Too many requests — try again in %(n)s s"
 msgstr ""
 
-#: app/main.py:1492 app/routers/cover_review.py:279
+#: app/main.py:1517 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
-#: app/routers/item_edit_answer.py:38 app/routers/items.py:853
-#: app/routers/items.py:1357 app/routers/items_board_games.py:465
+#: app/routers/item_edit_answer.py:38 app/routers/items.py:856
+#: app/routers/items.py:1360 app/routers/items_board_games.py:465
 #: app/routers/items_covers.py:301 app/routers/items_covers.py:349
 #: app/routers/items_covers.py:383 app/routers/items_covers.py:415
 #: app/routers/items_covers.py:464 app/routers/items_rating.py:60
@@ -1158,7 +1158,7 @@ msgstr "Accueil"
 msgid "Ask a server administrator to connect Audiobookshelf first"
 msgstr ""
 
-#: app/routers/account.py:121 app/templates/account.html:269
+#: app/routers/account.py:121 app/templates/account.html:272
 msgid "The Audiobookshelf server address has changed since you saved your key. Enter your key again."
 msgstr ""
 
@@ -1243,7 +1243,7 @@ msgstr ""
 #: app/routers/account.py:305 app/routers/account.py:370
 #: app/routers/account.py:375 app/routers/duplicates.py:65
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
-#: app/routers/items.py:937 app/routers/items.py:1042 app/routers/items.py:1558
+#: app/routers/items.py:940 app/routers/items.py:1045 app/routers/items.py:1561
 #: app/routers/journal.py:161 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
@@ -1327,7 +1327,27 @@ msgstr "Vous avez déjà %(max)s jetons : révoquez-en un d’abord"
 msgid "Token not found"
 msgstr "Jeton introuvable"
 
-#: app/routers/api_v1_write.py:123
+#: app/routers/api_v1_write.py:61
+msgid "Shelf found no record for this barcode. You can add it by hand in Shelf."
+msgstr ""
+
+#: app/routers/api_v1_write.py:62
+msgid "This is in Trash. Nothing was changed. You can restore it in Shelf."
+msgstr ""
+
+#: app/routers/api_v1_write.py:63
+msgid "This is an older book barcode. Scan it together with the 5 digits printed beside it."
+msgstr ""
+
+#: app/routers/api_v1_write.py:65
+msgid "Shelf needs more from you for this barcode. Nothing was changed. Scan it on the Scan page in Shelf."
+msgstr ""
+
+#: app/routers/api_v1_write.py:69
+msgid "Shelf found no record for this barcode, but not every source answered. Try again later, or add it by hand in Shelf."
+msgstr ""
+
+#: app/routers/api_v1_write.py:142
 msgid "Already in the library"
 msgstr ""
 
@@ -1519,7 +1539,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:225
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:337 app/routers/item_copies.py:183
-#: app/routers/item_copies.py:240 app/routers/items.py:1417
+#: app/routers/item_copies.py:240 app/routers/items.py:1420
 #: app/routers/items_catalog.py:703 app/routers/items_scan_modes.py:108
 #: app/routers/related_media.py:48 app/routers/related_media.py:86
 #: app/routers/related_media.py:110 app/routers/related_media.py:127
@@ -1656,12 +1676,12 @@ msgstr ""
 msgid "Digitization saved"
 msgstr ""
 
-#: app/routers/digitization.py:115 app/routers/items.py:942
-#: app/routers/items.py:1013 app/routers/items.py:1047 app/routers/tags.py:73
+#: app/routers/digitization.py:115 app/routers/items.py:945
+#: app/routers/items.py:1016 app/routers/items.py:1050 app/routers/tags.py:73
 msgid "Invalid item IDs"
 msgstr "Identifiants d’élément non valides"
 
-#: app/routers/digitization.py:117 app/routers/items.py:1015
+#: app/routers/digitization.py:117 app/routers/items.py:1018
 #: app/routers/tags.py:75
 msgid "No items selected"
 msgstr "Aucun élément sélectionné"
@@ -1957,100 +1977,100 @@ msgstr ""
 msgid "Not in your collection"
 msgstr "Absent de votre collection"
 
-#: app/routers/items.py:487 app/routers/items.py:656
+#: app/routers/items.py:487 app/routers/items.py:659
 #: app/routers/items_catalog.py:329
 msgid "Invalid ISBN"
 msgstr "ISBN non valide"
 
-#: app/routers/items.py:580
+#: app/routers/items.py:583
 msgid "Network error during lookup — check connectivity"
 msgstr "Erreur réseau pendant la recherche : vérifiez la connexion"
 
-#: app/routers/items.py:597 app/routers/items_board_games.py:318
+#: app/routers/items.py:600 app/routers/items_board_games.py:318
 #: app/routers/items_common.py:738 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr "Introuvable : ajoutez-le manuellement ci-dessous"
 
-#: app/routers/items.py:612
+#: app/routers/items.py:615
 msgctxt "tag"
 msgid "Unresolved"
 msgstr "Non résolu"
 
-#: app/routers/items.py:630 app/routers/items_catalog.py:594
+#: app/routers/items.py:633 app/routers/items_catalog.py:594
 #: app/routers/items_film_scan.py:422
 #: app/templates/fragments/item_edit_refusal.html:7
 msgid "Title is required"
 msgstr "Le titre est obligatoire"
 
-#: app/routers/items.py:663 app/routers/items_catalog.py:603
+#: app/routers/items.py:666 app/routers/items_catalog.py:603
 msgid "Invalid publish year"
 msgstr "Année de publication non valide"
 
-#: app/routers/items.py:680 app/routers/location_order.py:84
+#: app/routers/items.py:683 app/routers/location_order.py:84
 #: app/routers/location_order.py:107 app/routers/location_page.py:23
 #: app/routers/series_tags.py:121 app/services/item_copies.py:332
 #: app/services/locations.py:77
 msgid "Location not found"
 msgstr ""
 
-#: app/routers/items.py:939
+#: app/routers/items.py:942
 msgid "No items or updates specified"
 msgstr "Aucun élément ni modification indiqué"
 
-#: app/routers/items.py:947
+#: app/routers/items.py:950
 msgid "No valid fields to update"
 msgstr "Aucun champ valide à mettre à jour"
 
-#: app/routers/items.py:956
+#: app/routers/items.py:959
 msgid "Series name cannot be empty"
 msgstr "Le nom de la série ne peut pas être vide"
 
-#: app/routers/items.py:1045
+#: app/routers/items.py:1048
 msgid "Specify keep_id and merge_ids"
 msgstr ""
 
-#: app/routers/items.py:1054
+#: app/routers/items.py:1057
 msgid "Cannot merge an item into itself"
 msgstr ""
 
-#: app/routers/items.py:1061
+#: app/routers/items.py:1064
 msgid "Primary item not found"
 msgstr ""
 
-#: app/routers/items.py:1077
+#: app/routers/items.py:1080
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr ""
 
-#: app/routers/items.py:1102
+#: app/routers/items.py:1105
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items.py:1389
+#: app/routers/items.py:1392
 msgid "Status: Cleared"
 msgstr ""
 
-#: app/routers/items.py:1391 app/templates/fragments/item_card.html:59
+#: app/routers/items.py:1394 app/templates/fragments/item_card.html:59
 #, python-format
 msgid "Status: %(status)s"
 msgstr ""
 
-#: app/routers/items.py:1431
+#: app/routers/items.py:1434
 msgid "The item changed during the search, so the synopsis was not saved. Try again."
 msgstr ""
 
-#: app/routers/items.py:1494
+#: app/routers/items.py:1497
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1523
+#: app/routers/items.py:1526
 #, python-format
 msgid "Moved to Trash: %(title)s"
 msgstr ""
 
-#: app/routers/items.py:1565
+#: app/routers/items.py:1568
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -2173,7 +2193,7 @@ msgstr ""
 msgid "Added: %(title)s"
 msgstr ""
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:470
+#: app/routers/items_common.py:61 app/routers/periodicals.py:471
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr ""
@@ -2668,7 +2688,7 @@ msgstr ""
 msgid "Choose a music format before adding this release"
 msgstr ""
 
-#: app/routers/music.py:406 app/routers/periodicals.py:357
+#: app/routers/music.py:406 app/routers/periodicals.py:358
 msgid "Selected location no longer exists"
 msgstr ""
 
@@ -2854,69 +2874,69 @@ msgstr ""
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr ""
 
-#: app/routers/periodicals.py:48 app/routers/periodicals.py:248
-#: app/routers/periodicals.py:283
+#: app/routers/periodicals.py:49 app/routers/periodicals.py:249
+#: app/routers/periodicals.py:284
 msgid "A valid periodical barcode is required"
 msgstr ""
 
-#: app/routers/periodicals.py:189
+#: app/routers/periodicals.py:190
 msgid "Not a valid periodical barcode"
 msgstr ""
 
-#: app/routers/periodicals.py:193
+#: app/routers/periodicals.py:194
 msgid "This periodical issue is already in the collection"
 msgstr ""
 
-#: app/routers/periodicals.py:216
+#: app/routers/periodicals.py:217
 msgid "The ISSN metadata source is rate-limiting requests. The barcode was decoded; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:217
+#: app/routers/periodicals.py:218
 msgid "The ISSN metadata source could not be reached. The barcode was decoded; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:218
+#: app/routers/periodicals.py:219
 msgid "The ISSN metadata source rejected the lookup. The barcode was decoded; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:219
+#: app/routers/periodicals.py:220
 msgid "No publication metadata was returned for this ISSN. Enter the publication title below."
 msgstr ""
 
-#: app/routers/periodicals.py:220
+#: app/routers/periodicals.py:221
 msgid "Publication metadata was unavailable; confirm the publication below."
 msgstr ""
 
-#: app/routers/periodicals.py:229
+#: app/routers/periodicals.py:230
 msgid "Google Books is rate-limiting requests. Try again in a minute, or use the exact-barcode link below."
 msgstr "Google Books limite les requêtes. Réessayez dans une minute ou utilisez le lien du code-barres exact ci-dessous."
 
-#: app/routers/periodicals.py:230
+#: app/routers/periodicals.py:231
 msgid "Google Books rejected the key. A server admin can check it in Settings. You can also search for the exact barcode below."
 msgstr "Google Books a refusé la clé. Un administrateur du serveur peut la vérifier dans les Paramètres. Vous pouvez aussi rechercher le code-barres exact ci-dessous."
 
-#: app/routers/periodicals.py:231
+#: app/routers/periodicals.py:232
 msgid "Google Books could not be reached. Try again, or use the exact-barcode link below."
 msgstr "Google Books est injoignable. Réessayez ou utilisez le lien du code-barres exact ci-dessous."
 
-#: app/routers/periodicals.py:292
+#: app/routers/periodicals.py:293
 msgid "That magazine result is no longer available. Try another result."
 msgstr ""
 
-#: app/routers/periodicals.py:318
+#: app/routers/periodicals.py:319
 msgid "Google Books result selected. Confirm the concrete issue details before adding it."
 msgstr ""
 
-#: app/routers/periodicals.py:381
+#: app/routers/periodicals.py:382
 msgid "A valid periodical barcode and publication title are required"
 msgstr ""
 
-#: app/routers/periodicals.py:463
+#: app/routers/periodicals.py:464
 #, python-format
 msgid "Now owned: %(title)s"
 msgstr ""
 
-#: app/routers/periodicals.py:464
+#: app/routers/periodicals.py:465
 #, python-format
 msgid "Already in Shelf: %(title)s"
 msgstr ""
@@ -6227,8 +6247,8 @@ msgstr "L’application installée s’ouvre sur"
 msgid "Store is the only page that works offline. Open it now and then while online to keep its list fresh and send queued scans."
 msgstr "Magasin est la seule page qui fonctionne hors ligne. Ouvrez-la de temps en temps quand vous êtes en ligne pour garder sa liste à jour et envoyer les scans en attente."
 
-#: app/templates/account.html:72 app/templates/account.html:236
-#: app/templates/account.html:301 app/templates/account.html:361
+#: app/templates/account.html:72 app/templates/account.html:239
+#: app/templates/account.html:304 app/templates/account.html:364
 #: app/templates/fragments/digitization_control.html:65
 #: app/templates/fragments/item_copy_departure.html:68
 #: app/templates/fragments/item_copy_edit.html:114
@@ -6320,63 +6340,68 @@ msgstr ""
 msgid "Tokens for apps, dashboards and scripts. A token works on <code>/api/v1</code> only. It is read-only unless you allow changes."
 msgstr ""
 
-#: app/templates/account.html:140
+#: app/templates/account.html:139
 msgid "Token name, e.g. homepage"
 msgstr "Nom du jeton, p. ex. homepage"
 
-#: app/templates/account.html:144
-msgid "Create"
-msgstr "Créer"
-
-#: app/templates/account.html:150
+#: app/templates/account.html:145
 msgid "Allow changes"
 msgstr ""
 
-#: app/templates/account.html:158
+#: app/templates/account.html:147
+msgid "An app with this token can add, move, lend and return items in this library. It cannot delete items, change settings or see private items."
+msgstr ""
+
+#: app/templates/account.html:152
+msgid "Create"
+msgstr "Créer"
+
+#: app/templates/account.html:159
 msgid "This is the only time the token is shown."
 msgstr "Le jeton n’est affiché qu’une seule fois."
 
-#: app/templates/account.html:160
+#: app/templates/account.html:161
 #: app/templates/fragments/settings/integrations.html:866
 msgid "API token"
 msgstr "Jeton d’API"
 
-#: app/templates/account.html:164
+#: app/templates/account.html:165
 #: app/templates/fragments/settings/integrations.html:599
 msgid "Copy"
 msgstr "Copier"
 
-#: app/templates/account.html:168
+#: app/templates/account.html:169
 msgid "No tokens yet."
 msgstr "Aucun jeton pour le moment."
 
 #: app/templates/account.html:176
+#: app/templates/fragments/settings/users.html:126
 msgid "can make changes"
 msgstr ""
 
-#: app/templates/account.html:177
-#: app/templates/fragments/settings/users.html:127
+#: app/templates/account.html:180
+#: app/templates/fragments/settings/users.html:128
 msgid "no library"
 msgstr "aucune bibliothèque"
 
-#: app/templates/account.html:178
+#: app/templates/account.html:181
 msgid "created"
 msgstr "créé"
 
-#: app/templates/account.html:179
+#: app/templates/account.html:182
 msgid "last used"
 msgstr "dernière utilisation"
 
-#: app/templates/account.html:184
+#: app/templates/account.html:187
 #: app/templates/fragments/settings/data.html:363
-#: app/templates/fragments/settings/users.html:134
+#: app/templates/fragments/settings/users.html:135
 #: app/templates/fragments/sharing_invites.html:69
 #: app/templates/fragments/sharing_invites.html:72
 msgid "Revoke"
 msgstr "Révoquer"
 
-#: app/templates/account.html:196 app/templates/account.html:262
-#: app/templates/account.html:326
+#: app/templates/account.html:199 app/templates/account.html:265
+#: app/templates/account.html:329
 #: app/templates/fragments/settings/integrations.html:86
 #: app/templates/fragments/settings/integrations.html:295
 #: app/templates/fragments/settings/integrations.html:399
@@ -6390,36 +6415,36 @@ msgstr "Révoquer"
 msgid "Saved — leave blank to keep"
 msgstr "Enregistré — laissez vide pour le conserver"
 
-#: app/templates/account.html:196
+#: app/templates/account.html:199
 #: app/templates/fragments/settings/integrations.html:295
 msgid "Your Hardcover API token"
 msgstr "Votre jeton d’API Hardcover"
 
-#: app/templates/account.html:198
+#: app/templates/account.html:201
 msgid "Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own."
 msgstr "La synchronisation du statut de lecture, l’envoi, l’import et l’export utilisent ce compte Hardcover. Chaque personne connecte son propre compte."
 
-#: app/templates/account.html:200 app/templates/account.html:266
+#: app/templates/account.html:203 app/templates/account.html:269
 #: app/templates/fragments/settings/feature_off_note.html:19
 msgid "Turned off by the server administrator."
 msgstr "Désactivé par l’administrateur du serveur."
 
-#: app/templates/account.html:200
+#: app/templates/account.html:203
 msgid "You can still save a token for when it is turned back on."
 msgstr "Vous pouvez tout de même enregistrer un jeton pour le moment où il sera réactivé."
 
-#: app/templates/account.html:206
+#: app/templates/account.html:209
 msgid "The server's Hardcover token is in use for your account until you save your own."
 msgstr "Le jeton Hardcover du serveur est utilisé pour votre compte jusqu’à ce que vous enregistriez le vôtre."
 
-#: app/templates/account.html:210
+#: app/templates/account.html:213
 #: app/templates/fragments/settings/integrations.html:43
 #: app/templates/fragments/settings/integrations.html:83
 msgid "API Token"
 msgstr "API Token"
 
-#: app/templates/account.html:218 app/templates/account.html:282
-#: app/templates/account.html:347
+#: app/templates/account.html:221 app/templates/account.html:285
+#: app/templates/account.html:350
 #: app/templates/fragments/settings/integrations.html:92
 #: app/templates/fragments/settings/integrations.html:278
 #: app/templates/fragments/settings/integrations.html:301
@@ -6428,7 +6453,7 @@ msgstr "API Token"
 msgid "Test"
 msgstr "Tester"
 
-#: app/templates/account.html:219 app/templates/account.html:283
+#: app/templates/account.html:222 app/templates/account.html:286
 #: app/templates/fragments/settings/integrations.html:93
 #: app/templates/fragments/settings/integrations.html:302
 #: app/templates/fragments/settings/integrations.html:406
@@ -6438,13 +6463,13 @@ msgstr "Tester"
 msgid "Testing..."
 msgstr "Test en cours…"
 
-#: app/templates/account.html:225 app/templates/account.html:290
+#: app/templates/account.html:228 app/templates/account.html:293
 #: app/templates/fragments/settings/integrations.html:309
 msgid "Connected as"
 msgstr "Connecté en tant que"
 
-#: app/templates/account.html:240 app/templates/account.html:305
-#: app/templates/account.html:365
+#: app/templates/account.html:243 app/templates/account.html:308
+#: app/templates/account.html:368
 #: app/templates/fragments/fill_session_panel.html:38
 #: app/templates/fragments/settings/library.html:138
 #: app/templates/fragments/settings/library.html:139
@@ -6461,73 +6486,73 @@ msgstr "Connecté en tant que"
 msgid "Remove"
 msgstr "Retirer"
 
-#: app/templates/account.html:253
+#: app/templates/account.html:256
 msgid "Hardcover import and export"
 msgstr "Import et export Hardcover"
 
-#: app/templates/account.html:262
+#: app/templates/account.html:265
 msgid "Your Audiobookshelf API key"
 msgstr ""
 
-#: app/templates/account.html:264
+#: app/templates/account.html:267
 msgid "Your finished books are read from this Audiobookshelf account. Each reader connects their own."
 msgstr ""
 
-#: app/templates/account.html:266
+#: app/templates/account.html:269
 msgid "You can still save a key for when it is turned back on."
 msgstr ""
 
-#: app/templates/account.html:273
+#: app/templates/account.html:276
 #: app/templates/fragments/settings/komga.html:25
 msgid "API key"
 msgstr "Clé d’API"
 
-#: app/templates/account.html:287
+#: app/templates/account.html:290
 msgid "An Audiobookshelf administrator can make an API key for your account."
 msgstr ""
 
-#: app/templates/account.html:314
+#: app/templates/account.html:317
 msgid "Check for finished books"
 msgstr ""
 
-#: app/templates/account.html:316
+#: app/templates/account.html:319
 msgid "Shows what an import would add. Nothing is changed until you import."
 msgstr ""
 
-#: app/templates/account.html:327
+#: app/templates/account.html:330
 msgid "Notifications"
 msgstr "Notifications"
 
-#: app/templates/account.html:328
+#: app/templates/account.html:331
 msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
 msgstr "Les rappels de retard pour les prêts que vous faites, ainsi que les résumés de baisses de prix et de nouvelles parutions de chaque bibliothèque dont vous êtes propriétaire ou membre, sont envoyés ici."
 
-#: app/templates/account.html:330
+#: app/templates/account.html:333
 msgid "Lending is turned off, so no reminders are sent."
 msgstr "Le prêt est désactivé, aucun rappel n’est donc envoyé."
 
-#: app/templates/account.html:334
+#: app/templates/account.html:337
 #: app/templates/fragments/settings/library.html:284
 msgid "Notification URL (ntfy topic or webhook)"
 msgstr "URL de notification (sujet ntfy ou webhook)"
 
-#: app/templates/account.html:337
+#: app/templates/account.html:340
 #: app/templates/fragments/related_media_search.html:15
 #: app/templates/music.html:73
 msgid "Format"
 msgstr "Format"
 
-#: app/templates/account.html:339
+#: app/templates/account.html:342
 #: app/templates/fragments/settings/library.html:288
 msgid "ntfy"
 msgstr "ntfy"
 
-#: app/templates/account.html:340
+#: app/templates/account.html:343
 #: app/templates/fragments/settings/library.html:289
 msgid "Webhook (JSON)"
 msgstr "Webhook (JSON)"
 
-#: app/templates/account.html:348
+#: app/templates/account.html:351
 #: app/templates/fragments/settings/library.html:299
 msgid "Sending..."
 msgstr "Envoi…"

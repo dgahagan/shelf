@@ -58,6 +58,16 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.181.0
+
+**An API token can be allowed to make changes.** Every token you have stays
+read-only. To let an app scan, lend and return, make a new token on the Account
+page and tick **Allow changes**. See
+[Homelab integration → API tokens](homelab-integration.md#api-tokens).
+
+**One migration runs on first start.** It adds one column,
+`api_tokens.can_write`, which is off for every token you have.
+
 ### After upgrading to 0.175.0
 
 **A wish gets the default location of its series when you buy it**, if it has no

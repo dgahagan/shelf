@@ -137,7 +137,7 @@ def _past_the_barcode_guard(monkeypatch):
 
     monkeypatch.setattr(upcitemdb, "lookup", _lookup)
     _install_blind_once(monkeypatch, items_common,
-                        lambda sql: "SELECT id, title, media_type FROM items_live WHERE upc = ?" in sql)
+                        lambda sql: "SELECT id, title, media_type, visibility FROM items_live WHERE upc = ?" in sql)
 
 
 def _bgg_knows_the_game(monkeypatch):

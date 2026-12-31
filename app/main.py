@@ -245,7 +245,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 
         gated = request.method in _CSRF_METHODS or path == "/api" or path.startswith("/api/")
         if gated and _foreign_request(request):
-            return Response("Cross-site request refused", status_code=403)
+            return _csrf_refused(path, "Cross-site request refused")
 
         # Only validate state-mutating methods on authenticated paths
         if request.method not in _CSRF_METHODS:
@@ -260,7 +260,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         from app.auth import read_cookie
         cookie_token = read_cookie(request, "csrf_token")
         if not cookie_token:
-            return Response("CSRF token missing", status_code=403)
+            return _csrf_refused(path, "CSRF token missing")
 
         # Accept token from header (HTMX) or form field (plain HTML forms).
         # IMPORTANT: for form bodies we must cache the raw bytes BEFORE calling
@@ -277,7 +277,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                 submitted = form.get("_csrf")
 
         if not submitted or submitted != cookie_token:
-            return Response("CSRF validation failed", status_code=403)
+            return _csrf_refused(path, "CSRF validation failed")
 
         # If we consumed the body, replay it so the route handler can read it too
         if body_bytes is not None:
@@ -294,6 +294,13 @@ def _is_v1(path: str) -> bool:
     return path == "/api/v1" or path.startswith("/api/v1/")
 
 
+def _csrf_refused(path: str, message: str) -> Response:
+    """The CSRF stage's 403: plain text for a page, the v1 error shape for a program."""
+    if _is_v1(path):
+        return JSONResponse({"error": "forbidden", "ok": False, "message": message}, status_code=403)
+    return Response(message, status_code=403)
+
+
 def _v1_unauthorized(message: str) -> JSONResponse:
     return JSONResponse(
         {"error": "unauthorized", "ok": False, "message": message},
@@ -302,20 +309,42 @@ def _v1_unauthorized(message: str) -> JSONResponse:
     )
 
 
-def _v1_read_only() -> JSONResponse:
-    """A good token that may not write: 403, so an app does not drop it as revoked."""
-    return JSONResponse(
-        {"error": "forbidden", "ok": False,
-         "message": "Tokens are read-only: only GET is accepted with a bearer token"},  # i18n: ok — API error for programs
-        status_code=403,
-    )
+def _v1_write_refused(can_write: bool) -> JSONResponse:
+    """A good token that may not do this: 403, so an app does not drop it as revoked."""
+    why = ("Only GET, HEAD and POST are accepted with a bearer token" if can_write else  # i18n: ok — API error for programs
+           "This token may not make changes: it was made without Allow changes, "  # i18n: ok — API error for programs
+           "or its owner may no longer edit this library")  # i18n: ok — API error for programs
+    return JSONResponse({"error": "forbidden", "ok": False, "message": why}, status_code=403)
+
+
+def _set_request_state(request: Request, *, user: dict | None, auth_via: str | None, identity=None) -> None:
+    """The only writer of what `AuthMiddleware` records on a request.
+
+    The cookie, the proxy and the bearer path all call it, so code that a page
+    and `/api/v1` share finds every value on each of them. Add a new one here.
+
+    `auth_via` is `"cookie"`, `"proxy"`, `"bearer"` or None. `identity` is the
+    resolver's answer, None under `/api/v1`, where it does not run. `reading_as`
+    is the managed reader this request reads as, `{"id", "name"}`: None here,
+    and set afterwards only by the reading-as cookie, which a bearer ignores.
+    """
+    request.state.user = user
+    request.state.auth_via = auth_via
+    request.state.proxy_peer = bool(identity and identity.proxy_peer)
+    request.state.identity = identity
+    request.state.reading_as = None
 
 
 async def _bearer_dispatch(request: Request, call_next, header: str) -> Response:
     """A request under /api/v1 that carries an Authorization header.
 
-    The bearer decides, and any cookie is ignored. Only GET and HEAD pass, as
-    a viewer-capped user (`api_tokens.resolve`). Skipped on purpose (G68): the
+    The bearer decides, and any cookie is ignored. GET and HEAD pass for every
+    token, as a viewer. POST passes only for a token that may write
+    (`token_can_write`), as an editor at most: both caps are set in
+    `api_tokens.resolve`. No other method passes. A read opens its connections
+    with `current_public`, so it never sees a private item. A write does see
+    them, and the write routes keep them out of the answer and off the disk
+    (`services/private_guard.py`). Skipped on purpose (G68): the
     /setup redirect (no users means no tokens), the /login redirect and the
     cookie refresh — a cookie minted from the capped dict would demote the
     session (G10). One header is read, never the body (G9).
@@ -329,13 +358,14 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
         return _v1_unauthorized("Invalid or revoked API token")
     if user.get("household_id") is None:
         return _v1_unauthorized("Invalid or revoked API token")
-    if writing and (request.method != "POST" or not user.get("token_can_write")):
-        return _v1_read_only()
-    request.state.user = user
+    can_write = bool(user.get("token_can_write"))
+    if writing and (request.method != "POST" or not can_write):
+        return _v1_write_refused(can_write)
+    _set_request_state(request, user=user, auth_via="bearer")
     household.current_household.set(user["household_id"])
     household.current_user.set(user["id"])
-    # The token's owner is in scope, but a token is viewer-capped: its
-    # connections read no private item, whatever the owner's role (row 14d).
+    # The token's owner is in scope, but a token reads as a viewer: its
+    # connections see no private item, whatever the owner's role (row 14d).
     # A write is different: it must see private rows, or a scan of one would
     # try to file a second copy of it.
     household.current_public.set(not writing)
@@ -444,14 +474,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             user, auth_via = identity.user, identity.via
             # identify's own DB block is closed: logging is safe here (G3).
             proxy_trust.report_refusal(request, identity, _log_name)
-        # Inject user into request state
-        request.state.user = user
-        request.state.auth_via = auth_via
-        request.state.proxy_peer = bool(identity and identity.proxy_peer)
-        request.state.identity = identity
-        # The managed reader this request reads as (managed readers, T7):
-        # `{"id", "name"}` once the cookie resolves below, None otherwise.
-        request.state.reading_as = None
+        _set_request_state(request, user=user, auth_via=auth_via, identity=identity)
         stale_reading_as = False
         # The saved language first, so the no-library page below speaks it
         # too (triage gemini-R10).
@@ -1481,9 +1504,11 @@ _PATH_RANGE_ERRORS = frozenset({"less_than_equal", "greater_than_equal"})
 async def row_id_range_handler(request: Request, exc: RequestValidationError):
     errors = exc.errors()
     path = request.url.path
-    if _is_v1(path) and errors and not all(e["loc"][:1] == ("path",) for e in errors):
-        field = errors[0]["loc"][-1]
-        return api_v1._invalid(field if isinstance(field, str) else "body", "Invalid request body")  # i18n: ok — API error for programs
+    if _is_v1(path) and errors and not all(e["loc"][:1] == ("path",) and e["type"] in _PATH_RANGE_ERRORS
+                                           for e in errors):
+        where, field = errors[0]["loc"][0], errors[0]["loc"][-1]
+        return api_v1._invalid(field if isinstance(field, str) else "body",
+                               f"Invalid value: {field}" if where == "path" else "Invalid request body")  # i18n: ok — API error for programs
     if not errors or not all(e["loc"][:1] == ("path",) and e["type"] in _PATH_RANGE_ERRORS
                              for e in errors):
         return await request_validation_exception_handler(request, exc)
@@ -1498,6 +1523,29 @@ async def row_id_range_handler(request: Request, exc: RequestValidationError):
         # htmx swaps no 4xx body, so the toast is the visible channel (G145).
         resp.headers["HX-Trigger"] = items_common._toast_header(message, "error")
     return resp
+
+
+# An address, method or body that no v1 route takes. The router and FastAPI's
+# body parser raise these before any v1 code runs. `detail` is FastAPI's own
+# key, kept because the answer had it before it had the v1 shape.
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+_V1_HTTP_ERRORS = {
+    400: ("bad_request", "The request body could not be read"),  # i18n: ok — API error for programs
+    404: ("not_found", "There is nothing at this address"),  # i18n: ok — API error for programs
+    405: ("method_not_allowed", "This address does not accept this method"),  # i18n: ok — API error for programs
+}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(request: Request, exc: StarletteHTTPException):
+    known = _V1_HTTP_ERRORS.get(exc.status_code)
+    if known is None or not _is_v1(request.url.path):
+        return await http_exception_handler(request, exc)
+    error, message = known
+    return JSONResponse({"error": error, "ok": False, "message": message, "detail": exc.detail},
+                        status_code=exc.status_code, headers=exc.headers)
 
 # Templates
 templates_dir = Path(__file__).parent / "templates"

@@ -1255,10 +1255,12 @@ document.addEventListener('alpine:init', function () {
                 if (self.canWrite) form.append('can_write', '1');
                 const d = await postJSON(shelfUrl('/api/tokens'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
                 self.creating = false;
-                if (!d.ok) { self.result = d; return; }
+                // The press took the focus with it: Create is disabled while it works.
+                if (!d.ok) { self.result = d; self.focusNext('newName'); return; }
                 self.created = d;
                 self.newName = '';
                 self.canWrite = false;
+                self.focusNext('copyButton');
                 await self.load();
             },
             async revoke(id, name) {
@@ -1271,6 +1273,10 @@ document.addEventListener('alpine:init', function () {
                 await self.load();
                 showToast(t('Token revoked'), 'success');
                 settingsFocus('api-tokens-heading');
+            },
+            focusNext(ref) {
+                const self = this;
+                self.$nextTick(function () { if (self.$refs[ref]) self.$refs[ref].focus(); });
             },
             selectPlaintext() {
                 if (this.$refs.plaintext) this.$refs.plaintext.select();

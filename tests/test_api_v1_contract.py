@@ -177,6 +177,7 @@ PINNED = {
         "item_id",
         "title",
         "authors",
+        "owned",
     },
     "Named": {
         "id",

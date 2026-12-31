@@ -123,13 +123,14 @@
                         <div class="min-w-0 text-sm">
                             <span class="font-medium text-shelf-text" :id="'admin-token-user-' + t.id" data-testid="admin-token-user" x-text="'@' + t.username"></span>
                             <span class="text-shelf-text break-all" :id="'admin-token-name-' + t.id" x-text="'· ' + t.name"></span>
+                            <span x-show="t.can_write" class="text-shelf-text text-xs" :id="'admin-token-writes-' + t.id" data-testid="admin-token-writes">· {{ _('can make changes') }}</span>
                             <span class="text-shelf-muted text-xs">·</span>
                             <span x-show="t.household_name" class="text-shelf-muted text-xs" data-testid="admin-token-library" x-text="t.household_name"></span><span x-show="!t.household_name" class="text-shelf-muted text-xs" data-testid="admin-token-no-library">{{ _('no library') }}</span>
                             <span class="text-shelf-muted text-xs font-mono" x-text="'· ' + t.prefix + '…'"></span>
                             <span class="text-shelf-muted text-xs" x-text="'· created ' + when(t.created_at)"></span>
                             <span class="text-shelf-muted text-xs" x-text="'· last used ' + when(t.last_used_at)"></span>
                         </div>
-                        <button type="button" @click="revoke(t.id, t.name)" :id="'admin-revoke-' + t.id" :aria-labelledby="'admin-revoke-' + t.id + ' admin-token-user-' + t.id + ' admin-token-name-' + t.id" data-testid="admin-token-revoke"
+                        <button type="button" @click="revoke(t.id, t.name)" :id="'admin-revoke-' + t.id" :aria-labelledby="'admin-revoke-' + t.id + ' admin-token-user-' + t.id + ' admin-token-name-' + t.id" :aria-describedby="t.can_write ? 'admin-token-writes-' + t.id : null" data-testid="admin-token-revoke"
                                 class="text-shelf-error hover:underline text-sm transition-colors">
                             {{ _('Revoke') }}
                         </button>

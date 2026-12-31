@@ -5,6 +5,10 @@ items by more routes than its barcode. So the refusal does not rest on finding
 the item first: inside `refusing_private_writes()`, every connection carries
 TEMP triggers that roll back any write to a private item's rows, or to a table
 that hangs off one. Reads are the caller's to filter, with `is_private`.
+
+Two items can hold one code, and one of them can be private. A token must then
+act on the other, as if the private one were not there: each read that finds an
+item by its code passes its rows through `prefer_shared`.
 """
 
 from contextlib import contextmanager
@@ -26,6 +30,25 @@ def refusing_private_writes():
         yield refused
     finally:
         _refused.reset(token)
+
+
+def prefer_shared(rows) -> list:
+    """`rows` without the private ones, if that leaves any; else all of them.
+
+    Only while a token's write is in scope. A private item alone still comes
+    back, so the scan answers "Already in the library" and files no second one.
+    Each row needs its `visibility`. The order is kept.
+    """
+    rows = list(rows)
+    if _refused.get() is None:
+        return rows
+    return [row for row in rows if row["visibility"] != "private"] or rows
+
+
+def passes_over(row) -> bool:
+    """Whether `row` is private and a token's write is in scope, so that any
+    other item with the same code comes first."""
+    return _refused.get() is not None and row["visibility"] == "private"
 
 
 def install(conn) -> None:

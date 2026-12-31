@@ -8,6 +8,7 @@ they are safe under its write lock.
 """
 
 from app.services import isbn as isbn_svc
+from app.services import private_guard
 
 
 def stored_forms(db, isbn13: str) -> list[str]:
@@ -37,11 +38,13 @@ def stored_forms(db, isbn13: str) -> list[str]:
 
 def live_item(db, isbn13: str, media_type: str):
     """`id` and `title` of the live item of this type that holds the ISBN, or
-    `None`. The one stored under the ISBN-13 comes first, then the lowest id."""
+    `None`. The one stored under the ISBN-13 comes first, then the lowest id. For
+    an API token a private one comes last (`private_guard.prefer_shared`)."""
     forms = stored_forms(db, isbn13)
     marks = ", ".join("?" for _ in forms)
-    return db.execute(
-        f"SELECT id, title FROM items_live WHERE media_type = ? AND isbn IN ({marks}) "
-        "ORDER BY isbn IS NOT ?, id LIMIT 1",
+    rows = private_guard.prefer_shared(db.execute(
+        f"SELECT id, title, visibility FROM items_live WHERE media_type = ? AND isbn IN ({marks}) "
+        "ORDER BY isbn IS NOT ?, id",
         (media_type, *forms, isbn13),
-    ).fetchone()
+    ).fetchall())
+    return rows[0] if rows else None

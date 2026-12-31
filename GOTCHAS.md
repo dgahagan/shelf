@@ -5925,7 +5925,8 @@ grep -n 'type="submit" class="sr-only"' app/templates/scan.html app/templates/sh
 - **`/api/v1/` answers 401 JSON, never the 303.**
   The bearer branch in `AuthMiddleware` (`_is_v1`) refuses a v1 request with
   no cookie and no token with `401` + `WWW-Authenticate: Bearer`, and a bad
-  token or a non-GET bearer the same way. Every other `/api/` path keeps the
+  token the same way. A good token that may not write, or a method other than
+  GET, HEAD or POST, gets a `403` JSON (0.181.0). Every other `/api/` path keeps the
   redirect, so a route moved under `/api/v1` changes its anonymous answer
   (`feat/homelab-citizen` T6, `4e5f780`, 2026-10-27).
 - **A stream request gets 200 and an error frame, never the 303.** With

@@ -131,8 +131,8 @@ Yes, Settings → Library → Collection. Formatting only; no conversion.
 Yes. With an API token, `/api/v1` lists and reads items
 (the wishlist is `?owned=0`), open loans, series and upcoming releases, and
 `GET /api/v1/stats` feeds dashboards such as Homepage and Home Assistant. A
-token made with **Allow changes** can also add to the library by scanning. It
-publishes its own OpenAPI schema. See [API](API.md) and
+token made with **Allow changes** can also scan items in, move them, lend them and
+take them back. The API publishes its own OpenAPI schema. See [API](API.md) and
 [Homelab integration](homelab-integration.md). Every other route serves the
 UI, needs the session cookie, and may change in any release.
 

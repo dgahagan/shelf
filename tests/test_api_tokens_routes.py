@@ -205,3 +205,19 @@ def test_a_server_admin_who_is_a_viewer_revokes_anyones(
     signed_in(client, server_admin_viewer)
     assert client.delete(f"/api/tokens/{token_id}").json() == {"ok": True}
     assert _count(db, viewer_user["id"]) == 0
+
+
+def test_a_token_is_listed_as_writing_only_while_its_owner_may_edit(editor_client, editor_user, db):
+    made = editor_client.post("/api/tokens", data={"name": "phone", "can_write": "1"}).json()
+    assert made["can_write"] is True
+
+    def listed():
+        db.commit()
+        own = editor_client.get("/api/tokens").json()["tokens"]
+        return [bool(t["can_write"]) for t in own + api_tokens.list_all(db)]
+
+    assert listed() == [True, True]
+    db.execute("UPDATE household_members SET role = 'viewer' WHERE user_id = ?", (editor_user["id"],))
+    assert listed() == [False, False]
+    db.execute("UPDATE household_members SET role = 'owner' WHERE user_id = ?", (editor_user["id"],))
+    assert listed() == [True, True]

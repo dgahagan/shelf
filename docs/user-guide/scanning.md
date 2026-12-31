@@ -230,7 +230,8 @@ the item back, and the card turns into *Restored from Trash*; scan it again to
 lend, move or rate it. Both scans appear in Recent scans.
 
 **Add** and **Wishlist** show the same card when no source knows the barcode and
-something in Trash has it. An item that was not marked owned comes back that way;
+something in Trash has it. An e-book or audiobook in Trash does not count when you
+scan a printed book. An item that was not marked owned comes back that way;
 if you have it now, scan it again after **Restore**. For a picked Board Game or
 Jigsaw Puzzle, an item of that same type gets the add-by-hand form instead, which
 brings it back and marks it owned.

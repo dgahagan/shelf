@@ -44,6 +44,10 @@ computed digit would name a book nobody scanned.
 A barcode can be on two items too, of different types: live before trashed, an
 owned one before one that is not, then the lowest id.
 
+**An API token.** While a token's write is in scope, a private item is passed
+over for any other item that holds the code, in Trash or not, a copy barcode
+included (`private_guard.prefer_shared`). Alone, it still resolves.
+
 **`shelf_hint`.** Shelf Fill passes its media-type choice, because the scan puts
 an object on a shelf. The ISBN read then picks by type, live records before
 trashed. Within each group: the type Add would file; else, for a printed type,
@@ -62,6 +66,7 @@ from app.database import get_db
 from app.services import detect
 from app.services import isbn as isbn_svc
 from app.services import isbn_holder
+from app.services import private_guard
 from app.services import upc as upc_svc
 
 #: A `Match` is a dict; the contract is the module docstring above.
@@ -134,6 +139,14 @@ def _shelf_row(db, rows, hint: str, isbn: str):
     return None
 
 
+def _either(by_label: Match | None, item) -> Match:
+    """The item found by its own code. A private item's copy label that was
+    passed over comes back only when this one is private too."""
+    if by_label and private_guard.passes_over(item):
+        return by_label
+    return {**dict(item), **_NO_COPY}
+
+
 def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
     """Find the item (and copy) a scanned barcode names, or `None`.
 
@@ -158,13 +171,16 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
             "ORDER BY i.deleted_at IS NOT NULL, c.deleted_at IS NOT NULL, c.id",
             (raw,),
         ).fetchone()
+        by_label = None
         if row:
             match = dict(row)
             # The row's own `deleted_at` becomes the item's stamp, else the
             # copy's — a key in the returned dict, never a column write (the
             # Trash funnel's source pin counts assignments, and this is none).
             stamp, trashed = match.pop("trash_stamp"), match.pop("copy_trashed")
-            return {**match, "deleted_at": stamp, "copy_in_trash": bool(trashed)}
+            by_label = {**match, "deleted_at": stamp, "copy_in_trash": bool(trashed)}
+            if not private_guard.passes_over(by_label):
+                return by_label
 
         barcode_type = upc_svc.detect_barcode_type(raw)
         # to_isbn13() zero-pads a UPC-A into an ISBN-shaped string, so a UPC must
@@ -179,7 +195,7 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
             isbn = pair[0] if pair else isbn_svc.normalize_isbn(raw)
             forms = isbn_holder.stored_forms(db, isbn)
             marks = ", ".join("?" for _ in forms)
-            rows = db.execute(
+            rows = private_guard.prefer_shared(db.execute(
                 "SELECT i.*, l.name as location_name FROM items i "
                 f"LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.isbn IN ({marks}) "
                 "AND i.household_id = (SELECT household_id FROM temp._scope) "
@@ -188,22 +204,22 @@ def resolve(raw: str, *, shelf_hint: str | None = None) -> Match | None:
                 "ORDER BY i.deleted_at IS NOT NULL, (i.media_type = 'ebook' OR i.abs_id IS NOT NULL), "
                 "i.isbn IS NOT ?, i.id",
                 (*forms, isbn),
-            ).fetchall()
+            ).fetchall())
             if shelf_hint is None:
                 item = rows[0] if rows else None
             else:
                 item = _shelf_row(db, rows, shelf_hint, isbn)
             if item:
-                return {**dict(item), **_NO_COPY}
+                return _either(by_label, item)
         if upc_norm:
-            item = db.execute(
+            rows = private_guard.prefer_shared(db.execute(
                 "SELECT i.*, l.name as location_name FROM items i "
                 "LEFT JOIN locations_live l ON i.location_id = l.id WHERE i.upc = ? "
                 "AND i.household_id = (SELECT household_id FROM temp._scope) "
                 # Live wins over Trash, then an owned item over a wish.
                 "ORDER BY i.deleted_at IS NOT NULL, i.owned = 0, i.id",
                 (upc_norm,),
-            ).fetchone()
-            if item:
-                return {**dict(item), **_NO_COPY}
-    return None
+            ).fetchall())
+            if rows:
+                return _either(by_label, rows[0])
+    return by_label

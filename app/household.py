@@ -23,15 +23,20 @@ read an item marked `private`. `open_scope` derives it, in this order:
 
 | context | `sees_private` |
 |---|---|
-| `current_public` is set (`public_scope()`: a share page; an API-token request, whose user is the token's owner but whose access is viewer-capped) | 0 |
+| `current_public` is set (`public_scope()`: a share page; a read with an API token, whose user is the token's owner but who reads as a viewer) | 0 |
 | no user in scope (background loops, migrations, CLI tools) | 1 |
 | a user whose membership in the scoped household is `owner` or `member` | 1 |
 | a user whose role there is `viewer`, or who is not a member | 0 |
+| a user in scope and no `household_members` table to ask | 0 |
+
+A write with an API token (a `POST` under `/api/v1`) does not set
+`current_public`: its owner is a member, so it reads 1. It has to see a private
+item, or a scan would file a second one. `services/private_guard.py` refuses
+the write to it, and the route says nothing about it.
 
 Whether a user is in scope asks the scope user; the role lookup asks the
 actor when one is set, so an owner reading as a child (a viewer) keeps every
 private item.
-| a user in scope and no `household_members` table to ask | 0 |
 
 The role is looked up once per connection, never cached (G13), so a role
 change applies on the next connection and not to one already open.
@@ -64,7 +69,7 @@ current_household: ContextVar[int | None] = ContextVar("current_household", defa
 # household; copied into `_scope.user_id` at open, under the same rule.
 current_user: ContextVar[int | None] = ContextVar("current_user", default=None)
 # A request that serves someone outside the library's members (row 14d): a
-# share page, or an API-token request. Set by `public_scope()` and by
+# share page, or a read with an API token. Set by `public_scope()` and by
 # `_bearer_dispatch`; reset by AuthMiddleware beside the other two. Copied
 # into `_scope.sees_private` at open as 0, whoever the user is.
 current_public: ContextVar[bool] = ContextVar("current_public", default=False)

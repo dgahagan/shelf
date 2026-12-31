@@ -5,6 +5,7 @@ insert, the cover job and the filed card. It left `items.py`, which was at its
 size cap, so that a second caller can file the same record: with **Check before
 adding** on, `scan_check` keeps the arguments in a signed ticket and Add calls
 this function with them. So every argument is a plain JSON value.
+`unnamed_in_trash` is the answer when the lookup found nothing.
 
 Like every item router, this module calls `items_common` through the module
 object so tests can patch it. It declares no router.
@@ -17,8 +18,26 @@ from fastapi import Request
 from app import i18n
 from app.config import MEDIA_TYPES
 from app.database import get_db
-from app.routers import items_common, scan_check
-from app.services import cover_queue, isbn_holder, item_write, restore_report
+from app.routers import items_common, items_scan_modes, scan_check
+from app.services import barcode_resolve, cover_queue, isbn_holder, item_write, private_guard, restore_report
+
+
+def unnamed_in_trash(request, templates, isbn13: str, media_type: str, mode: str):
+    """Add/Wishlist, for an ISBN no source knows: the in-Trash card if an item in
+    Trash holds it, as Lookup answers, else `None`.
+
+    Only an item that a scan as `media_type` would shelve counts. An e-book in
+    Trash must not hide the form for adding the printed book.
+
+    For an API token, a private item of another type than `media_type` counts as
+    absent: it does not stop the token's owner from adding theirs (docs/API.md).
+    """
+    match = barcode_resolve.resolve(isbn13, shelf_hint=media_type)
+    if not match or not match.get("deleted_at"):
+        return None
+    if match["media_type"] != media_type and private_guard.passes_over(match):
+        return None
+    return items_scan_modes._scan_mode_in_trash(request, templates, match, isbn13, mode)
 
 
 async def file_book(request: Request, templates, *, metadata: dict, source: str, hc_ids: dict,

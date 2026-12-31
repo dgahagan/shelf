@@ -292,7 +292,7 @@ def _scan_mode_lookup(request, templates, item: dict | None, raw: str):
         request, "fragments/scan_result.html",
         {"status": "found", "isbn": raw, "title": item["title"],
          "item_id": item["id"], "cover_path": item.get("cover_path"),
-         "media_type": item.get("media_type"),
+         "media_type": item.get("media_type"), "owned": item.get("owned"),
          "authors": item.get("authors"), "message": message},
     )
 

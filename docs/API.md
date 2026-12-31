@@ -26,9 +26,16 @@ person's own, so a token reads its owner's.
 [private](user-guide/users-and-roles.md#private-items)**, whoever made it: an
 owner's token reads what a viewer reads.
 A signed-in browser can also open any `/api/v1/` address with its session; it
-reads the library that browser is looking at, with that person's role there.
+reads the library that browser is looking at, with that person's role there. To
+write, it must also send Shelf's `X-CSRF-Token` header. A token needs none.
 An owner's or member's session therefore sees private items. The API has no
 field that marks an item private.
+
+**Call the API from a program, not from a web page of another site.** Shelf
+answers `403` to a call, also a `GET` with a good token, that has an `Origin`
+header for another address or a `Sec-Fetch-Site` header other than `same-origin`
+or `none`. Browsers send these by themselves, and so does an app that makes its
+calls from a web view. Such an app must use its platform's own HTTP client.
 
 `-k` accepts Shelf's self-signed certificate. See
 [Self-signed certificates](homelab-integration.md#self-signed-certificates).
@@ -215,18 +222,41 @@ that library. It never gets server administration.
 
 | route | body | does |
 |---|---|---|
-| `POST /api/v1/scan` | `{"code", "mode", "media_type", "location_id", "borrower_id"}` | What a scan on the Scan page does. `mode`: `add` (default), `wishlist`, `move`, `lookup`, `lend`, `return`. `media_type`: `auto` (default) or a type such as `book` or `dvd` |
+| `POST /api/v1/scan` | `{"code", "mode", "media_type", "location_id", "borrower_id"}`; only `code` is required | What a scan on the Scan page does. `mode`: `add` (default), `wishlist`, `move`, `lookup`, `lend`, `return`. `media_type`: `auto` (default) or a type such as `book` or `dvd` |
 | `POST /api/v1/items/{id}/lend` | `{"borrower_id"}` | Lends the item |
 | `POST /api/v1/items/{id}/return` | none | Checks it back in |
-| `GET /api/v1/borrowers` | | Borrowers, for the lend picker (write token only) |
+| `GET /api/v1/borrowers` | | Borrowers, for the lend picker. A read-only token gets `403` |
 | `GET /api/v1/locations` | | Locations, for the scan picker |
 | `GET /api/v1/token` | | `{"can_write"}`: may this token make changes? |
 
-Scan, lend and return answer `{"ok", "status", "message", "item_id", "title", "authors"}`,
+The body is JSON and needs the header `Content-Type: application/json`; without
+it the answer is `422`. Look up a book:
+
+```bash
+curl -k -X POST https://shelf.lan:18888/api/v1/scan \
+  -H "Authorization: Bearer shelf_…" \
+  -H "Content-Type: application/json" \
+  -d '{"code": "9780441172719", "mode": "lookup"}'
+```
+
+```json
+{"ok": true, "status": "found", "message": "Location: Shelf A", "item_id": 12,
+ "title": "Dune", "authors": "Frank Herbert", "owned": true}
+```
+
+A loan made here has no due date.
+
+Scan, lend and return answer
+`{"ok", "status", "message", "item_id", "title", "authors", "owned"}`,
 with HTTP `200` whatever the outcome. `ok` says whether the scan found or did
 what was asked. `status` is one of these, and `ok` follows from it. New statuses
 may be added later, so for one your app does not know, go by `ok`. `message` is
-for people to read, not for programs.
+for people to read, not for programs, and can be `null`. `owned` says whether an item that
+`lookup` found is owned: it is `false` for one that is only on the wishlist. In
+every other answer it is `null`. `item_id`, `title` and `authors` are `null` when
+the answer names no item: with `not_found`, `not_owned`, `legacy_incomplete`,
+`needs_choice`, `error`, and for a private item. `authors` is also `null` when
+Shelf has none for the item.
 
 | `status` | `ok` | meaning |
 |---|---|---|
@@ -235,41 +265,60 @@ for people to read, not for programs.
 | `restored` | `true` | Brought back from Trash |
 | `promoted` | `true` | Was on the wishlist, now owned |
 | `duplicate` | `true` | Already in the library |
-| `found` | `true` | `lookup` found it |
+| `found` | `true` | `lookup` found it, owned or on the wishlist |
 | `moved` | `true` | Moved to the location |
 | `not_changed` | `false` | Already in the library, and nothing was changed |
 | `checked_out` | `true` | Lent |
 | `returned` | `true` | Checked back in |
 | `not_found` | `false` | No record for this barcode |
-| `not_owned` | `false` | `move` or `lookup` of something not in the library |
+| `not_owned` | `false` | `move`, `lookup`, `lend` or `return` of something not in the library |
 | `already_checked_out` | `false` | Already lent; `message` says to whom |
 | `not_checked_out` | `false` | Nothing to return |
 | `in_trash` | `false` | The item is in Trash; nothing was done |
 | `copy_left` | `false` | That copy has left the library; nothing was done |
 | `legacy_incomplete` | `false` | An old book barcode, missing the 5 digits beside it |
-| `needs_choice` | `false` | Shelf needs someone to pick between matches. Nothing was filed; finish on the web |
+| `needs_choice` | `false` | Shelf needs someone to pick between matches or to confirm the details. Nothing was changed; finish on the web |
 | `error` | `false` | Refused; `message` says why |
 
-A scan of an item marked private answers only that it is already in the library,
-with no id, title or authors, and changes nothing: `duplicate` for `add`,
-`wishlist` and `lookup`, and `not_changed` for `move`, `lend` and `return`. A
-private item of another type does not stop `add` or `wishlist` from filing yours.
-That holds by whatever route the scan reaches the item, in Trash or not. Lending
-or returning a private item by its id answers `404`, as if it were not there.
+**Magazines.** Only `add` and `wishlist` know a magazine's barcode (it starts with
+`977`). An issue you have answers `duplicate`, if the 5 digits beside the barcode
+are in `code`; any other one answers `needs_choice`, because someone must confirm
+the issue on the Scan page. `lookup`, `move`, `lend` and `return` answer
+`not_owned`, also for an issue you have. Lend or return it by its id. No answer
+says that an issue is in Trash.
 
+**Private items.** A scan of an item marked private answers only that it is already in the library,
+with no id, title, authors or `owned`, and changes nothing: `duplicate` for `add`,
+`wishlist` and `lookup`, and `not_changed` for `move`, `lend` and `return`. A
+private item of another type with the same ISBN does not stop `add` or `wishlist`
+from filing yours. A product barcode (on a disc or a game, say) is looked up
+whatever the type, so there the answer is `duplicate` and nothing is filed.
+If you have another item with the same code, a scan acts on that one and does not
+mention the private item. `add` and `wishlist` have two exceptions, where they
+still answer `duplicate` and file nothing: a product barcode when yours is in
+Trash, and an ISBN when the private item has the type you are adding and yours has
+another type or is in Trash. An app can then tell that a private item has the code.
+A private item is protected by whatever route the scan reaches it, in Trash or not. Lending
+or returning a private item by its id answers `404`, as if it were not there.
 
 ## Errors
 
 | status | body `error` | when |
 |---|---|---|
+| `400` | `bad_request` | The body cannot be read, for example because it is not UTF-8 |
 | `401` | `unauthorized` | No credential, or a token that is wrong or revoked |
-| `403` | `forbidden` | A write with a token that cannot write, or the signed-in person's role does not allow it |
-| `403` | `feature_disabled` | The route's feature is off. A browser opening the address gets the "turned off" page instead |
-| `404` | `not_found` | No item has this id, it is in Trash, or (for a cover) it has no cover |
-| `422` | `invalid_parameter` | A query parameter or body field is unknown, repeated or out of range |
+| `403` | `forbidden` | A write, or `GET /borrowers`, with a token that cannot write; a method other than `GET`, `HEAD` or `POST` with a token; a call from another site (see [Authentication](#authentication)); or the signed-in person's role does not allow it |
+| `403` | `feature_disabled` | The route's feature is off; `feature` names it. `/lend`, `/return` and `/borrowers` need Lending. (A scan with `mode` `lend` or `return` then answers `200` with the status `error`.) A browser opening the address gets the "turned off" page instead |
+| `404` | `not_found` | No item has this id, it is in Trash, or (for a cover) it has no cover. Also an address that does not exist |
+| `405` | `method_not_allowed` | The address exists, but not for this method: a `POST` to a route that only reads, or a `GET` on `/scan`. The `Allow` header names the methods that work |
+| `413` | — | The body is larger than Shelf accepts. The answer is plain text |
+| `422` | `invalid_parameter` | A body field is unknown, missing or has a wrong value, the body is not JSON, or an id in the address is not a whole number. `parameter` names the field, or is `body`. On `/items`, also a query parameter that is unknown, repeated or out of range; the other routes ignore query parameters |
 | `429` | — | Over the token's 60 requests a minute, or the sender's IP address is over its own limit. The body is the plain text `Rate limit exceeded`. The `Retry-After` header gives the wait in whole seconds |
+| `500` | — | A fault in Shelf. The answer is plain text |
 
-Every JSON error body also has `"ok": false` and a `message`.
+Every JSON error body has `"ok": false`, `error` and a `message` for people to
+read. An unknown address, a wrong method and a body that cannot be read also
+have `detail`.
 
 ## The schema
 

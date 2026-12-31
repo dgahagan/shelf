@@ -5,6 +5,9 @@ contract nobody keeps — and `/docs`/`/redoc` loaded CDN scripts the CSP
 blocks. Only `/api/v1/openapi.json` remains, listing only v1.
 """
 
+import json
+import re
+
 import pytest
 
 from app.browse_filters import FILTERS
@@ -59,6 +62,52 @@ def test_the_list_route_documents_every_filter(client, token):
     assert params["include_sublocations"]["description"] == (
         "1 also matches the places below location_filter. Any other value is ignored."
     )
+
+
+def test_the_scan_modes_are_an_enum(client, token):
+    doc = client.get(SCHEMA, headers=token).json()
+    mode = doc["components"]["schemas"]["ScanRequest"]["properties"]["mode"]
+    assert (mode["type"], mode["default"]) == ("string", "add")
+    assert mode["enum"] == ["add", "wishlist", "move", "lookup", "lend", "return"]
+
+
+def test_each_route_lists_the_refusals_it_sends(client, token):
+    doc = client.get(SCHEMA, headers=token).json()
+    listed = {path: {code for code in op["responses"] if code != "200"}
+              for path, ops in doc["paths"].items() for op in ops.values()}
+    always = {"401", "403", "429"}
+    item = always | {"404", "422"}
+    assert listed == {
+        **{path: always for path in DATA_ROUTES},
+        "/api/v1/items": always | {"422"},
+        "/api/v1/items/{item_id}": item,
+        "/api/v1/items/{item_id}/cover": item,
+        "/api/v1/scan": always | {"400", "422"},
+        "/api/v1/items/{item_id}/lend": item | {"400"},
+        "/api/v1/items/{item_id}/return": item,
+    }
+    # Every $ref resolves, and FastAPI's own 422 shape, which v1 never sends, is gone.
+    assert "HTTPValidationError" not in doc["components"]["schemas"]
+    for ref in re.findall(r'"#/components/schemas/([^"]+)"', json.dumps(doc)):
+        assert ref in doc["components"]["schemas"]
+
+
+def test_real_refusals_match_the_error_schema(client, viewer_user, token):
+    doc = client.get(SCHEMA, headers=token).json()
+    error = doc["components"]["schemas"]["Error"]
+    refused = [client.get("/api/v1/token", headers={"Authorization": "Bearer nope"}),
+               client.post("/api/v1/scan", json={"code": "1"}, headers=token),
+               client.get("/api/v1/items/999999", headers=token),
+               client.get("/api/v1/items/abc", headers=token),
+               client.get("/api/v1/items?colour=red", headers=token),
+               client.get("/api/v1/nothing", headers=token)]
+    off("lending")
+    refused.append(client.get("/api/v1/loans", headers=token))
+    assert [r.status_code for r in refused] == [401, 403, 404, 422, 422, 404, 403]
+    for resp in refused:
+        body = resp.json()
+        assert set(error["required"]) <= set(body) <= set(error["properties"]), body
+        assert body["ok"] is False and body["error"] in error["properties"]["error"]["enum"]
 
 
 def test_servers_follows_the_base_path(client, token, monkeypatch):
