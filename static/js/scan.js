@@ -328,6 +328,9 @@ function scanPage() {
                 setScanPref('shelf_scan_mode', 'add');
             }
             this.loadRecentScans(this.mode);
+            // The page opens in the mode used last. Whoever cannot see the row must hear
+            // that a scan will not add. Add, the first mode, needs no word.
+            if (this.mode !== 'add' && window.shelfAnnounce) window.shelfAnnounce(this.modeConfig.heading);
 
             if (seedCode) {
                 var isbnInput = document.getElementById('isbn-input');

@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.177.0](https://github.com/dgahagan/shelf/releases/tag/v0.177.0) | **What a used one sold for, and merging what you own.** Store Mode can link to eBay's sold items after a scan, and merging duplicates asks when you may own more than one. |
 | [0.176.0](https://github.com/dgahagan/shelf/releases/tag/v0.176.0) | **Small points from five test drives.** Trash offers Restore for more barcodes, a finish date can no longer be in the future, and the scan card names the shelf of a bought book. |
 | [0.175.0](https://github.com/dgahagan/shelf/releases/tag/v0.175.0) | **Long series are complete.** Shelf now sees every volume of a series such as Discworld, and a book you buy goes to the shelf of its series. |
 | [0.174.0](https://github.com/dgahagan/shelf/releases/tag/v0.174.0) | **Ten small faults.** Trash says what it restored, Store Mode says when you must sign in, and puzzles and games have their own words for an earlier finish. |
 | [0.173.0](https://github.com/dgahagan/shelf/releases/tag/v0.173.0) | **Jigsaw puzzles.** A type of their own, with brand and pieces, by hand or by barcode. Notifications come in the language of the person who gets them. |
-| [0.172.0](https://github.com/dgahagan/shelf/releases/tag/v0.172.0) | **Shelf's messages, spoken.** A screen reader now hears notices, refusals, scan results and Store Mode's answer. Browse shows each person only the bulk actions that work for them. |
 ---
 
 ## Suggesting something

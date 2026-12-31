@@ -12,7 +12,7 @@
     <!-- Mode Switcher -->
     <div class="flex flex-wrap gap-2 mb-4">
         <template x-for="m in modes" :key="m.id">
-            <button @click="setMode(m.id)" type="button"
+            <button @click="setMode(m.id)" type="button" :aria-pressed="mode === m.id"
                     :class="mode === m.id
                         ? 'bg-shelf-accent text-white border-shelf-accent'
                         : 'bg-shelf-card text-shelf-muted border-shelf-border hover:text-shelf-text hover:border-shelf-accent/50'"
@@ -192,7 +192,7 @@
                 <!-- ISBN / Barcode Input (always shown) -->
                 <div>
                     <label for="isbn-input" class="block text-sm font-medium text-shelf-muted mb-1"
-                           x-text="barcodeLabel"></label>
+                           x-text="barcodeLabel">{# Heard before Alpine starts: the field has the focus at once. #}{{ _('ISBN / UPC') }}</label>
                     <div class="flex flex-wrap gap-2">
                         <input type="text" id="isbn-input" name="isbn" inputmode="numeric" data-keypad-field autofocus autocomplete="off" enterkeyhint="go"
                                :placeholder="barcodePlaceholder"

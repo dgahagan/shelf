@@ -19,7 +19,7 @@
             {% elif item.reading_status == 'paused' %}bg-shelf-muted
             {% elif item.reading_status == 'dnf' %}bg-shelf-card ring-2 ring-inset ring-shelf-muted
             {% elif item.reading_status == 'want_to_read' %}bg-shelf-warning{% endif %}"
-             title="{{ _(status_labels(item.media_type).label(item.reading_status)) }}"></div>
+             title="{{ _(status_labels(item.media_type).label(item.reading_status)) }}" aria-hidden="true"></div>
         {% endif %}
         {% if item.created_at and item.created_at >= seven_days_ago %}
         <div class="absolute top-2 {% if item.wishlisted or (item.lent_to and feature_on('lending')) or item.reading_status %}right-2 top-8{% else %}right-2{% endif %} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/90 text-white shadow-sm">{{ _('New') }}</div>
@@ -32,25 +32,32 @@
         <div x-show="selectMode" class="absolute top-2 left-2 z-10">
             <div class="w-5 h-5 rounded-sm border-2 flex items-center justify-center text-xs"
                  :class="selectedIds.includes({{ item.id }}) ? 'bg-shelf-accent border-shelf-accent text-white' : 'border-shelf-border bg-black/40'">
-                <span x-show="selectedIds.includes({{ item.id }})">&#10003;</span>
+                <span x-show="selectedIds.includes({{ item.id }})"><span aria-hidden="true">&#10003;</span><span class="sr-only">{{ _('Selected') }}</span></span>
             </div>
         </div>
         {% if item.cover_path %}
         <img src="{{ base_path }}/{{ item.cover_path }}" alt="{{ item.title }}" loading="lazy">
         {% else %}
-        <div class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-linear-to-br from-shelf-card to-shelf-hover">
+        {# The overlay below says the whole title, this one cuts it. #}
+        <div aria-hidden="true" class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-linear-to-br from-shelf-card to-shelf-hover">
             <p class="text-shelf-text text-sm font-medium leading-tight mb-1">{{ item.title[:60] }}</p>
             {% if item.authors %}<p class="text-shelf-muted text-xs">{{ item.authors[:40] }}</p>{% endif %}
         </div>
         {% endif %}
     </div>
+    {# One title in the link's name: the cover's alt text, or this one where there is
+       no cover. The author is in the credit under the card, for the ear as well. #}
     <!-- Hover overlay with title -->
-    <div class="absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-transparent rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
+    <div {% if item.cover_path %}aria-hidden="true" {% endif %}class="absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-transparent rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
         <div class="min-w-0">
             <p class="text-white text-sm font-medium truncate">{{ item.title }}</p>
-            {% if item.authors %}<p class="text-gray-300 text-xs truncate">{{ item.authors }}</p>{% endif %}
+            {% if item.authors %}<p aria-hidden="true" class="text-gray-300 text-xs truncate">{{ item.authors }}</p>{% endif %}
         </div>
     </div>
+    {# The words of the coloured dot, when it is there. After the title, so that it is no part of it. #}
+    {% if item.reading_status and not item.wishlisted and not (item.lent_to and feature_on('lending')) %}
+    <span class="sr-only">{{ _('Status: %(status)s', status=_(status_labels(item.media_type).label(item.reading_status))) }}</span>
+    {% endif %}
 </a>
 {% include "fragments/card_credit.html" %}
 {% if item.source == 'romm' %}

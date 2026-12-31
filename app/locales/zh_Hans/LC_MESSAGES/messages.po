@@ -34,24 +34,33 @@ msgstr "切换回你自己的身份才能执行此操作。"
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: app/browse_columns.py:62 app/templates/fragments/music_match.html:35
+#: app/browse_columns.py:64
+msgid "Select"
+msgstr ""
+
+#: app/browse_columns.py:65
+msgid "Cover"
+msgstr ""
+
+#: app/browse_columns.py:66 app/templates/fragments/music_match.html:35
 #: app/templates/intake.html:216 app/templates/item_edit.html:77
 #: app/templates/location_order.html:42 app/templates/valuation_report.html:80
 msgid "Title"
 msgstr "标题"
 
-#: app/browse_columns.py:63 app/browse_filters.py:413 app/config.py:224
+#: app/browse_columns.py:67 app/browse_filters.py:418 app/config.py:224
 #: app/templates/valuation_report.html:81
 msgid "Author"
 msgstr "作者"
 
-#: app/browse_columns.py:64 app/browse_filters.py:396
-#: app/templates/browse.html:563 app/templates/valuation_report.html:83
+#: app/browse_columns.py:68 app/browse_filters.py:401
+#: app/templates/browse.html:55 app/templates/browse.html:563
+#: app/templates/valuation_report.html:83
 msgid "Type"
 msgstr "类型"
 
-#: app/browse_columns.py:65 app/browse_filters.py:400
-#: app/templates/fragments/item_copy_edit.html:46
+#: app/browse_columns.py:69 app/browse_filters.py:405
+#: app/templates/browse.html:47 app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
 #: app/templates/fragments/manual_add_form.html:171
 #: app/templates/fragments/scan_check.html:34 app/templates/intake.html:245
@@ -60,20 +69,21 @@ msgstr "类型"
 msgid "Location"
 msgstr "位置"
 
-#: app/browse_columns.py:66 app/browse_filters.py:405
-#: app/templates/item_detail.html:264 app/templates/item_edit.html:113
+#: app/browse_columns.py:70 app/browse_filters.py:410
+#: app/templates/browse.html:64 app/templates/item_detail.html:264
+#: app/templates/item_edit.html:113
 msgid "Status"
 msgstr "状态"
 
-#: app/browse_columns.py:67 app/browse_filters.py:406
+#: app/browse_columns.py:71 app/browse_filters.py:411
 msgid "Rating"
 msgstr "评分"
 
-#: app/browse_columns.py:68 app/templates/valuation_report.html:84
+#: app/browse_columns.py:72 app/templates/valuation_report.html:84
 msgid "Value"
 msgstr "价值"
 
-#: app/browse_columns.py:69 app/features.py:190 app/nav.py:51
+#: app/browse_columns.py:73 app/features.py:190 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:94
 #: app/templates/browse.html:84 app/templates/browse.html:496
 #: app/templates/fragments/manual_add_form.html:166
@@ -82,43 +92,44 @@ msgstr "价值"
 msgid "Series"
 msgstr "系列"
 
-#: app/browse_columns.py:70 app/config.py:198 app/services/audnexus.py:207
+#: app/browse_columns.py:74 app/config.py:198 app/services/audnexus.py:207
 #: app/services/duplicates.py:91
 msgid "Publisher"
 msgstr "出版社"
 
-#: app/browse_columns.py:71 app/services/audnexus.py:208
+#: app/browse_columns.py:75 app/services/audnexus.py:208
 #: app/templates/fragments/manual_add_form.html:101
 #: app/templates/fragments/music_match.html:35 app/templates/item_edit.html:94
 msgid "Year"
 msgstr "年份"
 
-#: app/browse_columns.py:72 app/templates/fragments/page_launcher.html:10
+#: app/browse_columns.py:76 app/templates/fragments/page_launcher.html:10
 #: app/templates/item_edit.html:212 app/templates/share.html:12
 msgid "Pages"
 msgstr "页数"
 
-#: app/browse_columns.py:73 app/browse_filters.py:414
+#: app/browse_columns.py:77 app/browse_filters.py:419
 #: app/services/duplicates.py:80 app/templates/account.html:32
 #: app/templates/browse.html:99 app/templates/item_edit.html:98
 msgid "Language"
 msgstr "语言"
 
-#: app/browse_columns.py:74 app/templates/intake.html:149
+#: app/browse_columns.py:78 app/templates/intake.html:149
 #: app/templates/stats_wrapup.html:41
 msgid "Added"
 msgstr "添加日期"
 
-#: app/browse_columns.py:75 app/services/duplicates.py:89
+#: app/browse_columns.py:79 app/services/duplicates.py:89
 #: app/templates/item_edit.html:357 app/templates/scan.html:166
 msgid "Platform"
 msgstr "平台"
 
-#: app/browse_columns.py:76
+#: app/browse_columns.py:80
 msgid "ISBN/UPC"
 msgstr "ISBN/UPC"
 
-#: app/browse_columns.py:77 app/templates/fragments/item_tags.html:3
+#: app/browse_columns.py:81 app/templates/fragments/item_tags.html:4
+#: app/templates/fragments/item_tags.html:6
 #: app/templates/fragments/scan_check.html:35
 #: app/templates/fragments/settings/tags.html:6 app/templates/item_edit.html:26
 #: app/templates/item_edit.html:417
@@ -129,56 +140,67 @@ msgstr "标签"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr "请选择互不重复的已知媒体类型，且不要同时使用单选和多选类型筛选。"
 
-#: app/browse_filters.py:395 app/templates/browse.html:559
+#: app/browse_filters.py:400 app/templates/browse.html:559
 #: app/templates/fragments/periodical_scan_result.html:30
 #: app/templates/logs.html:31 app/templates/series.html:25
 #: app/templates/trip.html:82
 msgid "Search"
 msgstr "搜索"
 
-#: app/browse_filters.py:397
+#: app/browse_filters.py:402
 msgid "Types"
 msgstr "类型"
 
-#: app/browse_filters.py:398 app/templates/fragments/item_copy_edit.html:76
+#: app/browse_filters.py:403 app/templates/fragments/item_copy_edit.html:76
 msgid "Source"
 msgstr "来源"
 
-#: app/browse_filters.py:399
+#: app/browse_filters.py:404
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr "RomM 平台"
 
-#: app/browse_filters.py:404
+#: app/browse_filters.py:409
 msgid "Sort"
 msgstr "排序"
 
-#: app/browse_filters.py:409 app/templates/browse.html:131
+#: app/browse_filters.py:412 app/templates/browse.html:374
+#: app/templates/fragments/filter_counts_oob.html:35
+#: app/templates/fragments/series_card.html:274 app/templates/home.html:75
+#: app/templates/music_item.html:34 app/templates/stats.html:16
+msgid "Owned"
+msgstr "已拥有"
+
+#: app/browse_filters.py:413 app/templates/browse.html:386
+msgid "Lent Out"
+msgstr "已借出"
+
+#: app/browse_filters.py:414 app/templates/browse.html:131
 msgid "Tag"
 msgstr "标签"
 
-#: app/browse_filters.py:416
+#: app/browse_filters.py:421
 msgid "Players"
 msgstr "玩家人数"
 
-#: app/browse_filters.py:417
+#: app/browse_filters.py:422
 msgid "Play time"
 msgstr "游戏时长"
 
-#: app/browse_filters.py:418 app/templates/fragments/manual_add_form.html:157
+#: app/browse_filters.py:423 app/templates/fragments/manual_add_form.html:157
 #: app/templates/fragments/pieces_filter.html:5
 #: app/templates/item_edit.html:394
 msgid "Pieces"
 msgstr ""
 
-#: app/browse_filters.py:419 app/services/duplicates.py:78
+#: app/browse_filters.py:424 app/services/duplicates.py:78
 #: app/templates/browse.html:113
 #: app/templates/fragments/disc_format_filter.html:6
 #: app/templates/item_edit.html:368
 msgid "Disc format"
 msgstr "碟片格式"
 
-#: app/browse_filters.py:420 app/features.py:421 app/services/duplicates.py:95
+#: app/browse_filters.py:425 app/features.py:421 app/services/duplicates.py:95
 #: app/templates/fragments/digitization_filter.html:6
 #: app/templates/fragments/digitization_root.html:12
 msgid "Digitization"
@@ -787,7 +809,7 @@ msgstr "在心愿单图书和系列缺卷上显示 Open Library、Bookshop.org �
 msgid "Choose which shops to link to. There is nothing to pay."
 msgstr "选择要链接到哪些商店，无需付费。"
 
-#: app/features.py:284 app/nav.py:52 app/templates/item_detail.html:392
+#: app/features.py:284 app/nav.py:52 app/templates/item_detail.html:393
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
@@ -979,7 +1001,7 @@ msgstr "请求过多——请在 %(n)s 秒后重试"
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:853
-#: app/routers/items.py:1355 app/routers/items_board_games.py:467
+#: app/routers/items.py:1357 app/routers/items_board_games.py:467
 #: app/routers/items_covers.py:301 app/routers/items_covers.py:349
 #: app/routers/items_covers.py:383 app/routers/items_covers.py:415
 #: app/routers/items_covers.py:464 app/routers/items_rating.py:60
@@ -1044,7 +1066,7 @@ msgstr "回收站"
 
 #: app/nav.py:69 app/nav.py:71 app/nav.py:73 app/nav.py:75 app/nav.py:77
 #: app/templates/fragments/settings/sidebar.html:6
-#: app/templates/fragments/settings/users.html:78 app/templates/setup.html:62
+#: app/templates/fragments/settings/users.html:78 app/templates/setup.html:67
 #: app/templates/share.html:7 app/templates/share.html:22
 msgid "Library"
 msgstr "书库"
@@ -1079,7 +1101,7 @@ msgstr "设置"
 msgid "Administration"
 msgstr "管理"
 
-#: app/nav.py:82 app/templates/fragments/settings/integrations.html:160
+#: app/nav.py:82 app/templates/fragments/settings/integrations.html:165
 #: app/templates/logs.html:2 app/templates/logs.html:16
 msgid "Logs"
 msgstr "日志"
@@ -1197,14 +1219,14 @@ msgstr "未更改——已保留你保存的密钥"
 #: app/routers/account.py:305 app/routers/account.py:370
 #: app/routers/account.py:375 app/routers/duplicates.py:65
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
-#: app/routers/items.py:937 app/routers/items.py:1042 app/routers/items.py:1549
+#: app/routers/items.py:937 app/routers/items.py:1042 app/routers/items.py:1558
 #: app/routers/journal.py:161 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
-#: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:185
-#: app/routers/settings.py:187 app/routers/settings.py:191
-#: app/routers/settings.py:653 app/routers/settings.py:655
-#: app/routers/settings.py:663 app/services/duplicates.py:398
+#: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:180
+#: app/routers/settings.py:182 app/routers/settings.py:186
+#: app/routers/settings.py:655 app/routers/settings.py:657
+#: app/routers/settings.py:665 app/services/duplicates.py:398
 #: app/services/duplicates.py:403
 msgid "Invalid request"
 msgstr "无效的请求"
@@ -1214,7 +1236,7 @@ msgid "No key provided"
 msgstr "未提供密钥"
 
 #: app/routers/account.py:340 app/routers/account.py:385
-#: app/routers/settings.py:323
+#: app/routers/settings.py:325
 msgid "Unknown notification format"
 msgstr "未知的通知格式"
 
@@ -1226,15 +1248,15 @@ msgstr "已移除通知 URL"
 msgid "Notification settings saved"
 msgstr "通知设置已保存"
 
-#: app/routers/account.py:383 app/routers/settings.py:672
+#: app/routers/account.py:383 app/routers/settings.py:674
 msgid "No URL provided"
 msgstr "未提供 URL"
 
-#: app/routers/account.py:392 app/routers/settings.py:678
+#: app/routers/account.py:392 app/routers/settings.py:680
 msgid "Test notification sent"
 msgstr "测试通知已发送"
 
-#: app/routers/account.py:393 app/routers/settings.py:678
+#: app/routers/account.py:393 app/routers/settings.py:680
 msgid "Send failed — check the URL and server logs"
 msgstr "发送失败——请检查 URL 和服务器日志"
 
@@ -1287,7 +1309,7 @@ msgid "Invalid import mode"
 msgstr "无效的导入模式"
 
 #: app/routers/archive.py:125 app/routers/archive.py:164
-#: app/routers/items_csv.py:122 app/routers/settings.py:743
+#: app/routers/items_csv.py:122 app/routers/settings.py:745
 msgid "No file uploaded"
 msgstr "未上传文件"
 
@@ -1352,124 +1374,124 @@ msgstr "尝试次数过多——请在 %(n)s 秒后重试"
 msgid "Invalid username or password"
 msgstr "用户名或密码错误"
 
-#: app/routers/auth_routes.py:233 app/routers/auth_routes.py:322
-#: app/routers/auth_routes.py:412 app/templates/join.html:64
+#: app/routers/auth_routes.py:239 app/routers/auth_routes.py:332
+#: app/routers/auth_routes.py:422 app/templates/join.html:64
 msgid "Password must be at least 8 characters"
 msgstr "密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:236 app/templates/account.html:99
-#: app/templates/join.html:65 app/templates/join.html:102
-#: app/templates/setup.html:56
+#: app/routers/auth_routes.py:243 app/templates/account.html:99
+#: app/templates/join.html:65 app/templates/join.html:105
+#: app/templates/setup.html:60
 msgid "Passwords do not match"
 msgstr "两次输入的密码不一致"
 
-#: app/routers/auth_routes.py:239 app/routers/auth_routes.py:324
+#: app/routers/auth_routes.py:247 app/routers/auth_routes.py:334
 #: app/templates/join.html:63
 msgid "Username must be at least 2 characters"
 msgstr "用户名至少需要 2 个字符"
 
-#: app/routers/auth_routes.py:242
+#: app/routers/auth_routes.py:251
 msgid "Choose how much of Shelf to start with"
 msgstr "请选择 Shelf 的初始功能档位"
 
-#: app/routers/auth_routes.py:245 app/routers/libraries.py:103
+#: app/routers/auth_routes.py:254 app/routers/libraries.py:103
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr "书库名称须为 1 到 %(max)s 个字符。"
 
-#: app/routers/auth_routes.py:320
+#: app/routers/auth_routes.py:330
 msgid "Invalid role"
 msgstr "无效的角色"
 
-#: app/routers/auth_routes.py:335 app/routers/libraries.py:151
+#: app/routers/auth_routes.py:345 app/routers/libraries.py:151
 #: app/routers/libraries.py:196 app/routers/libraries.py:206
-#: app/routers/libraries.py:226
+#: app/routers/libraries.py:227
 msgid "Library not found"
 msgstr "未找到书库"
 
-#: app/routers/auth_routes.py:352 app/templates/join.html:66
+#: app/routers/auth_routes.py:362 app/templates/join.html:66
 msgid "Username already exists"
 msgstr "用户名已存在"
 
-#: app/routers/auth_routes.py:355
+#: app/routers/auth_routes.py:365
 #, python-format
 msgid "User '%(name)s' created"
 msgstr "已创建用户“%(name)s”"
 
-#: app/routers/auth_routes.py:374 app/routers/auth_routes.py:419
-#: app/routers/auth_routes.py:544
+#: app/routers/auth_routes.py:384 app/routers/auth_routes.py:429
+#: app/routers/auth_routes.py:554
 msgid "User not found"
 msgstr "未找到用户"
 
-#: app/routers/auth_routes.py:376
+#: app/routers/auth_routes.py:386
 msgid "Cannot demote the last admin"
 msgstr "无法降级最后一位管理员"
 
-#: app/routers/auth_routes.py:387
+#: app/routers/auth_routes.py:397
 msgid "No change"
 msgstr "未更改"
 
-#: app/routers/auth_routes.py:391 app/routers/auth_routes.py:398
+#: app/routers/auth_routes.py:401 app/routers/auth_routes.py:408
 msgid "Updated — user's sessions have been invalidated"
 msgstr "已更新——该用户的所有登录会话已失效"
 
-#: app/routers/auth_routes.py:423
+#: app/routers/auth_routes.py:433
 msgid "A reader has no sign-in. Promote it from the library's Readers list."
 msgstr "读者没有登录账号。请在书库的读者列表中将其转为正式账号。"
 
-#: app/routers/auth_routes.py:430
+#: app/routers/auth_routes.py:440
 msgid "Password updated — user's sessions have been invalidated"
 msgstr "密码已更新——该用户的所有会话已失效"
 
-#: app/routers/auth_routes.py:443
+#: app/routers/auth_routes.py:453
 msgid "New password must be at least 8 characters"
 msgstr "新密码至少需要 8 个字符"
 
-#: app/routers/auth_routes.py:449 app/routers/auth_routes.py:464
+#: app/routers/auth_routes.py:459 app/routers/auth_routes.py:474
 msgid "Current password is incorrect"
 msgstr "当前密码不正确"
 
-#: app/routers/auth_routes.py:470
+#: app/routers/auth_routes.py:480
 msgid "Password changed"
 msgstr "密码已修改"
 
-#: app/routers/auth_routes.py:485
+#: app/routers/auth_routes.py:495
 msgid "Display name cannot be empty"
 msgstr "显示名称不能为空"
 
-#: app/routers/auth_routes.py:496
+#: app/routers/auth_routes.py:506
 msgid "Display name updated"
 msgstr "显示名称已更新"
 
-#: app/routers/auth_routes.py:509
+#: app/routers/auth_routes.py:519
 msgid "Unknown language"
 msgstr "未知语言"
 
-#: app/routers/auth_routes.py:533
+#: app/routers/auth_routes.py:543
 msgid "Cannot delete your own account"
 msgstr "无法删除自己的账号"
 
-#: app/routers/auth_routes.py:546
+#: app/routers/auth_routes.py:556
 msgid "Cannot delete the last admin"
 msgstr "无法删除最后一位管理员"
 
-#: app/routers/auth_routes.py:549
+#: app/routers/auth_routes.py:559
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr "无法删除书库“%(name)s”的最后一位所有者"
 
-#: app/routers/auth_routes.py:553 app/routers/auth_routes.py:556
+#: app/routers/auth_routes.py:563 app/routers/auth_routes.py:566
 msgid "User deleted"
 msgstr "用户已删除"
 
-#: app/routers/borrow_requests.py:83 app/routers/checkouts.py:215
+#: app/routers/borrow_requests.py:83 app/routers/checkouts.py:225
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:337 app/routers/item_copies.py:183
-#: app/routers/item_copies.py:240 app/routers/items.py:1414
+#: app/routers/item_copies.py:240 app/routers/items.py:1417
 #: app/routers/items_catalog.py:703 app/routers/items_scan_modes.py:108
 #: app/routers/related_media.py:48 app/routers/related_media.py:86
 #: app/routers/related_media.py:110 app/routers/related_media.py:127
-#: app/routers/scan_copy.py:61 app/routers/tags.py:116 app/routers/tags.py:132
+#: app/routers/scan_copy.py:61 app/routers/tags.py:128 app/routers/tags.py:148
 #: app/services/item_copies.py:347 app/services/item_copies.py:439
 #: app/services/periodical_records.py:97
 msgid "Item not found"
@@ -1480,23 +1502,39 @@ msgstr "未找到条目"
 msgid "Borrow request not found"
 msgstr "未找到借阅申请"
 
-#: app/routers/checkouts.py:204
+#: app/routers/checkouts.py:118 app/templates/fragments/saved_searches.html:29
+msgid "Enter a name."
+msgstr "请输入名称。"
+
+#: app/routers/checkouts.py:145
+msgid "That borrower is already in the list."
+msgstr ""
+
+#: app/routers/checkouts.py:146
+msgid "Borrower added"
+msgstr ""
+
+#: app/routers/checkouts.py:193
+msgid "Borrower removed"
+msgstr ""
+
+#: app/routers/checkouts.py:214
 msgid "Due date is out of range"
 msgstr "应还日期超出范围"
 
-#: app/routers/checkouts.py:221
+#: app/routers/checkouts.py:231
 msgid "Already checked out"
 msgstr "已处于借出状态"
 
-#: app/routers/checkouts.py:228 app/routers/items_scan_modes.py:144
+#: app/routers/checkouts.py:238 app/routers/items_scan_modes.py:144
 msgid "Borrower not found"
 msgstr "未找到借阅人"
 
-#: app/routers/checkouts.py:256
+#: app/routers/checkouts.py:266
 msgid "Checkout not found"
 msgstr "未找到借出记录"
 
-#: app/routers/checkouts.py:260 app/routers/checkouts.py:270
+#: app/routers/checkouts.py:270 app/routers/checkouts.py:280
 msgid "Checkout already checked in"
 msgstr "该借出记录已归还"
 
@@ -1573,12 +1611,12 @@ msgid "Digitization saved"
 msgstr "数字化状态已保存"
 
 #: app/routers/digitization.py:115 app/routers/items.py:942
-#: app/routers/items.py:1013 app/routers/items.py:1047 app/routers/tags.py:72
+#: app/routers/items.py:1013 app/routers/items.py:1047 app/routers/tags.py:73
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
 #: app/routers/digitization.py:117 app/routers/items.py:1015
-#: app/routers/tags.py:74
+#: app/routers/tags.py:75
 msgid "No items selected"
 msgstr "未选择条目"
 
@@ -1678,6 +1716,13 @@ msgstr "已在你的书库中"
 #: app/routers/hardcover.py:298 app/routers/sync.py:350
 msgid "Invalid sync interval"
 msgstr "无效的同步间隔"
+
+#: app/routers/hardcover.py:306 app/routers/item_edit_answer.py:48
+#: app/routers/locations.py:79 app/routers/settings.py:285
+#: app/routers/sync.py:358 app/routers/tags.py:194
+#: app/routers/version_page.py:46
+msgid "Saved"
+msgstr ""
 
 #: app/routers/hardcover.py:318 app/routers/hardcover.py:515
 #: app/routers/hardcover.py:650
@@ -1882,6 +1927,7 @@ msgstr "待处理"
 
 #: app/routers/items.py:630 app/routers/items_catalog.py:594
 #: app/routers/items_film_scan.py:422
+#: app/templates/fragments/item_edit_refusal.html:7
 msgid "Title is required"
 msgstr "标题为必填项"
 
@@ -1891,7 +1937,7 @@ msgstr "无效的出版年份"
 
 #: app/routers/items.py:680 app/routers/location_order.py:84
 #: app/routers/location_order.py:107 app/routers/location_page.py:23
-#: app/routers/series_tags.py:97 app/services/item_copies.py:332
+#: app/routers/series_tags.py:121 app/services/item_copies.py:332
 #: app/services/locations.py:77
 msgid "Location not found"
 msgstr "未找到位置"
@@ -1930,33 +1976,29 @@ msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中�
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1387
+#: app/routers/items.py:1389
 msgid "Status: Cleared"
 msgstr "状态：已清除"
 
-#: app/routers/items.py:1389
+#: app/routers/items.py:1391 app/templates/fragments/item_card.html:59
 #, python-format
 msgid "Status: %(status)s"
 msgstr "状态：%(status)s"
 
-#: app/routers/items.py:1428
+#: app/routers/items.py:1431
 msgid "The item changed during the search, so the synopsis was not saved. Try again."
 msgstr "条目在搜索期间发生了变更，因此未保存简介。请重试。"
 
-#: app/routers/items.py:1491
+#: app/routers/items.py:1494
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1515
-msgid "Item"
-msgstr "条目"
-
-#: app/routers/items.py:1519
+#: app/routers/items.py:1523
 #, python-format
 msgid "Moved to Trash: %(title)s"
 msgstr "已移至回收站：%(title)s"
 
-#: app/routers/items.py:1556
+#: app/routers/items.py:1565
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -2204,12 +2246,12 @@ msgid "Enter dates as YYYY-MM-DD"
 msgstr "日期请按 YYYY-MM-DD 格式填写"
 
 #: app/routers/items_reads.py:71
-#: app/templates/fragments/item_edit_refusal.html:15
+#: app/templates/fragments/item_edit_refusal.html:19
 msgid "The start date is after the end date"
 msgstr "开始日期晚于结束日期"
 
 #: app/routers/items_reads.py:73
-#: app/templates/fragments/item_edit_refusal.html:19
+#: app/templates/fragments/item_edit_refusal.html:23
 msgid "The date cannot be in the future"
 msgstr "日期不能是未来时间"
 
@@ -2500,7 +2542,7 @@ msgstr "%(name)s 有成员。只有没有成员的书库才能删除。"
 msgid "%(name)s holds items, counting its Trash. Only a library with no items can be deleted."
 msgstr "%(name)s 中还有条目（含回收站）。只有没有条目的书库才能删除。"
 
-#: app/routers/libraries.py:229
+#: app/routers/libraries.py:230
 #, python-format
 msgid "You are the last owner of %(name)s. Make someone else an owner before you leave."
 msgstr "你是 %(name)s 的最后一位所有者。退出前请先把其他人设为所有者。"
@@ -2512,6 +2554,14 @@ msgstr "无效的册排序"
 #: app/routers/location_order.py:104
 msgid "Invalid sort order"
 msgstr "无效的排序"
+
+#: app/routers/locations.py:50
+msgid "Location added"
+msgstr ""
+
+#: app/routers/locations.py:110
+msgid "Location deleted"
+msgstr ""
 
 #: app/routers/music.py:71 app/routers/music.py:536
 msgid "MusicBrainz is rate-limiting requests. Try again shortly."
@@ -2706,28 +2756,56 @@ msgstr "12月"
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr "将图书标记为已读（并填写读完日期）即可生成此图表"
 
-#: app/routers/pages.py:719
+#: app/routers/pages.py:715 app/templates/stats.html:48
+msgid "Books Read per Year"
+msgstr "每年已读图书"
+
+#: app/routers/pages.py:720
 msgid "Rate items to build this chart"
 msgstr "为条目评分后即可生成此图表"
 
-#: app/routers/pages.py:720 app/templates/stats.html:104
+#: app/routers/pages.py:721 app/templates/stats.html:62
+msgid "Your Ratings"
+msgstr "你的评分"
+
+#: app/routers/pages.py:722 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr "暂无条目"
 
-#: app/routers/pages.py:721
+#: app/routers/pages.py:723 app/templates/stats.html:66
+msgid "Collection Growth"
+msgstr "藏品增长"
+
+#: app/routers/pages.py:724
 msgid "No authors yet"
 msgstr "还没有作者"
 
-#: app/routers/pages.py:729
+#: app/routers/pages.py:725 app/templates/stats.html:70
+msgid "Top Authors"
+msgstr "作者排行"
+
+#: app/routers/pages.py:733
 msgid "Run a batch valuation to start tracking value over time"
 msgstr "运行一次批量估值，开始追踪价值变化"
 
-#: app/routers/pages.py:735
+#: app/routers/pages.py:734 app/templates/stats.html:75
+msgid "Collection Value Over Time"
+msgstr "藏品价值变化"
+
+#: app/routers/pages.py:740
 msgid "No books finished in the last 12 months"
 msgstr "近 12 个月没有读完的书"
 
-#: app/routers/pages.py:864
+#: app/routers/pages.py:741 app/templates/stats.html:53
+msgid "Books Read per Month"
+msgstr "每月读书量"
+
+#: app/routers/pages.py:800 app/templates/fragments/wrapup_closer_look.html:58
+msgid "Books per month"
+msgstr "每月读书量"
+
+#: app/routers/pages.py:871
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr "该借阅人仍有未归还的借出——请先归还该条目，再移除借阅人。"
 
@@ -2798,15 +2876,31 @@ msgstr "已拥有：%(title)s"
 msgid "Already in Shelf: %(title)s"
 msgstr "Shelf 中已有：%(title)s"
 
+#: app/routers/platforms.py:26
+msgid "A platform name needs at least one letter from A to Z or a digit."
+msgstr ""
+
+#: app/routers/platforms.py:34
+msgid "That platform is already in the list."
+msgstr ""
+
+#: app/routers/platforms.py:39
+msgid "Platform added"
+msgstr ""
+
+#: app/routers/platforms.py:49
+msgid "Platform removed"
+msgstr ""
+
 #: app/routers/readers.py:114
 msgid "That reader is not in this library."
 msgstr "该读者不在此书库中。"
 
-#: app/routers/readers.py:156 app/routers/readers.py:164
+#: app/routers/readers.py:157 app/routers/readers.py:165
 msgid "Reader not found"
 msgstr "未找到读者"
 
-#: app/routers/readers.py:296
+#: app/routers/readers.py:297
 msgid "That person is not a guardian of this reader."
 msgstr "此人不是该读者的监护人。"
 
@@ -2934,7 +3028,7 @@ msgstr "原在 %(old)s，已更新为 %(new)s"
 #: app/routers/series.py:162 app/routers/series.py:168
 #: app/routers/series.py:619 app/routers/series.py:664
 #: app/routers/series.py:736 app/routers/series.py:843
-#: app/routers/series_tags.py:41
+#: app/routers/series_tags.py:42
 msgid "Series not found"
 msgstr "未找到系列"
 
@@ -3016,21 +3110,26 @@ msgstr "Hardcover 上没有该系列的简介——请在下方添加"
 msgid "This series no longer exists."
 msgstr "该系列已不存在。"
 
-#: app/routers/series_tags.py:56
+#: app/routers/series_tags.py:57
 #, python-format
 msgid "Added the tags to %(count)s book"
 msgid_plural "Added the tags to %(count)s books"
 msgstr[0] ""
 
-#: app/routers/series_tags.py:67 app/routers/tags.py:106
+#: app/routers/series_tags.py:68 app/routers/tags.py:118
 msgid "Tag name required"
 msgstr "标签名称为必填项"
 
-#: app/routers/series_tags.py:100
+#: app/routers/series_tags.py:97 app/routers/tags.py:160
+#, python-format
+msgid "Tag removed: %(tag)s"
+msgstr ""
+
+#: app/routers/series_tags.py:124
 msgid "Default location saved"
 msgstr ""
 
-#: app/routers/series_tags.py:101
+#: app/routers/series_tags.py:125
 msgid "Default location cleared"
 msgstr ""
 
@@ -3042,75 +3141,75 @@ msgstr "不是加密的 Shelf 备份"
 msgid "Wrong passphrase or corrupted backup file"
 msgstr "密码短语错误或备份文件已损坏"
 
-#: app/routers/settings.py:197 app/services/googlebooks.py:241
+#: app/routers/settings.py:192 app/services/googlebooks.py:241
 msgid "No API key configured"
 msgstr "未配置 API 密钥"
 
-#: app/routers/settings.py:236
+#: app/routers/settings.py:231
 msgid "Unknown vision provider"
 msgstr "未知的视觉识别服务"
 
-#: app/routers/settings.py:320
+#: app/routers/settings.py:322
 msgid "Overdue days must be a whole number from 0 to 36,500"
 msgstr "逾期天数必须是 0 到 36,500 之间的整数"
 
-#: app/routers/settings.py:357
+#: app/routers/settings.py:359
 msgid "Retention days must be a whole number"
 msgstr "保留天数必须为整数"
 
-#: app/routers/settings.py:390
+#: app/routers/settings.py:392
 #, python-format
 msgid "Drop threshold must be a whole number from 1 to %(max)s"
 msgstr "降价阈值必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:392
+#: app/routers/settings.py:394
 #, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "每晚检查的图书数必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:424
+#: app/routers/settings.py:426
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr "Bookshop.org 联盟 ID 只能是数字，最多 12 位"
 
-#: app/routers/settings.py:426
+#: app/routers/settings.py:428
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr "Amazon 联盟标签只能包含字母、数字和连字符，最多 40 个字符"
 
-#: app/routers/settings.py:428
+#: app/routers/settings.py:430
 msgid "Unknown Bookshop.org site"
 msgstr "未知的 Bookshop.org 站点"
 
-#: app/routers/settings.py:430
+#: app/routers/settings.py:432
 msgid "Unknown Amazon marketplace"
 msgstr "未知的 Amazon 站点"
 
-#: app/routers/settings.py:460
+#: app/routers/settings.py:462
 #, python-format
 msgid "Link %(number)s: %(problem)s"
 msgstr "链接 %(number)s：%(problem)s"
 
-#: app/routers/settings.py:476
+#: app/routers/settings.py:478
 msgid "Unknown eBay site"
 msgstr ""
 
-#: app/routers/settings.py:498
+#: app/routers/settings.py:500
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "每天检查的系列数必须是 1 到 %(max)s 之间的整数"
 
-#: app/routers/settings.py:747
+#: app/routers/settings.py:749
 msgid "File too large (max 500 MB)"
 msgstr "文件过大（最大 500 MB）"
 
-#: app/routers/settings.py:753
+#: app/routers/settings.py:755
 msgid "This backup is encrypted — enter its passphrase"
 msgstr "此备份已加密——请输入密码"
 
-#: app/routers/settings.py:765
+#: app/routers/settings.py:767
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "数据库已恢复。所有会话均已失效。请重启容器以生效。"
 
-#: app/routers/settings.py:766
+#: app/routers/settings.py:768
 #, python-format
 msgid "Your previous library was saved as %(name)s in the data folder."
 msgstr "你之前的书库已保存为数据文件夹中的 %(name)s。"
@@ -3184,17 +3283,25 @@ msgstr "提醒会发送到通知 URL。每位所有者或成员都可以在自�
 msgid "Also needs Hardcover on, and Series to add watches."
 msgstr "还需要开启 Hardcover；添加关注需要开启「系列」。"
 
-#: app/routers/share.py:186
+#: app/routers/share.py:187
 msgid "Invalid share scope"
 msgstr "无效的分享范围"
 
-#: app/routers/share.py:190
+#: app/routers/share.py:191
 msgid "Invalid share expiry"
 msgstr "分享有效期无效"
 
-#: app/routers/share.py:226
+#: app/routers/share.py:214
+msgid "Share link created"
+msgstr ""
+
+#: app/routers/share.py:227
 msgid "Share link not found"
 msgstr "未找到分享链接"
+
+#: app/routers/share.py:229
+msgid "Share link revoked"
+msgstr ""
 
 #: app/routers/sharing.py:47
 msgid "Everything a member can do, plus managing members, invites and the library's name."
@@ -3318,53 +3425,73 @@ msgstr "需要填写 URL 和令牌"
 msgid "Sync failed — check server logs"
 msgstr "同步失败——请查看服务器日志"
 
-#: app/routers/tags.py:78
+#: app/routers/tags.py:79
 msgid "No tag given"
 msgstr "未填写标签"
 
-#: app/routers/tags.py:95
+#: app/routers/tags.py:96
 #, python-format
 msgid "Added %(tags)s to %(count)s item(s)"
 msgstr "已为 %(count)s 个条目添加标签 %(tags)s"
 
-#: app/routers/tags.py:97
+#: app/routers/tags.py:98
 #, python-format
 msgid "Removed %(tags)s from %(count)s item(s)"
 msgstr "已从 %(count)s 个条目移除标签 %(tags)s"
 
-#: app/routers/tags.py:136
+#: app/routers/tags.py:108
+#, python-format
+msgid "Tag added: %(tag)s"
+msgstr ""
+
+#: app/routers/tags.py:110
+#, python-format
+msgid "This tag is there already: %(tag)s"
+msgstr ""
+
+#: app/routers/tags.py:153
 msgid "Tag not found on item"
 msgstr "该条目上没有此标签"
 
-#: app/routers/trash.py:133
+#: app/routers/tags.py:204
+msgid "Tag deleted"
+msgstr ""
+
+#: app/routers/trash.py:102 app/templates/fragments/trash_list.html:36
+#, python-format
+msgid "Permanently deleted %(num)s row."
+msgid_plural "Permanently deleted %(num)s rows."
+msgstr[0] "已永久删除 %(num)s 条记录。"
+
+#: app/routers/trash.py:151
 #, python-format
 msgid "Select at most %(n)s items to restore at once."
 msgstr "一次最多恢复 %(n)s 个条目。"
 
-#: app/routers/trash.py:134
+#: app/routers/trash.py:152
 msgid "That selection could not be read — reload Trash and try again."
 msgstr "无法读取所选内容——请重新加载回收站后再试。"
 
-#: app/routers/trash.py:197 app/templates/fragments/trash_list.html:43
+#: app/routers/trash.py:218 app/templates/fragments/trash_list.html:43
 #, python-format
 msgid "Restored %(num)s item."
 msgid_plural "Restored %(num)s items."
 msgstr[0] "已恢复 %(num)s 个条目。"
 
-#: app/routers/trash.py:198 app/routers/trash.py:246
+#: app/routers/trash.py:221 app/routers/trash.py:271
 #: app/templates/fragments/trash_list.html:53
 msgid "That row is not in Trash anymore."
 msgstr "该记录已不在回收站中。"
 
-#: app/routers/trash.py:207 app/routers/trip.py:152
+#: app/routers/trash.py:230 app/routers/trip.py:152
 msgid "That item no longer exists"
 msgstr "该条目已不存在"
 
-#: app/routers/trash.py:240
+#: app/routers/trash.py:263
 msgid "This copy's item is in Trash too — restore the item and its copies come back with it."
 msgstr "该册所属的条目也在回收站中——恢复该条目后，其下的册会一并恢复。"
 
-#: app/routers/trash.py:245
+#: app/routers/trash.py:269
 msgid "Restored the copy."
 msgstr ""
 
@@ -5993,12 +6120,12 @@ msgstr "个人资料"
 #: app/templates/account.html:16 app/templates/fragments/settings/users.html:63
 #: app/templates/fragments/sharing_readers.html:139
 #: app/templates/fragments/sharing_readers.html:141 app/templates/join.html:75
-#: app/templates/login.html:38 app/templates/setup.html:30
+#: app/templates/login.html:40 app/templates/setup.html:30
 msgid "Username"
 msgstr "用户名"
 
-#: app/templates/account.html:21 app/templates/join.html:82
-#: app/templates/setup.html:36
+#: app/templates/account.html:21 app/templates/join.html:83
+#: app/templates/setup.html:38
 msgid "Display Name"
 msgstr "显示名称"
 
@@ -6045,24 +6172,24 @@ msgstr "只有「书店模式」能离线使用。请时不时在联网时打开
 #: app/templates/fragments/journal_timeline.html:144
 #: app/templates/fragments/music_match.html:44
 #: app/templates/fragments/reading_goal.html:61
-#: app/templates/fragments/reading_status.html:127
+#: app/templates/fragments/reading_status.html:134
 #: app/templates/fragments/saved_searches.html:94
 #: app/templates/fragments/series_card.html:211
-#: app/templates/fragments/series_tags.html:57
+#: app/templates/fragments/series_tags.html:62
 #: app/templates/fragments/settings/buy_links.html:53
 #: app/templates/fragments/settings/custom_links.html:29
 #: app/templates/fragments/settings/discogs.html:22
-#: app/templates/fragments/settings/integrations.html:113
-#: app/templates/fragments/settings/integrations.html:187
-#: app/templates/fragments/settings/integrations.html:321
-#: app/templates/fragments/settings/integrations.html:342
-#: app/templates/fragments/settings/integrations.html:426
-#: app/templates/fragments/settings/integrations.html:572
-#: app/templates/fragments/settings/integrations.html:641
-#: app/templates/fragments/settings/integrations.html:755
-#: app/templates/fragments/settings/integrations.html:831
-#: app/templates/fragments/settings/integrations.html:852
-#: app/templates/fragments/settings/integrations.html:866
+#: app/templates/fragments/settings/integrations.html:118
+#: app/templates/fragments/settings/integrations.html:192
+#: app/templates/fragments/settings/integrations.html:326
+#: app/templates/fragments/settings/integrations.html:347
+#: app/templates/fragments/settings/integrations.html:431
+#: app/templates/fragments/settings/integrations.html:577
+#: app/templates/fragments/settings/integrations.html:646
+#: app/templates/fragments/settings/integrations.html:760
+#: app/templates/fragments/settings/integrations.html:836
+#: app/templates/fragments/settings/integrations.html:857
+#: app/templates/fragments/settings/integrations.html:871
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:342
@@ -6078,8 +6205,8 @@ msgstr "保存"
 
 #: app/templates/account.html:80
 #: app/templates/fragments/sharing_readers.html:144
-#: app/templates/fragments/sharing_readers.html:146 app/templates/join.html:89
-#: app/templates/login.html:44 app/templates/setup.html:43
+#: app/templates/fragments/sharing_readers.html:146 app/templates/join.html:90
+#: app/templates/login.html:47 app/templates/setup.html:45
 msgid "Password"
 msgstr "密码"
 
@@ -6091,8 +6218,8 @@ msgstr "当前密码"
 msgid "New Password"
 msgstr "新密码"
 
-#: app/templates/account.html:92 app/templates/join.html:93
-#: app/templates/setup.html:47
+#: app/templates/account.html:92 app/templates/join.html:95
+#: app/templates/setup.html:50
 msgid "Must be at least 8 characters"
 msgstr "至少 8 个字符"
 
@@ -6142,7 +6269,7 @@ msgid "This is the only time the token is shown."
 msgstr "令牌只显示这一次，请立即复制保存。"
 
 #: app/templates/account.html:158
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "Copy"
 msgstr "复制"
 
@@ -6172,21 +6299,21 @@ msgstr "撤销"
 
 #: app/templates/account.html:189 app/templates/account.html:255
 #: app/templates/account.html:319
-#: app/templates/fragments/settings/integrations.html:81
-#: app/templates/fragments/settings/integrations.html:290
-#: app/templates/fragments/settings/integrations.html:394
-#: app/templates/fragments/settings/integrations.html:538
-#: app/templates/fragments/settings/integrations.html:610
-#: app/templates/fragments/settings/integrations.html:680
-#: app/templates/fragments/settings/integrations.html:707
-#: app/templates/fragments/settings/integrations.html:792
-#: app/templates/fragments/settings/integrations.html:799
+#: app/templates/fragments/settings/integrations.html:86
+#: app/templates/fragments/settings/integrations.html:295
+#: app/templates/fragments/settings/integrations.html:399
+#: app/templates/fragments/settings/integrations.html:543
+#: app/templates/fragments/settings/integrations.html:615
+#: app/templates/fragments/settings/integrations.html:685
+#: app/templates/fragments/settings/integrations.html:712
+#: app/templates/fragments/settings/integrations.html:797
+#: app/templates/fragments/settings/integrations.html:804
 #: app/templates/fragments/settings/library.html:292
 msgid "Saved — leave blank to keep"
 msgstr "已保存——留空则保持不变"
 
 #: app/templates/account.html:189
-#: app/templates/fragments/settings/integrations.html:290
+#: app/templates/fragments/settings/integrations.html:295
 msgid "Your Hardcover API token"
 msgstr "你的 Hardcover API 令牌"
 
@@ -6208,33 +6335,33 @@ msgid "The server's Hardcover token is in use for your account until you save yo
 msgstr "在你保存自己的令牌之前，你的账号使用服务器的 Hardcover 令牌。"
 
 #: app/templates/account.html:203
-#: app/templates/fragments/settings/integrations.html:38
-#: app/templates/fragments/settings/integrations.html:78
+#: app/templates/fragments/settings/integrations.html:43
+#: app/templates/fragments/settings/integrations.html:83
 msgid "API Token"
 msgstr "API 令牌"
 
 #: app/templates/account.html:211 app/templates/account.html:275
 #: app/templates/account.html:340
-#: app/templates/fragments/settings/integrations.html:87
-#: app/templates/fragments/settings/integrations.html:273
-#: app/templates/fragments/settings/integrations.html:296
-#: app/templates/fragments/settings/integrations.html:805
+#: app/templates/fragments/settings/integrations.html:92
+#: app/templates/fragments/settings/integrations.html:278
+#: app/templates/fragments/settings/integrations.html:301
+#: app/templates/fragments/settings/integrations.html:810
 #: app/templates/fragments/settings/library.html:298
 msgid "Test"
 msgstr "测试"
 
 #: app/templates/account.html:212 app/templates/account.html:276
-#: app/templates/fragments/settings/integrations.html:88
-#: app/templates/fragments/settings/integrations.html:297
-#: app/templates/fragments/settings/integrations.html:401
-#: app/templates/fragments/settings/integrations.html:545
-#: app/templates/fragments/settings/integrations.html:617
-#: app/templates/fragments/settings/integrations.html:806
+#: app/templates/fragments/settings/integrations.html:93
+#: app/templates/fragments/settings/integrations.html:302
+#: app/templates/fragments/settings/integrations.html:406
+#: app/templates/fragments/settings/integrations.html:550
+#: app/templates/fragments/settings/integrations.html:622
+#: app/templates/fragments/settings/integrations.html:811
 msgid "Testing..."
 msgstr "正在测试…"
 
 #: app/templates/account.html:218 app/templates/account.html:283
-#: app/templates/fragments/settings/integrations.html:304
+#: app/templates/fragments/settings/integrations.html:309
 msgid "Connected as"
 msgstr "已连接为"
 
@@ -6416,6 +6543,10 @@ msgstr "键盘快捷键 (?)"
 msgid "Keyboard Shortcuts"
 msgstr "键盘快捷键"
 
+#: app/templates/base.html:182 app/templates/fragments/page_launcher.html:5
+msgid "Close"
+msgstr "关闭"
+
 #: app/templates/base.html:188
 msgid "Global"
 msgstr "全局"
@@ -6517,7 +6648,7 @@ msgstr "待处理"
 msgid "Asked by %(name)s"
 msgstr "申请人：%(name)s"
 
-#: app/templates/borrow_requests.html:43
+#: app/templates/borrow_requests.html:43 app/templates/item_detail.html:320
 msgid "Due"
 msgstr "应还日期"
 
@@ -6632,7 +6763,7 @@ msgstr "这里还没有内容。要申请借阅，请在你能查看的书库中
 #: app/templates/fragments/dvd_search_results.html:72
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/music_scan_choices.html:41
-#: app/templates/fragments/reading_status.html:88
+#: app/templates/fragments/reading_status.html:95
 #: app/templates/fragments/scan_check.html:10
 #: app/templates/fragments/scan_result.html:51
 #: app/templates/fragments/settings/library.html:184
@@ -6642,7 +6773,7 @@ msgstr "这里还没有内容。要申请借阅，请在你能查看的书库中
 msgid "Add"
 msgstr "添加"
 
-#: app/templates/browse.html:41
+#: app/templates/browse.html:41 app/templates/browse.html:43
 msgid "Actions"
 msgstr "操作"
 
@@ -6669,6 +6800,21 @@ msgstr "设置状态…"
 #: app/templates/browse.html:69
 msgid "Clear Status"
 msgstr "清除状态"
+
+#: app/templates/browse.html:73 app/templates/browse.html:375
+#: app/templates/fragments/also_available_as.html:24
+#: app/templates/fragments/filter_counts_oob.html:36
+#: app/templates/fragments/item_card.html:7
+#: app/templates/fragments/item_row.html:57
+#: app/templates/fragments/series_card.html:135
+#: app/templates/fragments/series_card.html:238
+#: app/templates/fragments/settings/data.html:331
+#: app/templates/fragments/settings/data.html:365 app/templates/home.html:8
+#: app/templates/home.html:79 app/templates/item_detail.html:69
+#: app/templates/series.html:83 app/templates/share.html:7
+#: app/templates/share.html:22 app/templates/stats.html:20
+msgid "Wishlist"
+msgstr "心愿单"
 
 #: app/templates/browse.html:74
 msgid "Wishlist..."
@@ -6702,12 +6848,13 @@ msgstr "选择…"
 msgid "Type or pick a tag..."
 msgstr "输入或选择标签…"
 
-#: app/templates/browse.html:142
+#: app/templates/browse.html:142 app/templates/fragments/item_tags.html:24
+#: app/templates/fragments/series_tags.html:27
 msgid "Add tag"
 msgstr "添加标签"
 
-#: app/templates/browse.html:144 app/templates/fragments/item_tags.html:11
-#: app/templates/fragments/series_tags.html:18
+#: app/templates/browse.html:144 app/templates/fragments/item_tags.html:15
+#: app/templates/fragments/series_tags.html:20
 msgid "Remove tag"
 msgstr "移除标签"
 
@@ -6822,28 +6969,6 @@ msgstr "包含下级位置"
 msgid "Include sublocations"
 msgstr "包含下级位置"
 
-#: app/templates/browse.html:374
-#: app/templates/fragments/filter_counts_oob.html:35
-#: app/templates/fragments/series_card.html:274 app/templates/home.html:75
-#: app/templates/music_item.html:34 app/templates/stats.html:16
-msgid "Owned"
-msgstr "已拥有"
-
-#: app/templates/browse.html:375
-#: app/templates/fragments/also_available_as.html:24
-#: app/templates/fragments/filter_counts_oob.html:36
-#: app/templates/fragments/item_card.html:7
-#: app/templates/fragments/item_row.html:57
-#: app/templates/fragments/series_card.html:135
-#: app/templates/fragments/series_card.html:238
-#: app/templates/fragments/settings/data.html:331
-#: app/templates/fragments/settings/data.html:365 app/templates/home.html:8
-#: app/templates/home.html:79 app/templates/item_detail.html:69
-#: app/templates/series.html:83 app/templates/share.html:7
-#: app/templates/share.html:22 app/templates/stats.html:20
-msgid "Wishlist"
-msgstr "心愿单"
-
 #: app/templates/browse.html:376
 #: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
@@ -6852,10 +6977,6 @@ msgstr "未拥有且不在心愿单"
 #: app/templates/browse.html:385
 msgid "All Items"
 msgstr "全部条目"
-
-#: app/templates/browse.html:386
-msgid "Lent Out"
-msgstr "已借出"
 
 #: app/templates/browse.html:397
 #: app/templates/fragments/filter_counts_oob.html:99
@@ -7359,8 +7480,8 @@ msgstr "分钟"
 
 #: app/templates/fragments/digitization_control.html:59
 #: app/templates/fragments/item_copy_departure.html:54
-#: app/templates/home.html:218 app/templates/item_detail.html:335
-#: app/templates/item_detail.html:336
+#: app/templates/home.html:218 app/templates/item_detail.html:336
+#: app/templates/item_detail.html:337
 msgid "Note (optional)"
 msgstr "备注（可选）"
 
@@ -7461,12 +7582,12 @@ msgstr "拍摄"
 msgid "Provider:"
 msgstr "数据源："
 
-#: app/templates/fragments/settings/integrations.html:672
+#: app/templates/fragments/settings/integrations.html:677
 #: app/templates/intake.html:52
 msgid "OpenAI-compatible"
 msgstr "OpenAI 兼容接口"
 
-#: app/templates/fragments/settings/integrations.html:673
+#: app/templates/fragments/settings/integrations.html:678
 #: app/templates/intake.html:52
 msgid "Ollama (local)"
 msgstr "Ollama（本地）"
@@ -7842,7 +7963,7 @@ msgstr "已同步到 Hardcover"
 msgid "Push to Hardcover"
 msgstr "推送到 Hardcover"
 
-#: app/templates/fragments/settings/integrations.html:124
+#: app/templates/fragments/settings/integrations.html:129
 #: app/templates/item_detail.html:234
 msgid "Syncing..."
 msgstr "同步中…"
@@ -7878,6 +7999,10 @@ msgstr "归还"
 msgid "Lend this item"
 msgstr "借出此条目"
 
+#: app/templates/item_detail.html:315 app/templates/scan.html:179
+msgid "Borrower"
+msgstr "借阅人"
+
 #: app/templates/fragments/settings/library.html:208
 #: app/templates/item_detail.html:317 app/templates/scan.html:184
 msgid "Shelf account"
@@ -7887,48 +8012,48 @@ msgstr "Shelf 账号"
 msgid "Check Out"
 msgstr "借出"
 
-#: app/templates/item_detail.html:329
+#: app/templates/item_detail.html:331
 #, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
 msgstr "请先在<a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">设置</a>中添加借阅人。"
 
-#: app/templates/item_detail.html:338
+#: app/templates/item_detail.html:339
 msgid "Request to borrow"
 msgstr "申请借阅"
 
-#: app/templates/item_detail.html:346
+#: app/templates/item_detail.html:347
 #, python-format
 msgid "You asked to borrow this on %(date)s."
 msgstr "你已于 %(date)s 申请借阅此条目。"
 
-#: app/templates/item_detail.html:347
+#: app/templates/item_detail.html:348
 msgid "See your requests"
 msgstr "查看你的申请"
 
-#: app/templates/item_detail.html:354
+#: app/templates/item_detail.html:355
 #, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
 msgstr[0] "%(num)s 个待处理申请"
 
-#: app/templates/item_detail.html:358
+#: app/templates/item_detail.html:359
 msgid "Your request was sent."
 msgstr "你的申请已发送。"
 
-#: app/templates/item_detail.html:360
+#: app/templates/item_detail.html:361
 msgid "This item is not available to borrow right now."
 msgstr "此条目目前无法借阅。"
 
-#: app/templates/item_detail.html:365
+#: app/templates/item_detail.html:366
 msgid "Checkout history"
 msgstr "借阅记录"
 
-#: app/templates/item_detail.html:372
+#: app/templates/item_detail.html:373
 #, python-format
 msgid "returned %(date)s"
 msgstr "%(date)s 归还"
 
-#: app/templates/item_detail.html:374
+#: app/templates/item_detail.html:375
 msgid "out"
 msgstr "未归还"
 
@@ -7939,15 +8064,15 @@ msgstr "未归还"
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:144
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:388
+#: app/templates/item_detail.html:389
 msgid "Edit"
 msgstr "编辑"
 
-#: app/templates/item_detail.html:396
+#: app/templates/item_detail.html:397
 msgid "Add another like this"
 msgstr "照此再添加一条"
 
-#: app/templates/item_detail.html:400
+#: app/templates/item_detail.html:401
 #, python-format
 msgid "Move '%(title)s' to Trash?"
 msgstr "将“%(title)s”移到回收站？"
@@ -7961,26 +8086,26 @@ msgstr "将“%(title)s”移到回收站？"
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:48
 #: app/templates/fragments/sharing_readers.html:97
-#: app/templates/item_detail.html:402
+#: app/templates/item_detail.html:403
 msgid "Delete"
 msgstr "删除"
 
-#: app/templates/item_detail.html:408
+#: app/templates/item_detail.html:409
 #, python-format
 msgid "Added %(date)s"
 msgstr "添加于 %(date)s"
 
-#: app/templates/item_detail.html:408
+#: app/templates/item_detail.html:409
 #, python-format
 msgid "Updated %(date)s"
 msgstr "更新于 %(date)s"
 
-#: app/templates/item_detail.html:408
+#: app/templates/item_detail.html:409
 #, python-format
 msgid "via %(source)s"
 msgstr "来源：%(source)s"
 
-#: app/templates/item_detail.html:413
+#: app/templates/item_detail.html:414
 msgid "Integration IDs"
 msgstr "集成 ID"
 
@@ -8018,7 +8143,7 @@ msgstr "核心目录元数据与阅读信息。"
 msgid "Media Type"
 msgstr "媒体类型"
 
-#: app/templates/fragments/series_tags.html:52 app/templates/item_edit.html:117
+#: app/templates/fragments/series_tags.html:57 app/templates/item_edit.html:117
 #: app/templates/item_edit.html:167 app/templates/item_edit.html:298
 #: app/templates/item_edit.html:360 app/templates/scan.html:152
 #: app/templates/scan.html:261
@@ -8174,7 +8299,7 @@ msgstr "未指定"
 msgid "Duration (min)"
 msgstr "时长（分钟）"
 
-#: app/templates/fragments/item_edit_refusal.html:23
+#: app/templates/fragments/item_edit_refusal.html:27
 #: app/templates/item_edit.html:387
 msgid "The minimum number of players is above the maximum. Nothing was saved."
 msgstr "最少人数大于最多人数。未保存任何内容。"
@@ -8238,22 +8363,22 @@ msgstr "接受"
 msgid "Create an account to join. Already have one? Sign in first, then open this link again."
 msgstr "创建账号即可加入。已有账号？请先登录，再重新打开此链接。"
 
-#: app/templates/fragments/settings/integrations.html:66
+#: app/templates/fragments/settings/integrations.html:71
 #: app/templates/fragments/settings/komga.html:19
-#: app/templates/fragments/settings/romm.html:17 app/templates/join.html:82
-#: app/templates/setup.html:36 app/templates/setup.html:60
+#: app/templates/fragments/settings/romm.html:17 app/templates/join.html:83
+#: app/templates/setup.html:38 app/templates/setup.html:64
 msgid "(optional)"
 msgstr "（可选）"
 
-#: app/templates/join.html:84 app/templates/setup.html:38
+#: app/templates/join.html:85 app/templates/setup.html:40
 msgid "How your name appears in the app"
 msgstr "你的名字在应用中的显示方式"
 
-#: app/templates/join.html:97 app/templates/setup.html:51
+#: app/templates/join.html:99 app/templates/setup.html:54
 msgid "Confirm Password"
 msgstr "确认密码"
 
-#: app/templates/join.html:108
+#: app/templates/join.html:111
 msgid "Create Account and Join"
 msgstr "创建账号并加入"
 
@@ -8587,7 +8712,7 @@ msgstr "下移"
 msgid "No physical copies are stored directly at this location yet."
 msgstr "此位置下还没有直接存放的实体册。"
 
-#: app/templates/login.html:6 app/templates/login.html:51
+#: app/templates/login.html:6 app/templates/login.html:54
 msgid "Sign In"
 msgstr "登录"
 
@@ -8927,10 +9052,6 @@ msgstr "自动 &mdash; 根据条码识别"
 msgid "Any / Unknown"
 msgstr "任意 / 未知"
 
-#: app/templates/scan.html:179
-msgid "Borrower"
-msgstr "借阅人"
-
 #: app/templates/scan.html:182
 msgid "Select borrower..."
 msgstr "选择借阅人…"
@@ -8939,6 +9060,10 @@ msgstr "选择借阅人…"
 #, python-format
 msgid "No borrowers yet. Add them in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Settings</a>."
 msgstr "还没有借阅人。请在<a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">设置</a>中添加。"
+
+#: app/templates/scan.html:195 app/templates/valuation_report.html:82
+msgid "ISBN / UPC"
+msgstr "ISBN / UPC"
 
 #: app/templates/scan.html:205 app/templates/shelf_fill.html:113
 msgid "Full keyboard"
@@ -9099,32 +9224,32 @@ msgid "Create your admin account to get started."
 msgstr "创建管理员账号即可开始使用。"
 
 #: app/templates/fragments/sharing_name.html:3
-#: app/templates/fragments/sharing_name.html:6 app/templates/setup.html:60
+#: app/templates/fragments/sharing_name.html:6 app/templates/setup.html:64
 msgid "Library name"
 msgstr "书库名称"
 
-#: app/templates/setup.html:70
+#: app/templates/setup.html:75
 msgid "How much of Shelf do you want to start with?"
 msgstr "想从哪个功能档位开始？"
 
-#: app/templates/setup.html:80
+#: app/templates/setup.html:85
 #, python-format
 msgid "Adds: %(features)s"
 msgstr "新增：%(features)s"
 
-#: app/templates/setup.html:85
+#: app/templates/setup.html:90
 msgid "You can change this any time in Settings → Features."
 msgstr "之后可随时在 设置 → 功能 中修改。"
 
-#: app/templates/setup.html:86
+#: app/templates/setup.html:91
 msgid "Not sure? Keep Standard. After you sign in, “Help me choose” is on the Home page."
 msgstr "不确定？保持「标准」即可。登录后，首页上有「帮我选择」。"
 
-#: app/templates/setup.html:94
+#: app/templates/setup.html:99
 msgid "Create Account"
 msgstr "创建账号"
 
-#: app/templates/setup.html:98
+#: app/templates/setup.html:103
 msgid "This will be the admin account with full access to your library."
 msgstr "这将是管理员账号，拥有书库的全部权限。"
 
@@ -9356,14 +9481,6 @@ msgstr "有封面"
 msgid "Without ISBN"
 msgstr "无 ISBN"
 
-#: app/templates/stats.html:48
-msgid "Books Read per Year"
-msgstr "每年已读图书"
-
-#: app/templates/stats.html:53
-msgid "Books Read per Month"
-msgstr "每月读书量"
-
 #: app/templates/stats.html:56
 #, python-format
 msgid "%(num)s book in the last 12 months"
@@ -9374,22 +9491,6 @@ msgstr[0] "近 12 个月共 %(num)s 本"
 #, python-format
 msgid "%(avg)s a month on average"
 msgstr "平均每月 %(avg)s 本"
-
-#: app/templates/stats.html:62
-msgid "Your Ratings"
-msgstr "你的评分"
-
-#: app/templates/stats.html:66
-msgid "Collection Growth"
-msgstr "藏品增长"
-
-#: app/templates/stats.html:70
-msgid "Top Authors"
-msgstr "作者排行"
-
-#: app/templates/stats.html:75
-msgid "Collection Value Over Time"
-msgstr "藏品价值变化"
 
 #: app/templates/stats.html:79
 msgid "Run batch valuations (Settings &rarr; Integrations &rarr; ISBNdb) at least twice to see value history."
@@ -9720,10 +9821,6 @@ msgstr "估计总计"
 msgid "Values are publisher list prices — appropriate for insurance replacement cost claims. Unpriced items are listed for inventory completeness."
 msgstr "价值为出版社定价——适用于保险理赔中的重置成本。未定价条目也一并列出，以保证清单完整。"
 
-#: app/templates/valuation_report.html:82
-msgid "ISBN / UPC"
-msgstr "ISBN / UPC"
-
 #: app/templates/valuation_report.html:102
 msgid "Owner-declared value"
 msgstr "所有者自报价值"
@@ -9849,13 +9946,13 @@ msgid "Finished books in your Audiobookshelf account"
 msgstr "你的 Audiobookshelf 账号中已读完的书"
 
 #: app/templates/fragments/abs_finished_preview.html:46
-#: app/templates/fragments/reading_status.html:51
+#: app/templates/fragments/reading_status.html:58
 #, python-format
 msgid "Started: %(date)s"
 msgstr "开始：%(date)s"
 
 #: app/templates/fragments/abs_finished_preview.html:46
-#: app/templates/fragments/reading_status.html:53
+#: app/templates/fragments/reading_status.html:60
 #, python-format
 msgid "Finished: %(date)s"
 msgstr "完成：%(date)s"
@@ -10009,7 +10106,7 @@ msgid "Open in Komga"
 msgstr "在 Komga 中打开"
 
 #: app/templates/fragments/also_available_as.html:8
-#: app/templates/fragments/item_card.html:61
+#: app/templates/fragments/item_card.html:68
 msgid "Open in RomM"
 msgstr "在 RomM 中打开"
 
@@ -10253,7 +10350,7 @@ msgid "Notices, something new"
 msgstr "提醒，有新内容"
 
 #: app/templates/fragments/bell.html:13
-#: app/templates/fragments/settings/integrations.html:200
+#: app/templates/fragments/settings/integrations.html:205
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -10757,7 +10854,7 @@ msgstr "已推送："
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:549
-#: app/templates/fragments/settings/integrations.html:147
+#: app/templates/fragments/settings/integrations.html:152
 msgid ", Updated:"
 msgstr "，已更新："
 
@@ -10769,7 +10866,7 @@ msgstr "，未找到："
 #: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:264
 #: app/templates/fragments/settings/data.html:563
-#: app/templates/fragments/settings/integrations.html:152
+#: app/templates/fragments/settings/integrations.html:157
 msgid "· Errors:"
 msgstr "· 错误："
 
@@ -10792,19 +10889,19 @@ msgid "Importing..."
 msgstr "正在导入…"
 
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/integrations.html:147
+#: app/templates/fragments/settings/integrations.html:152
 msgid "Added:"
 msgstr "已添加："
 
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:250
 #: app/templates/fragments/settings/data.html:549
-#: app/templates/fragments/settings/integrations.html:147
+#: app/templates/fragments/settings/integrations.html:152
 msgid ", Skipped:"
 msgstr "，已跳过："
 
 #: app/templates/fragments/hardcover_import.html:74
-#: app/templates/fragments/settings/integrations.html:149
+#: app/templates/fragments/settings/integrations.html:154
 msgid "· In Trash:"
 msgstr "· 回收站中："
 
@@ -10852,6 +10949,11 @@ msgstr "已借出"
 #, python-format
 msgid "To: %(name)s"
 msgstr "借给：%(name)s"
+
+#: app/templates/fragments/item_card.html:35
+#: app/templates/fragments/item_row.html:55
+msgid "Selected"
+msgstr ""
 
 #: app/templates/fragments/item_copies.html:108
 #: app/templates/fragments/item_copies.html:116
@@ -11006,76 +11108,76 @@ msgstr "要将第 %(number)s 册移至回收站吗？你可以从回收站恢复
 msgid "Remove copy"
 msgstr "移除此册"
 
-#: app/templates/fragments/item_edit_refusal.html:7
+#: app/templates/fragments/item_edit_refusal.html:11
 msgid "That ISBN's check digit doesn't add up — correct it or clear the field. Nothing else you typed was saved."
 msgstr "该 ISBN 的校验位不正确 — 请改正或清空此字段。你填写的其他内容均未保存。"
 
-#: app/templates/fragments/item_edit_refusal.html:11
+#: app/templates/fragments/item_edit_refusal.html:15
 msgid "That UPC / EAN isn't a valid retail barcode — correct it or clear the field. Nothing was saved."
 msgstr "该 UPC / EAN 不是有效的零售条码 — 请改正或清空此字段。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:27
+#: app/templates/fragments/item_edit_refusal.html:31
 msgid "An ASIN is ten letters or digits, like B0D1234567."
 msgstr "ASIN 由 10 个字母或数字组成，例如 B0D1234567。"
 
-#: app/templates/fragments/item_edit_refusal.html:32
+#: app/templates/fragments/item_edit_refusal.html:36
 #, python-format
 msgid "“%(title)s” is in Trash and already uses that identifier. Restore it from Trash, or delete it permanently, before using it here. Nothing was saved."
 msgstr "“%(title)s”在回收站中，已占用该标识符。请先从回收站恢复它或将其永久删除，再在此使用。未保存任何更改。"
 
-#: app/templates/fragments/item_edit_refusal.html:34
+#: app/templates/fragments/item_edit_refusal.html:38
 msgid "That identifier belongs to an item in Trash. Restore that item, or delete it permanently, before using it here. Nothing was saved."
 msgstr "该标识码属于回收站中的某个条目。请先恢复或永久删除该条目，再在此使用。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:39
+#: app/templates/fragments/item_edit_refusal.html:43
 msgid "That ISBN is already assigned to another item of this media type. Nothing was saved."
 msgstr "该 ISBN 已分配给同媒体类型的另一个条目。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:43
+#: app/templates/fragments/item_edit_refusal.html:47
 msgid "That UPC / EAN is already assigned to another item of this media type. Nothing was saved."
 msgstr "该 UPC / EAN 已被同一媒体类型的另一个条目使用。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:47
+#: app/templates/fragments/item_edit_refusal.html:51
 msgid "That media type isn't one Shelf knows — pick one from the list. Nothing was saved."
 msgstr "Shelf 不认识该媒体类型 — 请从列表中选择。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:51
+#: app/templates/fragments/item_edit_refusal.html:55
 msgid "That location no longer exists — pick another, or none. Nothing was saved."
 msgstr "该位置已不存在 — 请另选一个，或不选。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:55
+#: app/templates/fragments/item_edit_refusal.html:59
 msgid "That game platform isn't in your platform list — pick one, or add it under Settings first. Nothing was saved."
 msgstr "该游戏平台不在你的平台列表中 — 请从列表中选择，或先在设置中添加。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:59
+#: app/templates/fragments/item_edit_refusal.html:63
 msgid "That disc format isn't one Shelf knows — pick one from the list. Nothing was saved."
 msgstr "Shelf 不认识该碟片格式——请从列表中选择。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:63
+#: app/templates/fragments/item_edit_refusal.html:67
 msgid "A piece count is a whole number from 1 to 100,000. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:67
+#: app/templates/fragments/item_edit_refusal.html:71
 msgid "That status isn't one Shelf recognises. Nothing was saved."
 msgstr "Shelf 无法识别该状态。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:71
+#: app/templates/fragments/item_edit_refusal.html:75
 msgid "A rating runs from half a star to five stars. Nothing was saved."
 msgstr "评分范围为半星到五星。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:75
+#: app/templates/fragments/item_edit_refusal.html:79
 msgid "Owned must be on or off. Nothing was saved."
 msgstr "“已拥有”只能为开或关。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:79
+#: app/templates/fragments/item_edit_refusal.html:83
 msgid "That isn't a visibility Shelf recognises. Nothing was saved."
 msgstr "Shelf 无法识别该可见范围。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:83
+#: app/templates/fragments/item_edit_refusal.html:87
 msgid "An item you own can't also be on your wishlist. Nothing was saved."
 msgstr "已拥有的条目不能同时在心愿单中。未保存任何内容。"
 
-#: app/templates/fragments/item_edit_refusal.html:87
+#: app/templates/fragments/item_edit_refusal.html:91
 msgid "A number field (year, pages, minutes, series #, value) had something Shelf can't use. Values can't be negative. Nothing was saved."
 msgstr "某个数字字段（年份、页数、分钟数、系列序号、价值）含有 Shelf 无法使用的内容。数值不能为负。未保存任何内容。"
 
@@ -11091,8 +11193,8 @@ msgstr "未找到条目"
 msgid "Start scanning books"
 msgstr "开始扫码录入图书"
 
-#: app/templates/fragments/item_tags.html:19
-#: app/templates/fragments/series_tags.html:24
+#: app/templates/fragments/item_tags.html:24
+#: app/templates/fragments/series_tags.html:27
 msgid "+ tag"
 msgstr "+ 标签"
 
@@ -11393,10 +11495,6 @@ msgstr[0] "%(library)s 中还有 %(num)s 个"
 msgid "No matches in your other libraries."
 msgstr "你的其他书库中没有匹配项。"
 
-#: app/templates/fragments/page_launcher.html:5
-msgid "Close"
-msgstr "关闭"
-
 #: app/templates/fragments/page_launcher.html:7
 msgid "Filter page names"
 msgstr "筛选页面名称"
@@ -11549,35 +11647,35 @@ msgstr "设置目标"
 msgid "Count books read together"
 msgstr "计入共读的书"
 
-#: app/templates/fragments/reading_status.html:23
+#: app/templates/fragments/reading_status.html:30
 msgid "Clear status"
 msgstr "清除状态"
 
-#: app/templates/fragments/reading_status.html:81
-#: app/templates/fragments/reading_status.html:115
+#: app/templates/fragments/reading_status.html:88
+#: app/templates/fragments/reading_status.html:122
 msgid "Started"
 msgstr "开始"
 
-#: app/templates/fragments/reading_status.html:85
-#: app/templates/fragments/reading_status.html:122
+#: app/templates/fragments/reading_status.html:92
+#: app/templates/fragments/reading_status.html:129
 msgid "Ended"
 msgstr "结束"
 
-#: app/templates/fragments/reading_status.html:97
+#: app/templates/fragments/reading_status.html:104
 #, python-format
 msgid "%(status)s %(num)s time"
 msgid_plural "%(status)s %(num)s times"
 msgstr[0] "%(status)s %(num)s 次"
 
-#: app/templates/fragments/reading_status.html:99
+#: app/templates/fragments/reading_status.html:106
 msgid "History"
 msgstr "历史"
 
-#: app/templates/fragments/reading_status.html:108
+#: app/templates/fragments/reading_status.html:115
 msgid "Together"
 msgstr "共读"
 
-#: app/templates/fragments/reading_status.html:131
+#: app/templates/fragments/reading_status.html:138
 msgid "This read's journal entries changed since you asked, so nothing was deleted. Check the count and delete again."
 msgstr "此记录的手记在你确认期间有变化，因此未删除任何内容。请核对数量后再次删除。"
 
@@ -11722,10 +11820,6 @@ msgstr "关联"
 #: app/templates/fragments/romm_platform_filter.html:7
 msgid "All RomM platforms"
 msgstr "全部 RomM 平台"
-
-#: app/templates/fragments/saved_searches.html:29
-msgid "Enter a name."
-msgstr "请输入名称。"
 
 #: app/templates/fragments/saved_searches.html:30
 msgid "Use 60 characters or fewer."
@@ -12235,7 +12329,7 @@ msgid "What is this series about?"
 msgstr "这个系列讲的是什么？"
 
 #: app/templates/fragments/series_card.html:212
-#: app/templates/fragments/settings/integrations.html:228
+#: app/templates/fragments/settings/integrations.html:233
 msgid "Saving…"
 msgstr "正在保存…"
 
@@ -12279,36 +12373,36 @@ msgstr "在心愿单中"
 msgid "Wishlisted"
 msgstr "已加入心愿单"
 
-#: app/templates/fragments/series_tags.html:9
-#: app/templates/fragments/series_tags.html:24
+#: app/templates/fragments/series_tags.html:10
+#: app/templates/fragments/series_tags.html:11
 msgid "Tags for this series"
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:36
+#: app/templates/fragments/series_tags.html:40
 msgid "A book that joins this series gets these tags."
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:39
+#: app/templates/fragments/series_tags.html:43
 #, python-format
 msgid "Add %(tags)s to %(num)s book? Tags it already has stay."
 msgid_plural "Add %(tags)s to %(num)s books? Books that have them stay as they are."
 msgstr[0] ""
 
-#: app/templates/fragments/series_tags.html:40
+#: app/templates/fragments/series_tags.html:44
 #, python-format
 msgid "Add to %(num)s book"
 msgid_plural "Add to %(num)s books"
 msgstr[0] ""
 
-#: app/templates/fragments/series_tags.html:42
+#: app/templates/fragments/series_tags.html:46
 msgid "All books in this series have these tags."
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:48
+#: app/templates/fragments/series_tags.html:53
 msgid "Default location"
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:59
+#: app/templates/fragments/series_tags.html:64
 msgid "Used when a book without a location joins this series or is bought."
 msgstr ""
 
@@ -12340,8 +12434,8 @@ msgid "On"
 msgstr "开"
 
 #: app/templates/fragments/settings/features.html:64
-#: app/templates/fragments/settings/integrations.html:183
-#: app/templates/fragments/settings/integrations.html:338
+#: app/templates/fragments/settings/integrations.html:188
+#: app/templates/fragments/settings/integrations.html:343
 #: app/templates/fragments/settings/price_links.html:15
 #: app/templates/fragments/setup_guide_preview.html:27
 msgid "Off"
@@ -12692,12 +12786,6 @@ msgstr "要永久删除 %(n)s 个已过期的条目和册吗？"
 msgid "Empty expired (%(n)s)"
 msgstr "清空已过期（%(n)s）"
 
-#: app/templates/fragments/trash_list.html:36
-#, python-format
-msgid "Permanently deleted %(num)s row."
-msgid_plural "Permanently deleted %(num)s rows."
-msgstr[0] "已永久删除 %(num)s 条记录。"
-
 #: app/templates/fragments/trash_list.html:45
 #, python-format
 msgid "%(num)s was already restored or deleted elsewhere."
@@ -12862,10 +12950,6 @@ msgstr "最长与最短的书"
 msgid "%(num)s page"
 msgid_plural "%(num)s pages"
 msgstr[0] "%(num)s 页"
-
-#: app/templates/fragments/wrapup_closer_look.html:58
-msgid "Books per month"
-msgstr "每月读书量"
 
 #: app/templates/fragments/wrapup_closer_look.html:61
 #, python-format
@@ -13375,10 +13459,10 @@ msgid "The token is encrypted at rest using Shelf's existing sensitive-settings 
 msgstr "令牌使用 Shelf 现有的敏感设置机制加密存储，且绝不会回显到此页面。"
 
 #: app/templates/fragments/settings/discogs.html:19
-#: app/templates/fragments/settings/integrations.html:108
-#: app/templates/fragments/settings/integrations.html:317
-#: app/templates/fragments/settings/integrations.html:846
-#: app/templates/fragments/settings/integrations.html:865
+#: app/templates/fragments/settings/integrations.html:113
+#: app/templates/fragments/settings/integrations.html:322
+#: app/templates/fragments/settings/integrations.html:851
+#: app/templates/fragments/settings/integrations.html:870
 #: app/templates/fragments/settings/romm.html:29
 msgid "Remove saved token"
 msgstr "移除已保存的令牌"
@@ -13442,700 +13526,700 @@ msgstr "导入和导出使用你自己的 Hardcover 账号。"
 msgid "Save your token above to use them."
 msgstr "请先在上方保存令牌，才能使用它们。"
 
-#: app/templates/fragments/settings/integrations.html:26
+#: app/templates/fragments/settings/integrations.html:31
 msgid "Audiobookshelf Sync"
 msgstr "Audiobookshelf 同步"
 
-#: app/templates/fragments/settings/integrations.html:27
-#: app/templates/fragments/settings/integrations.html:261
+#: app/templates/fragments/settings/integrations.html:32
+#: app/templates/fragments/settings/integrations.html:266
 msgid "Setup guide"
 msgstr "配置指南"
 
-#: app/templates/fragments/settings/integrations.html:34
+#: app/templates/fragments/settings/integrations.html:39
 msgid "Connecting to Audiobookshelf"
 msgstr "连接 Audiobookshelf"
 
-#: app/templates/fragments/settings/integrations.html:36
+#: app/templates/fragments/settings/integrations.html:41
 msgid "Open your Audiobookshelf instance in a browser"
 msgstr "在浏览器中打开你的 Audiobookshelf"
 
-#: app/templates/fragments/settings/integrations.html:37
-#: app/templates/fragments/settings/integrations.html:271
-#: app/templates/fragments/settings/integrations.html:374
-#: app/templates/fragments/settings/integrations.html:515
-#: app/templates/fragments/settings/integrations.html:591
-#: app/templates/fragments/settings/integrations.html:592
-#: app/templates/fragments/settings/integrations.html:774
+#: app/templates/fragments/settings/integrations.html:42
+#: app/templates/fragments/settings/integrations.html:276
+#: app/templates/fragments/settings/integrations.html:379
+#: app/templates/fragments/settings/integrations.html:520
+#: app/templates/fragments/settings/integrations.html:596
+#: app/templates/fragments/settings/integrations.html:597
+#: app/templates/fragments/settings/integrations.html:779
 msgid "Go to"
 msgstr "前往"
 
-#: app/templates/fragments/settings/integrations.html:37
+#: app/templates/fragments/settings/integrations.html:42
 msgid "and select your user"
 msgstr "并选择你的用户"
 
-#: app/templates/fragments/settings/integrations.html:38
+#: app/templates/fragments/settings/integrations.html:43
 msgid "Scroll to"
 msgstr "滚动到"
 
-#: app/templates/fragments/settings/integrations.html:38
+#: app/templates/fragments/settings/integrations.html:43
 msgid "— copy the token"
 msgstr "——复制令牌"
 
-#: app/templates/fragments/settings/integrations.html:39
+#: app/templates/fragments/settings/integrations.html:44
 msgid "Enter your ABS server URL (e.g."
 msgstr "输入 ABS 服务器 URL（例如"
 
-#: app/templates/fragments/settings/integrations.html:39
+#: app/templates/fragments/settings/integrations.html:44
 msgid ") and paste the token below"
 msgstr "）并将令牌粘贴到下方"
 
-#: app/templates/fragments/settings/integrations.html:42
+#: app/templates/fragments/settings/integrations.html:47
 msgid "What does sync do?"
 msgstr "同步有什么用？"
 
-#: app/templates/fragments/settings/integrations.html:43
+#: app/templates/fragments/settings/integrations.html:48
 msgid "Sync imports your audiobooks and ebooks from Audiobookshelf into Shelf, including metadata and cover art. It also auto-links digital items to matching physical books in your collection."
 msgstr "同步会将 Audiobookshelf 中的有声书和电子书导入 Shelf，包括元数据和封面，并自动将数字条目关联到藏品中对应的实体书。"
 
-#: app/templates/fragments/settings/integrations.html:45
-#: app/templates/fragments/settings/integrations.html:280
-#: app/templates/fragments/settings/integrations.html:384
-#: app/templates/fragments/settings/integrations.html:525
-#: app/templates/fragments/settings/integrations.html:601
-#: app/templates/fragments/settings/integrations.html:784
+#: app/templates/fragments/settings/integrations.html:50
+#: app/templates/fragments/settings/integrations.html:285
+#: app/templates/fragments/settings/integrations.html:389
+#: app/templates/fragments/settings/integrations.html:530
+#: app/templates/fragments/settings/integrations.html:606
+#: app/templates/fragments/settings/integrations.html:789
 msgid "Got it"
 msgstr "知道了"
 
-#: app/templates/fragments/settings/integrations.html:55
+#: app/templates/fragments/settings/integrations.html:60
 msgid "Audiobookshelf URL"
 msgstr "Audiobookshelf URL"
 
-#: app/templates/fragments/settings/integrations.html:66
+#: app/templates/fragments/settings/integrations.html:71
 #: app/templates/fragments/settings/komga.html:19
 #: app/templates/fragments/settings/romm.html:17
 msgid "Browser URL"
 msgstr "浏览器 URL"
 
-#: app/templates/fragments/settings/integrations.html:74
+#: app/templates/fragments/settings/integrations.html:79
 msgid "Used only for the links Listen on Audiobookshelf, Read on Audiobookshelf and Open in Audiobookshelf. Set it when Shelf reaches Audiobookshelf over a Docker or LAN address but your browser uses a reverse-proxy domain. Leave blank to use the URL above."
 msgstr "仅用于「在 Audiobookshelf 收听」「在 Audiobookshelf 中阅读」和「在 Audiobookshelf 中打开」链接。当 Shelf 通过 Docker 或局域网地址访问 Audiobookshelf，而你的浏览器使用反向代理域名时，请设置此项。留空则使用上方的 URL。"
 
-#: app/templates/fragments/settings/integrations.html:81
+#: app/templates/fragments/settings/integrations.html:86
 msgid "Bearer token from ABS settings"
 msgstr "来自 ABS 设置的 Bearer 令牌"
 
-#: app/templates/fragments/settings/integrations.html:147
+#: app/templates/fragments/settings/integrations.html:152
 msgid ", Unchanged:"
 msgstr "，未变更："
 
-#: app/templates/fragments/settings/integrations.html:160
+#: app/templates/fragments/settings/integrations.html:165
 msgid "The server log says which library could not be synced. An item that Shelf refused is listed in the details below."
 msgstr "服务器日志会指明哪个媒体库无法同步。Shelf 拒绝的条目会在下方详情中列出。"
 
-#: app/templates/fragments/settings/integrations.html:181
-#: app/templates/fragments/settings/integrations.html:336
+#: app/templates/fragments/settings/integrations.html:186
+#: app/templates/fragments/settings/integrations.html:341
 msgid "Auto-sync:"
 msgstr "自动同步："
 
-#: app/templates/fragments/settings/integrations.html:184
-#: app/templates/fragments/settings/integrations.html:339
+#: app/templates/fragments/settings/integrations.html:189
+#: app/templates/fragments/settings/integrations.html:344
 msgid "Daily"
 msgstr "每天"
 
-#: app/templates/fragments/settings/integrations.html:185
-#: app/templates/fragments/settings/integrations.html:340
+#: app/templates/fragments/settings/integrations.html:190
+#: app/templates/fragments/settings/integrations.html:345
 msgid "Weekly"
 msgstr "每周"
 
-#: app/templates/fragments/settings/integrations.html:194
+#: app/templates/fragments/settings/integrations.html:199
 msgid "Libraries to sync"
 msgstr "要同步的媒体库"
 
-#: app/templates/fragments/settings/integrations.html:195
+#: app/templates/fragments/settings/integrations.html:200
 msgid "Uncheck libraries you don't want in Shelf (e.g. a dump of files you're not cataloging)."
 msgstr "取消勾选不想导入 Shelf 的媒体库（例如只是堆放文件、不打算编目的库）。"
 
-#: app/templates/fragments/settings/integrations.html:199
+#: app/templates/fragments/settings/integrations.html:204
 #: app/templates/fragments/settings/komga.html:45
 msgid "Manage Libraries"
 msgstr "管理媒体库"
 
-#: app/templates/fragments/settings/integrations.html:215
+#: app/templates/fragments/settings/integrations.html:220
 msgid "Sync into"
 msgstr "同步到"
 
-#: app/templates/fragments/settings/integrations.html:227
+#: app/templates/fragments/settings/integrations.html:232
 msgid "Save Selection"
 msgstr "保存选择"
 
-#: app/templates/fragments/settings/integrations.html:234
+#: app/templates/fragments/settings/integrations.html:239
 msgid "Move Excluded or Remapped Items to Trash"
 msgstr "将已排除或已改映射的条目移入回收站"
 
-#: app/templates/fragments/settings/integrations.html:235
+#: app/templates/fragments/settings/integrations.html:240
 msgid "Moving…"
 msgstr "移动中…"
 
-#: app/templates/fragments/settings/integrations.html:239
+#: app/templates/fragments/settings/integrations.html:244
 msgid "Saves the selection, then moves items already synced from unchecked libraries, or from a library now synced elsewhere, to Trash."
 msgstr "保存所选，然后把从未勾选的媒体库同步来的条目，以及来自现已改为同步到别处的媒体库的条目，移入回收站。"
 
-#: app/templates/fragments/settings/integrations.html:242
+#: app/templates/fragments/settings/integrations.html:247
 msgid "Moved 1 item to Trash."
 msgstr "已将 1 个条目移到回收站。"
 
-#: app/templates/fragments/settings/integrations.html:243
+#: app/templates/fragments/settings/integrations.html:248
 msgid "Moved"
 msgstr "已移动"
 
-#: app/templates/fragments/settings/integrations.html:243
+#: app/templates/fragments/settings/integrations.html:248
 msgid "items to Trash."
 msgstr "个条目移到回收站。"
 
-#: app/templates/fragments/settings/integrations.html:268
+#: app/templates/fragments/settings/integrations.html:273
 msgid "Connecting to Hardcover"
 msgstr "连接 Hardcover"
 
-#: app/templates/fragments/settings/integrations.html:270
+#: app/templates/fragments/settings/integrations.html:275
 msgid "Create a free account at"
 msgstr "注册免费账号："
 
-#: app/templates/fragments/settings/integrations.html:270
+#: app/templates/fragments/settings/integrations.html:275
 msgid "hardcover.app"
 msgstr "hardcover.app"
 
-#: app/templates/fragments/settings/integrations.html:272
+#: app/templates/fragments/settings/integrations.html:277
 msgid "Copy the API token shown at the top of the page"
 msgstr "复制页面顶部显示的 API 令牌"
 
-#: app/templates/fragments/settings/integrations.html:273
+#: app/templates/fragments/settings/integrations.html:278
 msgid "Paste it into the field below and click"
 msgstr "粘贴到下方输入框并点击"
 
-#: app/templates/fragments/settings/integrations.html:276
+#: app/templates/fragments/settings/integrations.html:281
 msgid "What does Hardcover do?"
 msgstr "Hardcover 有什么用？"
 
-#: app/templates/fragments/settings/integrations.html:277
+#: app/templates/fragments/settings/integrations.html:282
 msgid "Hardcover is a modern book tracking platform (like Goodreads). With an API token, Shelf can use Hardcover as a metadata source for richer book data including series info, descriptions, and cover art. Reading-status sync, import and export run on the Hardcover account each reader connects on their Account page."
 msgstr "Hardcover 是一个现代化的阅读记录平台（类似 Goodreads）。配置 API 令牌后，Shelf 可以把 Hardcover 用作元数据来源，获取更丰富的图书数据，包括系列信息、简介和封面。阅读状态同步、导入和导出使用每位读者在其「账号」页关联的 Hardcover 账号。"
 
-#: app/templates/fragments/settings/integrations.html:278
+#: app/templates/fragments/settings/integrations.html:283
 msgid "The API is completely free. Tokens expire after one year."
 msgstr "API 完全免费。令牌有效期一年。"
 
-#: app/templates/fragments/settings/integrations.html:286
+#: app/templates/fragments/settings/integrations.html:291
 msgid "Metadata token"
 msgstr "元数据令牌"
 
-#: app/templates/fragments/settings/integrations.html:287
+#: app/templates/fragments/settings/integrations.html:292
 msgid "Serves book lookups, series, synopses, Discover and the release radar. Reading-status sync, push, import and export use each reader's own token, saved on their Account page."
 msgstr "用于图书查询、系列、简介、「发现」和新卷雷达。阅读状态同步、推送、导入和导出使用每位读者在其「账号」页保存的令牌。"
 
-#: app/templates/fragments/settings/integrations.html:333
+#: app/templates/fragments/settings/integrations.html:338
 msgid "Reading Status Sync"
 msgstr "阅读状态同步"
 
-#: app/templates/fragments/settings/integrations.html:334
+#: app/templates/fragments/settings/integrations.html:339
 msgid "Pull reading status changes from Hardcover automatically. Status changes made in Shelf are pushed to Hardcover instantly."
 msgstr "自动从 Hardcover 拉取阅读状态变更。在 Shelf 中修改的状态会即时推送到 Hardcover。"
 
-#: app/templates/fragments/settings/integrations.html:363
+#: app/templates/fragments/settings/integrations.html:368
 msgid "Collection Valuation"
 msgstr "藏品估值"
 
-#: app/templates/fragments/settings/integrations.html:364
-#: app/templates/fragments/settings/integrations.html:504
-#: app/templates/fragments/settings/integrations.html:583
+#: app/templates/fragments/settings/integrations.html:369
+#: app/templates/fragments/settings/integrations.html:509
+#: app/templates/fragments/settings/integrations.html:588
 msgid "How to get a key?"
 msgstr "如何获取密钥？"
 
-#: app/templates/fragments/settings/integrations.html:372
+#: app/templates/fragments/settings/integrations.html:377
 msgid "Getting an ISBNdb API Key"
 msgstr "获取 ISBNdb API 密钥"
 
-#: app/templates/fragments/settings/integrations.html:374
+#: app/templates/fragments/settings/integrations.html:379
 msgid "isbndb.com"
 msgstr "isbndb.com"
 
-#: app/templates/fragments/settings/integrations.html:374
+#: app/templates/fragments/settings/integrations.html:379
 msgid "and create an account"
 msgstr "并注册账号"
 
-#: app/templates/fragments/settings/integrations.html:375
+#: app/templates/fragments/settings/integrations.html:380
 msgid "Subscribe to a plan that includes API access (Basic or higher)"
 msgstr "订阅包含 API 访问权限的套餐（Basic 或更高）"
 
-#: app/templates/fragments/settings/integrations.html:376
+#: app/templates/fragments/settings/integrations.html:381
 msgid "Navigate to your account dashboard and find the"
 msgstr "进入账号控制面板，找到"
 
-#: app/templates/fragments/settings/integrations.html:376
+#: app/templates/fragments/settings/integrations.html:381
 msgid "API Keys"
 msgstr "API 密钥"
 
-#: app/templates/fragments/settings/integrations.html:376
+#: app/templates/fragments/settings/integrations.html:381
 msgid "section"
 msgstr "一栏"
 
-#: app/templates/fragments/settings/integrations.html:377
+#: app/templates/fragments/settings/integrations.html:382
 msgid "Generate a new key, copy it, and paste it into the field below"
 msgstr "生成新密钥，复制后粘贴到下方输入框"
 
-#: app/templates/fragments/settings/integrations.html:380
+#: app/templates/fragments/settings/integrations.html:385
 msgid "About ISBNdb"
 msgstr "关于 ISBNdb"
 
-#: app/templates/fragments/settings/integrations.html:381
+#: app/templates/fragments/settings/integrations.html:386
 msgid "ISBNdb is a book metadata service that provides publisher list prices (MSRP). These prices are used to estimate the replacement value of your collection for insurance purposes."
 msgstr "ISBNdb 是一个图书元数据服务，提供出版社标价（建议零售价）。这些价格用于估算藏品的重置价值，供投保参考。"
 
-#: app/templates/fragments/settings/integrations.html:382
+#: app/templates/fragments/settings/integrations.html:387
 msgid "API access requires a paid subscription (Basic plan: $14.99/month or $149/year). Valuation results are cached for one year, so you can subscribe monthly, valuate your collection, then cancel — subsequent runs will use cached prices."
 msgstr "API 访问需要付费订阅（Basic 方案：$14.99/月 或 $149/年）。估值结果会缓存一年，因此你可以先订阅一个月、为藏品估值，然后取消——之后的运行将使用缓存的价格。"
 
-#: app/templates/fragments/settings/integrations.html:390
+#: app/templates/fragments/settings/integrations.html:395
 msgid "ISBNdb API Key"
 msgstr "ISBNdb API 密钥"
 
-#: app/templates/fragments/settings/integrations.html:394
+#: app/templates/fragments/settings/integrations.html:399
 msgid "Your ISBNdb API key"
 msgstr "你的 ISBNdb API 密钥"
 
-#: app/templates/fragments/settings/integrations.html:400
-#: app/templates/fragments/settings/integrations.html:517
-#: app/templates/fragments/settings/integrations.html:544
-#: app/templates/fragments/settings/integrations.html:616
+#: app/templates/fragments/settings/integrations.html:405
+#: app/templates/fragments/settings/integrations.html:522
+#: app/templates/fragments/settings/integrations.html:549
+#: app/templates/fragments/settings/integrations.html:621
 msgid "Test Key"
 msgstr "测试密钥"
 
-#: app/templates/fragments/settings/integrations.html:422
-#: app/templates/fragments/settings/integrations.html:568
-#: app/templates/fragments/settings/integrations.html:637
-#: app/templates/fragments/settings/integrations.html:685
-#: app/templates/fragments/settings/integrations.html:712
-#: app/templates/fragments/settings/integrations.html:851
+#: app/templates/fragments/settings/integrations.html:427
+#: app/templates/fragments/settings/integrations.html:573
+#: app/templates/fragments/settings/integrations.html:642
+#: app/templates/fragments/settings/integrations.html:690
+#: app/templates/fragments/settings/integrations.html:717
+#: app/templates/fragments/settings/integrations.html:856
 msgid "Remove saved key"
 msgstr "移除已保存的密钥"
 
-#: app/templates/fragments/settings/integrations.html:439
+#: app/templates/fragments/settings/integrations.html:444
 msgid "Valuating..."
 msgstr "正在估值…"
 
-#: app/templates/fragments/settings/integrations.html:444
+#: app/templates/fragments/settings/integrations.html:449
 msgid "ISBNdb prices are USD list prices. Shelf applies no conversion — batch valuation will store USD amounts displayed with your configured currency symbol."
 msgstr "ISBNdb 的价格为美元标价。Shelf 不做汇率换算——批量估值会存储美元金额，并以你设置的货币符号显示。"
 
-#: app/templates/fragments/settings/integrations.html:466
+#: app/templates/fragments/settings/integrations.html:471
 msgid "Priced:"
 msgstr "已定价："
 
-#: app/templates/fragments/settings/integrations.html:468
+#: app/templates/fragments/settings/integrations.html:473
 msgid "· Total:"
 msgstr "· 总计："
 
-#: app/templates/fragments/settings/integrations.html:490
+#: app/templates/fragments/settings/integrations.html:495
 msgid "View Valuation Report"
 msgstr "查看估值报告"
 
-#: app/templates/fragments/settings/integrations.html:510
+#: app/templates/fragments/settings/integrations.html:515
 msgid "Getting a Google Books API key"
 msgstr "获取 Google Books API 密钥"
 
-#: app/templates/fragments/settings/integrations.html:511
+#: app/templates/fragments/settings/integrations.html:516
 msgid "The key comes from Google Cloud, not from a Google Books account."
 msgstr "密钥来自 Google Cloud，而不是 Google Books 账号。"
 
-#: app/templates/fragments/settings/integrations.html:513
+#: app/templates/fragments/settings/integrations.html:518
 msgid "Open the"
 msgstr "打开"
 
-#: app/templates/fragments/settings/integrations.html:513
+#: app/templates/fragments/settings/integrations.html:518
 msgid "Google Cloud console"
 msgstr "Google Cloud 控制台"
 
-#: app/templates/fragments/settings/integrations.html:513
+#: app/templates/fragments/settings/integrations.html:518
 msgid "and select a project, or create one — a personal project is fine and the Books API needs no billing"
 msgstr "，选择或新建一个项目——个人项目即可，Books API 无需开通付费"
 
-#: app/templates/fragments/settings/integrations.html:514
+#: app/templates/fragments/settings/integrations.html:519
 msgid "Enable the"
 msgstr "启用"
 
-#: app/templates/fragments/settings/integrations.html:514
+#: app/templates/fragments/settings/integrations.html:519
 msgid "Books API"
 msgstr "Books API"
 
-#: app/templates/fragments/settings/integrations.html:514
+#: app/templates/fragments/settings/integrations.html:519
 msgid "for that project"
 msgstr "供该项目使用"
 
-#: app/templates/fragments/settings/integrations.html:515
+#: app/templates/fragments/settings/integrations.html:520
 msgid "and copy the key"
 msgstr "并复制密钥"
 
-#: app/templates/fragments/settings/integrations.html:516
+#: app/templates/fragments/settings/integrations.html:521
 msgid "Recommended:"
 msgstr "推荐："
 
-#: app/templates/fragments/settings/integrations.html:516
+#: app/templates/fragments/settings/integrations.html:521
 msgid ", so a leaked key can do nothing else"
 msgstr "，这样即使密钥泄露也无法用于其他用途"
 
-#: app/templates/fragments/settings/integrations.html:517
+#: app/templates/fragments/settings/integrations.html:522
 msgid "Paste it below and press"
 msgstr "粘贴到下方并点击"
 
-#: app/templates/fragments/settings/integrations.html:517
+#: app/templates/fragments/settings/integrations.html:522
 msgid "before saving"
 msgstr "后再保存"
 
-#: app/templates/fragments/settings/integrations.html:520
+#: app/templates/fragments/settings/integrations.html:525
 msgid "Why bother?"
 msgstr "为什么要配置？"
 
-#: app/templates/fragments/settings/integrations.html:521
+#: app/templates/fragments/settings/integrations.html:526
 msgid "Anonymous Google Books requests are rate-limited per source IP address, and that budget is shared with everyone else calling from the same address. A key gives you a quota of your own."
 msgstr "匿名的 Google Books 请求按来源 IP 地址限流，而且该额度与同一地址的其他所有调用者共享。配置密钥后你将拥有独立配额。"
 
-#: app/templates/fragments/settings/integrations.html:522
+#: app/templates/fragments/settings/integrations.html:527
 msgid "Google Books is the last book source tried on an ISBN scan, behind Open Library and Hardcover, so a key matters most if your scans often come back thin or you run bulk operations like the synopsis backfill."
 msgstr "扫码 ISBN 时，Google Books 是排在 Open Library 和 Hardcover 之后、最后尝试的图书数据源，因此如果扫码结果经常信息不全，或你要运行简介补全这类批量操作，配置密钥最有用。"
 
-#: app/templates/fragments/settings/integrations.html:523
+#: app/templates/fragments/settings/integrations.html:528
 msgid "Do not set an HTTP referrer restriction — Shelf calls the API from the server, not the browser, and a referrer restriction rejects every request."
 msgstr "不要设置 HTTP referrer 限制——Shelf 从服务器而不是浏览器调用 API，设置 referrer 限制会导致所有请求被拒绝。"
 
-#: app/templates/fragments/settings/integrations.html:530
+#: app/templates/fragments/settings/integrations.html:535
 msgid "Optional. Google Books continues to work anonymously without a key. When configured, the key is used only for Google Books API requests."
 msgstr "可选。没有密钥时 Google Books 仍可匿名使用；配置后，密钥仅用于 Google Books API 请求。"
 
-#: app/templates/fragments/settings/integrations.html:534
-#: app/templates/fragments/settings/integrations.html:705
+#: app/templates/fragments/settings/integrations.html:539
+#: app/templates/fragments/settings/integrations.html:710
 msgid "API Key"
 msgstr "API 密钥"
 
-#: app/templates/fragments/settings/integrations.html:538
+#: app/templates/fragments/settings/integrations.html:543
 msgid "Optional Google Books API key"
 msgstr "Google Books API 密钥（可选）"
 
-#: app/templates/fragments/settings/integrations.html:549
+#: app/templates/fragments/settings/integrations.html:554
 msgid "Stored encrypted and sent only in the"
 msgstr "加密存储，仅通过"
 
-#: app/templates/fragments/settings/integrations.html:549
+#: app/templates/fragments/settings/integrations.html:554
 msgid "X-Goog-Api-Key"
 msgstr "X-Goog-Api-Key"
 
-#: app/templates/fragments/settings/integrations.html:549
+#: app/templates/fragments/settings/integrations.html:554
 msgid "request header."
 msgstr "请求头发送。"
 
-#: app/templates/fragments/settings/integrations.html:582
+#: app/templates/fragments/settings/integrations.html:587
 msgid "Movie Database (TMDb)"
 msgstr "电影数据库（TMDb）"
 
-#: app/templates/fragments/settings/integrations.html:589
+#: app/templates/fragments/settings/integrations.html:594
 msgid "Getting a TMDb credential"
 msgstr "获取 TMDb 凭据"
 
-#: app/templates/fragments/settings/integrations.html:591
+#: app/templates/fragments/settings/integrations.html:596
 msgid "themoviedb.org"
 msgstr "themoviedb.org"
 
-#: app/templates/fragments/settings/integrations.html:591
+#: app/templates/fragments/settings/integrations.html:596
 msgid "and create a free account"
 msgstr "并注册免费账号"
 
-#: app/templates/fragments/settings/integrations.html:592
+#: app/templates/fragments/settings/integrations.html:597
 msgid "in your profile"
 msgstr "（在个人资料中）"
 
-#: app/templates/fragments/settings/integrations.html:593
+#: app/templates/fragments/settings/integrations.html:598
 msgid "Request access (select \"Developer\" — it's instant for personal use)"
 msgstr "申请访问权限（选择「Developer」——个人使用会立即通过）"
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "either"
 msgstr "任一"
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "credential shown and paste it below: the 32-character"
 msgstr "凭据，粘贴到下方：可以是 32 位的"
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "API Key (v3 auth)"
 msgstr "API 密钥（v3 认证）"
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "or the long"
 msgstr "或较长的"
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "API Read Access Token (v4 auth)"
 msgstr "API 读取访问令牌（v4 认证）"
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid ". Shelf detects which one you pasted."
 msgstr "。Shelf 会自动识别你粘贴的是哪一种。"
 
-#: app/templates/fragments/settings/integrations.html:597
+#: app/templates/fragments/settings/integrations.html:602
 msgid "About TMDb"
 msgstr "关于 TMDb"
 
-#: app/templates/fragments/settings/integrations.html:598
+#: app/templates/fragments/settings/integrations.html:603
 msgid "The Movie Database (TMDb) provides movie and TV metadata including poster art. It's used when you scan DVD or Blu-ray UPC barcodes — Shelf looks up the UPC to get the title, then fetches metadata and poster from TMDb."
 msgstr "The Movie Database（TMDb）提供电影和电视剧元数据，包括海报。扫码 DVD 或蓝光的 UPC 条码时会用到它——Shelf 先查询 UPC 得到片名，再从 TMDb 获取元数据和海报。"
 
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:604
 msgid "TMDb's API is free for personal use with generous rate limits."
 msgstr "TMDb 的 API 个人使用免费，速率限制宽松。"
 
-#: app/templates/fragments/settings/integrations.html:607
+#: app/templates/fragments/settings/integrations.html:612
 msgid "TMDb credential (API Key or Read Access Token)"
 msgstr "TMDb 凭据（API 密钥或读取访问令牌）"
 
-#: app/templates/fragments/settings/integrations.html:610
+#: app/templates/fragments/settings/integrations.html:615
 msgid "Your TMDb API key or read access token"
 msgstr "你的 TMDb API 密钥或读取访问令牌"
 
-#: app/templates/fragments/settings/integrations.html:649
+#: app/templates/fragments/settings/integrations.html:654
 msgid "Photo Intake (Vision)"
 msgstr "拍照入库（视觉识别）"
 
-#: app/templates/fragments/settings/integrations.html:651
+#: app/templates/fragments/settings/integrations.html:656
 msgid "Bulk-add books by photographing a shelf, a stack, or covers face-up &mdash; a vision model reads spines and recognizes covers. Use the Anthropic API (best accuracy, pay per photo), any OpenAI-compatible endpoint (OpenAI, OpenRouter, or a local server like vLLM / LM Studio), or a local Ollama model (free and private, needs a vision-capable model like gemma3)."
 msgstr "拍下书架上的书、一摞书或平放的封面即可批量添加图书 &mdash; 视觉模型会读取书脊、识别封面。可使用 Anthropic API（准确度最高，按照片计费）、任意 OpenAI 兼容端点（OpenAI、OpenRouter，或 vLLM / LM Studio 等本地服务器），或本地 Ollama 模型（免费且私密，需要 gemma3 等支持视觉的模型）。"
 
-#: app/templates/fragments/settings/integrations.html:667
+#: app/templates/fragments/settings/integrations.html:672
 msgid "Provider"
 msgstr "服务商"
 
-#: app/templates/fragments/settings/integrations.html:670
+#: app/templates/fragments/settings/integrations.html:675
 msgid "Disabled"
 msgstr "已停用"
 
-#: app/templates/fragments/settings/integrations.html:671
+#: app/templates/fragments/settings/integrations.html:676
 msgid "Anthropic API"
 msgstr "Anthropic API"
 
-#: app/templates/fragments/settings/integrations.html:678
+#: app/templates/fragments/settings/integrations.html:683
 msgid "Anthropic API Key"
 msgstr "Anthropic API 密钥"
 
-#: app/templates/fragments/settings/integrations.html:682
+#: app/templates/fragments/settings/integrations.html:687
 msgid "Get one at console.anthropic.com. Stored encrypted; only used server-side."
 msgstr "可在 console.anthropic.com 获取。加密存储，仅在服务器端使用。"
 
-#: app/templates/fragments/settings/integrations.html:690
-#: app/templates/fragments/settings/integrations.html:717
-#: app/templates/fragments/settings/integrations.html:739
+#: app/templates/fragments/settings/integrations.html:695
+#: app/templates/fragments/settings/integrations.html:722
+#: app/templates/fragments/settings/integrations.html:744
 msgid "Model"
 msgstr "模型"
 
-#: app/templates/fragments/settings/integrations.html:692
+#: app/templates/fragments/settings/integrations.html:697
 msgid "claude-opus-4-8 (default)"
 msgstr "claude-opus-4-8（默认）"
 
-#: app/templates/fragments/settings/integrations.html:698
+#: app/templates/fragments/settings/integrations.html:703
 msgid "Base URL"
 msgstr "基础 URL"
 
-#: app/templates/fragments/settings/integrations.html:702
+#: app/templates/fragments/settings/integrations.html:707
 msgid "Any OpenAI-compatible"
 msgstr "任意 OpenAI 兼容"
 
-#: app/templates/fragments/settings/integrations.html:702
+#: app/templates/fragments/settings/integrations.html:707
 msgid "endpoint &mdash; OpenAI, OpenRouter, or a local server (vLLM, LM Studio, LocalAI&hellip;)."
 msgstr "端点 &mdash; OpenAI、OpenRouter 或本地服务器（vLLM、LM Studio、LocalAI&hellip;）。"
 
-#: app/templates/fragments/settings/integrations.html:709
+#: app/templates/fragments/settings/integrations.html:714
 msgid "Stored encrypted; only used server-side. Local servers that need no key can leave this blank."
 msgstr "加密存储，仅在服务器端使用。无需密钥的本地服务器可留空。"
 
-#: app/templates/fragments/settings/integrations.html:719
+#: app/templates/fragments/settings/integrations.html:724
 msgid "gpt-4o-mini (default)"
 msgstr "gpt-4o-mini（默认）"
 
-#: app/templates/fragments/settings/integrations.html:721
+#: app/templates/fragments/settings/integrations.html:726
 msgid "Must be a vision-capable model. Match this to whatever your endpoint serves."
 msgstr "必须是支持视觉的模型，与你的端点实际提供的模型保持一致。"
 
-#: app/templates/fragments/settings/integrations.html:724
-#: app/templates/fragments/settings/integrations.html:746
+#: app/templates/fragments/settings/integrations.html:729
+#: app/templates/fragments/settings/integrations.html:751
 msgid "Image size (long edge, px)"
 msgstr "图片尺寸（长边，px）"
 
-#: app/templates/fragments/settings/integrations.html:726
+#: app/templates/fragments/settings/integrations.html:731
 msgid "2048 (default)"
 msgstr "2048（默认）"
 
-#: app/templates/fragments/settings/integrations.html:728
-#: app/templates/fragments/settings/integrations.html:750
+#: app/templates/fragments/settings/integrations.html:733
+#: app/templates/fragments/settings/integrations.html:755
 msgid "Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling."
 msgstr "模型实际看到的分辨率 &mdash; 决定拍照入库原样上传照片时的尺寸，以及提供高分辨率分块时的尺寸。"
 
-#: app/templates/fragments/settings/integrations.html:733
+#: app/templates/fragments/settings/integrations.html:738
 msgid "Ollama URL"
 msgstr "Ollama URL"
 
-#: app/templates/fragments/settings/integrations.html:741
+#: app/templates/fragments/settings/integrations.html:746
 msgid "gemma3:12b (default)"
 msgstr "gemma3:12b（默认）"
 
-#: app/templates/fragments/settings/integrations.html:743
+#: app/templates/fragments/settings/integrations.html:748
 msgid "Must be a vision-capable model (gemma3, qwen2.5vl, llama3.2-vision&hellip;)."
 msgstr "必须是支持视觉的模型（gemma3、qwen2.5vl、llama3.2-vision&hellip;）。"
 
-#: app/templates/fragments/settings/integrations.html:748
+#: app/templates/fragments/settings/integrations.html:753
 msgid "1024 (default)"
 msgstr "1024（默认）"
 
-#: app/templates/fragments/settings/integrations.html:765
+#: app/templates/fragments/settings/integrations.html:770
 msgid "IGDB (Video Games)"
 msgstr "IGDB（电子游戏）"
 
-#: app/templates/fragments/settings/integrations.html:766
+#: app/templates/fragments/settings/integrations.html:771
 msgid "How to get credentials?"
 msgstr "如何获取凭据？"
 
-#: app/templates/fragments/settings/integrations.html:772
+#: app/templates/fragments/settings/integrations.html:777
 msgid "Getting IGDB Credentials"
 msgstr "获取 IGDB 凭据"
 
-#: app/templates/fragments/settings/integrations.html:774
+#: app/templates/fragments/settings/integrations.html:779
 msgid "dev.twitch.tv/console"
 msgstr "dev.twitch.tv/console"
 
-#: app/templates/fragments/settings/integrations.html:774
+#: app/templates/fragments/settings/integrations.html:779
 msgid "and log in with a Twitch account"
 msgstr "并用 Twitch 账号登录"
 
-#: app/templates/fragments/settings/integrations.html:775
-#: app/templates/fragments/settings/integrations.html:778
+#: app/templates/fragments/settings/integrations.html:780
+#: app/templates/fragments/settings/integrations.html:783
 msgid "Click"
 msgstr "点击"
 
-#: app/templates/fragments/settings/integrations.html:775
+#: app/templates/fragments/settings/integrations.html:780
 msgid "Register Your Application"
 msgstr "注册应用（Register Your Application）"
 
-#: app/templates/fragments/settings/integrations.html:776
+#: app/templates/fragments/settings/integrations.html:781
 msgid "Set any name, use"
 msgstr "名称随意，使用"
 
-#: app/templates/fragments/settings/integrations.html:776
+#: app/templates/fragments/settings/integrations.html:781
 msgid "as the OAuth redirect, and category"
 msgstr "作为 OAuth 重定向地址，类别选"
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:782
 msgid "Copy the"
 msgstr "复制"
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:782
 msgid "Client ID"
 msgstr "客户端 ID"
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:782
 msgid "from the app listing"
 msgstr "（在应用列表中）"
 
-#: app/templates/fragments/settings/integrations.html:778
+#: app/templates/fragments/settings/integrations.html:783
 msgid "New Secret"
 msgstr "新密钥（New Secret）"
 
-#: app/templates/fragments/settings/integrations.html:778
+#: app/templates/fragments/settings/integrations.html:783
 msgid "to generate a Client Secret"
 msgstr "以生成客户端密钥"
 
-#: app/templates/fragments/settings/integrations.html:781
+#: app/templates/fragments/settings/integrations.html:786
 msgid "About IGDB"
 msgstr "关于 IGDB"
 
-#: app/templates/fragments/settings/integrations.html:782
+#: app/templates/fragments/settings/integrations.html:787
 msgid "IGDB (Internet Game Database) is the community standard game database, owned by Twitch. It provides game metadata, cover art, platform info, and more. Authentication is via Twitch developer credentials (free)."
 msgstr "IGDB（Internet Game Database）是社区通用的游戏数据库，归 Twitch 所有，提供游戏元数据、封面、平台信息等。通过 Twitch 开发者凭据认证（免费）。"
 
-#: app/templates/fragments/settings/integrations.html:790
+#: app/templates/fragments/settings/integrations.html:795
 msgid "Twitch Client ID"
 msgstr "Twitch 客户端 ID"
 
-#: app/templates/fragments/settings/integrations.html:792
+#: app/templates/fragments/settings/integrations.html:797
 msgid "Your Twitch Client ID"
 msgstr "你的 Twitch 客户端 ID"
 
-#: app/templates/fragments/settings/integrations.html:796
+#: app/templates/fragments/settings/integrations.html:801
 msgid "Twitch Client Secret"
 msgstr "Twitch 客户端密钥"
 
-#: app/templates/fragments/settings/integrations.html:799
+#: app/templates/fragments/settings/integrations.html:804
 msgid "Your Twitch Client Secret"
 msgstr "你的 Twitch 客户端密钥"
 
-#: app/templates/fragments/settings/integrations.html:827
+#: app/templates/fragments/settings/integrations.html:832
 msgid "Remove saved credentials"
 msgstr "移除已保存的凭据"
 
-#: app/templates/fragments/settings/integrations.html:838
+#: app/templates/fragments/settings/integrations.html:843
 msgid "BoardGameGeek (Board Games)"
 msgstr "BoardGameGeek（桌游）"
 
-#: app/templates/fragments/settings/integrations.html:839
+#: app/templates/fragments/settings/integrations.html:844
 msgid "Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC."
 msgstr "桌游详情、封面、玩家人数和游戏时长来自 BoardGameGeek。条码通过 GameUPC 匹配到游戏。"
 
-#: app/templates/fragments/settings/integrations.html:840
+#: app/templates/fragments/settings/integrations.html:845
 #, python-format
 msgid "Register a free application at <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-shelf-accent\">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service."
 msgstr "在 <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-shelf-accent\">boardgamegeek.com/applications</a> 免费注册一个应用，并将其令牌粘贴到此处。GameUPC 密钥可选；没有密钥时，Shelf 使用 GameUPC 的公共测试服务。"
 
-#: app/templates/fragments/settings/integrations.html:842
+#: app/templates/fragments/settings/integrations.html:847
 msgid "BGG API token"
 msgstr "BGG API 令牌"
 
-#: app/templates/fragments/settings/integrations.html:844
 #: app/templates/fragments/settings/integrations.html:849
-#: app/templates/fragments/settings/integrations.html:863
+#: app/templates/fragments/settings/integrations.html:854
+#: app/templates/fragments/settings/integrations.html:868
 msgid "Saved – leave blank to keep"
 msgstr "已保存——留空则保持不变"
 
-#: app/templates/fragments/settings/integrations.html:844
+#: app/templates/fragments/settings/integrations.html:849
 msgid "Set by BGG_API_TOKEN"
 msgstr "由 BGG_API_TOKEN 设置"
 
-#: app/templates/fragments/settings/integrations.html:844
+#: app/templates/fragments/settings/integrations.html:849
 msgid "Your BGG application token"
 msgstr "你的 BGG 应用令牌"
 
-#: app/templates/fragments/settings/integrations.html:847
+#: app/templates/fragments/settings/integrations.html:852
 msgid "GameUPC API key (optional)"
 msgstr "GameUPC API 密钥（可选）"
 
-#: app/templates/fragments/settings/integrations.html:849
+#: app/templates/fragments/settings/integrations.html:854
 msgid "Set by GAMEUPC_API_KEY"
 msgstr "由 GAMEUPC_API_KEY 设置"
 
-#: app/templates/fragments/settings/integrations.html:849
+#: app/templates/fragments/settings/integrations.html:854
 msgid "Optional GameUPC key"
 msgstr "可选的 GameUPC 密钥"
 
-#: app/templates/fragments/settings/integrations.html:858
+#: app/templates/fragments/settings/integrations.html:863
 msgid "Find English covers from related editions when existing cover sources fail. Your book's ISBN and metadata stay unchanged."
 msgstr "现有封面来源都找不到时，从相关版本中查找英文封面。图书的 ISBN 和元数据保持不变。"
 
-#: app/templates/fragments/settings/integrations.html:859
+#: app/templates/fragments/settings/integrations.html:864
 msgid "Non-commercial use only unless LibraryThing grants permission. Get a token from"
 msgstr "除非 LibraryThing 另行授权，否则仅限非商业用途。获取令牌："
 
-#: app/templates/fragments/settings/integrations.html:859
+#: app/templates/fragments/settings/integrations.html:864
 msgid "LibraryThing Developer Hub"
 msgstr "LibraryThing 开发者中心"
 
-#: app/templates/fragments/settings/integrations.html:861
+#: app/templates/fragments/settings/integrations.html:866
 msgid "API token"
 msgstr "API 令牌"
 
-#: app/templates/fragments/settings/integrations.html:863
+#: app/templates/fragments/settings/integrations.html:868
 msgid "Optional LibraryThing token"
 msgstr "可选的 LibraryThing 令牌"
 

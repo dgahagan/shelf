@@ -9,6 +9,12 @@
 // Jinja-templated initial state is passed via data-* attributes on the
 // component root and read in init() from this.$el.dataset.
 
+// Escape in a menu closes it, and the focus goes back to the button that opened it: the
+// control that had it is hidden now. Not when the focus is somewhere else on the page.
+function backToMenuButton(menu) {
+    if (menu.open && menu.$root.contains(document.activeElement)) menu.$root.querySelector('button').focus();
+}
+
 document.addEventListener('alpine:init', function () {
 
     // setup.html — first-run admin account form (password confirmation)
@@ -27,7 +33,11 @@ document.addEventListener('alpine:init', function () {
         return {
             open: false,
             toggle() { this.open = !this.open },
-            close() { this.open = false }
+            // With the event when Escape was pressed.
+            close(e) {
+                if (e) backToMenuButton(this);
+                this.open = false;
+            }
         };
     });
 
@@ -40,7 +50,11 @@ document.addEventListener('alpine:init', function () {
         return {
             open: false,
             toggle() { this.open = !this.open },
-            close() { this.open = false },
+            // With the event when Escape was pressed.
+            close(e) {
+                if (e) backToMenuButton(this);
+                this.open = false;
+            },
             // Keyboard focus leaving the group closes it. Only a real element
             // outside the root counts: a null relatedTarget (a click on
             // something unfocusable, or Safari not focusing a clicked link)
@@ -113,7 +127,11 @@ document.addEventListener('alpine:init', function () {
             open: false,
             toggle() { this.open = !this.open },
             close() { this.open = false },
-            closeAll() { this.open = false },
+            // Escape.
+            closeAll() {
+                backToMenuButton(this);
+                this.open = false;
+            },
             // As navGroup.leave: Tab past the last item closes the menu.
             leave(e) {
                 if (e.relatedTarget && !this.$root.contains(e.relatedTarget)) this.open = false;

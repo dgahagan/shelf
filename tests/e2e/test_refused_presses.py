@@ -397,7 +397,7 @@ def test_a_browse_button_that_fails_says_so(live_server, go, press, failure, sai
     _fail(page, "**/api/search*", failure)
     button = {"list view": page.get_by_test_id("view-toggle").get_by_role("button").nth(1),
               "clear": page.get_by_role("button", name="Clear all"),
-              "search chip": page.locator('[\\@click="clearFilter(pill.name)"]').first}[press]
+              "search chip": page.locator('[data-remove-filter="q"]')}[press]
     with _failed(page, "/api/search", failure):
         button.click()
     _expect_toasts(page, [[said, "bg-shelf-error"]])

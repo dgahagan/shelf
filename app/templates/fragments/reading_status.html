@@ -1,26 +1,33 @@
 <div id="reading-status-section">
     {% set sl = status_labels(item.media_type) %}
     {% set rs = item.reading_status %}
-    <div class="flex flex-wrap items-center gap-2">
-        <button hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"want_to_read"}' hx-target="#reading-status-section" hx-swap="outerHTML"
+    {#- A press swaps the button it came from, so each status button keeps its id and
+        stays enabled while busy, and htmx puts the focus back on it (G188). The same
+        status again writes nothing. Clear leaves with its status: the route names the
+        next focus. -#}
+    <div class="flex flex-wrap items-center gap-2" data-focus-spot>
+        <button id="status-want-to-read-{{ item.id }}" data-busy-keep-enabled aria-pressed="{{ 'true' if rs == 'want_to_read' else 'false' }}"
+                hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"want_to_read"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'want_to_read' %}bg-shelf-warning/20 text-shelf-warning border-shelf-warning/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-warning/40{% endif %}">
             {{ _(sl.want) }}
         </button>
-        <button hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"reading"}' hx-target="#reading-status-section" hx-swap="outerHTML"
+        <button id="status-reading-{{ item.id }}" data-busy-keep-enabled aria-pressed="{{ 'true' if rs == 'reading' else 'false' }}"
+                hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"reading"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'reading' %}bg-shelf-accent/20 text-shelf-accent2 border-shelf-accent/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-accent/40{% endif %}">
             {#- On a finished item this button starts a new read: same post, other word. -#}
             {{ _(sl.again) if rs == 'read' else _(sl.doing) }}
         </button>
-        <button hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"read"}' hx-target="#reading-status-section" hx-swap="outerHTML"
+        <button id="status-read-{{ item.id }}" data-busy-keep-enabled aria-pressed="{{ 'true' if rs == 'read' else 'false' }}"
+                hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"read"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'read' %}bg-shelf-success/20 text-shelf-success border-shelf-success/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-success/40{% endif %}">
             {{ _(sl.done) }}
         </button>
         {% if rs %}
         <button hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":""}' hx-target="#reading-status-section" hx-swap="outerHTML"
-                class="px-2 py-1.5 rounded-full text-xs text-shelf-muted hover:text-shelf-error transition-colors" title="{{ _('Clear status') }}">
+                class="px-2 py-1.5 rounded-full text-xs text-shelf-muted hover:text-shelf-error transition-colors" title="{{ _('Clear status') }}" aria-label="{{ _('Clear status') }}">
             &times;
         </button>
         {% endif %}
@@ -31,13 +38,13 @@
         state they stay reachable through the edit form and bulk update. -#}
     {% if rs in ('reading', 'paused', 'dnf') %}
     <div class="mt-2 flex flex-wrap items-center gap-2">
-        <button id="status-paused-{{ item.id }}" data-testid="status-paused" aria-pressed="{{ 'true' if rs == 'paused' else 'false' }}"
+        <button id="status-paused-{{ item.id }}" data-testid="status-paused" data-busy-keep-enabled aria-pressed="{{ 'true' if rs == 'paused' else 'false' }}"
                 hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"paused"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'paused' %}bg-shelf-muted/20 text-shelf-text border-shelf-muted/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-muted/40{% endif %}">
             {{ _(sl.paused) }}
         </button>
-        <button id="status-dnf-{{ item.id }}" data-testid="status-dnf" aria-pressed="{{ 'true' if rs == 'dnf' else 'false' }}"
+        <button id="status-dnf-{{ item.id }}" data-testid="status-dnf" data-busy-keep-enabled aria-pressed="{{ 'true' if rs == 'dnf' else 'false' }}"
                 hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"dnf"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'dnf' %}bg-shelf-muted/20 text-shelf-text border-shelf-muted/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-muted/40{% endif %}">

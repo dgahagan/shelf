@@ -102,7 +102,7 @@ def test_nothing_below_the_panel_moves_after_the_page_has_loaded(live_server, br
         page.route("**/api/related-media/**", lambda route: late.append(route))
         page.goto(f"{live_server['url']}/item/{item_id}")
         expect(page.locator("#related-media-panel")).to_have_count(0 if late else 1)
-        below = page.locator("p", has_text="Status").first
+        below = page.get_by_role("heading", name="Status", exact=True)
         before = below.bounding_box()["y"]
         for route in late:
             route.continue_()

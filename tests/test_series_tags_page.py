@@ -61,7 +61,9 @@ def test_adding_and_removing_change_the_series_and_no_book(editor_client, db):
     db.commit()
     resp = editor_client.post(API, data={"name": "  Fantasy  "})
     assert resp.status_code == 200 and 'id="series-tags"' in resp.text and "Fantasy" in resp.text
-    editor_client.post(API, data={"name": "fantasy"})
+    assert _toast(resp)["message"] == "Tag added: Fantasy"
+    again = _toast(editor_client.post(API, data={"name": "fantasy"}))
+    assert (again["message"], again["type"]) == ("This tag is there already: fantasy", "info")
     assert _series() == ["Fantasy"]
     assert _tags(book) == [[]]
 

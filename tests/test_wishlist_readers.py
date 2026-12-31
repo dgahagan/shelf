@@ -96,7 +96,7 @@ class TestCounts:
         member, the owned row and the bare row each land in exactly one —
         and must sum to the unfiltered total of 3."""
         html = admin_client.get("/browse").text
-        chunk = html[html.find("owned-filter") - 200:][:1200]
+        chunk = html[html.find("owned-filter") - 200:][:1300]
         assert "Owned (1)" in chunk, chunk
         assert "Wishlist (1)" in chunk, chunk
         assert "Not owned or wishlisted (1)" in chunk, chunk

@@ -67,7 +67,7 @@
                          the bar, so it collapses to this. Settings lives under
                          the signed-in account menu instead of in this row. -->
                     <div class="relative lg:hidden" x-data="navMenu"
-                         @click.outside="close()" @keydown.escape.window="close()">
+                         @click.outside="close()" @keydown.escape.window="close($event)">
                         <button type="button" @click="toggle()" data-testid="nav-menu-button"
                                 aria-label="{{ _('Main menu') }}" :aria-expanded="open"
                                 class="px-2 py-2 rounded-md text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
@@ -103,17 +103,17 @@
                         {% for entry in nav_row(nav_tabs) %}
                         {% if entry.kind == "group" %}
                         <div class="relative" x-data="navGroup" data-nav-group="{{ entry.key }}"
-                             @click.outside="close()" @keydown.escape.window="close()" @focusout="leave($event)">
+                             @click.outside="close()" @keydown.escape.window="close($event)" @focusout="leave($event)">
                             <button type="button" @click="toggle()" data-nav-group-button="{{ entry.key }}"
-                                    aria-haspopup="menu" :aria-expanded="open"
+                                    :aria-expanded="open"
                                     class="flex items-center gap-1 px-3 py-2 rounded-md text-sm font-medium {% if request.url.path in entry.paths %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                                 {{ _(entry.label) }}
                                 <svg class="w-3 h-3 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
-                            <div x-show="open" x-cloak data-nav-group-panel="{{ entry.key }}" role="menu"
+                            <div x-show="open" x-cloak data-nav-group-panel="{{ entry.key }}"
                                  class="absolute left-0 top-full mt-2 w-48 bg-shelf-card border border-shelf-border rounded-lg shadow-xl py-1 z-50">
                                 {% for tab in entry.members %}
-                                <a href="{{ base_path }}{{ tab.path }}" data-nav-tab="{{ tab.key }}" role="menuitem" class="block px-4 py-2 text-sm font-medium {% if request.url.path == tab.path %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
+                                <a href="{{ base_path }}{{ tab.path }}" data-nav-tab="{{ tab.key }}" class="block px-4 py-2 text-sm font-medium {% if request.url.path == tab.path %}bg-shelf-hover text-shelf-strong{% else %}text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover{% endif %} transition-colors">
                                     {{ _(tab.label) }}
                                 </a>
                                 {% endfor %}
@@ -176,10 +176,10 @@
 
     <!-- Keyboard shortcuts help modal -->
     <div id="shortcut-modal" class="fixed inset-0 bg-black/60 z-200 hidden flex items-center justify-center p-4">
-        <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full shadow-2xl">
+        <div role="dialog" aria-modal="true" aria-labelledby="shortcut-modal-title" class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full shadow-2xl">
             <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-bold">{{ _('Keyboard Shortcuts') }}</h3>
-                <button id="shortcut-modal-close" class="text-shelf-muted hover:text-shelf-strong">
+                <h3 id="shortcut-modal-title" class="text-lg font-bold">{{ _('Keyboard Shortcuts') }}</h3>
+                <button type="button" id="shortcut-modal-close" aria-label="{{ _('Close') }}" class="text-shelf-muted hover:text-shelf-strong">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>

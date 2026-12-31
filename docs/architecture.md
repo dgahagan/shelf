@@ -4604,13 +4604,23 @@ There are four ways in:
 - A message in HTML from the server carries `role="alert"` and no mark. The browser
   announces an alert that is put into the page itself.
 - A few direct calls, for a sentence that is not on the page in one piece: the Store
-  Mode verdict, the camera overlay, the answer to a scan card, the unsent scans.
+  Mode verdict and its number of titles, the camera overlay, the answer to a scan card,
+  the unsent scans, the number of items a Browse search or filter found or of items
+  selected, and the scan mode when the page opens in another one than Add.
+
+A save that opens another page says so there. The answer, a redirect or `HX-Redirect`,
+carries the message in a cookie of 20 seconds (`app/next_page.py`). `app.js` on the next
+page deletes the cookie and shows the toast, so a reload or Back says nothing. The item
+edit form, the Settings cards, the locations and Delete on the item page use it. Sign-in, sign-out
+and a switch of library or reader delete a message that no page has shown yet.
 
 A modal `<dialog>` makes the rest of the page inert, and a live region there is
 silent, so the regions move into the open dialog and back. What a page holds when it
 has loaded is not announced, and nothing is said in the first half second. While more
 scans wait, a scan card is announced as its status and title only. Store Mode, setup
-and join load the file without `app.js`; the sign-in page needs only `role="alert"`.
+and join load the file without `app.js`; the sign-in page loads neither. A refused
+sign-in, setup or join is a new page, whose alert is often not spoken, so the field that
+gets the focus there names the reason in `aria-describedby`.
 
 **Every URL Shelf emits carries the base path; every path it receives is
 prefix-free.** With `SHELF_BASE_PATH` unset the prefix is the empty string and
@@ -4976,7 +4986,8 @@ provider request or connection-setting lookup and claims no remote availability.
 
 Each filter
 states its SQL condition, its querystring behaviour and how it presents in the
-UI; the rest derives. The templates' `hx-include` lists come from a
+UI; the rest derives. Its `prefix` or `label` is also the control's name for a screen
+reader (`filter_label()`). The templates' `hx-include` lists come from a
 `filter_includes()` Jinja global; **both** routes that render the filters —
 `/api/search` in `app/routers/items.py` and the `/browse` page load in
 `app/routers/pages.py` — read their values with

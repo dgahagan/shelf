@@ -12,6 +12,11 @@
    person's Hardcover account), so their controls hide then too. #}
 {% set hc_streams = user.role in ('admin', 'editor') and not reading_as %}
 {% set valuation_run = user.role == 'admin' %}
+{# A help box is a <dialog>, one per card and in its x-data, so `help` is a name of
+   its own. The browser speaks the title, keeps Tab inside, closes on Escape and gives
+   the focus back. `autofocus` puts the focus on the text: the only button is at the
+   end, and focus there would scroll a long box past its title on a phone. #}
+{% set help_box = "m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-shelf-card text-shelf-text border border-shelf-border rounded-xl shadow-2xl backdrop:bg-black/60" %}
     <!-- Integrations Tab -->
     <div x-show="tab === 'integrations'" class="space-y-8">
 
@@ -24,14 +29,14 @@
          data-abs-saved="{{ '1' if secrets_present['abs_token'] else '' }}">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold">{{ _('Audiobookshelf Sync') }}</h2>
-            <button @click="showAbsHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('Setup guide') }}</button>
+            <button @click="$refs.help.showModal()" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('Setup guide') }}</button>
         </div>
         {{ feature_notes.feature_off_note('abs_sync') }}
 
         <!-- Help Modal -->
-        <div x-show="showAbsHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showAbsHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
-                <h3 class="text-lg font-bold mb-3">{{ _('Connecting to Audiobookshelf') }}</h3>
+        <dialog x-ref="help" data-testid="abs-help" aria-labelledby="abs-help-title" @click.self="$el.close()" class="{{ help_box }}">
+            <div autofocus tabindex="-1" class="p-6 outline-hidden">
+                <h3 id="abs-help-title" class="text-lg font-bold mb-3">{{ _('Connecting to Audiobookshelf') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Open your Audiobookshelf instance in a browser') }}</li>
                     <li>{{ _('Go to') }} <span class="text-shelf-text">Settings &rarr; Users</span> {{ _('and select your user') }}</li>
@@ -42,9 +47,9 @@
                     <p class="font-medium text-shelf-text mb-1">{{ _('What does sync do?') }}</p>
                     <p>{{ _('Sync imports your audiobooks and ebooks from Audiobookshelf into Shelf, including metadata and cover art. It also auto-links digital items to matching physical books in your collection.') }}</p>
                 </div>
-                <button @click="showAbsHelp = false" class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button>
+                <form method="dialog"><button class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button></form>
             </div>
-        </div>
+        </dialog>
 
         {# Sent as the vision card below is: a refusal swaps only the message above
            Save and leaves every edit. `novalidate` lets the server judge the
@@ -258,14 +263,14 @@
          {% if user.is_server_admin %}data-hc-saved="{{ '1' if secrets_present['hardcover_token'] else '' }}"{% endif %} data-hc-personal="{{ '1' if has_personal_hardcover else '' }}">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold">Hardcover</h2>
-            {% if user.is_server_admin %}<button @click="showHcHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('Setup guide') }}</button>{% endif %}
+            {% if user.is_server_admin %}<button @click="$refs.help.showModal()" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('Setup guide') }}</button>{% endif %}
         </div>
         {{ feature_notes.feature_off_note('hardcover', can_toggle=user.is_server_admin) }}
 
         {% if user.is_server_admin %}
-        <div x-show="showHcHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showHcHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
-                <h3 class="text-lg font-bold mb-3">{{ _('Connecting to Hardcover') }}</h3>
+        <dialog x-ref="help" data-testid="hardcover-help" aria-labelledby="hardcover-help-title" @click.self="$el.close()" class="{{ help_box }}">
+            <div autofocus tabindex="-1" class="p-6 outline-hidden">
+                <h3 id="hardcover-help-title" class="text-lg font-bold mb-3">{{ _('Connecting to Hardcover') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Create a free account at') }} <span class="text-shelf-accent2">{{ _('hardcover.app') }}</span></li>
                     <li>{{ _('Go to') }} <span class="text-shelf-text">Account Settings &rarr; Hardcover API</span></li>
@@ -277,9 +282,9 @@
                     <p>{{ _('Hardcover is a modern book tracking platform (like Goodreads). With an API token, Shelf can use Hardcover as a metadata source for richer book data including series info, descriptions, and cover art. Reading-status sync, import and export run on the Hardcover account each reader connects on their Account page.') }}</p>
                     <p class="mt-1">{{ _('The API is completely free. Tokens expire after one year.') }}</p>
                 </div>
-                <button @click="showHcHelp = false" class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button>
+                <form method="dialog"><button class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button></form>
             </div>
-        </div>
+        </dialog>
 
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
             <div>
@@ -361,15 +366,15 @@
          {% if user.is_server_admin %}data-api-key-saved="{{ '1' if secrets_present['isbndb_api_key'] else '' }}"{% else %}data-can-manage-key="0"{% endif %}>
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold">{{ _('Collection Valuation') }}</h2>
-            {% if user.is_server_admin %}<button @click="showHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get a key?') }}</button>{% endif %}
+            {% if user.is_server_admin %}<button @click="$refs.help.showModal()" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get a key?') }}</button>{% endif %}
         </div>
         {{ feature_notes.feature_off_note('valuation', can_toggle=user.is_server_admin) }}
 
         {% if user.is_server_admin %}
         <!-- Help Modal -->
-        <div x-show="showHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
-                <h3 class="text-lg font-bold mb-3">{{ _('Getting an ISBNdb API Key') }}</h3>
+        <dialog x-ref="help" data-testid="isbndb-help" aria-labelledby="isbndb-help-title" @click.self="$el.close()" class="{{ help_box }}">
+            <div autofocus tabindex="-1" class="p-6 outline-hidden">
+                <h3 id="isbndb-help-title" class="text-lg font-bold mb-3">{{ _('Getting an ISBNdb API Key') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('isbndb.com') }}</span> {{ _('and create an account') }}</li>
                     <li>{{ _('Subscribe to a plan that includes API access (Basic or higher)') }}</li>
@@ -381,9 +386,9 @@
                     <p>{{ _('ISBNdb is a book metadata service that provides publisher list prices (MSRP). These prices are used to estimate the replacement value of your collection for insurance purposes.') }}</p>
                     <p class="mt-1">{{ _('API access requires a paid subscription (Basic plan: $14.99/month or $149/year). Valuation results are cached for one year, so you can subscribe monthly, valuate your collection, then cancel — subsequent runs will use cached prices.') }}</p>
                 </div>
-                <button @click="showHelp = false" class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button>
+                <form method="dialog"><button class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button></form>
             </div>
-        </div>
+        </dialog>
 
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4">
             <div>
@@ -501,13 +506,13 @@
          data-google-books-saved="{{ '1' if secrets_present['google_books_api_key'] else '' }}">
         <div class="flex items-center justify-between mb-1">
             <h2 class="text-lg font-semibold">Google Books</h2>
-            <button @click="showGoogleBooksHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get a key?') }}</button>
+            <button @click="$refs.help.showModal()" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get a key?') }}</button>
         </div>
 
         <!-- Help Modal -->
-        <div x-show="showGoogleBooksHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showGoogleBooksHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
-                <h3 class="text-lg font-bold mb-3">{{ _('Getting a Google Books API key') }}</h3>
+        <dialog x-ref="help" data-testid="google-books-help" aria-labelledby="google-books-help-title" @click.self="$el.close()" class="{{ help_box }}">
+            <div autofocus tabindex="-1" class="p-6 outline-hidden">
+                <h3 id="google-books-help-title" class="text-lg font-bold mb-3">{{ _('Getting a Google Books API key') }}</h3>
                 <p class="text-sm text-shelf-muted mb-3">{{ _('The key comes from Google Cloud, not from a Google Books account.') }}</p>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Open the') }} <span class="text-shelf-accent2">{{ _('Google Cloud console') }}</span> {{ _('and select a project, or create one — a personal project is fine and the Books API needs no billing') }}</li>
@@ -522,9 +527,9 @@
                     <p class="mt-1">{{ _('Google Books is the last book source tried on an ISBN scan, behind Open Library and Hardcover, so a key matters most if your scans often come back thin or you run bulk operations like the synopsis backfill.') }}</p>
                     <p class="mt-1 text-shelf-text">{{ _('Do not set an HTTP referrer restriction — Shelf calls the API from the server, not the browser, and a referrer restriction rejects every request.') }}</p>
                 </div>
-                <button @click="showGoogleBooksHelp = false" class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button>
+                <form method="dialog"><button class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button></form>
             </div>
-        </div>
+        </dialog>
 
         <p class="text-sm text-shelf-muted mb-4">
             {{ _('Optional. Google Books continues to work anonymously without a key. When configured, the key is used only for Google Books API requests.') }}
@@ -580,13 +585,13 @@
          data-tmdb-saved="{{ '1' if secrets_present['tmdb_api_key'] else '' }}">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold">{{ _('Movie Database (TMDb)') }}</h2>
-            <button @click="showTmdbHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get a key?') }}</button>
+            <button @click="$refs.help.showModal()" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get a key?') }}</button>
         </div>
 
         <!-- Help Modal -->
-        <div x-show="showTmdbHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showTmdbHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
-                <h3 class="text-lg font-bold mb-3">{{ _('Getting a TMDb credential') }}</h3>
+        <dialog x-ref="help" data-testid="tmdb-help" aria-labelledby="tmdb-help-title" @click.self="$el.close()" class="{{ help_box }}">
+            <div autofocus tabindex="-1" class="p-6 outline-hidden">
+                <h3 id="tmdb-help-title" class="text-lg font-bold mb-3">{{ _('Getting a TMDb credential') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('themoviedb.org') }}</span> {{ _('and create a free account') }}</li>
                     <li>{{ _('Go to') }} <span class="text-shelf-text">Settings &rarr; API</span> {{ _('in your profile') }}</li>
@@ -598,9 +603,9 @@
                     <p>{{ _("The Movie Database (TMDb) provides movie and TV metadata including poster art. It's used when you scan DVD or Blu-ray UPC barcodes — Shelf looks up the UPC to get the title, then fetches metadata and poster from TMDb.") }}</p>
                     <p class="mt-1">{{ _("TMDb's API is free for personal use with generous rate limits.") }}</p>
                 </div>
-                <button @click="showTmdbHelp = false" class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button>
+                <form method="dialog"><button class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button></form>
             </div>
-        </div>
+        </dialog>
 
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
             <div>
@@ -763,13 +768,13 @@
          data-igdb-saved="{{ '1' if secrets_present['igdb_client_id'] and secrets_present['igdb_client_secret'] else '' }}">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold">{{ _('IGDB (Video Games)') }}</h2>
-            <button @click="showIgdbHelp = true" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get credentials?') }}</button>
+            <button @click="$refs.help.showModal()" class="text-xs text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('How to get credentials?') }}</button>
         </div>
 
         <!-- Help Modal -->
-        <div x-show="showIgdbHelp" x-transition.opacity class="fixed inset-0 bg-black/60 z-200 flex items-center justify-center" @click.self="showIgdbHelp = false" style="display:none">
-            <div class="bg-shelf-card border border-shelf-border rounded-xl p-6 max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl" @click.stop>
-                <h3 class="text-lg font-bold mb-3">{{ _('Getting IGDB Credentials') }}</h3>
+        <dialog x-ref="help" data-testid="igdb-help" aria-labelledby="igdb-help-title" @click.self="$el.close()" class="{{ help_box }}">
+            <div autofocus tabindex="-1" class="p-6 outline-hidden">
+                <h3 id="igdb-help-title" class="text-lg font-bold mb-3">{{ _('Getting IGDB Credentials') }}</h3>
                 <ol class="space-y-2 text-sm text-shelf-muted list-decimal list-inside">
                     <li>{{ _('Go to') }} <span class="text-shelf-accent2">{{ _('dev.twitch.tv/console') }}</span> {{ _('and log in with a Twitch account') }}</li>
                     <li>{{ _('Click') }} <span class="text-shelf-text">{{ _('Register Your Application') }}</span></li>
@@ -781,9 +786,9 @@
                     <p class="font-medium text-shelf-text mb-1">{{ _('About IGDB') }}</p>
                     <p>{{ _('IGDB (Internet Game Database) is the community standard game database, owned by Twitch. It provides game metadata, cover art, platform info, and more. Authentication is via Twitch developer credentials (free).') }}</p>
                 </div>
-                <button @click="showIgdbHelp = false" class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button>
+                <form method="dialog"><button class="mt-4 w-full text-center px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Got it') }}</button></form>
             </div>
-        </div>
+        </dialog>
 
         <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
             <div>

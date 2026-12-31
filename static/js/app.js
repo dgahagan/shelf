@@ -437,6 +437,9 @@ document.body.addEventListener('showToast', function(e) {
 // place of showToast. A toast shown now would die with the reload, so it is
 // saved and shown by the next load (G267). Blocked storage costs only the
 // toast. Browse keeps its own key, whose value also carries a selection.
+// A save that opens another page is said there: the answer brings the message in a
+// cookie (app/next_page.py), which is read once, so a reload or Back says nothing.
+//
 // `focus` may name one element by its id: the reload drops the keyboard focus,
 // and the control that had it is often gone. It belongs to the reload alone. If
 // that was stopped, the next visit to a page shows the toast and moves nothing.
@@ -448,6 +451,20 @@ document.body.addEventListener('showToast', function(e) {
 // controls are not bound yet, and a press on one would do nothing (G189). It
 // never takes the focus from somebody: a person who moved on while the reply was
 // out stays where they went.
+//
+// After a mouse or a finger the control named there is the wrong place: Space, which
+// scrolls the page, would press it, and a field would open the keyboard of a phone. The
+// focus then goes to what stands around it and is marked `data-focus-spot`: it does
+// nothing, and a screen reader that sends a real click still goes on from there.
+(function() {
+    var byKey = true; // the last press: a key gives a click without a count
+    document.addEventListener('click', function(e) { byKey = e.detail === 0; }, true);
+    window.shelfGiveFocus = function(el, keyed) {
+        var spot = (keyed === undefined ? byKey : keyed) ? null : el.closest('[data-focus-spot]');
+        if (spot && !spot.hasAttribute('tabindex')) spot.tabIndex = -1;
+        (spot || el).focus({preventScroll: !!spot});
+    };
+})();
 (function() {
     var KEY = 'shelf-page-flash';
     function bringIntoView(el) {
@@ -462,7 +479,7 @@ document.body.addEventListener('showToast', function(e) {
         var active = document.activeElement;
         if (active && active !== document.body) return null;
         var el = document.getElementById(id);
-        if (el) el.focus();
+        if (el) shelfGiveFocus(el);
         return el;
     }
     document.body.addEventListener('shelfFocus', function(e) {
@@ -505,6 +522,75 @@ document.body.addEventListener('showToast', function(e) {
             giveFocus(flash.focus);
         }
     } catch (err) {}
+    try {
+        var NEXT = 'shelf_next_page_says=';
+        var said = document.cookie.split('; ').find(function(c) { return c.startsWith(NEXT); });
+        if (said) {
+            document.cookie = NEXT + '; Max-Age=0; Path=' + (shelfUrl('') || '/');
+            said = said.slice(NEXT.length).split('&'); // the text, and `&error` after a refusal
+            showToast(decodeURIComponent(said[0]), said[1] || 'success');
+        }
+    } catch (err) {}
+})();
+
+// --- The field that adds a tag ---
+// Several tags are typed one after the other, faster than the answers come. So Enter
+// empties the field at once, the answer leaves the field alone, and the tags are sent
+// one at a time, in order. A tag that was not saved goes back into the field with those
+// that had to wait behind it, in front of what is typed there by then. Several are
+// parted by `;`, and the next Enter sends each of them.
+(function() {
+    var queues = new WeakMap(); // form -> {waiting: [tags], busy, saved, several}
+
+    function typed(form, text, caret) {
+        var field = form.querySelector('input[name="name"]');
+        var from = field.selectionStart, to = field.selectionEnd;
+        field.value = text;
+        if (caret) field.setSelectionRange(from + caret, to + caret);
+    }
+    function giveBack(form, queue, tags) {
+        var field = form.querySelector('input[name="name"]');
+        var front = tags.concat(field.value ? [''] : []).join('; ');
+        queue.several = tags.length > 1 || !!field.value;
+        // The limit is that of one tag, and it would stop somebody in mid-word.
+        if (queue.several) field.removeAttribute('maxlength');
+        typed(form, front + field.value, front.length);
+    }
+    function next(form, queue) {
+        if (queue.busy || !queue.waiting.length) return;
+        var one = queue.waiting.shift();
+        queue.busy = true;
+        queue.saved = false;
+        function done() {
+            queue.busy = false;
+            // An empty tag is refused too, and there is nothing to give back.
+            if (queue.saved || !one.tag.trim()) next(form, queue);
+            else giveBack(form, queue, [one].concat(queue.waiting.splice(0)).map(function(o) { return o.tag; }));
+        }
+        htmx.ajax('POST', form.getAttribute('hx-post'), {
+            source: form, event: one.event, values: {name: one.tag}
+        }).then(done, done);
+    }
+    document.body.addEventListener('htmx:afterRequest', function(evt) {
+        var queue = queues.get(evt.target);
+        if (queue) queue.saved = evt.detail.successful === true;
+    });
+    // Before htmx, which would read the field once more for each request.
+    document.addEventListener('submit', function(evt) {
+        var form = evt.target;
+        if (!form.matches || !form.matches('form[data-tag-add]') || !window.htmx) return;
+        evt.preventDefault();
+        evt.stopPropagation();
+        var field = form.querySelector('input[name="name"]');
+        var queue = queues.get(form);
+        if (!queue) queues.set(form, queue = {waiting: [], limit: field.getAttribute('maxlength')});
+        var tags = queue.several ? field.value.split(';').filter(function(s) { return s.trim(); }) : [field.value];
+        tags.forEach(function(tag) { queue.waiting.push({tag: tag, event: evt}); });
+        typed(form, '');
+        queue.several = false;
+        if (queue.limit) field.setAttribute('maxlength', queue.limit);
+        next(form, queue);
+    }, true);
 })();
 
 // --- `autofocus` in an answer ---
@@ -1123,6 +1209,8 @@ window.shelfTrapTab = function(container, event) {
         // One deliberate exception lives in page-launcher.js: Ctrl/Cmd+K opens
         // Go to page, the launcher convention, and only outside edit fields.
         if (e.ctrlKey || e.metaKey || e.altKey) return;
+        // Behind an open <dialog> the page is inert, and the help would open unseen.
+        if (document.querySelector('dialog[open]')) return;
         if (e.key === '/' ) {
             e.preventDefault();
             // Shortcut help is a fixed overlay: keep focus out from under it.

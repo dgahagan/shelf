@@ -500,8 +500,9 @@
             // the server's answer. A card moved on to another code is left
             // alone (G39: prove ownership before writing).
             if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && (index[currentCode] || unknown[currentCode])) {
+                var titleBefore = $('verdict-title').textContent;
                 renderVerdict(currentCode);
-                sayVerdict();
+                sayVerdict(titleBefore);
             }
             return before.length - after.length;
         });
@@ -663,11 +664,13 @@
     }
 
     // The card for a screen reader, without the author. Called for every check, also
-    // of the same barcode again, which leaves the card as it was.
-    function sayVerdict() {
+    // of the same barcode again, which leaves the card as it was. The answer to a sync
+    // passes the title the card had, which was said when the code was scanned.
+    function sayVerdict(titleSaid) {
         if (!window.shelfAnnounce) return;   // a page cached before announce.js
         var words = ['verdict-label', 'verdict-title', 'verdict-kind', 'verdict-also-in', 'verdict-note']
             .map(function (id) { return $(id) ? $(id).textContent : ''; });
+        if (titleSaid && words[1] === titleSaid) words[1] = '';
         window.shelfAnnounce(words.filter(Boolean).join('. '));
     }
 
@@ -764,6 +767,7 @@
 
     var SEARCH_SHOWN = 10;
     var searchTimer = null;
+    var sayFoundTimer = null;
     var byTitle = new Intl.Collator(undefined, { numeric: true });   // season 2 before season 10
 
     // The main part of `fold` in app/services/word_search.py: no case, accents
@@ -849,6 +853,20 @@
         if (note.textContent !== text) note.textContent = text;
         note.classList.toggle('hidden', !text);
         renderPriceLinks();
+    }
+
+    // How many titles the search found, for a screen reader. Not in renderSearch, which
+    // runs while somebody types: `wait` lets the typing end. The note loses its mark
+    // here, and not in the page, because an older copy of this script needs it.
+    function sayFound(wait) {
+        clearTimeout(sayFoundTimer);
+        if (!window.shelfAnnounce) return;   // a page cached before announce.js
+        sayFoundTimer = setTimeout(function () {
+            var found = searchItems($('title-search').value);
+            if (!found) return;
+            window.shelfAnnounce(!found.length ? $('title-search-note').textContent
+                : (found.length === 1 ? t('{count} item') : t('{count} items')).replace('{count}', found.length));
+        }, wait);
     }
 
     // --- Price links ------------------------------------------------------
@@ -1028,14 +1046,17 @@
         // block starts hidden, because an older store.js would not run it.
         if ($('title-search')) {
             $('title-search-block').classList.remove('hidden');
+            if (window.shelfAnnounce) $('title-search-note').removeAttribute('data-announce');
             $('title-search').addEventListener('input', function () {
                 clearTimeout(searchTimer);
                 searchTimer = setTimeout(renderSearch, 150);
+                sayFound(700);
             });
             $('title-search-form').addEventListener('submit', function (e) {
                 e.preventDefault();
                 clearTimeout(searchTimer);
                 renderSearch();
+                sayFound(0);
                 $('title-search').blur();   // puts the phone's keyboard away
             });
         }

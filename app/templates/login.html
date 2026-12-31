@@ -14,7 +14,7 @@
     {% endif %}
 </head>
 <body class="min-h-screen flex items-center justify-center px-4">
-    <div class="w-full max-w-sm">
+    <main class="w-full max-w-sm">
         <div class="text-center mb-8">
             <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight">Shelf</h1>
             <p class="text-shelf-muted text-sm mt-1">{{ _('Sign in to your library') }}</p>
@@ -28,8 +28,10 @@
         {% else %}
         <form method="POST" action="{{ base_path }}/login" class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4">
             {% if next_word %}<input type="hidden" name="next" value="{{ next_word }}">{% endif %}
+            {# The page is new after a refusal, and an alert that is already there is often
+               not spoken. So the field that has the focus names it as its description. #}
             {% if error %}
-            <div role="alert" data-testid="login-error" class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2">
+            <div role="alert" id="form-error" data-testid="login-error" class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2">
                 {{ error }}
             </div>
             {% endif %}
@@ -37,12 +39,13 @@
             <div>
                 <label for="username" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Username') }}</label>
                 <input type="text" id="username" name="username" required autofocus
+                    {% if error %}aria-describedby="form-error"{% endif %} {% if refused %}aria-invalid="true"{% endif %}
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
             </div>
 
             <div>
                 <label for="password" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Password') }}</label>
-                <input type="password" id="password" name="password" required
+                <input type="password" id="password" name="password" required {% if refused %}aria-invalid="true"{% endif %}
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
             </div>
 
@@ -52,6 +55,6 @@
             </button>
         </form>
         {% endif %}
-    </div>
+    </main>
 </body>
 </html>

@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, Form
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
+from app import i18n, next_page
 from app.row_ids import FormInt, RowId, StoredInt
 from app.auth import require_role
 from app.database import get_db
@@ -15,12 +16,18 @@ def _settings_error(code: str) -> RedirectResponse:
     return RedirectResponse(url=f"/settings?location_error={code}", status_code=303)
 
 
+def _done(request: Request, message: str):
+    """Back to Settings, which says what happened."""
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), message)
+
+
 def _parent_id(value: int | None) -> int | None:
     return value if value not in (None, 0) else None
 
 
 @router.post("")
 async def create_location(
+    request: Request,
     name: str = Form(...),
     sort_order: FormInt = 0,
     parent_id: StoredInt | None = Form(None),
@@ -40,11 +47,12 @@ async def create_location(
     except location_svc.LocationError:
         return _settings_error("blank")
 
-    return RedirectResponse(url="/settings", status_code=303)
+    return _done(request, i18n.gettext("Location added"))
 
 
 @router.post("/{location_id}/update")
 async def update_location(
+    request: Request,
     location_id: RowId,
     name: str = Form(...),
     sort_order: FormInt = 0,
@@ -68,11 +76,11 @@ async def update_location(
     except location_svc.LocationError:
         return _settings_error("blank")
 
-    return RedirectResponse(url="/settings", status_code=303)
+    return _done(request, i18n.gettext("Saved"))
 
 
 @router.post("/{location_id}/delete")
-async def delete_location(location_id: RowId):
+async def delete_location(request: Request, location_id: RowId):
     try:
         with get_db() as db:
             # Keep Shelf's long-standing system cascade explicit at the route
@@ -99,4 +107,4 @@ async def delete_location(location_id: RowId):
         return _settings_error("has_children")
     except location_svc.LocationNotFound:
         return _settings_error("missing")
-    return RedirectResponse(url="/settings", status_code=303)
+    return _done(request, i18n.gettext("Location deleted"))

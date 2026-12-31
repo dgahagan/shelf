@@ -270,6 +270,19 @@ def test_foreign_root_cookie_does_not_shadow_the_session(server, browser, name):
     ctx.close()
 
 
+def test_the_message_of_a_save_is_taken_away_under_the_prefix(server, browser):
+    """Its cookie stands under the prefix, and app.js has to delete it there."""
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/settings")
+    with pg.expect_navigation():
+        pg.locator("#trash-save").click()
+    expect(pg.locator("#toast-container")).to_contain_text("Saved")
+    assert "shelf_next_page_says" not in pg.evaluate("document.cookie")
+    assert_page_clean(pg)
+    ctx.close()
+
+
 def test_share_link_copy_and_open(server, browser):
     ctx = browser.new_context(permissions=["clipboard-read", "clipboard-write"])
     pg = _login(ctx, server)

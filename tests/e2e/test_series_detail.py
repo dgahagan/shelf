@@ -951,7 +951,7 @@ def test_the_tags_of_a_series_on_a_phone(live_server, authed_page):
     authed_page.set_viewport_size({"width": 320, "height": 640})
     authed_page.goto(f"{base}/series/{quote(name, safe='')}")
     for n, tag in enumerate((long_tag, "Fantasy"), start=1):
-        field = box.get_by_role("combobox", name="Tags for this series")
+        field = box.get_by_role("combobox", name="Add tag")
         field.fill(tag)
         field.press("Enter")
         expect(chips).to_have_count(n)

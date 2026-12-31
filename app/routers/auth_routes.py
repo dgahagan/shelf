@@ -11,7 +11,7 @@ from app.auth import (
     hash_password, verify_password, create_token,
     set_auth_cookie, clear_auth_cookie, clear_reading_as_cookie, get_user_count, from_proxy_peer,
     require_role, require_server_admin)
-from app import features, i18n, sign_in_return
+from app import features, i18n, next_page, sign_in_return
 from app.services import membership, update_check
 from app.config import get_client_ip
 from app.database import get_db
@@ -75,7 +75,7 @@ def _login_form(request: Request, next_word: str, error: str | None = None,
     accepted = sign_in_return.word_for(_landing(next_word)) or ""
     return request.app.state.templates.TemplateResponse(
         request, "login.html",
-        {"error": error, "next_word": accepted},
+        {"error": error, "refused": status_code == 401, "next_word": accepted},
         status_code=status_code)
 
 
@@ -142,6 +142,7 @@ async def login(request: Request, username: str = Form(...), password: str = For
     # A new sign-in starts as yourself: a reading-as cookie left by the last
     # person on this browser never carries over (managed readers, triage R3).
     clear_reading_as_cookie(request, response)
+    next_page.forget(request, response)
     logger.info("User %s logged in from %s", _log_name(username), get_client_ip(request))
     return response
 
@@ -161,6 +162,7 @@ async def logout(request: Request):
         response = RedirectResponse(url="/login?signed_out=1", status_code=303)
     clear_auth_cookie(response)
     clear_reading_as_cookie(request, response)
+    next_page.forget(request, response)
     return response
 
 
@@ -169,8 +171,11 @@ async def logout(request: Request):
 
 def _setup_page(request: Request, error: str | None, profile: str = "standard",
                 library_name: str = "", retry_after: int | None = None, *,
-                username: str = "", display_name: str = "", updates_on: bool = False):
+                username: str = "", display_name: str = "", updates_on: bool = False,
+                bad_field: str = ""):
     """Render the setup form, keeping what was submitted except the passwords.
+
+    `bad_field` is the name of the input the error is about, marked invalid.
 
     Every error call passes both names and the update check's tick. A display name equal to the username
     shows as blank, because the route fills a blank one from the username.
@@ -179,6 +184,7 @@ def _setup_page(request: Request, error: str | None, profile: str = "standard",
     """
     response = request.app.state.templates.TemplateResponse(request, "setup.html", {
         "error": error,
+        "bad_field": bad_field,
         "profiles": features.profile_choices(),
         "selected_profile": profile if profile in features.PROFILES else "standard",
         "library_name": library_name,
@@ -231,20 +237,24 @@ async def setup(
 
     if len(password) < PASSWORD_MIN:
         return _setup_page(request, i18n.gettext("Password must be at least 8 characters"), profile, library_name,
-                           username=username, display_name=display_name, updates_on=updates_on)
+                           username=username, display_name=display_name, updates_on=updates_on,
+                           bad_field="password")
     if password != password_confirm:
         return _setup_page(request, i18n.gettext("Passwords do not match"), profile, library_name,
-                           username=username, display_name=display_name, updates_on=updates_on)
+                           username=username, display_name=display_name, updates_on=updates_on,
+                           bad_field="password_confirm")
     if not username or len(username) < 2:
         return _setup_page(request, i18n.gettext("Username must be at least 2 characters"), profile, library_name,
-                           username=username, display_name=display_name, updates_on=updates_on)
+                           username=username, display_name=display_name, updates_on=updates_on,
+                           bad_field="username")
     if profile not in features.PROFILES:
         return _setup_page(request, i18n.gettext("Choose how much of Shelf to start with"), library_name=library_name,
                            username=username, display_name=display_name, updates_on=updates_on)
     if len(library_name) > 100:
         return _setup_page(request, i18n.gettext("A library name is 1 to %(max)s characters.") % {"max": 100},
                            profile, library_name[:100],
-                           username=username, display_name=display_name, updates_on=updates_on)
+                           username=username, display_name=display_name, updates_on=updates_on,
+                           bad_field="library_name")
 
     # bcrypt never runs while a write transaction is open.
     hashed = await run_in_threadpool(hash_password, password)

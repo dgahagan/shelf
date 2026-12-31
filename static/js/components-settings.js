@@ -159,6 +159,8 @@ document.addEventListener('alpine:init', function () {
     // settings.html — Audiobookshelf sync card
     Alpine.data('absSync', function () {
         return {
+            // showAbsHelp, and the show…Help of the five cards below, are for a page drawn
+            // before 0.178.0. The help boxes are <dialog>s now.
             syncing: false, result: false, absStatus: false, absTesting: false, showAbsHelp: false,
             absUrl: '', absToken: '', absSaved: false, absUrlPresent: false,
             syncCurrent: 0, syncTotal: 0, syncLastTitle: '', syncLog: [], showSyncLog: false,
@@ -1402,6 +1404,10 @@ document.addEventListener('submit', async function (e) {
             if (currentNav && updatedNav) currentNav.innerHTML = updatedNav.innerHTML;
         }
         currentPanel.innerHTML = updatedPanel.innerHTML;
+        showToast(t('Saved'));
+        // The pressed button went with the panel. A profile's is disabled once it applies.
+        const again = button && currentPanel.querySelector(`[data-testid="${button.dataset.testid}"]`);
+        if (again && document.activeElement === document.body) shelfGiveFocus(again, again.disabled ? false : undefined);
     } catch (error) {
         if (button) {
             button.disabled = false;

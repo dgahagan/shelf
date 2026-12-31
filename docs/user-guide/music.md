@@ -57,7 +57,7 @@ MusicBrainz Release Group identity is stored separately from the exact release i
 
 A music item you entered by hand, or one with no MusicBrainz release, can be matched to an exact release. Anyone who can edit the item opens it and uses **Match MusicBrainz release**. Search by title, artist, barcode or catalogue number, then open one pressing to review it: its label, catalogue number, date, country, format and full track list.
 
-The review lists each catalogue field MusicBrainz would change: title, artist, label and year. Tick only the ones you want replaced. **Save** attaches the release and its track list and changes only the ticked fields. Cancel changes nothing. The item keeps its copies, locations, notes, lists, cover artwork and Discogs choice.
+The review lists each catalogue field MusicBrainz would change: title, artist, label and year. Tick only the ones you want replaced, or use **Tick all boxes**. **Save** attaches the release and its track list, changes only the ticked fields, and fetches a cover if the item has none. Cancel changes nothing. The item keeps its copies, locations, notes, lists, cover artwork and Discogs choice.
 
 A release can be matched only when MusicBrainz has its complete track list. If a disc on the release has no tracks entered, Shelf says so and does not match it. A release that another item already holds cannot be matched a second time.
 

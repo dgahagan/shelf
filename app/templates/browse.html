@@ -40,11 +40,11 @@
                         :aria-expanded="bulkOpen" aria-controls="bulk-panel" data-testid="bulk-actions"
                         class="lg:hidden shrink-0 min-h-11 px-4 rounded-lg text-sm border border-shelf-border bg-shelf-bg text-shelf-text disabled:opacity-50">{{ _('Actions') }}</button>
             </div>
-            <div id="bulk-panel" :class="bulkOpen ? 'flex' : 'hidden'"
+            <div id="bulk-panel" role="group" aria-label="{{ _('Actions') }}" :class="bulkOpen ? 'flex' : 'hidden'"
                  class="min-h-0 overflow-y-auto flex-wrap items-center gap-3 py-3 px-4 sm:px-6 border-b border-shelf-border lg:contents">
             {# These go through bulk-update, which only an owner may use. #}
             {% if user and user.role == 'admin' %}
-            <select x-model="bulkLocationVal" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
+            <select x-model="bulkLocationVal" aria-label="{{ _('Location') }}" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                 <option value="">{{ _('Move to location...') }}</option>
                 {% for loc in locations %}
                 <option value="{{ loc.id }}">{{ loc.name }}</option>
@@ -52,7 +52,7 @@
             </select>
             <button @click="bulkUpdate({location_id: parseInt(bulkLocationVal) || null})" x-show="bulkLocationVal"
                     class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs">{{ _('Apply') }}</button>
-            <select x-model="bulkTypeVal" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
+            <select x-model="bulkTypeVal" aria-label="{{ _('Type') }}" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                 <option value="">{{ _('Change type...') }}</option>
                 {% for key, label in media_types.items() %}
                 <option value="{{ key }}">{{ _(label) }}</option>
@@ -61,7 +61,7 @@
             <button @click="bulkUpdate({media_type: bulkTypeVal})" x-show="bulkTypeVal"
                     class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs">{{ _('Apply') }}</button>
             {% set bsl = status_labels(none) %}
-            <select x-model="bulkStatusVal" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
+            <select x-model="bulkStatusVal" aria-label="{{ _('Status') }}" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                 <option value="">{{ _('Set status...') }}</option>
                 {% for value, word in bsl.options() %}
                 <option value="{{ value }}">{{ _(word) }}</option>
@@ -70,7 +70,7 @@
             </select>
             <button @click="bulkUpdate({reading_status: bulkStatusVal === '__clear__' ? '' : bulkStatusVal})" x-show="bulkStatusVal"
                     class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs">{{ _('Apply') }}</button>
-            <select x-model="bulkWishlistVal" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
+            <select x-model="bulkWishlistVal" aria-label="{{ _('Wishlist') }}" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                 <option value="">{{ _('Wishlist...') }}</option>
                 <option value="add">{{ _('Add to wishlist') }}</option>
                 <option value="remove">{{ _('Remove from wishlist') }}</option>
@@ -188,11 +188,11 @@
             <h1 class="text-2xl font-bold whitespace-nowrap">{{ _('Collection') }} <span id="collection-count" class="text-shelf-muted text-lg font-normal">({{ filtered_total }})</span></h1>
             <!-- View toggle -->
             <div class="flex items-center shrink-0 bg-shelf-card border border-shelf-border rounded-lg overflow-hidden" data-testid="view-toggle">
-                <button @click="setView('grid')" :class="viewMode === 'grid' ? 'bg-shelf-accent/20 text-shelf-accent2' : 'text-shelf-muted hover:text-shelf-text'"
+                <button @click="setView('grid')" :aria-pressed="viewMode === 'grid'" :class="viewMode === 'grid' ? 'bg-shelf-accent/20 text-shelf-accent2' : 'text-shelf-muted hover:text-shelf-text'"
                         class="p-1.5 transition-colors" title="{{ _('Grid view') }}" data-testid="view-grid">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
                 </button>
-                <button @click="setView('list')" :class="viewMode === 'list' ? 'bg-shelf-accent/20 text-shelf-accent2' : 'text-shelf-muted hover:text-shelf-text'"
+                <button @click="setView('list')" :aria-pressed="viewMode === 'list'" :class="viewMode === 'list' ? 'bg-shelf-accent/20 text-shelf-accent2' : 'text-shelf-muted hover:text-shelf-text'"
                         class="p-1.5 transition-colors" title="{{ _('List view') }}" data-testid="view-list">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
@@ -289,7 +289,7 @@
                 <span x-show="filterPills.length > 0" class="bg-shelf-accent text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center" x-text="filterPills.length"></span>
             </button>
             <!-- Search always visible on mobile -->
-            <input type="search" name="q" data-testid="search-input" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
+            <input type="search" name="q" data-testid="search-input" aria-label="{{ filter_label('q') }}" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
                    x-model="searchQuery"
                    @input="followSearch()"
                    hx-get="{{ base_path }}/api/search" hx-trigger="input delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
@@ -298,7 +298,7 @@
         </div>
         <div :class="filtersOpen ? 'flex' : 'hidden sm:flex'" class="min-w-0 max-w-full flex-wrap items-center gap-3">
             <!-- Search (hidden on mobile since it's shown above) -->
-            <input type="search" name="q" data-testid="search-input" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
+            <input type="search" name="q" data-testid="search-input" aria-label="{{ filter_label('q') }}" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
                    x-model="searchQuery"
                    @input="followSearch()"
                    hx-get="{{ base_path }}/api/search" hx-trigger="input delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
@@ -308,7 +308,7 @@
             {% set f = initial_filters or {} %}
             {% include "fragments/romm_platform_filter.html" %}
             <!-- Media Type Filter -->
-            <select id="type-filter" name="media_type_filter" data-clears-filter="media_types_filter"
+            <select id="type-filter" name="media_type_filter" aria-label="{{ filter_label('media_type_filter') }}" data-clears-filter="media_types_filter"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('media_type_filter') }}"
                     class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -335,7 +335,7 @@
             </details>
 
             <!-- Location Filter -->
-            <select id="location-filter" name="location_filter"
+            <select id="location-filter" name="location_filter" aria-label="{{ filter_label('location_filter') }}"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('location_filter') }}"
                     class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -366,7 +366,7 @@
             {% endif %}
 
             <!-- Owned / Wishlist Filter -->
-            <select id="owned-filter" name="owned"
+            <select id="owned-filter" name="owned" aria-label="{{ filter_label('owned') }}"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('owned') }}"
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -378,7 +378,7 @@
 
             {% if feature_on('lending') or f.lent_out == '1' %}
             <!-- Lent Out Filter -->
-            <select name="lent_out"
+            <select name="lent_out" aria-label="{{ filter_label('lent_out') }}"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('lent_out') }}"
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -390,7 +390,7 @@
             <!-- Reading Status Filter -->
             {% set sl = status_labels(active_type or none) %}
             {% set status_keys = sl.options()|map(attribute=0)|list %}
-            <select id="reading-status-filter" name="reading_status"
+            <select id="reading-status-filter" name="reading_status" aria-label="{{ filter_label('reading_status') }}"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('reading_status') }}"
                     class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -405,7 +405,7 @@
             </select>
 
             <!-- Your rating filter: at least N stars, or unrated. No counts. -->
-            <select id="rating-filter" name="rating"
+            <select id="rating-filter" name="rating" aria-label="{{ filter_label('rating') }}"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('rating') }}"
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -420,7 +420,7 @@
 
             <!-- Tag Filter (when tags exist, or one is in use) -->
             {% if all_tags or f.tag %}
-            <select id="tag-filter" name="tag"
+            <select id="tag-filter" name="tag" aria-label="{{ filter_label('tag') }}"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('tag') }}"
                     class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -436,7 +436,7 @@
 
             <!-- Language Filter (when the library has languages, or one is in use) -->
             {% if item_languages or f.language %}
-            <select id="language-filter" name="language"
+            <select id="language-filter" name="language" aria-label="{{ filter_label('language') }}"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('language') }}"
                     class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -463,7 +463,7 @@
             {% include "fragments/digitization_filter.html" %}
 
             <!-- Source Filter (how the item arrived: a provider, a sync, a scan by hand) -->
-            <select id="source-filter" name="source_filter" data-testid="source-filter"
+            <select id="source-filter" name="source_filter" aria-label="{{ filter_label('source_filter') }}" data-testid="source-filter"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('source_filter') }}"
                     class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -478,7 +478,7 @@
             </select>
 
             <!-- Sort -->
-            <select name="sort"
+            <select name="sort" aria-label="{{ filter_label('sort') }}"
                     hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
                     hx-include="{{ filter_includes('sort') }}"
                     class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -513,14 +513,14 @@
     {% endif %}
 
     <!-- Active Filter Pills -->
-    <div x-show="filterPills.length > 0" x-transition class="flex flex-wrap items-center gap-2 mb-4">
+    <div x-show="filterPills.length > 0" x-transition data-focus-spot class="flex flex-wrap items-center gap-2 mb-4">
         <template x-for="pill in filterPills" :key="pill.name">
             <span class="inline-flex items-center gap-1 min-w-0 max-w-full px-2.5 py-1 bg-shelf-accent/10 text-shelf-accent2 border border-shelf-accent/20 rounded-full text-xs">
                 <span x-text="pill.label" class="min-w-0 wrap-anywhere"></span>
-                <button @click="clearFilter(pill.name)" class="shrink-0 hover:text-shelf-text ml-0.5">&times;</button>
+                <button @click="clearFilter(pill.name, $event)" :aria-label="pill.remove" :data-remove-filter="pill.name" class="shrink-0 hover:text-shelf-text ml-0.5">&times;</button>
             </span>
         </template>
-        <button @click="clearAllFilters()" class="text-xs text-shelf-muted hover:text-shelf-error transition-colors ml-1">{{ _('Clear all') }}</button>
+        <button @click="clearAllFilters($event)" class="text-xs text-shelf-muted hover:text-shelf-error transition-colors ml-1">{{ _('Clear all') }}</button>
     </div>
 
     <!-- Hidden view mode input for HTMX requests -->
