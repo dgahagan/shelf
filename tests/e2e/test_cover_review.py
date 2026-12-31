@@ -108,7 +108,7 @@ def test_walk_the_queue_dismiss_one_cover_another_leaves_the_third(
         upload_form.locator('input[type="file"]').set_input_files({
             "name": "cover.png", "mimeType": "image/png", "buffer": _PNG_BYTES,
         })
-        upload_form.get_by_role("button", name="Upload").click()
+        upload_form.get_by_role("button", name="Upload", exact=True).click()
         expect(title).to_have_text("E2E Queue Book")
         # The counter is asserted here too. Authoring this test is what found
         # that the picker's upload form carried no pos/total, so the server fell

@@ -10,8 +10,9 @@ def test_admin_account_menu_groups_profile_administration_and_sign_out(admin_cli
     panel = _panel(html)
 
     assert 'aria-label="Account menu"' in html
-    assert 'aria-haspopup="menu"' in html
-    assert 'role="menu"' in panel
+    # Plain links and buttons behind a disclosure: the menu role promises arrow keys.
+    assert 'aria-haspopup="menu"' not in html
+    assert 'role="menu' not in html
     assert 'data-testid="account-menu-profile"' in panel
     assert 'data-testid="account-menu-settings"' in panel
     assert 'data-testid="account-menu-logout"' in panel

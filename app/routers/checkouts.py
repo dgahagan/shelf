@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.row_ids import FormInt, RowId
-from app import household, i18n, live_user, numbers
+from app import household, i18n, live_user, next_page, numbers
 from app.auth import require_role
 from app.database import get_db, get_setting
 from app.features import require_feature
@@ -98,19 +98,24 @@ def count_overdue(db) -> int:
 
 @router.post("/borrowers")
 async def create_borrower(
+    request: Request,
     name: str = Form(...),
     _=Depends(require_role("admin")),
     __=Depends(require_feature("lending")),
 ):
     """Add a borrower by name, unlinked to any account.
 
-    A name an unlinked borrower already holds adds nothing, as before. A name
-    held only by an account-linked borrower takes decision 6's suffix —
+    A name an unlinked borrower already holds adds nothing, and the page says so.
+    A name held only by an account-linked borrower takes decision 6's suffix —
     `Vic (2)`, `Vic (3)` — so a neighbour's loan never lands on the account's
     row and shows on that person's Borrowing page (claude-m2). A linked row's
     name is compared without case, as approval's suffix compares it.
     """
     base = name.strip()
+    if not base:
+        return next_page.say(
+            request, RedirectResponse(url="/settings", status_code=303),
+            i18n.gettext("Enter a name."), refused=True)
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
         candidate, n = base, 1
@@ -134,11 +139,16 @@ async def create_borrower(
                 break
             n += 1
             candidate = f"{base} ({n})"
-    return RedirectResponse(url="/settings", status_code=303)
+    if held is not None:
+        return next_page.say(
+            request, RedirectResponse(url="/settings", status_code=303),
+            i18n.gettext("That borrower is already in the list."), refused=True)
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), i18n.gettext("Borrower added"))
 
 
 @router.post("/borrowers/{borrower_id}/delete")
 async def delete_borrower(
+    request: Request,
     borrower_id: RowId,
     _=Depends(require_role("admin")),
     __=Depends(require_feature("lending")),
@@ -180,7 +190,7 @@ async def delete_borrower(
             "AND household_id = (SELECT household_id FROM temp._scope)",
             (borrower_id,),
         )
-    return RedirectResponse(url="/settings", status_code=303)
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), i18n.gettext("Borrower removed"))
 
 
 # --- Checkouts ---
@@ -221,9 +231,10 @@ async def checkout_item(
             return {"ok": False, "message": i18n.gettext("Already checked out")}
         # A loan has no household column: it belongs to its item's, so the
         # borrower must be this household's too.
-        if db.execute(
-            "SELECT 1 FROM borrowers_live WHERE id = ?", (borrower_id,)
-        ).fetchone() is None:
+        borrower = db.execute(
+            "SELECT name FROM borrowers_live WHERE id = ?", (borrower_id,)
+        ).fetchone()
+        if borrower is None:
             return JSONResponse(
                 {"ok": False, "message": i18n.gettext("Borrower not found")}, status_code=404
             )
@@ -237,11 +248,14 @@ async def checkout_item(
             (item_id, borrower_id, due, notes.strip() or None, request.state.user["id"]),
         )
 
-    return RedirectResponse(url=f"/item/{item_id}", status_code=303)
+    return next_page.say(
+        request, RedirectResponse(url=f"/item/{item_id}", status_code=303),
+        i18n.gettext("Lent to %(name)s") % {"name": borrower["name"]})
 
 
 @router.post("/checkouts/{checkout_id}/checkin")
 async def checkin_item(
+    request: Request,
     checkout_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("lending")),
@@ -249,7 +263,8 @@ async def checkin_item(
     """Check in an active item loan exactly once."""
     with get_db() as db:
         checkout = db.execute(
-            "SELECT item_id, checked_in FROM checkouts_live WHERE id = ?", (checkout_id,)
+            "SELECT c.item_id, c.checked_in, b.name FROM checkouts_live c "
+            "LEFT JOIN borrowers_live b ON b.id = c.borrower_id WHERE c.id = ?", (checkout_id,)
         ).fetchone()
         if not checkout:
             return JSONResponse(
@@ -269,7 +284,11 @@ async def checkin_item(
             return JSONResponse(
                 {"ok": False, "message": i18n.gettext("Checkout already checked in")}, status_code=409
             )
-    return RedirectResponse(url=f"/item/{checkout['item_id']}", status_code=303)
+    message = i18n.gettext("Returned")
+    if checkout["name"]:
+        message = i18n.gettext("Returned from %(name)s") % {"name": checkout["name"]}
+    return next_page.say(
+        request, RedirectResponse(url=f"/item/{checkout['item_id']}", status_code=303), message)
 
 
 @router.get("/checkouts/overdue")

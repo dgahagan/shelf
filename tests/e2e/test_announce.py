@@ -343,6 +343,8 @@ def test_the_camera_result_is_said(scan):
     pg.evaluate(fire, A)
     _hears(pg, ("polite", f"lent: Book {A}"))
     pg.evaluate("Alpine.$data(document.querySelector('[x-data=\"scanPage\"]')).scanPaused = false")
+    # Shown again before its fade-out began, Alpine rejects a promise nobody catches.
+    expect(pg.locator('[x-show="scanPaused"]')).to_be_hidden()
     pg.evaluate(fire, B)
     _hears(pg, ("assertive", "error: Scan failed"))
 

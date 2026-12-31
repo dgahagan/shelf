@@ -348,6 +348,9 @@ class BrowseFilter:
     #: Chip label prefix in the UI. Empty means the value speaks for itself
     #: (Owned, Lent out), which browse.js uses to decide the label format.
     prefix: str = ""
+    #: The control's name for a screen reader (`filter_label`), where `prefix` is
+    #: empty. A filter with a chip must have one of the two.
+    label: str = ""
     #: The value that means "not filtering". `sort` defaults to newest, so a
     #: sort of "newest" is inactive and stays out of the URL.
     default: str = ""
@@ -383,6 +386,8 @@ class BrowseFilter:
                 "filter_includes() marks HTML-safe, so they must match "
                 f"{_NAME_RE.pattern}."
             )
+        if self.chip and not (self.prefix or self.label or self.widens):
+            raise ValueError(f"Browse filter {self.name!r} needs a prefix or a label.")
 
     def is_active(self, value) -> bool:
         return bool(value) and value != self.default
@@ -404,8 +409,8 @@ FILTERS: tuple[BrowseFilter, ...] = (
     BrowseFilter("sort", prefix=N_("Sort"), default="newest", clear_to="newest"),
     BrowseFilter("reading_status", prefix=N_("Status"), condition=_column("i.reading_status")),
     BrowseFilter("rating", prefix=N_("Rating"), condition=_rating),
-    BrowseFilter("owned", condition=_owned),
-    BrowseFilter("lent_out", condition=_lent_out),
+    BrowseFilter("owned", label=N_("Owned"), condition=_owned),
+    BrowseFilter("lent_out", label=N_("Lent Out"), condition=_lent_out),
     BrowseFilter("tag", prefix=N_("Tag"), condition=_tag),
     # Set from an item page's author link; a hidden control, since hundreds
     # of authors make no usable dropdown. The chip shows the author's name
@@ -468,6 +473,16 @@ def filter_includes(exclude=None, *, riders=True) -> Markup:
     if riders:
         selectors += [f"[name='{r}']" for r in RIDERS]
     return Markup(",".join(selectors))
+
+
+def filter_label(name: str) -> str:
+    """The accessible name of a filter's control, in the reader's language.
+
+    Every `<select>` and search field of a filter carries it as `aria-label`, in
+    the page and in the out-of-band copy alike. It is not a chip label.
+    """
+    f = BY_NAME[name]
+    return i18n.gettext(f.prefix or f.label)
 
 
 def build_where(values: Mapping[str, str], exclude=None) -> "tuple[str, list]":

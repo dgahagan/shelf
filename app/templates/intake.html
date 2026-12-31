@@ -211,7 +211,7 @@
                        line on desktop (GOTCHAS G43). The select below does need it: it
                        has no lg:flex-* to reset basis-full. #}
                     <div class="basis-full lg:flex-1 min-w-0 flex items-center gap-2">
-                        <input type="checkbox" :checked="book.include" @change="toggleInclude(i)" :disabled="confirming"
+                        <input type="checkbox" :aria-label="includeName(book)" :checked="book.include" @change="toggleInclude(i)" :disabled="confirming"
                                class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent shrink-0">
                         <input type="text" :value="book.title" @input="setBookTitle(i, $event.target.value)" placeholder="{{ _('Title') }}" :disabled="confirming"
                                class="flex-1 min-w-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:ring-1 focus:ring-shelf-accent outline-hidden">

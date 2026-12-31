@@ -11,14 +11,14 @@
          x-data="usersPanel" data-active-library="{{ household.id if household else '' }}"
          x-init="load()" @shelf-libraries-changed.window="loadLibraries()"
          data-label-owner="{{ _('Owner') }}" data-label-member="{{ _('Member') }}" data-label-viewer="{{ _('Viewer') }}">
-        <h2 class="text-lg font-semibold mb-4">{{ _('Users') }}</h2>
+        <h2 id="users-heading" tabindex="-1" class="text-lg font-semibold mb-4">{{ _('Users') }}</h2>
 
         <!-- User list -->
         <div class="space-y-2 mb-6">
             <template x-for="u in users" :key="u.id">
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-shelf-bg rounded-lg px-4 py-3">
                     <div class="basis-full sm:flex-1 min-w-0 wrap-anywhere" :data-managed="u.managed ? 'true' : 'false'" data-testid="user-row-name">
-                        <span class="font-medium text-shelf-text" x-text="u.display_name || u.username"></span>
+                        <span class="font-medium text-shelf-text" :id="'user-name-' + u.id" x-text="u.display_name || u.username"></span>
                         {# A managed reader has an internal username and no sign-in
                            (managed readers, T10): say what it is instead. #}
                         <span x-show="!u.managed" class="text-shelf-muted text-sm ml-1" x-text="'@' + u.username"></span>
@@ -34,17 +34,17 @@
                        x-if, so the controls are not in the row at all. #}
                     <template x-if="!u.managed">
                     <label class="flex items-center gap-1 text-sm text-shelf-text whitespace-nowrap">
-                        <input type="checkbox" :checked="u.is_server_admin" @change="toggleServerAdmin(u.id, $event.target.checked)"
+                        <input type="checkbox" :aria-labelledby="'user-admin-' + u.id + ' user-name-' + u.id" :checked="u.is_server_admin" @change="toggleServerAdmin(u.id, $event.target.checked)"
                                data-testid="user-server-admin">
-                        {{ _('Server admin') }}
+                        <span :id="'user-admin-' + u.id">{{ _('Server admin') }}</span>
                     </label>
                     </template>
                     <template x-if="!u.managed">
-                    <button @click="resetPassword(u.id)" data-testid="user-reset-password" class="text-shelf-muted hover:text-shelf-text text-sm transition-colors" title="{{ _('Reset password') }}">
-                        {{ _('Reset PW') }}
+                    <button :id="'user-reset-' + u.id" :aria-labelledby="'user-reset-' + u.id + ' user-name-' + u.id" @click="resetPassword(u.id)" data-testid="user-reset-password" class="text-shelf-muted hover:text-shelf-text text-sm transition-colors">
+                        {{ _('Reset password') }}
                     </button>
                     </template>
-                    <button @click="deleteUser(u.id, u.display_name || u.username)" class="text-shelf-error hover:underline text-sm transition-colors" title="{{ _('Delete user') }}">
+                    <button :id="'user-delete-' + u.id" :aria-labelledby="'user-delete-' + u.id + ' user-name-' + u.id" data-testid="user-delete" @click="deleteUser(u.id, u.display_name || u.username)" class="text-shelf-error hover:underline text-sm transition-colors">
                         {{ _('Delete') }}
                     </button>
                 </div>
@@ -109,7 +109,7 @@
 
     <!-- API Tokens (all users) -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" data-testid="admin-tokens-card">
-        <h2 class="text-lg font-semibold mb-4">{{ _('API tokens') }}</h2>
+        <h2 id="admin-tokens-heading" tabindex="-1" class="text-lg font-semibold mb-4">{{ _('API tokens') }}</h2>
         {{ feature_notes.feature_off_note('api') }}
         {% if feature_on('api') %}
         <div x-data="adminTokensPanel" x-init="load()" data-testid="admin-tokens-panel">
@@ -121,15 +121,15 @@
                 <template x-for="t in tokens" :key="t.id">
                     <div class="flex flex-wrap items-center justify-between gap-2 bg-shelf-bg rounded-lg px-4 py-3" data-testid="admin-token-row">
                         <div class="min-w-0 text-sm">
-                            <span class="font-medium text-shelf-text" data-testid="admin-token-user" x-text="'@' + t.username"></span>
-                            <span class="text-shelf-text break-all" x-text="'· ' + t.name"></span>
+                            <span class="font-medium text-shelf-text" :id="'admin-token-user-' + t.id" data-testid="admin-token-user" x-text="'@' + t.username"></span>
+                            <span class="text-shelf-text break-all" :id="'admin-token-name-' + t.id" x-text="'· ' + t.name"></span>
                             <span class="text-shelf-muted text-xs">·</span>
                             <span x-show="t.household_name" class="text-shelf-muted text-xs" data-testid="admin-token-library" x-text="t.household_name"></span><span x-show="!t.household_name" class="text-shelf-muted text-xs" data-testid="admin-token-no-library">{{ _('no library') }}</span>
                             <span class="text-shelf-muted text-xs font-mono" x-text="'· ' + t.prefix + '…'"></span>
                             <span class="text-shelf-muted text-xs" x-text="'· created ' + when(t.created_at)"></span>
                             <span class="text-shelf-muted text-xs" x-text="'· last used ' + when(t.last_used_at)"></span>
                         </div>
-                        <button type="button" @click="revoke(t.id, t.name)" data-testid="admin-token-revoke"
+                        <button type="button" @click="revoke(t.id, t.name)" :id="'admin-revoke-' + t.id" :aria-labelledby="'admin-revoke-' + t.id + ' admin-token-user-' + t.id + ' admin-token-name-' + t.id" data-testid="admin-token-revoke"
                                 class="text-shelf-error hover:underline text-sm transition-colors">
                             {{ _('Revoke') }}
                         </button>

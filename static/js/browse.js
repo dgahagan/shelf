@@ -1,8 +1,43 @@
+// Why the server refused a press in the bulk bar, or null when it did not.
+async function bulkRefusal(resp) {
+    // An expired session is a 303 that fetch follows to the sign-in page's 200, so
+    // `redirected` is tested before `ok`.
+    if (resp.redirected || resp.status === 401) {
+        return {stop: 'signed-out', cause: t('You are signed out. Sign in and try again.')};
+    }
+    if (resp.status === 403) return {stop: 'refused', cause: t('Shelf did not allow it.')};
+    if (resp.status === 409) {
+        // This page was drawn for another person or library.
+        var refusal = await resp.json().catch(function () { return null; });
+        return {stop: 'elsewhere', cause: (refusal && refusal.message) || drawnForAnotherText()};
+    }
+    if (resp.status === 429) {
+        return {stop: 'rate', cause: t('Too many requests — try again in {n} s')
+            .replace('{n}', String(Number(resp.headers.get('Retry-After')) || 1))};
+    }
+    return null;
+}
+
+// The answer to a bulk edit: the server's own fields, or a sentence in `message`. A
+// refusal and a server error can be plain text or a page, so the JSON is only tried.
+async function bulkAnswer(resp, failed) {
+    var data = await resp.clone().json().catch(function () { return null; });
+    if (data && (data.ok || data.message)) return data;
+    var refused = await bulkRefusal(resp);
+    return {ok: false, message: refused ? failed + ': ' + refused.cause : failureSentence()};
+}
+
 function browsePage() {
     // The message of a Move to Trash that was refused because the page was drawn for
     // another person or library. A repeat of that refusal renews it. showToast does
     // not, because the counts stand before the sentence.
     var trashRefused = null;
+    // A remove or clear button that was pressed, until its answer is here: see keepFocus.
+    var pressed = null;
+    var countTimer = null;
+    function say(text) {
+        if (window.shelfAnnounce) window.shelfAnnounce(text);   // absent on an older page
+    }
     return {
         selectMode: false,
         selectedIds: [],
@@ -108,6 +143,8 @@ function browsePage() {
                 });
                 this.syncFilters();
                 this.updateUrl();
+                this.keepFocus();
+                this.sayCount(event.detail);
             });
             // The pick leaves the page, so Back must land on the values it sent.
             // A click inside the search's 300 ms debounce would otherwise leave
@@ -179,6 +216,52 @@ function browsePage() {
             };
             document.addEventListener('htmx:beforeSend', this._searchSentHandler);
             document.addEventListener('htmx:beforeSwap', this._searchReplyHandler);
+        },
+
+        // How many items a search or filter found, for a screen reader. Said once the
+        // typing has stopped (followSearch ends the wait). A search that the page sent
+        // itself, to restore the last filters, has no event, and Grid/List is no search.
+        sayCount(detail) {
+            var by = detail.target && detail.target.id === 'item-grid' && detail.requestConfig
+                && detail.requestConfig.triggeringEvent;
+            if (!by || by.detail === 'view') return;
+            clearTimeout(countTimer);
+            countTimer = setTimeout(function() {
+                var shown = document.getElementById('collection-count');
+                var count = shown ? shown.textContent.replace(/\D/g, '') : '';
+                var none = document.querySelector('#item-grid [data-testid="empty-state"] p');
+                if (count === '0' && none) say(none.textContent);
+                else if (count) say((count === '1' ? t('{count} item') : t('{count} items')).replace('{count}', count));
+            }, 700);
+        },
+
+        // The button that removes a filter goes away with it. The focus then goes to the
+        // next pill, or to the search field. After a mouse or a finger it goes to the row
+        // of pills (shelfGiveFocus, app.js), and never to the field, which would open the
+        // keyboard.
+        rememberPress(event, name) {
+            if (!event) return;
+            var at = this.filterPills.findIndex(function(pill) { return pill.name === name; });
+            pressed = {button: event.currentTarget, name: name, at: Math.max(at, 0), byKey: event.detail === 0};
+        },
+
+        keepFocus() {
+            var was = pressed;
+            pressed = null;
+            if (!was) return;
+            this.$nextTick(function() {
+                var now = document.activeElement;
+                // Somebody has moved on in the meantime.
+                if (now && now !== document.body && now !== was.button) return;
+                var pills = Array.from(document.querySelectorAll('[data-remove-filter]'));
+                if (pills.some(function(el) { return el.dataset.removeFilter === was.name; })) return;
+                var next = pills[Math.min(was.at, pills.length - 1)];
+                if (!next && was.byKey) {
+                    next = Array.from(document.querySelectorAll('[data-testid="search-input"]'))
+                        .find(function(el) { return el.getClientRects().length; });
+                }
+                if (next && window.shelfGiveFocus) window.shelfGiveFocus(next, was.byKey);
+            });
         },
 
         // Selected items with no card or row in the list: a filter hides them, or
@@ -283,6 +366,7 @@ function browsePage() {
             } else if (e.key === 'e') {
                 this.selectMode = !this.selectMode;
                 if (!this.selectMode) this.selectedIds = [];
+                else say(this.selectedLabel);
                 e.preventDefault();
             } else if (e.key === 'g') {
                 this.setView(this.viewMode === 'grid' ? 'list' : 'grid');
@@ -443,6 +527,7 @@ function browsePage() {
         // so "Most Recent" picked during a search survives typing on. After Clear
         // all, the address may name newest only to outlive a reload (updateUrl).
         followSearch() {
+            clearTimeout(countTimer);
             var searching = !!this.searchQuery.trim();
             if (searching === this.searching) return;
             this.searching = searching;
@@ -486,12 +571,13 @@ function browsePage() {
 
         // `pressed`: a person asked for it, so a failure gets the toast of a
         // failed press. app.js knows a press by its event (sentByAPress). htmx.ajax
-        // rejects when no reply came, and nobody waits for it here.
-        runSearch(params, pressed) {
+        // rejects when no reply came, and nobody waits for it here. `what` goes with the
+        // press, for sayCount.
+        runSearch(params, pressed, what) {
             params.set('view', this.viewMode);
             if (this.allLibrariesOn()) params.set('all_libraries', '1');
             htmx.ajax('GET', shelfUrl('/api/search?' + params.toString()),
-                      {target: '#item-grid', swap: 'innerHTML', event: pressed ? new Event('click') : undefined})
+                      {target: '#item-grid', swap: 'innerHTML', event: pressed ? new CustomEvent('click', {detail: what}) : undefined})
                 .catch(function() {});
         },
 
@@ -597,7 +683,7 @@ function browsePage() {
                 var el = document.querySelector('[name="' + name + '"]');
                 if (el && this.controlValue(el)) params.set(name, this.controlValue(el));
             });
-            this.runSearch(params, true);
+            this.runSearch(params, true, 'view');
         },
 
         syncFilters() {
@@ -630,7 +716,9 @@ function browsePage() {
                     label = prefix && !gone ? prefix + ': ' + shown : shown;
                 }
                 if (def.prefix && el.tagName === 'SELECT' && !gone) label = def.prefix + ': ' + label;
-                pills.push({name: def.name, label: label});
+                // A function: a '$&' in a title stays literal.
+                var remove = t('Remove filter: {filter}').replace('{filter}', function() { return label; });
+                pills.push({name: def.name, label: label, remove: remove});
             });
             this.filterPills = pills;
         },
@@ -672,7 +760,8 @@ function browsePage() {
             else sessionStorage.removeItem('shelf-browse-sort-cleared');
         },
 
-        clearFilter(name) {
+        clearFilter(name, event) {
+            this.rememberPress(event, name);
             if (name === 'q') {
                 this.searchQuery = '';
                 this.followSearch();
@@ -695,7 +784,8 @@ function browsePage() {
             }
         },
 
-        clearAllFilters() {
+        clearAllFilters(event) {
+            this.rememberPress(event, '');
             var self = this;
             this.searchQuery = '';
             this.searching = false;
@@ -726,6 +816,7 @@ function browsePage() {
         toggleSelectMode() {
             this.selectMode = !this.selectMode;
             if (!this.selectMode) this.selectedIds = [];
+            else say(this.selectedLabel);
             localStorage.setItem('shelf-select-used', '1');
         },
 
@@ -747,6 +838,7 @@ function browsePage() {
             var idx = this.selectedIds.indexOf(id);
             if (idx >= 0) this.selectedIds.splice(idx, 1);
             else this.selectedIds.push(id);
+            say(this.selectedLabel);
         },
 
         selectAll() {
@@ -755,10 +847,12 @@ function browsePage() {
                 var id = parseInt(el.dataset.itemId);
                 if (self.selectedIds.indexOf(id) < 0) self.selectedIds.push(id);
             });
+            say(this.selectedLabel);
         },
 
         deselectAll() {
             this.selectedIds = [];
+            say(this.selectedLabel);
         },
 
         // Alpine's CSP evaluator has no access to browser globals, so the
@@ -831,16 +925,16 @@ function browsePage() {
                     headers: window.withReadingAs({'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}),
                     body: JSON.stringify({item_ids: ids, updates: updates})
                 });
-                var data = await resp.json();
+                var data = await bulkAnswer(resp, t('Update failed'));
                 if (data.ok) {
                     this.finishBulkEdit((data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), 'success', ids);
                 } else {
                     this.bulkBusy = false;
-                    showToast(data.message || t('Update failed'), 'error');
+                    showToast(data.message, 'error');
                 }
             } catch (e) {
                 this.bulkBusy = false;
-                showToast(t('Update failed') + ': ' + e.message, 'error');
+                showToast(failureSentence(e), 'error');
             }
         },
 
@@ -863,17 +957,17 @@ function browsePage() {
                         remove: mode === 'remove' ? [name] : []
                     })
                 });
-                var data = await resp.json();
+                var data = await bulkAnswer(resp, t('Tag update failed'));
                 if (data.ok) {
                     this.bulkTagVal = '';
                     this.finishBulkEdit(data.message, data.updated ? 'success' : 'info', ids);
                 } else {
                     this.bulkBusy = false;
-                    showToast(data.message || t('Tag update failed'), 'error');
+                    showToast(data.message, 'error');
                 }
             } catch (e) {
                 this.bulkBusy = false;
-                showToast(t('Tag update failed') + ': ' + e.message, 'error');
+                showToast(failureSentence(e), 'error');
             }
         },
 
@@ -891,17 +985,17 @@ function browsePage() {
                     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()},
                     body: JSON.stringify({item_ids: ids, visibility: visibility})
                 });
-                var data = await resp.json();
+                var data = await bulkAnswer(resp, t('Update failed'));
                 if (data.ok) {
                     this.bulkVisibilityVal = '';
                     this.finishBulkEdit((data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), 'success', ids);
                 } else {
                     this.bulkBusy = false;
-                    showToast(data.message || t('Update failed'), 'error');
+                    showToast(data.message, 'error');
                 }
             } catch (e) {
                 this.bulkBusy = false;
-                showToast(t('Update failed') + ': ' + e.message, 'error');
+                showToast(failureSentence(e), 'error');
             }
         },
 
@@ -918,18 +1012,18 @@ function browsePage() {
                     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()},
                     body: JSON.stringify({item_ids: ids, state: state})
                 });
-                var data = await resp.json();
+                var data = await bulkAnswer(resp, t('Update failed'));
                 if (data.ok) {
                     // The message is the server's, which names what was left.
                     this.bulkDigitizationVal = '';
                     this.finishBulkEdit(data.message, 'success', ids);
                 } else {
                     this.bulkBusy = false;
-                    showToast(data.message || t('Update failed'), 'error');
+                    showToast(data.message, 'error');
                 }
             } catch (e) {
                 this.bulkBusy = false;
-                showToast(t('Update failed') + ': ' + e.message, 'error');
+                showToast(failureSentence(e), 'error');
             }
         },
 
@@ -951,26 +1045,12 @@ function browsePage() {
                 try {
                     resp = await fetch(shelfUrl('/api/items/' + ids[i]), {method: 'DELETE', headers: {'X-CSRF-Token': window.csrfToken()}});
                 } catch (e) {}
-                // An expired session is a 303 that fetch follows to the sign-in
-                // page's 200, so `redirected` is tested before `ok`.
                 if (!resp) {
                     stop = 'no-reply';
                     cause = t('No reply from Shelf. One item may have moved; you can try again.');
-                } else if (resp.redirected || resp.status === 401) {
-                    stop = 'signed-out';
-                    cause = t('You are signed out. Sign in and try again.');
-                } else if (resp.status === 403) {
-                    stop = 'refused';
-                    cause = t('Shelf did not allow it.');
-                } else if (resp.status === 409) {
-                    // This page was drawn for another person or library.
-                    stop = 'elsewhere';
-                    var refusal = await resp.json().catch(function () { return null; });
-                    cause = (refusal && refusal.message) || drawnForAnotherText();
-                } else if (resp.status === 429) {
-                    stop = 'rate';
-                    cause = t('Too many requests — try again in {n} s')
-                        .replace('{n}', String(Number(resp.headers.get('Retry-After')) || 1));
+                } else {
+                    var stopped = await bulkRefusal(resp);
+                    if (stopped) { stop = stopped.stop; cause = stopped.cause; }
                 }
                 if (stop || !resp.ok) unmoved.push(ids[i]);
             }

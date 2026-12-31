@@ -1,22 +1,28 @@
-<div id="item-tags" class="mb-6">
+{# A change swaps #item-tag-list alone, out of this whole answer. The field stays, with
+   what somebody types there while the answer is out; `data-tag-add` (app.js) sends the
+   tags one after the other. Somebody who is signed out or may no longer edit stays on
+   the page (`data-keep-signed-out`, app.js), so a typed tag is not lost. #}
+<div id="item-tags" class="mb-6" role="group" aria-label="{{ _('Tags') }}" data-focus-spot>
     {% if item_tags or (user and user.role in ('admin', 'editor')) %}
-    <p data-tags-label class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Tags') }}</p>
+    <h2 data-tags-label class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Tags') }}</h2>
     <div class="flex flex-wrap items-center gap-2">
+        <span id="item-tag-list" class="contents">
         {% for tag in item_tags %}
         <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-shelf-accent/10 text-shelf-accent2 border border-shelf-accent/20 rounded-full text-xs">
             <a href="{{ base_path }}/browse?tag={{ tag.name|urlencode }}" class="min-w-0 wrap-anywhere hover:text-shelf-accent transition-colors">{{ tag.name }}</a>
             {% if user and user.role in ('admin', 'editor') %}
-            <button hx-delete="{{ base_path }}/api/items/{{ item_id }}/tags/{{ tag.id }}"
-                    hx-target="#item-tags" hx-swap="outerHTML"
-                    class="inline-flex items-center justify-center w-6 h-6 -my-1 -mr-2 hover:text-shelf-error" title="{{ _('Remove tag') }}">&times;</button>
+            <button type="button" id="item-tag-remove-{{ tag.id }}" hx-delete="{{ base_path }}/api/items/{{ item_id }}/tags/{{ tag.id }}"
+                    hx-target="#item-tag-list" hx-select="#item-tag-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
+                    class="inline-flex items-center justify-center w-6 h-6 -my-1 -mr-2 hover:text-shelf-error" title="{{ _('Remove tag') }}: {{ tag.name }}" aria-label="{{ _('Remove tag') }}: {{ tag.name }}">&times;</button>
             {% endif %}
         </span>
         {% endfor %}
+        </span>
         {% if user and user.role in ('admin', 'editor') %}
-        <form hx-post="{{ base_path }}/api/items/{{ item_id }}/tags"
-              hx-target="#item-tags" hx-swap="outerHTML"
+        <form data-tag-add hx-post="{{ base_path }}/api/items/{{ item_id }}/tags"
+              hx-target="#item-tag-list" hx-select="#item-tag-list" hx-swap="outerHTML" data-keep-signed-out
               class="inline-flex items-center gap-1">
-            <input type="text" name="name" list="tag-suggestions" placeholder="{{ _('+ tag') }}"
+            <input type="text" id="item-tag-name" name="name" list="tag-suggestions" placeholder="{{ _('+ tag') }}" aria-label="{{ _('Add tag') }}"
                    maxlength="40" autocomplete="off" data-narrow-ok
                    class="w-24 bg-shelf-bg border border-shelf-border rounded-full px-2.5 py-1 text-xs text-shelf-text focus:ring-1 focus:ring-shelf-accent focus:border-transparent outline-hidden">
             <datalist id="tag-suggestions">

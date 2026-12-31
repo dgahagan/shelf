@@ -341,6 +341,24 @@ class TestStoreData:
         db.execute("COMMIT")
         assert admin_client.get("/api/store/data").json()["items"] == []
 
+    def _trash_films(self, db):
+        gone = {"deleted_at": "2026-01-01 00:00:00", "isbn": None, "media_type": "dvd"}
+        _insert_item(db, title="Gone", upc="0085391163725", visibility="private", **gone)
+        _insert_item(db, title="Gone twin", upc="5051892007191", **gone)
+        _insert_item(db, title="Gone, no code", **gone)
+        # Here too, although nobody owns or wants it: not "in Trash".
+        _insert_item(db, title="Twin", isbn=None, media_type="cd", upc="5051892007191", owned=0)
+        db.execute("COMMIT")
+
+    def test_the_barcodes_only_trash_holds_are_listed(self, admin_client, db):
+        self._trash_films(db)
+        assert admin_client.get("/api/store/data").json()["trashed"] == ["0085391163725", "085391163725"]
+
+    def test_a_viewer_is_not_told_what_is_in_trash(self, viewer_client, db):
+        self._trash_films(db)
+        resp = viewer_client.get("/api/store/data")
+        assert resp.json()["trashed"] == [] and "85391163725" not in resp.text
+
     def test_a_viewer_never_gets_a_private_item(self, viewer_client, db):
         """With and without a barcode: the title search needs no code."""
         for n, visibility in enumerate(("private", "private", "household")):

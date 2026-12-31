@@ -265,6 +265,8 @@ def test_join_accept_shows_the_wait_in_the_users_language(client, limiter, owner
     wait = _assert_waits(resp)
     assert 'data-testid="join-accept-form"' in resp.text
     assert 'data-testid="join-error"' in resp.text
+    # The only control gets the focus, and with it the reason is read.
+    assert 'data-testid="join-accept" autofocus aria-describedby="form-error"' in resp.text
     assert f"{IT_ERROR} {wait} s" in resp.text
     assert _members(2) == before
     assert _unspent(token)

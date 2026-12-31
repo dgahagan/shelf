@@ -9,13 +9,13 @@
 
    Every sentence a route's `notice`/`purged`/`restored` state selects lives here, not
    in the router (G58) — the router only ever hands over which arm to render. #}
-<div id="trash-list">
+<div id="trash-list" data-focus-spot>
     <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
         {% if expired_only %}
-        <a href="{{ base_path }}/trash" data-testid="trash-filter-all"
+        <a href="{{ base_path }}/trash" id="trash-filter" data-testid="trash-filter-all"
            class="text-sm text-shelf-accent2 hover:underline">{{ _('Show all') }}</a>
         {% else %}
-        <a href="{{ base_path }}/trash?expired=1" data-testid="trash-filter-expired"
+        <a href="{{ base_path }}/trash?expired=1" id="trash-filter" data-testid="trash-filter-expired"
            class="text-sm text-shelf-accent2 hover:underline">{{ _('Show expired only') }}</a>
         {% endif %}
 
@@ -76,7 +76,7 @@
     </div>
     <div class="space-y-2 mb-6" id="trash-items" data-testid="trash-items">
         {% for row in items %}
-        <div class="flex flex-wrap items-center gap-3 bg-shelf-bg rounded-lg px-4 py-3" data-testid="trash-item-row-{{ row.id }}">
+        <div class="flex flex-wrap items-center gap-3 bg-shelf-bg rounded-lg px-4 py-3" data-testid="trash-item-row-{{ row.id }}" data-focus-spot>
             <input type="checkbox" name="item_id" value="{{ row.id }}" data-testid="trash-select-item-{{ row.id }}"
                    @change="recount" aria-label="{{ _('Select %(title)s', title=row.title) }}"
                    class="shrink-0 w-6 h-6 sm:w-4 sm:h-4 accent-shelf-accent">
@@ -104,14 +104,14 @@
                 <p class="text-xs text-shelf-muted mt-0.5">{{ _('Deleted %(date)s', date=row.deleted_at[:10]) }}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                <button type="button" data-testid="trash-restore-item-{{ row.id }}"
+                <button type="button" id="trash-restore-item-{{ row.id }}" data-testid="trash-restore-item-{{ row.id }}" aria-label="{{ _('Restore') }}: {{ row.title }}"
                         hx-post="{{ base_path }}/api/trash/items/{{ row.id }}/restore"
                         hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                         class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
                     {{ _('Restore') }}
                 </button>
                 {% if user and user.role == 'admin' %}
-                <button type="button" data-testid="trash-delete-item-{{ row.id }}"
+                <button type="button" data-testid="trash-delete-item-{{ row.id }}" aria-label="{{ _('Delete permanently') }}: {{ row.title }}"
                         hx-delete="{{ base_path }}/api/trash/items/{{ row.id }}"
                         hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                         hx-confirm="{{ _("Delete '%(title)s' permanently? This cannot be undone.", title=row.title) }}"
@@ -140,7 +140,7 @@
             </h3>
             <div class="space-y-2">
                 {% for copy in group.copies %}
-                <div class="flex flex-wrap items-center gap-3" data-testid="trash-copy-row-{{ copy.id }}">
+                <div class="flex flex-wrap items-center gap-3" data-testid="trash-copy-row-{{ copy.id }}" data-focus-spot>
                     <div class="min-w-0 basis-full sm:flex-1">
                         <p class="text-sm text-shelf-text flex items-center gap-2 flex-wrap">
                             <span>{{ _('Copy #%(n)s', n=copy.copy_number) }}</span>
@@ -152,14 +152,14 @@
                         <p class="text-xs text-shelf-muted mt-0.5">{{ copy.location_name or _('No location') }} · {{ _('Deleted %(date)s', date=copy.deleted_at[:10]) }}</p>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" data-testid="trash-restore-copy-{{ copy.id }}"
+                        <button type="button" id="trash-restore-copy-{{ copy.id }}" data-testid="trash-restore-copy-{{ copy.id }}" aria-label="{{ _('Restore') }}: {{ group.item_title }}, {{ _('Copy #%(n)s', n=copy.copy_number) }}"
                                 hx-post="{{ base_path }}/api/trash/copies/{{ copy.id }}/restore"
                                 hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                                 class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
                             {{ _('Restore') }}
                         </button>
                         {% if user and user.role == 'admin' %}
-                        <button type="button" data-testid="trash-delete-copy-{{ copy.id }}"
+                        <button type="button" data-testid="trash-delete-copy-{{ copy.id }}" aria-label="{{ _('Delete permanently') }}: {{ group.item_title }}, {{ _('Copy #%(n)s', n=copy.copy_number) }}"
                                 hx-delete="{{ base_path }}/api/trash/copies/{{ copy.id }}"
                                 hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                                 hx-confirm="{{ _("Delete copy #%(number)s of '%(title)s' permanently? This cannot be undone.", number=copy.copy_number, title=group.item_title) }}"

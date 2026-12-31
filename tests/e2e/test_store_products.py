@@ -354,8 +354,12 @@ def test_the_line_of_unsaved_codes_stays_until_it_is_dismissed(shop, browser, se
             expect(line).to_be_hidden()
             sync_the_old_queue()
         _scan(pg, in_trash)  # a new scan clears the line as well
-        # Only the page that did the sync knows about Trash.
-        expect(pg.locator("#verdict-label")).to_have_text("NOT IN LIBRARY" if old_page else "IN TRASH")
+        expect(pg.locator("#verdict-label")).to_have_text("IN TRASH")
+        ctx.set_offline(True)  # the device keeps the list, so it knows this too
+        _scan(pg, UNKNOWN_EAN)
+        expect(pg.locator("#verdict-label")).to_have_text("NOT IN LIBRARY")
+        _scan(pg, in_trash)
+        expect(pg.locator("#verdict-label")).to_have_text("IN TRASH")
         expect(line).to_be_hidden()
         assert _stored_queue(pg) == []
         assert_page_clean(pg)
@@ -375,4 +379,41 @@ def test_the_title_search_counts_volumes(shop, browser, setup_admin):
         expect(_results(pg).locator("p:first-child")).to_have_text(
             ["Zseries Season 1", "Zseries Season 2", "Zseries Season 10"])
     finally:
+        ctx.close()
+
+
+def test_a_disc_restored_while_the_page_is_open_is_owned_at_the_next_scan(shop, browser, setup_admin):
+    """Without a connection the stored list answers. What is said is in test_announce_browse.py."""
+    ean = "5010000000042"
+    item = insert_item(shop["data_dir"], title="Zback", media_type="dvd", upc=ean, deleted_at="2026-12-20 00:00:00")
+
+    def trashed_since(when):
+        with sqlite3.connect(f"{shop['data_dir']}/shelf.db") as conn:
+            conn.execute("UPDATE items SET deleted_at = ? WHERE id = ?", (when, item))
+
+    ctx = browser.new_context(locale="en-US", service_workers="block")
+    try:
+        pg = _open(shop, ctx, setup_admin)
+        label = pg.locator("#verdict-label")
+        _scan(pg, ean)
+        expect(label).to_have_text("IN TRASH")
+        pg.wait_for_load_state("networkidle")
+        trashed_since(None)
+        _scan(pg, UNKNOWN_EAN)
+        _scan(pg, ean)
+        expect(label).to_have_text("OWNED")
+        expect(pg.locator("#verdict-title")).to_have_text("Zback")
+
+        trashed_since("2026-12-21 00:00:00")
+        pg.reload()
+        expect(pg.get_by_test_id("status-line")).to_contain_text("online")
+        trashed_since(None)
+        pg.route("**/api/store/data", lambda route: route.abort("failed"))
+        _scan(pg, ean)
+        expect(label).to_have_text("IN TRASH")
+        assert_page_clean(pg)
+    finally:
+        trashed_since("2026-12-21 00:00:00")
+        with sqlite3.connect(f"{shop['data_dir']}/shelf.db") as conn:
+            conn.execute("DELETE FROM items WHERE id = ?", (item,))
         ctx.close()

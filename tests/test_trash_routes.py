@@ -282,7 +282,11 @@ class TestPurgeCopy:
             if r["id"] != secondary
         }
 
-        assert admin_client.delete(f"/api/trash/copies/{secondary}").status_code == 200
+        resp = admin_client.delete(f"/api/trash/copies/{secondary}")
+        assert resp.status_code == 200
+        # Said, and with no row left the focus goes to the link above the list.
+        assert "Permanently deleted 1 row." in resp.headers["HX-Trigger"]
+        assert "trash-filter" in resp.headers["HX-Trigger-After-Settle"]
         assert _physical_copy(db, secondary) is None
         after = {
             r["id"]: r["is_primary"]
@@ -318,7 +322,10 @@ class TestEmptyExpired:
     def test_purges_only_what_is_past_the_window(self, admin_client, db):
         old, new, live_copy, gone_item, gone_copy = self._seed(db)
 
-        assert admin_client.post("/api/trash/empty-expired").status_code == 200
+        resp = admin_client.post("/api/trash/empty-expired")
+        assert resp.status_code == 200
+        assert any(f'"trash-restore-item-{left}"' in resp.headers["HX-Trigger-After-Settle"]
+                   for left in (new, gone_item))
         assert _physical_item(db, old) is None
         assert _physical_item(db, new) is not None
         assert _physical_copy(db, live_copy) is None
@@ -671,3 +678,15 @@ class TestBulkRestore:
         assert resp.status_code == 200
         assert "Restored 1 item." in resp.text
         assert "already restored" not in resp.text
+
+
+def test_each_button_in_trash_names_its_item(admin_client, db):
+    item = _item(db, title="Named Item")
+    holder, copies = _item_with_copies(db, "Named Holder")
+    db.commit()
+    admin_client.delete(f"/api/items/{item}")
+    admin_client.delete(f"/api/items/{holder}/copies/{copies[1]}")
+    html = admin_client.get("/trash").text
+    for name in ("Restore: Named Item", "Delete permanently: Named Item",
+                 "Restore: Named Holder, Copy #2", "Delete permanently: Named Holder, Copy #2"):
+        assert f'aria-label="{name}"' in html

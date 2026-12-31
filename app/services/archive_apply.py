@@ -26,6 +26,7 @@ from app.services import item_copies
 from app.services import covers
 from app.services import locations as locations_svc
 from app.services import item_write
+from app.services import reading
 from app.services import series_defaults
 from app.services.item_write import insert_item, update_item_fields, was_restored
 
@@ -529,6 +530,8 @@ class ImportRun:
     pre_import_max_id: int = 0
     paired: object = None  # archive_pairs.Paired
     set_aside: list[tuple[str, str]] = field(default_factory=list)
+    # Ref keys whose future finish date is in `errors`, so their reads do not repeat it.
+    finish_reported: set = field(default_factory=set)
 
     def get_tag_id(self, name):
         key = (name or "").strip().casefold()
@@ -955,6 +958,10 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     if raw_asin and asin_val is None:
         run.errors.append(archive_messages.record(
             archive_id, archive_messages.without_asin(raw_asin), title))
+    if reading.in_future(item.get("date_finished")):
+        run.errors.append(archive_messages.record(
+            archive_id, archive_messages.without_finish_date(), title))
+        run.finish_reported.add(archive_plan._ref_key(archive_id))
 
     if existing:
         return _apply_update(run, existing, item_norm, item_tag_names, loc_name,

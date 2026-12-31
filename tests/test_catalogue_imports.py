@@ -329,6 +329,12 @@ class TestLibraryThingCollections:
         assert norm["reading_status"] == "read"
         assert norm["date_finished"] == "2023-08-15"
 
+    def test_a_date_in_the_future_still_marks_the_row_as_read(self):
+        norm = normalize_librarything(_lt_row(collections="Your Library", date_read="2099/08/15"))
+        assert (norm["reading_status"], norm["date_finished"]) == ("read", None)
+        norm = normalize_librarything(_lt_row(collections="Your Library", date_read="soon"))
+        assert (norm["reading_status"], norm["date_finished"]) == (None, None)
+
 
 class TestLibraryThingAuthors:
     def test_author_first_last_alias_when_primary_blank(self):

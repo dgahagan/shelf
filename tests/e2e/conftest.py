@@ -849,6 +849,23 @@ def browser(playwright_instance):
 
 _PAGE_ERRORS_ATTR = "_shelf_page_errors"
 _ALPINE_WARNINGS_ATTR = "_shelf_alpine_warnings"
+# What a rejected promise held when that was no Error. The browser then names only
+# its class in the pageerror ("Object"). Printed below the errors, and never counted.
+_REJECTIONS_ATTR = "_shelf_rejections"
+_REJECTION_MARK = "[shelf e2e] unhandled rejection: "
+_REJECTION_SCRIPT = """(() => {
+    const debug = console.debug.bind(console);
+    window.addEventListener('unhandledrejection', (event) => {
+        let kind = '', text = '';
+        try {
+            const why = event.reason;
+            if (why instanceof Error) return;
+            kind = Object.prototype.toString.call(why);
+            text = why !== null && typeof why === 'object' ? JSON.stringify(why) : String(why);
+        } catch (e) { text += ' (not readable as JSON)'; }
+        try { debug(%s + kind + ' ' + String(text).slice(0, 500)); } catch (e) {}
+    });
+})();""" % json.dumps(_REJECTION_MARK)
 # T4 (alpine-component-load-failure): two more recorders, read only on the
 # path where assert_page_clean() is about to raise — see _diagnostics_block
 # below. Kept as separate lists (rather than folded into the two above) so a
@@ -874,6 +891,7 @@ _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _RECORDER_ATTRS = (
     _PAGE_ERRORS_ATTR,
     _ALPINE_WARNINGS_ATTR,
+    _REJECTIONS_ATTR,
     _REQUEST_FAILURES_ATTR,
     _RESPONSE_ERRORS_ATTR,
     _CONSOLE_ERRORS_ATTR,
@@ -1014,6 +1032,7 @@ def attach_page_guard(pg):
     """
     errors: list[str] = []
     warnings: list[str] = []
+    rejections: list[str] = []
     request_failures: list[str] = []
     response_errors: list[str] = []
     console_errors: list[str] = []
@@ -1045,6 +1064,9 @@ def attach_page_guard(pg):
 
     def _on_console(msg):
         text = msg.text
+        if text.startswith(_REJECTION_MARK):
+            rejections.append(text[len(_REJECTION_MARK):])
+            return
         if "Alpine Expression Error" in text:
             warnings.append(text)
         try:
@@ -1084,6 +1106,10 @@ def attach_page_guard(pg):
         except Exception:
             pass
 
+    try:
+        pg.add_init_script(_REJECTION_SCRIPT)
+    except Exception:
+        pass  # the errors are still recorded, only without this detail
     pg.on("pageerror", lambda err: errors.append(str(err)))
     pg.on("console", _on_console)
     pg.on("requestfailed", _on_request_failed)
@@ -1091,6 +1117,7 @@ def attach_page_guard(pg):
     pg.on("request", _on_request)
     setattr(pg, _PAGE_ERRORS_ATTR, errors)
     setattr(pg, _ALPINE_WARNINGS_ATTR, warnings)
+    setattr(pg, _REJECTIONS_ATTR, rejections)
     setattr(pg, _REQUEST_FAILURES_ATTR, request_failures)
     setattr(pg, _RESPONSE_ERRORS_ATTR, response_errors)
     setattr(pg, _CONSOLE_ERRORS_ATTR, console_errors)
@@ -1362,6 +1389,10 @@ def assert_page_clean(pg):
     if warnings:
         detail += "\n\nAlpine expression warnings (these name the failing expression):\n"
         detail += "\n".join(f"  - {w}" for w in warnings)
+    rejections = getattr(pg, _REJECTIONS_ATTR, [])
+    if rejections:
+        detail += "\n\nUnhandled promise rejections that held no Error:\n"
+        detail += "\n".join(f"  - {r}" for r in rejections)
     message = f"{len(errors)} uncaught page error(s) on {pg.url}:\n{detail}"
     message += _diagnostics_block(pg)
     label = _env_fault_label(pg)

@@ -375,7 +375,10 @@ passes all three. Assert on the heading, row or control the test is named for.
   server gets `role="alert"`. Never give one element both, and do not mark a message
   that also raises a toast: it would be said twice. `tests/test_announce.py` fails on
   red text shown by Alpine without a mark, and on a second way into the toast
-  container. The rest of the rule is in [architecture.md](architecture.md), *Frontend*.
+  container. A save that opens another
+  page leaves its message for that page with `next_page.say` (`app/next_page.py`); a
+  toast on the page that goes is never heard. The rest of
+  the rule is in [architecture.md](architecture.md), *Frontend*.
 - **Name the theme's colours, never a fixed one.** Shelf has a light and a dark
   theme, and you see only the one your device has. Use the `shelf-*` classes, and
   `var(--shelf-…)` in a style or an SVG. The values stand in one list in

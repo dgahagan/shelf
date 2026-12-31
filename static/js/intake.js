@@ -365,10 +365,12 @@ function intakePage() {
                     body: form,
                 });
                 if (gen !== this.photoGeneration) return;
-                var data = await readReply(resp);
+                var refused = await refusalSentence(resp);
+                if (gen !== this.photoGeneration) return;
+                var data = refused ? null : await readReply(resp);
                 if (gen !== this.photoGeneration) return;
                 if (!data) {
-                    this.error = t('Analysis failed: the server did not answer as expected. Try again.');
+                    this.error = refused || t('Analysis failed: the server did not answer as expected. Try again.');
                 } else if (data.ok) {
                     this.needsChoice = false;
                     this.books = data.books.map(b => ({
@@ -394,6 +396,7 @@ function intakePage() {
 
         // Called from @change/@input in the review list: the Alpine CSP build
         // cannot evaluate the nested assignment x-model="book.title" would need.
+        includeName(book) { return t('Include') + ': ' + (book.title || ''); },
         toggleInclude(i) {
             this.books[i].include = !this.books[i].include;
         },
@@ -496,13 +499,14 @@ function intakePage() {
                         tags: tags,
                     }),
                 });
-                var data = await readReply(resp);
+                var refused = await refusalSentence(resp);
+                var data = refused ? null : await readReply(resp);
                 // A stale add writes nothing to the new photo's page, but its
                 // outcome is still told: silence would invite a second add.
                 var current = gen === this.photoGeneration;
                 if (!data) {
                     // Each row is saved on its own, so some may be in already.
-                    var unanswered = t('Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again.');
+                    var unanswered = refused || t('Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again.');
                     if (current) this.error = unanswered;
                     else showToast(unanswered, 'error');
                 } else if (data.ok) {

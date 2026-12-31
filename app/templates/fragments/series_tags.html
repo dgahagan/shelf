@@ -2,26 +2,29 @@
    `series_name` and `series_tags`, from series_defaults.for_page. The four routes in
    app/routers/series_tags.py answer with this whole fragment. Each sender keeps the
    page, and says why, when the person is signed out or may no longer edit
-   (`data-keep-signed-out`, app.js). #}
+   (`data-keep-signed-out`, app.js). An answer swaps the list and the notes below it and
+   leaves the field alone, as in item_tags.html. #}
 {% set can_edit = user and user.role in ('admin', 'editor') %}
 <div id="series-tags" class="mb-6" data-testid="series-tags">
     {% if series_tags.tags or can_edit %}
-    <p class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Tags for this series') }}</p>
-    <div class="flex flex-wrap items-center gap-2">
+    <h2 class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Tags for this series') }}</h2>
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ _('Tags for this series') }}" data-focus-spot>
+        <span id="series-tag-list" class="contents">
         {% for tag in series_tags.tags %}
         <span class="inline-flex items-center gap-1 max-w-full px-2.5 py-1 bg-shelf-accent/10 text-shelf-accent2 border border-shelf-accent/20 rounded-full text-xs" data-testid="series-tag">
             <a href="{{ base_path }}/browse?tag={{ tag.name|urlencode }}" class="min-w-0 wrap-anywhere hover:text-shelf-accent transition-colors">{{ tag.name }}</a>
             {% if can_edit %}
-            <button type="button" hx-delete="{{ base_path }}/api/series/{{ series_name|path_segment }}/tags/{{ tag.id }}"
-                    hx-target="#series-tags" hx-swap="outerHTML" data-keep-signed-out
+            <button type="button" id="series-tag-remove-{{ tag.id }}" hx-delete="{{ base_path }}/api/series/{{ series_name|path_segment }}/tags/{{ tag.id }}"
+                    hx-target="#series-tag-list" hx-select="#series-tag-list" hx-select-oob="#series-tag-notes" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                     class="inline-flex items-center justify-center w-6 h-6 shrink-0 -my-1 -mr-2 hover:text-shelf-error"
-                    title="{{ _('Remove tag') }}" aria-label="{{ _('Remove tag') }}: {{ tag.name }}">&times;</button>
+                    title="{{ _('Remove tag') }}: {{ tag.name }}" aria-label="{{ _('Remove tag') }}: {{ tag.name }}">&times;</button>
             {% endif %}
         </span>
         {% endfor %}
+        </span>
         {% if can_edit %}
-        <form hx-post="{{ base_path }}/api/series/{{ series_name|path_segment }}/tags" hx-target="#series-tags" hx-swap="outerHTML" data-keep-signed-out class="inline-flex items-center gap-1">
-            <input type="text" name="name" list="series-tag-suggestions" placeholder="{{ _('+ tag') }}" aria-label="{{ _('Tags for this series') }}"
+        <form data-tag-add hx-post="{{ base_path }}/api/series/{{ series_name|path_segment }}/tags" hx-target="#series-tag-list" hx-select="#series-tag-list" hx-select-oob="#series-tag-notes" hx-swap="outerHTML" data-keep-signed-out class="inline-flex items-center gap-1">
+            <input type="text" id="series-tag-name" name="name" list="series-tag-suggestions" placeholder="{{ _('+ tag') }}" aria-label="{{ _('Add tag') }}"
                    maxlength="40" autocomplete="off" data-narrow-ok
                    class="w-24 bg-shelf-bg border border-shelf-border rounded-full px-2.5 py-1 text-xs text-shelf-text focus:ring-1 focus:ring-shelf-accent focus:border-transparent outline-hidden">
             <datalist id="series-tag-suggestions">
@@ -32,19 +35,21 @@
         </form>
         {% endif %}
     </div>
+    <div id="series-tag-notes">
     {% if can_edit and series_tags.tags %}
     <p class="text-xs text-shelf-muted mt-2">{{ _('A book that joins this series gets these tags.') }}</p>
     {% if series_tags.lacking %}
-    <button type="button" hx-post="{{ base_path }}/api/series/{{ series_name|path_segment }}/tags/apply" hx-target="#series-tags" hx-swap="outerHTML" data-keep-signed-out hx-disabled-elt="this"
+    <button type="button" hx-post="{{ base_path }}/api/series/{{ series_name|path_segment }}/tags/apply" hx-target="#series-tag-list" hx-select="#series-tag-list" hx-select-oob="#series-tag-notes" hx-swap="outerHTML" data-keep-signed-out="nothing-typed" hx-disabled-elt="this"
             hx-confirm="{{ ngettext('Add %(tags)s to %(num)s book? Tags it already has stay.', 'Add %(tags)s to %(num)s books? Books that have them stay as they are.', series_tags.lacking, tags=series_tags.tags|map(attribute='name')|join(', ')) }}"
             class="mt-2 w-full sm:w-auto px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs disabled:opacity-50" data-testid="series-tags-apply">{{ ngettext('Add to %(num)s book', 'Add to %(num)s books', series_tags.lacking) }}</button>
     {% else %}
     <p class="text-xs text-shelf-muted mt-1" data-testid="series-tags-done">{{ _('All books in this series have these tags.') }}</p>
     {% endif %}
     {% endif %}
+    </div>
     {% endif %}
     {% if can_edit and series_tags.locations %}
-    <form hx-post="{{ base_path }}/api/series/{{ series_name|path_segment }}/default-location" hx-target="#series-tags" hx-swap="outerHTML" data-keep-signed-out hx-disabled-elt="find button" class="mt-4">
+    <form hx-post="{{ base_path }}/api/series/{{ series_name|path_segment }}/default-location" hx-target="#series-tag-list" hx-select="#series-tag-list" hx-select-oob="#series-tag-notes" hx-swap="outerHTML" data-keep-signed-out hx-disabled-elt="find button" class="mt-4">
         <label for="series-default-location" class="block text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Default location') }}</label>
         <div class="flex flex-wrap items-center gap-2">
             <select id="series-default-location" name="location_id" autocomplete="off" data-narrow-ok

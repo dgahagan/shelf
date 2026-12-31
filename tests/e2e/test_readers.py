@@ -274,7 +274,50 @@ def test_a_tab_left_open_reloads_with_the_banner_when_shown(live_server, browser
         expect(page_a.get_by_test_id("reading-as-banner")).to_be_visible()
         expect(page_a.get_by_test_id("reading-as-name")).to_have_text(f"Reading as {name}")
         assert page_a.locator('meta[name="shelf-reading-as"]').get_attribute("content") == str(reader_id)
+        expect(page_a.locator("#toast-container")).to_have_text(
+            "“Reading as” was changed in another tab, so this page was loaded again.")
 
+        _back_to_me(page_b, base)
+        assert_page_quiet(page_a)
+        assert_page_quiet(page_b)
+    finally:
+        ctx.close()
+
+
+def test_a_changed_edit_form_is_not_loaded_again_and_saves_after_the_switch_back(live_server, browser, world):
+    base = live_server["url"]
+    ctx, page_b = _login(browser, base, world["creds"])
+    page_a = attach_page_guard(ctx.new_page())
+    shown = "() => document.dispatchEvent(new Event('visibilitychange'))"
+    edit = f"{base}/item/{world['item_id']}/edit"
+    try:
+        reader_id = _create_reader(page_b, base, world, f"Mona {world['tag']}")
+        page_a.goto(edit)
+        page_a.wait_for_load_state("networkidle")
+        page_a.locator("#notes").fill("Typed with care")
+        _switch_to(page_b, base, reader_id)
+        page_a.evaluate("window.__samePage = true")
+        page_a.evaluate(shown)
+        page_a.evaluate(shown)  # said once
+        expect(page_a.locator("#toast-container > *")).to_have_text([
+            "“Reading as” was changed in another tab. What you typed is still here. Switch back there "
+            "to save it, or reload this page to go on without it."])
+        expect(page_a.locator("#notes")).to_have_value("Typed with care")
+        assert page_a.evaluate("window.__samePage") is True
+
+        _back_to_me(page_b, base)
+        page_a.evaluate(shown)
+        with page_a.expect_navigation(url=f"{base}/item/{world['item_id']}"):
+            page_a.get_by_test_id("save-btn").click()
+        expect(page_a.get_by_text("Typed with care")).to_be_visible()
+
+        # Nothing typed: the page is loaded again, as any other.
+        page_a.goto(edit)
+        page_a.wait_for_load_state("networkidle")
+        _switch_to(page_b, base, reader_id)
+        with page_a.expect_navigation():
+            page_a.evaluate(shown)
+        expect(page_a.get_by_test_id("reading-as-banner")).to_be_visible()
         _back_to_me(page_b, base)
         assert_page_quiet(page_a)
         assert_page_quiet(page_b)

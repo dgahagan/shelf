@@ -72,7 +72,9 @@
     // Resolves to {ok, message}; never rejects.
     function settle(pending) {
         return pending.then(function (resp) {
-            return resp.json().then(
+            return refusalSentence(resp).then(function (refused) {
+                return refused ? {message: refused} : resp.json();
+            }).then(
                 function (data) { return {status: resp.status, data: data}; },
                 function () { return {status: resp.status, data: null}; }
             );

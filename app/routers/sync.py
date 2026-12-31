@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.responses import StreamingResponse
 
-from app import i18n
+from app import i18n, next_page
 from app.auth import require_server_admin
 from app.features import require_feature
 from app import household
@@ -343,7 +343,7 @@ async def sync_audiobookshelf_stream(request: Request):
 
 
 @router.post("/audiobookshelf/schedule")
-async def set_sync_schedule(interval: str = Form("off")):
+async def set_sync_schedule(request: Request, interval: str = Form("off")):
     """Set the Audiobookshelf sync schedule. Values: off, daily, weekly."""
     if interval not in ("off", "daily", "weekly"):
         return JSONResponse(
@@ -355,4 +355,4 @@ async def set_sync_schedule(interval: str = Form("off")):
             "ON CONFLICT(key) DO UPDATE SET value = ?",
             (interval, interval),
         )
-    return RedirectResponse(url="/settings", status_code=303)
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), i18n.gettext("Saved"))

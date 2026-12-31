@@ -1569,6 +1569,7 @@ templates.env.globals["cover_shape"] = cover_shape
 templates.env.globals["browse_creator_label"] = browse_creator_label
 # Browse's hx-include lists are derived, not written — see app/browse_filters.py.
 templates.env.globals["filter_includes"] = browse_filters.filter_includes
+templates.env.globals["filter_label"] = browse_filters.filter_label
 templates.env.globals["browse_filter_config"] = browse_filters.client_config
 # Browse's list-view column set is derived, not written — see app/browse_columns.py.
 templates.env.globals["browse_columns"] = browse_columns.COLUMNS

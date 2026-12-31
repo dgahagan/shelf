@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.responses import StreamingResponse
 
 from app import browse_filters
-from app import background, household, i18n, numbers, row_ids
+from app import background, household, i18n, next_page, numbers, row_ids
 from app.i18n import NC_
 from app.auth import require_role, require_server_admin
 
@@ -1127,6 +1127,8 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
     fields = {}
     pushed_item = None
     drawn_empty = str(form.get("drawn_empty") or "").split()
+    if not str(form.get("title", "-")).strip():
+        return Refusal("blank_title")
     try:
         for key in ("title", "subtitle", "authors", "isbn", "upc", "media_type", "publisher",
                     "publish_year", "page_count", "description", "series_name",
@@ -1392,7 +1394,8 @@ async def set_reading_status(request: Request, item_id: row_ids.RowId, status: s
         {"item": item, "reading_history": reading_history, "finish_panel": finish_panel},
     )
     resp.headers["HX-Trigger"] = items_common._toast_header(message, events=("reads-changed",))
-    return resp
+    # Clear status is gone with its status; every other button is still there.
+    return items_common.with_focus(resp, None if status else f"status-want-to-read-{item_id}")
 
 
 async def _push_status_to_hardcover(item_id: int, status: str):
@@ -1506,17 +1509,23 @@ async def backfill_synopses_stream(request: Request, _=Depends(require_role("adm
 
 
 @router.delete("/items/{item_id}")
-async def delete_item(item_id: row_ids.RowId, _=Depends(require_role("editor"))):
+async def delete_item(request: Request, item_id: row_ids.RowId, _=Depends(require_role("editor"))):
     """Move one item to Trash. Reversible from the Trash page: its copies,
     loans, tags, links and scan history stay attached and return with it.
     A second call on the same id is a no-op and still answers 200."""
     with get_db() as db:
         row = db.execute("SELECT title FROM items_live WHERE id = ?", (item_id,)).fetchone()
-        title = row["title"] if row else i18n.gettext("Item")
-        item_write.trash_item(db, item_id)
+        title = row["title"] if row else ""
+        moved = item_write.trash_item(db, item_id)
     resp = HTMLResponse('{"ok": true}', headers={"Content-Type": "application/json"})
-    resp.headers["HX-Trigger"] = items_common._toast_header(
-        i18n.gettext("Moved to Trash: %(title)s") % {"title": title[:50]})
+    if not moved:  # another tab was first: nothing to report
+        return resp
+    message = i18n.gettext("Moved to Trash: %(title)s") % {"title": title[:50]}
+    if request.headers.get("HX-Request") == "true":
+        # The item page goes to Browse at once, and a toast would go with it.
+        next_page.say(request, resp, message)
+    else:
+        resp.headers["HX-Trigger"] = items_common._toast_header(message)
     return resp
 
 

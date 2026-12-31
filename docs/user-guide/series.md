@@ -127,7 +127,8 @@ then appear under the card, each with a **+ Wishlist** button. On a
 [series' own page](#a-series-own-page) they show without a click, from the
 list the last check stored. This is the feature that turns a wishlist into a
 completion list. Shelf reads the first 1,000 entries of a series. When a series
-fills that limit, the result says that it may have more.
+fills that limit, the result says that it may have more, and the series gets no
+**Complete** badge by itself, also when you own all of those entries.
 
 You may hold such a volume already, for example under another series name or on your
 wishlist under another title. Then **+ Wishlist** adds nothing. It says **Already in your

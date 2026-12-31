@@ -65,6 +65,22 @@ class TestChartBuilders:
         assert "Nothing here" in svg
         assert "<path" not in svg
 
+    @pytest.mark.parametrize("chart", [column_chart, area_chart, hbar_chart])
+    def test_a_chart_is_hidden_from_a_screen_reader_that_gets_its_numbers(self, chart):
+        html = chart([("A & B", 5), ("2024", 1200)], value_prefix="$", name="Price <now>")
+        assert html.startswith("<svg") and 'aria-hidden="true"' in html.split(">")[0]
+        assert 'role="img"' not in html
+        assert html.endswith('<ul class="sr-only" aria-label="Price &lt;now&gt;">'
+                             '<li>A &amp; B: $5</li><li>2024: $1,200</li></ul>')
+
+    @pytest.mark.parametrize("chart", [column_chart, area_chart, hbar_chart])
+    def test_an_empty_chart_has_its_words_outside_the_picture(self, chart):
+        html = chart([], empty_message="No items yet", name="Growth")
+        assert html.split("</svg>")[1] == '<p class="sr-only">No items yet</p>'
+
+    def test_a_single_point_is_told_once(self):
+        assert area_chart([("2024-01", 10)], name="Growth").count("<li>") == 1
+
     def test_area_chart_endpoint_label(self):
         svg = area_chart([("2024-01", 10), ("2024-02", 25), ("2024-03", 40)])
         assert "polyline" in svg and "polygon" in svg

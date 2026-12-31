@@ -32,7 +32,7 @@
                 {% else %}
                 <button type="button" hx-post="{{ base_path }}/api/shelf-fill/sessions/{{ s.id }}/reopen" hx-target="#fill-session-list" hx-swap="outerHTML" class="text-shelf-accent2 hover:text-shelf-accent">{{ _('Reopen') }}</button>
                 {% endif %}
-                <button type="button" hx-delete="{{ base_path }}/api/shelf-fill/sessions/{{ s.id }}" hx-target="#fill-session-list" hx-swap="outerHTML"
+                <button type="button" aria-label="{{ _('Delete') }}: {{ s.name }}" hx-delete="{{ base_path }}/api/shelf-fill/sessions/{{ s.id }}" hx-target="#fill-session-list" hx-swap="outerHTML"
                         hx-confirm="{% if s.open_decisions %}{{ ngettext('Delete this session? %(num)s scan to decide goes with it. Items and shelf positions stay as they are.', 'Delete this session? %(num)s scans to decide go with it. Items and shelf positions stay as they are.', s.open_decisions) }}{% else %}{{ _('Delete this session? Items and shelf positions stay as they are.') }}{% endif %}"
                         class="text-shelf-muted hover:text-shelf-error">{{ _('Delete') }}</button>
             </div>

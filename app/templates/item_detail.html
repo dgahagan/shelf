@@ -156,7 +156,7 @@
 
                 {% if item.description %}
                 <div class="mb-6" x-data="{ expanded: false }">
-                    <h3 class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Synopsis') }}</h3>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Synopsis') }}</h2>
                     {% set clean_desc = item.description|strip_html %}
                     <div class="text-sm text-shelf-text leading-relaxed whitespace-pre-line"
                          :class="expanded ? '' : 'line-clamp-5'">{{ clean_desc }}</div>
@@ -261,7 +261,7 @@
                 {% if item.media_type in status_media_types or item.reading_status or item.rating or (reading_history and reading_history.reads) %}
                 <!-- Status -->
                 <div class="mb-6">
-                    <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Status') }}</p>
+                    <h2 class="text-sm font-medium text-shelf-muted mb-2">{{ _('Status') }}</h2>
                     {% include "fragments/reading_status.html" %}
                 </div>
                 {{ finished_by_line('-mt-3 mb-6') }}
@@ -287,7 +287,7 @@
                 {% if feature_on('lending') and ((user and user.role in ('admin', 'editor')) or current_checkout or checkout_history or can_request_borrow or own_borrow_request or borrow_notice) %}
                 <!-- Lending -->
                 <div class="mb-6" x-data="{ showLendForm: false }">
-                    <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Lending') }}</p>
+                    <h2 class="text-sm font-medium text-shelf-muted mb-2">{{ _('Lending') }}</h2>
                     {% if current_checkout %}
                     <div class="bg-shelf-warning/10 border border-shelf-warning/30 rounded-lg p-3 text-sm">
                         <p>{{ _('Lent to') }} <span class="font-medium text-shelf-warning">{{ current_checkout.borrower_name }}</span>
@@ -305,19 +305,19 @@
                         {% endif %}
                     </div>
                     {% elif user and user.role in ('admin', 'editor') %}
-                    <button @click="showLendForm = !showLendForm"
+                    <button type="button" @click="showLendForm = !showLendForm" :aria-expanded="showLendForm"
                             class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-muted rounded-lg text-xs hover:border-shelf-accent/50 transition-colors">
                         {{ _('Lend this item') }}
                     </button>
+                    {% if borrowers %}
                     <div x-show="showLendForm" x-transition class="mt-2" style="display:none">
-                        {% if borrowers %}
                         <form action="{{ base_path }}/api/items/{{ item.id }}/checkout" method="post" class="flex flex-wrap gap-2 items-end">
-                            <select name="borrower_id" required class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
+                            <select name="borrower_id" aria-label="{{ _('Borrower') }}" required class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                                 {% for b in borrowers %}
                                 <option value="{{ b.id }}">{{ b.name }}{% if b.user_id %} ({{ _('Shelf account') }}){% endif %}</option>
                                 {% endfor %}
                             </select>
-                            <select name="due_days" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
+                            <select name="due_days" aria-label="{{ _('Due') }}" class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
                                 <option value="14">{{ _('2 weeks') }}</option>
                                 <option value="7">{{ _('1 week') }}</option>
                                 <option value="30">{{ _('1 month') }}</option>
@@ -325,10 +325,11 @@
                             </select>
                             <button type="submit" class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs">{{ _('Check Out') }}</button>
                         </form>
-                        {% else %}
-                        <p class="text-xs text-shelf-muted">{{ _('Add borrowers in <a href="%(settings_url)s" class="text-shelf-accent2">Settings</a> first.', settings_url=base_path ~ '/settings') }}</p>
-                        {% endif %}
                     </div>
+                    {% else %}
+                    {# Shown by itself, or announce.js does not see it appear. #}
+                    <p data-announce="status" x-show="showLendForm" x-transition class="mt-2 text-xs text-shelf-muted" style="display:none">{{ _('Add borrowers in <a href="%(settings_url)s" class="text-shelf-accent2">Settings</a> first.', settings_url=base_path ~ '/settings') }}</p>
+                    {% endif %}
                     {% elif can_request_borrow and not own_borrow_request %}
                     <form action="{{ base_path }}/api/items/{{ item.id }}/borrow-request" method="post"
                           class="flex flex-wrap gap-2 items-end" data-testid="borrow-request-form">
@@ -397,7 +398,7 @@
                     </a>
                     {% endif %}
                     {% if user and user.role in ('admin', 'editor') %}
-                    <button hx-delete="{{ base_path }}/api/items/{{ item.id }}" hx-confirm="{{ _("Move '%(title)s' to Trash?", title=item.title) }}" data-after-request="goto-browse"
+                    <button hx-delete="{{ base_path }}/api/items/{{ item.id }}" hx-confirm="{{ _("Move '%(title)s' to Trash?", title=item.title) }}" hx-swap="none" data-after-request="goto-browse"
                             class="px-4 py-2 bg-shelf-error/20 text-shelf-error rounded-lg text-sm hover:bg-shelf-error/30 transition-colors">
                         {{ _('Delete') }}
                     </button>

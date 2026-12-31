@@ -20,6 +20,7 @@ FRAGMENT = Path(__file__).resolve().parents[1] / "app/templates/fragments/item_e
 
 # code -> (stored values, what is posted, words of its sentence as the page shows them)
 REFUSALS = {
+    "blank_title": ({}, {"title": " "}, "Title is required"),
     "invalid_isbn": ({}, {"isbn": "9780306406158"}, "check digit doesn't add up"),
     "invalid_upc": ({}, {"upc": "4006381333932"}, "isn't a valid retail barcode"),
     "date_order": ({}, {"date_started": "2026-02-02", "date_finished": "2026-01-01"},

@@ -163,11 +163,12 @@
             var fields = Array.from(data.entries());
             if (submitter && submitter.name) fields.push([submitter.name, submitter.value]);
             // The page may refuse the scan (no borrower, no shelf). The code then
-            // stays in its field.
+            // stays in its field, selected, so that the next scan takes its place and is
+            // not added behind it.
             var allowed = form.dispatchEvent(new CustomEvent('shelf:scan-submit', {
                 cancelable: true, detail: { values: valuesOf(fields) }
             }));
-            if (!allowed) return false;
+            if (!allowed) { from.select(); return false; }
             from.value = '';
             field.focus({ preventScroll: from !== field });
             byCamera = cameraOpen = false;
@@ -300,6 +301,8 @@
             form.querySelectorAll('[data-scan-queue-not-kept]').forEach(function (text) { text.hidden = kept; });
             // app.js does not leave a page with this mark for the sign-in page.
             form.toggleAttribute('data-scan-queue-memory-only', memoryOnly());
+            // app.js says that these are kept when it loads the page again. The scan that is out counts.
+            form.toggleAttribute('data-scan-queue-unanswered', !!(m || n || current));
             // app.js says less about each card while others wait.
             form.toggleAttribute('data-scan-queue-waiting', n > 0);
             tell(m);

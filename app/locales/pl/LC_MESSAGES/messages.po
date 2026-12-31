@@ -30,95 +30,123 @@ msgstr ""
 msgid "Switch back to yourself to do this."
 msgstr ""
 
-#: app/auth.py:801
+#: app/auth.py:797
+msgid "Your role in this library no longer allows this. Nothing was changed."
+msgstr ""
+
+#: app/auth.py:798
+msgid "Your account no longer allows this. Nothing was changed."
+msgstr ""
+
+#: app/auth.py:817
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: app/browse_columns.py:62 app/templates/fragments/music_match.html:35
+#: app/browse_columns.py:64
+msgid "Select"
+msgstr ""
+
+#: app/browse_columns.py:65
+msgid "Cover"
+msgstr ""
+
+#: app/browse_columns.py:66 app/templates/fragments/music_match.html:35
 #: app/templates/intake.html:216 app/templates/item_edit.html:77
 #: app/templates/location_order.html:42 app/templates/valuation_report.html:80
 msgid "Title"
 msgstr ""
 
-#: app/browse_columns.py:63 app/browse_filters.py:413 app/config.py:224
+#: app/browse_columns.py:67 app/browse_filters.py:418 app/config.py:224
 #: app/templates/valuation_report.html:81
 msgid "Author"
 msgstr ""
 
-#: app/browse_columns.py:64 app/browse_filters.py:396
-#: app/templates/browse.html:563 app/templates/valuation_report.html:83
+#: app/browse_columns.py:68 app/browse_filters.py:401
+#: app/templates/browse.html:55 app/templates/browse.html:61
+#: app/templates/browse.html:563
+#: app/templates/fragments/related_media_search.html:14
+#: app/templates/valuation_report.html:83
 msgid "Type"
 msgstr ""
 
-#: app/browse_columns.py:65 app/browse_filters.py:400
+#: app/browse_columns.py:69 app/browse_filters.py:405
+#: app/templates/browse.html:47 app/templates/browse.html:53
 #: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
+#: app/templates/fragments/manual_add_form.html:169
 #: app/templates/fragments/manual_add_form.html:171
 #: app/templates/fragments/scan_check.html:34 app/templates/intake.html:245
 #: app/templates/item_edit.html:24 app/templates/item_edit.html:290
-#: app/templates/item_edit.html:295
+#: app/templates/item_edit.html:295 app/templates/music.html:81
 msgid "Location"
 msgstr ""
 
-#: app/browse_columns.py:66 app/browse_filters.py:405
+#: app/browse_columns.py:70 app/browse_filters.py:410
+#: app/templates/browse.html:64 app/templates/browse.html:71
 #: app/templates/item_detail.html:264 app/templates/item_edit.html:113
 msgid "Status"
 msgstr ""
 
-#: app/browse_columns.py:67 app/browse_filters.py:406
+#: app/browse_columns.py:71 app/browse_filters.py:411
 msgid "Rating"
 msgstr ""
 
-#: app/browse_columns.py:68 app/templates/valuation_report.html:84
+#: app/browse_columns.py:72 app/templates/valuation_report.html:84
 msgid "Value"
 msgstr ""
 
-#: app/browse_columns.py:69 app/features.py:190 app/nav.py:51
+#: app/browse_columns.py:73 app/features.py:190 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:94
-#: app/templates/browse.html:84 app/templates/browse.html:496
+#: app/templates/browse.html:84 app/templates/browse.html:93
+#: app/templates/browse.html:95 app/templates/browse.html:496
 #: app/templates/fragments/manual_add_form.html:166
 #: app/templates/item_edit.html:22 app/templates/item_edit.html:206
 #: app/templates/item_edit.html:210 app/templates/location_order.html:42
 msgid "Series"
 msgstr ""
 
-#: app/browse_columns.py:70 app/config.py:198 app/services/audnexus.py:207
+#: app/browse_columns.py:74 app/config.py:198 app/services/audnexus.py:207
 #: app/services/duplicates.py:91
 msgid "Publisher"
 msgstr ""
 
-#: app/browse_columns.py:71 app/services/audnexus.py:208
+#: app/browse_columns.py:75 app/services/audnexus.py:208
 #: app/templates/fragments/manual_add_form.html:101
 #: app/templates/fragments/music_match.html:35 app/templates/item_edit.html:94
 msgid "Year"
 msgstr ""
 
-#: app/browse_columns.py:72 app/templates/fragments/page_launcher.html:10
+#: app/browse_columns.py:76 app/templates/fragments/page_launcher.html:10
 #: app/templates/item_edit.html:212 app/templates/share.html:12
 msgid "Pages"
 msgstr ""
 
-#: app/browse_columns.py:73 app/browse_filters.py:414
+#: app/browse_columns.py:77 app/browse_filters.py:419
 #: app/services/duplicates.py:80 app/templates/account.html:32
-#: app/templates/browse.html:99 app/templates/item_edit.html:98
+#: app/templates/browse.html:99 app/templates/browse.html:107
+#: app/templates/browse.html:109
+#: app/templates/fragments/manual_add_form.html:179
+#: app/templates/item_edit.html:98
 msgid "Language"
 msgstr ""
 
-#: app/browse_columns.py:74 app/templates/intake.html:149
+#: app/browse_columns.py:78 app/templates/intake.html:149
 #: app/templates/stats_wrapup.html:41
 msgid "Added"
 msgstr ""
 
-#: app/browse_columns.py:75 app/services/duplicates.py:89
+#: app/browse_columns.py:79 app/services/duplicates.py:89
+#: app/templates/fragments/manual_add_form.html:118
 #: app/templates/item_edit.html:357 app/templates/scan.html:166
 msgid "Platform"
 msgstr ""
 
-#: app/browse_columns.py:76
+#: app/browse_columns.py:80
 msgid "ISBN/UPC"
 msgstr ""
 
-#: app/browse_columns.py:77 app/templates/fragments/item_tags.html:3
+#: app/browse_columns.py:81 app/templates/fragments/item_tags.html:5
+#: app/templates/fragments/item_tags.html:7
 #: app/templates/fragments/scan_check.html:35
 #: app/templates/fragments/settings/tags.html:6 app/templates/item_edit.html:26
 #: app/templates/item_edit.html:417
@@ -129,56 +157,68 @@ msgstr ""
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:395 app/templates/browse.html:559
+#: app/browse_filters.py:400 app/templates/browse.html:559
 #: app/templates/fragments/periodical_scan_result.html:30
 #: app/templates/logs.html:31 app/templates/series.html:25
 #: app/templates/trip.html:82
 msgid "Search"
 msgstr ""
 
-#: app/browse_filters.py:397
+#: app/browse_filters.py:402
 msgid "Types"
 msgstr ""
 
-#: app/browse_filters.py:398 app/templates/fragments/item_copy_edit.html:76
+#: app/browse_filters.py:403 app/templates/fragments/item_copy_edit.html:76
 msgid "Source"
 msgstr ""
 
-#: app/browse_filters.py:399
+#: app/browse_filters.py:404
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr ""
 
-#: app/browse_filters.py:404
+#: app/browse_filters.py:409
 msgid "Sort"
 msgstr ""
 
-#: app/browse_filters.py:409 app/templates/browse.html:131
+#: app/browse_filters.py:412 app/templates/browse.html:374
+#: app/templates/fragments/filter_counts_oob.html:35
+#: app/templates/fragments/series_card.html:277 app/templates/home.html:75
+#: app/templates/music_item.html:34 app/templates/stats.html:16
+msgid "Owned"
+msgstr ""
+
+#: app/browse_filters.py:413 app/templates/browse.html:386
+msgid "Lent Out"
+msgstr ""
+
+#: app/browse_filters.py:414 app/templates/browse.html:131
 msgid "Tag"
 msgstr ""
 
-#: app/browse_filters.py:416
+#: app/browse_filters.py:421
 msgid "Players"
 msgstr ""
 
-#: app/browse_filters.py:417
+#: app/browse_filters.py:422
 msgid "Play time"
 msgstr ""
 
-#: app/browse_filters.py:418 app/templates/fragments/manual_add_form.html:157
+#: app/browse_filters.py:423 app/templates/fragments/manual_add_form.html:157
 #: app/templates/fragments/pieces_filter.html:5
 #: app/templates/item_edit.html:394
 msgid "Pieces"
 msgstr ""
 
-#: app/browse_filters.py:419 app/services/duplicates.py:78
-#: app/templates/browse.html:113
+#: app/browse_filters.py:424 app/services/duplicates.py:78
+#: app/templates/browse.html:113 app/templates/browse.html:121
+#: app/templates/browse.html:123
 #: app/templates/fragments/disc_format_filter.html:6
 #: app/templates/item_edit.html:368
 msgid "Disc format"
 msgstr ""
 
-#: app/browse_filters.py:420 app/features.py:421 app/services/duplicates.py:95
+#: app/browse_filters.py:425 app/features.py:421 app/services/duplicates.py:95
 #: app/templates/fragments/digitization_filter.html:6
 #: app/templates/fragments/digitization_root.html:12
 msgid "Digitization"
@@ -745,7 +785,7 @@ msgid "An offline page for checking what you own while out shopping."
 msgstr ""
 
 #: app/features.py:229 app/templates/fragments/account_menu.html:114
-#: app/templates/fragments/settings/data.html:323 app/templates/sharing.html:2
+#: app/templates/fragments/settings/data.html:333 app/templates/sharing.html:2
 #: app/templates/sharing.html:6
 msgid "Sharing"
 msgstr ""
@@ -795,7 +835,7 @@ msgstr ""
 msgid "Choose which shops to link to. There is nothing to pay."
 msgstr ""
 
-#: app/features.py:284 app/nav.py:52 app/templates/item_detail.html:392
+#: app/features.py:284 app/nav.py:52 app/templates/item_detail.html:393
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
@@ -987,7 +1027,7 @@ msgstr ""
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:853
-#: app/routers/items.py:1355 app/routers/items_board_games.py:467
+#: app/routers/items.py:1357 app/routers/items_board_games.py:465
 #: app/routers/items_covers.py:301 app/routers/items_covers.py:349
 #: app/routers/items_covers.py:383 app/routers/items_covers.py:415
 #: app/routers/items_covers.py:464 app/routers/items_rating.py:60
@@ -1052,7 +1092,7 @@ msgstr ""
 
 #: app/nav.py:69 app/nav.py:71 app/nav.py:73 app/nav.py:75 app/nav.py:77
 #: app/templates/fragments/settings/sidebar.html:6
-#: app/templates/fragments/settings/users.html:78 app/templates/setup.html:62
+#: app/templates/fragments/settings/users.html:78 app/templates/setup.html:67
 #: app/templates/share.html:7 app/templates/share.html:22
 msgid "Library"
 msgstr ""
@@ -1073,6 +1113,8 @@ msgstr ""
 
 #: app/nav.py:76 app/templates/duplicates.html:2
 #: app/templates/duplicates.html:7
+#: app/templates/fragments/settings/data.html:207
+#: app/templates/fragments/settings/data.html:464
 msgid "Duplicates"
 msgstr ""
 
@@ -1087,7 +1129,7 @@ msgstr ""
 msgid "Administration"
 msgstr ""
 
-#: app/nav.py:82 app/templates/fragments/settings/integrations.html:160
+#: app/nav.py:82 app/templates/fragments/settings/integrations.html:165
 #: app/templates/logs.html:2 app/templates/logs.html:16
 msgid "Logs"
 msgstr ""
@@ -1205,14 +1247,14 @@ msgstr ""
 #: app/routers/account.py:305 app/routers/account.py:370
 #: app/routers/account.py:375 app/routers/duplicates.py:65
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
-#: app/routers/items.py:937 app/routers/items.py:1042 app/routers/items.py:1549
+#: app/routers/items.py:937 app/routers/items.py:1042 app/routers/items.py:1558
 #: app/routers/journal.py:161 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
-#: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:185
-#: app/routers/settings.py:187 app/routers/settings.py:191
-#: app/routers/settings.py:653 app/routers/settings.py:655
-#: app/routers/settings.py:663 app/services/duplicates.py:398
+#: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:180
+#: app/routers/settings.py:182 app/routers/settings.py:186
+#: app/routers/settings.py:655 app/routers/settings.py:657
+#: app/routers/settings.py:665 app/services/duplicates.py:398
 #: app/services/duplicates.py:403
 msgid "Invalid request"
 msgstr ""
@@ -1222,7 +1264,7 @@ msgid "No key provided"
 msgstr ""
 
 #: app/routers/account.py:340 app/routers/account.py:385
-#: app/routers/settings.py:323
+#: app/routers/settings.py:325
 msgid "Unknown notification format"
 msgstr ""
 
@@ -1234,15 +1276,15 @@ msgstr ""
 msgid "Notification settings saved"
 msgstr ""
 
-#: app/routers/account.py:383 app/routers/settings.py:672
+#: app/routers/account.py:383 app/routers/settings.py:674
 msgid "No URL provided"
 msgstr ""
 
-#: app/routers/account.py:392 app/routers/settings.py:678
+#: app/routers/account.py:392 app/routers/settings.py:680
 msgid "Test notification sent"
 msgstr ""
 
-#: app/routers/account.py:393 app/routers/settings.py:678
+#: app/routers/account.py:393 app/routers/settings.py:680
 msgid "Send failed — check the URL and server logs"
 msgstr ""
 
@@ -1303,7 +1345,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:125 app/routers/archive.py:164
-#: app/routers/items_csv.py:122 app/routers/settings.py:743
+#: app/routers/items_csv.py:122 app/routers/settings.py:745
 msgid "No file uploaded"
 msgstr ""
 
@@ -1368,124 +1410,124 @@ msgstr ""
 msgid "Invalid username or password"
 msgstr ""
 
-#: app/routers/auth_routes.py:233 app/routers/auth_routes.py:322
-#: app/routers/auth_routes.py:412 app/templates/join.html:64
+#: app/routers/auth_routes.py:239 app/routers/auth_routes.py:332
+#: app/routers/auth_routes.py:422 app/templates/join.html:64
 msgid "Password must be at least 8 characters"
 msgstr ""
 
-#: app/routers/auth_routes.py:236 app/templates/account.html:99
-#: app/templates/join.html:65 app/templates/join.html:102
-#: app/templates/setup.html:56
+#: app/routers/auth_routes.py:243 app/templates/account.html:99
+#: app/templates/join.html:65 app/templates/join.html:105
+#: app/templates/setup.html:60
 msgid "Passwords do not match"
 msgstr ""
 
-#: app/routers/auth_routes.py:239 app/routers/auth_routes.py:324
+#: app/routers/auth_routes.py:247 app/routers/auth_routes.py:334
 #: app/templates/join.html:63
 msgid "Username must be at least 2 characters"
 msgstr ""
 
-#: app/routers/auth_routes.py:242
+#: app/routers/auth_routes.py:251
 msgid "Choose how much of Shelf to start with"
 msgstr ""
 
-#: app/routers/auth_routes.py:245 app/routers/libraries.py:103
+#: app/routers/auth_routes.py:254 app/routers/libraries.py:103
 #, python-format
 msgid "A library name is 1 to %(max)s characters."
 msgstr ""
 
-#: app/routers/auth_routes.py:320
+#: app/routers/auth_routes.py:330
 msgid "Invalid role"
 msgstr ""
 
-#: app/routers/auth_routes.py:335 app/routers/libraries.py:151
+#: app/routers/auth_routes.py:345 app/routers/libraries.py:151
 #: app/routers/libraries.py:196 app/routers/libraries.py:206
-#: app/routers/libraries.py:226
+#: app/routers/libraries.py:227
 msgid "Library not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:352 app/templates/join.html:66
+#: app/routers/auth_routes.py:362 app/templates/join.html:66
 msgid "Username already exists"
 msgstr ""
 
-#: app/routers/auth_routes.py:355
+#: app/routers/auth_routes.py:365
 #, python-format
 msgid "User '%(name)s' created"
 msgstr ""
 
-#: app/routers/auth_routes.py:374 app/routers/auth_routes.py:419
-#: app/routers/auth_routes.py:544
+#: app/routers/auth_routes.py:384 app/routers/auth_routes.py:429
+#: app/routers/auth_routes.py:554
 msgid "User not found"
 msgstr ""
 
-#: app/routers/auth_routes.py:376
+#: app/routers/auth_routes.py:386
 msgid "Cannot demote the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:387
+#: app/routers/auth_routes.py:397
 msgid "No change"
 msgstr ""
 
-#: app/routers/auth_routes.py:391 app/routers/auth_routes.py:398
+#: app/routers/auth_routes.py:401 app/routers/auth_routes.py:408
 msgid "Updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:423
+#: app/routers/auth_routes.py:433
 msgid "A reader has no sign-in. Promote it from the library's Readers list."
 msgstr ""
 
-#: app/routers/auth_routes.py:430
+#: app/routers/auth_routes.py:440
 msgid "Password updated — user's sessions have been invalidated"
 msgstr ""
 
-#: app/routers/auth_routes.py:443
+#: app/routers/auth_routes.py:453
 msgid "New password must be at least 8 characters"
 msgstr ""
 
-#: app/routers/auth_routes.py:449 app/routers/auth_routes.py:464
+#: app/routers/auth_routes.py:459 app/routers/auth_routes.py:474
 msgid "Current password is incorrect"
 msgstr ""
 
-#: app/routers/auth_routes.py:470
+#: app/routers/auth_routes.py:480
 msgid "Password changed"
 msgstr ""
 
-#: app/routers/auth_routes.py:485
+#: app/routers/auth_routes.py:495
 msgid "Display name cannot be empty"
 msgstr ""
 
-#: app/routers/auth_routes.py:496
+#: app/routers/auth_routes.py:506
 msgid "Display name updated"
 msgstr ""
 
-#: app/routers/auth_routes.py:509
+#: app/routers/auth_routes.py:519
 msgid "Unknown language"
 msgstr ""
 
-#: app/routers/auth_routes.py:533
+#: app/routers/auth_routes.py:543
 msgid "Cannot delete your own account"
 msgstr ""
 
-#: app/routers/auth_routes.py:546
+#: app/routers/auth_routes.py:556
 msgid "Cannot delete the last admin"
 msgstr ""
 
-#: app/routers/auth_routes.py:549
+#: app/routers/auth_routes.py:559
 #, python-format
 msgid "Cannot delete the last owner of the library “%(name)s”"
 msgstr ""
 
-#: app/routers/auth_routes.py:553 app/routers/auth_routes.py:556
+#: app/routers/auth_routes.py:563 app/routers/auth_routes.py:566
 msgid "User deleted"
 msgstr ""
 
-#: app/routers/borrow_requests.py:83 app/routers/checkouts.py:215
+#: app/routers/borrow_requests.py:83 app/routers/checkouts.py:225
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:337 app/routers/item_copies.py:183
-#: app/routers/item_copies.py:240 app/routers/items.py:1414
+#: app/routers/item_copies.py:240 app/routers/items.py:1417
 #: app/routers/items_catalog.py:703 app/routers/items_scan_modes.py:108
 #: app/routers/related_media.py:48 app/routers/related_media.py:86
 #: app/routers/related_media.py:110 app/routers/related_media.py:127
-#: app/routers/scan_copy.py:61 app/routers/tags.py:116 app/routers/tags.py:132
+#: app/routers/scan_copy.py:61 app/routers/tags.py:129 app/routers/tags.py:149
 #: app/services/item_copies.py:347 app/services/item_copies.py:439
 #: app/services/periodical_records.py:97
 msgid "Item not found"
@@ -1496,24 +1538,54 @@ msgstr ""
 msgid "Borrow request not found"
 msgstr ""
 
-#: app/routers/checkouts.py:204
+#: app/routers/checkouts.py:118 app/templates/fragments/saved_searches.html:29
+msgid "Enter a name."
+msgstr ""
+
+#: app/routers/checkouts.py:145
+msgid "That borrower is already in the list."
+msgstr ""
+
+#: app/routers/checkouts.py:146
+msgid "Borrower added"
+msgstr ""
+
+#: app/routers/checkouts.py:193
+msgid "Borrower removed"
+msgstr ""
+
+#: app/routers/checkouts.py:214
 msgid "Due date is out of range"
 msgstr ""
 
-#: app/routers/checkouts.py:221
+#: app/routers/checkouts.py:231
 msgid "Already checked out"
 msgstr ""
 
-#: app/routers/checkouts.py:228 app/routers/items_scan_modes.py:144
+#: app/routers/checkouts.py:239 app/routers/items_scan_modes.py:144
 msgid "Borrower not found"
 msgstr ""
 
-#: app/routers/checkouts.py:256
+#: app/routers/checkouts.py:253 app/routers/items_scan_modes.py:153
+#, python-format
+msgid "Lent to %(name)s"
+msgstr ""
+
+#: app/routers/checkouts.py:271
 msgid "Checkout not found"
 msgstr ""
 
-#: app/routers/checkouts.py:260 app/routers/checkouts.py:270
+#: app/routers/checkouts.py:275 app/routers/checkouts.py:285
 msgid "Checkout already checked in"
+msgstr ""
+
+#: app/routers/checkouts.py:287 app/templates/borrowing.html:42
+msgid "Returned"
+msgstr ""
+
+#: app/routers/checkouts.py:289 app/routers/items_scan_modes.py:191
+#, python-format
+msgid "Returned from %(name)s"
 msgstr ""
 
 #: app/routers/copy_departures.py:46 app/routers/item_copies.py:198
@@ -1589,12 +1661,12 @@ msgid "Digitization saved"
 msgstr ""
 
 #: app/routers/digitization.py:115 app/routers/items.py:942
-#: app/routers/items.py:1013 app/routers/items.py:1047 app/routers/tags.py:72
+#: app/routers/items.py:1013 app/routers/items.py:1047 app/routers/tags.py:73
 msgid "Invalid item IDs"
 msgstr ""
 
 #: app/routers/digitization.py:117 app/routers/items.py:1015
-#: app/routers/tags.py:74
+#: app/routers/tags.py:75
 msgid "No items selected"
 msgstr ""
 
@@ -1691,16 +1763,24 @@ msgstr ""
 msgid "Title required"
 msgstr ""
 
-#: app/routers/hardcover.py:271 app/templates/fragments/scan_result.html:306
+#: app/routers/hardcover.py:271 app/templates/fragments/scan_result.html:304
 msgid "Added to wishlist"
 msgstr ""
 
-#: app/routers/hardcover.py:273 app/templates/fragments/series_card.html:287
+#: app/routers/hardcover.py:273 app/templates/fragments/series_card.html:290
 msgid "Already in your library"
 msgstr ""
 
 #: app/routers/hardcover.py:298 app/routers/sync.py:350
 msgid "Invalid sync interval"
+msgstr ""
+
+#: app/routers/hardcover.py:306 app/routers/item_edit_answer.py:48
+#: app/routers/locations.py:79 app/routers/music.py:630
+#: app/routers/music.py:701 app/routers/music.py:850 app/routers/music.py:872
+#: app/routers/settings.py:285 app/routers/sync.py:358 app/routers/tags.py:195
+#: app/routers/version_page.py:46
+msgid "Saved"
 msgstr ""
 
 #: app/routers/hardcover.py:318 app/routers/hardcover.py:515
@@ -1895,7 +1975,7 @@ msgstr ""
 msgid "Network error during lookup — check connectivity"
 msgstr ""
 
-#: app/routers/items.py:597 app/routers/items_board_games.py:320
+#: app/routers/items.py:597 app/routers/items_board_games.py:318
 #: app/routers/items_common.py:738 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
@@ -1908,6 +1988,7 @@ msgstr ""
 
 #: app/routers/items.py:630 app/routers/items_catalog.py:594
 #: app/routers/items_film_scan.py:422
+#: app/templates/fragments/item_edit_refusal.html:7
 msgid "Title is required"
 msgstr ""
 
@@ -1917,7 +1998,7 @@ msgstr ""
 
 #: app/routers/items.py:680 app/routers/location_order.py:84
 #: app/routers/location_order.py:107 app/routers/location_page.py:23
-#: app/routers/series_tags.py:97 app/services/item_copies.py:332
+#: app/routers/series_tags.py:121 app/services/item_copies.py:332
 #: app/services/locations.py:77
 msgid "Location not found"
 msgstr ""
@@ -1956,33 +2037,29 @@ msgstr ""
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items.py:1387
+#: app/routers/items.py:1389
 msgid "Status: Cleared"
 msgstr ""
 
-#: app/routers/items.py:1389
+#: app/routers/items.py:1391 app/templates/fragments/item_card.html:59
 #, python-format
 msgid "Status: %(status)s"
 msgstr ""
 
-#: app/routers/items.py:1428
+#: app/routers/items.py:1431
 msgid "The item changed during the search, so the synopsis was not saved. Try again."
 msgstr ""
 
-#: app/routers/items.py:1491
+#: app/routers/items.py:1494
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1515
-msgid "Item"
-msgstr ""
-
-#: app/routers/items.py:1519
+#: app/routers/items.py:1523
 #, python-format
 msgid "Moved to Trash: %(title)s"
 msgstr ""
 
-#: app/routers/items.py:1556
+#: app/routers/items.py:1565
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -1990,33 +2067,33 @@ msgstr ""
 msgid "No title for this game"
 msgstr ""
 
-#: app/routers/items_board_games.py:341
+#: app/routers/items_board_games.py:339
 #, python-format
 msgid "BoardGameGeek token not configured. Add it in %(settings)s."
 msgstr ""
 
-#: app/routers/items_board_games.py:392
+#: app/routers/items_board_games.py:390
 msgid "BoardGameGeek token not configured."
 msgstr ""
 
-#: app/routers/items_board_games.py:397 app/routers/items_board_games.py:513
+#: app/routers/items_board_games.py:395 app/routers/items_board_games.py:511
 msgid "Failed to fetch game details from BoardGameGeek"
 msgstr ""
 
-#: app/routers/items_board_games.py:492
+#: app/routers/items_board_games.py:490
 msgid "Add a BoardGameGeek token in Settings first"
 msgstr ""
 
-#: app/routers/items_board_games.py:507
+#: app/routers/items_board_games.py:505
 #, python-format
 msgid "BoardGameGeek has no single game called “%(title)s” — use Find cover, or correct the title"
 msgstr ""
 
-#: app/routers/items_board_games.py:511
+#: app/routers/items_board_games.py:509
 msgid "Could not reach BoardGameGeek — check connectivity and try again."
 msgstr ""
 
-#: app/routers/items_board_games.py:540
+#: app/routers/items_board_games.py:538
 msgid "Updated from BoardGameGeek"
 msgstr ""
 
@@ -2203,7 +2280,7 @@ msgstr ""
 msgid "The file is not UTF-8 text. Re-export it as UTF-8 (in a spreadsheet app: Save As → CSV UTF-8) and upload it again."
 msgstr ""
 
-#: app/routers/items_csv.py:233
+#: app/routers/items_csv.py:235
 #, python-format
 msgid "Row %(row)s: %(reason)s"
 msgstr ""
@@ -2232,12 +2309,12 @@ msgid "Enter dates as YYYY-MM-DD"
 msgstr ""
 
 #: app/routers/items_reads.py:71
-#: app/templates/fragments/item_edit_refusal.html:15
+#: app/templates/fragments/item_edit_refusal.html:19
 msgid "The start date is after the end date"
 msgstr ""
 
 #: app/routers/items_reads.py:73
-#: app/templates/fragments/item_edit_refusal.html:19
+#: app/templates/fragments/item_edit_refusal.html:23
 msgid "The date cannot be in the future"
 msgstr ""
 
@@ -2349,18 +2426,8 @@ msgstr ""
 msgid "Already lent to %(name)s"
 msgstr ""
 
-#: app/routers/items_scan_modes.py:153
-#, python-format
-msgid "Lent to %(name)s"
-msgstr ""
-
 #: app/routers/items_scan_modes.py:177
 msgid "Not currently checked out"
-msgstr ""
-
-#: app/routers/items_scan_modes.py:191
-#, python-format
-msgid "Returned from %(name)s"
 msgstr ""
 
 #: app/routers/items_scan_modes.py:201
@@ -2532,7 +2599,7 @@ msgstr ""
 msgid "%(name)s holds items, counting its Trash. Only a library with no items can be deleted."
 msgstr ""
 
-#: app/routers/libraries.py:229
+#: app/routers/libraries.py:230
 #, python-format
 msgid "You are the last owner of %(name)s. Make someone else an owner before you leave."
 msgstr ""
@@ -2543,6 +2610,14 @@ msgstr ""
 
 #: app/routers/location_order.py:104
 msgid "Invalid sort order"
+msgstr ""
+
+#: app/routers/locations.py:50
+msgid "Location added"
+msgstr ""
+
+#: app/routers/locations.py:110
+msgid "Location deleted"
 msgstr ""
 
 #: app/routers/music.py:71 app/routers/music.py:536
@@ -2609,12 +2684,12 @@ msgstr ""
 msgid "Selected location no longer exists"
 msgstr ""
 
-#: app/routers/music.py:468 app/routers/music.py:739
+#: app/routers/music.py:468 app/routers/music.py:741
 msgid "Editor role required"
 msgstr ""
 
-#: app/routers/music.py:471 app/routers/music.py:731 app/routers/music.py:811
-#: app/routers/music.py:840 app/routers/music.py:867
+#: app/routers/music.py:471 app/routers/music.py:733 app/routers/music.py:813
+#: app/routers/music.py:842 app/routers/music.py:870
 msgid "Music release not found"
 msgstr ""
 
@@ -2642,31 +2717,31 @@ msgstr ""
 msgid "This review is no longer valid. Review the release again."
 msgstr ""
 
-#: app/routers/music.py:622 app/routers/music.py:688 app/routers/music.py:842
+#: app/routers/music.py:622 app/routers/music.py:689 app/routers/music.py:844
 msgid "The release could not be saved. No changes were made."
 msgstr ""
 
-#: app/routers/music.py:662
+#: app/routers/music.py:663
 msgid "This item has no MusicBrainz release to refresh."
 msgstr ""
 
-#: app/routers/music.py:667
+#: app/routers/music.py:668
 msgid "MusicBrainz has no release with this id."
 msgstr ""
 
-#: app/routers/music.py:754
+#: app/routers/music.py:756
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
 msgstr ""
 
-#: app/routers/music.py:813
+#: app/routers/music.py:815
 msgid "Discogs is not configured"
 msgstr ""
 
-#: app/routers/music.py:818 app/routers/music.py:820
+#: app/routers/music.py:820 app/routers/music.py:822
 msgid "Invalid Discogs release id"
 msgstr ""
 
-#: app/routers/music.py:829
+#: app/routers/music.py:831
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
@@ -2738,28 +2813,56 @@ msgstr ""
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr ""
 
-#: app/routers/pages.py:719
+#: app/routers/pages.py:715 app/templates/stats.html:48
+msgid "Books Read per Year"
+msgstr ""
+
+#: app/routers/pages.py:720
 msgid "Rate items to build this chart"
 msgstr ""
 
-#: app/routers/pages.py:720 app/templates/stats.html:104
+#: app/routers/pages.py:721 app/templates/stats.html:62
+msgid "Your Ratings"
+msgstr ""
+
+#: app/routers/pages.py:722 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr ""
 
-#: app/routers/pages.py:721
+#: app/routers/pages.py:723 app/templates/stats.html:66
+msgid "Collection Growth"
+msgstr ""
+
+#: app/routers/pages.py:724
 msgid "No authors yet"
 msgstr ""
 
-#: app/routers/pages.py:729
+#: app/routers/pages.py:725 app/templates/stats.html:70
+msgid "Top Authors"
+msgstr ""
+
+#: app/routers/pages.py:733
 msgid "Run a batch valuation to start tracking value over time"
 msgstr ""
 
-#: app/routers/pages.py:735
+#: app/routers/pages.py:734 app/templates/stats.html:75
+msgid "Collection Value Over Time"
+msgstr ""
+
+#: app/routers/pages.py:740
 msgid "No books finished in the last 12 months"
 msgstr ""
 
-#: app/routers/pages.py:864
+#: app/routers/pages.py:741 app/templates/stats.html:53
+msgid "Books Read per Month"
+msgstr ""
+
+#: app/routers/pages.py:800 app/templates/fragments/wrapup_closer_look.html:58
+msgid "Books per month"
+msgstr ""
+
+#: app/routers/pages.py:871
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr ""
 
@@ -2830,15 +2933,31 @@ msgstr ""
 msgid "Already in Shelf: %(title)s"
 msgstr ""
 
+#: app/routers/platforms.py:26
+msgid "A platform name needs at least one letter from A to Z or a digit."
+msgstr ""
+
+#: app/routers/platforms.py:34
+msgid "That platform is already in the list."
+msgstr ""
+
+#: app/routers/platforms.py:39
+msgid "Platform added"
+msgstr ""
+
+#: app/routers/platforms.py:49
+msgid "Platform removed"
+msgstr ""
+
 #: app/routers/readers.py:114
 msgid "That reader is not in this library."
 msgstr ""
 
-#: app/routers/readers.py:156 app/routers/readers.py:164
+#: app/routers/readers.py:157 app/routers/readers.py:165
 msgid "Reader not found"
 msgstr ""
 
-#: app/routers/readers.py:296
+#: app/routers/readers.py:297
 msgid "That person is not a guardian of this reader."
 msgstr ""
 
@@ -2966,7 +3085,7 @@ msgstr ""
 #: app/routers/series.py:162 app/routers/series.py:168
 #: app/routers/series.py:619 app/routers/series.py:664
 #: app/routers/series.py:736 app/routers/series.py:843
-#: app/routers/series_tags.py:41
+#: app/routers/series_tags.py:42
 msgid "Series not found"
 msgstr ""
 
@@ -3052,7 +3171,7 @@ msgstr ""
 msgid "This series no longer exists."
 msgstr ""
 
-#: app/routers/series_tags.py:56
+#: app/routers/series_tags.py:57
 #, python-format
 msgid "Added the tags to %(count)s book"
 msgid_plural "Added the tags to %(count)s books"
@@ -3060,15 +3179,20 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/routers/series_tags.py:67 app/routers/tags.py:106
+#: app/routers/series_tags.py:68 app/routers/tags.py:118
 msgid "Tag name required"
 msgstr ""
 
-#: app/routers/series_tags.py:100
+#: app/routers/series_tags.py:97 app/routers/tags.py:161
+#, python-format
+msgid "Tag removed: %(tag)s"
+msgstr ""
+
+#: app/routers/series_tags.py:124
 msgid "Default location saved"
 msgstr ""
 
-#: app/routers/series_tags.py:101
+#: app/routers/series_tags.py:125
 msgid "Default location cleared"
 msgstr ""
 
@@ -3080,75 +3204,75 @@ msgstr ""
 msgid "Wrong passphrase or corrupted backup file"
 msgstr ""
 
-#: app/routers/settings.py:197 app/services/googlebooks.py:241
+#: app/routers/settings.py:192 app/services/googlebooks.py:241
 msgid "No API key configured"
 msgstr ""
 
-#: app/routers/settings.py:236
+#: app/routers/settings.py:231
 msgid "Unknown vision provider"
 msgstr ""
 
-#: app/routers/settings.py:320
+#: app/routers/settings.py:322
 msgid "Overdue days must be a whole number from 0 to 36,500"
 msgstr ""
 
-#: app/routers/settings.py:357
+#: app/routers/settings.py:359
 msgid "Retention days must be a whole number"
-msgstr ""
-
-#: app/routers/settings.py:390
-#, python-format
-msgid "Drop threshold must be a whole number from 1 to %(max)s"
 msgstr ""
 
 #: app/routers/settings.py:392
 #, python-format
+msgid "Drop threshold must be a whole number from 1 to %(max)s"
+msgstr ""
+
+#: app/routers/settings.py:394
+#, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr ""
 
-#: app/routers/settings.py:424
+#: app/routers/settings.py:426
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr ""
 
-#: app/routers/settings.py:426
+#: app/routers/settings.py:428
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr ""
 
-#: app/routers/settings.py:428
+#: app/routers/settings.py:430
 msgid "Unknown Bookshop.org site"
 msgstr ""
 
-#: app/routers/settings.py:430
+#: app/routers/settings.py:432
 msgid "Unknown Amazon marketplace"
 msgstr ""
 
-#: app/routers/settings.py:460
+#: app/routers/settings.py:462
 #, python-format
 msgid "Link %(number)s: %(problem)s"
 msgstr ""
 
-#: app/routers/settings.py:476
+#: app/routers/settings.py:478
 msgid "Unknown eBay site"
 msgstr ""
 
-#: app/routers/settings.py:498
+#: app/routers/settings.py:500
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr ""
 
-#: app/routers/settings.py:747
+#: app/routers/settings.py:749
 msgid "File too large (max 500 MB)"
 msgstr ""
 
-#: app/routers/settings.py:753
+#: app/routers/settings.py:755
 msgid "This backup is encrypted — enter its passphrase"
 msgstr ""
 
-#: app/routers/settings.py:765
+#: app/routers/settings.py:767
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
-#: app/routers/settings.py:766
+#: app/routers/settings.py:768
 #, python-format
 msgid "Your previous library was saved as %(name)s in the data folder."
 msgstr ""
@@ -3222,16 +3346,24 @@ msgstr ""
 msgid "Also needs Hardcover on, and Series to add watches."
 msgstr ""
 
-#: app/routers/share.py:186
+#: app/routers/share.py:187
 msgid "Invalid share scope"
 msgstr ""
 
-#: app/routers/share.py:190
+#: app/routers/share.py:191
 msgid "Invalid share expiry"
 msgstr ""
 
-#: app/routers/share.py:226
+#: app/routers/share.py:214
+msgid "Share link created"
+msgstr ""
+
+#: app/routers/share.py:227
 msgid "Share link not found"
+msgstr ""
+
+#: app/routers/share.py:229
+msgid "Share link revoked"
 msgstr ""
 
 #: app/routers/sharing.py:47
@@ -3291,12 +3423,12 @@ msgstr ""
 msgid "Scan the disc's barcode again"
 msgstr ""
 
-#: app/routers/store.py:52
+#: app/routers/store.py:53
 msgctxt "item"
 msgid "Unreadable barcode"
 msgstr ""
 
-#: app/routers/store.py:255
+#: app/routers/store.py:262
 msgid "Invalid JSON body"
 msgstr ""
 
@@ -3356,34 +3488,56 @@ msgstr ""
 msgid "Sync failed — check server logs"
 msgstr ""
 
-#: app/routers/tags.py:78
+#: app/routers/tags.py:79
 msgid "No tag given"
 msgstr ""
 
-#: app/routers/tags.py:95
+#: app/routers/tags.py:96
 #, python-format
 msgid "Added %(tags)s to %(count)s item(s)"
 msgstr ""
 
-#: app/routers/tags.py:97
+#: app/routers/tags.py:98
 #, python-format
 msgid "Removed %(tags)s from %(count)s item(s)"
 msgstr ""
 
-#: app/routers/tags.py:136
+#: app/routers/tags.py:108
+#, python-format
+msgid "Tag added: %(tag)s"
+msgstr ""
+
+#: app/routers/tags.py:110
+#, python-format
+msgid "This tag is there already: %(tag)s"
+msgstr ""
+
+#: app/routers/tags.py:154
 msgid "Tag not found on item"
 msgstr ""
 
-#: app/routers/trash.py:133
+#: app/routers/tags.py:205
+msgid "Tag deleted"
+msgstr ""
+
+#: app/routers/trash.py:102 app/templates/fragments/trash_list.html:36
+#, python-format
+msgid "Permanently deleted %(num)s row."
+msgid_plural "Permanently deleted %(num)s rows."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: app/routers/trash.py:151
 #, python-format
 msgid "Select at most %(n)s items to restore at once."
 msgstr ""
 
-#: app/routers/trash.py:134
+#: app/routers/trash.py:152
 msgid "That selection could not be read — reload Trash and try again."
 msgstr ""
 
-#: app/routers/trash.py:197 app/templates/fragments/trash_list.html:43
+#: app/routers/trash.py:218 app/templates/fragments/trash_list.html:43
 #, python-format
 msgid "Restored %(num)s item."
 msgid_plural "Restored %(num)s items."
@@ -3391,20 +3545,20 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/routers/trash.py:198 app/routers/trash.py:246
+#: app/routers/trash.py:221 app/routers/trash.py:271
 #: app/templates/fragments/trash_list.html:53
 msgid "That row is not in Trash anymore."
 msgstr ""
 
-#: app/routers/trash.py:207 app/routers/trip.py:152
+#: app/routers/trash.py:230 app/routers/trip.py:152
 msgid "That item no longer exists"
 msgstr ""
 
-#: app/routers/trash.py:240
+#: app/routers/trash.py:263
 msgid "This copy's item is in Trash too — restore the item and its copies come back with it."
 msgstr ""
 
-#: app/routers/trash.py:245
+#: app/routers/trash.py:269
 msgid "Restored the copy."
 msgstr ""
 
@@ -3469,7 +3623,7 @@ msgstr ""
 msgid "Archive item %(id)s (%(title)r): %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:17 app/services/csv_import.py:249
+#: app/services/archive_messages.py:17 app/services/csv_import.py:253
 msgid "missing title"
 msgstr ""
 
@@ -3517,55 +3671,63 @@ msgstr ""
 msgid "imported without its ASIN — %(value)r is not a valid ASIN"
 msgstr ""
 
-#: app/services/archive_messages.py:63
+#: app/services/archive_messages.py:60
+msgid "imported without its finish date, because it is in the future"
+msgstr ""
+
+#: app/services/archive_messages.py:64
+msgid "one of its reads was imported without its finish date, because it is in the future"
+msgstr ""
+
+#: app/services/archive_messages.py:71
 #, python-format
 msgid "copy %(number)s imported without barcode %(barcode)r — already used by another library on this server"
 msgstr ""
 
-#: app/services/archive_messages.py:66
+#: app/services/archive_messages.py:74
 #, python-format
 msgid "copy %(number)s imported without barcode %(barcode)r — already used by item %(id)s"
 msgstr ""
 
-#: app/services/archive_messages.py:72
+#: app/services/archive_messages.py:80
 #, python-format
 msgid "moved to Trash as of now — its deletion date %(value)r is not a valid past date"
 msgstr ""
 
-#: app/services/archive_messages.py:77
+#: app/services/archive_messages.py:85
 #, python-format
 msgid "copy %(number)s moved to Trash as of now — its deletion date is not a valid past date"
 msgstr ""
 
-#: app/services/archive_messages.py:82
+#: app/services/archive_messages.py:90
 #, python-format
 msgid "Checkout for archive item %(id)s: %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:86
+#: app/services/archive_messages.py:94
 msgid "missing borrower name"
 msgstr ""
 
-#: app/services/archive_messages.py:90
+#: app/services/archive_messages.py:98
 msgid "not in this library"
 msgstr ""
 
-#: app/services/archive_messages.py:94
+#: app/services/archive_messages.py:102
 #, python-format
 msgid "reads for archive item %(id)s: %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:98
+#: app/services/archive_messages.py:106
 #, python-format
 msgid "valuation_history: not merged — %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:103
+#: app/services/archive_messages.py:111
 #, python-format
 msgid "valuation_history: %(count)s row(s) not merged — local valuation history already exists"
 msgstr ""
 
-#: app/services/archive_plan.py:89 app/services/item_write.py:416
+#: app/services/archive_plan.py:90 app/services/item_write.py:416
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr ""
@@ -4567,17 +4729,17 @@ msgstr ""
 msgid "IGDB · %(name)s · art"
 msgstr ""
 
-#: app/services/csv_import.py:227
+#: app/services/csv_import.py:231
 #, python-format
 msgid "%(column)s too long (max %(max)s chars)"
 msgstr ""
 
-#: app/services/csv_import.py:310 app/services/locations.py:175
+#: app/services/csv_import.py:314 app/services/locations.py:175
 #, python-format
 msgid "location \"%(name)s\" not found"
 msgstr ""
 
-#: app/services/csv_import.py:549
+#: app/services/csv_import.py:559
 msgid "the row could not be compared with the library"
 msgstr ""
 
@@ -4886,7 +5048,7 @@ msgstr ""
 msgid "Invalid ISBN: %(value)s"
 msgstr ""
 
-#: app/services/item_write.py:324 app/services/reading_imports.py:798
+#: app/services/item_write.py:324 app/services/reading_imports.py:814
 #, python-format
 msgid "Unknown media type: %(value)r"
 msgstr ""
@@ -5605,17 +5767,17 @@ msgstr ""
 msgid "Invalid rating: %(value)r"
 msgstr ""
 
-#: app/services/reading_imports.py:375
+#: app/services/reading_imports.py:390
 #, python-format
 msgid "%(column)s \"%(value)s\" is not a number"
 msgstr ""
 
-#: app/services/reading_imports.py:385
+#: app/services/reading_imports.py:400
 #, python-format
 msgid "%(column)s \"%(value)s\" is not a price"
 msgstr ""
 
-#: app/services/reading_imports.py:952
+#: app/services/reading_imports.py:968
 #, python-format
 msgid "Not a book: %(value)r"
 msgstr ""
@@ -6045,12 +6207,12 @@ msgstr ""
 #: app/templates/account.html:16 app/templates/fragments/settings/users.html:63
 #: app/templates/fragments/sharing_readers.html:139
 #: app/templates/fragments/sharing_readers.html:141 app/templates/join.html:75
-#: app/templates/login.html:38 app/templates/setup.html:30
+#: app/templates/login.html:40 app/templates/setup.html:30
 msgid "Username"
 msgstr ""
 
-#: app/templates/account.html:21 app/templates/join.html:82
-#: app/templates/setup.html:36
+#: app/templates/account.html:21 app/templates/join.html:83
+#: app/templates/setup.html:38
 msgid "Display Name"
 msgstr ""
 
@@ -6097,24 +6259,24 @@ msgstr ""
 #: app/templates/fragments/journal_timeline.html:144
 #: app/templates/fragments/music_match.html:44
 #: app/templates/fragments/reading_goal.html:61
-#: app/templates/fragments/reading_status.html:127
+#: app/templates/fragments/reading_status.html:136
 #: app/templates/fragments/saved_searches.html:94
-#: app/templates/fragments/series_card.html:211
-#: app/templates/fragments/series_tags.html:57
+#: app/templates/fragments/series_card.html:214
+#: app/templates/fragments/series_tags.html:62
 #: app/templates/fragments/settings/buy_links.html:53
 #: app/templates/fragments/settings/custom_links.html:29
 #: app/templates/fragments/settings/discogs.html:22
-#: app/templates/fragments/settings/integrations.html:113
-#: app/templates/fragments/settings/integrations.html:187
-#: app/templates/fragments/settings/integrations.html:321
-#: app/templates/fragments/settings/integrations.html:342
-#: app/templates/fragments/settings/integrations.html:426
-#: app/templates/fragments/settings/integrations.html:572
-#: app/templates/fragments/settings/integrations.html:641
-#: app/templates/fragments/settings/integrations.html:755
-#: app/templates/fragments/settings/integrations.html:831
-#: app/templates/fragments/settings/integrations.html:852
-#: app/templates/fragments/settings/integrations.html:866
+#: app/templates/fragments/settings/integrations.html:118
+#: app/templates/fragments/settings/integrations.html:192
+#: app/templates/fragments/settings/integrations.html:326
+#: app/templates/fragments/settings/integrations.html:347
+#: app/templates/fragments/settings/integrations.html:431
+#: app/templates/fragments/settings/integrations.html:577
+#: app/templates/fragments/settings/integrations.html:646
+#: app/templates/fragments/settings/integrations.html:760
+#: app/templates/fragments/settings/integrations.html:836
+#: app/templates/fragments/settings/integrations.html:857
+#: app/templates/fragments/settings/integrations.html:871
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:342
@@ -6130,8 +6292,8 @@ msgstr ""
 
 #: app/templates/account.html:80
 #: app/templates/fragments/sharing_readers.html:144
-#: app/templates/fragments/sharing_readers.html:146 app/templates/join.html:89
-#: app/templates/login.html:44 app/templates/setup.html:43
+#: app/templates/fragments/sharing_readers.html:146 app/templates/join.html:90
+#: app/templates/login.html:47 app/templates/setup.html:45
 msgid "Password"
 msgstr ""
 
@@ -6143,8 +6305,8 @@ msgstr ""
 msgid "New Password"
 msgstr ""
 
-#: app/templates/account.html:92 app/templates/join.html:93
-#: app/templates/setup.html:47
+#: app/templates/account.html:92 app/templates/join.html:95
+#: app/templates/setup.html:50
 msgid "Must be at least 8 characters"
 msgstr ""
 
@@ -6197,8 +6359,13 @@ msgstr ""
 msgid "This is the only time the token is shown."
 msgstr ""
 
+#: app/templates/account.html:160
+#: app/templates/fragments/settings/integrations.html:866
+msgid "API token"
+msgstr ""
+
 #: app/templates/account.html:164
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "Copy"
 msgstr ""
 
@@ -6224,29 +6391,30 @@ msgid "last used"
 msgstr ""
 
 #: app/templates/account.html:184
-#: app/templates/fragments/settings/data.html:353
+#: app/templates/fragments/settings/data.html:363
 #: app/templates/fragments/settings/users.html:134
-#: app/templates/fragments/sharing_invites.html:71
+#: app/templates/fragments/sharing_invites.html:69
+#: app/templates/fragments/sharing_invites.html:72
 msgid "Revoke"
 msgstr ""
 
 #: app/templates/account.html:196 app/templates/account.html:262
 #: app/templates/account.html:326
-#: app/templates/fragments/settings/integrations.html:81
-#: app/templates/fragments/settings/integrations.html:290
-#: app/templates/fragments/settings/integrations.html:394
-#: app/templates/fragments/settings/integrations.html:538
-#: app/templates/fragments/settings/integrations.html:610
-#: app/templates/fragments/settings/integrations.html:680
-#: app/templates/fragments/settings/integrations.html:707
-#: app/templates/fragments/settings/integrations.html:792
-#: app/templates/fragments/settings/integrations.html:799
+#: app/templates/fragments/settings/integrations.html:86
+#: app/templates/fragments/settings/integrations.html:295
+#: app/templates/fragments/settings/integrations.html:399
+#: app/templates/fragments/settings/integrations.html:543
+#: app/templates/fragments/settings/integrations.html:615
+#: app/templates/fragments/settings/integrations.html:685
+#: app/templates/fragments/settings/integrations.html:712
+#: app/templates/fragments/settings/integrations.html:797
+#: app/templates/fragments/settings/integrations.html:804
 #: app/templates/fragments/settings/library.html:292
 msgid "Saved — leave blank to keep"
 msgstr ""
 
 #: app/templates/account.html:196
-#: app/templates/fragments/settings/integrations.html:290
+#: app/templates/fragments/settings/integrations.html:295
 msgid "Your Hardcover API token"
 msgstr ""
 
@@ -6268,43 +6436,48 @@ msgid "The server's Hardcover token is in use for your account until you save yo
 msgstr ""
 
 #: app/templates/account.html:210
-#: app/templates/fragments/settings/integrations.html:38
-#: app/templates/fragments/settings/integrations.html:78
+#: app/templates/fragments/settings/integrations.html:43
+#: app/templates/fragments/settings/integrations.html:83
 msgid "API Token"
 msgstr ""
 
 #: app/templates/account.html:218 app/templates/account.html:282
 #: app/templates/account.html:347
-#: app/templates/fragments/settings/integrations.html:87
-#: app/templates/fragments/settings/integrations.html:273
-#: app/templates/fragments/settings/integrations.html:296
-#: app/templates/fragments/settings/integrations.html:805
+#: app/templates/fragments/settings/integrations.html:92
+#: app/templates/fragments/settings/integrations.html:278
+#: app/templates/fragments/settings/integrations.html:301
+#: app/templates/fragments/settings/integrations.html:810
 #: app/templates/fragments/settings/library.html:298
 msgid "Test"
 msgstr ""
 
 #: app/templates/account.html:219 app/templates/account.html:283
-#: app/templates/fragments/settings/integrations.html:88
-#: app/templates/fragments/settings/integrations.html:297
-#: app/templates/fragments/settings/integrations.html:401
-#: app/templates/fragments/settings/integrations.html:545
-#: app/templates/fragments/settings/integrations.html:617
-#: app/templates/fragments/settings/integrations.html:806
+#: app/templates/fragments/settings/integrations.html:93
+#: app/templates/fragments/settings/integrations.html:302
+#: app/templates/fragments/settings/integrations.html:406
+#: app/templates/fragments/settings/integrations.html:550
+#: app/templates/fragments/settings/integrations.html:622
+#: app/templates/fragments/settings/integrations.html:811
 msgid "Testing..."
 msgstr ""
 
 #: app/templates/account.html:225 app/templates/account.html:290
-#: app/templates/fragments/settings/integrations.html:304
+#: app/templates/fragments/settings/integrations.html:309
 msgid "Connected as"
 msgstr ""
 
 #: app/templates/account.html:240 app/templates/account.html:305
 #: app/templates/account.html:365
 #: app/templates/fragments/fill_session_panel.html:38
+#: app/templates/fragments/settings/library.html:138
 #: app/templates/fragments/settings/library.html:139
+#: app/templates/fragments/settings/library.html:212
 #: app/templates/fragments/settings/library.html:213
+#: app/templates/fragments/settings/library.html:247
 #: app/templates/fragments/settings/library.html:248
+#: app/templates/fragments/sharing_members.html:56
 #: app/templates/fragments/sharing_members.html:60
+#: app/templates/fragments/sharing_readers.html:73
 #: app/templates/fragments/sharing_readers.html:77
 #: app/templates/fragments/trip_row.html:46
 #: app/templates/fragments/up_next_list.html:56
@@ -6363,6 +6536,7 @@ msgstr ""
 
 #: app/templates/account.html:337
 #: app/templates/fragments/related_media_search.html:15
+#: app/templates/music.html:73
 msgid "Format"
 msgstr ""
 
@@ -6480,6 +6654,10 @@ msgstr ""
 msgid "Keyboard Shortcuts"
 msgstr ""
 
+#: app/templates/base.html:182 app/templates/fragments/page_launcher.html:5
+msgid "Close"
+msgstr ""
+
 #: app/templates/base.html:188
 msgid "Global"
 msgstr ""
@@ -6581,7 +6759,7 @@ msgstr ""
 msgid "Asked by %(name)s"
 msgstr ""
 
-#: app/templates/borrow_requests.html:43
+#: app/templates/borrow_requests.html:43 app/templates/item_detail.html:320
 msgid "Due"
 msgstr ""
 
@@ -6663,10 +6841,6 @@ msgstr ""
 msgid "due %(date)s"
 msgstr ""
 
-#: app/templates/borrowing.html:42
-msgid "Returned"
-msgstr ""
-
 #: app/templates/borrowing.html:52
 msgid "Cancel request"
 msgstr ""
@@ -6696,7 +6870,7 @@ msgstr ""
 #: app/templates/fragments/dvd_search_results.html:72
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/music_scan_choices.html:41
-#: app/templates/fragments/reading_status.html:88
+#: app/templates/fragments/reading_status.html:97
 #: app/templates/fragments/scan_check.html:10
 #: app/templates/fragments/scan_result.html:51
 #: app/templates/fragments/settings/library.html:184
@@ -6706,7 +6880,7 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: app/templates/browse.html:41
+#: app/templates/browse.html:41 app/templates/browse.html:43
 msgid "Actions"
 msgstr ""
 
@@ -6714,11 +6888,15 @@ msgstr ""
 msgid "Move to location..."
 msgstr ""
 
-#: app/templates/browse.html:54 app/templates/browse.html:62
-#: app/templates/browse.html:72 app/templates/browse.html:79
-#: app/templates/browse.html:94 app/templates/browse.html:108
-#: app/templates/browse.html:122 app/templates/browse.html:155
-#: app/templates/browse.html:169
+#: app/templates/browse.html:53 app/templates/browse.html:54
+#: app/templates/browse.html:61 app/templates/browse.html:62
+#: app/templates/browse.html:71 app/templates/browse.html:72
+#: app/templates/browse.html:78 app/templates/browse.html:79
+#: app/templates/browse.html:93 app/templates/browse.html:94
+#: app/templates/browse.html:107 app/templates/browse.html:108
+#: app/templates/browse.html:121 app/templates/browse.html:122
+#: app/templates/browse.html:154 app/templates/browse.html:155
+#: app/templates/browse.html:168 app/templates/browse.html:169
 msgid "Apply"
 msgstr ""
 
@@ -6732,6 +6910,22 @@ msgstr ""
 
 #: app/templates/browse.html:69
 msgid "Clear Status"
+msgstr ""
+
+#: app/templates/browse.html:73 app/templates/browse.html:78
+#: app/templates/browse.html:375
+#: app/templates/fragments/also_available_as.html:24
+#: app/templates/fragments/filter_counts_oob.html:36
+#: app/templates/fragments/item_card.html:7
+#: app/templates/fragments/item_row.html:57
+#: app/templates/fragments/series_card.html:138
+#: app/templates/fragments/series_card.html:241
+#: app/templates/fragments/settings/data.html:341
+#: app/templates/fragments/settings/data.html:375 app/templates/home.html:8
+#: app/templates/home.html:79 app/templates/item_detail.html:69
+#: app/templates/series.html:83 app/templates/share.html:7
+#: app/templates/share.html:22 app/templates/stats.html:20
+msgid "Wishlist"
 msgstr ""
 
 #: app/templates/browse.html:74
@@ -6750,8 +6944,10 @@ msgstr ""
 msgid "Type or pick a series..."
 msgstr ""
 
-#: app/templates/browse.html:96 app/templates/browse.html:110
-#: app/templates/browse.html:124 app/templates/fragments/reading_goal.html:69
+#: app/templates/browse.html:95 app/templates/browse.html:96
+#: app/templates/browse.html:109 app/templates/browse.html:110
+#: app/templates/browse.html:123 app/templates/browse.html:124
+#: app/templates/fragments/reading_goal.html:69
 #: app/templates/fragments/trash_list.html:66 app/templates/logs.html:62
 #: app/templates/music.html:42 app/templates/series.html:26
 msgid "Clear"
@@ -6766,16 +6962,17 @@ msgstr ""
 msgid "Type or pick a tag..."
 msgstr ""
 
-#: app/templates/browse.html:142
+#: app/templates/browse.html:142 app/templates/fragments/item_tags.html:25
+#: app/templates/fragments/series_tags.html:27
 msgid "Add tag"
 msgstr ""
 
-#: app/templates/browse.html:144 app/templates/fragments/item_tags.html:11
-#: app/templates/fragments/series_tags.html:18
+#: app/templates/browse.html:144 app/templates/fragments/item_tags.html:16
+#: app/templates/fragments/series_tags.html:20
 msgid "Remove tag"
 msgstr ""
 
-#: app/templates/browse.html:147
+#: app/templates/browse.html:147 app/templates/browse.html:154
 msgid "Visibility"
 msgstr ""
 
@@ -6787,7 +6984,7 @@ msgstr ""
 msgid "Owners and members only"
 msgstr ""
 
-#: app/templates/browse.html:160
+#: app/templates/browse.html:160 app/templates/browse.html:168
 msgid "Digitization (every disc)"
 msgstr ""
 
@@ -6795,8 +6992,8 @@ msgstr ""
 msgid "Delete Selected"
 msgstr ""
 
-#: app/templates/browse.html:188 app/templates/fragments/settings/data.html:331
-#: app/templates/fragments/settings/data.html:366
+#: app/templates/browse.html:188 app/templates/fragments/settings/data.html:341
+#: app/templates/fragments/settings/data.html:376
 #: app/templates/fragments/settings/library.html:12
 msgid "Collection"
 msgstr ""
@@ -6886,28 +7083,6 @@ msgstr ""
 msgid "Include sublocations"
 msgstr ""
 
-#: app/templates/browse.html:374
-#: app/templates/fragments/filter_counts_oob.html:35
-#: app/templates/fragments/series_card.html:274 app/templates/home.html:75
-#: app/templates/music_item.html:34 app/templates/stats.html:16
-msgid "Owned"
-msgstr ""
-
-#: app/templates/browse.html:375
-#: app/templates/fragments/also_available_as.html:24
-#: app/templates/fragments/filter_counts_oob.html:36
-#: app/templates/fragments/item_card.html:7
-#: app/templates/fragments/item_row.html:57
-#: app/templates/fragments/series_card.html:135
-#: app/templates/fragments/series_card.html:238
-#: app/templates/fragments/settings/data.html:331
-#: app/templates/fragments/settings/data.html:365 app/templates/home.html:8
-#: app/templates/home.html:79 app/templates/item_detail.html:69
-#: app/templates/series.html:83 app/templates/share.html:7
-#: app/templates/share.html:22 app/templates/stats.html:20
-msgid "Wishlist"
-msgstr ""
-
 #: app/templates/browse.html:376
 #: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
@@ -6915,10 +7090,6 @@ msgstr ""
 
 #: app/templates/browse.html:385
 msgid "All Items"
-msgstr ""
-
-#: app/templates/browse.html:386
-msgid "Lent Out"
 msgstr ""
 
 #: app/templates/browse.html:397
@@ -7246,9 +7417,11 @@ msgid "and"
 msgstr ""
 
 #: app/templates/duplicates.html:104
-#: app/templates/fragments/scan_result.html:300
-#: app/templates/fragments/settings/data.html:412
+#: app/templates/fragments/scan_result.html:298
+#: app/templates/fragments/settings/data.html:422
+#: app/templates/fragments/trash_list.html:107
 #: app/templates/fragments/trash_list.html:111
+#: app/templates/fragments/trash_list.html:155
 #: app/templates/fragments/trash_list.html:159
 msgid "Restore"
 msgstr ""
@@ -7403,7 +7576,7 @@ msgstr ""
 msgid "Update progress: %(title)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:500 app/templates/home.html:181
+#: app/templates/fragments/settings/data.html:510 app/templates/home.html:181
 msgid "Update"
 msgstr ""
 
@@ -7425,8 +7598,8 @@ msgstr ""
 
 #: app/templates/fragments/digitization_control.html:59
 #: app/templates/fragments/item_copy_departure.html:54
-#: app/templates/home.html:218 app/templates/item_detail.html:335
-#: app/templates/item_detail.html:336
+#: app/templates/home.html:218 app/templates/item_detail.html:336
+#: app/templates/item_detail.html:337
 msgid "Note (optional)"
 msgstr ""
 
@@ -7434,9 +7607,9 @@ msgstr ""
 #: app/templates/fragments/item_copy_edit.html:118
 #: app/templates/fragments/music_match.html:45
 #: app/templates/fragments/scan_check.html:62
-#: app/templates/fragments/series_card.html:162
-#: app/templates/fragments/series_card.html:176
-#: app/templates/fragments/series_card.html:215 app/templates/home.html:226
+#: app/templates/fragments/series_card.html:165
+#: app/templates/fragments/series_card.html:179
+#: app/templates/fragments/series_card.html:218 app/templates/home.html:226
 #: app/templates/intake.html:49 app/templates/item_edit.html:404
 #: app/templates/scan.html:95 app/templates/trip.html:117
 msgid "Cancel"
@@ -7527,12 +7700,12 @@ msgstr ""
 msgid "Provider:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:672
+#: app/templates/fragments/settings/integrations.html:677
 #: app/templates/intake.html:52
 msgid "OpenAI-compatible"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:673
+#: app/templates/fragments/settings/integrations.html:678
 #: app/templates/intake.html:52
 msgid "Ollama (local)"
 msgstr ""
@@ -7750,17 +7923,17 @@ msgstr ""
 msgid "Buy:"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:301
+#: app/templates/fragments/series_card.html:304
 #: app/templates/item_detail.html:74
 msgid "Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links)."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:302
+#: app/templates/fragments/series_card.html:305
 #: app/templates/item_detail.html:74
 msgid "Open Library links support the Internet Archive."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:303
+#: app/templates/fragments/series_card.html:306
 #: app/templates/item_detail.html:74
 msgid "Bookshop.org supports independent bookstores."
 msgstr ""
@@ -7875,7 +8048,7 @@ msgstr ""
 msgid "Show less"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:84
+#: app/templates/fragments/series_card.html:87
 #: app/templates/item_detail.html:175
 msgid "Fetch synopsis"
 msgstr ""
@@ -7908,7 +8081,7 @@ msgstr ""
 msgid "Push to Hardcover"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:124
+#: app/templates/fragments/settings/integrations.html:129
 #: app/templates/item_detail.html:234
 msgid "Syncing..."
 msgstr ""
@@ -7944,6 +8117,10 @@ msgstr ""
 msgid "Lend this item"
 msgstr ""
 
+#: app/templates/item_detail.html:315 app/templates/scan.html:179
+msgid "Borrower"
+msgstr ""
+
 #: app/templates/fragments/settings/library.html:208
 #: app/templates/item_detail.html:317 app/templates/scan.html:184
 msgid "Shelf account"
@@ -7953,25 +8130,25 @@ msgstr ""
 msgid "Check Out"
 msgstr ""
 
-#: app/templates/item_detail.html:329
+#: app/templates/item_detail.html:331
 #, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
 msgstr ""
 
-#: app/templates/item_detail.html:338
+#: app/templates/item_detail.html:339
 msgid "Request to borrow"
 msgstr ""
 
-#: app/templates/item_detail.html:346
+#: app/templates/item_detail.html:347
 #, python-format
 msgid "You asked to borrow this on %(date)s."
 msgstr ""
 
-#: app/templates/item_detail.html:347
+#: app/templates/item_detail.html:348
 msgid "See your requests"
 msgstr ""
 
-#: app/templates/item_detail.html:354
+#: app/templates/item_detail.html:355
 #, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
@@ -7979,24 +8156,24 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/item_detail.html:358
+#: app/templates/item_detail.html:359
 msgid "Your request was sent."
 msgstr ""
 
-#: app/templates/item_detail.html:360
+#: app/templates/item_detail.html:361
 msgid "This item is not available to borrow right now."
 msgstr ""
 
-#: app/templates/item_detail.html:365
+#: app/templates/item_detail.html:366
 msgid "Checkout history"
 msgstr ""
 
-#: app/templates/item_detail.html:372
+#: app/templates/item_detail.html:373
 #, python-format
 msgid "returned %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:374
+#: app/templates/item_detail.html:375
 msgid "out"
 msgstr ""
 
@@ -8007,48 +8184,51 @@ msgstr ""
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:144
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:388
+#: app/templates/item_detail.html:389
 msgid "Edit"
 msgstr ""
 
-#: app/templates/item_detail.html:396
+#: app/templates/item_detail.html:397
 msgid "Add another like this"
 msgstr ""
 
-#: app/templates/item_detail.html:400
+#: app/templates/item_detail.html:401
 #, python-format
 msgid "Move '%(title)s' to Trash?"
 msgstr ""
 
 #: app/templates/fragments/fill_session_bar.html:33
+#: app/templates/fragments/fill_session_list.html:35
 #: app/templates/fragments/fill_session_list.html:37
 #: app/templates/fragments/journal_timeline.html:116
 #: app/templates/fragments/read_delete_button.html:13
 #: app/templates/fragments/saved_searches.html:75
 #: app/templates/fragments/settings/libraries.html:21
+#: app/templates/fragments/settings/tags.html:23
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:48
+#: app/templates/fragments/sharing_readers.html:93
 #: app/templates/fragments/sharing_readers.html:97
-#: app/templates/item_detail.html:402
+#: app/templates/item_detail.html:403
 msgid "Delete"
 msgstr ""
 
-#: app/templates/item_detail.html:408
+#: app/templates/item_detail.html:409
 #, python-format
 msgid "Added %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:408
+#: app/templates/item_detail.html:409
 #, python-format
 msgid "Updated %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:408
+#: app/templates/item_detail.html:409
 #, python-format
 msgid "via %(source)s"
 msgstr ""
 
-#: app/templates/item_detail.html:413
+#: app/templates/item_detail.html:414
 msgid "Integration IDs"
 msgstr ""
 
@@ -8086,14 +8266,14 @@ msgstr ""
 msgid "Media Type"
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:52 app/templates/item_edit.html:117
+#: app/templates/fragments/series_tags.html:57 app/templates/item_edit.html:117
 #: app/templates/item_edit.html:167 app/templates/item_edit.html:298
 #: app/templates/item_edit.html:360 app/templates/scan.html:152
 #: app/templates/scan.html:261
 msgid "None"
 msgstr ""
 
-#: app/templates/fragments/rating_control.html:16
+#: app/templates/fragments/rating_control.html:17
 #: app/templates/item_edit.html:124
 msgid "Your rating"
 msgstr ""
@@ -8242,7 +8422,7 @@ msgstr ""
 msgid "Duration (min)"
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:23
+#: app/templates/fragments/item_edit_refusal.html:27
 #: app/templates/item_edit.html:387
 msgid "The minimum number of players is above the maximum. Nothing was saved."
 msgstr ""
@@ -8306,22 +8486,22 @@ msgstr ""
 msgid "Create an account to join. Already have one? Sign in first, then open this link again."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:66
+#: app/templates/fragments/settings/integrations.html:71
 #: app/templates/fragments/settings/komga.html:19
-#: app/templates/fragments/settings/romm.html:17 app/templates/join.html:82
-#: app/templates/setup.html:36 app/templates/setup.html:60
+#: app/templates/fragments/settings/romm.html:17 app/templates/join.html:83
+#: app/templates/setup.html:38 app/templates/setup.html:64
 msgid "(optional)"
 msgstr ""
 
-#: app/templates/join.html:84 app/templates/setup.html:38
+#: app/templates/join.html:85 app/templates/setup.html:40
 msgid "How your name appears in the app"
 msgstr ""
 
-#: app/templates/join.html:97 app/templates/setup.html:51
+#: app/templates/join.html:99 app/templates/setup.html:54
 msgid "Confirm Password"
 msgstr ""
 
-#: app/templates/join.html:108
+#: app/templates/join.html:111
 msgid "Create Account and Join"
 msgstr ""
 
@@ -8663,7 +8843,7 @@ msgstr ""
 msgid "No physical copies are stored directly at this location yet."
 msgstr ""
 
-#: app/templates/login.html:6 app/templates/login.html:51
+#: app/templates/login.html:6 app/templates/login.html:54
 msgid "Sign In"
 msgstr ""
 
@@ -9007,10 +9187,6 @@ msgstr ""
 msgid "Any / Unknown"
 msgstr ""
 
-#: app/templates/scan.html:179
-msgid "Borrower"
-msgstr ""
-
 #: app/templates/scan.html:182
 msgid "Select borrower..."
 msgstr ""
@@ -9018,6 +9194,10 @@ msgstr ""
 #: app/templates/scan.html:188
 #, python-format
 msgid "No borrowers yet. Add them in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Settings</a>."
+msgstr ""
+
+#: app/templates/scan.html:195 app/templates/valuation_report.html:82
+msgid "ISBN / UPC"
 msgstr ""
 
 #: app/templates/scan.html:205 app/templates/shelf_fill.html:113
@@ -9137,7 +9317,7 @@ msgstr ""
 msgid "Items gain a series when metadata lookup finds one, or when you set it manually while editing."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:52 app/templates/series.html:52
+#: app/templates/fragments/series_card.html:55 app/templates/series.html:52
 msgid "Complete"
 msgstr ""
 
@@ -9183,32 +9363,32 @@ msgid "Create your admin account to get started."
 msgstr ""
 
 #: app/templates/fragments/sharing_name.html:3
-#: app/templates/fragments/sharing_name.html:6 app/templates/setup.html:60
+#: app/templates/fragments/sharing_name.html:6 app/templates/setup.html:64
 msgid "Library name"
 msgstr ""
 
-#: app/templates/setup.html:70
+#: app/templates/setup.html:75
 msgid "How much of Shelf do you want to start with?"
 msgstr ""
 
-#: app/templates/setup.html:80
+#: app/templates/setup.html:85
 #, python-format
 msgid "Adds: %(features)s"
 msgstr ""
 
-#: app/templates/setup.html:85
+#: app/templates/setup.html:90
 msgid "You can change this any time in Settings → Features."
 msgstr ""
 
-#: app/templates/setup.html:86
+#: app/templates/setup.html:91
 msgid "Not sure? Keep Standard. After you sign in, “Help me choose” is on the Home page."
 msgstr ""
 
-#: app/templates/setup.html:94
+#: app/templates/setup.html:99
 msgid "Create Account"
 msgstr ""
 
-#: app/templates/setup.html:98
+#: app/templates/setup.html:103
 msgid "This will be the admin account with full access to your library."
 msgstr ""
 
@@ -9448,14 +9628,6 @@ msgstr ""
 msgid "Without ISBN"
 msgstr ""
 
-#: app/templates/stats.html:48
-msgid "Books Read per Year"
-msgstr ""
-
-#: app/templates/stats.html:53
-msgid "Books Read per Month"
-msgstr ""
-
 #: app/templates/stats.html:56
 #, python-format
 msgid "%(num)s book in the last 12 months"
@@ -9467,22 +9639,6 @@ msgstr[2] ""
 #: app/templates/stats.html:56
 #, python-format
 msgid "%(avg)s a month on average"
-msgstr ""
-
-#: app/templates/stats.html:62
-msgid "Your Ratings"
-msgstr ""
-
-#: app/templates/stats.html:66
-msgid "Collection Growth"
-msgstr ""
-
-#: app/templates/stats.html:70
-msgid "Top Authors"
-msgstr ""
-
-#: app/templates/stats.html:75
-msgid "Collection Value Over Time"
 msgstr ""
 
 #: app/templates/stats.html:79
@@ -9541,6 +9697,7 @@ msgstr ""
 msgid "Download image"
 msgstr ""
 
+#: app/templates/fragments/settings/data.html:374
 #: app/templates/stats_wrapup.html:59
 msgid "Share"
 msgstr ""
@@ -9628,7 +9785,7 @@ msgstr ""
 msgid "Deleted items and copies wait here until you restore them. Nothing is ever marked expired — the retention setting is 0."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:136 app/templates/trip.html:10
+#: app/templates/fragments/series_card.html:139 app/templates/trip.html:10
 #, python-format
 msgid "#%(n)s is missing"
 msgstr ""
@@ -9646,7 +9803,7 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/fragments/series_card.html:93 app/templates/trip.html:43
+#: app/templates/fragments/series_card.html:96 app/templates/trip.html:43
 msgid "Refresh"
 msgstr ""
 
@@ -9746,7 +9903,7 @@ msgstr ""
 msgid "announced — date TBA"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:291 app/templates/upcoming.html:43
+#: app/templates/fragments/series_card.html:294 app/templates/upcoming.html:43
 msgid "+ Wishlist"
 msgstr ""
 
@@ -9816,10 +9973,6 @@ msgstr ""
 
 #: app/templates/valuation_report.html:63
 msgid "Values are publisher list prices — appropriate for insurance replacement cost claims. Unpriced items are listed for inventory completeness."
-msgstr ""
-
-#: app/templates/valuation_report.html:82
-msgid "ISBN / UPC"
 msgstr ""
 
 #: app/templates/valuation_report.html:102
@@ -9947,13 +10100,13 @@ msgid "Finished books in your Audiobookshelf account"
 msgstr ""
 
 #: app/templates/fragments/abs_finished_preview.html:46
-#: app/templates/fragments/reading_status.html:51
+#: app/templates/fragments/reading_status.html:60
 #, python-format
 msgid "Started: %(date)s"
 msgstr ""
 
 #: app/templates/fragments/abs_finished_preview.html:46
-#: app/templates/fragments/reading_status.html:53
+#: app/templates/fragments/reading_status.html:62
 #, python-format
 msgid "Finished: %(date)s"
 msgstr ""
@@ -10109,7 +10262,7 @@ msgid "Open in Komga"
 msgstr ""
 
 #: app/templates/fragments/also_available_as.html:8
-#: app/templates/fragments/item_card.html:61
+#: app/templates/fragments/item_card.html:68
 msgid "Open in RomM"
 msgstr ""
 
@@ -10118,7 +10271,7 @@ msgid "This item"
 msgstr ""
 
 #: app/templates/fragments/also_available_as.html:26
-#: app/templates/fragments/series_card.html:135
+#: app/templates/fragments/series_card.html:138
 msgid "Not owned"
 msgstr ""
 
@@ -10236,7 +10389,7 @@ msgid "Missing so far"
 msgstr ""
 
 #: app/templates/fragments/audit_report.html:112
-#: app/templates/fragments/series_card.html:276
+#: app/templates/fragments/series_card.html:279
 #: app/templates/fragments/trip_row.html:37
 msgid "Missing"
 msgstr ""
@@ -10283,7 +10436,7 @@ msgid "not in the collection"
 msgstr ""
 
 #: app/templates/fragments/audit_report.html:131
-#: app/templates/fragments/scan_result.html:284
+#: app/templates/fragments/scan_result.html:282
 msgid "Open Trash"
 msgstr ""
 
@@ -10359,7 +10512,7 @@ msgid "Notices, something new"
 msgstr ""
 
 #: app/templates/fragments/bell.html:13
-#: app/templates/fragments/settings/integrations.html:200
+#: app/templates/fragments/settings/integrations.html:205
 msgid "Loading…"
 msgstr ""
 
@@ -10406,7 +10559,7 @@ msgstr ""
 #: app/templates/fragments/dvd_search_results.html:135
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:133
-#: app/templates/fragments/scan_result.html:366
+#: app/templates/fragments/scan_result.html:364
 msgid "Add it by hand"
 msgstr ""
 
@@ -10511,6 +10664,7 @@ msgid "Public HTTPS image links only. Shelf saves its own local copy."
 msgstr ""
 
 #: app/templates/fragments/cover_search.html:130
+#: app/templates/fragments/cover_search.html:146
 msgid "Upload from this device"
 msgstr ""
 
@@ -10724,13 +10878,13 @@ msgstr ""
 
 #: app/templates/fragments/fill_session_panel.html:44
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:457
+#: app/templates/fragments/scan_result.html:455
 msgid "added"
 msgstr ""
 
 #: app/templates/fragments/fill_session_panel.html:44
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:446
+#: app/templates/fragments/scan_result.html:444
 msgid "moved"
 msgstr ""
 
@@ -10870,8 +11024,8 @@ msgstr ""
 
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/data.html:549
-#: app/templates/fragments/settings/integrations.html:147
+#: app/templates/fragments/settings/data.html:559
+#: app/templates/fragments/settings/integrations.html:152
 msgid ", Updated:"
 msgstr ""
 
@@ -10882,8 +11036,8 @@ msgstr ""
 #: app/templates/fragments/hardcover_export.html:41
 #: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:264
-#: app/templates/fragments/settings/data.html:563
-#: app/templates/fragments/settings/integrations.html:152
+#: app/templates/fragments/settings/data.html:573
+#: app/templates/fragments/settings/integrations.html:157
 msgid "· Errors:"
 msgstr ""
 
@@ -10901,24 +11055,24 @@ msgstr ""
 
 #: app/templates/fragments/hardcover_import.html:45
 #: app/templates/fragments/settings/data.html:214
-#: app/templates/fragments/settings/data.html:532
+#: app/templates/fragments/settings/data.html:542
 msgid "Importing..."
 msgstr ""
 
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/integrations.html:147
+#: app/templates/fragments/settings/integrations.html:152
 msgid "Added:"
 msgstr ""
 
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:549
-#: app/templates/fragments/settings/integrations.html:147
+#: app/templates/fragments/settings/data.html:559
+#: app/templates/fragments/settings/integrations.html:152
 msgid ", Skipped:"
 msgstr ""
 
 #: app/templates/fragments/hardcover_import.html:74
-#: app/templates/fragments/settings/integrations.html:149
+#: app/templates/fragments/settings/integrations.html:154
 msgid "· In Trash:"
 msgstr ""
 
@@ -10965,6 +11119,11 @@ msgstr ""
 #: app/templates/fragments/item_row.html:64
 #, python-format
 msgid "To: %(name)s"
+msgstr ""
+
+#: app/templates/fragments/item_card.html:35
+#: app/templates/fragments/item_row.html:55
+msgid "Selected"
 msgstr ""
 
 #: app/templates/fragments/item_copies.html:108
@@ -11054,6 +11213,8 @@ msgstr ""
 
 #: app/templates/fragments/item_copy_edit.html:40
 #: app/templates/fragments/trash_list.html:146
+#: app/templates/fragments/trash_list.html:155
+#: app/templates/fragments/trash_list.html:162
 #, python-format
 msgid "Copy #%(n)s"
 msgstr ""
@@ -11120,76 +11281,76 @@ msgstr ""
 msgid "Remove copy"
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:7
+#: app/templates/fragments/item_edit_refusal.html:11
 msgid "That ISBN's check digit doesn't add up — correct it or clear the field. Nothing else you typed was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:11
+#: app/templates/fragments/item_edit_refusal.html:15
 msgid "That UPC / EAN isn't a valid retail barcode — correct it or clear the field. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:27
+#: app/templates/fragments/item_edit_refusal.html:31
 msgid "An ASIN is ten letters or digits, like B0D1234567."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:32
+#: app/templates/fragments/item_edit_refusal.html:36
 #, python-format
 msgid "“%(title)s” is in Trash and already uses that identifier. Restore it from Trash, or delete it permanently, before using it here. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:34
+#: app/templates/fragments/item_edit_refusal.html:38
 msgid "That identifier belongs to an item in Trash. Restore that item, or delete it permanently, before using it here. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:39
+#: app/templates/fragments/item_edit_refusal.html:43
 msgid "That ISBN is already assigned to another item of this media type. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:43
+#: app/templates/fragments/item_edit_refusal.html:47
 msgid "That UPC / EAN is already assigned to another item of this media type. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:47
+#: app/templates/fragments/item_edit_refusal.html:51
 msgid "That media type isn't one Shelf knows — pick one from the list. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:51
+#: app/templates/fragments/item_edit_refusal.html:55
 msgid "That location no longer exists — pick another, or none. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:55
+#: app/templates/fragments/item_edit_refusal.html:59
 msgid "That game platform isn't in your platform list — pick one, or add it under Settings first. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:59
+#: app/templates/fragments/item_edit_refusal.html:63
 msgid "That disc format isn't one Shelf knows — pick one from the list. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:63
+#: app/templates/fragments/item_edit_refusal.html:67
 msgid "A piece count is a whole number from 1 to 100,000. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:67
+#: app/templates/fragments/item_edit_refusal.html:71
 msgid "That status isn't one Shelf recognises. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:71
+#: app/templates/fragments/item_edit_refusal.html:75
 msgid "A rating runs from half a star to five stars. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:75
+#: app/templates/fragments/item_edit_refusal.html:79
 msgid "Owned must be on or off. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:79
+#: app/templates/fragments/item_edit_refusal.html:83
 msgid "That isn't a visibility Shelf recognises. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:83
+#: app/templates/fragments/item_edit_refusal.html:87
 msgid "An item you own can't also be on your wishlist. Nothing was saved."
 msgstr ""
 
-#: app/templates/fragments/item_edit_refusal.html:87
+#: app/templates/fragments/item_edit_refusal.html:91
 msgid "A number field (year, pages, minutes, series #, value) had something Shelf can't use. Values can't be negative. Nothing was saved."
 msgstr ""
 
@@ -11205,8 +11366,8 @@ msgstr ""
 msgid "Start scanning books"
 msgstr ""
 
-#: app/templates/fragments/item_tags.html:19
-#: app/templates/fragments/series_tags.html:24
+#: app/templates/fragments/item_tags.html:25
+#: app/templates/fragments/series_tags.html:27
 msgid "+ tag"
 msgstr ""
 
@@ -11215,6 +11376,7 @@ msgid "Date"
 msgstr ""
 
 #: app/templates/fragments/journal_timeline.html:61
+#: app/templates/fragments/settings/library.html:286
 msgid "Kind"
 msgstr ""
 
@@ -11346,6 +11508,7 @@ msgid "Language (unknown)"
 msgstr ""
 
 #: app/templates/fragments/manual_add_form.html:187
+#: app/templates/fragments/manual_add_form.html:188
 msgid "Cover image (optional)"
 msgstr ""
 
@@ -11529,10 +11692,6 @@ msgstr[2] ""
 msgid "No matches in your other libraries."
 msgstr ""
 
-#: app/templates/fragments/page_launcher.html:5
-msgid "Close"
-msgstr ""
-
 #: app/templates/fragments/page_launcher.html:7
 msgid "Filter page names"
 msgstr ""
@@ -11625,7 +11784,7 @@ msgstr ""
 msgid "Any number of pieces"
 msgstr ""
 
-#: app/templates/fragments/rating_control.html:34
+#: app/templates/fragments/rating_control.html:35
 #, python-format
 msgid "Rate %(stars)s star"
 msgid_plural "Rate %(stars)s stars"
@@ -11633,7 +11792,7 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/fragments/rating_control.html:46
+#: app/templates/fragments/rating_control.html:47
 msgid "Clear rating"
 msgstr ""
 
@@ -11691,21 +11850,21 @@ msgstr ""
 msgid "Count books read together"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:23
+#: app/templates/fragments/reading_status.html:32
 msgid "Clear status"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:81
-#: app/templates/fragments/reading_status.html:115
+#: app/templates/fragments/reading_status.html:90
+#: app/templates/fragments/reading_status.html:124
 msgid "Started"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:85
-#: app/templates/fragments/reading_status.html:122
+#: app/templates/fragments/reading_status.html:94
+#: app/templates/fragments/reading_status.html:131
 msgid "Ended"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:97
+#: app/templates/fragments/reading_status.html:106
 #, python-format
 msgid "%(status)s %(num)s time"
 msgid_plural "%(status)s %(num)s times"
@@ -11713,30 +11872,30 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/fragments/reading_status.html:99
+#: app/templates/fragments/reading_status.html:108
 msgid "History"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:108
+#: app/templates/fragments/reading_status.html:117
 msgid "Together"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:131
+#: app/templates/fragments/reading_status.html:140
 msgid "This read's journal entries changed since you asked, so nothing was deleted. Check the count and delete again."
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:442
+#: app/templates/fragments/scan_result.html:440
 msgid "wishlisted"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:458
+#: app/templates/fragments/scan_result.html:456
 msgid "duplicate"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:459
+#: app/templates/fragments/scan_result.html:457
 msgid "copy added"
 msgstr ""
 
@@ -11745,68 +11904,68 @@ msgid "promoted"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:441
+#: app/templates/fragments/scan_result.html:439
 msgid "restored"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:444
+#: app/templates/fragments/scan_result.html:442
 msgid "lent"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:445
+#: app/templates/fragments/scan_result.html:443
 msgid "returned"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:447
+#: app/templates/fragments/scan_result.html:445
 msgid "confirmed"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:448
+#: app/templates/fragments/scan_result.html:446
 msgid "relocated"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:450
+#: app/templates/fragments/scan_result.html:448
 msgid "found"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:449
+#: app/templates/fragments/scan_result.html:447
 msgid "elsewhere"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:205
-#: app/templates/fragments/scan_result.html:451
+#: app/templates/fragments/scan_result.html:203
+#: app/templates/fragments/scan_result.html:449
 msgid "not found"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:453
+#: app/templates/fragments/scan_result.html:451
 msgid "already lent"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:454
+#: app/templates/fragments/scan_result.html:452
 msgid "not lent"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:455
+#: app/templates/fragments/scan_result.html:453
 msgid "in Trash"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:456
+#: app/templates/fragments/scan_result.html:454
 msgid "no longer here"
 msgstr ""
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:460
+#: app/templates/fragments/scan_result.html:458
 msgid "error"
 msgstr ""
 
@@ -11865,10 +12024,6 @@ msgstr ""
 
 #: app/templates/fragments/romm_platform_filter.html:7
 msgid "All RomM platforms"
-msgstr ""
-
-#: app/templates/fragments/saved_searches.html:29
-msgid "Enter a name."
 msgstr ""
 
 #: app/templates/fragments/saved_searches.html:30
@@ -11950,7 +12105,7 @@ msgid "Shelf found only the title."
 msgstr ""
 
 #: app/templates/fragments/scan_check.html:48
-#: app/templates/fragments/scan_result.html:388
+#: app/templates/fragments/scan_result.html:386
 #, python-format
 msgid "Also in %(libraries)s"
 msgstr ""
@@ -12084,159 +12239,159 @@ msgstr ""
 msgid "(cover found on Amazon)"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:189
+#: app/templates/fragments/scan_result.html:187
 #, python-format
 msgid "%(provider)s rejected the configured key &mdash; this may not be a genuine miss. Check it in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations, or add it below."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:192
+#: app/templates/fragments/scan_result.html:190
 #, python-format
 msgid "%(provider)s is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:194
+#: app/templates/fragments/scan_result.html:192
 msgid "A metadata source is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:198
+#: app/templates/fragments/scan_result.html:196
 #, python-format
 msgid "Could not reach %(provider)s &mdash; this may not be a genuine miss. Check connectivity and try again, or add it below."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:201
+#: app/templates/fragments/scan_result.html:199
 #, python-format
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly, or add it below."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:205
+#: app/templates/fragments/scan_result.html:203
 msgid "try again"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:230
+#: app/templates/fragments/scan_result.html:228
 msgid "Save anyway"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:232
+#: app/templates/fragments/scan_result.html:230
 msgid "as “Unresolved”, to complete later"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:274
+#: app/templates/fragments/scan_result.html:272
 msgid "Restored from Trash"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:282
+#: app/templates/fragments/scan_result.html:280
 #, python-format
 msgid "Copy %(n)s is in Trash &mdash; restore it from the Trash page"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:286
+#: app/templates/fragments/scan_result.html:284
 #, python-format
 msgid "In Trash since %(date)s"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:286
+#: app/templates/fragments/scan_result.html:284
 #, python-format
 msgid "In Trash since %(date)s &mdash; restore it to lend, move or rate it"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:288
+#: app/templates/fragments/scan_result.html:286
 msgid "It was not marked owned. Restore it, then scan it again if you have it now."
 msgstr ""
 
+#: app/templates/fragments/scan_result.html:302
 #: app/templates/fragments/scan_result.html:304
-#: app/templates/fragments/scan_result.html:306
 #, python-format
 msgid "%(type)s via manual"
 msgstr ""
 
+#: app/templates/fragments/scan_result.html:302
 #: app/templates/fragments/scan_result.html:304
-#: app/templates/fragments/scan_result.html:306
 #, python-format
 msgid "%(type)s via %(source)s"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:308
+#: app/templates/fragments/scan_result.html:306
 msgid "Now owned &mdash; was on your wishlist"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:310
+#: app/templates/fragments/scan_result.html:308
 #, python-format
 msgid "Location: %(place)s, the default location of its series"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:318
-#: app/templates/fragments/scan_result.html:330
+#: app/templates/fragments/scan_result.html:316
+#: app/templates/fragments/scan_result.html:328
 msgid "Already in collection"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:324
+#: app/templates/fragments/scan_result.html:322
 msgid "+ Another copy"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:328
+#: app/templates/fragments/scan_result.html:326
 msgid "On your wishlist"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:328
+#: app/templates/fragments/scan_result.html:326
 msgid "In your collection, not marked owned"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:375
+#: app/templates/fragments/scan_result.html:373
 #, python-format
 msgid "All issues of %(title)s"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:381
+#: app/templates/fragments/scan_result.html:379
 #: app/templates/fragments/shelf_fill_result.html:14
 #: app/templates/fragments/shelf_fill_unplaced.html:17
 #, python-format
 msgid "Format: %(format)s"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:407
+#: app/templates/fragments/scan_result.html:405
 msgid "Added with title only &mdash; the title names console hardware, so no film or game lookup was attempted. Change the type on the item if that's wrong."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:409
+#: app/templates/fragments/scan_result.html:407
 #, python-format
 msgid "Added with title only. Add an %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:409
+#: app/templates/fragments/scan_result.html:407
 #, python-format
 msgid "Added with title only. Add a %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:411
+#: app/templates/fragments/scan_result.html:409
 #, python-format
 msgid "Added with title only &mdash; %(provider)s rejected the configured key."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:413
+#: app/templates/fragments/scan_result.html:411
 #, python-format
 msgid "Added with title only &mdash; a metadata provider is rate-limiting us right now. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:415
+#: app/templates/fragments/scan_result.html:413
 #, python-format
 msgid "Added with title only &mdash; could not reach %(provider)s. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:417
+#: app/templates/fragments/scan_result.html:415
 #, python-format
 msgid "Added with title only &mdash; %(provider)s returned an error. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:419
+#: app/templates/fragments/scan_result.html:417
 msgid "Added with title only &mdash; Shelf has no metadata source for this format yet."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:421
+#: app/templates/fragments/scan_result.html:419
 #, python-format
 msgid "Added with title only &mdash; no %(provider)s match for this barcode."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:443
+#: app/templates/fragments/scan_result.html:441
 msgid "owned"
 msgstr ""
 
@@ -12264,175 +12419,175 @@ msgstr ""
 msgid "%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:58
+#: app/templates/fragments/series_card.html:61
 #, python-format
 msgid "%(n)s owned"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:58
+#: app/templates/fragments/series_card.html:61
 #, python-format
 msgid "%(n)s wishlisted"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:60
+#: app/templates/fragments/series_card.html:63
 msgid "possibly missing"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:62
+#: app/templates/fragments/series_card.html:65
 #, python-format
 msgid "+%(n)s more"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:66
+#: app/templates/fragments/series_card.html:69
 msgid "Not found on Hardcover"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:75
-#: app/templates/fragments/series_card.html:77
+#: app/templates/fragments/series_card.html:78
+#: app/templates/fragments/series_card.html:80
 msgctxt "series watch"
 msgid "Watching"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:75
+#: app/templates/fragments/series_card.html:78
 msgid "Watch for new volumes"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:85
+#: app/templates/fragments/series_card.html:88
 msgid "Fetching…"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:93
+#: app/templates/fragments/series_card.html:96
 msgid "Check completeness"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:94
+#: app/templates/fragments/series_card.html:97
 msgid "Checking…"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:100
+#: app/templates/fragments/series_card.html:103
 msgid "Series actions"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:113
+#: app/templates/fragments/series_card.html:116
 msgid "Rename series…"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:116
+#: app/templates/fragments/series_card.html:119
 msgid "Remove all books…"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:133
+#: app/templates/fragments/series_card.html:136
 msgid "You are on:"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:133
+#: app/templates/fragments/series_card.html:136
 msgid "Next for you:"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:147
+#: app/templates/fragments/series_card.html:150
 msgid "Rename this series. Typing the name of another series merges the two."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:148
+#: app/templates/fragments/series_card.html:151
 msgid "Series name"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:152
+#: app/templates/fragments/series_card.html:155
 msgid "Both series' books will be combined under"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:152
+#: app/templates/fragments/series_card.html:155
 msgid ", keeping their positions as-is."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:155
+#: app/templates/fragments/series_card.html:158
 msgid "The other series has tags of its own, so the tags of this series are dropped. The books keep their tags, and the ones that move also get the tags of the other series."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:170
+#: app/templates/fragments/series_card.html:173
 msgid "Remove all books from this series?"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:172
+#: app/templates/fragments/series_card.html:175
 #, python-format
 msgid "will no longer belong to &ldquo;%(name)s&rdquo;. The books stay in your library."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:180
+#: app/templates/fragments/series_card.html:183
 msgid "Remove books"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:181
+#: app/templates/fragments/series_card.html:184
 msgid "Removing…"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:197
+#: app/templates/fragments/series_card.html:200
 msgid "Edit synopsis"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:198
+#: app/templates/fragments/series_card.html:201
 msgid "+ Add synopsis"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:204
+#: app/templates/fragments/series_card.html:207
 msgid "What is this series about?"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:212
-#: app/templates/fragments/settings/integrations.html:228
+#: app/templates/fragments/series_card.html:215
+#: app/templates/fragments/settings/integrations.html:233
 msgid "Saving…"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:252
+#: app/templates/fragments/series_card.html:255
 msgid "Hardcover lists"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:252
+#: app/templates/fragments/series_card.html:255
 msgid "volumes —"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:253
+#: app/templates/fragments/series_card.html:256
 msgid "you have them all!"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:254
+#: app/templates/fragments/series_card.html:257
 msgid "none missing;"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:254
+#: app/templates/fragments/series_card.html:257
 msgid "on your wishlist."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:255
+#: app/templates/fragments/series_card.html:258
 msgid "1 missing:"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:256
+#: app/templates/fragments/series_card.html:259
 msgid "missing:"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:257
+#: app/templates/fragments/series_card.html:260
 msgid "Shelf reads the first 1,000 entries of a series. This one may have more."
 msgstr ""
 
-#: app/templates/fragments/series_card.html:275
+#: app/templates/fragments/series_card.html:278
 msgid "On wishlist"
 msgstr ""
 
-#: app/templates/fragments/series_card.html:293
+#: app/templates/fragments/series_card.html:296
 msgid "Wishlisted"
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:9
-#: app/templates/fragments/series_tags.html:24
+#: app/templates/fragments/series_tags.html:10
+#: app/templates/fragments/series_tags.html:11
 msgid "Tags for this series"
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:36
+#: app/templates/fragments/series_tags.html:40
 msgid "A book that joins this series gets these tags."
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:39
+#: app/templates/fragments/series_tags.html:43
 #, python-format
 msgid "Add %(tags)s to %(num)s book? Tags it already has stay."
 msgid_plural "Add %(tags)s to %(num)s books? Books that have them stay as they are."
@@ -12440,7 +12595,7 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/fragments/series_tags.html:40
+#: app/templates/fragments/series_tags.html:44
 #, python-format
 msgid "Add to %(num)s book"
 msgid_plural "Add to %(num)s books"
@@ -12448,15 +12603,15 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/fragments/series_tags.html:42
+#: app/templates/fragments/series_tags.html:46
 msgid "All books in this series have these tags."
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:48
+#: app/templates/fragments/series_tags.html:53
 msgid "Default location"
 msgstr ""
 
-#: app/templates/fragments/series_tags.html:59
+#: app/templates/fragments/series_tags.html:64
 msgid "Used when a book without a location joins this series or is bought."
 msgstr ""
 
@@ -12490,8 +12645,8 @@ msgid "On"
 msgstr ""
 
 #: app/templates/fragments/settings/features.html:64
-#: app/templates/fragments/settings/integrations.html:183
-#: app/templates/fragments/settings/integrations.html:338
+#: app/templates/fragments/settings/integrations.html:188
+#: app/templates/fragments/settings/integrations.html:343
 #: app/templates/fragments/settings/price_links.html:15
 #: app/templates/fragments/setup_guide_preview.html:27
 msgid "Off"
@@ -12557,7 +12712,7 @@ msgstr ""
 msgid "Invite link"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:347
+#: app/templates/fragments/settings/data.html:357
 #: app/templates/fragments/settings/libraries.html:35
 #: app/templates/fragments/sharing_invites.html:26
 msgid "Copy link"
@@ -12590,7 +12745,7 @@ msgstr ""
 msgid "Expires %(when)s"
 msgstr ""
 
-#: app/templates/fragments/sharing_invites.html:76
+#: app/templates/fragments/sharing_invites.html:77
 msgid "No unused invites."
 msgstr ""
 
@@ -12721,6 +12876,7 @@ msgstr ""
 msgid "Stop %(guardian)s being a guardian of %(reader)s?"
 msgstr ""
 
+#: app/templates/fragments/sharing_readers.html:86
 #: app/templates/fragments/sharing_readers.html:90
 msgid "Adopt"
 msgstr ""
@@ -12844,14 +13000,6 @@ msgstr ""
 msgid "Empty expired (%(n)s)"
 msgstr ""
 
-#: app/templates/fragments/trash_list.html:36
-#, python-format
-msgid "Permanently deleted %(num)s row."
-msgid_plural "Permanently deleted %(num)s rows."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-
 #: app/templates/fragments/trash_list.html:45
 #, python-format
 msgid "%(num)s was already restored or deleted elsewhere."
@@ -12869,7 +13017,7 @@ msgstr ""
 msgid "Select %(title)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:337
+#: app/templates/fragments/settings/data.html:347
 #: app/templates/fragments/trash_list.html:101
 #: app/templates/fragments/trash_list.html:149
 msgid "Expired"
@@ -12881,14 +13029,16 @@ msgstr ""
 msgid "Deleted %(date)s"
 msgstr ""
 
+#: app/templates/fragments/trash_list.html:114
+#: app/templates/fragments/trash_list.html:119
+#: app/templates/fragments/trash_list.html:162
+#: app/templates/fragments/trash_list.html:167
+msgid "Delete permanently"
+msgstr ""
+
 #: app/templates/fragments/trash_list.html:117
 #, python-format
 msgid "Delete '%(title)s' permanently? This cannot be undone."
-msgstr ""
-
-#: app/templates/fragments/trash_list.html:119
-#: app/templates/fragments/trash_list.html:167
-msgid "Delete permanently"
 msgstr ""
 
 #: app/templates/fragments/trash_list.html:165
@@ -13021,10 +13171,6 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/fragments/wrapup_closer_look.html:58
-msgid "Books per month"
-msgstr ""
-
 #: app/templates/fragments/wrapup_closer_look.html:61
 #, python-format
 msgid "%(num)s book has no month, so it is not in the chart."
@@ -13094,6 +13240,7 @@ msgstr ""
 
 #: app/templates/fragments/settings/data.html:14
 #: app/templates/fragments/settings/data.html:298
+#: app/templates/fragments/settings/data.html:308
 msgid "Row"
 msgstr ""
 
@@ -13221,13 +13368,17 @@ msgstr ""
 msgid "<strong class=\"text-shelf-text\">Goodreads</strong>, <strong class=\"text-shelf-text\">StoryGraph</strong>, <strong class=\"text-shelf-text\">LibraryThing</strong> and <strong class=\"text-shelf-text\">Libib</strong> library exports, and <strong class=\"text-shelf-text\">Audible (audible-cli or Libation)</strong> exports, are detected automatically — reading status, dates, and owned/wishlist flags are mapped for you."
 msgstr ""
 
+#: app/templates/fragments/settings/data.html:206
+msgid "File to import"
+msgstr ""
+
 #: app/templates/fragments/settings/data.html:208
-#: app/templates/fragments/settings/data.html:455
+#: app/templates/fragments/settings/data.html:465
 msgid "Skip duplicates"
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:209
-#: app/templates/fragments/settings/data.html:456
+#: app/templates/fragments/settings/data.html:466
 msgid "Update duplicates"
 msgstr ""
 
@@ -13262,7 +13413,7 @@ msgid "— built from the documented export format — if a row imports wrongly,
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:549
+#: app/templates/fragments/settings/data.html:559
 msgid "Imported:"
 msgstr ""
 
@@ -13298,223 +13449,244 @@ msgstr ""
 msgid "Imported without an ISBN, because the one in the file is not valid:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:303
+#: app/templates/fragments/settings/data.html:305
+msgid "Imported without the finish date in the file:"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:308
+msgid "(a date in the future)"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:308
+msgid "(not a full date Shelf can read)"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:313
 msgid "Rows not imported:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:306
+#: app/templates/fragments/settings/data.html:316
 msgid "Not imported:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:309
+#: app/templates/fragments/settings/data.html:319
 msgid "(items already in Shelf)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:309
+#: app/templates/fragments/settings/data.html:319
 msgid "(game platform)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:309
+#: app/templates/fragments/settings/data.html:319
 msgid "(not a number Shelf can read)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:309
+#: app/templates/fragments/settings/data.html:319
 msgid "(not a disc format Shelf knows)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:309
+#: app/templates/fragments/settings/data.html:319
 msgid "(not a digitization state Shelf knows)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:309
+#: app/templates/fragments/settings/data.html:319
 msgid "(longer than 500 characters)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:325
+#: app/templates/fragments/settings/data.html:335
 msgid "Public read-only links to your wishlist (for gift ideas) or collection. Anyone with the link can view titles, authors, and covers — never locations, loans, or values. Revoke a link at any time."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:332
+#: app/templates/fragments/settings/data.html:342
+#: app/templates/fragments/settings/data.html:363
 msgid "Untitled link"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:334
+#: app/templates/fragments/settings/data.html:344
 #, python-format
 msgid "by %(name)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:339
+#: app/templates/fragments/settings/data.html:349
 #, python-format
 msgid "Expires %(date)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:348
+#: app/templates/fragments/settings/data.html:358
 msgid "Copied!"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:351
+#: app/templates/fragments/settings/data.html:361
 msgid "Open"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:368
+#: app/templates/fragments/settings/data.html:378
 msgid "Expires"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:369
+#: app/templates/fragments/settings/data.html:379
 msgid "Never"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:370
+#: app/templates/fragments/settings/data.html:380
 msgid "7 days"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:371
+#: app/templates/fragments/settings/data.html:381
 msgid "30 days"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:372
+#: app/templates/fragments/settings/data.html:382
 msgid "90 days"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:373
+#: app/templates/fragments/settings/data.html:383
 msgid "1 year"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:375
+#: app/templates/fragments/settings/data.html:385
 msgid "Label (e.g. Dan's gift ideas)..."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:378
+#: app/templates/fragments/settings/data.html:388
 msgid "Create Link"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:389
+#: app/templates/fragments/settings/data.html:399
 msgid "Backup &amp; Restore"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:394
+#: app/templates/fragments/settings/data.html:404
 msgid "Passphrase (optional — encrypts the backup)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:397
+#: app/templates/fragments/settings/data.html:407
 msgid "Download Backup"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:400
+#: app/templates/fragments/settings/data.html:410
 msgid "Downloads a copy of the SQLite database. With a passphrase, the file is AES-encrypted (.db.enc) — safe to store off-site, but unrecoverable without the passphrase."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:401
+#: app/templates/fragments/settings/data.html:411
 msgid "Without a passphrase the file is your database as-is: items, users’ password hashes, encrypted credentials and the recent application log — but no key material, so stored credentials stay unreadable without <code>encryption.key</code>."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:408
+#: app/templates/fragments/settings/data.html:416
+msgid "Backup file"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:418
 msgid "Passphrase (if encrypted)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:413
+#: app/templates/fragments/settings/data.html:423
 msgid "Restoring..."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:434
+#: app/templates/fragments/settings/data.html:444
 msgid "Portable archive"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:435
+#: app/templates/fragments/settings/data.html:445
 msgid "For moving between instances or apps; no credentials included."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:443
+#: app/templates/fragments/settings/data.html:453
 msgid "Export Archive"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:448
+#: app/templates/fragments/settings/data.html:458
 msgid "Import a portable archive (.zip) exported from another Shelf instance, including covers. Nothing is written until you confirm the preview."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:460
+#: app/templates/fragments/settings/data.html:463
+msgid "Archive file"
+msgstr ""
+
+#: app/templates/fragments/settings/data.html:470
 msgid "Preview import"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:461
+#: app/templates/fragments/settings/data.html:471
 msgid "Reading archive..."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:474
+#: app/templates/fragments/settings/data.html:484
 msgid "This archive holds"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:474
+#: app/templates/fragments/settings/data.html:484
 msgid "items —"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:477
+#: app/templates/fragments/settings/data.html:487
 msgid "Exported from"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:479
+#: app/templates/fragments/settings/data.html:489
 msgid "You are reading as someone else: the reads in this archive will be added to the reading history of"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:481
+#: app/templates/fragments/settings/data.html:491
 msgid "Duplicate matching:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:481
+#: app/templates/fragments/settings/data.html:491
 msgid ". Title/author matches are a heuristic."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:486
+#: app/templates/fragments/settings/data.html:496
 msgid "item(s) can't be imported and will be skipped."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:490
-#: app/templates/fragments/settings/data.html:567
+#: app/templates/fragments/settings/data.html:500
+#: app/templates/fragments/settings/data.html:577
 msgid "Items not imported:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:493
+#: app/templates/fragments/settings/data.html:503
 msgid "Include"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:500
+#: app/templates/fragments/settings/data.html:510
 msgid "matched items"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:504
+#: app/templates/fragments/settings/data.html:514
 msgid "covers (only for items without one)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:512
+#: app/templates/fragments/settings/data.html:522
 msgid "reads"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:516
+#: app/templates/fragments/settings/data.html:526
 msgid "loans"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:524
+#: app/templates/fragments/settings/data.html:534
 msgid "items in your Trash will be restored — they keep their own details, copies and history."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:536
-#: app/templates/fragments/settings/data.html:583
+#: app/templates/fragments/settings/data.html:546
+#: app/templates/fragments/settings/data.html:593
 msgid "Start over"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:551
+#: app/templates/fragments/settings/data.html:561
 msgid "· Restored:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:554
+#: app/templates/fragments/settings/data.html:564
 msgid "· To Trash:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:557
+#: app/templates/fragments/settings/data.html:567
 msgid "· Covers installed:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:560
+#: app/templates/fragments/settings/data.html:570
 msgid "· Covers replaced:"
 msgstr ""
 
@@ -13539,10 +13711,10 @@ msgid "The token is encrypted at rest using Shelf's existing sensitive-settings 
 msgstr ""
 
 #: app/templates/fragments/settings/discogs.html:19
-#: app/templates/fragments/settings/integrations.html:108
-#: app/templates/fragments/settings/integrations.html:317
-#: app/templates/fragments/settings/integrations.html:846
-#: app/templates/fragments/settings/integrations.html:865
+#: app/templates/fragments/settings/integrations.html:113
+#: app/templates/fragments/settings/integrations.html:322
+#: app/templates/fragments/settings/integrations.html:851
+#: app/templates/fragments/settings/integrations.html:870
 #: app/templates/fragments/settings/romm.html:29
 msgid "Remove saved token"
 msgstr ""
@@ -13606,700 +13778,696 @@ msgstr ""
 msgid "Save your token above to use them."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:26
+#: app/templates/fragments/settings/integrations.html:31
 msgid "Audiobookshelf Sync"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:27
-#: app/templates/fragments/settings/integrations.html:261
+#: app/templates/fragments/settings/integrations.html:32
+#: app/templates/fragments/settings/integrations.html:266
 msgid "Setup guide"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:34
+#: app/templates/fragments/settings/integrations.html:39
 msgid "Connecting to Audiobookshelf"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:36
+#: app/templates/fragments/settings/integrations.html:41
 msgid "Open your Audiobookshelf instance in a browser"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:37
-#: app/templates/fragments/settings/integrations.html:271
-#: app/templates/fragments/settings/integrations.html:374
-#: app/templates/fragments/settings/integrations.html:515
-#: app/templates/fragments/settings/integrations.html:591
-#: app/templates/fragments/settings/integrations.html:592
-#: app/templates/fragments/settings/integrations.html:774
+#: app/templates/fragments/settings/integrations.html:42
+#: app/templates/fragments/settings/integrations.html:276
+#: app/templates/fragments/settings/integrations.html:379
+#: app/templates/fragments/settings/integrations.html:520
+#: app/templates/fragments/settings/integrations.html:596
+#: app/templates/fragments/settings/integrations.html:597
+#: app/templates/fragments/settings/integrations.html:779
 msgid "Go to"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:37
+#: app/templates/fragments/settings/integrations.html:42
 msgid "and select your user"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:38
+#: app/templates/fragments/settings/integrations.html:43
 msgid "Scroll to"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:38
+#: app/templates/fragments/settings/integrations.html:43
 msgid "— copy the token"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:39
+#: app/templates/fragments/settings/integrations.html:44
 msgid "Enter your ABS server URL (e.g."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:39
+#: app/templates/fragments/settings/integrations.html:44
 msgid ") and paste the token below"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:42
+#: app/templates/fragments/settings/integrations.html:47
 msgid "What does sync do?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:43
+#: app/templates/fragments/settings/integrations.html:48
 msgid "Sync imports your audiobooks and ebooks from Audiobookshelf into Shelf, including metadata and cover art. It also auto-links digital items to matching physical books in your collection."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:45
-#: app/templates/fragments/settings/integrations.html:280
-#: app/templates/fragments/settings/integrations.html:384
-#: app/templates/fragments/settings/integrations.html:525
-#: app/templates/fragments/settings/integrations.html:601
-#: app/templates/fragments/settings/integrations.html:784
+#: app/templates/fragments/settings/integrations.html:50
+#: app/templates/fragments/settings/integrations.html:285
+#: app/templates/fragments/settings/integrations.html:389
+#: app/templates/fragments/settings/integrations.html:530
+#: app/templates/fragments/settings/integrations.html:606
+#: app/templates/fragments/settings/integrations.html:789
 msgid "Got it"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:55
+#: app/templates/fragments/settings/integrations.html:60
 msgid "Audiobookshelf URL"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:66
+#: app/templates/fragments/settings/integrations.html:71
 #: app/templates/fragments/settings/komga.html:19
 #: app/templates/fragments/settings/romm.html:17
 msgid "Browser URL"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:74
+#: app/templates/fragments/settings/integrations.html:79
 msgid "Used only for the links Listen on Audiobookshelf, Read on Audiobookshelf and Open in Audiobookshelf. Set it when Shelf reaches Audiobookshelf over a Docker or LAN address but your browser uses a reverse-proxy domain. Leave blank to use the URL above."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:81
+#: app/templates/fragments/settings/integrations.html:86
 msgid "Bearer token from ABS settings"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:147
+#: app/templates/fragments/settings/integrations.html:152
 msgid ", Unchanged:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:160
+#: app/templates/fragments/settings/integrations.html:165
 msgid "The server log says which library could not be synced. An item that Shelf refused is listed in the details below."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:181
-#: app/templates/fragments/settings/integrations.html:336
+#: app/templates/fragments/settings/integrations.html:186
+#: app/templates/fragments/settings/integrations.html:341
 msgid "Auto-sync:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:184
-#: app/templates/fragments/settings/integrations.html:339
+#: app/templates/fragments/settings/integrations.html:189
+#: app/templates/fragments/settings/integrations.html:344
 msgid "Daily"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:185
-#: app/templates/fragments/settings/integrations.html:340
+#: app/templates/fragments/settings/integrations.html:190
+#: app/templates/fragments/settings/integrations.html:345
 msgid "Weekly"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:194
+#: app/templates/fragments/settings/integrations.html:199
 msgid "Libraries to sync"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:195
+#: app/templates/fragments/settings/integrations.html:200
 msgid "Uncheck libraries you don't want in Shelf (e.g. a dump of files you're not cataloging)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:199
+#: app/templates/fragments/settings/integrations.html:204
 #: app/templates/fragments/settings/komga.html:45
 msgid "Manage Libraries"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:215
+#: app/templates/fragments/settings/integrations.html:220
 msgid "Sync into"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:227
+#: app/templates/fragments/settings/integrations.html:232
 msgid "Save Selection"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:234
+#: app/templates/fragments/settings/integrations.html:239
 msgid "Move Excluded or Remapped Items to Trash"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:235
+#: app/templates/fragments/settings/integrations.html:240
 msgid "Moving…"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:239
+#: app/templates/fragments/settings/integrations.html:244
 msgid "Saves the selection, then moves items already synced from unchecked libraries, or from a library now synced elsewhere, to Trash."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:242
+#: app/templates/fragments/settings/integrations.html:247
 msgid "Moved 1 item to Trash."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:243
+#: app/templates/fragments/settings/integrations.html:248
 msgid "Moved"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:243
+#: app/templates/fragments/settings/integrations.html:248
 msgid "items to Trash."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:268
+#: app/templates/fragments/settings/integrations.html:273
 msgid "Connecting to Hardcover"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:270
+#: app/templates/fragments/settings/integrations.html:275
 msgid "Create a free account at"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:270
+#: app/templates/fragments/settings/integrations.html:275
 msgid "hardcover.app"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:272
+#: app/templates/fragments/settings/integrations.html:277
 msgid "Copy the API token shown at the top of the page"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:273
+#: app/templates/fragments/settings/integrations.html:278
 msgid "Paste it into the field below and click"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:276
+#: app/templates/fragments/settings/integrations.html:281
 msgid "What does Hardcover do?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:277
+#: app/templates/fragments/settings/integrations.html:282
 msgid "Hardcover is a modern book tracking platform (like Goodreads). With an API token, Shelf can use Hardcover as a metadata source for richer book data including series info, descriptions, and cover art. Reading-status sync, import and export run on the Hardcover account each reader connects on their Account page."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:278
+#: app/templates/fragments/settings/integrations.html:283
 msgid "The API is completely free. Tokens expire after one year."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:286
+#: app/templates/fragments/settings/integrations.html:291
 msgid "Metadata token"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:287
+#: app/templates/fragments/settings/integrations.html:292
 msgid "Serves book lookups, series, synopses, Discover and the release radar. Reading-status sync, push, import and export use each reader's own token, saved on their Account page."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:333
+#: app/templates/fragments/settings/integrations.html:338
 msgid "Reading Status Sync"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:334
+#: app/templates/fragments/settings/integrations.html:339
 msgid "Pull reading status changes from Hardcover automatically. Status changes made in Shelf are pushed to Hardcover instantly."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:363
+#: app/templates/fragments/settings/integrations.html:368
 msgid "Collection Valuation"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:364
-#: app/templates/fragments/settings/integrations.html:504
-#: app/templates/fragments/settings/integrations.html:583
+#: app/templates/fragments/settings/integrations.html:369
+#: app/templates/fragments/settings/integrations.html:509
+#: app/templates/fragments/settings/integrations.html:588
 msgid "How to get a key?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:372
+#: app/templates/fragments/settings/integrations.html:377
 msgid "Getting an ISBNdb API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:374
+#: app/templates/fragments/settings/integrations.html:379
 msgid "isbndb.com"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:374
+#: app/templates/fragments/settings/integrations.html:379
 msgid "and create an account"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:375
+#: app/templates/fragments/settings/integrations.html:380
 msgid "Subscribe to a plan that includes API access (Basic or higher)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:376
+#: app/templates/fragments/settings/integrations.html:381
 msgid "Navigate to your account dashboard and find the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:376
+#: app/templates/fragments/settings/integrations.html:381
 msgid "API Keys"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:376
+#: app/templates/fragments/settings/integrations.html:381
 msgid "section"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:377
+#: app/templates/fragments/settings/integrations.html:382
 msgid "Generate a new key, copy it, and paste it into the field below"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:380
+#: app/templates/fragments/settings/integrations.html:385
 msgid "About ISBNdb"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:381
+#: app/templates/fragments/settings/integrations.html:386
 msgid "ISBNdb is a book metadata service that provides publisher list prices (MSRP). These prices are used to estimate the replacement value of your collection for insurance purposes."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:382
+#: app/templates/fragments/settings/integrations.html:387
 msgid "API access requires a paid subscription (Basic plan: $14.99/month or $149/year). Valuation results are cached for one year, so you can subscribe monthly, valuate your collection, then cancel — subsequent runs will use cached prices."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:390
+#: app/templates/fragments/settings/integrations.html:395
 msgid "ISBNdb API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:394
+#: app/templates/fragments/settings/integrations.html:399
 msgid "Your ISBNdb API key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:400
-#: app/templates/fragments/settings/integrations.html:517
-#: app/templates/fragments/settings/integrations.html:544
-#: app/templates/fragments/settings/integrations.html:616
+#: app/templates/fragments/settings/integrations.html:405
+#: app/templates/fragments/settings/integrations.html:522
+#: app/templates/fragments/settings/integrations.html:549
+#: app/templates/fragments/settings/integrations.html:621
 msgid "Test Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:422
-#: app/templates/fragments/settings/integrations.html:568
-#: app/templates/fragments/settings/integrations.html:637
-#: app/templates/fragments/settings/integrations.html:685
-#: app/templates/fragments/settings/integrations.html:712
-#: app/templates/fragments/settings/integrations.html:851
+#: app/templates/fragments/settings/integrations.html:427
+#: app/templates/fragments/settings/integrations.html:573
+#: app/templates/fragments/settings/integrations.html:642
+#: app/templates/fragments/settings/integrations.html:690
+#: app/templates/fragments/settings/integrations.html:717
+#: app/templates/fragments/settings/integrations.html:856
 msgid "Remove saved key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:439
+#: app/templates/fragments/settings/integrations.html:444
 msgid "Valuating..."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:444
+#: app/templates/fragments/settings/integrations.html:449
 msgid "ISBNdb prices are USD list prices. Shelf applies no conversion — batch valuation will store USD amounts displayed with your configured currency symbol."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:466
+#: app/templates/fragments/settings/integrations.html:471
 msgid "Priced:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:468
+#: app/templates/fragments/settings/integrations.html:473
 msgid "· Total:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:490
+#: app/templates/fragments/settings/integrations.html:495
 msgid "View Valuation Report"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:510
+#: app/templates/fragments/settings/integrations.html:515
 msgid "Getting a Google Books API key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:511
+#: app/templates/fragments/settings/integrations.html:516
 msgid "The key comes from Google Cloud, not from a Google Books account."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:513
+#: app/templates/fragments/settings/integrations.html:518
 msgid "Open the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:513
+#: app/templates/fragments/settings/integrations.html:518
 msgid "Google Cloud console"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:513
+#: app/templates/fragments/settings/integrations.html:518
 msgid "and select a project, or create one — a personal project is fine and the Books API needs no billing"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:514
+#: app/templates/fragments/settings/integrations.html:519
 msgid "Enable the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:514
+#: app/templates/fragments/settings/integrations.html:519
 msgid "Books API"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:514
+#: app/templates/fragments/settings/integrations.html:519
 msgid "for that project"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:515
+#: app/templates/fragments/settings/integrations.html:520
 msgid "and copy the key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:516
+#: app/templates/fragments/settings/integrations.html:521
 msgid "Recommended:"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:516
+#: app/templates/fragments/settings/integrations.html:521
 msgid ", so a leaked key can do nothing else"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:517
+#: app/templates/fragments/settings/integrations.html:522
 msgid "Paste it below and press"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:517
+#: app/templates/fragments/settings/integrations.html:522
 msgid "before saving"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:520
+#: app/templates/fragments/settings/integrations.html:525
 msgid "Why bother?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:521
+#: app/templates/fragments/settings/integrations.html:526
 msgid "Anonymous Google Books requests are rate-limited per source IP address, and that budget is shared with everyone else calling from the same address. A key gives you a quota of your own."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:522
+#: app/templates/fragments/settings/integrations.html:527
 msgid "Google Books is the last book source tried on an ISBN scan, behind Open Library and Hardcover, so a key matters most if your scans often come back thin or you run bulk operations like the synopsis backfill."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:523
+#: app/templates/fragments/settings/integrations.html:528
 msgid "Do not set an HTTP referrer restriction — Shelf calls the API from the server, not the browser, and a referrer restriction rejects every request."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:530
+#: app/templates/fragments/settings/integrations.html:535
 msgid "Optional. Google Books continues to work anonymously without a key. When configured, the key is used only for Google Books API requests."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:534
-#: app/templates/fragments/settings/integrations.html:705
+#: app/templates/fragments/settings/integrations.html:539
+#: app/templates/fragments/settings/integrations.html:710
 msgid "API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:538
+#: app/templates/fragments/settings/integrations.html:543
 msgid "Optional Google Books API key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:549
+#: app/templates/fragments/settings/integrations.html:554
 msgid "Stored encrypted and sent only in the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:549
+#: app/templates/fragments/settings/integrations.html:554
 msgid "X-Goog-Api-Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:549
+#: app/templates/fragments/settings/integrations.html:554
 msgid "request header."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:582
+#: app/templates/fragments/settings/integrations.html:587
 msgid "Movie Database (TMDb)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:589
+#: app/templates/fragments/settings/integrations.html:594
 msgid "Getting a TMDb credential"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:591
+#: app/templates/fragments/settings/integrations.html:596
 msgid "themoviedb.org"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:591
+#: app/templates/fragments/settings/integrations.html:596
 msgid "and create a free account"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:592
+#: app/templates/fragments/settings/integrations.html:597
 msgid "in your profile"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:593
+#: app/templates/fragments/settings/integrations.html:598
 msgid "Request access (select \"Developer\" — it's instant for personal use)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "either"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "credential shown and paste it below: the 32-character"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "API Key (v3 auth)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "or the long"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid "API Read Access Token (v4 auth)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:599
 msgid ". Shelf detects which one you pasted."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:597
+#: app/templates/fragments/settings/integrations.html:602
 msgid "About TMDb"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:598
+#: app/templates/fragments/settings/integrations.html:603
 msgid "The Movie Database (TMDb) provides movie and TV metadata including poster art. It's used when you scan DVD or Blu-ray UPC barcodes — Shelf looks up the UPC to get the title, then fetches metadata and poster from TMDb."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:604
 msgid "TMDb's API is free for personal use with generous rate limits."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:607
+#: app/templates/fragments/settings/integrations.html:612
 msgid "TMDb credential (API Key or Read Access Token)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:610
+#: app/templates/fragments/settings/integrations.html:615
 msgid "Your TMDb API key or read access token"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:649
+#: app/templates/fragments/settings/integrations.html:654
 msgid "Photo Intake (Vision)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:651
+#: app/templates/fragments/settings/integrations.html:656
 msgid "Bulk-add books by photographing a shelf, a stack, or covers face-up &mdash; a vision model reads spines and recognizes covers. Use the Anthropic API (best accuracy, pay per photo), any OpenAI-compatible endpoint (OpenAI, OpenRouter, or a local server like vLLM / LM Studio), or a local Ollama model (free and private, needs a vision-capable model like gemma3)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:667
+#: app/templates/fragments/settings/integrations.html:672
 msgid "Provider"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:670
+#: app/templates/fragments/settings/integrations.html:675
 msgid "Disabled"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:671
+#: app/templates/fragments/settings/integrations.html:676
 msgid "Anthropic API"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:678
+#: app/templates/fragments/settings/integrations.html:683
 msgid "Anthropic API Key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:682
+#: app/templates/fragments/settings/integrations.html:687
 msgid "Get one at console.anthropic.com. Stored encrypted; only used server-side."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:690
-#: app/templates/fragments/settings/integrations.html:717
-#: app/templates/fragments/settings/integrations.html:739
+#: app/templates/fragments/settings/integrations.html:695
+#: app/templates/fragments/settings/integrations.html:722
+#: app/templates/fragments/settings/integrations.html:744
 msgid "Model"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:692
+#: app/templates/fragments/settings/integrations.html:697
 msgid "claude-opus-4-8 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:698
+#: app/templates/fragments/settings/integrations.html:703
 msgid "Base URL"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:702
+#: app/templates/fragments/settings/integrations.html:707
 msgid "Any OpenAI-compatible"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:702
+#: app/templates/fragments/settings/integrations.html:707
 msgid "endpoint &mdash; OpenAI, OpenRouter, or a local server (vLLM, LM Studio, LocalAI&hellip;)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:709
+#: app/templates/fragments/settings/integrations.html:714
 msgid "Stored encrypted; only used server-side. Local servers that need no key can leave this blank."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:719
+#: app/templates/fragments/settings/integrations.html:724
 msgid "gpt-4o-mini (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:721
+#: app/templates/fragments/settings/integrations.html:726
 msgid "Must be a vision-capable model. Match this to whatever your endpoint serves."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:724
-#: app/templates/fragments/settings/integrations.html:746
+#: app/templates/fragments/settings/integrations.html:729
+#: app/templates/fragments/settings/integrations.html:751
 msgid "Image size (long edge, px)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:726
+#: app/templates/fragments/settings/integrations.html:731
 msgid "2048 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:728
-#: app/templates/fragments/settings/integrations.html:750
+#: app/templates/fragments/settings/integrations.html:733
+#: app/templates/fragments/settings/integrations.html:755
 msgid "Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:733
+#: app/templates/fragments/settings/integrations.html:738
 msgid "Ollama URL"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:741
+#: app/templates/fragments/settings/integrations.html:746
 msgid "gemma3:12b (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:743
+#: app/templates/fragments/settings/integrations.html:748
 msgid "Must be a vision-capable model (gemma3, qwen2.5vl, llama3.2-vision&hellip;)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:748
+#: app/templates/fragments/settings/integrations.html:753
 msgid "1024 (default)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:765
+#: app/templates/fragments/settings/integrations.html:770
 msgid "IGDB (Video Games)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:766
+#: app/templates/fragments/settings/integrations.html:771
 msgid "How to get credentials?"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:772
+#: app/templates/fragments/settings/integrations.html:777
 msgid "Getting IGDB Credentials"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:774
+#: app/templates/fragments/settings/integrations.html:779
 msgid "dev.twitch.tv/console"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:774
+#: app/templates/fragments/settings/integrations.html:779
 msgid "and log in with a Twitch account"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:775
-#: app/templates/fragments/settings/integrations.html:778
+#: app/templates/fragments/settings/integrations.html:780
+#: app/templates/fragments/settings/integrations.html:783
 msgid "Click"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:775
+#: app/templates/fragments/settings/integrations.html:780
 msgid "Register Your Application"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:776
+#: app/templates/fragments/settings/integrations.html:781
 msgid "Set any name, use"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:776
+#: app/templates/fragments/settings/integrations.html:781
 msgid "as the OAuth redirect, and category"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:782
 msgid "Copy the"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:782
 msgid "Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:782
 msgid "from the app listing"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:778
+#: app/templates/fragments/settings/integrations.html:783
 msgid "New Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:778
+#: app/templates/fragments/settings/integrations.html:783
 msgid "to generate a Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:781
+#: app/templates/fragments/settings/integrations.html:786
 msgid "About IGDB"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:782
+#: app/templates/fragments/settings/integrations.html:787
 msgid "IGDB (Internet Game Database) is the community standard game database, owned by Twitch. It provides game metadata, cover art, platform info, and more. Authentication is via Twitch developer credentials (free)."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:790
+#: app/templates/fragments/settings/integrations.html:795
 msgid "Twitch Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:792
+#: app/templates/fragments/settings/integrations.html:797
 msgid "Your Twitch Client ID"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:796
+#: app/templates/fragments/settings/integrations.html:801
 msgid "Twitch Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:799
+#: app/templates/fragments/settings/integrations.html:804
 msgid "Your Twitch Client Secret"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:827
+#: app/templates/fragments/settings/integrations.html:832
 msgid "Remove saved credentials"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:838
+#: app/templates/fragments/settings/integrations.html:843
 msgid "BoardGameGeek (Board Games)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:839
+#: app/templates/fragments/settings/integrations.html:844
 msgid "Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:840
+#: app/templates/fragments/settings/integrations.html:845
 #, python-format
 msgid "Register a free application at <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-shelf-accent\">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:842
+#: app/templates/fragments/settings/integrations.html:847
 msgid "BGG API token"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:844
 #: app/templates/fragments/settings/integrations.html:849
-#: app/templates/fragments/settings/integrations.html:863
+#: app/templates/fragments/settings/integrations.html:854
+#: app/templates/fragments/settings/integrations.html:868
 msgid "Saved – leave blank to keep"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:844
+#: app/templates/fragments/settings/integrations.html:849
 msgid "Set by BGG_API_TOKEN"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:844
+#: app/templates/fragments/settings/integrations.html:849
 msgid "Your BGG application token"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:847
+#: app/templates/fragments/settings/integrations.html:852
 msgid "GameUPC API key (optional)"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:849
+#: app/templates/fragments/settings/integrations.html:854
 msgid "Set by GAMEUPC_API_KEY"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:849
+#: app/templates/fragments/settings/integrations.html:854
 msgid "Optional GameUPC key"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:858
+#: app/templates/fragments/settings/integrations.html:863
 msgid "Find English covers from related editions when existing cover sources fail. Your book's ISBN and metadata stay unchanged."
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:859
+#: app/templates/fragments/settings/integrations.html:864
 msgid "Non-commercial use only unless LibraryThing grants permission. Get a token from"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:859
+#: app/templates/fragments/settings/integrations.html:864
 msgid "LibraryThing Developer Hub"
 msgstr ""
 
-#: app/templates/fragments/settings/integrations.html:861
-msgid "API token"
-msgstr ""
-
-#: app/templates/fragments/settings/integrations.html:863
+#: app/templates/fragments/settings/integrations.html:868
 msgid "Optional LibraryThing token"
 msgstr ""
 
@@ -14462,6 +14630,7 @@ msgid "Name"
 msgstr ""
 
 #: app/templates/fragments/settings/library.html:152
+#: app/templates/fragments/settings/library.html:176
 msgid "Parent"
 msgstr ""
 
@@ -14816,16 +14985,8 @@ msgstr ""
 msgid "Server admin"
 msgstr ""
 
-#: app/templates/fragments/settings/users.html:43
-msgid "Reset password"
-msgstr ""
-
 #: app/templates/fragments/settings/users.html:44
-msgid "Reset PW"
-msgstr ""
-
-#: app/templates/fragments/settings/users.html:47
-msgid "Delete user"
+msgid "Reset password"
 msgstr ""
 
 #: app/templates/fragments/settings/users.html:52

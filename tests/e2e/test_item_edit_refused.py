@@ -24,7 +24,7 @@ from tests.e2e.test_page_owner import left_behind as left_behind
 from tests.e2e.test_page_owner import second_library as second_library
 from tests.e2e.test_page_owner import second_person as second_person
 from tests.e2e.test_page_owner import signed_in as signed_in
-from tests.e2e.test_refused_presses import _toasts
+from tests.e2e.test_refused_presses import _expect_toasts, _toasts
 from tests.e2e.test_settings import TWO_FRAMES, _hidden
 
 pytestmark = pytest.mark.e2e
@@ -377,3 +377,170 @@ def test_restore_after_the_role_was_taken_away_keeps_trash_open(live_server, sig
     expect(restore).to_be_enabled()
     assert page.url == url and page.evaluate("window.__samePage") is True
     _change(live_server, "DELETE FROM items WHERE id = ?", item)
+
+
+@pytest.fixture
+def lowered(live_server, signed_in, second_person):
+    """lowered(path) -> a page of somebody who was made a viewer after it opened."""
+    def open_(path):
+        page = signed_in(live_server, second_person)
+        page.goto(live_server["url"] + path)
+        page.wait_for_load_state("networkidle")
+        page.evaluate("window.__samePage = true")
+        _change(live_server, "UPDATE household_members SET role = 'viewer' WHERE user_id = ?", second_person["id"])
+        return page
+    return open_
+
+
+def test_a_tag_typed_after_the_role_was_taken_away_stays_in_its_field(live_server, lowered):
+    _, [item] = _seed(live_server, "Book")
+    page = lowered(f"/item/{item}")
+    field = page.locator("#item-tag-name")
+    field.fill("Fantasy")
+    with page.expect_response(lambda r: r.url.endswith("/tags")) as answer:
+        field.press("Enter")
+    assert answer.value.status == 403
+    page.evaluate(TWO_FRAMES)
+    assert _toasts(page) == [[ROLE_GONE, "bg-shelf-error"]]
+    expect(field).to_have_value("Fantasy")
+    assert page.evaluate("window.__samePage") is True
+    # It was said here, so the next page does not say it again.
+    page.goto(f"{live_server['url']}/")
+    page.wait_for_load_state("networkidle")
+    assert _toasts(page) == []
+
+
+def test_a_scan_after_the_role_was_taken_away_says_why_on_home(live_server, lowered):
+    page = lowered("/scan")
+    page.locator("#isbn-input").fill("9780000194022")
+    with page.expect_navigation(url=f"{live_server['url']}/"):
+        page.locator("#isbn-input").press("Enter")
+    said = ["Your role in this library no longer allows this. Nothing was changed.", "bg-shelf-error"]
+    _expect_toasts(page, [said])
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    assert _toasts(page) == []
+
+
+ROLE = "Your role in this library no longer allows this. Nothing was changed."
+
+
+@pytest.mark.parametrize("kind", ["item", "series"])
+def test_removing_a_tag_after_the_role_was_taken_away_speaks_of_no_text(live_server, lowered, kind):
+    word, [item] = _seed(live_server, "Book")
+    _change(live_server, "UPDATE items SET series_name = ? WHERE id = ?", word, item)
+    _change(live_server, "INSERT INTO tags (household_id, name) VALUES (1, ?)", word)
+    [[tag]] = _sql(live_server, "SELECT id FROM tags WHERE name = ?", word)
+    if kind == "item":
+        _change(live_server, "INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)", item, tag)
+    else:
+        _change(live_server, "INSERT INTO series_tags (household_id, series_name, tag_id) VALUES (1, ?, ?)", word, tag)
+    page = lowered(f"/item/{item}" if kind == "item" else f"/series/{word}")
+    page.locator(f"#{kind}-tag-remove-{tag}").click()
+    _expect_toasts(page, [[ROLE, "bg-shelf-error"]])
+    assert page.evaluate("window.__samePage") is True
+
+
+def test_a_plain_form_after_the_role_was_taken_away_says_why_on_home(live_server, lowered):
+    word, [item] = _seed(live_server, "Book")
+    _change(live_server, "INSERT INTO borrowers (household_id, name) VALUES (1, ?)", word)
+    page = lowered(f"/item/{item}")
+    page.get_by_text("Lend this item").first.click()
+    form = page.locator('form[action*="/checkout"]')
+    form.locator("select[name=borrower_id]").select_option(label=word)
+    with page.expect_navigation(url=f"{live_server['url']}/"):
+        form.get_by_role("button", name="Check Out").click()
+    _expect_toasts(page, [[ROLE, "bg-shelf-error"]])
+    assert _sql(live_server, "SELECT id FROM checkouts WHERE item_id = ?", item) == []
+
+
+@pytest.mark.parametrize("path, data", [("/scan", "scanPage"), ("/shelf-fill", "shelfFillPage")])
+def test_a_camera_scan_after_the_role_was_taken_away_says_why(live_server, lowered, path, data):
+    page = lowered(path)
+    page.evaluate("""async name => {
+        const data = Alpine.$data(document.querySelector(`[x-data="${name}"]`));
+        data.cameraActive = true;
+        if ('location' in data && name === 'shelfFillPage') data.location = '1';
+        await data.onScan('9780000194022');
+    }""", data)
+    expect(page.get_by_test_id("overlay-title")).to_have_text(ROLE)
+    assert page.evaluate("window.__samePage") is True
+
+
+def test_a_synopsis_typed_after_the_role_was_taken_away_stays_and_says_why(live_server, lowered):
+    word, [item] = _seed(live_server, "Book")
+    _change(live_server, "UPDATE items SET series_name = ? WHERE id = ?", word, item)
+    page = lowered(f"/series/{word}")
+    page.get_by_test_id("edit-synopsis").click()
+    page.get_by_test_id("synopsis-input").fill("Typed with care")
+    page.get_by_test_id("save-synopsis").click()
+    expect(page.get_by_text(ROLE, exact=True)).to_be_visible()
+    expect(page.get_by_test_id("synopsis-input")).to_have_value("Typed with care")
+
+
+def _select_on_browse(page, item):
+    page.get_by_role("button", name="Select", exact=True).click()
+    page.locator(f'[data-item-id="{item}"]').first.click()
+    expect(page.get_by_text("1 selected", exact=True)).to_be_visible()
+    page.get_by_test_id("bulk-tag-input").fill("Typed tag")
+
+
+@pytest.mark.parametrize("how, said", [
+    ("role", "Tag update failed: Shelf did not allow it."),
+    ("signed-out", "Tag update failed: You are signed out. Sign in and try again."),
+    ("500", "That did not work. Reload the page to see what is saved, then try again."),
+    ("limit", "Tag update failed: Too many requests — try again in 13 s"),
+    ("lost", "No reply from Shelf. If you made a change, reload to check whether it was saved."),
+])
+def test_a_refused_bulk_tag_says_why_and_keeps_the_tag(live_server, lowered, signed_in, second_person, how, said):
+    word, [item] = _seed(live_server, "Book")
+    _change(live_server, "UPDATE items SET title = ? WHERE id = ?", word, item)
+    path = f"/browse?q={word}"
+    if how == "role":
+        page = lowered(path)
+    else:
+        page = signed_in(live_server, second_person)
+        page.goto(live_server["url"] + path)
+        page.wait_for_load_state("networkidle")
+    _select_on_browse(page, item)
+    if how == "signed-out":
+        page.context.clear_cookies()
+    elif how == "lost":
+        page.route("**/api/items/bulk-tags", lambda route: route.abort("failed"))
+    elif how != "role":
+        page.route("**/api/items/bulk-tags", lambda route: route.fulfill(
+            status=500 if how == "500" else 429, body="Internal Server Error", headers={"Retry-After": "13"}))
+    page.get_by_test_id("bulk-tag-add").click()
+    _expect_toasts(page, [[said, "bg-shelf-error"]])
+    expect(page.get_by_test_id("bulk-tag-input")).to_have_value("Typed tag")
+    expect(page.get_by_text("1 selected", exact=True)).to_be_visible()
+
+
+def test_a_new_series_name_after_the_role_was_taken_away_says_why(live_server, lowered):
+    word, [item] = _seed(live_server, "Book")
+    _change(live_server, "UPDATE items SET series_name = ? WHERE id = ?", word, item)
+    page = lowered(f"/series/{word}")
+    page.get_by_role("button", name="Series actions").click()
+    page.locator('button[\\@click="startRename"]').click()
+    page.locator('input[x-model="renameDraft"]').fill(f"{word} new")
+    page.locator('button[\\@click="submitRename"]').click()
+    expect(page.get_by_text(ROLE, exact=True)).to_be_visible()
+    expect(page.locator('input[x-model="renameDraft"]')).to_have_value(f"{word} new")
+
+
+@pytest.mark.parametrize("answer, said", [
+    ({"status": 403, "body": "Forbidden"}, "Your account no longer allows this. Nothing was changed."),
+    ({"status": 401, "body": "Unauthorized"}, "You are signed out. Sign in and try again."),
+    ({"status": 500, "body": "Internal Server Error"}, "Connection failed"),
+])
+def test_a_refused_key_test_in_settings_says_why(go, answer, said):
+    page = go("/settings?tab=integrations")
+    page.route("**/api/tmdb/test-key", lambda route: route.fulfill(**answer))
+    said_by_card = page.evaluate("""async () => {
+        const card = Alpine.$data(document.querySelector('[x-data="tmdbPanel"]'));
+        card.tmdbKey = 'x';
+        card.testTmdb();
+        while (card.tmdbTesting) await new Promise(r => setTimeout(r, 20));
+        return [card.tmdbStatus.ok, card.tmdbStatus.message];
+    }""")
+    assert said_by_card == [False, said]

@@ -4,7 +4,7 @@
    appears once some item in the library has the data it filters on (or it
    is in use). #}
 {% if has_player_filter or active_players %}
-<select id="players-filter" name="players" data-testid="players-filter" {% if oob %}hx-swap-oob="true"{% endif %}
+<select id="players-filter" name="players" aria-label="{{ filter_label('players') }}" data-testid="players-filter" {% if oob %}hx-swap-oob="true"{% endif %}
         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
         hx-include="{{ filter_includes('players') }}"
         class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -19,7 +19,7 @@
 </select>
 {% endif %}
 {% if has_play_time_filter or active_play_time %}
-<select id="play-time-filter" name="play_time" data-testid="play-time-filter" {% if oob %}hx-swap-oob="true"{% endif %}
+<select id="play-time-filter" name="play_time" aria-label="{{ filter_label('play_time') }}" data-testid="play-time-filter" {% if oob %}hx-swap-oob="true"{% endif %}
         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
         hx-include="{{ filter_includes('play_time') }}"
         class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">

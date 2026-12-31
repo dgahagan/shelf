@@ -10,6 +10,8 @@ brand accent, in the page's theme, bars <=24px with 4px
 rounded data-ends, 2px lines, 10%-opacity area fills, hairline gridlines,
 value labels in text tokens. Each <text> that prints a value carries
 `data-chart-value`; tick and axis labels do not.
+
+A chart is its picture and, for a screen reader, the same numbers as a list.
 """
 from markupsafe import escape
 
@@ -48,11 +50,19 @@ def _fmt(v: float) -> str:
     return f"{v:,.2f}"
 
 
+def _spoken(name: str, points: list[tuple[str, float]], prefix: str = "", suffix: str = "") -> str:
+    """The numbers of a chart as a list for a screen reader, which cannot read the
+    picture (it is `aria-hidden`). `name` is the heading of the chart."""
+    rows = "".join(f"<li>{escape(f'{label}: {prefix}{_fmt(v)}{suffix}')}</li>" for label, v in points)
+    return f'<ul class="sr-only" aria-label="{escape(name)}">{rows}</ul>'
+
+
 def _empty(width: int, height: int, message: str) -> str:
     return (
-        f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" {_FONT}>'
+        f'<svg viewBox="0 0 {width} {height}" width="100%" aria-hidden="true" {_FONT}>'
         f'<text x="{width / 2}" y="{height / 2}" text-anchor="middle" '
         f'fill="{TEXT_MUTED}" font-size="13">{escape(message)}</text></svg>'
+        f'<p class="sr-only">{escape(message)}</p>'
     )
 
 
@@ -90,7 +100,8 @@ def _rounded_top_bar(x: float, y: float, w: float, h: float, r: float = 4) -> st
 
 
 def column_chart(pairs: list[tuple[str, float]], width: int = 460, height: int = 200,
-                 value_prefix: str = "", value_suffix: str = "", empty_message: str = "No data yet") -> str:
+                 value_prefix: str = "", value_suffix: str = "", empty_message: str = "No data yet",
+                 name: str = "") -> str:
     """Vertical columns for (label, value) pairs, e.g. books read per year."""
     if not pairs or all(v == 0 for _, v in pairs):
         return _empty(width, height, empty_message)
@@ -131,17 +142,19 @@ def column_chart(pairs: list[tuple[str, float]], width: int = 460, height: int =
             )
 
     return (
-        f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" {_FONT}>'
+        f'<svg viewBox="0 0 {width} {height}" width="100%" aria-hidden="true" {_FONT}>'
         f'{grid}{"".join(marks)}{"".join(labels)}</svg>'
+        f'{_spoken(name, pairs, value_prefix, value_suffix)}'
     )
 
 
 def area_chart(points: list[tuple[str, float]], width: int = 460, height: int = 200,
                value_prefix: str = "", value_suffix: str = "", empty_message: str = "No data yet",
-               whole: bool = False) -> str:
+               name: str = "", whole: bool = False) -> str:
     """Single-series area/line, e.g. cumulative collection growth."""
     if not points:
         return _empty(width, height, empty_message)
+    spoken = _spoken(name, points, value_prefix, value_suffix)
     if len(points) == 1:
         points = points + points  # a lone point still draws a flat line
 
@@ -180,7 +193,7 @@ def area_chart(points: list[tuple[str, float]], width: int = 460, height: int = 
     )
 
     return (
-        f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" {_FONT}>'
+        f'<svg viewBox="0 0 {width} {height}" width="100%" aria-hidden="true" {_FONT}>'
         f'{grid}'
         f'<polygon points="{area}" fill="{MARK}" opacity="0.1"/>'
         f'<polyline points="{line}" fill="none" stroke="{MARK}" stroke-width="2" '
@@ -189,12 +202,13 @@ def area_chart(points: list[tuple[str, float]], width: int = 460, height: int = 
         f'<circle cx="{end_x:.1f}" cy="{end_y:.1f}" r="4" fill="{MARK}" stroke="{CARD}" stroke-width="2"/>'
         f'<text data-chart-value x="{end_x + 8:.1f}" y="{end_y + 3.5:.1f}" fill="{TEXT}" font-size="10">'
         f'{value_prefix}{_fmt(end_value)}{value_suffix}</text>'
-        f'{"".join(xlabels)}</svg>'
+        f'{"".join(xlabels)}</svg>{spoken}'
     )
 
 
 def hbar_chart(pairs: list[tuple[str, float]], width: int = 460,
-               value_prefix: str = "", value_suffix: str = "", empty_message: str = "No data yet") -> str:
+               value_prefix: str = "", value_suffix: str = "", empty_message: str = "No data yet",
+               name: str = "") -> str:
     """Horizontal bars for (label, value), e.g. top authors. Height adapts."""
     if not pairs:
         return _empty(width, 120, empty_message)
@@ -228,7 +242,8 @@ def hbar_chart(pairs: list[tuple[str, float]], width: int = 460,
         )
 
     return (
-        f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" {_FONT}>'
+        f'<svg viewBox="0 0 {width} {height}" width="100%" aria-hidden="true" {_FONT}>'
         f'<line x1="{x0}" y1="{pad_t}" x2="{x0}" y2="{height - pad_b}" stroke="{GRID}" stroke-width="1"/>'
         f'{"".join(parts)}</svg>'
+        f'{_spoken(name, pairs, value_prefix, value_suffix)}'
     )

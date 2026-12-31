@@ -81,8 +81,8 @@ class TestLendingOnItemPage:
 
         assert 'action="/api/checkouts/' not in html_lent
         assert f'action="/api/items/{unlent_id}/checkout"' not in html_unlent
-        assert ">Lending</p>" not in html_lent
-        assert ">Lending</p>" not in html_unlent
+        assert ">Lending</h2>" not in html_lent
+        assert ">Lending</h2>" not in html_unlent
 
     def test_lending_on_keeps_the_panel_and_both_forms(self, editor_client, db):
         lent_id, unlent_id = _seed_full_item(db)
@@ -92,8 +92,8 @@ class TestLendingOnItemPage:
 
         assert 'action="/api/checkouts/' in html_lent
         assert f'action="/api/items/{unlent_id}/checkout"' in html_unlent
-        assert ">Lending</p>" in html_lent
-        assert ">Lending</p>" in html_unlent
+        assert ">Lending</h2>" in html_lent
+        assert ">Lending</h2>" in html_unlent
 
 
 class TestSeriesOnItemPage:

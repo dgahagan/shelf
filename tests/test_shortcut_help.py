@@ -31,7 +31,6 @@ def test_account_menu_offers_the_existing_help_to_every_role(request, client_nam
     assert html.count(' id="account-menu-shortcuts"') == 1
     action = html.split('id="account-menu-shortcuts"', 1)[1].split("</button>", 1)[0]
     assert '@click="close()"' in action
-    assert 'role="menuitem"' in action
     assert 'aria-controls="shortcut-modal"' in action
     assert "Keyboard Shortcuts" in action
     assert html.count('id="shortcut-modal"') == 1

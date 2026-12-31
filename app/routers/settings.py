@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import config, i18n, numbers
+from app import config, i18n, next_page, numbers
 from app.auth import require_server_admin
 from app.crypto import SENSITIVE_KEYS, encrypt_value, get_encryption_key
 from app.currency import CURRENCIES, invalidate_cache as invalidate_currency_cache
@@ -165,13 +165,8 @@ async def update_settings(request: Request):
         from app.services.librarything import reset_cache
         reset_cache()
     invalidate_nav_cache()  # hardcover_token gates the Discover tab
-    if request.headers.get("HX-Request") == "true":
-        # A new page, so the token field is empty again.
-        headers = {"HX-Redirect": "/settings"}
-        if "abs_url" in form or "abs_token" in form:
-            headers["HX-Trigger"] = _abs_saved_event()
-        return Response(headers=headers)
-    return RedirectResponse(url="/settings", status_code=303)
+    # A new page, so the token field is empty again.
+    return _saved(request, _abs_saved_event() if "abs_url" in form or "abs_token" in form else None)
 
 
 @router.post("/google-books/test")
@@ -275,10 +270,19 @@ async def update_vision_settings(
         ]:
             _upsert_setting(db, key, value, cleared=clears.get(key, False))
     invalidate_nav_cache()  # the vision provider and its key gate the Intake tab
+    return _saved(request)  # a new page, so the key boxes are empty again
+
+
+def _saved(request: Request, events: str | None = None):
+    """The answer of a save: Settings loads again and says so. `events` is an
+    `HX-Trigger` for the card on screen, which stays if that load is stopped."""
     if request.headers.get("HX-Request") == "true":
-        # A new page, so the key boxes are empty again.
-        return Response(headers={"HX-Redirect": "/settings"})
-    return RedirectResponse(url="/settings", status_code=303)
+        resp = Response(headers={"HX-Redirect": "/settings"})
+        if events:
+            resp.headers["HX-Trigger"] = events
+    else:
+        resp = RedirectResponse(url="/settings", status_code=303)
+    return next_page.say(request, resp, i18n.gettext("Saved"))
 
 
 def _card_answer(request: Request, refusal: str | None = None):
@@ -290,9 +294,7 @@ def _card_answer(request: Request, refusal: str | None = None):
     notification address is a secret."""
     htmx = request.headers.get("HX-Request") == "true"
     if refusal is None:
-        if htmx:
-            return Response(headers={"HX-Redirect": "/settings"})
-        return RedirectResponse(url="/settings", status_code=303)
+        return _saved(request)
     if htmx:
         return request.app.state.templates.TemplateResponse(
             request, "fragments/settings/form_refusal.html", {"refusal": refusal})
@@ -503,7 +505,7 @@ async def update_release_radar_settings(request: Request, release_radar_cap: str
 
 
 @router.post("/labels")
-async def update_labels_settings(copy_barcode_prefix: str = Form("")):
+async def update_labels_settings(request: Request, copy_barcode_prefix: str = Form("")):
     """Save the copy-label prefix.
 
     Admin by the router dependency and deliberately not feature-gated, like
@@ -518,11 +520,11 @@ async def update_labels_settings(copy_barcode_prefix: str = Form("")):
         return RedirectResponse(url="/settings?labels_prefix_error=invalid", status_code=303)
     with get_db() as db:
         _upsert_setting(db, copy_labels.PREFIX_KEY, value)
-    return RedirectResponse(url="/settings", status_code=303)
+    return _saved(request)
 
 
 @router.post("/public-address")
-async def update_public_address(public_address: str = Form("")):
+async def update_public_address(request: Request, public_address: str = Form("")):
     """Save the address printed location codes open, or clear it when blank.
 
     Separate from POST /api/settings for the same reason as /labels. A refused
@@ -536,7 +538,7 @@ async def update_public_address(public_address: str = Form("")):
         return RedirectResponse(url=f"/settings?public_address_error={error}", status_code=303)
     with get_db() as db:
         _upsert_setting(db, address_rules.KEY, value)
-    return RedirectResponse(url="/settings", status_code=303)
+    return _saved(request)
 
 
 @router.post("/nav")
@@ -564,11 +566,11 @@ async def update_nav_settings(request: Request):
         hidden = (stored - shown) | (shown - checked)
         _upsert_setting(db, "nav_hidden_tabs", json.dumps(sorted(hidden)))
     invalidate_nav_cache()
-    return RedirectResponse(url="/settings", status_code=303)
+    return _saved(request)
 
 
 @router.post("/features/{key}")
-async def set_feature(key: str, enabled: str = Form(...)):
+async def set_feature(request: Request, key: str, enabled: str = Form(...)):
     """Turn a feature on ("1") or off ("0") from Settings → Features.
 
     Probes are not re-run here: the warning is the page's `data-confirm`
@@ -578,11 +580,11 @@ async def set_feature(key: str, enabled: str = Form(...)):
         raise HTTPException(status_code=404 if key not in features.FEATURES else 400)
     with get_db() as db:
         features.set_feature_enabled(db, key, enabled == "1")
-    return RedirectResponse(url="/settings", status_code=303)
+    return _saved(request)
 
 
 @router.post("/profile")
-async def set_profile(profile: str = Form(...)):
+async def set_profile(request: Request, profile: str = Form(...)):
     """Apply Minimal, Standard or Everything from Settings → Features.
 
     Validates and applies; the page's `data-confirm` decides whether to ask
@@ -593,7 +595,7 @@ async def set_profile(profile: str = Form(...)):
         raise HTTPException(status_code=400)
     with get_db() as db:
         features.apply_profile(db, profile)
-    return RedirectResponse(url="/settings", status_code=303)
+    return _saved(request)
 
 
 @router.post("/features/{key}/enable")
@@ -639,7 +641,7 @@ async def update_display_settings(request: Request):
         with get_db() as db:
             _upsert_setting(db, "audible_region", audible_region)
 
-    return RedirectResponse(url="/settings", status_code=303)
+    return _saved(request)
 
 
 @router.post("/notify-test")

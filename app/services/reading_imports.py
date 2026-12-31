@@ -46,8 +46,8 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
                                            # blank or too long (reported)
         "copy": dict | None,          # LibraryThing only — acquisition fields for
                                        # the new item's primary copy (see add_copy)
-        "dropped": list[tuple[str, str]],  # Goodreads, generic, LibraryThing and
-                                            # Libib — per-row (column, reason)
+        "dropped": list[tuple[str, str]],  # Goodreads, StoryGraph, generic,
+                                            # LibraryThing and Libib — per-row (column, reason)
                                             # drops the route folds into the response
         "subtitle", "narrator", "description": str | None,  # Audible only
         "duration_mins": int | None,  # Audible only
@@ -187,10 +187,23 @@ def _clean_date(value: str | None) -> str | None:
     return None
 
 
-def _finish_date(value: str | None) -> str | None:
-    """`_clean_date` for a finish. One that has not come yet is no date either."""
-    day = _clean_date(value)
-    return None if reading.in_future(day) else day
+DATE_REASONS = ("future_date", "invalid_date")
+
+
+def _finish_date(drops: list, row: dict, *columns: str) -> str | None:
+    """The finish date in the first of `columns` that is not blank, or None.
+
+    A date in the future, or text that is no full date, is left out and reported
+    in `drops` as a code: `future_date` or `invalid_date` (G58).
+    """
+    column = next((c for c in columns if (row.get(c) or "").strip()), None)
+    if column is None:
+        return None
+    day = _clean_date(row[column])
+    if day is not None and not reading.in_future(day):
+        return day
+    drops.append((column, "future_date" if day else "invalid_date"))
+    return None
 
 
 _TRUTHY = {"1", "true", "yes"}
@@ -321,7 +334,7 @@ def normalize_goodreads(row: dict) -> dict:
         "series_name": series_name,
         "series_position": series_position,
         "reading_status": status,
-        "date_finished": _finish_date(row.get("date_read")),
+        "date_finished": _finish_date(dropped, row, "date_read"),
         "rating": rating_svc.from_stars(row.get("my_rating")),
         # Goodreads tracks reading, not possession — trust its Owned Copies
         # count instead of assuming everything on a shelf is on a shelf.
@@ -337,6 +350,7 @@ def normalize_storygraph(row: dict) -> dict:
     owned_raw = (row.get("owned?") or "").strip().lower()
 
     status = _STORYGRAPH_STATUS.get((row.get("read_status") or "").strip().lower())
+    dropped: list[tuple[str, str]] = []
 
     return {
         "title": (row.get("title") or "").strip(),
@@ -351,12 +365,13 @@ def normalize_storygraph(row: dict) -> dict:
         "reading_status": status,
         # A DNF row's Last Date Read is where the reader stopped, not a finish
         # (design: paused/DNF set no date). Other rows keep it, as before.
-        "date_finished": None if status == "dnf" else _finish_date(row.get("last_date_read")),
+        "date_finished": None if status == "dnf" else _finish_date(dropped, row, "last_date_read"),
         "rating": rating_svc.from_stars(row.get("star_rating")),
         # Only an explicit "No" marks the book as not owned (wishlist)
         "owned": owned_raw != "no",
         "wishlisted": None,  # generic-only column; StoryGraph has no equivalent
         "deleted": None,  # generic-only column; StoryGraph has no Trash concept
+        "dropped": dropped,
     }
 
 
@@ -731,12 +746,13 @@ def normalize_librarything(row: dict) -> dict:
         if name in collections_lower:
             status = mapped
             break
-    date_finished = _finish_date(row.get("date_read") or row.get("date_ended"))
-    if status is None and date_finished:
+    dropped: list[tuple[str, str]] = []
+    date_finished = _finish_date(dropped, row, "date_read", "date_ended")
+    # A date marks the book as read, also one that is left out for being in the future.
+    if status is None and (date_finished or any(reason == "future_date" for _, reason in dropped)):
         status = "read"
 
     series_name, series_position = _lt_series(row.get("series"))
-    dropped: list[tuple[str, str]] = []
 
     return {
         "title": (row.get("title") or "").strip(),
@@ -848,7 +864,7 @@ def normalize_libib(row: dict) -> dict:
         # Abandoned (dnf) carries no finish date; other rows keep it, as before.
         "date_finished": (
             None if status == "dnf"
-            else _finish_date(row.get("completed") or row.get("completed_date"))
+            else _finish_date(dropped, row, "completed", "completed_date")
         ),
         "rating": None,
         "owned": True,

@@ -17,6 +17,7 @@ from app.database import get_db
 from app.features import require_feature
 from app.routers import items_common
 from app.routers.series import store_default_location
+from app.routers.tags import added_toast
 from app.row_ids import RowId
 from app.services import series_defaults, tags as tags_svc
 from app.services.locations import LocationNotFound
@@ -65,7 +66,16 @@ async def add_tag(request: Request, name: str, tag: str = Form("", alias="name")
     tag = tags_svc.normalize_tag(tag)
     if not tag:
         return _refuse(i18n.gettext("Tag name required"), 400)
-    return _change(request, name, lambda db, series: series_defaults.add_tag(db, series, tag))[0]
+
+    def write(db, series):
+        before = series_defaults.tags_of(db, series)
+        series_defaults.add_tag(db, series, tag)
+        return before, series_defaults.tags_of(db, series)
+
+    resp, answer = _change(request, name, write)
+    if answer is not None:
+        resp.headers["HX-Trigger"] = added_toast(*answer, tag)
+    return resp
 
 
 @router.delete("/api/series/{name:path}/tags/{tag_id}")
@@ -73,7 +83,21 @@ async def remove_tag(request: Request, name: str, tag_id: RowId,
                      _=Depends(require_role("editor")), __=Depends(require_feature("series"))):
     """Take one tag off the series. No book changes. A tag that somebody took
     off meanwhile is no error: the fragment shows what is stored."""
-    return _change(request, name, lambda db, series: series_defaults.remove_tag(db, series, tag_id))[0]
+
+    def write(db, series):
+        before = {t["id"]: t["name"] for t in series_defaults.tags_of(db, series)}
+        return before, series_defaults.remove_tag(db, series, tag_id)
+
+    resp, answer = _change(request, name, write)
+    if answer is None:
+        return resp
+    before, removed = answer
+    if removed:
+        resp.headers["HX-Trigger"] = items_common._toast_header(
+            i18n.gettext("Tag removed: %(tag)s") % {"tag": before[tag_id]})
+    beside = items_common.neighbour(list(before), tag_id)
+    return items_common.with_focus(
+        resp, f"series-tag-remove-{beside}" if beside else "series-tag-name")
 
 
 @router.post("/api/series/{name:path}/default-location")

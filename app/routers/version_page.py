@@ -9,6 +9,7 @@ whether the daily check is on or off (`app/services/update_check.py`).
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
+from app import i18n, next_page
 from app import version as shelf_version
 from app.auth import require_server_admin
 from app.database import get_db
@@ -38,10 +39,11 @@ async def version_page(request: Request):
 
 
 @router.post("/settings/version/updates")
-async def save_update_check(updates: str = Form("")):
+async def save_update_check(request: Request, updates: str = Form("")):
     with get_db() as db:
         update_check.set_enabled(db, updates == "1")
-    return RedirectResponse("/settings/version#updates", status_code=303)
+    return next_page.say(
+        request, RedirectResponse("/settings/version#updates", status_code=303), i18n.gettext("Saved"))
 
 
 @router.post("/settings/version/check")

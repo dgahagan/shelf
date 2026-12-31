@@ -610,15 +610,15 @@ def test_a_long_library_name_stays_inside_the_users_list(
         ctx.close()
 
 
-@pytest.mark.parametrize("flag", ("showTmdbHelp", "showGoogleBooksHelp"))
+@pytest.mark.parametrize("name", ("tmdb", "google-books"))
 def test_a_long_help_dialog_can_be_read_on_a_short_phone(
-    live_server, browser, setup_admin, flag
+    live_server, browser, setup_admin, name
 ):
     """A help dialog taller than the screen must scroll inside its own card.
 
-    The overlay is fixed and centres its card, so a card that is too tall loses
-    its title above the screen and its close button below it, and the page
-    behind cannot scroll them back. The page walk does not open a dialog.
+    A card that is too tall would lose its title above the screen and its close
+    button below it, and the page behind cannot scroll them back. It opens at its
+    title, not at its only button. The page walk does not open a dialog.
     """
     ctx = browser.new_context(
         viewport={"width": 320, "height": 568}, locale=_GERMAN[0],
@@ -639,9 +639,8 @@ def test_a_long_help_dialog_can_be_read_on_a_short_phone(
         page.goto(f"{live_server['url']}/settings")
         page.tap("[data-testid=tab-integrations]")
         expect(page.locator("html")).to_have_attribute("lang", _GERMAN[1])
-        page.locator(f'button[\\@click="{flag} = true"]').tap()
-        overlay = page.locator(f'div[x-show="{flag}"]')
-        card = overlay.locator("> div")
+        card = page.get_by_test_id(f"{name}-help")
+        card.locator("xpath=..").locator('button[\\@click="$refs.help.showModal()"]').tap()
         expect(card).to_be_visible()
         _settle(page)
 
@@ -652,7 +651,7 @@ def test_a_long_help_dialog_can_be_read_on_a_short_phone(
         ok, box = _in_screen(close)
         assert ok, f"the close button is outside the screen: {box}"
         close.tap()
-        expect(overlay).to_be_hidden()
+        expect(card).to_be_hidden()
         assert_page_clean(page)
     finally:
         ctx.close()

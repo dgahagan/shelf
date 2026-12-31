@@ -22,15 +22,15 @@
        The form action is the page's own URL, so no token is written here. #}
     {% set role_labels = {'owner': _('Owner'), 'member': _('Member'), 'viewer': _('Viewer')} %}
     {% if state == 'invalid' %}
-    <div class="w-full max-w-sm text-center" data-testid="join-invalid">
+    <main class="w-full max-w-sm text-center" data-testid="join-invalid">
         <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight mb-6">Shelf</h1>
         <div class="bg-shelf-card border border-shelf-border rounded-xl p-6">
             <p class="text-shelf-text">{{ _('This invite link is no longer valid.') }}</p>
             <p class="text-shelf-muted text-sm mt-2">{{ _('Ask the library owner for a new one.') }}</p>
         </div>
-    </div>
+    </main>
     {% else %}
-    <div class="w-full max-w-md" {% if state == 'signup' %}x-data="setupForm"{% endif %}>
+    <main class="w-full max-w-md" {% if state == 'signup' %}x-data="setupForm"{% endif %}>
         <div class="text-center mb-8">
             <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight">{{ _('Join %(name)s', name=invite.household_name) }}</h1>
             <p class="text-shelf-muted text-sm mt-2" data-testid="join-role">{{ _('You are invited as: %(role)s', role=role_labels.get(invite.role, invite.role)) }}</p>
@@ -45,12 +45,12 @@
         {% elif state == 'accept' %}
         <form method="POST" class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4 text-center" data-testid="join-accept-form">
             {% if error == 'rate_limited' %}
-            <div class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="join-error">
+            <div class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" id="form-error" data-testid="join-error">
                 {{ _('Too many attempts — try again in %(n)s s', n=retry_after) }}
             </div>
             {% endif %}
             <p class="text-shelf-text">{{ _('Signed in as %(name)s.', name=viewer.display_name) }}</p>
-            <button type="submit" data-testid="join-accept"
+            <button type="submit" data-testid="join-accept" {% if error %}autofocus aria-describedby="form-error"{% endif %}
                 class="w-full bg-shelf-accent hover:bg-shelf-accent2 text-white font-medium rounded-lg px-4 py-2 transition-colors">
                 {{ _('Accept') }}
             </button>
@@ -59,7 +59,7 @@
         {% else %}
         <form method="POST" class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4" data-testid="join-signup-form">
             {% if error %}
-            <div class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" data-testid="join-error">
+            <div class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2" role="alert" id="form-error" data-testid="join-error">
                 {% if error == 'username_short' %}{{ _('Username must be at least 2 characters') }}
                 {% elif error == 'password_short' %}{{ _('Password must be at least 8 characters') }}
                 {% elif error == 'password_mismatch' %}{{ _('Passwords do not match') }}
@@ -74,6 +74,7 @@
             <div>
                 <label for="username" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Username') }}</label>
                 <input type="text" id="username" name="username" required autofocus minlength="2" value="{{ username }}"
+                    {% if error %}aria-describedby="form-error"{% endif %} {% if error in ('username_short', 'username_taken') %}aria-invalid="true"{% endif %}
                     autocomplete="username"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
             </div>
@@ -88,6 +89,7 @@
             <div>
                 <label for="password" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Password') }}</label>
                 <input type="password" id="password" name="password" required minlength="8"
+                    {% if error == 'password_short' %}aria-invalid="true" aria-describedby="form-error"{% endif %}
                     autocomplete="new-password" x-model="password"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
                 <p data-announce="status" x-show="tooShort" x-cloak class="text-shelf-error text-xs mt-1">{{ _('Must be at least 8 characters') }}</p>
@@ -96,6 +98,7 @@
             <div>
                 <label for="password_confirm" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Confirm Password') }}</label>
                 <input type="password" id="password_confirm" name="password_confirm" required
+                    {% if error == 'password_mismatch' %}aria-invalid="true" aria-describedby="form-error"{% endif %}
                     autocomplete="new-password" x-model="confirm"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent"
                     :class="mismatch ? 'border-shelf-error' : ''">
@@ -109,7 +112,7 @@
             </button>
         </form>
         {% endif %}
-    </div>
+    </main>
     {% endif %}
 </body>
 </html>

@@ -184,6 +184,10 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
             if current is not None and current[key] in (None, ""):
                 updates.setdefault(key, val)
     if generic:
+        # The user's own file, so its title counts too (#364). A tracker writes its
+        # own form of a title, as in "Dune (Dune, #1)", and that never replaces one.
+        if row.get("title"):
+            updates["title"] = row["title"]
         # Already parsed by normalize_generic — never through .strip() above.
         for key in ("language", "manual_value", "platform"):
             if row.get(key) is not None:
@@ -416,6 +420,8 @@ class RowOutcome:
     aside: tuple[str, str] | None = None
     # (title, text) of a refused ISBN the row's item does not hold.
     refused_isbn: tuple[str, str] | None = None
+    # (title, reason) of a finish date that was left out.
+    lost_date: tuple[str, str] | None = None
     # (column, reason) pairs for the `dropped` report.
     drops: set = field(default_factory=set)
     # An existing audiobook this Audible row matched by title and stamped.
@@ -464,7 +470,11 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
     row, norm, isbn_pair, refused = check_row(db, row, normalize=normalize, generic=generic)
     title, media = norm["title"], norm["media_type"]
     isbn_val = None if refused else norm["isbn"]
-    out = RowOutcome(drops=set(norm.get("dropped") or []))
+    drops = set(norm.get("dropped") or [])
+    dates = {(column, reason) for column, reason in drops if reason in reading_imports.DATE_REASONS}
+    out = RowOutcome(drops=drops - dates)
+    if dates:
+        out.lost_date = title, min(dates)[1]
     # LibraryThing acquisition columns that held data on this row
     # — they land only on a newly created item's copy.
     acq_given = [

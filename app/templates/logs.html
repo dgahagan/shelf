@@ -28,13 +28,13 @@
     <form method="GET" action="{{ base_path }}/logs" class="bg-shelf-card rounded-xl border border-shelf-border p-4">
         <div class="flex flex-wrap items-end gap-3">
             <div class="flex-1 min-w-[180px]">
-                <label class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Search') }}</label>
-                <input type="text" name="q" value="{{ filter_q }}" placeholder="{{ _('Search log messages...') }}"
+                <label for="logs-search" class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Search') }}</label>
+                <input type="text" id="logs-search" name="q" value="{{ filter_q }}" placeholder="{{ _('Search log messages...') }}"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
             </div>
             <div>
-                <label class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Level') }}</label>
-                <select name="level"
+                <label for="logs-level" class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Level') }}</label>
+                <select id="logs-level" name="level"
                     class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
                     <option value="">{{ _('All Levels') }}</option>
                     {% for lvl in ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] %}
@@ -43,8 +43,8 @@
                 </select>
             </div>
             <div class="min-w-0 max-w-full">
-                <label class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Module') }}</label>
-                <select name="module"
+                <label for="logs-module" class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Module') }}</label>
+                <select id="logs-module" name="module"
                     class="max-w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-1.5 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent">
                     <option value="">{{ _('All Modules') }}</option>
                     {% for mod in modules %}

@@ -52,6 +52,10 @@
 :root, .dark { --light: ; --dark: initial; }
 @media (prefers-color-scheme: light) { :root.auto { --light: initial; --dark: ; } }
 :root.light { --light: initial; --dark: ; }
+/* The same for what the browser draws itself: a date field's icon, an open list, a
+   tick box. Paper is light. */
+:root, .dark { color-scheme: var(--light, light) var(--dark, dark); }
+@media print { :root, .dark { color-scheme: light; } }
 
 /* Keep Tailwind 3's preflight defaults that v4 dropped. */
 @layer base {

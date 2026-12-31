@@ -161,18 +161,16 @@
                A further arm would be live-looking dead copy, which is the
                class of defect this card's history is made of.
 
-               `offline` arrives from one branch only:
+               `offline` arrives from two branches:
                `items_music_scan._provider_miss_card`, when MusicBrainz could
-               not be reached for a barcode with no retail title (#253). Every
+               not be reached for a barcode with no retail title (#253), and the
+               Board Game branch, when GameUPC or BGG could not be reached. Every
                other branch projects the product lookup first and renders the
-               connectivity card for `offline`. One caller can still hand this
-               card `offline` for a leg it does not name, so the Board Game
-               branch now names the provider whose state it is (BGG after a
-               failed name search, else GameUPC). The `offline` paragraph, and
-               the provider-named `quota` sentence, stay flag-gated and render only under
-               `musicbrainz_not_found`, a flag only `_provider_miss_card` sets
-               (triage codex-R2). Without it `offline` renders nothing here, as
-               it did before, and `quota` keeps the generic sentence.
+               connectivity card for `offline`. The `offline` paragraph, and
+               the provider-named `quota` sentence, render only under
+               `names_provider`, a flag those two set because the state is that of
+               the one provider they name (triage codex-R2). Without it `offline`
+               renders nothing here, and `quota` keeps the generic sentence.
 
                `unavailable` is present because it does arrive, on purpose:
                the provider answered with a server error, so the network is
@@ -186,23 +184,23 @@
                nobody, because any subset of a four-source cascade can be
                starved and a rate-limited UPC product lookup lands here too. #}
             {% if enrich_status == 'rejected' %}
-            <p class="text-xs text-shelf-warning mt-1">{{ _('%(provider)s rejected the configured key &mdash; this may not be a genuine miss. Check it in <a href="%(settings_url)s" class="text-shelf-accent2 hover:text-shelf-accent underline">Settings</a> &rarr; Integrations, or add it below.', provider=enrich_provider, settings_url=base_path ~ '/settings') }}</p>
+            <p class="text-xs text-shelf-warning mt-1" data-scan-more>{{ _('%(provider)s rejected the configured key &mdash; this may not be a genuine miss. Check it in <a href="%(settings_url)s" class="text-shelf-accent2 hover:text-shelf-accent underline">Settings</a> &rarr; Integrations, or add it below.', provider=enrich_provider, settings_url=base_path ~ '/settings') }}</p>
             {% elif enrich_status == 'quota' %}
-            {% if musicbrainz_not_found %}
-            <p class="text-xs text-shelf-warning mt-1">{{ _('%(provider)s is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below.', provider=enrich_provider) }}</p>
+            {% if names_provider %}
+            <p class="text-xs text-shelf-warning mt-1" data-scan-more>{{ _('%(provider)s is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below.', provider=enrich_provider) }}</p>
             {% else %}
-            <p class="text-xs text-shelf-warning mt-1">{{ _('A metadata source is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below.') }}</p>
+            <p class="text-xs text-shelf-warning mt-1" data-scan-more>{{ _('A metadata source is rate-limiting us right now &mdash; this may not be a genuine miss. Try again later, or add it below.') }}</p>
             {% endif %}
             {% elif enrich_status == 'offline' %}
-            {% if musicbrainz_not_found %}
-            <p class="text-xs text-shelf-warning mt-1">{{ _('Could not reach %(provider)s &mdash; this may not be a genuine miss. Check connectivity and try again, or add it below.', provider=enrich_provider) }}</p>
+            {% if names_provider %}
+            <p class="text-xs text-shelf-warning mt-1" data-scan-more>{{ _('Could not reach %(provider)s &mdash; this may not be a genuine miss. Check connectivity and try again, or add it below.', provider=enrich_provider) }}</p>
             {% endif %}
             {% elif enrich_status == 'unavailable' %}
-            <p class="text-xs text-shelf-warning mt-1">{{ _('%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly, or add it below.', provider=enrich_provider) }}</p>
+            <p class="text-xs text-shelf-warning mt-1" data-scan-more>{{ _('%(provider)s returned an error &mdash; this may not be a genuine miss. Try again shortly, or add it below.', provider=enrich_provider) }}</p>
             {% endif %}
         </div>
         <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-shelf-warning/20 text-shelf-warning"
-              data-scan-badge>{% if enrich_status == 'unavailable' %}{{ _('try again') }}{% else %}{{ _('not found') }}{% endif %}</span>
+              data-scan-badge>{% if enrich_status == 'unavailable' or (names_provider and enrich_status == 'offline') %}{{ _('try again') }}{% else %}{{ _('not found') }}{% endif %}</span>
     </div>
 
     {% include "fragments/manual_add_form.html" with context %}
@@ -285,7 +283,7 @@
         {% elif status == 'in_trash' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('In Trash since %(date)s', date=(deleted_at or '')[:10]) if mode in ('add', 'wishlist') else _('In Trash since %(date)s &mdash; restore it to lend, move or rate it', date=(deleted_at or '')[:10]) }}</p>
         {% if mode == 'add' and not owned %}
-        <p class="text-xs text-shelf-muted" data-testid="in-trash-wish">{{ _('It was not marked owned. Restore it, then scan it again if you have it now.') }}</p>
+        <p class="text-xs text-shelf-muted" data-testid="in-trash-wish" data-scan-more>{{ _('It was not marked owned. Restore it, then scan it again if you have it now.') }}</p>
         {% endif %}
         {# A side-trip to a fixed route, so it does not read scan_action
            (G103): it restores this item whatever mode the scan ran in, and the
@@ -307,7 +305,7 @@
         {% elif status == 'promoted' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Now owned &mdash; was on your wishlist') }}</p>
         {% if series_location %}
-        <p class="text-xs text-shelf-muted" data-testid="scan-series-location">{{ _('Location: %(place)s, the default location of its series', place=series_location) }}</p>
+        <p class="text-xs text-shelf-muted" data-testid="scan-series-location" data-scan-more>{{ _('Location: %(place)s, the default location of its series', place=series_location) }}</p>
         {% endif %}
         {% elif status == 'duplicate' %}
         {# The three labels are exclusive: ownership picks one. "Already in
