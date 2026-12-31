@@ -711,14 +711,18 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
     from app.services import charts
     chart_read = charts.column_chart(
         read_pairs,
-        empty_message=i18n.gettext("Mark books as read (with a finish date) to build this chart"))
+        empty_message=i18n.gettext("Mark books as read (with a finish date) to build this chart"),
+        name=i18n.gettext("Books Read per Year"))
     # Fixed labels from `stars_text` and counts: no user text reaches the SVG (G58).
     rating_counts = {r["rating"]: r["c"] for r in rating_rows}
     rating_pairs = [(rating_stars_text(n), rating_counts.get(n, 0)) for n in range(1, 11)]
     chart_rating = charts.column_chart(
-        rating_pairs, empty_message=i18n.gettext("Rate items to build this chart"))
-    chart_growth = charts.area_chart(growth_pairs, whole=True, empty_message=i18n.gettext("No items yet"))
-    chart_authors = charts.hbar_chart(top_authors, empty_message=i18n.gettext("No authors yet"))
+        rating_pairs, empty_message=i18n.gettext("Rate items to build this chart"),
+        name=i18n.gettext("Your Ratings"))
+    chart_growth = charts.area_chart(growth_pairs, whole=True, empty_message=i18n.gettext("No items yet"),
+                                     name=i18n.gettext("Collection Growth"))
+    chart_authors = charts.hbar_chart(top_authors, empty_message=i18n.gettext("No authors yet"),
+                                       name=i18n.gettext("Top Authors"))
     currency = get_currency()
     if currency.suffix:
         chart_value_prefix, chart_value_suffix = "", " " + currency.symbol
@@ -726,13 +730,15 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         chart_value_prefix, chart_value_suffix = currency.symbol, ""
     chart_valuation = (
         charts.area_chart(valuation_pairs, value_prefix=chart_value_prefix, value_suffix=chart_value_suffix,
-                          empty_message=i18n.gettext("Run a batch valuation to start tracking value over time"))
+                          empty_message=i18n.gettext("Run a batch valuation to start tracking value over time"),
+                          name=i18n.gettext("Collection Value Over Time"))
         if len(valuation_pairs) >= 2 else None
     )
 
     chart_read_month = charts.column_chart(
         read_month_pairs,
         empty_message=i18n.gettext("No books finished in the last 12 months"),
+        name=i18n.gettext("Books Read per Month"),
     )
 
     return request.app.state.templates.TemplateResponse(
@@ -790,7 +796,8 @@ async def stats_wrapup(request: Request, period: str | None = None,
         from app.services import charts
         # Fixed month names and counts: no user text reaches the SVG (G58).
         chart_months = charts.column_chart(
-            [(_month_abbr(n), count) for n, count in enumerate(closer.months, 1)])
+            [(_month_abbr(n), count) for n, count in enumerate(closer.months, 1)],
+            name=i18n.gettext("Books per month"))
     return request.app.state.templates.TemplateResponse(
         request,
         "stats_wrapup.html",

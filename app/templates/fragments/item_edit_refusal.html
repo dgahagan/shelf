@@ -2,7 +2,11 @@
     alone in answer to an htmx save. Copy is keyed on the funnel's error code — the
     router sends the code, never a string (G58). Unknown code: nothing.
     Reads `error` and `trashed_title`. -#}
-{% if error == "invalid_isbn" %}
+{% if error == "blank_title" %}
+<div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
+    {{ _('Title is required') }}
+</div>
+{% elif error == "invalid_isbn" %}
 <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
     {{ _("That ISBN's check digit doesn't add up — correct it or clear the field. Nothing else you typed was saved.") }}
 </div>

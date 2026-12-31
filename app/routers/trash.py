@@ -76,12 +76,30 @@ def _render_list(request: Request, db, *, status_code: int = 200, **state):
     )
 
 
-def _list_and_toast(request, db, message: str, toast_type: str = "success"):
+def _restore_buttons(db) -> list[str]:
+    """The ids of the Restore buttons on the page, in its order."""
+    data = trash.listing(db, expired_only=False, days=trash.get_retention_days(db))
+    return [f"trash-restore-item-{row['id']}" for row in data["items"]] + [
+        f"trash-restore-copy-{copy['id']}" for group in data["copy_groups"] for copy in group["copies"]]
+
+
+def _list_and_toast(request, db, message: str, toast_type: str = "success", *, beside: str | None = None):
     """The list, and what one row's button did as a toast: a notice above the list
-    is out of view from about the fourth row on a phone."""
+    is out of view from about the fourth row on a phone. `beside` is the Restore
+    button that takes the focus. With none left it goes to the link above the list."""
     response = _render_list(request, db)
     response.headers["HX-Trigger"] = items_common._toast_header(message, toast_type)
-    return response
+    return items_common.with_focus(response, beside or "trash-filter")
+
+
+def _focus_first(db, response):
+    """The focus after an action on many rows: the first row that is left."""
+    left = _restore_buttons(db)
+    return items_common.with_focus(response, left[0] if left else "trash-filter")
+
+
+def _purged_one() -> str:
+    return i18n.ngettext("Permanently deleted %(num)s row.", "Permanently deleted %(num)s rows.", 1) % {"num": 1}
 
 
 def _refuse(message: str) -> HTMLResponse:
@@ -157,6 +175,7 @@ async def restore_items(
             response = _render_list(request, db, restored=restored, skipped=len(ids) - restored)
         else:
             response = _render_list(request, db, notice="not_found")
+        _focus_first(db, response)
     logger.info("Restored %d of %d items from Trash", restored, len(ids))
     return response
 
@@ -182,6 +201,8 @@ async def restore_item(
     from_scan = render == "scan"
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
+        beside = None if from_scan else items_common.neighbour(
+            _restore_buttons(db), f"trash-restore-item-{item_id}")
         restored = item_write.restore_item(db, item_id)
         if not restored and not trash.item_is_live(db, item_id):
             db.rollback()
@@ -194,8 +215,10 @@ async def restore_item(
                 # Already live: restored in another tab, so nothing happened here.
                 if restored:
                     return _list_and_toast(
-                        request, db, i18n.ngettext("Restored %(num)s item.", "Restored %(num)s items.", 1) % {"num": 1})
-                return _list_and_toast(request, db, i18n.gettext("That row is not in Trash anymore."), "error")
+                        request, db, i18n.ngettext("Restored %(num)s item.", "Restored %(num)s items.", 1) % {"num": 1},
+                        beside=beside)
+                return _list_and_toast(
+                    request, db, i18n.gettext("That row is not in Trash anymore."), "error", beside=beside)
             live = db.execute(
                 "SELECT media_type FROM items_live WHERE id = ?", (item_id,)
             ).fetchone()
@@ -238,12 +261,14 @@ async def restore_copy(
             db.rollback()
             return _list_and_toast(request, db, i18n.gettext(
                 "This copy's item is in Trash too — restore the item and its copies come back with it."), "error")
+        beside = items_common.neighbour(_restore_buttons(db), f"trash-restore-copy-{copy_id}")
         if state == "trashed":
             item_copies.restore_copy(db, copy_id)
         db.commit()
         if state == "trashed":
-            return _list_and_toast(request, db, i18n.gettext("Restored the copy."))
-        return _list_and_toast(request, db, i18n.gettext("That row is not in Trash anymore."), "error")
+            return _list_and_toast(request, db, i18n.gettext("Restored the copy."), beside=beside)
+        return _list_and_toast(
+            request, db, i18n.gettext("That row is not in Trash anymore."), "error", beside=beside)
 
 
 @router.delete("/items/{item_id}")
@@ -256,11 +281,12 @@ async def purge_item(
     — only what is in Trash can be deleted from here."""
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
+        beside = items_common.neighbour(_restore_buttons(db), f"trash-restore-item-{item_id}")
         if not trash.purge_item(db, item_id):
             db.rollback()
             return _render_list(request, db, status_code=404, notice="not_found")
         db.commit()
-        response = _render_list(request, db)
+        response = _list_and_toast(request, db, _purged_one(), beside=beside)
     logger.info("Deleted item %s permanently from Trash", item_id)
     return response
 
@@ -274,11 +300,12 @@ async def purge_copy(
     """Delete one trashed copy permanently; a live or missing copy is a 404."""
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
+        beside = items_common.neighbour(_restore_buttons(db), f"trash-restore-copy-{copy_id}")
         if not item_copies.purge_copy(db, copy_id):
             db.rollback()
             return _render_list(request, db, status_code=404, notice="not_found")
         db.commit()
-        response = _render_list(request, db)
+        response = _list_and_toast(request, db, _purged_one(), beside=beside)
     logger.info("Deleted copy %s permanently from Trash", copy_id)
     return response
 
@@ -299,7 +326,7 @@ async def empty_expired(
         purged = sum(trash.purge_item(db, i) for i in item_ids)
         purged += sum(item_copies.purge_copy(db, c) for c in copy_ids)
         db.commit()
-        response = _render_list(request, db, purged=purged)
+        response = _focus_first(db, _render_list(request, db, purged=purged))
     logger.info("Emptied expired Trash: %d rows deleted permanently", purged)
     return response
 

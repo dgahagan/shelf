@@ -70,7 +70,7 @@
                     <li class="flex flex-wrap items-center gap-2" data-testid="reader-guardian" data-user-id="{{ g.id }}">
                         <span class="wrap-anywhere">{{ g.name }}{% if g.id == me %} <span class="text-xs text-shelf-muted">({{ _('you') }})</span>{% endif %}</span>
                         {% if mine and r.guardians|length > 1 %}
-                        <button type="button" data-testid="reader-remove-guardian"
+                        <button type="button" data-testid="reader-remove-guardian" aria-label="{{ _('Remove') }}: {{ g.name }}"
                                 hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/guardians/{{ g.id }}/remove"
                                 hx-confirm="{{ _('Stop %(guardian)s being a guardian of %(reader)s?', guardian=g.name, reader=r.name) }}"
                                 hx-target="#sharing-readers" hx-swap="innerHTML" hx-sync="#sharing-readers:replace"
@@ -83,14 +83,14 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 {% if r.orphan and is_owner %}
-                <button type="button" data-testid="reader-adopt"
+                <button type="button" data-testid="reader-adopt" aria-label="{{ _('Adopt') }}: {{ r.name }}"
                         hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/guardians"
                         hx-vals='{"user_id": "{{ me }}"}'
                         hx-target="#sharing-readers" hx-swap="innerHTML" hx-sync="#sharing-readers:replace"
                         class="px-3 py-1.5 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Adopt') }}</button>
                 {% endif %}
                 {% if mine or (r.orphan and is_owner) %}
-                <button type="button" data-testid="reader-delete"
+                <button type="button" data-testid="reader-delete" aria-label="{{ _('Delete') }}: {{ r.name }}"
                         hx-post="{{ base_path }}/api/library/readers/{{ r.id }}/delete"
                         hx-confirm="{{ _('Delete %(name)s and everything recorded for them? This cannot be undone.', name=r.name) }}"
                         hx-target="#sharing-readers" hx-swap="innerHTML" hx-sync="#sharing-readers:replace"

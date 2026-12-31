@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.responses import StreamingResponse
 
 from app.row_ids import RowId, fits_sqlite_int
-from app import household, i18n, numbers
+from app import household, i18n, next_page, numbers
 from app.auth import require_role, require_self, require_server_admin
 from app.features import require_feature
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT
@@ -291,7 +291,7 @@ async def add_hardcover_to_shelf(request: Request, _=Depends(require_role("edito
 
 
 @router.post("/schedule")
-async def set_hardcover_schedule(interval: str = Form("off"), _=Depends(require_server_admin())):
+async def set_hardcover_schedule(request: Request, interval: str = Form("off"), _=Depends(require_server_admin())):
     """Set the Hardcover sync schedule."""
     if interval not in ("off", "daily", "weekly"):
         return JSONResponse(
@@ -303,7 +303,7 @@ async def set_hardcover_schedule(interval: str = Form("off"), _=Depends(require_
             "ON CONFLICT(key) DO UPDATE SET value = ?",
             (interval, interval),
         )
-    return RedirectResponse(url="/settings", status_code=303)
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), i18n.gettext("Saved"))
 
 
 @router.post("/push/{item_id}")

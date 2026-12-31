@@ -448,7 +448,7 @@ class TestBookShapedControls:
     RETRY = "retry-cover"
     PUSH = "Push to Hardcover"
     SYNCED = "Synced to Hardcover"
-    HEADING = ">Status</p>"
+    HEADING = ">Status</h2>"
     SECTION = 'id="reading-status-section"'
     CLEAR = 'title="Clear status"'
 
@@ -1344,4 +1344,4 @@ class TestEditionRowsOnThePage:
 
         row = re.search(r'data-testid="adaptation-row".*?</li>', html, re.S).group()
         assert f'href="/item/{film}?from=stats"' in row and "· 1984" in row
-        assert ">Adaptations</p>" in html and ">Your editions</p>" not in html
+        assert ">Adaptations</h2>" in html and ">Your editions</h2>" not in html

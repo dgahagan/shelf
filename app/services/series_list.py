@@ -175,7 +175,9 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
         # as never checked: no counts, no ✓ Complete — the same definition the
         # series page and Watch all use (#273).
         raw = meta.pop("hc_books")
-        if raw is not None and series_completeness.parse_stored_books(raw) is None:
+        books = series_completeness.parse_stored_books(raw) if raw is not None else None
+        meta["hc_cut"] = series_completeness.is_cut(books)
+        if raw is not None and books is None:
             meta["hc_total"] = meta["hc_missing"] = meta["hc_checked_at"] = None
     watches = {
         series_names.key(r["series_name"]): r["check_state"]
@@ -226,6 +228,7 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
         entry["complete"] = meta["complete"] if meta else None
         entry["hc_total"] = meta["hc_total"] if meta else None
         entry["hc_missing"] = meta["hc_missing"] if meta else None
+        entry["hc_cut"] = bool(meta and meta["hc_cut"])
         entry["hc_checked_at"] = meta["hc_checked_at"] if meta else None
         entry["book_family"] = any(i["media_type"] in BOOK_MEDIA_TYPES for i in entry["items"])
         entry["watched"] = key in watches

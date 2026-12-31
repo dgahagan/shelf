@@ -3072,6 +3072,24 @@ def test_the_scan_submit_button_in_lend_mode_needs_a_borrower(
         ctx.close()
 
 
+def test_a_scan_after_a_refused_one_takes_its_place(live_server, authed_page):
+    """The refused barcode stays, and the next one is not added behind it."""
+    pg = authed_page
+    pg.goto(f"{live_server['url']}/scan")
+    pg.wait_for_load_state("networkidle")
+    pg.get_by_role("button", name="Lend", exact=True).click()
+    field = pg.locator("#isbn-input")
+    field.focus()
+    for code in ("9780000194022", "9780441013593"):
+        pg.keyboard.type(code)
+        pg.keyboard.press("Enter")
+        expect(field).to_have_value(code)
+        expect(field).to_be_focused()
+    expect(pg.locator("#toast-container")).to_contain_text("Select a borrower first")
+    pg.evaluate("localStorage.removeItem('shelf_scan_mode')")
+    assert_page_clean(pg)
+
+
 def test_the_scan_submit_button_fits_its_card_on_a_phone(
     browser, live_server, setup_admin
 ):
@@ -3705,3 +3723,21 @@ def test_copy_from_on_a_scan_card_keeps_a_platform_chosen_after_the_pick(copy_fr
     expect(card.locator("select[name=platform]")).to_have_value("snes")
     expect(card.locator("input[name=media_type]")).to_have_value("video_game")
     expect(card.get_by_text(KEPT_NOTE)).to_be_hidden()
+
+
+@pytest.mark.parametrize("status, more, line", [
+    ("promoted", {"series_location": "Loft"},
+     "Owned: Dune — Now owned — was on your wishlist. Location: Loft, the default location of its series"),
+    ("in_trash", {"deleted_at": "2026-12-01 10:00:00", "owned": 0},
+     "In Trash: Dune — In Trash since 2026-12-01. It was not marked owned. Restore it, then scan it "
+     "again if you have it now."),
+    ("not_found", {"enrich_status": "offline", "enrich_provider": "GameUPC", "names_provider": True},
+     "Try again: 025192107801. Could not reach GameUPC — this may not be a genuine miss. "
+     "Check connectivity and try again, or add it below."),
+])
+def test_the_toast_says_the_second_sentence_of_the_card(authed_page, live_server, status, more, line):
+    """The card can be far below the message on a phone."""
+    authed_page.goto(f"{live_server['url']}/scan")
+    html = _render_status_card(status, title="Dune", item_id=7, **more)
+    toast = authed_page.evaluate(_TOAST, html)
+    assert (toast["text"], toast["spoken"]) == (line, line)

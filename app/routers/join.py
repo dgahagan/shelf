@@ -52,7 +52,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from app import auth, i18n, proxy_trust
+from app import auth, i18n, next_page, proxy_trust
 from app.auth import (
     PASSWORD_MIN,
     create_token,
@@ -226,6 +226,7 @@ def _accept(request: Request, token: str, invite: dict, user: dict):
     logger.info("User %s joined library %s by invite", _log_name(user["username"]), joined["household_id"])
     resp = _redirect_home()
     set_library_cookie(request, resp, joined["household_id"])
+    next_page.forget(request, resp)
     return resp
 
 
@@ -279,4 +280,5 @@ async def _signup(request, token, invite, username, display_name, password, pass
     resp = _redirect_home()
     set_auth_cookie(request, resp, session)
     set_library_cookie(request, resp, joined["household_id"])
+    next_page.forget(request, resp)
     return resp

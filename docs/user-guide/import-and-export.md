@@ -217,7 +217,10 @@ not owned, and every other new row arrives owned.
 **Duplicate mode** — what happens to a row that matches something you own:
 
 - **Skip** (the default) — the row is counted as skipped and nothing changes.
-- **Update** — the matched item's metadata is refreshed from the row. Owned
+- **Update** — the matched item's metadata is refreshed from the row. So you can
+  export your library, correct it in a spreadsheet and import it again. A new
+  **title** needs a row with an ISBN: a row without one is matched by its title, so
+  there only the case of the letters A–Z can change. Owned
   and wishlist state change only where the file has a value for them: a
   file without an `owned` or `wishlisted` column leaves that part of every
   matched item as it was. A non-empty `location` **moves the item's primary
@@ -354,7 +357,8 @@ summary names the format it detected.
   read, currently-reading and to-read shelves. Any other status imports with
   no status — including a StoryGraph `paused`, which no sample export has
   confirmed yet. A finish date that does not exist or is in the future is
-  left out, and the rest of the row still imports
+  left out, and the rest of the row still imports. The summary then says how many
+  rows that were, and names the first 20 with the reason. This holds for LibraryThing and Libib too
 - owned copies (Goodreads) / "Owned?" (StoryGraph) → owned or not owned
 - to-read + not owned → wishlist, with the option above on
 - everything else not owned — a book you read or are reading but don't own
@@ -397,7 +401,8 @@ makes no read. Importing the same file again adds no second read. See
   | Currently reading | owned, reading |
   | To read | owned, want to read |
 
-  A date read with no status collection means read. **Every other
+  A date read with no status collection means read, also when the date is in
+  the future and is left out. **Every other
   collection becomes a tag**, alongside the row's own tags.
 - **Date acquired, From where, Purchase price and Condition** land on the
   new item's physical copy — only when the import **creates** the item, and
@@ -430,7 +435,8 @@ include your file's header row.
 
 In **Update** mode a reading-tracker or catalogue-app file — Goodreads,
 StoryGraph, LibraryThing, Libib or Audible — always sets owned and wishlist
-state on the items it matches.
+state on the items it matches. It never changes a title: these apps often add the
+series or the edition to it.
 
 ### Ratings
 
@@ -579,7 +585,8 @@ status and its dates. An item you already have, or one the import restores
 from Trash, keeps its own reads and gets none of the archive's; a status
 the archive changes on it is recorded like any other status change. An
 archive from a Shelf without re-reads carries a reading log instead, and
-each entry in it imports as a finished read. A Shelf from before re-reads
+each entry in it imports as a finished read. A finish date in the future is
+left out, of an item and of a read, and the import's errors name the item by its title. A Shelf from before re-reads
 ignores the reads in a newer archive: its items and statuses import, with
 no read history. A read marked **Together** keeps its mark. An archive from an
 older Shelf has no such marks, and an older Shelf ignores them. Your choice to

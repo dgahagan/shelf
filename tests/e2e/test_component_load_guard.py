@@ -613,6 +613,31 @@ def test_assert_page_clean_names_the_lost_script_and_its_request_outcome(
     ctx.close()
 
 
+@pytest.mark.parametrize("thrown,shown", [
+    ("{isFromCancelledTransition: true, note: 'x'.repeat(2000)}",
+     '[object Object] {"isFromCancelledTransition":true,"note":"xxx'),
+    ("'plain words'", "[object String] plain words"),
+    ("undefined", "[object Undefined] undefined"),
+    ("(() => { const a = {}; a.a = a; return a; })()", "[object Object]  (not readable as JSON)"),
+], ids=["object", "string", "undefined", "circular"])
+def test_a_rejection_without_an_error_shows_what_it_held(browser, live_server, thrown, shown):
+    """The browser names only the class ("Object"). An Error adds nothing, and neither
+    line changes how many errors count."""
+    ctx = browser.new_context()
+    pg = attach_page_guard(ctx.new_page())
+    pg.goto(f"{live_server['url']}/login")
+    pg.evaluate("() => { setTimeout(() => { Promise.reject(%s); }, 0); }" % thrown)
+    pg.evaluate("() => { setTimeout(() => { Promise.reject(new Error('an error')); }, 0); }")
+    with pytest.raises(AssertionError) as exc_info:
+        assert_page_clean(pg)
+    message = str(exc_info.value)
+    assert message.startswith("2 uncaught page error(s) on ") and "an error" in message
+    held = message.split("Unhandled promise rejections that held no Error:\n")[1].splitlines()[0]
+    assert held.startswith(f"  - {shown}") and len(held) < 560
+    assert message.count("[object ") == 1
+    ctx.close()
+
+
 def test_assert_page_clean_unrelated_error_has_no_diagnostics_block(
     live_server, browser, setup_admin
 ):

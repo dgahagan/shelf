@@ -13,6 +13,113 @@ All notable changes to Shelf are documented here. The format follows
   read-only unless you tick **Allow changes**, and existing tokens do not change.
   A token never reads or changes a private item.
 
+## [0.180.0] - 2026-12-31
+
+Small faults from earlier test drives. Most of them are places where Shelf left something out, or stopped, without saying
+why.
+
+### Changed
+
+- **If your role was lowered while a page was open, Shelf now says so** when it refuses something you do there. Before,
+  it opened Home without a word, showed a white page with *Forbidden*, or said only *Scan failed* or *Save failed*. A tag
+  typed on an item page and the synopsis of a series stay in their fields. The buttons for several items on Browse say
+  only that Shelf did not allow it.
+- A page that reloads because **Reading as** was changed in another tab says why. If a scan was not sent, or had no
+  answer yet, it says that the list is kept.
+- The item edit form no longer reloads then, once you have changed something in it. Switch back and save.
+- The message after a scan also says which location a bought wish got, and what to do with a wish that is in Trash.
+- Store Mode says when a book was just added to your wishlist, on the card and to a screen reader.
+- Store Mode says **In Trash** for a disc in Trash after a reload and offline too. With a connection, it checks at each
+  scan whether the disc was restored.
+- When GameUPC cannot be reached, the scan card and the message name it, and the card offers the form to add the game by
+  hand. The message also names another source that failed, if the card does.
+- An import from Goodreads, StoryGraph, LibraryThing or Libib says how many finish dates it left out, because the date is
+  in the future or is not a full date. It names the first 20 rows with their titles.
+- On a series, **Fetch synopsis**, **Save synopsis** and **Check completeness** say how long to wait after too many
+  requests.
+- Empty rating stars are outlines, and easy to see in both themes.
+
+### Fixed
+
+- Browse, changes to several items at once: when Shelf refuses one or has an error, the message gives the reason and not
+  a program error.
+- Some buttons, for example in Settings and on a series, said only that the connection or the action failed. They now
+  say when you are signed out, or when your role or account no longer allows it.
+- A finish date in the future from Hardcover or a Shelf archive is left out, as in the other imports. The archive import
+  names the item by its title.
+- A LibraryThing book whose read date is in the future comes in as Read, without the date.
+- A series with more than 1,000 entries at Hardcover no longer gets the **Complete** badge by itself.
+- Dark theme: calendar icons, date pickers, open lists and tick boxes are dark too.
+
+## [0.179.0] - 2026-12-31
+
+The test with the Orca screen reader was repeated on 0.178.0, and this release does what was left. It also corrects a
+fault in the CSV import.
+
+### Changed
+
+- **Lending an item and taking it back now say so:** "Lent to Sam", "Returned from Sam". Saves on a music page say
+  "Saved".
+- Enter in an empty tag field does nothing. It showed an error before.
+
+### Fixed
+
+- **CSV import: "Update duplicates" now takes over a changed title too.** It updated the author, publisher and year, but
+  left the title as it was without saying so. This applies to Shelf's own CSV and to other plain CSV files, for rows with
+  an ISBN. Files from Goodreads and the other apps still never change a title. Reported by
+  [@originalnunch](https://github.com/originalnunch) in [#364](https://github.com/dgahagan/shelf/issues/364).
+- **Scan: two barcodes could run together.** When a scan is refused because no borrower or location is chosen, the next
+  scan now replaces it in the field.
+- With a screen reader:
+  - Every field and list box has a name, for example the borrower in Scan's Lend mode, and the location and language in
+    "Add by hand".
+  - Remove, Delete, Restore, Revoke and Clear buttons in Settings, under My Account, in Trash and in the bulk edit bar
+    say what they act on.
+  - A new library's invite link and a new API token are announced when they are ready to copy.
+  - Store Mode no longer reads a new book out twice when the server answers quickly.
+  - "Tags for this series" is a heading, so you can jump to it.
+  - A reading status button is read out once after a change. Before, you heard "not pressed" and then "pressed".
+  - "Tick all boxes" on a music release says that the boxes are ticked.
+  - Deleting a user or revoking a token says so, and the focus stays in that part of the page.
+- My Account: Enter in the token name field creates the token.
+
+## [0.178.0] - 2026-12-31
+
+Shelf was tested by keyboard with a real screen reader, Orca. This release fixes what that test found, and some of it
+helps everybody. It also carries a contribution by Lars Vilhuber.
+
+### Changed
+
+- **A save now says so.** Saving an item, a location or a setting shows a short message on the next page. The same goes
+  for tags, borrowers, platforms, share links and features in Settings, for moving an item to Trash, and for deleting it
+  permanently. A borrower or platform that is already in the list is no longer ignored in silence.
+- **Tags can be typed one after the other, also on a slow connection.** Adding or removing a tag on an item or a series
+  is confirmed, and the keyboard stays in the field. A tag that could not be saved comes back into the field.
+- After you choose a reading status, restore something from Trash, remove a filter or close a menu with Escape, all with
+  the keyboard, it goes on from the same place.
+- The shortcut help and the six help boxes in Settings are real dialogs: Escape closes them, and you return to where you
+  were.
+- **Matching a music release is quicker.** **Tick all boxes** on the review form ticks every field at once, and **Save**
+  now fetches a missing cover too. Contributed by [@larsvilhuber](https://github.com/larsvilhuber) in
+  [#363](https://github.com/dgahagan/shelf/pull/363).
+
+### Fixed
+
+- The Delete button on an item page showed `{"ok": true}` for a moment.
+- An item could be saved with an empty title, and a borrower added with an empty name.
+- With a screen reader:
+  - A refused sign-in, setup or invitation says the reason at once.
+  - Every filter on Browse, the search field and the bulk edit fields have a name. After a search or a filter, Browse
+    says how many items it found, and so does the title search in Store Mode.
+  - The button that removes a filter says which filter, and "Remove tag" says which tag.
+  - The scan modes, Grid and List, the reading status and the sections of Settings say which one is chosen. If Scan opens
+    in another mode than Add, it says so.
+  - A card on Browse says its title once, and its reading status. Select mode says how many items are selected.
+  - The charts on Stats and in the wrap-up can be read as text.
+  - The sections of an item page are headings, so you can jump between them.
+  - "Lend this item" says what to do when there are no borrowers yet, and the choice of the due date has a name.
+  - Store Mode no longer reads the ISBN of an unknown book twice.
+
 ## [0.177.0] - 2026-12-30
 
 See what a used disc, game or book really sold for, and say how many you own when you merge duplicates.
@@ -11340,6 +11447,9 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.180.0]: https://github.com/dgahagan/shelf/releases/tag/v0.180.0
+[0.179.0]: https://github.com/dgahagan/shelf/releases/tag/v0.179.0
+[0.178.0]: https://github.com/dgahagan/shelf/releases/tag/v0.178.0
 [0.177.0]: https://github.com/dgahagan/shelf/releases/tag/v0.177.0
 [0.176.0]: https://github.com/dgahagan/shelf/releases/tag/v0.176.0
 [0.175.0]: https://github.com/dgahagan/shelf/releases/tag/v0.175.0

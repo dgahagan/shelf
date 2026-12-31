@@ -9,6 +9,14 @@
 // Jinja-templated initial state is passed via data-* attributes on the
 // component root and read in init() from this.$root.dataset.
 
+// The fields of an answer, or why it was refused (`answerFields`, components-item.js).
+// Settings asks for a role in the library or for a server admin, so the sentence names
+// the account, which is true for both. The import cards read `error`.
+async function settingsFields(response) {
+    const d = await answerFields(response, t('Your account no longer allows this. Nothing was changed.'));
+    return d.ok === false && d.message && !d.error ? { ...d, error: d.message } : d;
+}
+
 // Fetch + parse JSON, but never throw: server responses to CSRF/auth
 // rejections (and unhandled 500s) are plain text/HTML, not JSON. Always
 // resolves to an {ok, message} shape so callers can surface real errors
@@ -21,7 +29,7 @@ async function postJSON(url, opts) {
         return { ok: false, message: t('Network error — check your connection') };
     }
     try {
-        return await r.json();
+        return await settingsFields(r);
     } catch {
         return { ok: false, message: r.ok ? t('Unexpected response from server') : t('Request failed ({status})').replace('{status}', r.status) };
     }
@@ -53,6 +61,18 @@ window.syncWord = function (code) {
 function detailsToggle(open, n) {
     if (open) return t('Hide details');
     return (n === 1 ? t('Show details ({count} item)') : t('Show details ({count} items)')).replace('{count}', n);
+}
+
+// The button that was pressed is gone or was disabled for the request, and the focus
+// fell to the page: give it to the first of these ids that is there.
+function settingsFocus() {
+    const ids = Array.prototype.slice.call(arguments);
+    window.Alpine.nextTick(function () {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const el = ids.map(function (id) { return document.getElementById(id); })
+            .find(function (one) { return one && one.offsetParent !== null && !one.disabled; });
+        if (el) el.focus({ preventScroll: true });
+    });
 }
 
 document.addEventListener('alpine:init', function () {
@@ -149,7 +169,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ url: this.$refs.notifyUrl.value, format: this.$refs.notifyFormat.value })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.ntStatus = d; this.ntTesting = false; })
                   .catch(() => { this.ntStatus = { ok: false, message: t('Request failed') }; this.ntTesting = false; });
             }
@@ -159,6 +179,8 @@ document.addEventListener('alpine:init', function () {
     // settings.html — Audiobookshelf sync card
     Alpine.data('absSync', function () {
         return {
+            // showAbsHelp, and the show…Help of the five cards below, are for a page drawn
+            // before 0.178.0. The help boxes are <dialog>s now.
             syncing: false, result: false, absStatus: false, absTesting: false, showAbsHelp: false,
             absUrl: '', absToken: '', absSaved: false, absUrlPresent: false,
             syncCurrent: 0, syncTotal: 0, syncLastTitle: '', syncLog: [], showSyncLog: false,
@@ -203,7 +225,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ url: this.absUrl, token: this.absToken })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.absStatus = d; this.absTesting = false; })
                   .catch(() => { this.absStatus = { ok: false, message: t('Connection failed') }; this.absTesting = false; });
             },
@@ -312,7 +334,7 @@ document.addEventListener('alpine:init', function () {
                 this.libsReq += 1;
                 var req = this.libsReq;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'))
-                    .then(r => r.json())
+                    .then(settingsFields)
                     .then(d => {
                         if (req !== this.libsReq) return;
                         if (d.ok) { this.applyLibs(d) } else { this.libsError = d.message }
@@ -323,7 +345,7 @@ document.addEventListener('alpine:init', function () {
             saveLibs() {
                 this.libsSaving = true;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
-                    .then(r => r.json())
+                    .then(settingsFields)
                     .then(d => { this.libsSaving = false; if (d.ok) showToast(t('Library selection saved')); else showToast(d.message || t('Save failed'), 'error') })
                     .catch(() => { this.libsSaving = false; showToast(t('Save failed'), 'error') });
             },
@@ -334,13 +356,12 @@ document.addEventListener('alpine:init', function () {
                 // A refused save stops here: cleanup would act on the old stored selection.
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
                     .then(async r => {
-                        if (r.ok) return r.json();
-                        const refusal = await r.json().catch(() => null);
-                        return { ok: false, message: refusal?.message || t('Cleanup failed') };
+                        const answer = await settingsFields(r).catch(() => ({}));
+                        return r.ok ? answer : { ok: false, message: answer.message || t('Cleanup failed') };
                     })
                     .then(saved => {
                         if (!saved.ok) { this.cleaning = false; showToast(saved.message || t('Save failed'), 'error'); return null; }
-                        return fetch(shelfUrl('/api/sync/audiobookshelf/libraries/cleanup'), {method: 'POST', headers: {'X-CSRF-Token': window.csrfToken()}}).then(r => r.json());
+                        return fetch(shelfUrl('/api/sync/audiobookshelf/libraries/cleanup'), {method: 'POST', headers: {'X-CSRF-Token': window.csrfToken()}}).then(settingsFields);
                     })
                     .then(d => {
                         if (!d) return;
@@ -402,7 +423,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ token: this.hcToken })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.hcStatus = d; this.hcTesting = false; })
                   .catch(() => { this.hcStatus = { ok: false, message: t('Connection failed') }; this.hcTesting = false; });
             },
@@ -487,7 +508,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ key: this.apiKey })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.keyStatus = d; this.testing = false; })
                   .catch(() => { this.keyStatus = { ok: false, message: t('Connection failed') }; this.testing = false; });
             },
@@ -529,7 +550,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ api_key: this.googleBooksKey })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.googleBooksStatus = d; this.googleBooksTesting = false; })
                   .catch(() => { this.googleBooksStatus = { ok: false, message: t('Connection failed') }; this.googleBooksTesting = false; });
             }
@@ -551,7 +572,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ key: this.tmdbKey })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.tmdbStatus = d; this.tmdbTesting = false; })
                   .catch(() => { this.tmdbStatus = { ok: false, message: t('Connection failed') }; this.tmdbTesting = false; });
             }
@@ -573,7 +594,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ client_id: this.igdbId, client_secret: this.igdbSecret })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.igdbStatus = d; this.igdbTesting = false; })
                   .catch(() => { this.igdbStatus = { ok: false, message: t('Connection failed') }; this.igdbTesting = false; });
             }
@@ -702,7 +723,7 @@ document.addEventListener('alpine:init', function () {
             doImport(e) {
                 this.importing = true; this.importResult = false;
                 fetch(shelfUrl('/api/import/csv'), { method: 'POST', body: new FormData(e.target), headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() }) })
-                    .then(r => r.json())
+                    .then(settingsFields)
                     .then(d => { this.importResult = d; this.importing = false; })
                     .catch(() => { this.importResult = { error: t('Import failed') }; this.importing = false; });
             }
@@ -759,7 +780,7 @@ document.addEventListener('alpine:init', function () {
                     body: new FormData(e.target),
                     headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() })
                 })
-                    .then(function (r) { return r.json(); })
+                    .then(settingsFields)
                     .then(function (d) {
                         self.planning = false;
                         if (d.error) { self.errorMessage = d.error; return; }
@@ -796,7 +817,7 @@ document.addEventListener('alpine:init', function () {
                     body: body,
                     headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() })
                 })
-                    .then(function (r) { return r.json(); })
+                    .then(settingsFields)
                     .then(function (d) {
                         self.importing = false;
                         self.importResult = d;
@@ -1007,7 +1028,7 @@ document.addEventListener('alpine:init', function () {
                 if (this.restoring || this.restored) return;
                 this.restoring = true; this.restoreResult = false;
                 fetch(shelfUrl('/api/settings/restore'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: new FormData(e.target) })
-                    .then(r => r.json())
+                    .then(settingsFields)
                     .then(d => { this.restoreResult = d; this.restored = d.ok === true; this.restoring = false; })
                     .catch(() => { this.restoreResult = { error: t('Restore failed') }; this.restoring = false; });
             }
@@ -1093,8 +1114,10 @@ document.addEventListener('alpine:init', function () {
                 if (!confirm(t('Delete user {name}?').replace('{name}', function () { return name; }))) return;
                 const d = await postJSON(shelfUrl('/api/users/' + id), { method: 'DELETE', headers: { 'X-CSRF-Token': window.csrfToken() } });
                 if (d.reload) { window.location.reload(); return; }
-                if (!d.ok) alert(d.message);
-                else await this.loadUsers();
+                if (!d.ok) { alert(d.message); return; }
+                await this.loadUsers();
+                showToast(t('User deleted'), 'success');
+                settingsFocus('users-heading');
             }
         };
     });
@@ -1139,6 +1162,7 @@ document.addEventListener('alpine:init', function () {
                     this.inviteFor = d.library ? d.library.name : this.newName;
                     this.copied = false;
                     this.newName = '';
+                    window.shelfAnnounce(this.inviteHeading);
                     await this.load();
                     // usersPanel's Add User library list listens for this
                     // (`@shelf-libraries-changed.window` in users.html).
@@ -1158,8 +1182,10 @@ document.addEventListener('alpine:init', function () {
                     this.inviteId = d.library.id;
                     this.inviteFor = d.library.name;
                     this.copied = false;
+                    window.shelfAnnounce(this.inviteHeading);
                 } finally {
                     this.busy = false;
+                    settingsFocus('library-reissue-' + id, 'libraries-heading');
                 }
             },
             async remove(id, name) {
@@ -1173,8 +1199,10 @@ document.addEventListener('alpine:init', function () {
                     if (this.inviteId === id) { this.token = ''; this.inviteId = null; this.inviteFor = ''; }
                     await this.load();
                     window.dispatchEvent(new CustomEvent('shelf-libraries-changed', { detail: { deletedId: id } }));
+                    showToast(t('Library deleted'), 'success');
                 } finally {
                     this.busy = false;
+                    settingsFocus('library-delete-' + id, 'libraries-heading');
                 }
             },
             copy() {
@@ -1220,6 +1248,7 @@ document.addEventListener('alpine:init', function () {
             },
             async create() {
                 const self = this;
+                if (self.creating || !self.newName.trim()) return;
                 self.creating = true; self.result = false; self.created = false; self.copied = false;
                 const form = new FormData();
                 form.append('name', self.newName.trim());
@@ -1240,6 +1269,8 @@ document.addEventListener('alpine:init', function () {
                 if (self.created && self.created.id === id) self.created = false;
                 self.result = false;
                 await self.load();
+                showToast(t('Token revoked'), 'success');
+                settingsFocus('api-tokens-heading');
             },
             selectPlaintext() {
                 if (this.$refs.plaintext) this.$refs.plaintext.select();
@@ -1278,6 +1309,8 @@ document.addEventListener('alpine:init', function () {
                 if (!d.ok) { self.result = d; return; }
                 self.result = false;
                 await self.load();
+                showToast(t('Token revoked'), 'success');
+                settingsFocus('admin-tokens-heading');
             }
         };
     });
@@ -1382,7 +1415,7 @@ document.addEventListener('submit', async function (e) {
         });
         if (!response.ok) {
             // Shelf's own sentence, if it sent one.
-            const refusal = await response.json().catch(() => null);
+            const refusal = await settingsFields(response).catch(() => null);
             throw new Error(refusal?.message || `Request failed (${response.status})`);
         }
         if (!new URL(response.url).pathname.endsWith('/settings')) { // base-path: ok — a suffix compare, true at any prefix
@@ -1404,6 +1437,10 @@ document.addEventListener('submit', async function (e) {
             if (currentNav && updatedNav) currentNav.innerHTML = updatedNav.innerHTML;
         }
         currentPanel.innerHTML = updatedPanel.innerHTML;
+        showToast(t('Saved'));
+        // The pressed button went with the panel. A profile's is disabled once it applies.
+        const again = button && currentPanel.querySelector(`[data-testid="${button.dataset.testid}"]`);
+        if (again && document.activeElement === document.body) shelfGiveFocus(again, again.disabled ? false : undefined);
     } catch (error) {
         if (button) {
             button.disabled = false;

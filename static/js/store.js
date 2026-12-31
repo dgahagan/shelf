@@ -95,6 +95,11 @@
             count: data.count || 0,
             barcodes: !!data.barcodes,
         };
+        // Absent from an older server, and from a list an older release stored.
+        if (data.trashed) {
+            trashed = {};
+            data.trashed.forEach(function (code) { trashed[code] = true; });
+        }
     }
 
     // The other forms of a 13-digit code, which the server sends beside it: an
@@ -142,6 +147,7 @@
             generated_at: stored.generated_at,
             barcodes: stored.barcodes,
             price_links: stored.price_links,
+            trashed: stored.trashed,
             count: stored.rows.length,
             items: stored.rows.map(function (row) {
                 var codes = row.slice(4);
@@ -417,6 +423,9 @@
         return inflight;
     }
 
+    // The answers to a queued scan that put it on the wishlist now.
+    var NEW_WISH = ['wishlisted', 'added_bare'];
+
     // Send one batch and index what the server says about each code. The
     // server echoes the string sent as `code` and the row's real `owned` on
     // every result, so there is no per-status branch here: every answered
@@ -463,6 +472,7 @@
             return r.json();
         }).then(function (data) {
             var handled = {};
+            var wished = {};
             (data.results || []).forEach(function (res) {
                 if (res.status === 'unreadable') totals.unreadable++;
                 if (res.status === 'restored') totals.restored++;
@@ -474,6 +484,7 @@
                     authors: null,
                     owned: !!res.owned,
                 };
+                if (NEW_WISH.indexOf(res.status) !== -1) wished[key] = true;
                 var isbnKey = normalizeCode(res.isbn);
                 // New here, so the title search must find it as well.
                 if (!index[key] && !index[isbnKey]) {
@@ -500,8 +511,11 @@
             // the server's answer. A card moved on to another code is left
             // alone (G39: prove ownership before writing).
             if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && (index[currentCode] || unknown[currentCode])) {
+                var titleBefore = $('verdict-title').textContent;
                 renderVerdict(currentCode);
-                sayVerdict();
+                // Without this, the card reads as if the wish was there before.
+                if (wished[currentCode]) $('verdict-note').textContent = t('Just added to your wishlist.');
+                sayVerdict(titleBefore);
             }
             return before.length - after.length;
         });
@@ -636,6 +650,10 @@
         return MAY_ADD && barcodeClass(code) === 'book';
     }
 
+    // How long the card of a new code waits for the answer to its sync before it is said.
+    var ANSWER_MS = 600;
+    var sayLater = null;   // the timer, while the card is not said yet
+
     function showVerdict(rawCode) {
         var code = normalizeCode(rawCode);
         if (!code) return;
@@ -643,6 +661,7 @@
         clearNotSaved();
         if (renderVerdict(code)) { sayVerdict(); return; }
         if (!joinsQueue(code)) {
+            if (trashed[code] && navigator.onLine) { askAboutTrash(code); return; }
             sayVerdict();
             refreshAfterMiss();
             return;
@@ -658,16 +677,40 @@
                 ? t('Added to sync queue — syncing now…')
                 : t('Queued — will be added to your wishlist when back online.');
         }
-        sayVerdict();
-        if (added && navigator.onLine) flushQueue();
+        if (added && navigator.onLine) {
+            // The answer often comes at once, and then it is the only thing to say.
+            clearTimeout(sayLater);
+            sayLater = setTimeout(sayVerdict, ANSWER_MS);
+            flushQueue();
+        } else {
+            sayVerdict();
+        }
+    }
+
+    // The item may have been restored since the list came in, so the server is asked each
+    // time. The card says In Trash until the answer corrects it, and is said once: with
+    // the answer, or after ANSWER_MS. An answer that changes it later is said again.
+    function askAboutTrash(code) {
+        clearTimeout(sayLater);
+        sayLater = setTimeout(sayVerdict, ANSWER_MS);
+        var label = $('verdict-label').textContent;
+        refreshData().then(function () {
+            if (currentCode !== code) return;
+            if (sayLater !== null || $('verdict-label').textContent !== label) sayVerdict();
+        });
     }
 
     // The card for a screen reader, without the author. Called for every check, also
-    // of the same barcode again, which leaves the card as it was.
-    function sayVerdict() {
+    // of the same barcode again, which leaves the card as it was. The answer to a sync
+    // passes the title the card had. It is left out if it was said already.
+    function sayVerdict(titleSaid) {
+        if (sayLater !== null) titleSaid = '';
+        clearTimeout(sayLater);
+        sayLater = null;
         if (!window.shelfAnnounce) return;   // a page cached before announce.js
         var words = ['verdict-label', 'verdict-title', 'verdict-kind', 'verdict-also-in', 'verdict-note']
             .map(function (id) { return $(id) ? $(id).textContent : ''; });
+        if (titleSaid && words[1] === titleSaid) words[1] = '';
         window.shelfAnnounce(words.filter(Boolean).join('. '));
     }
 
@@ -764,6 +807,7 @@
 
     var SEARCH_SHOWN = 10;
     var searchTimer = null;
+    var sayFoundTimer = null;
     var byTitle = new Intl.Collator(undefined, { numeric: true });   // season 2 before season 10
 
     // The main part of `fold` in app/services/word_search.py: no case, accents
@@ -849,6 +893,20 @@
         if (note.textContent !== text) note.textContent = text;
         note.classList.toggle('hidden', !text);
         renderPriceLinks();
+    }
+
+    // How many titles the search found, for a screen reader. Not in renderSearch, which
+    // runs while somebody types: `wait` lets the typing end. The note loses its mark
+    // here, and not in the page, because an older copy of this script needs it.
+    function sayFound(wait) {
+        clearTimeout(sayFoundTimer);
+        if (!window.shelfAnnounce) return;   // a page cached before announce.js
+        sayFoundTimer = setTimeout(function () {
+            var found = searchItems($('title-search').value);
+            if (!found) return;
+            window.shelfAnnounce(!found.length ? $('title-search-note').textContent
+                : (found.length === 1 ? t('{count} item') : t('{count} items')).replace('{count}', found.length));
+        }, wait);
     }
 
     // --- Price links ------------------------------------------------------
@@ -1028,14 +1086,17 @@
         // block starts hidden, because an older store.js would not run it.
         if ($('title-search')) {
             $('title-search-block').classList.remove('hidden');
+            if (window.shelfAnnounce) $('title-search-note').removeAttribute('data-announce');
             $('title-search').addEventListener('input', function () {
                 clearTimeout(searchTimer);
                 searchTimer = setTimeout(renderSearch, 150);
+                sayFound(700);
             });
             $('title-search-form').addEventListener('submit', function (e) {
                 e.preventDefault();
                 clearTimeout(searchTimer);
                 renderSearch();
+                sayFound(0);
                 $('title-search').blur();   // puts the phone's keyboard away
             });
         }

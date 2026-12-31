@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.row_ids import FormInt, QueryInt, RowId, SQLITE_INT_MIN, StoredInt
-from app import auth, config, features, i18n
+from app import auth, config, features, i18n, next_page
 from app.auth import require_role
 from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MAX_PAGE, MEDIA_TYPES, MUSIC_MEDIA_TYPES
@@ -626,7 +626,8 @@ async def save_music_match(
     # It fills a missing cover and never replaces one.
     if saved and saved[0]:
         await _apply_release_artwork(item_id, saved[0])
-    return RedirectResponse(f"/music/item/{item_id}", status_code=303)
+    return next_page.say(
+        request, RedirectResponse(f"/music/item/{item_id}", status_code=303), i18n.gettext("Saved"))
 
 
 def _item_refused(request, item_id, status_code, sentence):
@@ -696,7 +697,8 @@ async def refresh_music_release(
         return _item_refused(request, item_id, 409, refusal)
 
     await _apply_release_artwork(item_id, found_id)
-    return RedirectResponse(f"/music/item/{item_id}", status_code=303)
+    return next_page.say(
+        request, RedirectResponse(f"/music/item/{item_id}", status_code=303), i18n.gettext("Saved"))
 
 
 def _panel_refused(status_code, sentence):
@@ -844,7 +846,8 @@ async def select_discogs_release(
             discogs_selection.set_selected_release_id(db, item_id, concrete_id)
     if refusal:
         return _item_refused(request, item_id, *refusal)
-    return RedirectResponse(f"/music/item/{item_id}", status_code=303)
+    return next_page.say(
+        request, RedirectResponse(f"/music/item/{item_id}", status_code=303), i18n.gettext("Saved"))
 
 
 @router.post("/api/music/items/{item_id}/discogs/clear")
@@ -865,4 +868,5 @@ async def clear_discogs_release(
             discogs_selection.clear_selected_release_id(db, item_id)
     if not is_music:
         return _item_refused(request, item_id, 404, i18n.gettext("Music release not found"))
-    return RedirectResponse(f"/music/item/{item_id}", status_code=303)
+    return next_page.say(
+        request, RedirectResponse(f"/music/item/{item_id}", status_code=303), i18n.gettext("Saved"))

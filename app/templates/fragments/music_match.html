@@ -32,7 +32,7 @@
                     class="px-3 py-1 text-sm bg-shelf-bg border border-shelf-border rounded-lg hover:text-shelf-accent2">{{ _('Tick all boxes') }}</button>
             {% endif %}
         </div>
-        {% set labels = {'title': _('Title'), 'authors': _('Artist'), 'publisher': _('Label:'), 'publish_year': _('Year')} %}
+        {% set labels = {'title': _('Title'), 'authors': _('Artist'), 'publisher': _('Label:')|trim(': \u00a0：'), 'publish_year': _('Year')} %}
         {% for name, value in changes.items() %}
         <label class="flex items-start gap-3 mt-3 p-3 rounded-lg bg-shelf-bg cursor-pointer">
             <input type="checkbox" class="mt-1" name="fields" value="{{ name }}">

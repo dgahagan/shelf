@@ -951,7 +951,7 @@ def test_the_tags_of_a_series_on_a_phone(live_server, authed_page):
     authed_page.set_viewport_size({"width": 320, "height": 640})
     authed_page.goto(f"{base}/series/{quote(name, safe='')}")
     for n, tag in enumerate((long_tag, "Fantasy"), start=1):
-        field = box.get_by_role("combobox", name="Tags for this series")
+        field = box.get_by_role("combobox", name="Add tag")
         field.fill(tag)
         field.press("Enter")
         expect(chips).to_have_count(n)
@@ -1029,6 +1029,26 @@ def test_a_list_cut_at_the_limit_says_so(server_factory, browser):
         expect(page.get_by_test_id("series-missing-row")).to_have_count(0)
         expect(page.get_by_test_id("series-list-cut")).to_be_visible(visible=not whole)
         expect(page.get_by_text("you have them all!")).to_be_visible(visible=whole)
+        expect(page.get_by_test_id("series-complete-badge")).to_be_visible(visible=whole)
+        expect(page.get_by_test_id("series-missing-badge")).to_be_hidden()
+    # Nor on the Series list, in the badge and in the filter.
+    with sqlite3.connect(f"{data_dir}/shelf.db") as conn:
+        conn.execute("UPDATE series_meta SET hc_missing = 0")
+    page.goto(f"{base}/series")
+    whole, cut = (page.locator(f'[data-testid="series-card"][data-series-name="{name}"]')
+                  for name in ("Whole Saga", "Cut Saga"))
+    expect(whole.get_by_test_id("series-complete-badge")).to_be_visible()
+    expect(cut.get_by_test_id("series-complete-badge")).to_be_hidden()
+    page.get_by_test_id("filter-complete").click()
+    expect(whole).to_be_visible()
+    expect(cut).to_be_hidden()
+    page.get_by_test_id("filter-incomplete").click()
+    expect(cut).to_be_visible()
+    # Marked complete by hand, it is complete.
+    with sqlite3.connect(f"{data_dir}/shelf.db") as conn:
+        conn.execute("UPDATE series_meta SET complete = 1 WHERE name = 'Cut Saga'")
+    page.goto(f"{base}/series")
+    expect(cut.get_by_test_id("series-complete-badge")).to_be_visible()
     assert_page_clean(page)
     ctx.close()
 

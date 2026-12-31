@@ -1001,6 +1001,47 @@ class TestRoundTripUpdateMode:
         assert _item(db, "Guards! Guards!")["series_position"] == 8.0
 
 
+class TestUpdateChangesTheTitle:
+    """#364: titles corrected in an exported file and imported again."""
+
+    ISBN = "9780441172719"
+
+    def _title(self, db, item):
+        return db.execute("SELECT title FROM items WHERE id = ?", (item,)).fetchone()["title"]
+
+    def test_a_row_with_an_isbn_renames_its_item(self, admin_client, db):
+        item = _insert_item(db, title="Dune (Deluxe Edition)", isbn=self.ISBN, authors="Frank Herbert")
+        db.execute("COMMIT")
+        exported = _export(admin_client)
+        assert "Dune (Deluxe Edition)" in exported
+        result = _import(admin_client, exported.replace("Dune (Deluxe Edition)", "Dune"), mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert self._title(db, item) == "Dune"
+        assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
+    def test_without_an_isbn_only_the_case_changes(self, admin_client, db):
+        item = _insert_item(db, title="the left hand of darkness", isbn=None, authors="U. K. Le Guin")
+        db.execute("COMMIT")
+        _import(admin_client, _csv({"title": "The Left Hand of Darkness", "authors": "U. K. Le Guin"}), mode="update")
+        assert self._title(db, item) == "The Left Hand of Darkness"
+
+    def test_skip_mode_changes_nothing(self, admin_client, db):
+        item = _insert_item(db, title="Old", isbn=self.ISBN)
+        db.execute("COMMIT")
+        assert _import(admin_client, _csv({"title": "New", "isbn": self.ISBN}))["skipped"] == 1
+        assert self._title(db, item) == "Old"
+
+    def test_a_tracker_file_never_renames(self, admin_client, db):
+        item = _insert_item(db, title="Dune", isbn=self.ISBN, authors="Frank Herbert")
+        db.execute("COMMIT")
+        result = _import(
+            admin_client,
+            "Book Id,Title,Author,ISBN,ISBN13,My Rating,Exclusive Shelf\n"
+            f'1,"Dune (Dune, #1)",Frank Herbert,,{self.ISBN},0,read\n', mode="update")
+        assert (result["imported"], result["errors"]) == (1, [])
+        assert self._title(db, item) == "Dune"
+
+
 class TestSeriesLabelRoundTrip:
     """#206: the number as typed survives export -> import, and update mode."""
 

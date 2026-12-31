@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import i18n
+from app import i18n, next_page
 from app import features
 from app import household
 from app import live_user
@@ -175,6 +175,7 @@ async def share_cover(token: str, item_id: RowId):
 
 @router.post("/api/share")
 async def create_share_link(
+    request: Request,
     scope: str = Form("wishlist"),
     label: str = Form(""),
     expires_in: str = Form(""),
@@ -210,11 +211,11 @@ async def create_share_link(
                 "expires_at) VALUES (?, ?, ?, ?, ?, datetime('now', ?))",
                 params + (modifier,),
             )
-    return RedirectResponse(url="/settings", status_code=303)
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), i18n.gettext("Share link created"))
 
 
 @router.post("/api/share/{link_id}/delete")
-async def revoke_share_link(link_id: RowId, _=Depends(require_role("admin")),
+async def revoke_share_link(request: Request, link_id: RowId, _=Depends(require_role("admin")),
                             __=Depends(features.require_feature("share"))):
     with get_db() as db:
         cursor = db.execute(
@@ -225,4 +226,4 @@ async def revoke_share_link(link_id: RowId, _=Depends(require_role("admin")),
             return JSONResponse(
                 {"ok": False, "message": i18n.gettext("Share link not found")}, status_code=404
             )
-    return RedirectResponse(url="/settings", status_code=303)
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), i18n.gettext("Share link revoked"))

@@ -150,6 +150,15 @@ class TestBggClient:
 
 
 class TestGameUpc:
+    async def test_an_answer_it_cannot_read_is_an_error_of_gameupc(self, monkeypatch):
+        """Shelf reached GameUPC, so the card must not say to check the network."""
+        async def _fetch(client, method, url, **kwargs):
+            return httpx.Response(200, text="<html>", request=httpx.Request(method, url))
+        monkeypatch.setattr(gameupc.outbound, "fetch", _fetch)
+        async with httpx.AsyncClient() as client:
+            result = await gameupc.lookup(CATAN_EAN, client)
+        assert (result.outcome, result.status) == ("transport_failed", 200)
+
     def test_parse_sorts_candidates_by_confidence(self):
         parsed = gameupc.parse_lookup({
             "upc": CATAN_EAN, "name": "Catan", "bgg_info_status": "choose_from_bgg_info_or_search",
@@ -288,11 +297,24 @@ class TestScanABoardGame:
         assert 'data-scan-status="not_found"' in resp.text
         assert _board_games(db) == []
 
-    def test_an_unreachable_gameupc_is_a_connectivity_error(self, editor_client, db, board_game_stubs):
+    def test_an_unreachable_gameupc_is_named_and_offers_the_form(self, editor_client, db, board_game_stubs):
         board_game_stubs["gameupc"] = provider_result.transport_failed("gameupc")
         resp = _scan(editor_client, CATAN_EAN)
-        assert "check connectivity" in resp.text
+        assert "Could not reach GameUPC" in resp.text and "add it below" in resp.text
+        assert 'data-scan-status="not_found"' in resp.text and 'name="title"' in resp.text
+        assert "try again</span>" in resp.text
+        assert db.execute("SELECT result FROM scan_log").fetchone()[0] == "error"
         assert _board_games(db) == []
+
+    def test_an_unreachable_bgg_name_search_is_named(self, editor_client, db, board_game_stubs, monkeypatch):
+        board_game_stubs["gameupc"] = provider_result.found(
+            "gameupc", {"name": "Catan", "verified": False, "candidates": []})
+
+        async def _search(*args, **kwargs):
+            return provider_result.transport_failed("bgg")
+        monkeypatch.setattr(bgg, "search_games", _search)
+        resp = _scan(editor_client, CATAN_EAN)
+        assert "Could not reach BGG" in resp.text and 'name="title"' in resp.text
 
     def test_a_server_error_at_gameupc_is_named(self, editor_client, db, board_game_stubs):
         board_game_stubs["gameupc"] = provider_result.transport_failed("gameupc", status=503)

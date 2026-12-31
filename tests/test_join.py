@@ -130,6 +130,10 @@ def test_a_taken_username_rerenders_the_form_and_spends_nothing(client, owner):
                               follow_redirects=False)
     assert resp.status_code == 200
     assert 'data-testid="join-error"' in resp.text and "Username already exists" in resp.text
+    # A screen reader reads the reason with the field that gets the focus.
+    field = resp.text[resp.text.index('<input type="text" id="username"'):].split(">", 1)[0]
+    assert "autofocus" in field
+    assert 'aria-describedby="form-error"' in field and 'aria-invalid="true"' in field
     assert "set-cookie" not in resp.headers
     assert _users() == before_users and _memberships() == before_members
     assert _row(token)["used_at"] is None

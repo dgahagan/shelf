@@ -56,6 +56,14 @@ def without_asin(value: str) -> str:
     return i18n.gettext("imported without its ASIN — %(value)r is not a valid ASIN") % {"value": value}
 
 
+def without_finish_date() -> str:
+    return i18n.gettext("imported without its finish date, because it is in the future")
+
+
+def read_without_finish_date() -> str:
+    return i18n.gettext("one of its reads was imported without its finish date, because it is in the future")
+
+
 def copy_without_barcode(number, barcode: str, item_id: int | None) -> str:
     """`item_id` holds the barcode; None when its holder is in another library."""
     if item_id is None:

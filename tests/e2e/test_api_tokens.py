@@ -42,7 +42,7 @@ def test_token_create_use_list_revoke(live_server, authed_page, browser, setup_a
         pane = page.get_by_test_id("api-tokens-pane")
         expect(pane).to_be_visible()
         pane.get_by_test_id("api-token-name-input").fill(name)
-        pane.get_by_test_id("api-token-create").click()
+        pane.get_by_test_id("api-token-name-input").press("Enter")
 
         created = pane.get_by_test_id("api-token-created")
         expect(created).to_be_visible()
@@ -76,12 +76,19 @@ def test_token_create_use_list_revoke(live_server, authed_page, browser, setup_a
         expect(admin_row).to_have_count(1)
         expect(admin_row.get_by_test_id("admin-token-user")).to_have_text(f"@{setup_admin['username']}")
         expect(admin_row).not_to_contain_text(RAW_STAMP)
+        # Each button says what it acts on.
+        expect(admin_row.get_by_test_id("admin-token-revoke")).to_have_accessible_name(
+            f"Revoke @{setup_admin['username']} · {name}")
+        expect(page.get_by_test_id("user-delete").first).to_have_accessible_name(re.compile(r"^Delete \S"))
+        expect(page.get_by_test_id("user-reset-password").first).to_have_accessible_name(re.compile(r"^Reset password \S"))
 
         # Revoke from the account page; the confirm text is recorded (G28).
         page.goto(f"{base}/account")
         pane = page.get_by_test_id("api-tokens-pane")
         row = pane.get_by_test_id("api-token-row").filter(has_text=name)
         expect(row).to_have_count(1)
+
+        expect(row.get_by_test_id("api-token-revoke")).to_have_accessible_name(f"Revoke {name}")
 
         messages = []
 
@@ -95,6 +102,7 @@ def test_token_create_use_list_revoke(live_server, authed_page, browser, setup_a
         ):
             row.get_by_test_id("api-token-revoke").click()
         expect(row).to_have_count(0)
+        expect(page.locator("#api-tokens-heading")).to_be_focused()
         assert messages == [f"Revoke token {name}?"]
 
         revoked = anon_ctx.request.get(stats_url, headers={"Authorization": f"Bearer {token}"})

@@ -459,3 +459,10 @@ def test_the_missing_token_sentence_is_translated(editor_client, db, marked):  #
     item_id = _music_item(db)
     panel = editor_client.get(f"/api/music/items/{item_id}/discogs?search=1")
     assert panel.status_code == 200 and "¤" + NOT_CONFIGURED in unescape(panel.text)
+
+
+def test_a_changed_pressing_says_saved_on_the_next_page(editor_client, db):
+    item_id = _music_item(db)
+    resp = editor_client.post(f"/api/music/items/{item_id}/discogs/clear",
+                              headers={"Accept": "text/html"}, follow_redirects=False)
+    assert resp.status_code == 303 and resp.cookies.get("shelf_next_page_says") == "Saved"

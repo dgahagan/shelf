@@ -35,8 +35,8 @@ class BrowseColumn:
     """
 
     name: str
-    #: Header text. Empty for the locked columns, whose header cell carries no
-    #: label (a checkbox, a bare cover thumbnail, and the row's own title).
+    #: Header text. Empty for a column that needs none on the screen (a checkbox, a
+    #: bare cover thumbnail); it then has `spoken`.
     label: str
     #: Locked columns are always rendered and cannot be hidden by the user.
     locked: bool = False
@@ -44,6 +44,8 @@ class BrowseColumn:
     #: column (it is always on) — set consistently to True there rather than
     #: leaving it ambiguous.
     default_on: bool = True
+    #: The header for a screen reader only, where `label` is empty.
+    spoken: str = ""
 
     def __post_init__(self):
         if not _NAME_RE.match(self.name):
@@ -53,12 +55,14 @@ class BrowseColumn:
                 "used as JSON/localStorage keys, so they must match "
                 f"{_NAME_RE.pattern}."
             )
+        if not (self.label or self.spoken):
+            raise ValueError(f"Browse column {self.name!r} needs a label or a spoken name.")
 
 
 # Order is render order — left to right in the list view's <thead> and <tr>.
 COLUMNS: tuple[BrowseColumn, ...] = (
-    BrowseColumn("select", "", locked=True, default_on=True),
-    BrowseColumn("cover", "", locked=True, default_on=True),
+    BrowseColumn("select", "", locked=True, default_on=True, spoken=N_("Select")),
+    BrowseColumn("cover", "", locked=True, default_on=True, spoken=N_("Cover")),
     BrowseColumn("title", N_("Title"), locked=True, default_on=True),
     BrowseColumn("author", N_("Author"), default_on=True),
     BrowseColumn("media_type", N_("Type"), default_on=True),

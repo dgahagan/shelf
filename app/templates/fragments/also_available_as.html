@@ -54,7 +54,7 @@
 {%- endmacro -%}
 <div id="also-available-as"{% if editions or adaptations %} class="mb-4"{% endif %}{% if also_available_oob %} hx-swap-oob="outerHTML"{% endif %}>
     {% if editions %}
-    <p class="text-sm font-medium text-shelf-muted mb-1">{{ _('Your editions') }}</p>
+    <h2 class="text-sm font-medium text-shelf-muted mb-1">{{ _('Your editions') }}</h2>
     <ul class="divide-y divide-shelf-border">
         {% for row in editions[:8] %}{{ edition_row(row) }}{% endfor %}
     </ul>
@@ -68,7 +68,7 @@
     {% endif %}
     {% endif %}
     {% if adaptations %}
-    <p class="text-sm font-medium text-shelf-muted mb-1{% if editions %} mt-3{% endif %}">{{ _('Adaptations') }}</p>
+    <h2 class="text-sm font-medium text-shelf-muted mb-1{% if editions %} mt-3{% endif %}">{{ _('Adaptations') }}</h2>
     <ul class="divide-y divide-shelf-border">
         {% for row in adaptations %}
         <li data-testid="adaptation-row" class="flex flex-wrap items-baseline gap-x-2 py-2 text-sm">

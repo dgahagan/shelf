@@ -24,9 +24,9 @@
         <thead>
             <tr class="border-b border-shelf-border text-shelf-muted text-xs uppercase tracking-wider">
                 {% for col in browse_columns %}
-                <th {% if col.name == 'select' %}x-show="selectMode"{% elif not col.locked %}x-show="visibleCols.{{ col.name }}"{% endif %}
+                <th scope="col" {% if col.name == 'select' %}x-show="selectMode"{% elif not col.locked %}x-show="visibleCols.{{ col.name }}"{% endif %}
                     data-col="{{ col.name }}"
-                    class="px-3 py-2{% if col.name == 'select' %} w-8{% elif col.name == 'cover' %} w-10{% endif %}">{{ _(browse_creator_label(active_type) if col.name == 'author' else col.label) }}</th>
+                    class="px-3 py-2{% if col.name == 'select' %} w-8{% elif col.name == 'cover' %} w-10{% endif %}">{% if col.spoken %}<span class="sr-only">{{ _(col.spoken) }}</span>{% else %}{{ _(browse_creator_label(active_type) if col.name == 'author' else col.label) }}{% endif %}</th>
                 {% endfor %}
             </tr>
         </thead>
@@ -57,7 +57,7 @@
     </svg>
     {% if has_filters %}
     <p class="text-shelf-muted text-lg mb-2">{{ _('No items match your filters') }}</p>
-    <button @click="clearAllFilters()"
+    <button @click="clearAllFilters($event)"
             class="text-shelf-accent2 hover:text-shelf-accent inline-block cursor-pointer">{{ _('Clear all filters') }}</button>
     {% else %}
     <p class="text-shelf-muted text-lg mb-2">{{ _('No items found') }}</p>

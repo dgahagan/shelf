@@ -5,7 +5,7 @@
     async function readJSON(url, options) {
         try {
             const response = await fetch(url, options);
-            return await response.json();
+            return await settingsFields(response);
         } catch (_) {
             return {ok: false, message: t('Request failed')};
         }

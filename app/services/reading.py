@@ -408,8 +408,11 @@ def last_finish_day() -> str:
 
 
 def in_future(day: str | None) -> bool:
-    """Whether a finish on `day` (`YYYY-MM-DD`, `YYYY-MM` or `YYYY`) has not come yet."""
-    return bool(day) and day > last_finish_day()
+    """Whether a finish on `day` (`YYYY-MM-DD`, `YYYY-MM` or `YYYY`) has not come yet.
+    False for anything else: an archive can hold a number or a word there."""
+    if not isinstance(day, str) or not re.match(r"[0-9]{4}", day):
+        return False
+    return day > last_finish_day()
 
 
 def stamped_dates(old_status: str | None, open_read: bool, new_status: str | None,
@@ -572,6 +575,8 @@ def _archived_read(row: Mapping) -> tuple:
     """One archive read row as `(started_at, ended_at, outcome, created_at,
     shared)`.
 
+    An end date in the future is left out, as in every other import.
+
     Raises ValueError for an outcome that is not one of `ARCHIVED_OUTCOMES`,
     a date that is neither text nor absent, an end date on an open read, or
     journal `entries` that are present and not a list (plan R7; absent and
@@ -598,7 +603,8 @@ def _archived_read(row: Mapping) -> tuple:
     if not isinstance(created, str) or not created.strip():
         created = None
     shared = int(outcome == "finished" and row.get("shared") in (1, True))
-    return (*dates, outcome, created, shared)
+    started, ended = dates
+    return (started, None if in_future(ended) else ended, outcome, created, shared)
 
 
 def replace_closed_reads(db, user_id: int, item_id: int, rows: list, guard) -> None:
@@ -874,22 +880,29 @@ def _unlinked_reads(db, user_id: int, item_id: int) -> list:
     ).fetchall()
 
 
-def _remote_reads(remote) -> list[dict]:
-    """The remote reads that carry an int id, as `{id, started, ended}` with
-    Shelf's dates, in Hardcover id order, each id once. The start is a day;
-    only the finish has a precision."""
+def _remote_reads(remote, status: str | None = None) -> list[dict]:
+    """The remote reads that carry an int id, as `{id, started, ended, finished}`
+    with Shelf's dates, in Hardcover id order, each id once. The start is a day;
+    only the finish has a precision. A finish in the future is left out, as in
+    every other import. Such a read still counts as finished, with no end date,
+    unless it is the latest one and `status` says the book is not finished."""
     reads, seen = [], set()
     for entry in remote or ():
         hc_id = entry.get("id") if isinstance(entry, Mapping) else None
         if not isinstance(hc_id, int) or isinstance(hc_id, bool) or hc_id in seen:
             continue
         seen.add(hc_id)
+        ended = remote_date(entry.get("finished_at"), entry.get("precision"))
         reads.append({
             "id": hc_id,
             "started": remote_date(entry.get("started_at")),
-            "ended": remote_date(entry.get("finished_at"), entry.get("precision")),
+            "ended": None if in_future(ended) else ended,
+            "finished": ended is not None,
         })
-    return sorted(reads, key=lambda r: r["id"])
+    reads.sort(key=lambda r: r["id"])
+    if reads and reads[-1]["ended"] is None and status != "read":
+        reads[-1]["finished"] = False
+    return reads
 
 
 def _fill(db, read, remote: dict, **extra) -> bool:
@@ -916,7 +929,7 @@ def merge_remote_reads(db, user_id: int, item_id: int, remote, *, status: str | 
     **target** status, resolved by the caller before the merge, not
     Hardcover's raw one: an open read is adopted or made only when it is
     `reading` or `paused`. A remote read is *finished* when it has a finish
-    date. Each remote read becomes at most one Shelf read and each Shelf read
+    date, also one in the future, which is left out (`_remote_reads`). Each remote read becomes at most one Shelf read and each Shelf read
     takes at most one remote read; among several candidates the lowest id wins.
 
     - **Linked** (a read of this user holds its id): keeps every date it has;
@@ -943,7 +956,7 @@ def merge_remote_reads(db, user_id: int, item_id: int, remote, *, status: str | 
     began answers `UserGone` before anything is written.
     """
     live_user.require_live_user(db, user_id)
-    reads = _remote_reads(remote)
+    reads = _remote_reads(remote, status)
     wrote = False
     # The index prediction (G107): an id no read of this user holds now is
     # pending, and each pending id is stored at most once below (the ids are
@@ -960,7 +973,7 @@ def merge_remote_reads(db, user_id: int, item_id: int, remote, *, status: str | 
         # end: the shape Pass 4 gives an unfinished remote read that was not
         # current (codex-B1). Its present start is kept. A `dnf` read with
         # an end is the reader's stop day and is never overwritten.
-        if r["ended"] is not None and (
+        if r["finished"] and (
                 holder["outcome"] is None
                 or (holder["outcome"] == "dnf" and holder["ended_at"] is None)):
             wrote |= _fill(db, holder, r, outcome="finished")
@@ -987,7 +1000,7 @@ def merge_remote_reads(db, user_id: int, item_id: int, remote, *, status: str | 
             dated.remove(match)
             adopt(match, r)
     # Pass 2: an undated finished read, by the newest unmatched finish.
-    for r in [r for r in reversed(pending) if r["ended"] is not None]:
+    for r in [r for r in reversed(pending) if r["finished"]]:
         match = next((s for s in _unlinked_reads(db, user_id, item_id)
                       if s["outcome"] == "finished" and s["ended_at"] is None), None)
         if match is None:
@@ -998,11 +1011,11 @@ def merge_remote_reads(db, user_id: int, item_id: int, remote, *, status: str | 
                       if s["outcome"] is None), None)
     if open_read is not None and reads:
         if status in OPEN_STATUSES:
-            r = reads[-1] if reads[-1]["ended"] is None else None
+            r = None if reads[-1]["finished"] else reads[-1]
             extra = {}
         elif status in CLOSED_OUTCOMES:
             finished = status == "read"
-            r = next((r for r in reversed(reads) if (r["ended"] is not None) == finished), None)
+            r = next((r for r in reversed(reads) if r["finished"] == finished), None)
             extra = {"outcome": CLOSED_OUTCOMES[status]}
         else:
             r = None
@@ -1010,7 +1023,7 @@ def merge_remote_reads(db, user_id: int, item_id: int, remote, *, status: str | 
             adopt(open_read, r, **extra)
     # Pass 4: insert the rest.
     for r in list(pending):
-        if r["ended"] is not None:
+        if r["finished"]:
             _insert_read(db, user_id, item_id, r["started"], r["ended"], "finished", r["id"])
         elif (r is reads[-1] and status in OPEN_STATUSES
               and not _open_reads(db, user_id, item_id)):

@@ -122,7 +122,8 @@ The list survives a reload, and signing in again, in the same browser tab. Scans
 that were still waiting join it. Shelf never sends the list by itself after a
 reload; you choose **Send again** or **Discard**. Scan and Shelf Fill each keep
 their own list, and you see it only in the library, and as the person, it was
-made for. It is gone when you close the tab. If the browser blocks or runs out
+made for. If the page reloads because **Reading as** was changed in another tab, a
+message says that the list is kept. It is gone when you close the tab. If the browser blocks or runs out
 of storage, a reload can lose it too.
 
 ## Check before adding

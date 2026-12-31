@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.requests import cookie_parser
 
 import app.config as app_config
-from app import i18n, proxy_trust
+from app import i18n, next_page, proxy_trust
 from app.config import SECRET_KEY, JWT_ALGORITHM, JWT_EXPIRY_SECONDS
 from app.database import get_db
 from app.household import LIBRARY_COOKIE, MEMBER_TO_GATE, READING_AS_COOKIE
@@ -615,7 +615,7 @@ def require_server_admin():
         if not user:
             _raise_auth_required(request)
         if not user.get("is_server_admin"):
-            _raise_insufficient_role(request)
+            _raise_insufficient_role(request, _ACCOUNT_REFUSAL)
         return user
 
     _dependency.gate = "server_admin"
@@ -792,24 +792,46 @@ def _raise_auth_required(request: Request):
     raise _ResponseException(auth_required_response(request))
 
 
-def _raise_insufficient_role(request: Request):
+# What the page that opens after a refused press says. The first is also in
+# app.js, for the senders that keep their page: keep the two word for word.
+_ROLE_REFUSAL = N_("Your role in this library no longer allows this. Nothing was changed.")
+_ACCOUNT_REFUSAL = N_("Your account no longer allows this. Nothing was changed.")
+
+
+def _opens_a_page(request: Request) -> bool:
+    """Whether the browser shows the answer as a new page: a plain form or a link.
+    Only those ask for text/html. A script that asks for it too is known by its
+    `Sec-Fetch-Mode`, which a browser leaves out over plain HTTP."""
+    return ("text/html" in request.headers.get("accept", "")
+            and request.headers.get("sec-fetch-mode", "navigate") == "navigate")
+
+
+def _raise_insufficient_role(request: Request, why: str = _ROLE_REFUSAL):
     """Raise the refusal of a role or server-admin gate, on every branch: an
     error frame for a stream (`is_stream_request`), 403 with `HX-Redirect` for
-    htmx, 403 `Forbidden` for `/api/`, otherwise a 303 to `/browse`."""
+    htmx, otherwise a 303 to `/browse`. Under `/api/` a plain form or a link gets
+    a 303 to Home, and everything else 403 `Forbidden`, which app.js knows by that
+    word (`refusalSentence`). The page that follows a refused change says `why`."""
     if is_stream_request(request):
         raise _ResponseException(stream_refusal(i18n.gettext(
             "You no longer have access here. Shelf refused this request.")))
     if request.headers.get("HX-Request"):
         resp = HTMLResponse(status_code=403)
         resp.headers["HX-Redirect"] = "/login"
+        next_page.say(request, resp, i18n.gettext(why), refused=True)
         raise _ResponseException(resp)
     if request.url.path.startswith("/api/v1/"):
         raise _ResponseException(JSONResponse(
             {"error": "forbidden", "ok": False, "message": "Forbidden"},  # i18n: ok — API error for programs
             status_code=403))
-    if request.url.path.startswith("/api/"):
+    under_api = request.url.path.startswith("/api/")
+    if under_api and not _opens_a_page(request):
         raise _ResponseException(HTMLResponse("Forbidden", status_code=403))
-    raise _ResponseException(RedirectResponse(url="/browse", status_code=303))
+    # A fixed address, never one from the request. /login leads on to Home, as for htmx.
+    resp = RedirectResponse(url="/login" if under_api else "/browse", status_code=303)
+    if under_api or request.method == "POST":
+        next_page.say(request, resp, i18n.gettext(why), refused=True)
+    raise _ResponseException(resp)
 
 
 class _ResponseException(Exception):

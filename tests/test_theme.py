@@ -7,7 +7,7 @@ import pytest
 
 from app.database import get_db
 from app.services import invites, user_settings
-from tests.conftest import _create_reader, _create_user, signed_in
+from tests.conftest import _create_reader, _create_user, _insert_item, signed_in
 
 ROOT = Path(__file__).parent.parent
 CSS = (ROOT / "static/css/input.css").read_text(encoding="utf-8")
@@ -277,3 +277,15 @@ def test_the_field_edge_leaves_focus_and_a_refused_field_alone():
 def test_the_loan_badge_colour_is_the_one_measured():
     built = (ROOT / "static/css/app.css").read_text(encoding="utf-8")
     assert f"--color-orange-700:{ORANGE_700}" in built
+
+
+def test_an_empty_star_can_be_seen_in_both_themes(admin_client, db):
+    """An outline, so that it is not taken for a full star either."""
+    item = _insert_item(db, title="Unrated Book")
+    db.commit()
+    page = admin_client.get(f"/item/{item}").text
+    control = page[page.index("data-rating-control"):]
+    [name] = set(re.findall(r'<svg aria-hidden="true" class="[^"]*text-shelf-([\w-]+)" viewBox="0 0 24 24" '
+                            r'fill="none" stroke="currentColor"', control))
+    for palette in (LIGHT, DARK_NOW):
+        assert min(_contrast(_rgb(palette[name]), _rgb(palette[s])) for s in SURFACES) >= 3

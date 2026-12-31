@@ -30,7 +30,7 @@
     <td x-show="selectMode" data-col="select" class="px-3 py-2 w-8">
         <div class="w-5 h-5 rounded-sm border-2 flex items-center justify-center text-xs"
              :class="selectedIds.includes({{ item.id }}) ? 'bg-shelf-accent border-shelf-accent text-white' : 'border-shelf-border'">
-            <span x-show="selectedIds.includes({{ item.id }})">&#10003;</span>
+            <span aria-hidden="true" x-show="selectedIds.includes({{ item.id }})">&#10003;</span>
         </div>
     </td>
     {%- elif col.name == 'cover' %}
@@ -52,7 +52,7 @@
             <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shrink-0" data-testid="private-badge">{{ _('Private') }}</span>
             {% endif %}
             <a href="{{ base_path }}/item/{{ item.id }}" @click.prevent
-               class="text-shelf-text text-sm font-medium truncate max-w-xs hover:underline">{{ item.title }}</a>
+               class="text-shelf-text text-sm font-medium truncate max-w-xs hover:underline"><span x-show="selectedIds.includes({{ item.id }})" x-cloak class="sr-only">{{ _('Selected') }} </span>{{ item.title }}</a>
             {% if item.wishlisted %}
             <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shrink-0">{{ _('Wishlist') }}</span>
             {% endif %}

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from app import i18n, nav
+from app import i18n, nav, next_page
 from app.database import get_db
 from app.services import item_write
 
@@ -42,8 +42,10 @@ def answer(request: Request, item_id: int, from_, refusal: Refusal | None) -> Re
     if refusal is None:
         url = _address(f"/item/{item_id}", query)
         if htmx:
-            return Response(headers={"HX-Redirect": url})
-        return RedirectResponse(url=url, status_code=303)
+            resp = Response(headers={"HX-Redirect": url})
+        else:
+            resp = RedirectResponse(url=url, status_code=303)
+        return next_page.say(request, resp, i18n.gettext("Saved"))
     if htmx:
         return request.app.state.templates.TemplateResponse(
             request, "fragments/item_edit_refusal.html",

@@ -129,7 +129,7 @@
 {% set has_form = journal.reads or journal_form %}
 <section id="journal-section" data-testid="journal-section" class="mb-6"
          {%- if not has_form %} hx-get="{{ base_path }}/api/items/{{ item.id }}/journal?part=section" hx-trigger="reads-changed from:body" hx-swap="outerHTML"{% endif %}>
-    <p class="text-sm font-medium text-shelf-muted mb-2">{{ _('Journal') }}</p>
+    <h2 class="text-sm font-medium text-shelf-muted mb-2">{{ _('Journal') }}</h2>
     {% if has_form %}
     {{ timeline_list }}
     {% set new_err = journal_error if journal_error and journal_error.target == 'new' else none %}

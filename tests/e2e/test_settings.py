@@ -356,7 +356,7 @@ def test_tag_manager_rename_and_delete(live_server, authed_page):
 
     authed_page.once("dialog", accept)
     with authed_page.expect_navigation():
-        row.get_by_role("button", name="Delete", exact=True).click()
+        row.get_by_role("button", name=f"Delete: {new_name}", exact=True).click()
 
     assert messages == [
         f"Delete tag '{new_name}' from every item, including items in Trash?"

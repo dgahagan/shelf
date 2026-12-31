@@ -240,7 +240,8 @@ your wishlist instead of creating a new one.
 
 When the device is online, the scan of an unknown book syncs at once. Shelf looks it up,
 **adds it to your wishlist** (with metadata and cover), and the card changes
-to Shelf's answer: **On wishlist** with the book's title, or **Owned** if the
+to Shelf's answer: **On wishlist** with the book's title and *Just added to your
+wishlist*, or **Owned** if the
 book was already on your shelf and the device's cache had not caught up yet.
 
 Scans made offline wait in the queue and sync the next time you open the
@@ -275,6 +276,9 @@ same cache, with no signal.
   barcode: *Older scans that were not saved*. If the item is in Trash, the page says
   that. The line stays until you press **Dismiss** or scan something new. A row called *Not a book barcode (ISBN)*
   that an older version already made stays on your wishlist until you delete it.
+- **A disc in Trash** that you do not have a second time gets *In Trash*. A viewer
+  sees *Not in library* for it. With a connection, Shelf checks each time whether it
+  was restored.
 - **Not in library means this barcode.** The same film has another barcode as a
   DVD, as a Blu-ray and in another country. So a miss does not say that you do
   not have the film: [search your titles](#search-your-titles) for it.

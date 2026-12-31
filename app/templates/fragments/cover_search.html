@@ -143,7 +143,7 @@
                 <input type="hidden" name="pos" value="{{ pos }}">
                 <input type="hidden" name="total" value="{{ total }}">
                 {% endif %}
-                <input type="file" name="cover" accept="image/jpeg,image/png,image/gif,image/webp"
+                <input type="file" name="cover" aria-label="{{ _('Upload from this device') }}" accept="image/jpeg,image/png,image/gif,image/webp"
                        class="block w-full min-w-0 text-sm text-shelf-muted file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-shelf-hover file:text-shelf-text">
                 <button type="submit"
                         class="px-3 py-1.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors whitespace-nowrap">

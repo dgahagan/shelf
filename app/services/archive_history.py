@@ -50,8 +50,13 @@ def _merge_reads(run: ImportRun) -> None:  # noqa: F821 — ImportRun lives in a
             run.deselected["reading_log"] += 1
             continue
         by_item.setdefault(new_id, []).append(row)
+    titles = {archive_plan._ref_key(item.get("id")): item.get("title") for item in run.library.get("items") or []}
     for new_id, rows in by_item.items():
         archive_id = rows[0].get("item_id")
+        if (archive_plan._ref_key(archive_id) not in run.finish_reported
+                and any(reading.in_future(row.get("ended_at")) for row in rows)):
+            run.errors.append(archive_messages.record(
+                archive_id, archive_messages.read_without_finish_date(), titles.get(archive_plan._ref_key(archive_id))))
         try:
             with run.savepoint("archive_history"):
                 # The importer's history: an archive carries one person's

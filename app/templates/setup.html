@@ -13,7 +13,7 @@
     <script defer src="{{ base_path }}/static/vendor/alpinejs-csp-3.15.9.min.js"></script>
 </head>
 <body class="min-h-screen flex items-center justify-center px-4">
-    <div class="w-full max-w-md" x-data="setupForm">
+    <main class="w-full max-w-md" x-data="setupForm">
         <div class="text-center mb-8">
             <h1 class="text-3xl font-bold text-shelf-accent2 tracking-tight">{{ _('Welcome to Shelf') }}</h1>
             <p class="text-shelf-muted text-sm mt-2">{{ _('Create your admin account to get started.') }}</p>
@@ -21,7 +21,7 @@
 
         <form method="POST" action="{{ base_path }}/setup" class="bg-shelf-card border border-shelf-border rounded-xl p-6 space-y-4">
             {% if error %}
-            <div role="alert" class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2">
+            <div role="alert" id="form-error" class="bg-shelf-error/10 border border-shelf-error/30 text-shelf-error text-sm rounded-lg px-4 py-2">
                 {{ error }}
             </div>
             {% endif %}
@@ -29,6 +29,8 @@
             <div>
                 <label for="username" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Username') }}</label>
                 <input type="text" id="username" name="username" required autofocus minlength="2" value="{{ username }}"
+                    {# The focus lands here on the new page, so the reason is heard here. #}
+                    {% if error %}aria-describedby="form-error"{% endif %} {% if bad_field == 'username' %}aria-invalid="true"{% endif %}
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
             </div>
 
@@ -42,6 +44,7 @@
             <div>
                 <label for="password" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Password') }}</label>
                 <input type="password" id="password" name="password" required minlength="8"
+                    {% if bad_field == 'password' %}aria-invalid="true" aria-describedby="form-error"{% endif %}
                     x-model="password"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
                 <p data-announce="status" x-show="tooShort" x-cloak class="text-shelf-error text-xs mt-1">{{ _('Must be at least 8 characters') }}</p>
@@ -50,6 +53,7 @@
             <div>
                 <label for="password_confirm" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Confirm Password') }}</label>
                 <input type="password" id="password_confirm" name="password_confirm" required
+                    {% if bad_field == 'password_confirm' %}aria-invalid="true" aria-describedby="form-error"{% endif %}
                     x-model="confirm"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent"
                     :class="mismatch ? 'border-shelf-error' : ''">
@@ -59,6 +63,7 @@
             <div>
                 <label for="library_name" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Library name') }} <span class="text-shelf-muted">{{ _('(optional)') }}</span></label>
                 <input type="text" id="library_name" name="library_name" maxlength="100"
+                    {% if bad_field == 'library_name' %}aria-invalid="true" aria-describedby="form-error"{% endif %}
                     value="{{ library_name or '' }}" placeholder="{{ _('Library') }}"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
             </div>
@@ -98,6 +103,6 @@
                 {{ _('This will be the admin account with full access to your library.') }}
             </p>
         </form>
-    </div>
+    </main>
 </body>
 </html>

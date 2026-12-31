@@ -172,7 +172,7 @@ def _provider_miss_card(request: Request, templates, *, upc_norm: str, media_typ
     used to fall through to the film path's not-found card, which reads the
     *product* lookup's state and drops MusicBrainz's (#253). Here a
     `quota`, `offline` or `unavailable` search renders that card itself, with
-    the state, the bare provider name and `musicbrainz_not_found` — the copy
+    the state, the bare provider name and `names_provider` — the copy
     stays in the template (G58). A clean miss returns `None`, so today's card
     renders. No `HX-Trigger`: the card is the toast's input (G62).
 
@@ -194,7 +194,7 @@ def _provider_miss_card(request: Request, templates, *, upc_norm: str, media_typ
         request, "fragments/scan_result.html",
         {"status": "not_found", "isbn": upc_norm, "media_type": media_type,
          "message": i18n.gettext("Not found — add manually below"), "preview_cover": None,
-         "enrich_status": state, "enrich_provider": PROVIDER, "musicbrainz_not_found": True,
+         "enrich_status": state, "enrich_provider": PROVIDER, "names_provider": True,
          "locations": items_common._manual_form_locations()},
     )
 

@@ -36,7 +36,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import household, i18n
+from app import household, i18n, next_page
 from app.auth import (
     _active_library_hint,
     clear_library_cookie,
@@ -208,6 +208,7 @@ async def switch_library(library_id: RowId, request: Request, user=Depends(requi
     set_library_cookie(request, response, library_id)
     # A reader belongs to one library: a switch reads as yourself again.
     clear_reading_as_cookie(request, response)
+    next_page.forget(request, response)
     return response
 
 

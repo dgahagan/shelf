@@ -10,11 +10,12 @@ from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app.row_ids import RowId
-from app import i18n, row_ids
+from app import i18n, next_page, row_ids
 from app.auth import require_role
 from app.config import BULK_VISIBILITY_MAX
 from app.database import get_db
 from app.json_body import json_object
+from app.routers import items_common
 from app.services import tags as tags_svc
 from app.services.tags import (  # noqa: F401 — re-exported
     MAX_TAG_LENGTH,
@@ -98,12 +99,24 @@ async def bulk_tags(request: Request, _=Depends(require_role("editor"))):
     return {"ok": True, "updated": updated, "message": "; ".join(parts)}
 
 
+def added_toast(before, after, typed: str) -> str:
+    """The toast after an add, for an item and for a series: the tag that is new, as it
+    is stored, or that `typed` was there already."""
+    had = {t["id"] for t in before}
+    new = [t["name"] for t in after if t["id"] not in had]
+    if new:
+        return items_common._toast_header(i18n.gettext("Tag added: %(tag)s") % {"tag": new[0]})
+    return items_common._toast_header(
+        i18n.gettext("This tag is there already: %(tag)s") % {"tag": typed}, "info")
+
+
 @router.post("/items/{item_id}/tags")
-async def add_tag(request: Request, item_id: RowId, name: str = Form(...),
+async def add_tag(request: Request, item_id: RowId, name: str = Form(""),
                   _=Depends(require_role("editor"))):
     tag_name = tags_svc.normalize_tag(name)
     if not tag_name:
-        return HTMLResponse(i18n.gettext("Tag name required"), status_code=400)
+        message = i18n.gettext("Tag name required")
+        return HTMLResponse(message, 400, {"HX-Trigger": items_common._toast_header(message, "error")})
 
     with get_db() as db:
         # The liveness check and the write share the write lock, or an item
@@ -114,8 +127,12 @@ async def add_tag(request: Request, item_id: RowId, name: str = Form(...),
         ).fetchone()
         if not item:
             return HTMLResponse(i18n.gettext("Item not found"), status_code=404)
+        before = tags_svc.get_item_tags(db, item_id)
         tags_svc.attach_tags(db, item_id, [tag_name])
-        return _render_fragment(request, db, item_id, item["media_type"])
+        after = tags_svc.get_item_tags(db, item_id)
+        resp = _render_fragment(request, db, item_id, item["media_type"])
+    resp.headers["HX-Trigger"] = added_toast(before, after, tag_name)
+    return resp
 
 
 @router.delete("/items/{item_id}/tags/{tag_id}")
@@ -131,6 +148,7 @@ async def remove_tag(request: Request, item_id: RowId, tag_id: RowId,
         if not item:
             return HTMLResponse(i18n.gettext("Item not found"), status_code=404)
 
+        before = [(t["id"], t["name"]) for t in tags_svc.get_item_tags(db, item_id)]
         removed = tags_svc.detach_tags(db, item_id, [tag_id])
         if removed != 1:
             return HTMLResponse(i18n.gettext("Tag not found on item"), status_code=404)
@@ -138,7 +156,12 @@ async def remove_tag(request: Request, item_id: RowId, tag_id: RowId,
         # Garbage-collect orphaned tags so the Browse dropdown stays clean,
         # but only after an association was actually removed.
         tags_svc.gc_orphans(db, [tag_id])
-        return _render_fragment(request, db, item_id, item["media_type"])
+        resp = _render_fragment(request, db, item_id, item["media_type"])
+    resp.headers["HX-Trigger"] = items_common._toast_header(
+        i18n.gettext("Tag removed: %(tag)s") % {"tag": dict(before)[tag_id]})
+    beside = items_common.neighbour([t[0] for t in before], tag_id)
+    return items_common.with_focus(
+        resp, f"item-tag-remove-{beside}" if beside else "item-tag-name")
 
 
 # The tag manager (Settings > Library). Admin only, gated per route: this
@@ -162,21 +185,21 @@ def _error_code(exc: tags_svc.TagError) -> str:
 
 
 @router.post("/tags/{tag_id}/update")
-async def update_tag_route(tag_id: RowId, name: str = Form(""), media_type: str = Form(""),
+async def update_tag_route(request: Request, tag_id: RowId, name: str = Form(""), media_type: str = Form(""),
                            _=Depends(require_role("admin"))):
     try:
         with get_db() as db:
             tags_svc.update_tag(db, tag_id, name, media_type)
     except tags_svc.TagError as e:
         return _settings_error(_error_code(e))
-    return RedirectResponse(url="/settings", status_code=303)
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), i18n.gettext("Saved"))
 
 
 @router.post("/tags/{tag_id}/delete")
-async def delete_tag_route(tag_id: RowId, _=Depends(require_role("admin"))):
+async def delete_tag_route(request: Request, tag_id: RowId, _=Depends(require_role("admin"))):
     try:
         with get_db() as db:
             tags_svc.delete_tag(db, tag_id)
     except tags_svc.TagError as e:
         return _settings_error(_error_code(e))
-    return RedirectResponse(url="/settings", status_code=303)
+    return next_page.say(request, RedirectResponse(url="/settings", status_code=303), i18n.gettext("Tag deleted"))

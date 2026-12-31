@@ -2336,3 +2336,34 @@ def test_the_block_leaves_somebody_who_types_elsewhere_alone(scan_at, where, oth
     pg.keyboard.type("ne")
     expect(field).to_be_focused()
     expect(field).to_have_value("Dune")
+
+
+def test_a_reload_for_another_reader_says_that_the_list_is_kept(scan_at, live_server, setup_admin, reader):
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    _signed_out_scan(pg, held, SCAN, A)
+    _sign_in_again(pg, live_server["url"], setup_admin)
+    pg.context.add_cookies([{"name": "shelf_reading_as", "value": str(reader), "url": live_server["url"]}])
+    with pg.expect_navigation():
+        pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    pg.wait_for_load_state("networkidle")
+    _listed(pg)
+    assert _toasts(pg) == [["“Reading as” was changed in another tab, so this page was loaded again. "
+                            "The scans that were not sent are kept in this tab. "
+                            "You see them again after you switch back.", "bg-shelf-accent2"]]
+
+
+def test_a_reload_for_another_reader_counts_the_scan_that_is_out(scan_at, live_server, reader):
+    pg = scan_at(SCAN)
+    held = Held(pg, SCAN)
+    _scan(pg, SCAN, A)
+    held.wait(1)
+    pg.context.add_cookies([{"name": "shelf_reading_as", "value": str(reader), "url": live_server["url"]}])
+    with pg.expect_navigation():
+        pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    pg.wait_for_load_state("networkidle")
+    [[said, _kind]] = _toasts(pg)
+    assert "The scans that were not sent are kept in this tab." in said
+    pg.context.clear_cookies(name="shelf_reading_as")
+    pg.reload()
+    _listed(pg, A)

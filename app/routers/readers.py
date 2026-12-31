@@ -41,7 +41,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from app import household, i18n, live_user
+from app import household, i18n, live_user, next_page
 from app.auth import (
     PASSWORD_MIN, clear_reading_as_cookie, hash_password, require_role, set_reading_as_cookie)
 from app.database import get_db
@@ -148,6 +148,7 @@ async def reading_as(request: Request, reader_id: str = Form(""),
     echoed into a header (G138).
     """
     response = RedirectResponse(url="/", status_code=303)
+    next_page.forget(request, response)
     if reader_id == "":
         clear_reading_as_cookie(request, response)
         return response

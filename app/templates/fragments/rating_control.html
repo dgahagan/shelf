@@ -7,7 +7,8 @@
    handler's disabling (app.js): a disabled button drops focus, so htmx would
    have nothing to restore. Re-rating is idempotent, so a double tap is harmless.
    The button label takes the singular up to one star ("Rate ½ star", "Rate 1 star")
-   and the plural above it; the count passed to ngettext is that choice, not n. #}
+   and the plural above it; the count passed to ngettext is that choice, not n.
+   An empty star is an outline: in either theme it can be seen, and told from a full one. #}
 {% set r = item.rating %}
 {# `id_prefix` keeps button ids unique where one page shows a card twice (a scan
    session). It rides in every button's hx-vals so the swapped-in control keeps it. #}
@@ -20,7 +21,7 @@
         {% set lo = 2 * k - 1 %}
         {% set hi = 2 * k %}
         <span class="relative inline-block w-7 h-7">
-            <svg aria-hidden="true" class="absolute inset-0 w-7 h-7 text-shelf-border" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>
+            <svg aria-hidden="true" class="absolute inset-0 w-7 h-7 text-shelf-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>
             {% if r and r >= lo %}
             <span aria-hidden="true" data-star-fill="{{ 'full' if r >= hi else 'half' }}"
                   class="absolute inset-y-0 left-0 overflow-hidden {{ 'w-full' if r >= hi else 'w-1/2' }}">

@@ -461,3 +461,38 @@ def test_a_user_deleted_mid_call_is_refused_and_nothing_written(users):
         with pytest.raises(live_user.UserGone):
             reading.merge_remote_reads(db, b, item, [_r(1, "2024-05-17")], status="read")
     assert _all_state()[0] == []
+
+
+# --- a finish in the future ----------------------------------------------------
+
+@pytest.mark.parametrize("status, expected", [
+    ("read", [("2024-05-01", None, "finished", 7)]),
+    ("reading", [("2024-05-01", None, None, 7)]),
+    ("dnf", [("2024-05-01", None, "dnf", 7)]),
+])
+@pytest.mark.parametrize("precision", [1, 3])
+def test_a_finish_in_the_future_comes_in_without_its_date(users, status, expected, precision):
+    a, _ = users
+    item = _item()
+    remote = [_r(7, "2099-05-17", "2024-05-01", precision)]
+    assert _merge(a, item, remote, status) is True
+    assert _reads(a, item) == expected
+    assert _merge(a, item, remote, status) is False
+
+
+def test_an_earlier_read_with_a_finish_in_the_future_stays_finished(users):
+    a, _ = users
+    item = _item()
+    _merge(a, item, [_r(1, "2099-05-17"), _r(2, None, "2024-06-01")], "reading")
+    assert _reads(a, item) == [(None, None, "finished", 1), ("2024-06-01", None, None, 2)]
+
+
+def test_a_finish_in_the_future_closes_the_open_read_and_keeps_a_good_date(users):
+    a, _ = users
+    item, other = _item(), _item("Other")
+    _seed_read(a, item, started="2024-05-01", outcome=None)
+    _merge(a, item, [_r(3, "2099-05-17")], "read")
+    assert _reads(a, item) == [("2024-05-01", None, "finished", 3)]
+    _seed_read(a, other, ended="2024-05-20", hc=4)
+    assert _merge(a, other, [_r(4, "2099-05-17")], "read") is False
+    assert _reads(a, other) == [(None, "2024-05-20", "finished", 4)]

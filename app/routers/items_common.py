@@ -831,6 +831,14 @@ def bulk_set_disc_format(item_ids: list[int], fields: dict) -> dict:
     return {"ok": True, "updated": updated}
 
 
+def neighbour(ids: list, gone):
+    """The id that takes the place of `gone` in a list drawn without it: the one
+    after it, else the one before it, else None."""
+    at = ids.index(gone) if gone in ids else 0
+    rest = [i for i in ids if i != gone]
+    return rest[min(at, len(rest) - 1)] if rest else None
+
+
 def with_focus(response, element_id: str | None):
     """Name the element that takes the keyboard focus once the answer is on the
     page, because the swap removes the control that was pressed. `app.js` moves

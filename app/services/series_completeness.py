@@ -95,6 +95,12 @@ def classify(books, local) -> list[str]:
     return statuses
 
 
+def is_cut(books) -> bool:
+    """Whether Hardcover may list more than this list holds: the check asks for
+    a limited number of entries, and then nobody can say that you have them all."""
+    return any(b.get("list_cut") is True for b in books or ())
+
+
 def build_result(name, books, local, cfg, held=None) -> dict:
     """The `/api/series/check` response for `books` against `local`.
 
@@ -132,7 +138,7 @@ def build_result(name, books, local, cfg, held=None) -> dict:
     } if links else None
 
     return {"ok": True, "series": name, "total": len(out), "missing": missing,
-            "wishlisted": wishlisted, "cut": any(b.get("list_cut") is True for b in books),
+            "wishlisted": wishlisted, "cut": is_cut(books),
             "books": out, "buy_links_disclosure": disclosure}
 
 

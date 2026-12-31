@@ -328,6 +328,9 @@ function scanPage() {
                 setScanPref('shelf_scan_mode', 'add');
             }
             this.loadRecentScans(this.mode);
+            // The page opens in the mode used last. Whoever cannot see the row must hear
+            // that a scan will not add. Add, the first mode, needs no word.
+            if (this.mode !== 'add' && window.shelfAnnounce) window.shelfAnnounce(this.modeConfig.heading);
 
             if (seedCode) {
                 var isbnInput = document.getElementById('isbn-input');
@@ -655,6 +658,11 @@ function scanPage() {
                 if (resp.redirected || resp.status === 401) {
                     announceSignedOut();
                     this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: t('You are signed out. Sign in and try again.'), signedOut: true, isbn: code };
+                    return;
+                }
+                var refused = await refusalSentence(resp);
+                if (refused) {
+                    this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: refused, isbn: code };
                     return;
                 }
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
