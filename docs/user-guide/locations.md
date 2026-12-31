@@ -29,12 +29,13 @@ A location that still contains child locations cannot be deleted. Move or delete
 
 Deleting a leaf location clears that location from items that used it. When the physical-copy model is present, the copy itself is retained and only its location is cleared.
 
-It is also cleared as the default of any series that used it.
+It is also cleared as the default of any series that used it. The question before the location is
+deleted names that series, or says how many there are.
 
 ## Set a location for a whole series
 
 A series can have a default location. A book that joins the series and has no
-location gets it. See
+location gets it, and so does a book of the series on your wishlist when you buy it. See
 [Series → Default location](series.md#default-location-for-a-series).
 
 ## Finding what else is here

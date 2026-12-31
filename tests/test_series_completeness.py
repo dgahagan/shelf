@@ -90,7 +90,8 @@ class TestBuildResult:
         books = [_book(101, "Dune", 1), _book(102, "Dune Messiah", 2), _book(103, "Children", 3)]
         result = sc.build_result("Dune Saga", books, local, None)
         assert list(result) == ["ok", "series", "total", "missing", "wishlisted",
-                                "books", "buy_links_disclosure"]
+                                "cut", "books", "buy_links_disclosure"]
+        assert result["cut"] is False
         assert (result["ok"], result["series"], result["total"],
                 result["missing"], result["wishlisted"]) == (True, "Dune Saga", 3, 1, 1)
         assert [b["status"] for b in result["books"]] == ["owned", "wishlist", "missing"]

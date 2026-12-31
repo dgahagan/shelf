@@ -983,7 +983,8 @@ def _apply_restore(run: ImportRun, twin, item_norm: dict, item_tag_names,
     # Only ever toward owned (G100), exactly as a restore through
     # insert_item. The row's other fields stay as the user left
     # them, in both modes.
-    item_write.apply_restored_ownership(db, twin_id, intent, wishlisted)
+    item_write.apply_restored_ownership(db, twin_id, intent, wishlisted,
+                                        joins=series_defaults.NOT_A_JOIN)
     for tag_name in item_tag_names:
         tag_id = run.get_tag_id(tag_name)
         if tag_id:

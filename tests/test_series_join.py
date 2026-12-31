@@ -450,8 +450,10 @@ def test_the_callers_that_are_not_automatic():
         ("routers/series.py", "BY_HAND"),       # a rename onto a series with tags
         ("services/archive_apply.py", "NOT_A_JOIN"),  # a record refreshed
         ("services/archive_apply.py", "NOT_A_JOIN"),  # a record created
+        ("services/archive_apply.py", "NOT_A_JOIN"),  # a record out of Trash
         ("services/audiobookshelf.py", "SYNC"),
         ("services/audiobookshelf.py", "SYNC"),
+        ("services/item_copies.py", "NOT_A_JOIN"),  # a copy that left comes back
         ("services/item_merge.py", "NOT_A_JOIN"),
         ("services/komga_records.py", "SYNC"),
         ("services/komga_records.py", "SYNC"),

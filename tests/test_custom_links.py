@@ -87,7 +87,7 @@ class TestAddress:
 
     @pytest.mark.parametrize("url", ["/{query}", "/{Title}", "/{}", "/{title", "/title}", "/{{title}}"])
     def test_braces_hold_a_known_placeholder_only(self, url):
-        assert "can only use {title}, {author} and {isbn}" in custom_links.problem("Library", url)
+        assert "can only use {title}, {author}, {isbn} and {barcode}" in custom_links.problem("Library", url)
 
     def test_both_parts_are_needed_and_both_have_a_limit(self):
         assert "both a name and an address" in custom_links.problem("", LIBRARY)
@@ -165,6 +165,18 @@ class TestItemPage:
         admin_client.post(URL, data=_form(("Shop", "/shop?isbn={isbn}")))
         assert _links(admin_client, _item(db, title="Dune", isbn=None)) is None
 
+    @pytest.mark.parametrize("codes, filled", [
+        ({"isbn": None, "upc": "5051892007191"}, "5051892007191"),
+        ({"isbn": None, "upc": "0085391163725"}, "085391163725"),   # as printed on the box
+        ({"isbn": ISBN13, "upc": "5051892007191"}, "5051892007191"),
+        ({"isbn": ISBN13}, ISBN13),
+        ({"isbn": None}, None),
+    ])
+    def test_barcode_is_the_items_own_or_its_isbn(self, admin_client, db, codes, filled):
+        admin_client.post(URL, data=_form(("Shop", "/s?q={barcode}")))
+        expected = [("Shop", f"/s?q={filled}")] if filled else None
+        assert _links(admin_client, _item(db, title="Thing", **codes)) == expected
+
     def test_a_title_cannot_leave_the_attribute(self, admin_client, db):
         admin_client.post(URL, data=_form(("<b>Library</b>", "/s?q={title}&x=\"'")))
         item = _item(db, title='"><script>x</script>')
@@ -179,5 +191,5 @@ class TestItemPage:
     def test_author_is_the_first_one_without_a_role(self, db, authors, first):
         db.execute("INSERT INTO settings (key, value) VALUES (?, ?)",
                    (custom_links.SETTING, custom_links.dump([CustomLink("A", "/{author}")])))
-        item = {"title": "T", "isbn": None, "authors": "Stored Text"}
+        item = {"title": "T", "isbn": None, "upc": None, "authors": "Stored Text"}
         assert custom_links.for_item(db, item, authors) == [CustomLink("A", f"/{first}")]

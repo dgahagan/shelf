@@ -115,7 +115,8 @@ def panel(db, item) -> dict | None:
     shown = household.scope_user(db)
     for person in people:
         person["ticked"] = person["me"] or len(people) == 2 or person["id"] == shown
-    return {"people": people, "today": date.today().isoformat(), "key": new_key()}
+    return {"people": people, "today": date.today().isoformat(),
+            "last_day": reading.last_finish_day(), "key": new_key()}
 
 
 def check_item(db, item_id: int) -> int:

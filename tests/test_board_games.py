@@ -294,6 +294,13 @@ class TestScanABoardGame:
         assert "check connectivity" in resp.text
         assert _board_games(db) == []
 
+    def test_a_server_error_at_gameupc_is_named(self, editor_client, db, board_game_stubs):
+        board_game_stubs["gameupc"] = provider_result.transport_failed("gameupc", status=503)
+        resp = _scan(editor_client, CATAN_EAN)
+        assert "GameUPC returned an error" in resp.text and "onnectivity" not in resp.text
+        assert 'data-scan-status="not_found"' in resp.text  # with the form to add it by hand
+        assert db.execute("SELECT result FROM scan_log").fetchone()[0] == "error"
+
     def test_wishlist_mode_files_an_unowned_game(self, editor_client, db, board_game_stubs):
         _scan(editor_client, CATAN_EAN, mode="wishlist")
         assert _board_games(db)[0]["owned"] == 0

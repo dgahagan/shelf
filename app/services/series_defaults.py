@@ -6,8 +6,8 @@ moment, and from then on they are ordinary tags of the book: taking a tag off
 the series changes no book, and taking one off a book changes no series.
 
 A series can also have one **default location**, `series_meta.default_location_id`.
-A book that joins gets it only when it has none (`give_location` has the whole
-rule), and nothing moves when the default changes. `routers/series.py` writes the
+A book that joins, or that is bought while it is in the series, gets it only when
+it has none (`give_location` has the whole rule), and nothing moves when the default changes. `routers/series.py` writes the
 column, beside the other columns of that row; this module reads it, clears it for
 an emptied series, and takes it from an archive.
 
@@ -43,8 +43,8 @@ NOT_A_JOIN = "not_a_join"
 
 # A book of these types, or one that such a server created, is a file. It gets no
 # location whoever puts it in the series, because a location makes a copy.
-_FILE_TYPES = ("ebook", "digital_music")
-_FILE_SOURCES = ("audiobookshelf", "komga", "romm")
+FILE_TYPES = ("ebook", "digital_music")
+FILE_SOURCES = ("audiobookshelf", "komga", "romm")
 
 # The stored name is trimmed already, so this is an equality on the primary
 # key and not `series_names.MATCH_SQL`, whose TRIM() would skip the index. The
@@ -98,11 +98,24 @@ def default_location(db, name: str) -> int | None:
     return row["id"] if row else None
 
 
+def series_by_location(db) -> dict[int, list[str]]:
+    """The series that have each location as their default, by location id. A
+    series is named only when this connection sees an item of it."""
+    found: dict[int, list[str]] = {}
+    for row in db.execute(
+        "SELECT m.name, m.default_location_id AS location_id FROM series_meta_live m "
+        "WHERE m.default_location_id IS NOT NULL ORDER BY m.name COLLATE NOCASE"
+    ).fetchall():
+        if has_books(db, row["name"]):
+            found.setdefault(row["location_id"], []).append(row["name"])
+    return found
+
+
 def give_location(db, item_ids) -> None:
     """Give each of `item_ids` the default location of the series it is in now.
 
     Only a live, owned book with no location, on itself or on a copy of it, and
-    never a file (`_FILE_TYPES`, `_FILE_SOURCES`). Through the item funnel, which
+    never a file (`FILE_TYPES`, `FILE_SOURCES`). Through the item funnel, which
     makes the first copy in the usual way. That call names no `series_name`, so
     it does not come back here (G96).
     """
@@ -113,17 +126,24 @@ def give_location(db, item_ids) -> None:
         "JOIN series_meta_live m ON m.name = TRIM(i.series_name) COLLATE NOCASE "
         "JOIN locations_live l ON l.id = m.default_location_id "
         f"WHERE i.id IN ({marks}) AND i.owned = 1 AND i.location_id IS NULL "
-        f"AND i.media_type NOT IN ({', '.join('?' for _ in _FILE_TYPES)}) "
-        f"AND COALESCE(i.source, '') NOT IN ({', '.join('?' for _ in _FILE_SOURCES)}) "
+        f"AND i.media_type NOT IN ({', '.join('?' for _ in FILE_TYPES)}) "
+        f"AND COALESCE(i.source, '') NOT IN ({', '.join('?' for _ in FILE_SOURCES)}) "
         "AND NOT EXISTS (SELECT 1 FROM copies_live c "
         "WHERE c.item_id = i.id AND c.location_id IS NOT NULL)",
-        [*ids, *_FILE_TYPES, *_FILE_SOURCES],
+        [*ids, *FILE_TYPES, *FILE_SOURCES],
     ).fetchall()
     if not rows or not feature_enabled("series"):
         return
     from app.services import item_write  # deferred: it imports this module
     for row in rows:
         item_write.update_item_fields(db, row["id"], {"location_id": row["location_id"]})
+
+
+def bought(db, item_ids, joins: str, *, shelf_named: bool = False) -> None:
+    """Give the items that just became owned the location of their series. As a
+    wish they could get none. `joins` and `shelf_named` are as in `joined`."""
+    if item_ids and joins not in (SYNC, NOT_A_JOIN) and not shelf_named:
+        give_location(db, item_ids)
 
 
 def _tags_for_joining(db, name, joins: str) -> list[int]:

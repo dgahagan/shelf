@@ -1083,6 +1083,12 @@ async def sync_reading_statuses(token: str) -> dict:
 # --- Series completeness (see .devdocs/archive/completed/SERIES_TRACKING.md) ---
 
 
+# What the queries for a series' books ask for. A translation is a row of its own,
+# with the original's id in `canonical_id`, and both parsers below drop it. Without
+# the filter those rows use up the limit: Discworld ended at volume 10 of 41.
+_OWN_BOOKS = "book: { canonical_id: { _is_null: true } }"
+_SERIES_ROWS = 1000
+
 _ONE_VOLUME = re.compile(r"\d+(?:\.\d+)?")
 _SEVERAL_VOLUMES = re.compile(r"\d\s*(?:[-\u2013,;&+]|and)\s*\d")
 
@@ -1160,6 +1166,17 @@ def _parse_series_entries(entries: list) -> list[dict]:
     return books
 
 
+def _series_list(rows) -> list[dict] | None:
+    """The books of a series' rows, None when there are none. When the query gave as
+    many rows as it may, the last book says so with `list_cut`: the route stores the
+    list as it is, and `series_completeness.build_result` reads the mark back."""
+    rows = objects(rows)
+    books = _parse_series_entries(rows)
+    if books and len(rows) >= _SERIES_ROWS:
+        books[-1]["list_cut"] = True
+    return books or None
+
+
 async def get_series_books(series_name: str, token: str, client: httpx.AsyncClient | None = None) -> list[dict] | None:
     """Fetch all books in a named series from Hardcover, ordered by position.
 
@@ -1186,9 +1203,9 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     query_root = f"""
     query ($name: String!) {{
       book_series(
-        where: {{ series: {{ name: {{ _eq: $name }} }} }},
+        where: {{ series: {{ name: {{ _eq: $name }} }}, {_OWN_BOOKS} }},
         order_by: {{ position: asc }},
-        limit: 100
+        limit: {_SERIES_ROWS}
       ) {{
           position
           details
@@ -1199,13 +1216,17 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     data = await _graphql(query_root, {"name": series_name}, token=token, client=client)
     rows = objects(record(data).get("book_series"))
     if rows:
-        return _parse_series_entries(rows) or None
+        return _series_list(rows)
 
     query_fallback = f"""
     query ($name: String!) {{
       series(where: {{ name: {{ _eq: $name }} }}, limit: 1) {{
         name
-        book_series(order_by: {{ position: asc }}, limit: 100) {{
+        book_series(
+          where: {{ {_OWN_BOOKS} }},
+          order_by: {{ position: asc }},
+          limit: {_SERIES_ROWS}
+        ) {{
           position
           details
           {book_fields}
@@ -1216,7 +1237,7 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     data = await _graphql(query_fallback, {"name": series_name}, token=token, client=client)
     series = objects(record(data).get("series"))
     if series:
-        return _parse_series_entries(series[0].get("book_series")) or None
+        return _series_list(series[0].get("book_series"))
 
     return None
 
@@ -1332,9 +1353,9 @@ async def get_series_upcoming(
     query_root = f"""
     query ($name: String!) {{
       book_series(
-        where: {{ series: {{ name: {{ _eq: $name }} }} }},
+        where: {{ series: {{ name: {{ _eq: $name }} }}, {_OWN_BOOKS} }},
         order_by: {{ position: asc }},
-        limit: 100
+        limit: {_SERIES_ROWS}
       ) {{
           position
           details
@@ -1353,7 +1374,11 @@ async def get_series_upcoming(
     query ($name: String!) {{
       series(where: {{ name: {{ _eq: $name }} }}, limit: 1) {{
         name
-        book_series(order_by: {{ position: asc }}, limit: 100) {{
+        book_series(
+          where: {{ {_OWN_BOOKS} }},
+          order_by: {{ position: asc }},
+          limit: {_SERIES_ROWS}
+        ) {{
           position
           details
           {book_fields}

@@ -27,6 +27,7 @@ CARDS = {
     "custom-links": (
         {"custom_link_name_1": "Library", "custom_link_url_1": "https://library.example/?q={title}"},
         {"custom_link_name_1": "Shop", "custom_link_url_1": "/shop?isbn={isbn}"}),
+    "price-links": ({"price_links_ebay_host": "ebay.com"}, {"price_links_ebay_host": "ebay.de"}),
     "price-alerts": (
         {"price_alert_threshold_pct": "25", "price_alert_nightly_cap": "60"},
         {"price_alert_threshold_pct": "30", "price_alert_nightly_cap": "70"}),
@@ -49,6 +50,7 @@ REFUSALS = [
     ("custom-links", {"custom_link_url_1": "ftp://library.example"},
      "Link 1: The address must start with http:// or https:// and a fixed host, "
      "or be a path such as /search, with no spaces, user name or password"),
+    ("price-links", {"price_links_ebay_host": "ebay.example"}, "Unknown eBay site"),
     ("price-alerts", {"price_alert_threshold_pct": "1e1"},
      "Drop threshold must be a whole number from 1 to 100"),
     ("price-alerts", {"price_alert_nightly_cap": "5.0"},

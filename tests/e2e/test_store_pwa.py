@@ -177,6 +177,9 @@ def test_a_neither_item_reads_not_in_library_offline(live_server, browser, setup
     insert_item(
         live_server["data_dir"], title="Store Neither Book", isbn=NEITHER_ISBN, owned=0,
     )
+    # The line says "titles cached" only for a list that is not empty, and this
+    # test may be the first on its server.
+    insert_item(live_server["data_dir"], title="Store Neither Companion")
 
     ctx = browser.new_context()
     try:

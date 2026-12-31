@@ -16,7 +16,8 @@ import re
 
 import pytest
 
-from app.services import lists, provider_result, tmdb, upcitemdb
+from app.routers import items_music_scan
+from app.services import item_write, lists, provider_result, tmdb, upcitemdb
 from app.services import upc as upc_svc
 from tests.conftest import _assert_ownership_partition, _insert_item
 from tests.test_scan_upc_enrichment import DVD_UPC, _product, _set_tmdb_key, _stub_tmdb_search
@@ -1078,3 +1079,27 @@ def test_a_film_already_in_the_library_keeps_its_format(
     assert _item_count(db) == 1
     assert _row(db)["disc_format"] == stored
     assert "data-scan-format" not in resp.text
+
+
+@pytest.mark.parametrize("media_type", ["auto", "dvd", "video_game"])
+@pytest.mark.parametrize("mode", ["add", "wishlist"])
+@pytest.mark.parametrize("stored, owned", [("dvd", 1), ("dvd", 0), ("puzzle", 1), ("video_game", 1)])
+def test_a_barcode_no_source_knows_finds_its_item_in_trash(
+    editor_client, db, monkeypatch, media_type, mode, stored, owned
+):
+    async def nothing(*args, **kwargs):
+        return provider_result.no_match("upcitemdb")
+    monkeypatch.setattr(upcitemdb, "lookup", nothing)
+    monkeypatch.setattr(items_music_scan, "_search", nothing)
+    item_id = _insert_item(db, title="Old Harbour", isbn=None, media_type=stored, upc=KEY, owned=owned)
+    db.commit()
+    item_write.trash_item(db, item_id)
+    db.commit()
+
+    page = _scan(editor_client, mode=mode, media_type=media_type).text
+
+    assert 'data-scan-status="in_trash"' in page and "Old Harbour" in page
+    assert f"/api/trash/items/{item_id}/restore" in page
+    # Restore leaves ownership alone, so the card says how to mark it owned.
+    assert ("in-trash-wish" in page) is (mode == "add" and not owned)
+    assert _item_count(db) == 1

@@ -7,6 +7,7 @@
  *
  * Kept on purpose:
  *   - shelf-store-queue: scans not sent yet. They exist nowhere else.
+ *   - shelf-store-not-saved: barcodes of old scans that were not saved, the same.
  *   - every display preference. They hold no library data.
  *   - the files the worker holds. It fills them only at install, so without
  *     them offline Store would stay broken until the next release.

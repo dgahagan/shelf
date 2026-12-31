@@ -46,7 +46,7 @@ def _refusal(message: str, status_code: int) -> HTMLResponse:
 def _dates(started: str, ended: str, stored: tuple[str | None, str | None] = (None, None)
            ) -> tuple[str | None, str | None, str | None]:
     """`(started, ended, error)`: each date `YYYY-MM-DD` or empty (None), and
-    a start no later than the end. `error` is the reader's sentence, or None.
+    a start no later than the end, and an end that has come. `error` is the reader's sentence, or None.
 
     `stored` is the read's own `(started_at, ended_at)`. A value equal to the
     stored one passes unchanged, so a month- or year-precise date that came
@@ -69,6 +69,8 @@ def _dates(started: str, ended: str, stored: tuple[str | None, str | None] = (No
     start, end = values
     if reading.start_after_end(start, end):
         return None, None, i18n.gettext("The start date is after the end date")
+    if end != stored[1] and reading.in_future(end):
+        return None, None, i18n.gettext("The date cannot be in the future")
     return start, end, None
 
 
@@ -236,11 +238,9 @@ def _finish_error(who: list[str], ended: str, how: str, key: str) -> tuple[str, 
         return "who", i18n.gettext("Tick at least one person")
     if not ended:
         return "ended", i18n.gettext("Enter the date it was finished")
-    _start, day, error = _dates("", ended)
+    error = _dates("", ended)[2]
     if error:
         return "ended", error
-    if day > date.today().isoformat():
-        return "ended", i18n.gettext("The date cannot be in the future")
     return None
 
 

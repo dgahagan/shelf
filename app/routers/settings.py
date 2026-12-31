@@ -466,6 +466,19 @@ async def update_custom_links_settings(request: Request):
     return _card_answer(request)
 
 
+@router.post("/price-links")
+async def update_price_links_settings(request: Request, price_links_ebay_host: str = Form("")):
+    """Save the eBay site of Store Mode's price links. Blank turns them off."""
+    from app.services import price_links
+
+    host = price_links_ebay_host.strip()
+    if host and host not in price_links.EBAY_HOSTS:
+        return _card_answer(request, i18n.gettext("Unknown eBay site"))
+    with get_db() as db:
+        _upsert_setting(db, price_links.SETTING, host)
+    return _card_answer(request)
+
+
 @router.post("/release-radar")
 async def update_release_radar_settings(request: Request, release_radar_cap: str = Form("50")):
     """Save the release-radar daily series cap.

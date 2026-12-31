@@ -14,6 +14,10 @@
 <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
     {{ _('The start date is after the end date') }}
 </div>
+{% elif error == "finish_future" %}
+<div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
+    {{ _('The date cannot be in the future') }}
+</div>
 {% elif error == "players_order" %}
 <div data-testid="edit-error" role="alert" class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
     {{ _('The minimum number of players is above the maximum. Nothing was saved.') }}

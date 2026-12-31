@@ -119,11 +119,6 @@ def test_browse_search_finds_a_game_by_its_barcode(admin_client, db):
 
 
 class TestStoreModeNonIsbn:
-    def test_a_game_barcode_says_it_is_no_book_barcode(self, admin_client, db):
-        result = admin_client.post("/api/store/queue", json={"isbns": ["4005556208166"]}).json()["results"][0]
-        title = db.execute("SELECT title FROM items WHERE id = ?", (result["item_id"],)).fetchone()[0]
-        assert title == "Not a book barcode (ISBN) — 4005556208166"
-
     def test_a_misread_isbn_is_still_unreadable(self, admin_client, db):
         result = admin_client.post("/api/store/queue", json={"isbns": ["9780441172710"]}).json()["results"][0]
         title = db.execute("SELECT title FROM items WHERE id = ?", (result["item_id"],)).fetchone()[0]

@@ -10,7 +10,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
 from tests.e2e.test_sign_out import _cuttable
 from tests.e2e.test_store_pwa import _login, _scan, _stored_queue, _wait_for_sw_control
 
@@ -23,7 +23,7 @@ UNKNOWN_EAN = "4005556208166"
 LATER_EAN = "5060756414006"
 MISREAD = "4005556208167"
 MAGAZINE = "9771234567003"
-BOOK_ISBN = "9780441013593"
+BOOK_ISBN = "9780999900017"  # of this file alone: another file on the same server may hold a real book's
 UNKNOWN_BOOK = "9780306406157"
 BOX_EAN = "5000000000012"
 
@@ -94,7 +94,7 @@ def test_products_and_titles_with_no_connection(shop, browser, setup_admin):
                 _scan(pg, BOOK_ISBN)
                 expect(pg.locator("#verdict-title")).to_have_text("Zdune")
                 expect(kind).to_be_hidden()
-            _scan(pg, "0441013597")  # the ISBN-10 the device works out itself
+            _scan(pg, "0999900013")  # the ISBN-10 the device works out itself
             expect(pg.locator("#verdict-title")).to_have_text("Zdune")
             _scan(pg, TWICE_EAN)
             expect(pg.locator("#verdict-title")).to_have_text("Zdouble Owned")
@@ -269,6 +269,99 @@ def test_a_viewer_and_a_short_barcode_queue_nothing(shop, browser, setup_admin):
         finally:
             vctx.close()
     finally:
+        ctx.close()
+
+
+def test_a_disc_queued_by_an_older_script_is_named_and_not_saved(shop, browser, setup_admin):
+    """0.169 and older queued every barcode. The first sync takes such a scan off
+    the queue, says which one it was, and puts nothing on the wishlist."""
+    ctx = browser.new_context()
+    try:
+        pg = _open(shop, ctx, setup_admin)
+        ctx.set_offline(True)
+        pg.evaluate("(q) => localStorage.setItem('shelf-store-queue', JSON.stringify(q))", [
+            {"isbn": code, "at": "2026-12-01T00:00:00.000Z", "household_id": 1}
+            for code in (UNKNOWN_EAN, OWNED_EAN, "40123455")])
+        # The card does not promise the wishlist for it while it waits.
+        _scan(pg, UNKNOWN_EAN)
+        expect(pg.locator("#verdict-note")).to_have_text(NOT_SAVED)
+        ctx.set_offline(False)  # the page syncs by itself
+        line = pg.get_by_test_id("not-saved-text")
+        expect(line).to_have_text(f"Older scans that were not saved: {UNKNOWN_EAN}, 40123455")
+        expect(line).to_be_visible()
+        expect(pg.get_by_test_id("sync-result")).to_be_hidden()
+        expect(pg.locator("#queue-section")).to_be_hidden()
+        assert _stored_queue(pg) == []
+        _scan(pg, UNKNOWN_EAN)
+        expect(pg.locator("#verdict-label")).to_have_text("NOT IN LIBRARY")
+        expect(pg.locator("#verdict-note")).to_have_text(NOT_SAVED)
+        with sqlite3.connect(f"{shop['data_dir']}/shelf.db") as conn:
+            assert conn.execute("SELECT COUNT(*) FROM items WHERE title LIKE ? OR title LIKE '%40123455%'",
+                                (f"%{UNKNOWN_EAN}%",)).fetchone()[0] == 0
+        assert_page_clean(pg)
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("old_page", [False, True], ids=["new page", "old page"])
+def test_the_line_of_unsaved_codes_stays_until_it_is_dismissed(shop, browser, setup_admin, old_page):
+    """Also over a reload, and it says which item is in Trash. An older copy of the
+    page has no place of its own for it, so the sync line carries it there (G239)."""
+    in_trash = "5010000000035" if old_page else "5010000000028"
+    insert_item(shop["data_dir"], title="Zgone", media_type="dvd", upc=in_trash,
+                deleted_at="2026-12-20 00:00:00")
+    ctx = browser.new_context(locale="en-US", service_workers="block")
+    try:
+        pg = _login(shop, ctx, setup_admin)
+
+        def without_the_line(route):
+            body, n = re.subn(r'<div id="not-saved".*?</div>', "", route.fetch().text(), flags=re.S)
+            assert n == 1
+            route.fulfill(body=body, content_type="text/html")
+
+        if old_page:
+            pg.route("**/store", without_the_line)
+        line = pg.get_by_test_id("sync-result" if old_page else "not-saved-text")
+        text = (f"Older scans that were not saved: {MISREAD}, {MAGAZINE}, 40123455. "
+                f"Not saved, because the item is in Trash: {in_trash}")
+
+        def sync_the_old_queue():
+            pg.evaluate("(q) => localStorage.setItem('shelf-store-queue', JSON.stringify(q))", [
+                {"isbn": code, "at": "2026-12-01T00:00:00.000Z", "household_id": 1}
+                for code in (MISREAD, MAGAZINE, "40123455", in_trash)])
+            pg.reload()
+            expect(line).to_have_text(text)
+
+        pg.goto(f"{shop['url']}/store")
+        sync_the_old_queue()
+        assert _stored_queue(pg) == []
+        pg.reload()
+        expect(pg.get_by_test_id("status-line")).to_contain_text("online")
+        expect(line).to_have_text(text)
+        expect(line).to_be_visible()
+        if not old_page:
+            other = attach_page_guard(ctx.new_page())
+            other.goto(f"{shop['url']}/store")
+            expect(other.get_by_test_id("not-saved-text")).to_have_text(text)
+            pg.get_by_test_id("not-saved-dismiss").click()
+            expect(line).to_be_hidden()
+            expect(pg.locator("#camera-toggle")).to_be_focused()
+            expect(other.get_by_test_id("not-saved-text")).to_be_hidden()  # the other tab follows
+            assert_page_clean(other)
+            other.close()
+            pg.reload()
+            expect(pg.get_by_test_id("status-line")).to_contain_text("online")
+            expect(line).to_be_hidden()
+            sync_the_old_queue()
+        _scan(pg, in_trash)  # a new scan clears the line as well
+        # Only the page that did the sync knows about Trash.
+        expect(pg.locator("#verdict-label")).to_have_text("NOT IN LIBRARY" if old_page else "IN TRASH")
+        expect(line).to_be_hidden()
+        assert _stored_queue(pg) == []
+        assert_page_clean(pg)
+    finally:
+        with sqlite3.connect(f"{shop['data_dir']}/shelf.db") as conn:
+            conn.execute("DELETE FROM items WHERE upc = ?", (in_trash,))
         ctx.close()
 
 
