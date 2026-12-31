@@ -528,35 +528,35 @@ def test_refresh_after_a_match_keeps_the_fields_the_editor_kept(editor_client, d
 
 
 
-def test_review_offers_tick_all_and_save_and_refresh(editor_client, item, provider):
+def test_review_offers_tick_all(editor_client, item, provider):
     page = editor_client.post(_url(item), data={"release_id": RID}).text
     assert len(re.findall(r'name="fields" value="', page)) > 1
     assert re.search(r'<button type="button" data-check-all="fields"[^>]*>\s*Tick all boxes</button>', page)
-    assert re.search(r'<button type="submit" name="then" value="refresh"[^>]*>Save and refresh metadata</button>', page)
+    assert re.search(r'<form method="post" action="[^"]*/match/save" data-busy-submit>', page)
 
 
-def test_save_and_refresh_saves_then_refreshes(editor_client, db, item, provider):
+@pytest.fixture
+def artwork(monkeypatch):
+    from app.routers import music
+    calls = []
+
+    async def record(item_id, release_id):
+        calls.append((item_id, release_id))
+    monkeypatch.setattr(music, "_apply_release_artwork", record)
+    return calls
+
+
+def test_save_fetches_the_cover_of_the_release_it_saved(editor_client, db, item, provider, artwork):
     review = _preview(editor_client, item)
-    calls = len(provider.calls)
-    response = editor_client.post(_url(item) + "/save", data={"review": review, "fields": ["authors"],
-                                                              "then": "refresh"}, follow_redirects=False)
-    assert response.status_code == 303 and response.headers["location"] == f"/music/item/{item}"
-    assert [c.request.url.path for c in provider.calls[calls:]] == [f"/ws/2/release/{RID}"]
-    assert db.execute("SELECT authors FROM items WHERE id=?", (item,)).fetchone()[0] == "The Quiet Ferrymen"
-    release = music_catalog.get_release(db, item)
-    assert release["musicbrainz_release_id"] == RID
-    assert release["media"][0]["tracks"][0]["title"] == "Lantern Song"
-
-
-def test_save_and_refresh_keeps_the_save_when_the_refresh_fails(editor_client, db, item, provider):
-    review = _preview(editor_client, item)
-    provider.get(ROOT + RID).respond(404)
-    response = editor_client.post(_url(item) + "/save", data={"review": review, "fields": ["authors"],
-                                                              "then": "refresh"}, follow_redirects=False)
-    assert response.status_code == 502
-    assert "MusicBrainz has no release with this id." in unescape(response.text)
-    assert db.execute("SELECT authors FROM items WHERE id=?", (item,)).fetchone()[0] == "The Quiet Ferrymen"
+    assert _save(editor_client, item, review, "authors").status_code == 303
+    assert artwork == [(item, RID)]
     assert music_catalog.get_release(db, item)["musicbrainz_release_id"] == RID
+
+
+def test_a_refused_save_fetches_no_cover(editor_client, item, provider, artwork):
+    review = _preview(editor_client, item)
+    assert _save(editor_client, item, review + "x", "authors").status_code == 409
+    assert artwork == []
 
 
 # ── A refused match answers on the item's page ──────────────────────────────

@@ -609,7 +609,6 @@ def _save_reviewed(db, request, item_id, key, review, fields):
 @router.post("/api/music/items/{item_id}/match/save")
 async def save_music_match(
     request: Request, item_id: RowId, review: str = Form(""), fields: list[str] = Form(default=[]),
-    then: str = Form(""),
     _=Depends(require_role("editor")), __=Depends(require_feature("music")),
 ):
     key = music_match.review_key()
@@ -617,14 +616,16 @@ async def save_music_match(
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")
             refusal = _save_reviewed(db, request, item_id, key, review, fields)
+            saved = None if refusal else db.execute(
+                "SELECT musicbrainz_release_id FROM music_releases WHERE item_id = ?", (item_id,)).fetchone()
     except (sqlite3.IntegrityError, ItemValueError):
         refusal = _Refusal(409, i18n.gettext("The release could not be saved. No changes were made."))
     if refusal:
         return _match_refused(request, item_id, refusal)
-    if then == "refresh":
-        # "Save and refresh metadata": the save is committed; the refresh is the
-        # item page's own Refresh, and a refusal there leaves the save in place.
-        return await _refresh_release(request, item_id)
+    # Save filed the complete release and its track list; only the cover is left.
+    # It fills a missing cover and never replaces one.
+    if saved and saved[0]:
+        await _apply_release_artwork(item_id, saved[0])
     return RedirectResponse(f"/music/item/{item_id}", status_code=303)
 
 
@@ -650,11 +651,6 @@ async def refresh_music_release(
     _=Depends(require_role("editor")),
     __=Depends(require_feature("music")),
 ):
-    return await _refresh_release(request, item_id)
-
-
-async def _refresh_release(request, item_id):
-    """Refresh metadata: look the item's release up again and save it (also after a match's Save)."""
     with get_db() as db:
         item = db.execute(
             "SELECT * FROM items_live WHERE id = ?", (item_id,)

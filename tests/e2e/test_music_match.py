@@ -109,8 +109,8 @@ def test_translated_review_fits_phone(live_server, authed_page, locale, heading,
     expect(form.get_by_text(instruction)).to_be_visible()
     expect(form.locator('input[value="title"]')).not_to_be_checked()
     buttons = form.get_by_role("button")
-    expect(buttons).to_have_count(3)  # Tick all boxes, Save, Save and refresh metadata
-    for i in range(3):
+    expect(buttons).to_have_count(2)  # Tick all boxes, Save
+    for i in range(2):
         expect(buttons.nth(i)).to_be_visible()
     fits()
 
@@ -280,7 +280,7 @@ def test_a_discogs_title_has_room_beside_its_button(live_server, setup_admin, br
         context.close()
 
 
-def test_tick_all_then_save_and_refresh(live_server, authed_page):
+def test_tick_all_then_save(live_server, authed_page):
     page = authed_page
     item = insert_item(live_server["data_dir"], title="Local title", authors="Local artist",
                        media_type="cd", upc="5050505050531")
@@ -299,7 +299,7 @@ def test_tick_all_then_save_and_refresh(live_server, authed_page):
     page.get_by_role("button", name="Tick all boxes").click()
     for i in range(boxes.count()):
         expect(boxes.nth(i)).to_be_checked()
-    page.get_by_role("button", name="Save and refresh metadata").click()
+    page.get_by_role("button", name="Save", exact=True).click()
     page.wait_for_url(f"{live_server['url']}/music/item/{item}")
     expect(page.locator("h1")).to_have_text("Copper Orchard Hours")
     expect(page.get_by_text("The Quiet Ferrymen", exact=True)).to_be_visible()

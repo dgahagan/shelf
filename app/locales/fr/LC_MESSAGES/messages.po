@@ -396,7 +396,7 @@ msgstr "Réalisation"
 #: app/config.py:184 app/config.py:187
 #: app/templates/fragments/music_discogs.html:74
 #: app/templates/fragments/music_match.html:35
-#: app/templates/fragments/music_match.html:54 app/templates/music.html:28
+#: app/templates/fragments/music_match.html:52 app/templates/music.html:28
 #: app/templates/music.html:29
 msgid "Artist"
 msgstr "Artiste"
@@ -2589,12 +2589,12 @@ msgstr ""
 msgid "Selected location no longer exists"
 msgstr ""
 
-#: app/routers/music.py:468 app/routers/music.py:743
+#: app/routers/music.py:468 app/routers/music.py:739
 msgid "Editor role required"
 msgstr ""
 
-#: app/routers/music.py:471 app/routers/music.py:735 app/routers/music.py:815
-#: app/routers/music.py:844 app/routers/music.py:871
+#: app/routers/music.py:471 app/routers/music.py:731 app/routers/music.py:811
+#: app/routers/music.py:840 app/routers/music.py:867
 msgid "Music release not found"
 msgstr ""
 
@@ -2622,31 +2622,31 @@ msgstr ""
 msgid "This review is no longer valid. Review the release again."
 msgstr ""
 
-#: app/routers/music.py:621 app/routers/music.py:692 app/routers/music.py:846
+#: app/routers/music.py:622 app/routers/music.py:688 app/routers/music.py:842
 msgid "The release could not be saved. No changes were made."
 msgstr ""
 
-#: app/routers/music.py:666
+#: app/routers/music.py:662
 msgid "This item has no MusicBrainz release to refresh."
 msgstr ""
 
-#: app/routers/music.py:671
+#: app/routers/music.py:667
 msgid "MusicBrainz has no release with this id."
 msgstr ""
 
-#: app/routers/music.py:758
+#: app/routers/music.py:754
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
 msgstr ""
 
-#: app/routers/music.py:817
+#: app/routers/music.py:813
 msgid "Discogs is not configured"
 msgstr ""
 
-#: app/routers/music.py:822 app/routers/music.py:824
+#: app/routers/music.py:818 app/routers/music.py:820
 msgid "Invalid Discogs release id"
 msgstr ""
 
-#: app/routers/music.py:833
+#: app/routers/music.py:829
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
@@ -7391,7 +7391,7 @@ msgstr ""
 
 #: app/templates/fragments/item_copy_departure.html:72
 #: app/templates/fragments/item_copy_edit.html:118
-#: app/templates/fragments/music_match.html:47
+#: app/templates/fragments/music_match.html:45
 #: app/templates/fragments/scan_check.html:62
 #: app/templates/fragments/series_card.html:162
 #: app/templates/fragments/series_card.html:176
@@ -8702,23 +8702,23 @@ msgid "Find a release"
 msgstr "Trouver une édition"
 
 #: app/templates/fragments/music_discogs.html:69
-#: app/templates/fragments/music_match.html:54 app/templates/music.html:24
+#: app/templates/fragments/music_match.html:52 app/templates/music.html:24
 #: app/templates/music.html:25
 msgid "Release title"
 msgstr "Titre de l’édition"
 
 #: app/templates/fragments/music_discogs.html:79
-#: app/templates/fragments/music_match.html:55 app/templates/music.html:32
+#: app/templates/fragments/music_match.html:53 app/templates/music.html:32
 msgid "Barcode"
 msgstr "Code-barres"
 
 #: app/templates/fragments/music_discogs.html:84
-#: app/templates/fragments/music_match.html:55 app/templates/music.html:36
+#: app/templates/fragments/music_match.html:53 app/templates/music.html:36
 #: app/templates/music.html:37
 msgid "Catalogue number"
 msgstr "Numéro de catalogue"
 
-#: app/templates/fragments/music_match.html:61 app/templates/music.html:41
+#: app/templates/fragments/music_match.html:59 app/templates/music.html:41
 msgid "Search MusicBrainz"
 msgstr "Rechercher dans MusicBrainz"
 
@@ -11365,11 +11365,7 @@ msgstr ""
 msgid "Tick all boxes"
 msgstr "Tout cocher"
 
-#: app/templates/fragments/music_match.html:46
-msgid "Save and refresh metadata"
-msgstr "Enregistrer et actualiser les métadonnées"
-
-#: app/templates/fragments/music_match.html:68
+#: app/templates/fragments/music_match.html:66
 msgid "Review"
 msgstr ""
 

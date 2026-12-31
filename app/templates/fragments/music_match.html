@@ -42,8 +42,6 @@
         {% endfor %}
         <div class="flex flex-wrap items-center gap-4 mt-4">
             <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg">{{ _('Save') }}</button>
-            <button type="submit" name="then" value="refresh" data-testid="match-save-refresh"
-                    class="px-4 py-2 bg-shelf-bg border border-shelf-border rounded-lg">{{ _('Save and refresh metadata') }}</button>
             <a href="{{ base_path }}/music/item/{{ item.id }}" class="text-shelf-muted hover:text-shelf-text">{{ _('Cancel') }}</a>
         </div>
     </form>
