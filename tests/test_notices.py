@@ -29,7 +29,8 @@ from tests.conftest import (
 )
 
 BUILD = Build("1.0.0", True, ())
-ALL = {"requests", "overdue", "price", "releases", "version", "trash", "covers"}
+ALL = {"requests", "overdue", "price", "releases", "updated", "version", "trash", "covers"}
+SERVER = {"updated", "version"}
 
 
 # --- Seeds. Each returns the id its notice is known by. ---
@@ -86,6 +87,15 @@ def _version(number="2.0.0"):
         set_setting(db, "update_check_answer", json.dumps({"version": number, "notes": "- x"}))
 
 
+def _updated(number="1.0.0", previous="0.9.0"):
+    """The rows a start of `number` leaves after `previous` ran here."""
+    with _seed() as db:
+        db.execute("DELETE FROM settings WHERE key LIKE 'app_version%'")
+        set_setting(db, "app_version", number)
+        if previous:
+            set_setting(db, "app_version_previous", previous)
+
+
 def _trash(hid=1):
     with _seed() as db:
         item = _item(db, "Old", hid)
@@ -116,6 +126,7 @@ def everything(people):
     _drop()
     _release()
     _version()
+    _updated()
     _trash()
     _coverless()
 
@@ -174,8 +185,8 @@ def _run(sql, *params):
 
 class TestWho:
     @pytest.mark.parametrize("who,expected", [
-        ("boss", ALL), ("owner", ALL - {"version"}), ("member", ALL - {"version", "trash"}),
-        ("chief", {"version"}), ("viewer", set())])
+        ("boss", ALL), ("owner", ALL - SERVER), ("member", ALL - SERVER - {"trash"}),
+        ("chief", SERVER), ("viewer", set())])
     def test_each_role_lists_its_own(self, people, everything, who, expected):
         assert _new(people[who]) is bool(expected)
         assert {e["kind"] for e in _open(people[who])} == expected
@@ -199,7 +210,7 @@ class TestWho:
         _open(people["boss"])
         monkeypatch.setattr(function, lambda *a, **kw: pytest.fail("a switched-off notice was read"))
         assert _new(people["boss"]) is False
-        assert {e["kind"] for e in _open(people["owner"])} == ALL - {"version"} - gone
+        assert {e["kind"] for e in _open(people["owner"])} == ALL - SERVER - gone
 
     def test_the_update_check_off_takes_the_version(self, people):
         _version()
@@ -260,9 +271,80 @@ def test_what_each_entry_holds(people, everything):
         "requests": {"new": True, "path": "/borrow-requests", "count": 1},
         "overdue": {"new": True, "path": "/browse?lent_out=1", "count": 1},
         "releases": {"new": True, "path": "/upcoming", "count": 1},
+        "updated": {"new": True, "path": "/settings/version#releases", "version": "1.0.0"},
         "version": {"new": True, "path": "/settings/version#updates", "version": "2.0.0", "running": "1.0.0"},
         "trash": {"new": False, "path": "/trash?expired=1", "count": 1},
         "covers": {"new": False, "path": "/cover-review", "count": 1}}
+
+
+class TestUpdated:
+    """`BUILD` is version 1.0.0."""
+
+    def _close(self, who, build=BUILD):
+        def close(db, user, allowed, build):
+            notices.close_update(db, user, build)
+
+        _call(close, who, begin="BEGIN IMMEDIATE", build=build)
+
+    def test_new_once_then_listed_until_the_page_was_opened(self, people):
+        chief = people["chief"]
+        _updated()
+        assert _new(chief) is True
+        assert [(e["kind"], e["new"]) for e in _open(chief)] == [("updated", True)]
+        assert _new(chief) is False
+        assert [(e["kind"], e["new"]) for e in _open(chief)] == [("updated", False)]
+        self._close(chief)
+        assert _open(chief) == [] and _new(chief) is False
+        assert _new(people["boss"]) is True, "one person's reading closed it for another"
+
+    def test_the_page_opened_first_takes_the_dot_too(self, people):
+        _updated()
+        self._close(people["chief"])
+        assert _new(people["chief"]) is False and _open(people["chief"]) == []
+
+    @pytest.mark.parametrize("closed", [True, False])
+    def test_the_next_update_is_one_new_entry(self, people, closed):
+        chief, later = people["chief"], Build("1.1.0", True, ())
+        _updated()
+        _open(chief)
+        if closed:
+            self._close(chief)
+        _updated("1.1.0", "1.0.0")
+        assert _new(chief, build=later) is True
+        assert [(e["version"], e["new"]) for e in _open(chief, build=later)] == [("1.1.0", True)]
+
+    @pytest.mark.parametrize("number, previous", [
+        ("1.0.0", None), ("1.0.0", "1.1.0"), ("0.9.0", "0.8.0"), ("1.0.0", "<b>")],
+        ids=["fresh install or nothing recorded", "downgrade", "restored backup", "damaged"])
+    def test_no_update_no_entry(self, people, number, previous):
+        _updated(number, previous)
+        assert _new(people["chief"]) is False and _open(people["chief"]) == []
+        self._close(people["chief"])
+        assert _row(people["chief"], "update_notes_seen") == ""
+
+    def test_an_unknown_version_has_no_entry(self, people):
+        _updated()
+        assert _new(people["chief"], build=Build(None, False, ())) is False
+        assert _open(people["chief"], build=Build(None, False, ())) == []
+
+    def test_beside_a_newer_version(self, people):
+        """The version seen as available is 2.0.0, higher than the one that runs:
+        neither notice may count for the other."""
+        chief = people["chief"]
+        _version()
+        assert _new_kinds(_open(chief)) == {"version"}
+        _updated()
+        assert _new(chief) is True
+        assert [(e["kind"], e["version"], e["new"]) for e in _open(chief)] == [
+            ("updated", "1.0.0", True), ("version", "2.0.0", False)]
+
+    @pytest.mark.parametrize("value", [b"\xff", "", "1.0"])
+    def test_a_damaged_row_reads_as_nothing_seen(self, people, value):
+        _updated()
+        for key in ("bell_seen_update", "update_notes_seen"):
+            _put(people["chief"], value, key)
+        assert _new(people["chief"]) is True
+        assert _new_kinds(_open(people["chief"])) == {"updated"}
 
 
 class TestOverdue:
@@ -500,6 +582,7 @@ def test_a_page_load_never_asks_the_slow_reads(people, everything, monkeypatch):
         yesterday = db.execute("SELECT strftime('%Y-%m-%d %H:%M:%f', 'now', '-1 day')").fetchone()[0]
     _put(people["boss"], json.dumps({**_GOOD, "at": yesterday}))
     _put(people["boss"], "9.0.0", "bell_seen_version")
+    _put(people["boss"], "1.0.0", "bell_seen_update")
     assert _new(people["boss"]) is False
 
 
@@ -539,7 +622,8 @@ def _listed(html):
 
 
 class TestOpenRoute:
-    def test_the_sentences_and_a_second_opening(self, as_, everything):
+    def test_the_sentences_and_a_second_opening(self, as_, everything, monkeypatch):
+        monkeypatch.setattr(version, "_build", BUILD)
         boss = as_("boss")
         resp = _post(boss)
         assert resp.status_code == 200
@@ -549,7 +633,8 @@ class TestOpenRoute:
             "overdue": ("1 loan is overdue.", True),
             "price": ("Wanted: $20.00 → $10.00", True),
             "releases": ("1 new volume was announced in the last 14 days.", True),
-            "version": (f"Shelf 2.0.0 is available. You run {version.current().number}.", True),
+            "updated": ("Shelf was updated to 1.0.0.", True),
+            "version": ("Shelf 2.0.0 is available. You run 1.0.0.", True),
             "trash": ("1 item in Trash has been there longer than your retention window.", False),
             "covers": ("1 item has no cover.", False)}
         again = _listed(_post(boss).text)
@@ -584,10 +669,11 @@ class TestOpenRoute:
         assert "<b>" not in html
         assert _listed(html)["price"][0] == "<b>Bold</b> & Co: $20.00 → $10.00"
 
-    def test_links_carry_the_mount_prefix(self, as_, everything, with_base_path):
+    def test_links_carry_the_mount_prefix(self, as_, everything, with_base_path, monkeypatch):
+        monkeypatch.setattr(version, "_build", BUILD)
         html = _post(as_("boss")).text
         links = re.findall(r'href="([^"]*)"', html)
-        assert len(links) == 7 and all(link.startswith(f"{with_base_path}/") for link in links)
+        assert len(links) == 8 and all(link.startswith(f"{with_base_path}/") for link in links)
 
     def test_a_viewer_is_refused(self, as_, everything, people):
         assert _post(as_("viewer"), follow_redirects=False).status_code == 403
@@ -660,7 +746,7 @@ class TestOpenRoute:
         monkeypatch.setattr(features, "_flags", outside(real_flags))
         monkeypatch.setattr(version, "current", outside(real_build))
         features.invalidate_cache()
-        assert len(_listed(_post(as_("boss")).text)) == 7
+        assert len(_listed(_post(as_("boss")).text)) == 7  # 1.0.0 does not run, so no "updated"
 
 
 # --- One render's bell. ---

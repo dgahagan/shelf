@@ -336,8 +336,8 @@ msgstr "Synchronisé avec Hardcover"
 #: static/js/components-item.js:579 static/js/components-settings.js:230
 #: static/js/components-settings.js:428 static/js/components-settings.js:513
 #: static/js/components-settings.js:555 static/js/components-settings.js:577
-#: static/js/components-settings.js:599 static/js/components.js:384
-#: static/js/components.js:477 static/js/komga-settings.js:71
+#: static/js/components-settings.js:599 static/js/components.js:386
+#: static/js/components.js:479 static/js/komga-settings.js:71
 #: static/js/romm-settings.js:56
 msgid "Connection failed"
 msgstr "Échec de la connexion"
@@ -450,9 +450,9 @@ msgstr ""
 msgid "Show details ({count} items)"
 msgstr ""
 
-#: static/js/components-settings.js:174 static/js/components.js:351
-#: static/js/components.js:425 static/js/components.js:517
-#: static/js/components.js:549 static/js/komga-settings.js:11
+#: static/js/components-settings.js:174 static/js/components.js:353
+#: static/js/components.js:427 static/js/components.js:519
+#: static/js/components.js:551 static/js/komga-settings.js:11
 #: static/js/romm-settings.js:10
 msgid "Request failed"
 msgstr "Échec de la requête"
@@ -911,28 +911,28 @@ msgstr "Enregistré"
 msgid "Could not save feature settings"
 msgstr "Impossible d’enregistrer les réglages des fonctionnalités"
 
-#: static/js/components.js:175 static/js/components.js:178
-#: static/js/components.js:216
+#: static/js/components.js:177 static/js/components.js:180
+#: static/js/components.js:218
 msgid "Could not save. Try again."
 msgstr ""
 
-#: static/js/components.js:181
+#: static/js/components.js:183
 msgid "Shelf could not confirm this change. The box is ticked to be safe. Reload the page to see what is saved."
 msgstr ""
 
-#: static/js/components.js:231
+#: static/js/components.js:233
 msgid "Could not change the language"
 msgstr "Impossible de changer la langue"
 
-#: static/js/components.js:252
+#: static/js/components.js:254
 msgid "Could not change the theme"
 msgstr ""
 
-#: static/js/components.js:258
+#: static/js/components.js:260
 msgid "Shelf could not confirm the change of theme. Load the page again to see it."
 msgstr ""
 
-#: static/js/components.js:296
+#: static/js/components.js:298
 msgid "Could not save the start page"
 msgstr ""
 

@@ -6,10 +6,12 @@ stub answers for GitHub with version 999.0.0.
 """
 
 import re
+import sqlite3
 
 import pytest
 from playwright.sync_api import expect
 
+from app import version
 from tests.e2e.conftest import (
     ADMIN_PASSWORD, ADMIN_USERNAME, _run_setup_wizard, assert_page_clean, assert_page_quiet,
     attach_page_guard,
@@ -24,7 +26,7 @@ ANSWERED = "/settings/guide?go=1&own=book&detail=simple"
 
 def _asked(stub, start=0):
     """How often the servers asked for the newest release since `start`."""
-    return [path for path, _ in stub["requests"][start:]].count("/shelf-releases/latest")
+    return [path for path, _ in stub["requests"][start:]].count("/shelf-releases")
 
 
 def _sign_in(page, url):
@@ -67,6 +69,20 @@ def test_the_update_check_from_the_switch_to_the_dismissed_card(server_factory, 
     expect(notes.get_by_role("heading", name="Added")).to_be_visible()
     expect(notes.get_by_role("listitem")).to_have_text(
         ["A test release. See the notes.", "A second item."])
+    # The versions in between, newest first and folded, without the prerelease.
+    summaries = notes.locator("summary")
+    expect(summaries).to_have_text(["999.0.0", "998.1.0", "998.0.0"])
+    between = page.get_by_test_id("newer-998.1.0")
+    expect(between.get_by_text("A fault")).to_be_hidden()
+    summaries.nth(1).focus()
+    page.keyboard.press("Enter")
+    expect(between.get_by_role("listitem")).to_have_text("A fault <b>before</b> it.")
+    expect(between.get_by_role("link", name="Version 998.1.0 on GitHub")).to_be_visible()
+    # The list does not reach the running version, and the page says so.
+    expect(page.get_by_test_id("updates-gap")).to_contain_text(
+        re.compile(r"There may be more versions between \d+\.\d+\.\d+ and 998\.0\.0\."))
+    expect(page.get_by_test_id("updates-gap").get_by_role("link", name="All changes on GitHub")).to_have_attribute(
+        "href", "https://github.com/dgahagan/shelf/blob/main/CHANGELOG.md")
     expect(notice.get_by_role("link", name="Version 999.0.0 on GitHub")).to_have_attribute(
         "href", "https://github.com/dgahagan/shelf/releases/tag/v999.0.0")
     expect(notice.get_by_role("link", name="How to update")).to_have_attribute(
@@ -169,6 +185,55 @@ def test_check_now_asks_once_while_the_daily_check_is_off(server_factory, browse
     page.goto(f"{url}/")
     expect(card).to_contain_text(NOTICE)
     assert _asked(upc_stub, start) == 1
+    assert_page_quiet(page)
+    assert_page_clean(page)
+    ctx.close()
+
+
+@pytest.mark.parametrize("width, scheme", [(390, "light"), (390, "dark"), (1280, "light"), (1280, "dark")])
+def test_the_bell_says_that_shelf_was_updated(server_factory, browser, width, scheme):
+    server = server_factory()
+    url = server["url"]
+    _run_setup_wizard(browser, url)
+    ctx = browser.new_context(viewport={"width": width, "height": 800}, color_scheme=scheme)
+    page = attach_page_guard(ctx.new_page())
+    _sign_in(page, url)
+    bell = page.get_by_test_id("notice-bell-button")
+    expect(bell).to_have_accessible_name("Notices")  # a new installation was not updated
+
+    now, _, before = (release.number for release in version.current().releases[:3])
+    with sqlite3.connect(str(server["data_dir"] / "shelf.db")) as conn:
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('app_version_previous', ?)", (before,))
+    conn.close()
+    with page.expect_response(f"{url}/settings/version/seen"):
+        page.goto(f"{url}/settings/version")
+    expect(bell).to_have_accessible_name("Notices")  # the lit dot goes at once
+    page.goto(f"{url}/account")
+    # That page was opened, so there is nothing left to tell.
+    expect(bell).to_have_accessible_name("Notices")
+
+    with sqlite3.connect(str(server["data_dir"] / "shelf.db")) as conn:
+        conn.execute("DELETE FROM user_settings WHERE key = 'update_notes_seen'")
+    conn.close()
+    page.reload()
+    expect(bell).to_have_accessible_name("Notices, something new")
+    bell.click()
+    entry = page.get_by_role("link", name=f"Shelf was updated to {now}. New")
+    expect(entry).to_be_in_viewport()
+    assert page.evaluate(_FITS)
+    with page.expect_response(f"{url}/settings/version/seen") as seen:
+        entry.click()
+    assert seen.value.status == 204
+    assert page.url == f"{url}/settings/version#releases"
+    expect(page.get_by_role("region", name="This version and earlier ones")).to_be_in_viewport()
+    expect(page.get_by_test_id(f"release-{now}").locator("summary")).to_contain_text("New")
+    expect(page.locator("summary", has_text="New")).to_have_count(2)
+    assert page.evaluate(_FITS)
+
+    page.reload()
+    expect(bell).to_have_accessible_name("Notices")
+    bell.click()
+    expect(page.get_by_test_id("notice-bell-status")).to_have_text("Nothing needs your attention.")
     assert_page_quiet(page)
     assert_page_clean(page)
     ctx.close()

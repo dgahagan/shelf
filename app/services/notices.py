@@ -1,17 +1,20 @@
 """The bell: which notices a person has, which are new to them, and opening it.
 
 Shelf works each notice out elsewhere (borrow requests, overdue loans, price
-drops, announced volumes, a newer version, Trash, missing covers). This module
+drops, announced volumes, an update of Shelf, a newer version, Trash, missing covers). This module
 only gathers them for one person in the active library and remembers what that
 person has seen. Nothing is stored per notice: a notice goes when its cause
 goes.
 
-Two `user_settings` rows for each person:
+Up to four `user_settings` rows for each person:
 
 - `bell_seen.<household id>`: JSON with the highest `request`, `loan`, `price`
   and `release` id listed so far, and `at`, the UTC moment the bell was last
   opened there. One row for each library.
 - `bell_seen_version`: the newest version listed, for the whole server.
+- `bell_seen_update`: the version whose "Shelf was updated to" was listed last.
+- `update_notes_seen`: the version that ran when this person last opened the
+  version page after an update. It takes that notice off their list.
 
 No row, or one that does not hold exactly that, means nothing was seen.
 
@@ -44,6 +47,8 @@ from app.version import Build
 
 DROPS_NAMED = 5
 VERSION_KEY = "bell_seen_version"
+UPDATE_KEY = "bell_seen_update"
+NOTES_KEY = "update_notes_seen"
 
 _MOMENT_SQL = "SELECT strftime('%Y-%m-%d %H:%M:%f', 'now')"
 
@@ -64,8 +69,8 @@ def kinds(user: dict | None) -> frozenset[str]:
 
     No query of its own, but a cold flag cache makes `feature_enabled` open a
     connection and perhaps log. So ask before opening one, and pass the answer
-    on. A server admin always has `version`; with the update check off it
-    answers nothing.
+    on. A server admin always has `updated` and `version`; with the update
+    check off the second answers nothing.
     """
     if not user or not user.get("household_id"):
         return frozenset()
@@ -81,7 +86,7 @@ def kinds(user: dict | None) -> frozenset[str]:
     if user.get("role") == "admin":
         found.add("trash")
     if user.get("is_server_admin"):
-        found.add("version")
+        found |= {"updated", "version"}
     return frozenset(found)
 
 
@@ -96,6 +101,8 @@ def has_new(db, user: dict, allowed: frozenset[str], build: Build) -> bool:
     if "requests" in allowed and borrow_requests.any_actionable_after(db, seen.request):
         return True
     if "overdue" in allowed and _overdue(db, seen, moment)[2]:
+        return True
+    if "updated" in allowed and was_updated(db, user, build) and _update_is_new(db, user, build):
         return True
     if "version" in allowed:
         version = update_check.newest(db, build)
@@ -113,7 +120,7 @@ def open_bell(db, user: dict, allowed: frozenset[str], build: Build) -> list[dic
     Call it inside `BEGIN IMMEDIATE`, with the account and the membership
     checked again there. Each entry has `kind`, `new` and `path` (without the
     base path), then what its sentence needs: `count`, or `title`, `previous`
-    and `price` as numbers, or `version` and `running`. `more_prices` leads
+    and `price` as numbers, or `version`, and `running` for a newer one. `more_prices` leads
     nowhere (`path` is None): it holds the remaining `drops`, each with its own
     `path`, `new` and the words of a `price`. A stored id never goes down, or a notice whose item comes back would be announced twice.
     """
@@ -152,6 +159,9 @@ def open_bell(db, user: dict, allowed: frozenset[str], build: Build) -> list[dic
         if recent:
             add("releases", recent[0]["id"] > seen.release, "/upcoming", count=len(recent))
             top["release"] = max(seen.release, recent[0]["id"])
+    if "updated" in allowed and was_updated(db, user, build):
+        add("updated", _update_is_new(db, user, build), "/settings/version#releases", version=build.number)
+        user_settings.put(db, user["id"], UPDATE_KEY, build.number)
     if "version" in allowed:
         version = update_check.newest(db, build)
         if version:
@@ -195,6 +205,26 @@ def _version_is_new(db, user: dict, version: str) -> bool:
     before = _seen_version(db, user)
     return ((before is None or release_notes.parts(version) > before)
             and not update_check.is_dismissed(db, user["id"], version))
+
+
+def was_updated(db, user: dict, build: Build) -> bool:
+    """Was Shelf updated to this copy, and has this server admin not opened the
+    version page since? A first start, a downgrade and an unknown version are no
+    update (`release_notes.updated_from`)."""
+    return (release_notes.updated_from(db, build) is not None
+            and _stored(db, user, NOTES_KEY) != build.number.encode())
+
+
+def _update_is_new(db, user: dict, build: Build) -> bool:
+    return _stored(db, user, UPDATE_KEY) != build.number.encode()
+
+
+def close_update(db, user: dict, build: Build) -> None:
+    """The person has the version page open: take "Shelf was updated to" off
+    their list. Call it inside `BEGIN IMMEDIATE`. Without that notice it writes
+    nothing."""
+    if was_updated(db, user, build):
+        user_settings.put(db, user["id"], NOTES_KEY, build.number)
 
 
 # --- What was seen ---

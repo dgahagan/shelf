@@ -104,6 +104,14 @@ class TestWhichVersionRanBefore:
         _store(app_version="1.1.0", app_version_previous=previous)
         assert _from("1.1.0") is None
 
+    @pytest.mark.parametrize("key", ["app_version", "app_version_previous"])
+    def test_a_stored_text_that_is_not_utf8_reads_as_absent(self, key):
+        """The bell reads both rows on every page; the driver would raise."""
+        _store(app_version="1.1.0", app_version_previous="1.0.0")
+        with get_db() as db:
+            db.execute("UPDATE settings SET value = CAST(x'80' AS TEXT) WHERE key = ?", (key,))
+        assert _from("1.1.0") is None
+
     def test_a_restored_backup_counts_from_the_next_start(self):
         # The backup was made by 1.1.0, which had been updated from 1.0.0.
         _store(app_version="1.1.0", app_version_previous="1.0.0")
@@ -205,10 +213,15 @@ class TestReduceNotes:
             ("item", "Item"), ("text", "| a | b |"), ("text", "| 1 | 2 |"), ("text", "After"),
         ]
 
+    def test_single_stars_around_words_go(self):
+        assert release_notes.reduce_notes("- The page *What\n  changed*, and *here*.") == [
+            ("item", "The page What changed, and here."),
+        ]
+
     def test_anything_else_stays_as_written(self):
-        body = "> A *quote* & <b>tag</b>\n\n1. One [not a link] _x_\n\n#### Deep\n\n```\n"
+        body = "> A quote & <b>tag</b>, 2 * 3 * 4, a*b*c\n\n1. One [not a link] _x_\n\n#### Deep\n\n```\n"
         assert release_notes.reduce_notes(body) == [
-            ("text", "> A *quote* & <b>tag</b>"), ("text", "1. One [not a link] _x_"),
+            ("text", "> A quote & <b>tag</b>, 2 * 3 * 4, a*b*c"), ("text", "1. One [not a link] _x_"),
             ("text", "#### Deep"),
         ]
 

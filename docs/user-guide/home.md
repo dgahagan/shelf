@@ -36,12 +36,13 @@ The bell at the top of every page gathers what may need your attention in the li
 | [Overdue loans](lending.md#reminders) | owners and members | yes |
 | [Price drops](wishlist-and-store-mode.md#price-alerts) on your wishlist, from the last 14 days | owners and members | yes |
 | [New volumes](series.md#watching-for-new-volumes) announced in the last 14 days, in the series you watch | owners and members | yes |
+| [Shelf was updated](settings.md#updates), until you open the page that says what changed | server admins | yes |
 | [A newer version of Shelf](settings.md#updates), while the update check is on | server admins | yes |
 | Items that have been in Trash longer than the retention window | owners | no |
 | Items with [no cover](items.md#the-review-queue) | owners and members | no |
 
-- Opening the bell marks everything in it as seen, for you and in this library only. Other people keep their own dot, and so do your other libraries. The version notice is the exception: once seen, it is seen in all your libraries.
-- What is new carries the word **New** the first time you open the bell. A notice stays in the list, without the word, until its cause is gone: the request is answered, the loan is back, the price has risen again or the book has left the wishlist, or the 14 days are over.
+- Opening the bell marks everything in it as seen, for you and in this library only. Other people keep their own dot, and so do your other libraries. The two notices about Shelf itself are the exception: once seen, they are seen in all your libraries.
+- What is new carries the word **New** the first time you open the bell. A notice stays in the list, without the word, until its cause is gone: the request is answered, the loan is back, the price has risen again or the book has left the wishlist, you have opened the page that says what changed in Shelf, or the 14 days are over.
 - Up to five price drops are named. The line below them, such as "and 2 more price drops", opens the rest in the same list. Each one leads to its book.
 - The dot changes when a page loads. A page you leave open does not update by itself.
 - A feature that is switched off in Settings has no notice. A page that is only hidden from the navigation bar still has one.

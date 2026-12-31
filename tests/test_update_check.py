@@ -20,7 +20,7 @@ from app.services.update_check import _ask as real_ask
 from app.version import Build
 
 KEYS = ("update_check", "update_check_tried", "update_check_result", "update_check_answer")
-URL = "https://api.github.com/repos/dgahagan/shelf/releases/latest"
+URL = "https://api.github.com/repos/dgahagan/shelf/releases?per_page=100"
 OLD = json.dumps({"version": "0.1.0", "notes": "old"})
 
 
@@ -58,7 +58,7 @@ def answers(monkeypatch):
             await asyncio.sleep(0)
             if during:
                 during()
-            return status, json.dumps(_release()).encode() if body is None else body
+            return status, json.dumps([_release()]).encode() if body is None else body
 
         monkeypatch.setattr(update_check, "_ask", _stub)
         return calls
@@ -94,10 +94,10 @@ async def test_a_new_database_is_off(update_check_calls):
     assert update_check_calls == [] and _rows() == {}
 
 
-def test_switching_off_keeps_only_the_time():
+def test_switching_off_forgets_the_answer():
     _store(update_check="1", update_check_tried="5", update_check_result="ok", update_check_answer=OLD)
     _switch(False)
-    assert _rows() == {"update_check_tried": "5"}
+    assert _rows() == {"update_check_tried": "5", "update_check_result": "forgotten"}
 
 
 async def test_off_and_on_again_buys_no_second_request(answers):
@@ -127,7 +127,8 @@ async def test_a_press_while_off_asks_once_and_leaves_the_switch(answers, switch
     assert len(calls) == 1
     rows = _rows()
     assert abs(time.time() - float(rows.pop("update_check_tried"))) < 60
-    assert json.loads(rows.pop("update_check_answer")) == {"version": "9.8.7", "notes": "- New"}
+    answer = json.loads(rows.pop("update_check_answer"))
+    assert (answer["version"], answer["notes"]) == ("9.8.7", "- New")
     assert rows == {**before, "update_check_result": "ok"}
 
 
@@ -145,12 +146,13 @@ async def test_the_first_daily_check_comes_a_day_after_the_press(answers, monkey
     assert len(calls) == 2
 
 
-async def test_saving_as_off_after_a_press_keeps_only_the_time(answers):
+async def test_saving_as_off_after_a_press_forgets_the_answer(answers):
     answers()
     await _press()
     assert set(_rows()) == {"update_check_tried", "update_check_result", "update_check_answer"}
     _switch(False)
-    assert set(_rows()) == {"update_check_tried"}
+    assert _rows().keys() == {"update_check_tried", "update_check_result"}
+    assert _state().result is None and not _state().is_waiting
 
 
 # --- One request at a time ---
@@ -267,7 +269,7 @@ async def test_a_time_that_is_none_is_due_and_overwritten(answers, tried):
 
 
 async def test_one_plain_request_is_sent(github):
-    github.respond(json=_release())
+    github.respond(json=[_release()])
     _switch(True)
     assert await update_check.check(update_check.MINUTE) == "claimed"
     assert github.call_count == 1
@@ -301,10 +303,11 @@ async def _outcome(caplog):
 
 @pytest.mark.parametrize("notes, kept", [("- New\n", "- New\n"), (None, ""), ("", ""), ("ü 😀 <b>", "ü 😀 <b>")])
 async def test_a_usable_answer_is_stored(github, caplog, notes, kept):
-    github.respond(json=_release(body=notes))
+    github.respond(json=[_release(body=notes)])
     result, answer = await _outcome(caplog)
     assert result == "ok"
-    assert json.loads(answer) == {"version": "9.8.7", "notes": kept}
+    answer = json.loads(answer)
+    assert (answer["version"], answer["notes"]) == ("9.8.7", kept)
 
 
 BAD_FIELDS = [
@@ -318,7 +321,7 @@ BAD_FIELDS = [
 
 @pytest.mark.parametrize("changes", BAD_FIELDS, ids=repr)
 async def test_a_bad_field_is_refused(github, caplog, changes):
-    github.respond(content=json.dumps(_release(**changes)).encode())
+    github.respond(content=json.dumps([_release(**changes)]).encode())
     assert await _outcome(caplog) == ("unusable", OLD)
 
 
@@ -326,7 +329,7 @@ async def test_a_bad_field_is_refused(github, caplog, changes):
 async def test_a_missing_field_is_refused(github, caplog, field):
     data = _release()
     del data[field]
-    github.respond(json=data)
+    github.respond(json=[data])
     assert await _outcome(caplog) == ("unusable", OLD)
 
 
@@ -334,7 +337,9 @@ async def test_a_missing_field_is_refused(github, caplog, field):
     pytest.param(b"", id="empty"),
     pytest.param(b"<html>", id="html"),
     pytest.param(b"null", id="null"),
-    pytest.param(b"[]", id="list"),
+    pytest.param(b"[]", id="empty list"),
+    pytest.param(b"[null]", id="list of nothing"),
+    pytest.param(json.dumps(_release()).encode(), id="one release, no list"),
     pytest.param(b"\xff\xfe\xfa", id="not text"),
     pytest.param(b"[" * 60_000, id="deep"),
     pytest.param(b'{"id": ' + b"9" * 5000 + b"}", id="long number"),
@@ -347,7 +352,7 @@ async def test_a_body_that_is_no_release_is_refused(github, caplog, body):
 @pytest.mark.parametrize("status", [201, 204, 301, 302, 403, 404, 429, 500, 503])
 async def test_any_other_status_is_refused(github, caplog, status):
     headers = {"location": "https://elsewhere.test/"} if status in (301, 302) else {}
-    github.respond(status, json=_release(), headers=headers)
+    github.respond(status, json=[_release()], headers=headers)
     assert await _outcome(caplog) == ("unusable", OLD)
     assert github.call_count == 1  # neither retried nor followed
 
@@ -366,9 +371,10 @@ class _Pieces(httpx.AsyncByteStream):
 @pytest.mark.parametrize("with_length", [True, False])
 @pytest.mark.parametrize("extra, result", [(0, "ok"), (1, "unusable")])
 async def test_the_size_limit(github, caplog, with_length, extra, result):
-    empty = len(json.dumps(_release(body="")).encode())
-    body = json.dumps(_release(body="x" * (64 * 1024 - empty + extra))).encode()
-    assert len(body) == 64 * 1024 + extra
+    limit = 2 * 1024 * 1024
+    empty = len(json.dumps([_release(body="")]).encode())
+    body = json.dumps([_release(body="x" * (limit - empty + extra))]).encode()
+    assert len(body) == limit + extra
     if with_length:
         github.respond(content=body)
     else:
@@ -381,7 +387,7 @@ async def test_an_answer_that_trickles_in_is_cut_off(github, caplog, monkeypatch
     """Each piece is quick, so only the total limit can end it."""
     assert update_check.TOTAL_SECONDS == 10
     monkeypatch.setattr(update_check, "TOTAL_SECONDS", 0.2)
-    body = json.dumps(_release()).encode()
+    body = json.dumps([_release()]).encode()
     github.mock(return_value=httpx.Response(200, stream=_Pieces(body, 2, wait=0.03)))
     assert await _outcome(caplog) == ("unreachable", OLD)
 
@@ -418,7 +424,8 @@ async def test_a_daily_answer_after_switching_off_is_not_saved(answers):
     _store(update_check="1", update_check_answer=OLD)
     await update_check.run_if_due()  # the job's own call, so that its flag counts
     assert len(calls) == 1
-    assert set(_rows()) == {"update_check_tried"}
+    assert _rows().keys() == {"update_check_tried", "update_check_result"}
+    assert _state().result is None and not _state().is_waiting
 
 
 async def test_the_answer_of_a_press_after_switching_off_is_saved(answers):
@@ -520,12 +527,17 @@ def test_versions_compare_as_numbers(stored, running, shown):
 
 
 def test_a_newer_version_comes_with_its_notes_and_links():
+    """The stored form is the one Shelf wrote before 0.182.0: one version, and
+    nothing about the versions before it."""
     _store(update_check="1", update_check_answer=_answer("1.2.0", "### Added\n- **One** [x](https://x.test)"))
+    url = "https://github.com/dgahagan/shelf/releases/tag/v1.2.0"
     assert _newer("1.1.0") == update_check.Newer(
         version="1.2.0",
         running_version="1.1.0",
-        notes=[("heading", "Added"), ("item", "One x")],
-        release_url="https://github.com/dgahagan/shelf/releases/tag/v1.2.0",
+        releases=[update_check.NewerRelease("1.2.0", [("heading", "Added"), ("item", "One x")], url)],
+        is_complete=False,
+        found=None,
+        release_url=url,
         upgrade_url="https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md",
     )
 
@@ -628,6 +640,118 @@ def test_an_unreadable_result_reads_as_absent(result):
     rows = {} if result is None else {"update_check_result": result}
     _store(update_check="1", update_check_tried="1700000000", update_check_answer=_answer("1.2.0"), **rows)
     assert _state() == update_check.State(is_on=True, tried="2023-11-14 22:13 UTC")
+
+
+# --- Every version in between ---
+
+
+def _listed(*numbers, **changes):
+    return [_release(tag_name=f"v{n}", body=f"- In {n}", **changes) for n in numbers]
+
+
+async def _check(github, monkeypatch, running, releases):
+    """What is stored after a check by a copy of version `running`."""
+    monkeypatch.setattr(version, "_build", _build(running))
+    github.respond(json=releases)
+    assert await _press() == "claimed"
+    return json.loads(_rows()["update_check_answer"])
+
+
+def _shown(running):
+    newer = _newer(running)
+    return [release.number for release in newer.releases], newer.is_complete
+
+
+async def test_every_version_since_the_running_one_is_kept(github, monkeypatch):
+    """By number and not in GitHub's order, without what is no published version."""
+    before = time.time()
+    stored = await _check(github, monkeypatch, "1.9.0", [
+        *_listed("1.11.0"), *_listed("3.0.0", draft=True), *_listed("2.0.0", prerelease=True),
+        *_listed("1.12.0", "1.10.0"), _release(tag_name="demo-files"), *_listed("1.9.0", "1.8.0")])
+    assert github.call_count == 1
+    assert before <= stored.pop("at") <= time.time()
+    assert stored == {
+        "version": "1.12.0", "notes": "- In 1.12.0", "reaches": "1.9.0",
+        "earlier": [{"version": "1.11.0", "notes": "- In 1.11.0"}, {"version": "1.10.0", "notes": "- In 1.10.0"}]}
+    assert _shown("1.9.0") == (["1.12.0", "1.11.0", "1.10.0"], True)
+    assert _newer("1.9.0").releases[1] == update_check.NewerRelease(
+        "1.11.0", [("item", "In 1.11.0")], "https://github.com/dgahagan/shelf/releases/tag/v1.11.0")
+
+
+async def test_a_list_that_does_not_reach_the_running_version_says_so(github, monkeypatch):
+    stored = await _check(github, monkeypatch, "1.0.0", _listed("1.9.0", "1.8.0", "1.7.0"))
+    assert stored["reaches"] == "1.7.0"
+    assert _shown("1.0.0") == (["1.9.0", "1.8.0", "1.7.0"], False)
+    # Updated half-way since: what is left has no gap.
+    assert _shown("1.7.0") == (["1.9.0", "1.8.0"], True)
+
+
+async def test_a_downgrade_after_the_check_leaves_a_gap(github, monkeypatch):
+    await _check(github, monkeypatch, "1.8.0", _listed("1.9.0", "1.8.0", "1.7.0"))
+    assert _shown("1.8.0") == (["1.9.0"], True)
+    assert _shown("1.6.0") == (["1.9.0"], False)
+
+
+@pytest.mark.parametrize("running", [None, "1.9.0", "2.0.0"])
+async def test_a_copy_that_is_unknown_or_not_older_keeps_only_the_newest(github, monkeypatch, running):
+    stored = await _check(github, monkeypatch, running, _listed("1.9.0", "1.8.0"))
+    assert (stored["version"], stored["earlier"]) == ("1.9.0", [])
+    assert _newer(running) is None
+
+
+async def test_one_unusable_release_refuses_the_list(github, monkeypatch, caplog):
+    """Leaving it out would hide a hole."""
+    github.respond(json=[*_listed("1.9.0"), _release(tag_name="v1.8.0", body=5), *_listed("1.7.0")])
+    assert await _outcome(caplog) == ("unusable", OLD)
+
+
+GOOD = {"version": "1.9.0", "notes": "- New", "earlier": [{"version": "1.8.0", "notes": "- x"}],
+        "reaches": "1.0.0", "at": 1700000000.5}
+
+
+def test_the_stored_form_that_the_next_cases_damage():
+    _store(update_check_answer=json.dumps(GOOD))
+    assert _shown("1.0.0") == (["1.9.0", "1.8.0"], True)
+    assert _newer("1.0.0").found == "2023-11-14 22:13 UTC"
+
+
+@pytest.mark.parametrize("damage", [
+    {"earlier": None}, {"earlier": {}}, {"earlier": [None]}, {"earlier": [{"version": "1.8.0"}]},
+    {"earlier": [{"version": "<b>", "notes": ""}]}, {"earlier": [{"version": "1.8.0", "notes": "\ud800"}]},
+    {"reaches": None}, {"reaches": 1}, {"reaches": "1.0"},
+], ids=repr)
+def test_damage_beside_a_good_version_shows_that_version_and_the_gap(damage):
+    _store(update_check_answer=json.dumps({**GOOD, **damage}))
+    assert _shown("1.0.0") == (["1.9.0"], False)
+
+
+@pytest.mark.parametrize("at", [None, True, "1700000000", 1e300, float("nan"), []], ids=repr)
+def test_a_damaged_time_is_not_shown(at):
+    _store(update_check_answer=json.dumps({**GOOD, "at": at}))
+    assert _newer("1.0.0").found is None
+    assert _shown("1.0.0") == (["1.9.0", "1.8.0"], True)
+
+
+async def test_shelf_0_181_reads_what_is_stored_now(github, monkeypatch):
+    """After a downgrade. It took these two keys and looked at no other."""
+    stored = await _check(github, monkeypatch, "1.0.0", _listed("1.9.0", "1.8.0"))
+    assert update_check._checked(stored.get("version"), stored.get("notes")) == ("1.9.0", "- In 1.9.0")
+
+
+def test_home_reduces_no_notes(admin_user, monkeypatch):
+    _store(update_check="1", update_check_answer=json.dumps(GOOD))
+    monkeypatch.setattr(update_check.release_notes, "reduce_notes",
+                        lambda notes: pytest.fail("the notes were reduced"))
+    assert _on_home(admin_user) == "1.9.0"
+
+
+@pytest.mark.parametrize("age, waiting", [(0, True), (19, True), (21, False), (-5, False)])
+def test_waiting_for_an_answer(monkeypatch, age, waiting):
+    monkeypatch.setattr(update_check.time, "time", lambda: 1_800_000_000.0)
+    _store(update_check="1", update_check_tried=str(1_800_000_000.0 - age))
+    assert _state().is_waiting is waiting
+    _store(update_check_result="unreachable")
+    assert _state().is_waiting is False
 
 
 # --- Dismissing ---

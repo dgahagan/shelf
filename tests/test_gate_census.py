@@ -43,6 +43,7 @@ INSTANCE = {
     ("POST", "/settings/version/updates"),
     ("POST", "/settings/version/check"),
     ("POST", "/settings/version/dismiss"),
+    ("POST", "/settings/version/seen"),
     ("POST", "/api/hardcover/schedule"),
     ("POST", "/api/hardcover/test"),
     ("POST", "/api/igdb/test-key"),

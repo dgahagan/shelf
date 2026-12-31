@@ -40,7 +40,10 @@
         <form method="post" action="{{ base_path }}/settings/version/updates" autocomplete="off" class="space-y-3">
             {% set updates_on = updates.is_on %}
             {% include "fragments/update_check_box.html" %}
-            <button type="submit" data-testid="updates-save" class="px-4 py-2 bg-shelf-accent hover:bg-shelf-accent2 text-white text-sm font-medium rounded-lg transition-colors">{{ _('Save') }}</button>
+            {% if update_notice or updates.newest %}
+            <p id="updates-forget" data-testid="updates-forget" class="text-sm text-shelf-muted">{{ _('If you save with the box not ticked, Shelf forgets the newer version it found.') }}</p>
+            {% endif %}
+            <button type="submit" data-testid="updates-save"{% if update_notice or updates.newest %} aria-describedby="updates-forget"{% endif %} class="px-4 py-2 bg-shelf-accent hover:bg-shelf-accent2 text-white text-sm font-medium rounded-lg transition-colors">{{ _('Save') }}</button>
         </form>
 
         <div class="pt-4 border-t border-shelf-border space-y-3">
@@ -50,7 +53,8 @@
             <p class="text-sm" data-testid="updates-state">
                 {%- if not updates.tried %}{{ _('Shelf has not asked yet. The first check runs within a few minutes.') }}
                 {%- else %}{{ _('Last tried %(time)s.', time=updates.tried) }}
-                    {%- if updates.result == 'unreachable' %} {{ _('GitHub could not be reached.') }}
+                    {%- if updates.is_waiting %} {{ _('GitHub has not answered yet.') }}
+                    {%- elif updates.result == 'unreachable' %} {{ _('GitHub could not be reached.') }}
                     {%- elif updates.result == 'unusable' %} {{ _('GitHub gave no answer that Shelf can use.') }}
                     {%- elif updates.newest %} {{ _('The newest version is %(version)s.', version=updates.newest) }}
                     {%- elif updates.result == 'ok' and not update_notice %} {{ _('There is no newer version.') }}
@@ -59,7 +63,11 @@
             </p>
             {% endif %}
             {% if pressed_too_early %}
-            <p class="text-sm" data-testid="updates-wait">{{ _('Shelf asked GitHub less than a minute ago. Wait a minute, then try again.') }}</p>
+            <p class="text-sm" data-testid="updates-wait">
+                {%- if updates.is_waiting %}{{ _('Shelf is already asking GitHub. Reload this page in a few seconds to see the answer.') }}
+                {%- else %}{{ _('Shelf asked GitHub less than a minute ago. Wait a minute, then try again.') }}
+                {%- endif -%}
+            </p>
             {% endif %}
             {# What a press sends, for while the daily check is off. While it is on,
                the line under the box already says it. #}
@@ -74,21 +82,45 @@
         {% if update_notice %}
         <div class="pt-4 border-t border-shelf-border space-y-3" data-testid="updates-notice">
             <p class="font-semibold">{{ _('Shelf %(version)s is available. You run %(running)s.', version=update_notice.version, running=update_notice.running_version) }}</p>
+            {# After a check that brought nothing, the time above is not this version's. #}
+            {% if updates.result != 'ok' %}
+            <p class="text-sm text-shelf-muted" data-testid="updates-found">
+                {%- if update_notice.found %}{{ _('Shelf found it at the check of %(time)s.', time=update_notice.found) }}
+                {%- else %}{{ _('Shelf found it at an earlier check.') }}
+                {%- endif -%}
+            </p>
+            {% endif %}
             <p class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
                 <a href="{{ update_notice.release_url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('Version %(version)s on GitHub', version=update_notice.version) }}</a>
                 <a href="{{ update_notice.upgrade_url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('How to update') }}</a>
             </p>
-            {% if update_notice.notes %}
-            <div lang="en" class="space-y-2 text-sm wrap-anywhere" data-testid="updates-notes">
-                {{ note_lines(update_notice.notes) }}
+            <div data-testid="updates-notes" class="border-b border-shelf-border">
+                {% for release in update_notice.releases %}
+                <details class="border-t border-shelf-border text-sm wrap-anywhere" data-testid="newer-{{ release.number }}"{% if loop.first %} open{% endif %}>
+                    <summary class="py-2 text-base font-semibold cursor-pointer">{{ release.number }}</summary>
+                    {% if release.notes %}
+                    <div lang="en" class="space-y-2">
+                        {{ note_lines(release.notes) }}
+                    </div>
+                    {% else %}
+                    <p>{{ _('This version has no notes.') }}</p>
+                    {% endif %}
+                    {# The newest one's link stands above. #}
+                    <p class="pb-3{% if not loop.first %} pt-3{% endif %}">{% if not loop.first %}<a href="{{ release.url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('Version %(version)s on GitHub', version=release.number) }}</a>{% endif %}</p>
+                </details>
+                {% endfor %}
             </div>
+            {% if not update_notice.is_complete %}
+            <p class="text-sm" data-testid="updates-gap">{{ _('There may be more versions between %(running)s and %(oldest)s. Shelf does not have their notes.', running=update_notice.running_version, oldest=update_notice.releases[-1].number) }}
+                <a href="{{ changelog_url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('All changes on GitHub') }}</a></p>
             {% endif %}
         </div>
         {% endif %}
     </section>
 
     {% if releases %}
-    <div class="space-y-3">
+    <section id="releases" aria-labelledby="releases-heading" class="space-y-3 scroll-mt-20">
+        <h2 id="releases-heading" class="text-lg font-semibold">{{ _('This version and earlier ones') }}</h2>
         {% for release in releases %}
         <details class="bg-shelf-card border border-shelf-border rounded-xl px-4 text-sm wrap-anywhere" data-testid="release-{{ release.number }}"{% if loop.first %} open{% endif %}>
             <summary class="py-3 text-base font-semibold cursor-pointer">{{ release.number }} <span class="ml-2 text-sm font-normal text-shelf-muted">{{ release.date }}</span>{% if release.is_new %} <span class="ml-2 text-sm text-shelf-accent2">{{ _('New') }}</span>{% endif %}</summary>
@@ -98,7 +130,13 @@
             <p class="py-3"><a href="{{ release.url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('Version %(version)s on GitHub', version=release.number) }}</a></p>
         </details>
         {% endfor %}
-    </div>
+    </section>
+    {% endif %}
+
+    {# The person is reading what changed, so the bell need not list the update
+       any longer. #}
+    {% if close_notice %}
+    <div hx-post="{{ base_path }}/settings/version/seen" hx-trigger="load" hx-swap="none"></div>
     {% endif %}
 
     <p class="text-sm"><a href="{{ releases_url }}" target="_blank" rel="noopener" class="text-shelf-accent2 hover:underline">{{ _('All versions on GitHub') }}</a></p>

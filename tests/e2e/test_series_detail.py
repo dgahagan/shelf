@@ -6,6 +6,7 @@ server's database is shared by the whole session.
 import json
 import sqlite3
 import re
+import time
 from pathlib import Path
 from urllib.parse import quote, unquote
 
@@ -883,6 +884,10 @@ def test_a_refresh_during_a_restore_counts_the_book_once(server_factory, browser
         card.get_by_test_id("series-missing-row").filter(has_text="#2").get_by_role("button", name="+ Wishlist").click()
     card.get_by_test_id("check-series").click()
     expect(card.get_by_test_id("series-missing-row")).to_have_count(1)
+    # The server's answer may still be on its way to the handler above.
+    deadline = time.monotonic() + 15
+    while not held and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
     [(route, reply)] = held
     assert reply.json()["owned"] is True
     route.fulfill(response=reply)

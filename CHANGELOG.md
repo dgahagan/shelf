@@ -4,6 +4,26 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.182.0] - 2026-12-31
+
+Shelf now tells you more about its own updates: what you would get before you update, and that it was updated after.
+
+### Added
+
+- **The notes of every version you would get.** When the update check or **Check now** finds a newer version, the page
+  *What changed* shows the notes of each version since yours, not only the newest. Shelf reads the latest 100 versions; if
+  yours is older, the page says that there may be more. It is still one request to GitHub, and it does not say which
+  version you run. Asked for by [@GpsM2](https://github.com/GpsM2) in [#327](https://github.com/dgahagan/shelf/issues/327).
+- **The bell says when Shelf was updated**, for server admins. The line leads to what changed, and goes once you have
+  opened that page. Asked for by [@GpsM2](https://github.com/GpsM2) in
+  [#327](https://github.com/dgahagan/shelf/issues/327).
+
+### Changed
+
+- A second press on **Check now** while GitHub has not answered yet says so.
+- When a check fails, the page says when Shelf found the newer version that it still shows.
+- While the page shows a newer version, it says that **Save** with the box not ticked makes Shelf forget it.
+
 ## [0.181.1] - 2026-12-31
 
 ### Fixed
@@ -11475,6 +11495,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.182.0]: https://github.com/dgahagan/shelf/releases/tag/v0.182.0
 [0.181.1]: https://github.com/dgahagan/shelf/releases/tag/v0.181.1
 [0.181.0]: https://github.com/dgahagan/shelf/releases/tag/v0.181.0
 [0.180.0]: https://github.com/dgahagan/shelf/releases/tag/v0.180.0

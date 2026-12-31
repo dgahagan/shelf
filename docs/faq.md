@@ -15,7 +15,7 @@ which had just named them. Photo Intake
 also sends the photo to whichever vision provider you configured — choose
 Ollama for fully local. Share links are served by *your* server.
 The optional daily update check, off by default, asks GitHub once a day for the
-newest version of Shelf. A server admin can also press **Check now**, which asks
+latest versions of Shelf and their notes. A server admin can also press **Check now**, which asks
 once, even while the daily check is off. Both times GitHub sees this server's
 address, the time, and that the request comes from Shelf. It does not see which
 version you run, or anything about your library.

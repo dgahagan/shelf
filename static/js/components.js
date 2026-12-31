@@ -90,6 +90,8 @@ document.addEventListener('alpine:init', function () {
                 htmx.trigger(this.$refs.list, 'bell-open');
             },
             close() { this.open = false },
+            // The version page closed the last notice that was new.
+            quiet() { this.fresh = false },
             // Runs before every other Escape handler. While the bell is open,
             // the press belongs to it alone: Browse would leave Select mode.
             escape(e) {

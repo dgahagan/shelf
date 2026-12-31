@@ -338,7 +338,8 @@ the feature flags, with no query of its own; it is false for a viewer who is
 not a server admin, and while reading as a managed reader, because opening the
 bell marks the guardian's notices as seen. `.new` decides the dot on one
 connection per full page: `notices.has_new` stops at the first notice that is
-new, in the order requests, overdue loans, version, price drops, new volumes.
+new, in the order requests, overdue loans, an update of Shelf, a newer version,
+price drops, new volumes.
 Trash and missing covers are never asked, since they never light it. Two reads
 are shaped for this. `price_alerts.recent_drops` starts from the wishlist and
 walks `idx_price_history_item`. `release_radar.iter_recent` looks up one series
@@ -347,6 +348,12 @@ every watched series and must not run on a page load. There is no cache: with
 everything seen a page of a 5,000-item library pays about 4 ms, half of it for
 opening the connection, and a cache would have to be cleared for each person by
 every writer of a loan, a request, a price or an announcement. A failed read logs one warning and gives no dot.
+
+"Shelf was updated to" is worked out like the rest: `release_notes.updated_from()`
+names an earlier version, and this server admin has not opened the version page
+since. The page tells that with `POST /settings/version/seen`, which htmx sends once
+the page is open, because a GET must not write. It does so only while the notice
+stands, and never while reading as someone.
 
 `POST /api/notices/open` returns the list and marks it as seen in one
 `BEGIN IMMEDIATE`. It is a POST because a GET must not write, and because a GET
@@ -830,7 +837,7 @@ be turned off.
   into (kind, text) pairs without links, bold or code marks, and the template
   prints them with its normal escaping. Nothing is marked safe, and these notes
   need no network call. The link pattern must stay linear on hostile text, because
-  the notes of a newer version come from outside.
+  the notes of newer versions come from outside.
 - **Shelf asks for a newer version by itself only while a server admin has the
   daily check on. A press on Check now asks once, whatever the switch says.**
   `app/services/update_check.py` holds all of it: the rows, the one request, the
@@ -838,7 +845,8 @@ be turned off.
   `update_check` (only `1` is on; an absent row is off, so it is not a feature
   flag), `update_check_tried` (the time of the last attempt),
   `update_check_result` (`ok`, `unreachable` or `unusable`) and
-  `update_check_answer` (JSON, the version and the notes as GitHub sent them). One
+  `update_check_answer` (JSON: the newest `version` and its `notes` as GitHub sent
+  them, `earlier`, `reaches` and `at`; see below). One
   `user_settings` row for each server admin, `update_check_dismissed`, holds the
   version whose Home card they hid. Three forms write the switch: the version page,
   `/setup` (in the transaction that creates the account) and the feature guide,
@@ -859,10 +867,24 @@ be turned off.
     off. `newer()` and `state()` (the version page) do not ask, so an answer found
     by a press shows there only. Saving the switch as off deletes the result and
     the answer and keeps the time.
-  - **The request** is one GET to `api.github.com` with a fixed User-Agent: no
-    retry, no redirect, 64 KB, ten seconds in total. It carries no installed
-    version. `config.update_check_url()` names the address. It has no row in
+  - **The request** is one GET to `api.github.com` with a fixed User-Agent, for one
+    page of the hundred latest releases: no second page, no retry, no redirect,
+    2 MB, ten seconds in total. It carries no installed version, so every copy
+    sends the same request. `config.update_check_url()` names the address. It has no row in
     `HOST_RATE_LIMITS`, because the claim is the limit.
+  - **The versions in between are chosen here, not by GitHub.** `_read_answer()`
+    leaves out drafts, prereleases and tags that are no version, and sorts by
+    number. A release with unusable notes refuses the whole answer, because leaving
+    it out would hide a hole. `_since()` keeps the newest and, as `earlier`, those
+    above the running version. `reaches` is the oldest version from which that list
+    has no gap: the running one, or the last one listed when the page did not go
+    back that far. While the running version is below it, or the row has no
+    `reaches`, the page says that there may be more versions and links the
+    changelog. Shelf before 0.182.0 wrote and read only `version` and `notes`, so
+    either side of an update or a downgrade reads the other's row.
+  - **A result belongs to its attempt.** No result, less than 20 seconds after the
+    attempt, means that GitHub has not answered yet. While the last attempt did
+    not bring the stored version, the page dates that version with `at`.
   - **Fresh and stored answers pass the same validation** (`_checked()`), so a
     hand-edited row shows nothing and breaks no page. `newer()` compares with the
     running version each time it is shown, so an update takes the notice away. The
@@ -2141,7 +2163,9 @@ through `app/services/reading_goals.py` and keyed by library because its count
 is — see *Households → Personal state*, `bell_seen.<household id>`, JSON with
 the highest request, loan, price and announcement id the bell has listed to
 this person in that library and the time of the last opening, and
-`bell_seen_version`, the newest version it has listed, both written only by
+`bell_seen_version`, the newest version it has listed, `bell_seen_update`, the
+version whose update it listed last, and `update_notes_seen`, the version that ran
+when this person last opened the version page after an update, all written only by
 `app/services/notices.py`, which reads a damaged row as nothing seen;
 `app/services/user_settings.py`), `users` (with
 `is_server_admin`, the instance flag, `managed`, set on a managed reader that
@@ -6244,7 +6268,7 @@ in-memory library (`_hardcover_answer`) and records each request, so a saved
 token's pushes and syncs in E2E land on the stub, never on Hardcover. Pacing
 is keyed on the URL's host, so the stub is unpaced.
 `SHELF_UPDATE_CHECK_URL` (`config.update_check_url()`) is in that block too. The
-stub answers the update check with version 999.0.0, but no server asks until a
+stub answers the update check with version 999.0.0 and two before it, but no server asks until a
 test turns the check on or presses **Check now**.
 
 **The `live` marker and `tests/contract/`.** A test that really does call a

@@ -994,28 +994,28 @@ msgstr "仍要应用 %(profile)s 吗？"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s 在此 Shelf 上已关闭。"
 
-#: app/main.py:387 app/templates/no_library.html:15
+#: app/main.py:389 app/templates/no_library.html:15
 msgid "You are not in any library yet. Ask an owner for an invite."
 msgstr "你还不属于任何书库。请向所有者索取邀请。"
 
-#: app/main.py:536
+#: app/main.py:538
 msgid "You are signed out, so nothing was started. Sign in in another tab, then try again here."
 msgstr ""
 
-#: app/main.py:570
+#: app/main.py:572
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr "此页面是为另一个人或另一个书库打开的，未保存任何内容。重新加载页面即可以当前身份继续。"
 
-#: app/main.py:588
+#: app/main.py:590
 msgid "This page is open for another person or library. Nothing was started. Reload the page to go on as you are now."
 msgstr "此页面是为另一个人或另一个书库打开的，未开始任何操作。重新加载页面即可以当前身份继续。"
 
-#: app/main.py:711
+#: app/main.py:713
 #, python-format
 msgid "Too many requests — try again in %(n)s s"
 msgstr "请求过多——请在 %(n)s 秒后重试"
 
-#: app/main.py:1517 app/routers/cover_review.py:279
+#: app/main.py:1519 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:856
@@ -1783,7 +1783,7 @@ msgstr "无效的同步间隔"
 #: app/routers/locations.py:79 app/routers/music.py:630
 #: app/routers/music.py:701 app/routers/music.py:850 app/routers/music.py:872
 #: app/routers/settings.py:285 app/routers/sync.py:358 app/routers/tags.py:195
-#: app/routers/version_page.py:46
+#: app/routers/version_page.py:71
 msgid "Saved"
 msgstr ""
 
@@ -6260,7 +6260,7 @@ msgstr "只有「书店模式」能离线使用。请时不时在联网时打开
 #: app/templates/fragments/settings/price_links.html:23
 #: app/templates/fragments/settings/release_radar.html:30
 #: app/templates/fragments/settings/romm.html:32 app/templates/home.html:228
-#: app/templates/item_edit.html:401 app/templates/version.html:43
+#: app/templates/item_edit.html:401 app/templates/version.html:46
 msgid "Save"
 msgstr "保存"
 
@@ -7435,8 +7435,8 @@ msgstr "扫码添加"
 msgid "Add by hand"
 msgstr "手动添加"
 
-#: app/templates/fragments/notices.html:40 app/templates/home.html:45
-#: app/templates/version.html:76
+#: app/templates/fragments/notices.html:41 app/templates/home.html:45
+#: app/templates/version.html:84
 #, python-format
 msgid "Shelf %(version)s is available. You run %(running)s."
 msgstr "Shelf %(version)s 已发布。你正在运行 %(running)s。"
@@ -7445,7 +7445,7 @@ msgstr "Shelf %(version)s 已发布。你正在运行 %(running)s。"
 msgid "What is new"
 msgstr "新增内容"
 
-#: app/templates/home.html:48 app/templates/version.html:79
+#: app/templates/home.html:48 app/templates/version.html:95
 msgid "How to update"
 msgstr "如何更新"
 
@@ -9977,57 +9977,96 @@ msgstr "已从 %(version)s 更新"
 msgid "Updates"
 msgstr "更新"
 
-#: app/templates/version.html:51
+#: app/templates/version.html:44
+msgid "If you save with the box not ticked, Shelf forgets the newer version it found."
+msgstr ""
+
+#: app/templates/version.html:54
 msgid "Shelf has not asked yet. The first check runs within a few minutes."
 msgstr "Shelf 尚未查询过。首次检查会在几分钟内进行。"
 
-#: app/templates/version.html:52
+#: app/templates/version.html:55
 #, python-format
 msgid "Last tried %(time)s."
 msgstr "上次尝试：%(time)s。"
 
-#: app/templates/version.html:53
+#: app/templates/version.html:56
+msgid "GitHub has not answered yet."
+msgstr ""
+
+#: app/templates/version.html:57
 msgid "GitHub could not be reached."
 msgstr "无法连接 GitHub。"
 
-#: app/templates/version.html:54
+#: app/templates/version.html:58
 msgid "GitHub gave no answer that Shelf can use."
 msgstr "GitHub 没有返回 Shelf 可用的响应。"
 
-#: app/templates/version.html:55
+#: app/templates/version.html:59
 #, python-format
 msgid "The newest version is %(version)s."
 msgstr "最新版本是 %(version)s。"
 
-#: app/templates/version.html:56
+#: app/templates/version.html:60
 msgid "There is no newer version."
 msgstr "没有更新的版本。"
 
-#: app/templates/version.html:62
+#: app/templates/version.html:67
+msgid "Shelf is already asking GitHub. Reload this page in a few seconds to see the answer."
+msgstr ""
+
+#: app/templates/version.html:68
 msgid "Shelf asked GitHub less than a minute ago. Wait a minute, then try again."
 msgstr "Shelf 不到一分钟前刚查询过 GitHub。请等一分钟再试。"
 
-#: app/templates/version.html:67
+#: app/templates/version.html:75
 msgid "Check now asks GitHub once. It does not turn the daily check on. GitHub sees this server's address and the time, and nothing about your library."
 msgstr "「立即检查」只向 GitHub 查询一次，不会开启每日检查。GitHub 会看到这台服务器的地址和时间，但看不到你书库的任何信息。"
 
-#: app/templates/version.html:70
+#: app/templates/version.html:78
 msgid "Check now"
 msgstr "立即检查"
 
-#: app/templates/version.html:78 app/templates/version.html:98
+#: app/templates/version.html:88
+#, python-format
+msgid "Shelf found it at the check of %(time)s."
+msgstr ""
+
+#: app/templates/version.html:89
+msgid "Shelf found it at an earlier check."
+msgstr ""
+
+#: app/templates/version.html:94 app/templates/version.html:109
+#: app/templates/version.html:130
 #, python-format
 msgid "Version %(version)s on GitHub"
 msgstr "GitHub 上的版本 %(version)s"
 
+#: app/templates/version.html:106
+msgid "This version has no notes."
+msgstr ""
+
+#: app/templates/version.html:114
+#, python-format
+msgid "There may be more versions between %(running)s and %(oldest)s. Shelf does not have their notes."
+msgstr ""
+
+#: app/templates/version.html:115
+msgid "All changes on GitHub"
+msgstr ""
+
+#: app/templates/version.html:123
+msgid "This version and earlier ones"
+msgstr ""
+
 #: app/templates/fragments/item_card.html:25
 #: app/templates/fragments/item_copy_edit.html:61
 #: app/templates/fragments/item_row.html:68
-#: app/templates/fragments/notices.html:10 app/templates/version.html:94
+#: app/templates/fragments/notices.html:10 app/templates/version.html:126
 msgid "New"
 msgstr "新"
 
-#: app/templates/version.html:104
+#: app/templates/version.html:142
 msgid "All versions on GitHub"
 msgstr "GitHub 上的所有版本"
 
@@ -11568,14 +11607,19 @@ msgid "%(num)s new volume was announced in the last 14 days."
 msgid_plural "%(num)s new volumes were announced in the last 14 days."
 msgstr[0] "过去 14 天公布了 %(num)s 个新卷。"
 
-#: app/templates/fragments/notices.html:41
+#: app/templates/fragments/notices.html:40
+#, python-format
+msgid "Shelf was updated to %(version)s."
+msgstr ""
+
+#: app/templates/fragments/notices.html:42
 #: app/templates/fragments/trash_nag.html:10
 #, python-format
 msgid "%(num)s item in Trash has been there longer than your retention window."
 msgid_plural "%(num)s items in Trash have been there longer than your retention window."
 msgstr[0] "回收站中有 %(num)s 个条目已超过保留期限。"
 
-#: app/templates/fragments/notices.html:42
+#: app/templates/fragments/notices.html:43
 #, python-format
 msgid "%(num)s item has no cover."
 msgid_plural "%(num)s items have no cover."

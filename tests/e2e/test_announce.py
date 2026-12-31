@@ -220,6 +220,8 @@ def test_an_old_message_shown_again_with_its_surroundings_is_not_news(pg):
 
 @pytest.mark.parametrize("path", ["/", "/account", "/browse", "/scan", "/shelf-fill", "/settings", "/store"])
 def test_a_page_load_says_nothing(live_server, authed_page, path):
+    # Browse says its shortcut hint once, 1.5 s after the first visit: not what is asked here.
+    authed_page.context.add_init_script("localStorage.setItem('shelf-shortcuts-seen', '1')")
     _record(authed_page)
     authed_page.goto(live_server["url"] + path)
     authed_page.wait_for_load_state("networkidle")

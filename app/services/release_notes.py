@@ -17,6 +17,7 @@ from app.version import Build
 logger = logging.getLogger(__name__)
 
 RELEASES_URL = "https://github.com/dgahagan/shelf/releases"
+CHANGELOG_URL = "https://github.com/dgahagan/shelf/blob/main/CHANGELOG.md"
 
 #: How many versions the page lists: every one since the last update, within these.
 MIN_SHOWN = 5
@@ -24,15 +25,30 @@ MAX_SHOWN = 50
 
 NUMBER = re.compile(r"\d{1,9}\.\d{1,9}\.\d{1,9}", re.ASCII)
 # The text can come from outside: the pattern must not search again from every `[`.
+# *words*, but not the star in "2 * 3" or "a*b".
+_EMPHASIS = re.compile(r"(?<![\w*])\*(?=\S)([^*]*[^*\s])\*(?![\w*])")
 _LINK = re.compile(r"\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 
 
 def _stored(db) -> dict[str, str]:
     """Both rows, read in one statement so that they belong together."""
     rows = db.execute(
-        "SELECT key, value FROM settings WHERE key IN ('app_version', 'app_version_previous')"
+        "SELECT key, typeof(value) AS kind, CAST(value AS BLOB) AS raw FROM settings "
+        "WHERE key IN ('app_version', 'app_version_previous')"
     ).fetchall()
-    return {row["key"]: row["value"] for row in rows}
+    return {row["key"]: row_text(row) for row in rows}
+
+
+def row_text(row) -> str | None:
+    """The text of a row read as `kind` (its `typeof`) and `raw` (its bytes), or
+    None. A hand-edited row can hold anything: bytes, or text that is not UTF-8,
+    which the driver would raise on."""
+    if row is None or row["kind"] != "text":
+        return None
+    try:
+        return row["raw"].decode("utf-8")
+    except UnicodeDecodeError:
+        return None
 
 
 def parts(number: str) -> tuple[int, ...]:
@@ -69,9 +85,7 @@ def updated_from(db, build: Build) -> str | None:
     previous = stored.get("app_version_previous") or ""
     if build.number is None or stored.get("app_version") != build.number:
         return None
-    # A hand-edited row can hold anything, bytes included.
-    if (not isinstance(previous, str) or not NUMBER.fullmatch(previous)
-            or parts(previous) >= parts(build.number)):
+    if not NUMBER.fullmatch(previous) or parts(previous) >= parts(build.number):
         return None
     return previous
 
@@ -109,7 +123,8 @@ def reduce_notes(body: str) -> list[tuple[str, str]]:
 
 
 def _strip_marks(text: str) -> str:
-    return _LINK.sub(r"\1", text).replace("**", "").replace("`", "").strip()
+    text = _LINK.sub(r"\1", text).replace("**", "").replace("`", "")
+    return _EMPHASIS.sub(r"\1", text).strip()
 
 
 @dataclass(frozen=True)

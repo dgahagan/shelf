@@ -469,7 +469,7 @@ def tmdb_url() -> str:
     return os.environ.get("SHELF_TMDB_URL") or TMDB_URL_DEFAULT
 
 
-UPDATE_CHECK_URL_DEFAULT = "https://api.github.com/repos/dgahagan/shelf/releases/latest"
+UPDATE_CHECK_URL_DEFAULT = "https://api.github.com/repos/dgahagan/shelf/releases?per_page=100"
 
 
 def update_check_url() -> str:

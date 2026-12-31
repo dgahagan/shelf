@@ -50,7 +50,7 @@ page and press **Save**. The [setup wizard](getting-started.md#1-the-setup-wizar
 While the daily check is off, Shelf does not ask by itself. **Check now** asks
 once, whether the daily check is on or off. It does not turn the daily check on.
 
-Each time, Shelf asks GitHub for the newest version. GitHub sees this server's
+Each time, Shelf asks GitHub for the latest versions and their notes. GitHub sees this server's
 address and the time, and nothing about your library. The request does not say
 which version you run. This is the same for the daily check and for **Check now**.
 
@@ -59,8 +59,11 @@ Whether the daily check is on or off, this page has:
 - **Check now**, which asks at once. It works once a minute;
 - **when Shelf last asked**, once it has, and how it went. If GitHub could not be
   reached, or gave no answer that Shelf can use, the line says so;
-- **the newer version**, if Shelf found one, with its notes, a link to it on
-  GitHub and a link to the upgrade steps.
+- **the newer version**, if Shelf found one, with a link to it on GitHub and a link
+  to the upgrade steps. Below it are the notes of every version since yours, newest
+  first. Press a version to open its notes. Shelf reads the latest 100 versions. If
+  yours is older than those, the page says that there may be more, and links to all
+  changes on GitHub.
 
 Only while the daily check is on:
 
@@ -76,8 +79,13 @@ So a version that **Check now** finds while the daily check is off shows on this
 page only. If you turn the daily check on later, Home and the bell show it at
 once. After you update Shelf, the version goes away everywhere by itself.
 
-Pressing **Save** with the box not ticked clears the last answer. The page then
-still says when Shelf last asked, but no longer what it found.
+Pressing **Save** with the box not ticked clears the last answer, and the page says
+so beforehand while it shows a newer version. The page then still says when Shelf last asked, but no longer what it found.
+
+After an update, [the bell](home.md#the-notice-bell) tells server admins that
+**Shelf was updated**, whether the daily check is on or off. The line leads to this
+page, where the versions since the last one are marked **New**. It goes once you have
+opened the page. A new installation and a return to an older version have no such line.
 
 Shelf never updates itself. See
 [Upgrading & backups](../upgrading-and-backups.md).

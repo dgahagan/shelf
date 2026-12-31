@@ -11,7 +11,7 @@
      data-fresh="{{ '1' if bell.new else '' }}"
      data-name="{{ _('Notices') }}" data-name-new="{{ _('Notices, something new') }}"
      data-loading="{{ _('Loading…') }}" data-failed="{{ _('Could not load the notices. Close this and open it again.') }}"
-     @click.outside="close()" @keydown.escape.window.capture="escape($event)" @focusout="leave($event)">
+     @bell-quiet.window="quiet()" @click.outside="close()" @keydown.escape.window.capture="escape($event)" @focusout="leave($event)">
     <button type="button" @click="toggle()" x-ref="button" data-testid="notice-bell-button"
             aria-label="{{ _('Notices') }}" :aria-label="name" :aria-expanded="open" aria-controls="notice-bell-panel"
             class="relative block p-2 rounded-md text-shelf-muted hover:text-shelf-strong hover:bg-shelf-hover transition-colors">
