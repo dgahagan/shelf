@@ -110,11 +110,9 @@ def test_a_member_uses_shelf_through_the_proxy(server_factory, browser, viewport
         page.goto(f"{hop['url']}/account")
         page.wait_for_load_state("networkidle")
         page.locator("input[x-model='displayName']").fill("Renamed Through Proxy")
-        with page.expect_response("**/api/account/display-name") as resp_info:
+        with page.expect_navigation():  # a saved name reloads the page
             page.get_by_test_id("account-section-profile").get_by_role("button", name="Save").click()
-        assert resp_info.value.status == 200
-        assert resp_info.value.json()["ok"] is True
-        expect(page.get_by_test_id("account-name-result")).to_have_text("Display name updated")
+        expect(page.locator("#toast-container > div")).to_have_text("Display name updated")
 
         names = {c["name"] for c in ctx.cookies()}
         assert "csrf_token" in names, names

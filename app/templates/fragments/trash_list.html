@@ -4,7 +4,8 @@
    control below carries its own `hx-target="#trash-list" hx-swap="outerHTML"`
    (G54): nothing outside this fragment is an ancestor of it once it has been
    swapped in once, so a target declared anywhere else would not be inherited
-   by a second action fired from inside it.
+   by a second action fired from inside it. Each also keeps the page when the
+   person is signed out or lost their role (`data-keep-signed-out`, app.js).
 
    Every sentence a route's `notice`/`purged`/`restored` state selects lives here, not
    in the router (G58) — the router only ever hands over which arm to render. #}
@@ -21,7 +22,7 @@
         {% if user and user.role == 'admin' and expired_count > 0 %}
         <button type="button" data-testid="trash-empty-expired"
                 hx-post="{{ base_path }}/api/trash/empty-expired"
-                hx-target="#trash-list" hx-swap="outerHTML"
+                hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                 hx-confirm="{{ _('Delete %(n)s expired items and copies permanently?', n=expired_count) }}"
                 class="px-3 py-1.5 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">
             {{ _('Empty expired (%(n)s)', n=expired_count) }}
@@ -30,14 +31,14 @@
     </div>
 
     {% if purged is defined %}
-    <div data-testid="trash-purged-notice" role="status"
+    <div data-testid="trash-purged-notice" data-announce="status"
          class="mb-4 rounded-lg border border-shelf-success/40 bg-shelf-success/10 px-4 py-3 text-sm text-shelf-success">
         {{ ngettext('Permanently deleted %(num)s row.', 'Permanently deleted %(num)s rows.', purged) }}
     </div>
     {% endif %}
 
     {% if restored is defined %}
-    <div data-testid="trash-restored-notice" role="status"
+    <div data-testid="trash-restored-notice" data-announce="status"
          class="mb-4 rounded-lg border border-shelf-success/40 bg-shelf-success/10 px-4 py-3 text-sm text-shelf-success">
         {{ ngettext('Restored %(num)s item.', 'Restored %(num)s items.', restored) }}
         {% if skipped %}
@@ -50,11 +51,6 @@
     <div data-testid="trash-notice-not-found" role="alert"
          class="mb-4 rounded-lg border border-shelf-error/40 bg-shelf-error/10 px-4 py-3 text-sm text-shelf-error">
         {{ _('That row is not in Trash anymore.') }}
-    </div>
-    {% elif notice == 'restore_item_first' %}
-    <div data-testid="trash-notice-restore-item-first" role="alert"
-         class="mb-4 rounded-lg border border-shelf-warning/40 bg-shelf-warning/10 px-4 py-3 text-sm text-shelf-warning">
-        {{ _("This copy's item is in Trash too — restore the item and its copies come back with it.") }}
     </div>
     {% endif %}
 
@@ -72,7 +68,7 @@
         <button type="button" data-testid="trash-restore-selected"
                 hx-post="{{ base_path }}/api/trash/items/restore"
                 hx-include="#trash-items input[name='item_id']"
-                hx-target="#trash-list" hx-swap="outerHTML"
+                hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                 :disabled="count === 0"
                 class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
             {{ _('Restore selected') }} (<span x-text="count" data-testid="trash-selected-count">0</span>)
@@ -110,14 +106,14 @@
             <div class="flex items-center gap-2 shrink-0">
                 <button type="button" data-testid="trash-restore-item-{{ row.id }}"
                         hx-post="{{ base_path }}/api/trash/items/{{ row.id }}/restore"
-                        hx-target="#trash-list" hx-swap="outerHTML"
+                        hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                         class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
                     {{ _('Restore') }}
                 </button>
                 {% if user and user.role == 'admin' %}
                 <button type="button" data-testid="trash-delete-item-{{ row.id }}"
                         hx-delete="{{ base_path }}/api/trash/items/{{ row.id }}"
-                        hx-target="#trash-list" hx-swap="outerHTML"
+                        hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                         hx-confirm="{{ _("Delete '%(title)s' permanently? This cannot be undone.", title=row.title) }}"
                         class="px-3 py-1.5 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">
                     {{ _('Delete permanently') }}
@@ -158,14 +154,14 @@
                     <div class="flex items-center gap-2 shrink-0">
                         <button type="button" data-testid="trash-restore-copy-{{ copy.id }}"
                                 hx-post="{{ base_path }}/api/trash/copies/{{ copy.id }}/restore"
-                                hx-target="#trash-list" hx-swap="outerHTML"
+                                hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                                 class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
                             {{ _('Restore') }}
                         </button>
                         {% if user and user.role == 'admin' %}
                         <button type="button" data-testid="trash-delete-copy-{{ copy.id }}"
                                 hx-delete="{{ base_path }}/api/trash/copies/{{ copy.id }}"
-                                hx-target="#trash-list" hx-swap="outerHTML"
+                                hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                                 hx-confirm="{{ _("Delete copy #%(number)s of '%(title)s' permanently? This cannot be undone.", number=copy.copy_number, title=group.item_title) }}"
                                 class="px-3 py-1.5 bg-shelf-error/20 text-shelf-error rounded-lg text-xs hover:bg-shelf-error/30 transition-colors">
                             {{ _('Delete permanently') }}

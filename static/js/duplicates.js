@@ -81,7 +81,7 @@
             if (r.data && r.data.message) return {ok: false, message: String(r.data.message)};
             return {ok: false, message: failure('HTTP ' + r.status)};
         }, function () {
-            return {ok: false, message: failure('network error')};
+            return {ok: false, message: failure(t('network error'))};
         });
     }
 
@@ -150,7 +150,10 @@
             var title = kept.getAttribute('data-title') || '';
             if (!window.confirm(t('Merge {count} records into "{title}"? The merged-away records cannot be restored.')
                     .replace('{count}', ids.length).replace('{title}', title))) return;
-            run(group, postJson(shelfUrl('/api/items/merge'), {keep_id: keepId, merge_ids: mergeIds}), function () { removeGroup(group); });
+            var ownEach = group.querySelector('[data-dup-own-each]');
+            run(group, postJson(shelfUrl('/api/items/merge'), {
+                keep_id: keepId, merge_ids: mergeIds, own_each: !!(ownEach && ownEach.checked)
+            }), function () { removeGroup(group); });
         }
     });
 

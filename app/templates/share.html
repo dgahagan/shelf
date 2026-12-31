@@ -21,7 +21,7 @@
         <div class="max-w-6xl mx-auto px-4 py-5">
             <h1 class="text-2xl font-bold">{{ link.label or (_('Wishlist') if scope == 'wishlist' else _('Library')) }}</h1>
             <p class="text-sm text-shelf-muted mt-1">
-                {% if scope == 'wishlist' %}{{ ngettext('%(num)s book on this wishlist', '%(num)s books on this wishlist', total) }}{% else %}{{ ngettext('%(num)s item in this collection', '%(num)s items in this collection', total) }}{% endif %}
+                {% if scope == 'wishlist' and not only_books %}{{ ngettext('%(num)s item on this wishlist', '%(num)s items on this wishlist', total) }}{% elif scope == 'wishlist' %}{{ ngettext('%(num)s book on this wishlist', '%(num)s books on this wishlist', total) }}{% else %}{{ ngettext('%(num)s item in this collection', '%(num)s items in this collection', total) }}{% endif %}
                 · {{ _('shared read-only via') }} <span class="text-shelf-accent2 font-medium">Shelf</span>
             </p>
         </div>
@@ -47,7 +47,7 @@
                 <p class="text-sm font-medium mt-2 leading-snug">{{ item.title }}</p>
                 <p class="text-xs text-shelf-muted truncate">{{ item.authors or '' }}{% if item.publish_year %} · {{ item.publish_year }}{% endif %}</p>
                 {% if item.series_name %}
-                <p class="text-xs text-shelf-muted truncate">{{ item.series_name }}{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}</p>
+                <p class="text-xs text-shelf-muted truncate">{{ item.series_name }}{% if item|series_number %} #{{ item|series_number }}{% endif %}</p>
                 {% endif %}
             </div>
             {% endfor %}

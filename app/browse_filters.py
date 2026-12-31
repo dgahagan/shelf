@@ -29,7 +29,7 @@ from app import i18n
 from app.i18n import N_
 from app.config import MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
-from app.services import digitization, disc_format, lists, national, word_search
+from app.services import digitization, disc_format, lists, national, puzzles, word_search
 from app.services.locations import SUBTREE_SQL
 from urllib.parse import quote
 
@@ -273,23 +273,33 @@ def _players(value):
     )
 
 
+def _bucket(bucket, media_type: str, column: str):
+    """Items of one type whose number falls in a `(lowest, highest)` range."""
+    if bucket is None:
+        return _NEVER
+    low, high = bucket
+    sql = [f"i.media_type = '{media_type}'", f"i.{column} IS NOT NULL"]
+    params: list = []
+    if low is not None:
+        sql.append(f"i.{column} >= ?")
+        params.append(low)
+    if high is not None:
+        sql.append(f"i.{column} <= ?")
+        params.append(high)
+    return "(" + " AND ".join(sql) + ")", params
+
+
 def _play_time(value):
     """Board games whose play time falls in one bucket. Only board games:
     `duration_mins` also holds a film's or an audiobook's running time,
     which nobody means by "a game for half an hour"."""
-    bucket = PLAY_TIME_BUCKETS.get(value)
-    if bucket is None:
-        return _NEVER
-    low, high = bucket
-    sql = ["i.media_type = 'board_game'", "i.duration_mins IS NOT NULL"]
-    params: list = []
-    if low is not None:
-        sql.append("i.duration_mins >= ?")
-        params.append(low)
-    if high is not None:
-        sql.append("i.duration_mins <= ?")
-        params.append(high)
-    return "(" + " AND ".join(sql) + ")", params
+    return _bucket(PLAY_TIME_BUCKETS.get(value), "board_game", "duration_mins")
+
+
+def _pieces(value):
+    """Jigsaw puzzles whose piece count falls in one range (#339). A count left
+    on an item whose type changed says nothing."""
+    return _bucket(puzzles.PIECE_BUCKETS.get(value), "puzzle", "piece_count")
 
 
 def _disc_format(value):
@@ -405,6 +415,7 @@ FILTERS: tuple[BrowseFilter, ...] = (
     # Board games (#167): who can play, and for how long.
     BrowseFilter("players", prefix=N_("Players"), condition=_players),
     BrowseFilter("play_time", prefix=N_("Play time"), condition=_play_time),
+    BrowseFilter("pieces", prefix=N_("Pieces"), condition=_pieces),
     BrowseFilter("disc_format", prefix=N_("Disc format"), condition=_disc_format),
     BrowseFilter("digitization", prefix=N_("Digitization"), condition=_digitization),
     # `view` is the odd one: client-owned state (localStorage) that is sent to

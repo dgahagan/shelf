@@ -16,7 +16,7 @@ from app.services import disc_format, publish_year, series_names, series_number
 from app.services import upc as upc_svc
 
 #: Two different values are two different items.
-HARD = ("upc", "asin", "platform", "disc_format")
+HARD = ("upc", "asin", "platform", "disc_format", "piece_count")
 #: What a row and an item agree on or contradict each other in.
 DETAIL = ("publish_year", "publisher", "page_count", "narrator",
           "duration_mins", "subtitle")
@@ -24,7 +24,7 @@ DETAIL = ("publish_year", "publisher", "page_count", "narrator",
 STATE = ("owned", "wishlisted", "location", "source", "language", "series_name",
          "series_position", "series_label", "manual_value", "digitization", "digitization_note")
 
-_NUMBERS = frozenset({"page_count", "duration_mins", "manual_value", "series_position"})
+_NUMBERS = frozenset({"page_count", "piece_count", "duration_mins", "manual_value", "series_position"})
 _FLAGS = frozenset({"owned", "wishlisted"})
 _NUMBER = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?")
 

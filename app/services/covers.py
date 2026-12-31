@@ -368,6 +368,9 @@ MEDIA_TYPE_PROVIDERS: dict[str, str] = {
     "board_game": "bgg",
 }
 
+# Types nobody has covers for. Without this, the book search would answer.
+NO_COVER_SOURCE = frozenset({"puzzle"})
+
 CREDENTIAL_KEYS: dict[str, tuple[str, ...]] = {
     "tmdb": ("tmdb_api_key",),
     "igdb": ("igdb_client_id", "igdb_client_secret"),
@@ -448,6 +451,8 @@ async def search_covers(
         # A free-text search (including Cover Review) must never interpret
         # a music title or catalogue number as a book.
         return provider_result.no_match("coverartarchive")
+    if _col(item, "media_type") in NO_COVER_SOURCE:
+        return provider_result.no_match("none")
     provider = MEDIA_TYPE_PROVIDERS.get(_col(item, "media_type") or "")
     if provider == "tmdb":
         return await _tmdb_candidates(item, query, client, creds)

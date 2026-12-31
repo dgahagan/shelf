@@ -65,7 +65,7 @@
                     {% endif %}
                 </div>
                 <template x-if="nameResult">
-                    <p data-testid="account-name-result" :class="nameResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="nameResult.message"></p>
+                    <p data-announce="error" data-testid="account-name-result" class="text-sm text-shelf-error" x-text="nameResult.message"></p>
                 </template>
                 <button type="button" @click="saveName()" :disabled="nameSaving || !displayName.trim()"
                         class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
@@ -89,17 +89,17 @@
                     <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('New Password') }}</label>
                     <input x-model="newPw" type="password"
                            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent">
-                    <p x-show="tooShort" class="text-shelf-error text-xs mt-1">{{ _('Must be at least 8 characters') }}</p>
+                    <p data-announce="status" x-show="tooShort" class="text-shelf-error text-xs mt-1">{{ _('Must be at least 8 characters') }}</p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Confirm New Password') }}</label>
                     <input x-model="confirm" type="password"
                            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:outline-hidden focus:border-shelf-accent focus:ring-1 focus:ring-shelf-accent"
                            :class="mismatch ? 'border-shelf-error' : ''">
-                    <p x-show="mismatch" class="text-shelf-error text-xs mt-1">{{ _('Passwords do not match') }}</p>
+                    <p data-announce="status" x-show="mismatch" class="text-shelf-error text-xs mt-1">{{ _('Passwords do not match') }}</p>
                 </div>
                 <template x-if="pwResult">
-                    <p data-testid="account-password-result" :class="pwResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="pwResult.message"></p>
+                    <p :data-announce="pwResult.ok ? 'status' : 'error'" data-testid="account-password-result" :class="pwResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="pwResult.message"></p>
                 </template>
                 <button type="button" @click="savePw()" :disabled="!current || !newPw || mismatch || tooShort || pwSaving"
                         class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors disabled:opacity-50">
@@ -145,7 +145,7 @@
                     </button>
                 </div>
                 <template x-if="result">
-                    <p :class="result.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" data-testid="api-token-result" x-text="result.message"></p>
+                    <p :data-announce="result.ok ? 'status' : 'error'" :class="result.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" data-testid="api-token-result" x-text="result.message"></p>
                 </template>
                 <template x-if="created">
                     <div class="space-y-2 rounded-lg border border-shelf-border bg-shelf-bg p-3" data-testid="api-token-created">
@@ -215,13 +215,13 @@
                 </div>
             </div>
             <template x-if="testResult && testResult.ok">
-                <p class="text-sm" data-testid="account-hardcover-test-result">{{ _('Connected as') }} <span x-text="testResult.username"></span></p>
+                <p data-announce="status" class="text-sm" data-testid="account-hardcover-test-result">{{ _('Connected as') }} <span x-text="testResult.username"></span></p>
             </template>
             <template x-if="testResult && !testResult.ok">
-                <p class="text-sm text-shelf-error" data-testid="account-hardcover-test-result" x-text="testResult.message"></p>
+                <p data-announce="error" class="text-sm text-shelf-error" data-testid="account-hardcover-test-result" x-text="testResult.message"></p>
             </template>
             <template x-if="result">
-                <p class="text-sm" data-testid="account-hardcover-result" x-text="result.message"></p>
+                <p data-announce="status" class="text-sm" data-testid="account-hardcover-result" x-text="result.message"></p>
             </template>
             <div class="flex flex-wrap gap-2">
                 <button type="submit" :disabled="saving || !token.trim()" data-testid="account-hardcover-save"
@@ -280,13 +280,13 @@
                 <p id="account-abs-hint" class="text-xs text-shelf-muted mt-1">{{ _('An Audiobookshelf administrator can make an API key for your account.') }}</p>
             </div>
             <template x-if="testResult && testResult.ok">
-                <p class="text-sm wrap-anywhere" data-testid="account-abs-test-result">{{ _('Connected as') }} <span x-text="testResult.username"></span></p>
+                <p data-announce="status" class="text-sm wrap-anywhere" data-testid="account-abs-test-result">{{ _('Connected as') }} <span x-text="testResult.username"></span></p>
             </template>
             <template x-if="testResult && !testResult.ok">
-                <p class="text-sm text-shelf-error" data-testid="account-abs-test-result" x-text="testResult.message"></p>
+                <p data-announce="error" class="text-sm text-shelf-error" data-testid="account-abs-test-result" x-text="testResult.message"></p>
             </template>
             <template x-if="result">
-                <p class="text-sm" :class="result.ok ? '' : 'text-shelf-error'" data-testid="account-abs-result" x-text="result.message"></p>
+                <p :data-announce="result.ok ? 'status' : 'error'" class="text-sm" :class="result.ok ? '' : 'text-shelf-error'" data-testid="account-abs-result" x-text="result.message"></p>
             </template>
             <div class="flex flex-wrap gap-2">
                 <button type="submit" :disabled="saving || !token.trim()" data-testid="account-abs-save"
@@ -343,10 +343,10 @@
                 </div>
             </div>
             <template x-if="testResult">
-                <p class="text-sm" :class="testResult.ok ? 'text-shelf-success' : 'text-shelf-error'" data-testid="account-notify-test-result" x-text="testResult.message"></p>
+                <p :data-announce="testResult.ok ? 'status' : 'error'" class="text-sm" :class="testResult.ok ? 'text-shelf-success' : 'text-shelf-error'" data-testid="account-notify-test-result" x-text="testResult.message"></p>
             </template>
             <template x-if="result">
-                <p class="text-sm" :class="result.ok ? '' : 'text-shelf-error'" data-testid="account-notify-result" x-text="result.message"></p>
+                <p :data-announce="result.ok ? 'status' : 'error'" class="text-sm" :class="result.ok ? '' : 'text-shelf-error'" data-testid="account-notify-result" x-text="result.message"></p>
             </template>
             <div class="flex flex-wrap gap-2">
                 <button type="submit" :disabled="saving" data-testid="account-notify-save"

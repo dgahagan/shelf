@@ -3,8 +3,8 @@
 [![Release](https://img.shields.io/github/v/release/dgahagan/shelf)](https://github.com/dgahagan/shelf/releases)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dangahagan/shelf)](https://hub.docker.com/r/dangahagan/shelf)
 [![CI](https://github.com/dgahagan/shelf/actions/workflows/test.yml/badge.svg)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-28654%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
-[![E2E tests](https://img.shields.io/badge/e2e%20tests-2461%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-29557%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
+[![E2E tests](https://img.shields.io/badge/e2e%20tests-2592%20passing-brightgreen)](https://github.com/dgahagan/shelf/actions/workflows/test.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/dgahagan/shelf)](LICENSE)
 [![Translation status](https://hosted.weblate.org/widget/shelf-library/svg-badge.svg)](https://hosted.weblate.org/engage/shelf-library/)
 
@@ -31,11 +31,11 @@ Most home library apps are cloud-hosted, mobile-only, or require you to manually
 - **Multi-user, several libraries** — share with your household by sending an invite link, as an owner, member or viewer. One server can hold several separate libraries — yours, a friend's, the kids' — each private to its own members, and you switch between the ones you belong to from the account menu. A child can have a reading history with no login: an owner or member adds them as a **reader**, and the reader's guardians record their reading by *reading as* them from the account menu, with a banner naming the reader and one click back. A story read together is recorded once for everyone who heard it. See [Libraries & members](docs/user-guide/libraries-and-sharing.md) and [Users & roles → Readers](docs/user-guide/users-and-roles.md#readers)
 - **Search by the words you remember** — in any order, without minding accents, punctuation or small words, and the best match comes first. See [Search tips](docs/user-guide/browse-and-search.md#search-tips)
 - **Search across your libraries** — in more than one library? Browse can search them all at once, and a scan says when another of your libraries already owns that barcode, so the family stops buying the same book twice. Only the title, author and type cross over, and an item marked private never does. See [Browse & search](docs/user-guide/browse-and-search.md#searching-all-your-libraries)
-- **More than books** — catalog audiobooks, eBooks, DVDs, CDs, comics, manga, video games, and board games. Link physical and digital formats together
+- **More than books** — catalog audiobooks, eBooks, DVDs, CDs, comics, manga, video games, board games, and jigsaw puzzles. Link physical and digital formats together
 - **Video game support** — scan UPC barcodes for modern games or search IGDB by title for retro cartridges (Atari 2600, NES, SNES, etc.). Cover art, publisher, series, and platform tracking with a customizable platform list
 - **Lend with confidence** — track who borrowed what with the Lend/Return scan modes and a "Lent Out" filter on the browse page
 - **Shelf audits** — start an audit of a shelf or the whole library, scan from any device (or several at once, or after a reload), and finish for a report: found, moved here, seen elsewhere, on loan, missing and unexpected. Mark the missing copies; the next scan of one clears it. See [Audits](docs/user-guide/audits.md)
-- **Find duplicates** — owners see records filed twice, by ISBN/barcode or by title and author, side by side, pick the one to keep and merge the rest into it. Every physical copy, tag, loan and audit entry is kept: two records of one book become one record with two copies. "Not duplicates" hides a group until a new record joins it, and Restore brings it back. See [Items → Duplicates](docs/user-guide/items.md#duplicates-and-merging)
+- **Find duplicates** — owners see records filed twice, by ISBN/barcode or by title and author, side by side, pick the one to keep and merge the rest into it. Every copy on record, tag, loan and audit entry is kept: two records with one copy each become one record with two copies, and Shelf asks when it cannot tell how many you own. "Not duplicates" hides a group until a new record joins it, and Restore brings it back. See [Items → Duplicates](docs/user-guide/items.md#duplicates-and-merging)
 - **Delete without fear** — deleting an item or removing a copy moves it to Trash with its tags, loans, copies and history intact. Members restore one item or a whole selection in one click; owners empty it, prompted once rows pass a retention window (180 days by default). Nothing is deleted on a timer
 - **Know what you own** — ISBNdb integration estimates your collection's value and generates a location-grouped, print-ready valuation report for insurance documentation
 
@@ -145,6 +145,7 @@ of this whole directory carries the keys next to the data they protect.
 - **Retail barcodes on the edit form** — the Identifiers section takes a UPC/EAN as well as an ISBN, with the same camera scanner. UPC-A is canonicalised to EAN-13 and checksummed; 978/979 Bookland codes are refused, because they belong in the ISBN field. See [Editing barcodes](docs/user-guide/editing-barcodes.md)
 - **Video game support** — scan UPC barcodes for modern games or search IGDB by title for retro cartridges. Platform tracking with a customizable platform list (30+ platforms from Atari 2600 to PS5)
 - **Board game support** — scan a board game's barcode (matched to BoardGameGeek through GameUPC) or search BoardGameGeek by title. Players, play time, minimum age, designers and box art per printing, with a link back to BGG
+- **Jigsaw puzzles** — brand, number of pieces and your own picture of the box, filled in by hand or started from the barcode's product name. Filter Browse by size, and mark a puzzle as Want to Do, In progress or Completed
 
 ### Scan Modes
 
@@ -214,7 +215,7 @@ each option before anything is sent.
 - **Shelf Fill** — pick a room, bookcase or shelf and it stays selected while you scan item after item onto it. A catalogued edition moves at once; one that is not catalogued yet goes through the normal Add pipeline first. Start a **session** to keep what you filed, put a scan aside to decide later, and finish it or come back to it on any device. See [Shelf Fill](docs/user-guide/shelf-fill.md)
 - **Physical copies** — own two of something and track them apart: add a copy on the item page, give each its own location, condition, acquired date, source, price, provenance and barcode. When one is donated, sold, given away, replaced or lost, record it: Shelf stops counting that copy and keeps its history. When the copy marked primary goes, the next one is promoted and the item's location follows it. A copy recorded by mistake can be removed: it goes to Trash with its details, not away for good
   - **Copy labels** — with Collector tools on, give each copy its own barcode in bulk or one at a time, print the codes on Avery 5160 or L7160 sheets, and scan a copy label in any Scan mode: Inventory and Move act on that exact copy, Lookup names it, Add reports the copy you already own. See [Copy labels](docs/user-guide/labels.md)
-  - **Duplicate finder** — with Collector tools on, owners find records filed twice — by ISBN/barcode or by title and author — and merge them; every copy is kept
+  - **Duplicate finder** — with Collector tools on, owners find records filed twice — by ISBN/barcode or by title and author — and merge them; every copy on record is kept
 - **Trash** — deleted items and removed copies wait in Trash (account menu → Library) with everything attached to them: restore brings them back exactly as they were (tick several and **Restore selected** to bring them back at once), and scanning one in Lend, Move or any other existing-item mode says *In Trash* and offers Restore instead of acting on it. Owners delete permanently or empty what has passed the retention window, and get a dismissable banner when there is something to empty. See [Items → Trash](docs/user-guide/items.md#trash)
 - **Arrange a shelf** — any location gets an Arrange page where you put the physical copies in the order they actually sit in, by dragging them or with Move up and Move down buttons, or order them automatically by title, creator, series, release or issue. The order belongs to the copy, so duplicates stay distinct and can sit side by side
 - **Related media groups** — connect the different forms of one work (a novel, its audiobook, its film adaptation) as `format`, `related` or `adaptation`. Every item shows its whole group in a panel on the item page, with direct links marked apart from the ones reached through a third item; members search the catalogue to add a relationship, viewers see the group read-only. The item page also lists the editions you have, with where each stands and how to open it. A group is the connected set of links, so linking A to B and B to C presents all three. Matching is manual by design. See [Related Media](docs/related-media.md)
@@ -237,13 +238,13 @@ each option before anything is sent.
 - **Valuation report** — location-grouped, print-ready report of your collection's list-price value for insurance documentation ([print view](screenshots/valuation-report-print.png)); prices via ISBNdb
 - **Price alerts** — Shelf checks the list price of wishlisted books nightly through ISBNdb and sends each library's owners and members a digest when one drops past your threshold; list price, not used-market price. See [Price alerts](docs/user-guide/wishlist-and-store-mode.md#price-alerts)
 - **Buy links** — wishlisted books and the missing volumes of a series can show Bookshop.org and Amazon links carrying your own affiliate tags, and an untagged Open Library link that supports the Internet Archive; Shelf earns nothing, and nothing shows until you enter a tag or tick Open Library under Settings → Library → Buy links. See [Buy links](docs/user-guide/wishlist-and-store-mode.md#buy-links)
-- **Custom links** — add your own "look it up" links to every item page, such as your public library or another app you host, with the title, author or ISBN filled in. See [Custom links](docs/user-guide/settings.md#custom-links)
+- **Custom links** — add your own "look it up" links to every item page, such as your public library or another app you host, with the title, author, ISBN or barcode filled in. See [Custom links](docs/user-guide/settings.md#custom-links)
 - **Display currency** — pick from 20 currencies under Settings → Collection and every value surface follows. This is formatting, not conversion: Shelf never converts amounts between currencies, so the figure ISBNdb returns is the figure shown
 - **CSV import/export** — bulk operations and backups
 - **Portable archive** — export your whole collection as a single zip (items, tags, the location tree, game platforms, series, your reads, checkouts, physical copies, private items, **and your cover art**) and merge it back into a Shelf instance that reads the archive's format version without refetching a single cover. No credentials or instance-specific data are included, so it's the safe way to move servers or hand your library to someone else — unlike a database backup, which carries password hashes and encrypted API keys but no covers at all. Importing previews first: you see how many items are new, how many are already yours, how each duplicate was matched (exactly on ISBN or UPC, or heuristically on title and author), and you can leave parts of the archive out before anything is written. Trash travels too: what you deleted arrives in Trash on the other side, with its deletion date, and an import never moves a live item to Trash
 - **Goodreads, StoryGraph, LibraryThing & Libib migration** — upload your library export as-is (LibraryThing and Libib in beta); the format is auto-detected, reading statuses and owned/wishlist flags are mapped, star ratings come across from Goodreads, StoryGraph and LibraryThing (filling in only where you have none), and covers are fetched automatically
 - **Audible library import** — upload an export from audible-cli or Libation; each title becomes an audiobook with its narrator, length and ASIN, re-imports match on the ASIN, and an audiobook already synced from Audiobookshelf is matched instead of duplicated. Shelf never signs in to Audible
-- **Store Mode (offline PWA)** — scan barcodes in a bookstore with no signal and get an instant Owned / On wishlist / Not in library verdict; unknown books queue on-device and are added to your wishlist automatically when Store is open online (see [Store Mode](#store-mode-offline-pwa))
+- **Store Mode (offline PWA)** — scan barcodes in a shop with no signal and get an instant Owned / On wishlist / Not in library verdict for books, discs, games and music, or search your titles; unknown books queue on-device and are added to your wishlist automatically when Store is open online. It can link to eBay's sold items, so you see what a used one sold for (see [Store Mode](#store-mode-offline-pwa))
 
 ### Integrations
 - **[Hardcover](https://hardcover.app)** — bidirectional reading status sync with each reader's own Hardcover account, with ratings and finish dates going both ways (coming in, Hardcover only fills what you have not set) and your Hardcover reads brought in with their dates; import your library, discover new books
@@ -264,12 +265,14 @@ each option before anything is sent.
 <p align="center"><em>Standing in the shop: scan, and know instantly whether you already own it.</em></p>
 
 Open **Store** in the nav (or visit `/store`), and Shelf caches your library's
-ISBNs on the device. From then on, scanning a barcode answers instantly from
+titles, ISBNs and barcodes on the device. From then on, scanning a barcode answers instantly from
 the local cache — even with zero signal in a bookstore basement. Books you
 scan that aren't in your library are queued on-device and added to your
-wishlist (with metadata and cover) the next time Store is open online.
+wishlist (with metadata and cover) the next time Store is open online. Discs,
+games and music are checked the same way but never queued, and a title search
+finds the DVD you have when the Blu-ray in your hand has another barcode.
 If you belong to more than one library, a miss also names any other library
-of yours that owns the book, so you don't buy what the family already has.
+of yours that owns the item, so you don't buy what the family already has.
 
 To install it as an app, use your browser's "Add to Home Screen" while on the
 store page. The app opens on Store; each user can choose Home, Browse or Scan

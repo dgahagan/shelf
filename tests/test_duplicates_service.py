@@ -220,6 +220,41 @@ class TestCards:
         assert second.filled == ()
 
 
+class TestAsksOwnEach:
+    """When the page shows "I own both of these"."""
+
+    @staticmethod
+    def _asked(db):
+        (group,) = duplicates.groups(db)[1]
+        return group.asks_own_each
+
+    def test_only_while_an_owned_record_has_no_copy_and_no_location(self, db):
+        shelf = _insert_location(db, "Shelf")
+        a, b = _book(db, "Twin"), _book(db, "Twin")
+        assert self._asked(db)
+        item_copies.add_copy(db, a)
+        assert self._asked(db)
+        item_copies.add_copy(db, b)
+        assert not self._asked(db)
+        item_copies.trash_copy(db, item_copies.copies_for_item(db, b)[0]["id"])
+        assert self._asked(db)
+        # The merge gives an owned record with only a location a copy there.
+        db.execute("UPDATE items SET location_id = ? WHERE id = ?", (shelf, b))
+        assert not self._asked(db)
+
+    def test_not_for_one_owned_record_and_a_wish(self, db):
+        _book(db, "Twin")
+        _book(db, "Twin", owned=0)
+        assert not self._asked(db)
+        _book(db, "Twin")
+        assert self._asked(db)
+
+    def test_not_for_files(self, db):
+        for _ in range(2):
+            _book(db, "Twin", media_type="ebook")
+        assert not self._asked(db)
+
+
 class TestDigitizationMember:
     def _film(self, db, **kw):
         return _insert_item(db, title="Twin", isbn=None, media_type="dvd", **kw)

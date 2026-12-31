@@ -48,7 +48,7 @@ def library(viewer_user, db):
                        created_at="2026-01-02 10:00:00")
     wish = _insert_item(db, "Wishlist Book", isbn="9780000030016", owned=0, wishlisted=True,
                         created_at="2026-01-03 10:00:00")
-    neither = _insert_item(db, "Neither Book", isbn="9780000060013", owned=0,
+    neither = _insert_item(db, "Neither Book", isbn="9780000060013", owned=0, media_type="puzzle", piece_count=500,
                            created_at="2026-01-04 10:00:00")
     game = _insert_item(db, "Board Game", isbn="9780000080011", media_type="board_game",
                         min_players=2, max_players=4, duration_mins=45,
@@ -88,6 +88,7 @@ def _samples(lib) -> dict[str, str]:
         "language": "deu",
         "players": "3",
         "play_time": "medium",
+        "pieces": "medium",
         "disc_format": "uhd",
         "digitization": "done",
     }

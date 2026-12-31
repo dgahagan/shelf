@@ -31,8 +31,8 @@ The caller's `fn` decides which columns leave the connection; it selects only
 the fields the cross-library surfaces show.
 
 - **Minimal fields.** `search` returns title, authors and media type per row,
-  and the library's id and name per group. `owned_codes` returns the
-  ISBN/ISBN-10 of owned rows, reduced to match codes, plus the library's name:
+  and the library's id and name per group. `owned_codes` returns the ISBNs and
+  barcodes of owned rows, reduced to match codes, plus the library's name:
   no title, author or item id. No item id, cover, location, loan state, price,
   tag, note or personal column is ever selected, so none can reach a template.
 - **Owned rows only.** `search`, `owners` and `owned_codes` all require `owned = 1`:
@@ -262,8 +262,9 @@ def owned_codes(user: dict | None) -> list[dict]:
 
     One `{"name", "codes"}` entry per other library, in library id order:
     `name` is the library's name and `codes` the sorted union of
-    `isbn_svc.match_codes(isbn, isbn10)` over its owned rows with an ISBN, the
-    same expansion `store.store_data` uses for its own items. No title, author
+    `isbn_svc.match_codes(isbn, isbn10)` and `upc_svc.match_codes(upc)` over its
+    owned rows, the same expansion `store.store_data` uses for its own items. No
+    title, author
     or item id leaves the connection. A library with no codes has no entry.
     No `media_type` filter, because `store_data` has none.
 
@@ -281,8 +282,9 @@ def owned_codes(user: dict | None) -> list[dict]:
         nonlocal failed
         try:
             rows = db.execute(
-                "SELECT isbn, isbn10 FROM items_live "
-                "WHERE (isbn IS NOT NULL OR isbn10 IS NOT NULL) AND owned = 1"
+                "SELECT isbn, isbn10, upc FROM items_live "
+                "WHERE (isbn IS NOT NULL OR isbn10 IS NOT NULL OR upc IS NOT NULL) "
+                "AND owned = 1"
             ).fetchall()
         except sqlite3.Error:
             # No log here: this runs inside the library's scoped connection (G3).
@@ -291,6 +293,7 @@ def owned_codes(user: dict | None) -> list[dict]:
         codes = set()
         for r in rows:
             codes.update(isbn_svc.match_codes(r["isbn"], r["isbn10"]))
+            codes.update(upc_svc.match_codes(r["upc"]))
         return sorted(codes)
 
     try:

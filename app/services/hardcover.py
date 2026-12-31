@@ -160,11 +160,25 @@ async def test_connection(token: str) -> dict:
 # list entry of the wrong type is skipped (`provider_fields`).
 
 
+# Hardcover lists everybody who worked on a book, each with a role. These did not
+# write it. An Illustrator stays: on a comic or a picture book it is a creator.
+_NOT_AUTHORS = frozenset({
+    "translator", "narrator", "reader", "editor", "foreword", "afterword", "introduction", "cover artist",
+})
+
+
 def _author_names(book: dict) -> str | None:
-    """The stored author string from `contributions { author { name } }`."""
-    return authors_svc.join_names(
-        text(record(c.get("author")).get("name")) for c in objects(book.get("contributions"))
-    )
+    """The stored author string from `contributions { contribution author { name } }`.
+
+    A row without a role, or with one not listed above, is an author. When nobody
+    is left (an anthology that names only its editor), every name stays.
+    """
+    rows = objects(book.get("contributions"))
+    wrote = [c for c in rows if (text(c.get("contribution")) or "").strip().lower() not in _NOT_AUTHORS]
+    return next(filter(None, (
+        authors_svc.join_names(text(record(c.get("author")).get("name")) for c in some)
+        for some in (wrote, rows)
+    )), None)
 
 
 def _first_series(book: dict) -> tuple[str | None, int | float | None]:
@@ -217,7 +231,7 @@ async def lookup_by_isbn(
           description
           cached_image
           release_year
-          contributions { author { name } }
+          contributions { contribution author { name } }
           book_series { series { name } position }
         }
       }
@@ -393,7 +407,7 @@ async def get_user_books(
           description
           cached_image
           release_year
-          contributions {{ author {{ name }} }}
+          contributions {{ contribution author {{ name }} }}
           book_series {{ series {{ name }} position }}
           editions(limit: 5, order_by: {{ release_date: desc }}) {{
             id
@@ -1069,6 +1083,29 @@ async def sync_reading_statuses(token: str) -> dict:
 # --- Series completeness (see .devdocs/archive/completed/SERIES_TRACKING.md) ---
 
 
+# What the queries for a series' books ask for. A translation is a row of its own,
+# with the original's id in `canonical_id`, and both parsers below drop it. Without
+# the filter those rows use up the limit: Discworld ended at volume 10 of 41.
+_OWN_BOOKS = "book: { canonical_id: { _is_null: true } }"
+_SERIES_ROWS = 1000
+
+_ONE_VOLUME = re.compile(r"\d+(?:\.\d+)?")
+_SEVERAL_VOLUMES = re.compile(r"\d\s*(?:[-\u2013,;&+]|and)\s*\d")
+
+
+def _is_collection(entry: dict, book: dict) -> bool:
+    """Whether a `book_series` row is an omnibus or a box set, not one volume.
+
+    `details` is the volume as text: "1", or "1-2" for an omnibus. It is asked first,
+    because `book.compilation` is set by mistake on some single books: on "Every Heart
+    a Doorway", which left a Spanish edition as volume 1 (#355).
+    """
+    details = (text(entry.get("details")) or "").strip()
+    if _ONE_VOLUME.fullmatch(details):
+        return False
+    return bool(_SEVERAL_VOLUMES.search(details)) or book.get("compilation") is True
+
+
 def _parse_series_entries(entries: list) -> list[dict]:
     """Normalize book_series rows ({position, book{...}}) to book summaries.
 
@@ -1077,7 +1114,7 @@ def _parse_series_entries(entries: list) -> list[dict]:
     reduce that to the canonical run (validated live against Dungeon Crawler
     Carl, Hyperion Cantos, and Ender's Saga — 24/36/23 raw rows -> 9/8/10):
       1. drop rows with canonical_id (translations/dupes of another row)
-         or compilation=true (box sets),
+         and collections (`_is_collection`: box sets, omnibus editions),
       2. collapse rows sharing an integer position to the most-shelved one,
       3. drop rows below 1% of the series' max users_count (catches foreign
          split volumes at unique fractional positions, which nothing above
@@ -1093,7 +1130,7 @@ def _parse_series_entries(entries: list) -> list[dict]:
             continue
         if book_id in seen_ids:
             continue
-        if whole(book.get("canonical_id")) is not None or book.get("compilation") is True:
+        if whole(book.get("canonical_id")) is not None or _is_collection(entry, book):
             continue
         seen_ids.add(book_id)
 
@@ -1129,6 +1166,17 @@ def _parse_series_entries(entries: list) -> list[dict]:
     return books
 
 
+def _series_list(rows) -> list[dict] | None:
+    """The books of a series' rows, None when there are none. When the query gave as
+    many rows as it may, the last book says so with `list_cut`: the route stores the
+    list as it is, and `series_completeness.build_result` reads the mark back."""
+    rows = objects(rows)
+    books = _parse_series_entries(rows)
+    if books and len(rows) >= _SERIES_ROWS:
+        books[-1]["list_cut"] = True
+    return books or None
+
+
 async def get_series_books(series_name: str, token: str, client: httpx.AsyncClient | None = None) -> list[dict] | None:
     """Fetch all books in a named series from Hardcover, ordered by position.
 
@@ -1148,18 +1196,19 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
             canonical_id
             compilation
             users_count
-            contributions { author { name } }
+            contributions { contribution author { name } }
           }
     """
 
     query_root = f"""
     query ($name: String!) {{
       book_series(
-        where: {{ series: {{ name: {{ _eq: $name }} }} }},
+        where: {{ series: {{ name: {{ _eq: $name }} }}, {_OWN_BOOKS} }},
         order_by: {{ position: asc }},
-        limit: 100
+        limit: {_SERIES_ROWS}
       ) {{
           position
+          details
           {book_fields}
       }}
     }}
@@ -1167,14 +1216,19 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     data = await _graphql(query_root, {"name": series_name}, token=token, client=client)
     rows = objects(record(data).get("book_series"))
     if rows:
-        return _parse_series_entries(rows) or None
+        return _series_list(rows)
 
     query_fallback = f"""
     query ($name: String!) {{
       series(where: {{ name: {{ _eq: $name }} }}, limit: 1) {{
         name
-        book_series(order_by: {{ position: asc }}, limit: 100) {{
+        book_series(
+          where: {{ {_OWN_BOOKS} }},
+          order_by: {{ position: asc }},
+          limit: {_SERIES_ROWS}
+        ) {{
           position
+          details
           {book_fields}
         }}
       }}
@@ -1183,7 +1237,7 @@ async def get_series_books(series_name: str, token: str, client: httpx.AsyncClie
     data = await _graphql(query_fallback, {"name": series_name}, token=token, client=client)
     series = objects(record(data).get("series"))
     if series:
-        return _parse_series_entries(series[0].get("book_series")) or None
+        return _series_list(series[0].get("book_series"))
 
     return None
 
@@ -1192,7 +1246,7 @@ def _parse_series_upcoming(entries: list, today: date) -> list[dict]:
     """Normalize book_series rows for the release radar.
 
     A sibling of `_parse_series_entries` (which is unchanged, as is the
-    completeness check that calls it). Same canonical/compilation drop and
+    completeness check that calls it). Same canonical/collection drop and
     same most-shelved collapse of equal positions; the difference is the 1%
     `users_count` floor, applied only to rows whose parsed `release_date` is
     before `today`. An announced volume has no readers yet, so a future or
@@ -1207,7 +1261,7 @@ def _parse_series_upcoming(entries: list, today: date) -> list[dict]:
             continue
         if book_id in seen_ids:
             continue
-        if whole(book.get("canonical_id")) is not None or book.get("compilation") is True:
+        if whole(book.get("canonical_id")) is not None or _is_collection(entry, book):
             continue
         seen_ids.add(book_id)
 
@@ -1292,18 +1346,19 @@ async def get_series_upcoming(
             canonical_id
             compilation
             users_count
-            contributions { author { name } }
+            contributions { contribution author { name } }
           }
     """
 
     query_root = f"""
     query ($name: String!) {{
       book_series(
-        where: {{ series: {{ name: {{ _eq: $name }} }} }},
+        where: {{ series: {{ name: {{ _eq: $name }} }}, {_OWN_BOOKS} }},
         order_by: {{ position: asc }},
-        limit: 100
+        limit: {_SERIES_ROWS}
       ) {{
           position
+          details
           {book_fields}
       }}
     }}
@@ -1319,8 +1374,13 @@ async def get_series_upcoming(
     query ($name: String!) {{
       series(where: {{ name: {{ _eq: $name }} }}, limit: 1) {{
         name
-        book_series(order_by: {{ position: asc }}, limit: 100) {{
+        book_series(
+          where: {{ {_OWN_BOOKS} }},
+          order_by: {{ position: asc }},
+          limit: {_SERIES_ROWS}
+        ) {{
           position
+          details
           {book_fields}
         }}
       }}

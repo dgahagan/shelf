@@ -1,3 +1,12 @@
+{# Links store.js fills in. A <p> that starts hidden: right after an upgrade the
+   page can run with the previous store.js, which has no such links. #}
+{% macro price_links(id, about) %}
+<p id="{{ id }}" data-testid="{{ id }}" role="group" aria-labelledby="{{ about }}" class="hidden flex flex-wrap items-center justify-center gap-x-4 text-sm text-shelf-muted">
+                <span data-price-label>{{ _('Look it up:') }}</span>
+                <span data-price-list class="contents"></span>
+                <span data-price-offline class="hidden">{{ _('These links need a connection.') }}</span>
+            </p>
+{%- endmacro %}
 <!DOCTYPE html>
 <html lang="{{ current_locale()|replace('_', '-') }}" class="{{ (user or {}).theme or 'auto' }}">
 <head>
@@ -13,9 +22,10 @@
     <script src="{{ base_path }}/static/vendor/html5-qrcode-2.3.8.min.js"></script>
     <script src="{{ base_path }}/static/vendor/zxing-browser-0.1.5.min.js"></script>
     <script src="{{ base_path }}/static/js/scanner-engine.js"></script>
+    <script src="{{ base_path }}/static/js/announce.js"></script>
     <script defer src="{{ base_path }}/static/js/store.js"></script>
 </head>
-<body class="min-h-screen" data-household-id="{{ user.household_id if user else '' }}" data-user-id="{{ user.id if user else '' }}">
+<body class="min-h-screen" data-household-id="{{ user.household_id if user else '' }}" data-user-id="{{ user.id if user else '' }}" data-may-add="{{ '1' if user and user.role in ('admin', 'editor') else '0' }}">
     <header class="bg-shelf-card border-b border-shelf-border sticky top-0 z-50">
         <div class="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
             <a href="{{ base_path }}/browse" class="text-sm text-shelf-muted hover:text-shelf-strong transition-colors">&larr; {{ _('Back to Shelf') }}</a>
@@ -41,7 +51,7 @@
         <!-- Manual entry -->
         <form id="manual-form" class="flex gap-2">
             <input id="isbn-input" data-testid="isbn-input" type="text" inputmode="numeric" autocomplete="off"
-                   placeholder="{{ _('Type or paste ISBN...') }}"
+                   placeholder="{{ _('ISBN or barcode') }}"
                    class="flex-1 min-w-0 bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             <button type="submit" data-testid="check-button"
                     class="px-4 py-3 bg-shelf-hover text-shelf-text rounded-xl text-sm hover:bg-shelf-border transition-colors">
@@ -53,9 +63,27 @@
         <div id="verdict" data-testid="verdict" class="hidden rounded-xl border p-5 text-center space-y-1">
             <p id="verdict-label" class="text-2xl font-bold tracking-tight"></p>
             <p id="verdict-title" class="text-sm text-shelf-text"></p>
+            <p id="verdict-kind" data-testid="verdict-kind" class="text-sm text-shelf-text hidden"></p>
             <p id="verdict-authors" class="text-xs text-shelf-muted"></p>
             <p id="verdict-note" class="text-xs text-shelf-muted"></p>
             <p id="verdict-also-in" data-testid="verdict-also-in" class="text-xs text-shelf-muted wrap-anywhere hidden"></p>
+        </div>
+
+        {{ price_links('price-links', 'verdict-title') }}
+
+        {# Hidden until store.js shows it: right after an upgrade the page can run
+           with the previous store.js, which has no search. #}
+        <div id="title-search-block" data-testid="title-search-block" class="hidden space-y-2">
+            <form id="title-search-form" role="search">
+                <label id="title-search-label" for="title-search" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Search your titles') }}</label>
+                <input id="title-search" data-testid="title-search" type="search" autocomplete="off" enterkeyhint="search"
+                       placeholder="{{ _('Title or author') }}"
+                       class="w-full bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+            </form>
+            <ul id="title-results" data-testid="title-results"
+                class="hidden bg-shelf-card border border-shelf-border rounded-xl p-4 space-y-2"></ul>
+            <p id="title-search-note" data-testid="title-search-note" data-announce="status" class="hidden text-xs text-shelf-muted text-center"></p>
+            {{ price_links('title-price-links', 'title-search-label') }}
         </div>
 
         <!-- Pending queue -->
@@ -68,15 +96,23 @@
                 </button>
             </div>
             <ul id="queue-list" class="text-xs text-shelf-muted space-y-1"></ul>
-            <p id="queue-unsaved" data-testid="queue-unsaved" class="text-xs text-shelf-warning hidden">{{ _('This browser could not save these scans. Keep this page open until they sync.') }}</p>
-            <p id="sync-hint" class="text-xs text-shelf-warning hidden"></p>
+            <p id="queue-unsaved" data-announce="error" data-testid="queue-unsaved" class="text-xs text-shelf-warning hidden">{{ _('This browser could not save these scans. Keep this page open until they sync.') }}</p>
+            <p id="sync-hint" data-announce="status" class="text-xs text-shelf-warning hidden"></p>
         </div>
 
         {# Outcome of the last flush. Deliberately OUTSIDE #queue-section:
            that block hides itself once the queue drains, which is exactly
            when this line has something to report. #}
-        <p id="sync-result" data-testid="sync-result"
+        <p id="sync-result" data-announce="status" data-testid="sync-result"
            class="hidden text-xs text-shelf-warning text-center"></p>
+
+        {# Older scans that were saved nowhere. It starts hidden, because an older
+           store.js names them in the line above and does not run this button. #}
+        <div id="not-saved" data-testid="not-saved" class="hidden flex items-start justify-between gap-3 bg-shelf-card border border-shelf-border rounded-xl p-4">
+            <p id="not-saved-text" data-announce="status" data-testid="not-saved-text" class="min-w-0 text-xs text-shelf-warning wrap-anywhere"></p>
+            <button id="not-saved-dismiss" data-testid="not-saved-dismiss" type="button"
+                    class="shrink-0 px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">{{ _('Dismiss') }}</button>
+        </div>
 
         <!-- PWA install (revealed only when the browser fires beforeinstallprompt) -->
         <button id="install-app" data-testid="install-app"
@@ -85,7 +121,10 @@
         </button>
 
         <p class="text-[11px] text-shelf-muted text-center pt-2">
+            {%- if user and user.role in ('admin', 'editor') %}
             {{ _("Scans of books not in your library are added to your wishlist automatically when you're back online.") }}
+            {%- endif %}
+            {{ _('Discs, games and music are only checked, not saved.') }}
         </p>
     </main>
 {# Store Mode loads no app.js; store.js reads this catalog itself. #}

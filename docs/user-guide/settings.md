@@ -5,7 +5,7 @@ Open the menu under your username and choose **Settings**. Settings is for a lib
 Each person sees only the cards they can use (see [Users & roles](users-and-roles.md)):
 
 - An **owner** sees the cards that belong to the library they are looking at: locations, borrowers and tags; maintenance, import / export, public share links and the portable archive; and, while those features are on, Hardcover import / export and the valuation run controls.
-- A **server admin** sees the cards that belong to the whole server: display, navigation, game platforms, lending, buy links, custom links, copy labels, the public address, Trash retention, every integration's credentials, backups, **Users** and **Features**.
+- A **server admin** sees the cards that belong to the whole server: display, navigation, game platforms, lending, buy links, used price links, custom links, copy labels, the public address, Trash retention, every integration's credentials, backups, **Users** and **Features**.
 
 Most server admins are also an owner of the library they are looking at, and then they see both sets. A section with no card for you is not shown.
 
@@ -13,7 +13,7 @@ For server admins, the top of the page also names the running version of Shelf, 
 
 The Settings page is organised into five sections, listed in a sidebar on a wide screen and as a row of buttons above the content on a narrow one:
 
-- **Library** — collection display, lending, locations, **tags**, game platforms, navigation preferences, **buy links**, **custom links**, **Trash** retention, the **copy label** prefix and the **public address**.
+- **Library** — collection display, lending, locations, **tags**, game platforms, navigation preferences, **buy links**, **used price links**, **custom links**, **Trash** retention, the **copy label** prefix and the **public address**.
 - **Integrations** — Audiobookshelf, Hardcover (with its release radar), metadata providers, valuation, price alerts and vision services.
 - **Data** — CSV and portable-archive import/export, public share links, backups and maintenance tools.
 - **Users** — accounts, libraries, server admins, and every user's API tokens (server admins only).
@@ -145,6 +145,16 @@ checkbox included. What you typed stays, so you can correct it and press
 they appear in every link, so the card shows them as saved. The feature itself
 is the **Buy links** row in Features.
 
+## Used price links
+
+Settings → Library → **Used price links** (server admins) puts links to eBay's
+sold items in [Store Mode](wishlist-and-store-mode.md#used-prices). Pick the
+**eBay site**: `ebay.com`, `.co.uk`, `.de`, `.ca`, `.com.au`, `.fr`, `.it` or `.es`.
+The site decides the currency and which sales you see. **Off** is the default.
+
+Shelf only builds the links. It never contacts eBay and keeps no price, and the
+links earn nothing.
+
 ## Custom links
 
 Settings → Library → **Custom links** (server admins) adds your own links to
@@ -161,6 +171,7 @@ results page, and put `{title}` where the title is. For example:
 | `{title}` | The title, without the subtitle |
 | `{author}` | One author: the first, or the first who is not listed with a role such as illustrator |
 | `{isbn}` | The ISBN-13, without hyphens |
+| `{barcode}` | The barcode, or the ISBN-13 when the item has no barcode |
 
 - An address starts with `http://` or `https://`, or is a path such as
   `/search?q={title}` on the host Shelf is opened at. Shelf does not add its
@@ -169,6 +180,10 @@ results page, and put `{title}` where the title is. For example:
   user name or password in the address is refused.
 - A link is hidden on an item that has no value for something it uses, such as
   `{isbn}` on a film.
+- A link that uses `{barcode}` and none of the others is also shown in
+  [Store Mode](wishlist-and-store-mode.md#used-prices), if it starts with `http://`
+  or `https://`. Use it for a shop that buys and sells used discs, such as
+  `https://uk.webuy.com/search?stext={barcode}`.
 - Everyone who can open an item sees its links, viewers included. They open in
   a new tab. Shelf only builds the link and never contacts the site.
 
@@ -203,8 +218,9 @@ alerts** row in Features; it needs an ISBNdb key before it does anything.
 Settings → Library → **Tags** lists every tag with the number of items that
 carry it (items in Trash are not counted). Owners only. A tag is created by
 applying it to an item — on the item page, the edit page, the Browse bulk bar
-or through [Default tags](scanning.md#default-tags) — so there is no **Add**
-here.
+or through [Default tags](scanning.md#default-tags) — or to
+[a series](series.md#tags-for-a-whole-series), so there is no **Add** here. A tag
+that only a series has is listed with 0 items.
 
 - **Rename** — open **Edit**, change the name, **Save tag**. Every item keeps
   the tag under its new name. Renaming onto a name another tag already has
@@ -217,7 +233,7 @@ here.
   of its items fall outside the scope — *3 outside Book* — so a mismatch is
   visible rather than silent.
 - **Delete** — removes the tag from every item carrying it, including items
-  in Trash, after a confirmation. It cannot be undone.
+  in Trash, and from every series, after a confirmation. It cannot be undone.
 
 Saved **Default tags** are not updated. Renaming or deleting a tag leaves the
 old name in any Default tags field on Scan, Shelf Fill or Photo Intake that

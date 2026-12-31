@@ -68,6 +68,19 @@ async def test_library_discovery_returns_suggested_and_explicit_types():
 
 
 @pytest.mark.asyncio
+async def test_a_library_with_no_name_is_named_in_the_readers_language(monkeypatch):
+    """The word is for the page only: the kind is suggested from Komga's own name."""
+    monkeypatch.setattr(komga_libraries.i18n, "gettext", lambda text: {"Unnamed library": "Manga?"}.get(text, text))
+
+    async def handler(request):
+        return httpx.Response(200, json=[{"id": "lib-1", "name": " "}])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        (row,) = await komga_libraries.fetch_libraries(client, KOMGA, KEY)
+    assert (row["name"], row["kind"]) == ("Manga?", "comic")
+
+
+@pytest.mark.asyncio
 async def test_invalid_library_response_fails_cleanly():
     async def handler(request):
         return httpx.Response(200, json={"not": "a list"})

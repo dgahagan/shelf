@@ -571,6 +571,8 @@ def test_a_synopsis_that_did_not_come_says_why(live_server, authed_page):
     tries = [
         (lambda route: route.fulfill(status=500, body="Internal Server Error"), general),
         (lambda route: route.fulfill(status=429, body="Rate limit exceeded"), general),
+        (lambda route: route.fulfill(status=429, body="Rate limit exceeded", headers={"Retry-After": "13"}),
+         "Too many requests — try again in 13 s"),
         (lambda route: route.abort("failed"),
          "No reply from Shelf. If you made a change, reload to check whether it was saved."),
         (lambda route: route.fulfill(json={"ok": False, "message": "Item not found"}), "Item not found"),

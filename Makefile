@@ -15,7 +15,7 @@ PYTEST_FLAGS ?= -q --tb=short --no-header
 PYTEST_PAR   ?= -n auto --dist loadfile
 
 .PHONY: setup css test test-verbose test-fast test-cov test-e2e test-e2e-par test-contract test-all test-sqlite \
-        check-deps check-licenses check-secrets check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-colours check-i18n i18n translators check-workflows check-actions \
+        check-deps check-licenses check-secrets check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-colours check-i18n i18n translators check-workflows check-actions check-dockerhub \
         badges check-badges check-roadmap lock lock-upgrade check-lock check-lock-selftest \
         pin-base check-base-image \
         checks checks-fast \
@@ -328,8 +328,13 @@ check-workflows:
 check-actions:
 	python scripts/check_workflows.py --resolve
 
+# The publish step cuts the Docker Hub page text at 25,000 bytes and reports
+# nothing; this is red a little before that.
+check-dockerhub:
+	python scripts/check_dockerhub_text.py
+
 # Instant, offline lints — the inner-loop target.
-checks-fast: check-secrets check-csrf check-base-path check-colours check-deleted check-alpine check-sw-version check-tests check-ruff check-badges check-roadmap check-i18n check-workflows
+checks-fast: check-secrets check-csrf check-base-path check-colours check-deleted check-alpine check-sw-version check-tests check-ruff check-badges check-roadmap check-i18n check-workflows check-dockerhub
 
 # Everything, including the network-bound pip-audit and the dated report files.
 # Keep this the full set for running by hand. The release procedure in

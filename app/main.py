@@ -63,6 +63,8 @@ from app.config import (
     browse_creator_label,
     cover_shape,
     creator_label,
+    publisher_label,
+    PUBLISHER_LABELS,
     get_client_ip,
     status_labels,
 )
@@ -85,7 +87,7 @@ from app.services import release_notes
 from app.services import update_check
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip
+from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, series_tags, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip, scan_check
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -489,7 +491,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 # A stream would show the page of a 303 as "Connection lost",
                 # so it gets the reason as an error frame (G125).
                 if is_stream_request(request):
-                    return stream_refusal(i18n.gettext("You are signed out, so nothing was saved. Sign in in another tab, then try again here."))
+                    return stream_refusal(i18n.gettext("You are signed out, so nothing was started. Sign in in another tab, then try again here."))
                 # htmx would follow a 303 and paste the sign-in page into the
                 # old one, so it is told to leave the page instead. No `next`
                 # word: the path is a fragment's, not the page's.
@@ -1035,14 +1037,15 @@ async def check_loan_reminders() -> bool:
     digest; it still shows on the Lending page. A lender inside their own 24
     hours gets nothing, and their loans do not fall through to the
     server-wide digest. The server-wide stamp throttles only the server-wide
-    send. Returns True when at least one digest was sent."""
+    send. A lender's digest is in the lender's language, the server-wide one
+    in the server's (`i18n.library_locale`). Returns True when at least one
+    digest was sent."""
     if not feature_enabled("lending"):
         return False
 
     from app.database import get_setting
     from app.routers.checkouts import get_overdue_loans
-    from app.services import user_settings
-    from app.services import notify
+    from app.services import notify, notify_text, user_settings
     from app.services.notify import send_notification
 
     now = time.time()
@@ -1077,7 +1080,7 @@ async def check_loan_reminders() -> bool:
     # server-wide URL may reach, on an unscoped connection closed before any
     # send (G3).
     lenders = {loan.get("lent_by") for _, loan in overdue if loan.get("lent_by")}
-    routes = {}  # lender id -> {"url", "fmt", "due", "loans"}
+    routes = {}  # lender id -> {"url", "fmt", "locale", "due", "loans"}
     member_of = set()
     with get_db() as db:
         reaches = {
@@ -1091,6 +1094,7 @@ async def check_loan_reminders() -> bool:
             routes[uid] = {
                 "url": lender_url,
                 "fmt": user_settings.get(db, uid, "notify_format") or "ntfy",
+                "locale": notify.person_locale(db, uid),
                 "due": _due(user_settings.get(db, uid, "loan_reminder_last_sent")),
                 "loans": [],
             }
@@ -1110,14 +1114,6 @@ async def check_loan_reminders() -> bool:
             server_loans.append(loan)
         # else: no route and no server admin in that library — no digest.
 
-    def _digest(loans):
-        lines = [
-            f"{o['title']} — {o['borrower_name']} ({o['days_out']} days out)"
-            for o in loans
-        ]
-        title = f"Shelf: {len(loans)} overdue loan{'s' if len(loans) != 1 else ''}"
-        return title, "\n".join(lines)
-
     # (stamp writer, count) for each digest that went out; stamped after the
     # read connections above are closed, logged after the stamp (G3).
     sent = []
@@ -1125,12 +1121,12 @@ async def check_loan_reminders() -> bool:
         r = routes[uid]
         if not r["loans"] or not r["due"]:
             continue
-        title, body = _digest(r["loans"])
         # One lender's failure — a URL the client cannot parse, or a stamp
         # for a user deleted mid-send — must not stop the lenders after them
         # or the server-wide digest (diff review B1). Logged outside the
         # stamp's connection (G3).
         try:
+            title, body = notify_text.overdue_loans(r["locale"], r["loans"])
             if await send_notification(r["url"], title, body, r["fmt"]):
                 with get_db() as db:
                     user_settings.put(db, uid, "loan_reminder_last_sent", str(now))
@@ -1140,7 +1136,7 @@ async def check_loan_reminders() -> bool:
             logger.warning("Loan reminder for lender %d failed: %s", uid, type(exc).__name__)
 
     if server_loans and url and server_due:
-        title, body = _digest(server_loans)
+        title, body = notify_text.overdue_loans(i18n.library_locale(), server_loans)
         if await send_notification(url, title, body, fmt):
             with get_db() as db:
                 db.execute(
@@ -1540,6 +1536,8 @@ templates.env.globals["creator_labels"] = CREATOR_LABELS
 # The same map translated per request, for the add forms' data-creator-labels.
 templates.env.globals["translated_creator_labels"] = lambda: {k: i18n.gettext(v) for k, v in CREATOR_LABELS.items()}
 templates.env.globals["creator_label"] = creator_label
+templates.env.globals["translated_publisher_labels"] = lambda: {k: i18n.gettext(v) for k, v in PUBLISHER_LABELS.items()}
+templates.env.globals["publisher_label"] = publisher_label
 # The item footer's "via <source>" — the same names the Browse Source filter shows.
 templates.env.globals["source_label"] = source_label
 # Each cover's box shape per media type — declared once in app/config.py, and
@@ -1940,6 +1938,7 @@ app.include_router(saved_searches.router)
 app.include_router(notices.router)
 app.include_router(items_board_games.router)
 app.include_router(items_music_scan.router)
+app.include_router(scan_check.router)
 app.include_router(locations.router)
 app.include_router(location_order.router)
 app.include_router(location_page.router)
@@ -1955,6 +1954,7 @@ app.include_router(valuation.router)
 app.include_router(hardcover.router)
 app.include_router(store.router)
 app.include_router(series.router)
+app.include_router(series_tags.router)
 app.include_router(upcoming.router)
 app.include_router(upcoming.page_router)
 app.include_router(api_v1.router)

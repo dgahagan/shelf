@@ -128,6 +128,7 @@ PINNED = {
         "min_players",
         "max_players",
         "min_age",
+        "piece_count",
         "date_started",
         "date_finished",
         "digitization",

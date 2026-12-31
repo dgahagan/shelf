@@ -219,7 +219,7 @@
                     <textarea name="body" x-model="body" maxlength="5000" rows="3"
                               data-testid="journal-update-body" class="{{ ctl }} w-full"></textarea>
                 </label>
-                <div id="journal-update-error" x-ref="error" data-testid="journal-update-error" role="alert"
+                <div id="journal-update-error" x-ref="error" data-testid="journal-update-error" data-announce="error"
                      class="text-xs text-shelf-error empty:hidden"></div>
                 <div class="flex justify-end gap-2">
                     <button type="button" @click="close()" data-testid="journal-update-cancel"

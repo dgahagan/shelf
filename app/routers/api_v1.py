@@ -30,7 +30,7 @@ from app.database import get_db
 from app.features import feature_enabled, require_feature
 from app.routers.checkouts import count_overdue, get_open_loans
 from app.services import (browse_query, collection_value, covers, digitization, disc_format, item_copies,
-                          publish_year, release_radar, series_list)
+                          publish_year, release_radar, series_list, series_number)
 from app.services import tags as tags_svc
 from app.services.home_dashboard import dashboard_summary
 
@@ -223,7 +223,8 @@ def _text(value) -> str | None:
     return None if value is None else str(value)
 
 
-_INT_DETAIL_FIELDS = {"page_count", "duration_mins", "min_players", "max_players", "min_age"}
+_INT_DETAIL_FIELDS = {"page_count", "duration_mins", "min_players", "max_players", "min_age",
+                      "piece_count"}
 
 
 def _cover_url(row) -> str | None:
@@ -432,6 +433,7 @@ class ItemDetail(Item):
     min_players: int | None
     max_players: int | None
     min_age: int | None
+    piece_count: int | None
     date_started: str | None
     date_finished: str | None
     # Null unless the feature is on and this is an owned disc or tape.
@@ -443,7 +445,7 @@ class ItemDetail(Item):
 
 
 _DETAIL_FIELDS = ("description", "page_count", "narrator", "duration_mins", "platform",
-                  "original_title", "min_players", "max_players", "min_age",
+                  "original_title", "min_players", "max_players", "min_age", "piece_count",
                   "date_started", "date_finished")
 
 
@@ -606,9 +608,9 @@ def _series_entry(s: dict) -> SeriesEntry:
         owned_count=s["owned_count"],
         wishlist_count=s["wishlist_count"],
         owned_positions=[
-            _float(i["series_position"])
-            for i in items
-            if i["owned"] and _float(i["series_position"]) is not None
+            number for _, number in sorted(
+                place for i in items if i["owned"]
+                for place in series_number.places(i["series_position"], i["series_label"]))
         ],
         gaps=s["gaps"],
         complete=None if s["complete"] is None else bool(s["complete"]),

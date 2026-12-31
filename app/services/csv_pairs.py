@@ -24,7 +24,7 @@ _REPLACED = ("publisher", "publish_year", "page_count", "series_name", "owned", 
 # A label is in what a row says whenever its position is, so the two go together.
 _REPLACED_GENERIC = ("language", "manual_value", "platform", "location",
                      "series_position", "series_label")
-_NOT_ON_A_TWIN = ("disc_format", *digitization.COLUMNS)
+_NOT_ON_A_TWIN = ("disc_format", "piece_count", *digitization.COLUMNS)
 
 
 def rows_are_items(fmt: str, fieldnames: Iterable[str] | None) -> bool:

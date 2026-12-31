@@ -98,7 +98,7 @@
                     {{ _('Add User') }}
                 </button>
                 <template x-if="addResult">
-                    <span :class="addResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="addResult.message"></span>
+                    <span :data-announce="addResult.ok ? 'status' : 'error'" :class="addResult.ok ? 'text-shelf-success' : 'text-shelf-error'" class="text-sm" x-text="addResult.message"></span>
                 </template>
             </div>
             </form>
@@ -114,7 +114,7 @@
         {% if feature_on('api') %}
         <div x-data="adminTokensPanel" x-init="load()" data-testid="admin-tokens-panel">
             <template x-if="result">
-                <p class="text-sm text-shelf-error mb-2" data-testid="admin-tokens-result" x-text="result.message"></p>
+                <p data-announce="error" class="text-sm text-shelf-error mb-2" data-testid="admin-tokens-result" x-text="result.message"></p>
             </template>
             <p x-show="loaded && !tokens.length" class="text-shelf-muted text-sm" data-testid="admin-tokens-empty">{{ _('No API tokens yet.') }}</p>
             <div class="space-y-2">

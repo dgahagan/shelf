@@ -15,6 +15,11 @@ Add-time default tags ride the item's own transaction: an add route wraps
 its body in `default_tags(raw)`, and `item_write.insert_item` calls
 `attach_pending` on the connection that inserted or restored the row. The
 item and its tags commit together or not at all (G118).
+
+A series can have tags of its own, which a book gets when it joins the series
+(#342): `app/services/series_defaults.py` holds that rule. Two things here
+serve it. `detach_tags` remembers what a person took off an item, so that a
+sync does not put it back; and a tag that only a series uses is not an orphan.
 """
 
 import re
@@ -113,26 +118,36 @@ def attach_tags(db, item_id: int, names) -> None:
 
 def detach_tags(db, item_id: int, tag_ids) -> int:
     """Remove the association between `item_id` and each id in `tag_ids`.
-    Returns how many associations were actually removed."""
+    Returns how many associations were actually removed.
+
+    Each one removed is remembered in `item_tags_removed`: an automatic write
+    that puts the item in a series does not give that tag back. Nothing clears
+    the record. A tag put back by hand is simply on the item again."""
     removed = 0
     for tag_id in tag_ids:
         cursor = db.execute(
             "DELETE FROM item_tags WHERE item_id = ? AND tag_id = ?",
             (item_id, tag_id),
         )
+        if cursor.rowcount:
+            db.execute(
+                "INSERT OR IGNORE INTO item_tags_removed (item_id, tag_id) VALUES (?, ?)",
+                (item_id, tag_id),
+            )
         removed += cursor.rowcount
     return removed
 
 
 def gc_orphans(db, tag_ids) -> None:
-    """Delete each tag in `tag_ids` that no longer has any association,
+    """Delete each tag in `tag_ids` that no item and no series has any more,
     so the Browse dropdown and suggestion lists stay clean."""
     for tag_id in tag_ids:
         db.execute(
             "DELETE FROM tags WHERE id = ? "
             f"AND household_id = {household.SCOPE_SQL} "
-            "AND NOT EXISTS (SELECT 1 FROM item_tags WHERE tag_id = ?)",
-            (tag_id, tag_id),
+            "AND NOT EXISTS (SELECT 1 FROM item_tags WHERE tag_id = ?) "
+            "AND NOT EXISTS (SELECT 1 FROM series_tags_live WHERE tag_id = ?)",
+            (tag_id, tag_id, tag_id),
         )
 
 
@@ -246,11 +261,17 @@ def update_tag(db, tag_id: int, name: str, media_type) -> None:
 
 def delete_tag(db, tag_id: int) -> None:
     """Delete one tag and every association it has, including those on
-    trashed items. `item_tags` would go by ON DELETE CASCADE too; deleting
-    them explicitly keeps this independent of the foreign_keys pragma."""
+    trashed items and on series. The rows would go by ON DELETE CASCADE too;
+    deleting them explicitly keeps this independent of the foreign_keys
+    pragma."""
     if db.execute("SELECT 1 FROM tags_live WHERE id = ?", (tag_id,)).fetchone() is None:
         raise TagNotFound()
     db.execute("DELETE FROM item_tags WHERE tag_id = ?", (tag_id,))
+    db.execute("DELETE FROM item_tags_removed WHERE tag_id = ?", (tag_id,))
+    db.execute(
+        f"DELETE FROM series_tags WHERE tag_id = ? AND household_id = {household.SCOPE_SQL}",
+        (tag_id,),
+    )
     cursor = db.execute(
         "DELETE FROM tags WHERE id = ? "
         f"AND household_id = {household.SCOPE_SQL}",

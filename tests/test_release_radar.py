@@ -152,7 +152,7 @@ class TestStamp:
             assert await check_release_radar() is True
         assert run.await_args.args == ("test-token",)
         assert run.await_args.kwargs["cap"] == 7
-        assert run.await_args.kwargs["targets"] == [("https://hook.example/radar", "webhook")]
+        assert run.await_args.kwargs["targets"] == [("https://hook.example/radar", "webhook", "en")]
         assert run.await_args.kwargs["library"] is None
 
 

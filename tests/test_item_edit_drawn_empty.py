@@ -140,7 +140,7 @@ EMPTY = {}
 FULL = FETCHED | {
     "subtitle": "S", "original_title": "O", "authors": "A", "upc": "0012345678905", "publish_year": 1999,
     "narrator": "N", "duration_mins": 90, "notes": "N", "manual_value": 4.5, "asin": "B0D1234567",
-    "min_players": 1, "max_players": 4, "min_age": 8, "disc_format": "dvd", "platform": "switch",
+    "min_players": 1, "max_players": 4, "min_age": 8, "piece_count": 500, "disc_format": "dvd", "platform": "switch",
 }
 ZEROS = {"publish_year": 0, "page_count": 0, "series_position": 0.0, "manual_value": 0.0, "min_age": 0}
 UNLISTED = {"platform": "no-such-console", "disc_format": "laserdisc", "language": "tlh"}

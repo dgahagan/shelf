@@ -81,6 +81,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `language` | A language code: usually two letters (`ja`), or a code with its script (`zh-Hant`, `zh-Hans`). It also finds other stored spellings of the same language: `ga` finds `gle`, and `gle` finds `ga`. A code Shelf does not know is matched exactly |
 | `players` | Board games for this many players (`10` means 10 or more) |
 | `play_time` | Board games by length: `short`, `medium`, `long`, `epic` |
+| `pieces` | Jigsaw puzzles by piece count: `small` (under 500), `medium` (500–999), `large` (1,000–1,999), `huge` (2,000 or more) |
 | `disc_format` | Films on this disc: `dvd`, `bluray` or `uhd`, or `none` for films with no format recorded. A combo pack is found under each of its formats |
 | `digitization` | Owned DVDs, CDs, vinyl and cassettes in one [digitization state](user-guide/items.md#digitization): `todo` (not digitized), `done`, `verified` or `skipped`. It works with the Digitization feature off too |
 | `romm_platform` | Items with a RomM attachment saved under this RomM platform id |
@@ -140,7 +141,7 @@ that tie (two added in the same second) keep one order from page to page.
 | `media_type` | The stored media type |
 | `isbn`, `isbn10`, `upc`, `asin` | Identifiers, or `null` |
 | `publisher`, `publish_year`, `language` | Or `null`. `publish_year` is a whole year. `language` is the stored code: usually two letters, with a script for `zh-Hant` and `zh-Hans` |
-| `series_name`, `series_position`, `series_label` | `series_position` is a number for sorting; `series_label` is the text shown, when it differs |
+| `series_name`, `series_position`, `series_label` | `series_position` is a number for sorting; `series_label` is the text shown, when it differs. For an omnibus the position is its first volume and the label lists them all: `8` and `"8, 15, 19"` |
 | `owned`, `wishlisted` | `true` or `false` |
 | `reading_status` | The token owner's own status, or `null` when they have set none. Each member of a library has their own |
 | `rating` | The token owner's own rating in half-stars, `1` to `10` (`7` is 3½ stars), or `null` when they have not rated it. Each member of a library has their own |
@@ -156,7 +157,7 @@ same rule as the Stats page.
 
 `GET /api/v1/items/{id}` adds `description`, `page_count`, `narrator`,
 `duration_mins`, `platform`, `original_title`, `min_players`, `max_players`,
-`min_age`, `date_started`, `date_finished` (the token owner's own, like
+`min_age`, `piece_count`, `date_started`, `date_finished` (the token owner's own, like
 `reading_status`), `digitization`, `digitization_note`, `disc_formats`, and
 `copies`: each copy's `id`,
 `copy_number`, `location`, `condition` and `is_primary`, in copy-number order.
@@ -193,6 +194,11 @@ a script that saves every cover in a large library should pace itself.
   `owned_positions`, `gaps` (whole-number positions you do not have, up to the
   highest you do), `complete` (from a Hardcover check, or `null`), and
   `items`. Largest series first.
+  An omnibus gives several positions: with `8, 15, 19` as its series number,
+  `owned_positions` holds 8, 15 and 19, and `gaps` holds none of them. So
+  `owned_positions` can be longer than `owned_count`, which counts items. In
+  `items`, `position` is the first number (8) and `label` the text as typed
+  (`"8, 15, 19"`). `label` is `null` when it says no more than the number.
 - `GET /api/v1/upcoming` → `{"upcoming": [...], "total": N}`. Each row has
   `id`, `title`, `authors`, `series_name`, `series_position`, `release_date`
   and `cover_url` (Hardcover's own image address). The rows are in the

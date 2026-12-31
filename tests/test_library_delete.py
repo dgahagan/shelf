@@ -23,7 +23,7 @@ from tests.conftest import _add_member, _create_user, _insert_item
 TODAY = [
     "audit_sessions", "borrow_requests", "borrowers", "fill_entries", "fill_sessions",
     "locations", "periodical_publications", "release_watches", "saved_searches",
-    "scan_log", "series_meta", "share_links", "tags", "trip_items",
+    "scan_log", "series_meta", "series_tags", "share_links", "tags", "trip_items",
     "valuation_history", "wishlist_claims",
 ]
 
@@ -121,7 +121,10 @@ def _seed_every_table(hid: int, item_id: int, user_id: int) -> None:
         db.execute(
             "INSERT INTO share_links (token, household_id) VALUES (?, ?)", (f"tok-{hid}", hid)
         )
-        db.execute("INSERT INTO tags (name, household_id) VALUES (?, ?)", (f"tag{hid}", hid))
+        tag = db.execute("INSERT INTO tags (name, household_id) VALUES (?, ?) RETURNING id",
+                         (f"tag{hid}", hid)).fetchone()[0]
+        db.execute("INSERT INTO series_tags (household_id, series_name, tag_id) VALUES (?, ?, ?)",
+                   (hid, f"Series {hid}", tag))
         db.execute(
             "INSERT INTO valuation_history (total_value, priced_count, household_id) "
             "VALUES (12.5, 1, ?)", (hid,),

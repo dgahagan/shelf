@@ -50,8 +50,8 @@ def test_edit_form_options_in_order(admin_client, db, media_type):
     assert _statuses(_options(select)) == _expected(media_type)
 
 
-def test_bulk_select_options_in_order(viewer_client):
-    html = viewer_client.get("/browse").text
+def test_bulk_select_options_in_order(admin_client):
+    html = admin_client.get("/browse").text
     select = _select(html, r'x-model="bulkStatusVal".*?</select>')
     options = _options(select)
     assert options[0][0] == "" and options[-1][0] == "__clear__"

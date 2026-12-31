@@ -13,6 +13,7 @@ from app.services import archive_format
 from app.services import archive_tmp
 from app.services import journal
 from app.services import lists
+from app.services import series_defaults
 
 
 def archive_tmp_path() -> Path:
@@ -236,10 +237,12 @@ def _fetch_borrowers(db) -> list[dict]:
 
 def _fetch_series(db) -> list[dict]:
     rows = db.execute(
-        "SELECT name, description, source, complete, hc_total, hc_missing, "
-        "hc_checked_at, updated_at FROM series_meta_live ORDER BY name COLLATE NOCASE"
+        "SELECT m.name, m.description, m.source, m.complete, m.hc_total, m.hc_missing, "
+        "m.hc_checked_at, m.updated_at, l.name AS default_location FROM series_meta_live m "
+        "LEFT JOIN locations_live l ON l.id = m.default_location_id ORDER BY m.name COLLATE NOCASE"
     ).fetchall()
-    return [dict(r) for r in rows]
+    # `tags` and `default_location` needed no format bump: an older Shelf ignores them.
+    return series_defaults.with_tags(db, [dict(r) for r in rows])
 
 
 def _fetch_reads(db, id_map: dict[int, int]) -> list[dict]:

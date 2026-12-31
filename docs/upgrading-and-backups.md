@@ -58,6 +58,65 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.175.0
+
+**A wish gets the default location of its series when you buy it**, if it has no
+location. Before, it got none. Books you own already do not move. See
+[Series → Default location](user-guide/series.md#default-location-for-a-series).
+
+**Store Mode adds no more *Not a book barcode* rows.** A disc that a phone still has
+waiting from an older version leaves the queue at the next sync, and the page names
+its barcode. Rows that are on your wishlist already stay there.
+
+### After upgrading to 0.173.0
+
+**Notifications are in the language of the person who gets them.** They were
+always in English. A message to somebody's own URL is now in the language they
+picked on the Account page; the server-wide URL uses `SHELF_DEFAULT_LANGUAGE`,
+or English when that is not set. With neither set, nothing changes. A new text
+that is not translated yet arrives in English.
+
+**If a program reads your webhook,** the body is still `{title, message}`, but
+the text in it can now be in another language. A program that looks for English
+words, such as "overdue", can miss a message. See
+[Lending → The language of a message](user-guide/lending.md#the-language-of-a-message)
+for how to keep English.
+
+Two English texts changed as well: a loan that is one day out reads "1 day out",
+and the test message reads "Notifications from Shelf are working!".
+
+**There is a new media type, Jigsaw Puzzle.** Nothing you have changes type. If you
+filed puzzles as board games with a tag, you can change them all at once. See
+[Items → Jigsaw puzzles](user-guide/items.md#jigsaw-puzzles).
+
+**Two exports have a new field.** The CSV file has a `piece_count` column after
+`page_count`, so a script that reads columns by position needs a look. An archive
+with puzzles imports into an older Shelf without the puzzles.
+
+**One migration runs on first start.** It adds an empty column,
+`items.piece_count`. No item changes.
+
+### After upgrading to 0.171.0
+
+**A series can have a default location.** Set it on the series' own page. A book
+that joins the series and has no location gets it. No series has one after the
+upgrade, so nothing changes until you set it, and no book moves when you do. See
+[Series → Default location](user-guide/series.md#default-location-for-a-series).
+
+**One migration runs on first start.** It adds an empty column,
+`series_meta.default_location_id`. No item changes.
+
+### After upgrading to 0.170.0
+
+**A series can have tags.** Set them on the series' own page. A book that joins
+the series gets them, and one button adds them to the books already in it. No
+series has tags after the upgrade, so nothing changes until you set some. See
+[Series → Tags for a whole series](user-guide/series.md#tags-for-a-whole-series).
+
+**Three migrations run on first start.** They add two empty tables and an index:
+`series_tags`, and `item_tags_removed`, which remembers the tags you take off an
+item from now on. No item changes.
+
 ### After upgrading to 0.160.0
 
 **If your device is set to light, Shelf is light after this update.** To keep
@@ -1401,6 +1460,9 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
   after a move.
 - **The packing list** (`trip_items`) — it is for one trip. Choose the books
   again on the [Trip list](user-guide/trip-list.md) page.
+- **The record of tags you removed from an item** (`item_tags_removed`) — it keeps
+  a sync from bringing such a tag back. After a move the record starts empty. The
+  tags of a series are in the archive.
 - **Saved searches** (`saved_searches`) — they name this server's locations
   and authors by number, and those numbers can mean something else on another
   server. Save them again after a move.

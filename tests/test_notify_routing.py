@@ -138,8 +138,8 @@ class TestNotifyTargets:
         _personal(owner, "https://ntfy.example/olive")
         assert owner < member
         assert _targets(2) == [
-            ("https://ntfy.example/olive", "ntfy"),
-            ("https://hook.example/milo", "webhook"),
+            ("https://ntfy.example/olive", "ntfy", "en"),
+            ("https://hook.example/milo", "webhook", "en"),
         ]
 
     def test_a_viewer_here_who_owns_another_library_is_not_a_target(self, riverside):
@@ -147,13 +147,13 @@ class TestNotifyTargets:
         _set_role(user, 1, "owner")
         _member(user, 2, "viewer")
         _personal(user, "https://ntfy.example/olive")
-        assert _targets(1) == [("https://ntfy.example/olive", "ntfy")]
+        assert _targets(1) == [("https://ntfy.example/olive", "ntfy", "en")]
         assert _targets(2) == []
 
     def test_server_wide_only_where_a_server_admin_belongs(self, riverside):
         _user("admin", "admin")
         _server_wide(SERVER_URL, "webhook")
-        assert _targets(1) == [(SERVER_URL, "webhook")]
+        assert _targets(1) == [(SERVER_URL, "webhook", "en")]
         assert _targets(2) == []
 
     def test_no_server_wide_pair_when_none_is_set(self, riverside):
@@ -169,7 +169,7 @@ class TestNotifyTargets:
         _member(member, 2, "member")
         _personal(member, SERVER_URL)
         _server_wide(f"  {SERVER_URL} \n")
-        assert _targets(2) == [(SERVER_URL, "ntfy")]
+        assert _targets(2) == [(SERVER_URL, "ntfy", "en")]
 
     def test_a_padded_url_is_returned_stripped_and_the_clean_twin_is_not_lost(self, riverside):
         first = _user("alma")
@@ -183,13 +183,13 @@ class TestNotifyTargets:
                 "INSERT INTO user_settings (user_id, key, value) VALUES (?, 'notify_url', ?)",
                 (first, encrypt_value(f"  {SERVER_URL} \n", get_encryption_key())),
             )
-        assert _targets(2) == [(SERVER_URL, "ntfy")]
+        assert _targets(2) == [(SERVER_URL, "ntfy", "en")]
 
     def test_a_demotion_applies_on_the_next_call(self, riverside):
         member = _user("milo")
         _member(member, 2, "member")
         _personal(member, "https://ntfy.example/milo")
-        assert _targets(2) == [("https://ntfy.example/milo", "ntfy")]
+        assert _targets(2) == [("https://ntfy.example/milo", "ntfy", "en")]
         _set_role(member, 2, "viewer")
         assert _targets(2) == []
 
@@ -207,7 +207,7 @@ class TestNotifyTargets:
                 )
 
         before = counts()
-        assert _targets(2) == [("https://ntfy.example/admin", "ntfy"), (SERVER_URL, "ntfy")]
+        assert _targets(2) == [("https://ntfy.example/admin", "ntfy", "en"), (SERVER_URL, "ntfy", "en")]
         assert counts() == before
 
 

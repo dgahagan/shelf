@@ -45,7 +45,8 @@ duplicating it. Any of these will do:
 
 A result card says *Now owned — was on your wishlist*. The item goes on the
 location you chose for the add. If you chose none, it goes on the location
-saved with the wish, if there is one. Scanning it in **Wishlist** mode, or
+saved with the wish, if there is one, and else to the
+[default location of its series](series.md#default-location-for-a-series), and the card then names that location. Scanning it in **Wishlist** mode, or
 adding it from a title search in that mode, changes nothing.
 
 Share it as a gift list with a public link — see [Sharing](sharing.md). Or
@@ -148,7 +149,8 @@ The digest goes to each owner and member of the library who has set their
 own notification URL (Account menu → **Account** → **Notifications**). It
 goes to the server-wide URL under Settings → Library → **Lending** only when
 a server admin owns or is a member of the library. Viewers get no digest. It
-uses the same ntfy or webhook format as [loan reminders](lending.md#reminders).
+uses the same ntfy or webhook format as [loan reminders](lending.md#reminders),
+and is written in [its reader's language](lending.md#the-language-of-a-message).
 On a server with more than one library, the title names the library, like
 `Shelf · Riverside: 2 wishlist price drops`. Two people who saved the same URL
 get one message. With no URL that applies, prices are still recorded, and
@@ -214,28 +216,29 @@ Settings → Features turns the feature off entirely.
 
 ## Store Mode (offline)
 
-Standing in a shop with no signal and a stack of second-hand books, you want
-one answer per barcode: *do I already have this?* Store Mode gives it
-instantly, offline.
+Standing in a shop with no signal and a stack of second-hand books, films or
+games, you want one answer per barcode: *do I already have this?* Store Mode
+gives it instantly, offline.
 
 ### How it works
 
-Open **Store** in the nav (or `/store`) while online. Shelf caches the
-ISBNs of the library you are looking at — owned and wishlist — on the device. From then on each scan
-answers from that cache, until you [sign out](#signing-out):
+Open **Store** in the nav (or `/store`) while online. Shelf caches the titles,
+ISBNs and barcodes of the library you are looking at — owned and wishlist, every
+type of item — on the device. From then on each scan answers from that cache,
+until you [sign out](#signing-out):
 
 | Verdict | Meaning |
 |---|---|
-| **Owned** | Already on your shelf (shows where) |
+| **Owned** | You have it. The card shows the title and, unless it is a book, what it is: *Blu-ray*, *CD*, *Video Game · PlayStation 5* |
 | **On wishlist** | You wanted it — buy it |
-| **Not in library** | New to you. It's queued on the device. If another of your libraries owns it, the card says so — see [More than one library](#more-than-one-library) |
+| **Not in library** | New to you. A book is queued on the device; a [disc, a game or music](#discs-games-and-music) is not. If another of your libraries owns it, the card says so — see [More than one library](#more-than-one-library) |
 
 The cache holds what you own and what you want. An item you track but
-neither own nor want reads **Not in library** too, and scanning it queues it
-like any unknown: on the next sync Shelf adds that existing item to your
-wishlist instead of creating a new one.
+neither own nor want reads **Not in library** too, and scanning such a book
+queues it like any unknown: on the next sync Shelf adds that existing item to
+your wishlist instead of creating a new one.
 
-When the device is online, an unknown scan syncs at once. Shelf looks it up,
+When the device is online, the scan of an unknown book syncs at once. Shelf looks it up,
 **adds it to your wishlist** (with metadata and cover), and the card changes
 to Shelf's answer: **On wishlist** with the book's title, or **Owned** if the
 book was already on your shelf and the device's cache had not caught up yet.
@@ -254,14 +257,82 @@ once the browser can save them. In such a browser Store Mode still answers from
 the list it fetched when you opened the page, but it may not have that list
 the next time you open it offline.
 
-A barcode the scanner misreads is kept too. If a queued code fails its check
-digit it can't be looked up, so instead of dropping it Shelf saves a wishlist
-row titled **Unreadable barcode — <code>** with no ISBN, and the sync line
-says how many couldn't be read. Store Mode looks up books only: a game's or a
-toy's barcode is read perfectly well but is no ISBN, so its row is titled
-**Not a book barcode (ISBN) — <code>** instead. Open that row later and type the right ISBN
-into **Edit**. Scanning the same bad barcode again matches the row it already
-made rather than queueing a second one.
+A book's barcode the scanner misreads is kept too. If a queued code fails its
+check digit it can't be looked up, so instead of dropping it Shelf saves a
+wishlist row titled **Unreadable barcode — <code>** with no ISBN, and the sync
+line says how many couldn't be read. Open that row later and type the right ISBN
+into **Edit**.
+
+### Discs, games and music
+
+Scan a DVD, a Blu-ray, a CD, a record or a game, and Store Mode answers from the
+same cache, with no signal.
+
+- **An unknown one is only checked, not saved.** The card says *Not saved*, and
+  nothing is queued or added to your wishlist.
+- **A disc still waiting from an older version** of Shelf, which did queue it, is
+  not added either. At the next sync it leaves the queue, and the page names its
+  barcode: *Older scans that were not saved*. If the item is in Trash, the page says
+  that. The line stays until you press **Dismiss** or scan something new. A row called *Not a book barcode (ISBN)*
+  that an older version already made stays on your wishlist until you delete it.
+- **Not in library means this barcode.** The same film has another barcode as a
+  DVD, as a Blu-ray and in another country. So a miss does not say that you do
+  not have the film: [search your titles](#search-your-titles) for it.
+- **A box set is one item with one barcode.** Shelf does not know which films
+  are in the box, unless you added them as items of their own.
+- *This barcode was not read correctly* means that a digit is wrong. Scan it
+  again. Nothing is saved.
+- **A magazine's barcode** is the same on every issue, so it gets no verdict.
+  Search for its title.
+- **A barcode of eight digits**, on small goods, gets no verdict either.
+- An old American paperback can have a shop barcode in place of an ISBN, and
+  other books can share it. Look at the title on the card.
+
+If you scan an unknown disc while online and the cache is more than five minutes
+old, Store Mode fetches it again and corrects the card. So an item that somebody
+at home has just added is found too.
+
+If you are a **viewer** of the library, unknown books are only checked too: only a
+member or an owner can add to the wishlist.
+
+### Search your titles
+
+Type a title or an author in **Search your titles**. The search works with no
+signal and shows what each item is and whether you own it: *Heat*, *DVD ·
+Owned*. Use it for another edition of a film, and for a film you put on your
+wishlist from a title search, because that one has no barcode.
+
+Every word you type must start a word of the title or the author. Capitals,
+accents and punctuation do not matter. The list shows ten items at most, first
+the item with exactly that title, then the ones you own. The search covers the
+library you are looking at, not your other libraries, and it does not know items
+that you neither own nor want.
+
+### Used prices
+
+Store Mode can link to eBay's list of **sold** items, so that you can see what a
+used one really sold for. The links are off until a server admin picks an eBay site
+under [Settings → Library → Used price links](settings.md#used-price-links). They
+then stand under every result, for books too:
+
+- **eBay sold, by barcode** searches for the barcode you scanned. Many sellers leave
+  the barcode out, so this list can be empty for a disc that sells every day.
+- **eBay sold, by title** is beside it when Shelf knows the title. It is also under
+  the title search, for the words you typed there, such as `heat blu-ray`. A title
+  alone finds every edition, so add the format to the words when it matters.
+
+Read the prices with care. The list has items in every condition, new ones
+included, and postage may be extra. Shelf shows no price and does not say what is
+a good one.
+
+The links need a connection, but not to your Shelf: your phone opens eBay itself.
+Without one, the page says *These links need a connection.* Nothing is sent until
+you open a link. eBay then gets the barcode or the words, and it may ask you to
+sign in. The links earn nothing for anyone here.
+
+A server admin can add other shops as a
+[custom link](settings.md#custom-links) that uses `{barcode}` and nothing else.
+After you change either setting, open the store page once online.
 
 ### Installing it as an app
 
@@ -301,6 +372,14 @@ Mode still works — just not with the signal off.
 The cache refreshes each time you open Store Mode online. Scanned a box of
 books at home this morning? Open the store page once before you leave.
 
+**After you upgrade from a version whose Store Mode knew only books**, do that
+once too. Until then the card of a disc says *This device has no list of your
+discs, games and music yet*, and books work as before.
+
+A large library fits: 35,000 items take about 2.5 million characters, and most
+browsers allow about 5 million. If the list does not fit, the page still answers
+from it while it stays open, but offline it may have only an older list, or none.
+
 Only Store fills the list and sends queued scans. If your installed app opens
 on another page, open Store now and then while online.
 
@@ -330,11 +409,11 @@ in.
   library. Switch to it to sync them.* Switch back, open the store page, and
   they sync. Scans from the library you are looking at still sync as normal.
 - **Your other libraries are noted on a miss.** If you belong to other
-  libraries, the cache also holds which of them own a book — by library name
-  only, with no titles. Offline, a **Not in library** scan of a book another
-  of your libraries owns adds *Also in Grandma's Books*, naming every such
-  library. The scan is still queued for your wishlist here, because owning it
-  there does not put it on this shelf. Other libraries' private items never
+  libraries, the cache also holds which of them own a book, a disc or a game — by
+  library name only, with no titles. Offline, a **Not in library** scan of
+  something another of your libraries owns adds *Also in Grandma's Books*, naming
+  every such library. A book is still queued for your wishlist here, because
+  owning it there does not put it on this shelf. Other libraries' private items never
   count. This part of the cache refreshes with the rest of it. If the device
   runs out of storage, Shelf drops the note to make room for your own library's
   cache or for a queued scan.

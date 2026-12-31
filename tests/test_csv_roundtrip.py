@@ -138,7 +138,7 @@ class TestDeletedColumn:
 
         exported = _export(viewer_client)
         header = exported.splitlines()[0].split(",")
-        assert len(header) == 22
+        assert len(header) == 23
         at = header.index("platform")
         assert header[at + 1:at + 4] == ["disc_format", "digitization", "digitization_note"]
         assert header[-4:] == ["owned", "wishlisted", "deleted", "tags"]

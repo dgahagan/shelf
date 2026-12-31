@@ -32,10 +32,10 @@
     <!-- Result -->
     <div x-show="exportResult" class="mt-3 text-sm">
         <template x-if="exportResult && exportResult.error">
-            <p class="text-shelf-error" x-text="exportResult.error"></p>
+            <p data-announce="error" class="text-shelf-error" x-text="exportResult.error"></p>
         </template>
         <template x-if="exportResult && !exportResult.error">
-            <p class="text-shelf-muted">
+            <p data-announce="status" class="text-shelf-muted">
                 {{ _('Pushed:') }} <span x-text="exportResult.pushed" class="text-shelf-success"></span>{{ _(', Updated:') }} <span x-text="exportResult.updated" class="text-shelf-accent2"></span>{{ _(', Not found:') }} <span x-text="exportResult.not_found"></span>
                 <template x-if="exportResult.errors > 0">
                     <span class="text-shelf-error"> {{ _('· Errors:') }} <span x-text="exportResult.errors"></span></span>

@@ -43,6 +43,8 @@
                 {% endif %}
 
                 {% if user and user.role in ('admin', 'editor') %}
+                {# No service has covers of jigsaw puzzles: upload one on the edit page. #}
+                {% if item.media_type != 'puzzle' %}
                 <div class="flex flex-col gap-1 mt-2" data-testid="cover-controls">
                     <button hx-get="{{ base_path }}/api/items/{{ item.id }}/cover-search" hx-target="#cover-candidates" hx-swap="innerHTML"
                             class="text-xs px-3 py-1 bg-shelf-accent/20 text-shelf-accent2 rounded-sm hover:bg-shelf-accent/30 transition-colors">
@@ -56,6 +58,7 @@
                     </button>
                     {% endif %}
                 </div>
+                {% endif %}
                 <div id="cover-candidates"></div>
                 {% endif %}
             </div>
@@ -71,8 +74,8 @@
                     <p class="text-xs text-shelf-muted" data-testid="buy-links-disclosure">{% if bl.tagged %}{{ _('Affiliate links carrying your own tags (Settings &rarr; Library &rarr; Buy links).') }}{% endif %}{% if bl.ol %} {{ _('Open Library links support the Internet Archive.') }}{% endif %}{% for l in buy_links %}{% if l.store == 'bookshop' %} {{ _('Bookshop.org supports independent bookstores.') }}{% endif %}{% endfor %}</p>
                 </div>{% endif %}
                 {% if custom_links %}<p class="text-sm mb-2 wrap-anywhere" data-testid="custom-links"><span class="text-shelf-muted">{{ _('Look it up:') }}</span>{% for l in custom_links %} <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ l.name }}</a>{% if not loop.last %} &middot;{% endif %}{% endfor %}</p>{% endif %}
-                {% if item.subtitle %}<p class="text-lg text-shelf-muted mb-2">{{ item.subtitle }}</p>{% endif %}
-                {% if item.original_title and item.original_title != item.title %}<p class="text-sm text-shelf-muted mb-2" data-testid="original-title">{{ _('Original title:') }} {{ item.original_title }}</p>{% endif %}
+                {% if item.subtitle %}<p class="text-lg text-shelf-muted mb-2 wrap-anywhere">{{ item.subtitle }}</p>{% endif %}
+                {% if item.original_title and item.original_title != item.title %}<p class="text-sm text-shelf-muted mb-2 wrap-anywhere" data-testid="original-title">{{ _('Original title:') }} {{ item.original_title }}</p>{% endif %}
                 {% if item.authors %}
                 <p class="text-lg mb-4 wrap-break-word">
                     {%- if item_authors %}
@@ -97,7 +100,10 @@
                     <div data-testid="disc-format"><span class="text-shelf-muted">{{ _('Disc format:') }}</span> {{ format_disc_set(item.disc_format) }}</div>
                     {% endif %}
                     {% if item.publisher %}
-                    <div class="wrap-anywhere"><span class="text-shelf-muted">{{ _('Publisher:') }}</span> {{ item.publisher }}</div>
+                    <div class="wrap-anywhere"><span class="text-shelf-muted">{{ _('Brand:') if item.media_type == 'puzzle' else _('Publisher:') }}</span> {{ item.publisher }}</div>
+                    {% endif %}
+                    {% if item.media_type == 'puzzle' and item.piece_count %}
+                    <div data-testid="piece-count"><span class="text-shelf-muted">{{ _('Pieces:') }}</span> {{ item.piece_count }}</div>
                     {% endif %}
                     {% if item.publish_year %}
                     <div><span class="text-shelf-muted">{{ _('Year:') }}</span> {{ item.publish_year }}</div>
@@ -109,11 +115,11 @@
                     <div><span class="text-shelf-muted">{{ _('ISBN:') }}</span> <span class="font-mono">{{ item.isbn }}</span></div>
                     {% endif %}
                     {% if item.series_name %}
-                    <div><span class="text-shelf-muted">{{ _('Series:') }}</span>
+                    <div class="min-w-0 wrap-anywhere"><span class="text-shelf-muted">{{ _('Series:') }}</span>
                         {% if feature_on('series') %}
-                        <a href="{{ base_path }}/series/{{ item.series_name|path_segment }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ item.series_name }}</a>{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}
+                        <a href="{{ base_path }}/series/{{ item.series_name|path_segment }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ item.series_name }}</a>{% if item|series_number %} #{{ item|series_number }}{% endif %}
                         {% else %}
-                        <span data-testid="series-name">{{ item.series_name }}</span>{% if item.series_position is not none %} #{{ item|series_number }}{% endif %}
+                        <span data-testid="series-name">{{ item.series_name }}</span>{% if item|series_number %} #{{ item|series_number }}{% endif %}
                         {% endif %}
                         {% if series_progress and feature_on('series') %}<span class="text-xs text-shelf-muted" data-testid="series-progress">
                             {%- if series_progress.top and (series_progress.count >= 2 or series_progress.gaps) %} · {{ _('you own %(owned)s of 1–%(top)s', owned=series_progress.owned, top=series_progress.top) }}{% if series_progress.gaps %}, {{ _('missing') }} {% for g in series_progress.gaps[:8] %}#{{ g }}{% if not loop.last %}, {% endif %}{% endfor %}{% if series_progress.gaps|length > 8 %}…{% endif %}{% endif %}{% endif %}
@@ -169,8 +175,8 @@
                         <span x-show="!fetching">{{ _('Fetch synopsis') }}</span>
                         <span x-show="fetching">{{ _('Searching…') }}</span>
                     </button>
-                    <p x-show="failure" x-cloak x-text="failure" data-testid="synopsis-failure" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
-                    <p x-show="closest" x-cloak x-text="closest" data-testid="synopsis-closest" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
+                    <p data-announce="status" x-show="failure" x-cloak x-text="failure" data-testid="synopsis-failure" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
+                    <p data-announce="status" x-show="closest" x-cloak x-text="closest" data-testid="synopsis-closest" class="text-xs text-shelf-muted mt-1.5 wrap-anywhere"></p>
                 </div>
                 {% endif %}
 
@@ -228,7 +234,7 @@
                         <span x-show="hcPushing">{{ _('Syncing...') }}</span>
                     </button>
                     <template x-if="hcResult && !hcResult.ok">
-                        <p class="text-xs text-shelf-error mt-1" x-text="hcResult.message"></p>
+                        <p data-announce="error" class="text-xs text-shelf-error mt-1" x-text="hcResult.message"></p>
                     </template>
                     <template x-if="hcResult && hcResult.ok && hcResult.status === 'added'">
                         <p class="text-xs text-shelf-success mt-1">{{ _('Added to your Hardcover library') }}</p>

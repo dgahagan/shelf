@@ -14,5 +14,5 @@
 {% elif error == 'long' %}
 <p class="mt-2 text-sm text-shelf-error" role="alert" data-testid="sharing-name-error">{{ _('A library name is at most %(max)s characters.', max=max_name) }}</p>
 {% elif saved %}
-<p class="mt-2 text-sm text-shelf-accent2" role="status" data-testid="sharing-name-saved">{{ _('Name saved.') }}</p>
+<p class="mt-2 text-sm text-shelf-accent2" data-announce="status" data-testid="sharing-name-saved">{{ _('Name saved.') }}</p>
 {% endif %}

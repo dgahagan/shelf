@@ -121,8 +121,10 @@ from app.services import isbn as isbn_svc
 from app.services import item_copies
 from app.services import lists
 from app.services import publish_year
+from app.services import puzzles
 from app.services import rating as rating_svc
 from app.services import reading
+from app.services import series_defaults
 from app.services import tags
 from app.services import trash
 from app.services import up_next
@@ -158,6 +160,11 @@ class UnknownPlatform(ItemValueError):
 class InvalidDiscFormat(ItemValueError):
     code = "invalid_disc_format"
     field = "disc_format"
+
+
+class InvalidPieceCount(ItemValueError):
+    code = "invalid_piece_count"
+    field = "piece_count"
 
 
 class InvalidDigitization(ItemValueError):
@@ -278,8 +285,8 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
 
     Raises the matching `ItemValueError` subclass: `InvalidIsbn`,
     `UnknownMediaType`, `UnknownLocationError`, `UnknownPlatform`,
-    `InvalidDiscFormat`, `InvalidDigitization`, `DigitizationNoteTooLong`,
-    `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned`,
+    `InvalidDiscFormat`, `InvalidPieceCount`, `InvalidDigitization`,
+    `DigitizationNoteTooLong`, `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned`,
     `InvalidVisibility`.
     """
     out: dict[str, Any] = dict(fields)
@@ -356,6 +363,15 @@ def validate_item_fields(db, fields: Mapping[str, Any]) -> dict[str, Any]:
         except ValueError:
             raise InvalidDiscFormat(
                 i18n.gettext("Unknown disc format: %(value)r") % {"value": raw}, value=raw) from None
+
+    if "piece_count" in out:
+        raw = out["piece_count"]
+        try:
+            out["piece_count"] = puzzles.parse_pieces(raw)
+        except ValueError:
+            raise InvalidPieceCount(
+                i18n.gettext("A piece count is a whole number from 1 to 100,000, not %(value)r")
+                % {"value": raw}, value=raw) from None
 
     # Checked whatever the media type or ownership, as the disc format is: both
     # values stay on an item that is sold or changes type.
@@ -637,13 +653,17 @@ def _unowned_before(db, fields: Mapping[str, Any], item_ids: Iterable[int]) -> l
         f"SELECT id FROM items_live WHERE id IN ({marks}) AND owned = 0", ids)]
 
 
-def _copy_what_became_owned(db, item_ids: list[int]) -> None:
+def _copy_what_became_owned(db, item_ids: list[int], joins: str, *,
+                            shelf_named: bool) -> None:
     """Give each located item that just became owned its first copy.
 
     `item_ids` is `_unowned_before`'s answer. Runs after the location sync, so
     an item that write already gave a copy, or that had one, is left alone. It
     is the change that counts: `owned = 1` written over an owned item with no
     copies is no evidence of an object.
+
+    An item that still has no location gets the default location of its series,
+    if it has one (`series_defaults.bought`): it could get none as a wish.
     """
     if not item_ids:
         return
@@ -656,6 +676,7 @@ def _copy_what_became_owned(db, item_ids: list[int]) -> None:
     ).fetchall()
     for row in rows:
         item_copies.sync_primary_location(db, row["id"], row["location_id"])
+    series_defaults.bought(db, item_ids, joins, shelf_named=shelf_named)
 
 
 def _apply_membership(db, item_ids: Iterable[int], wishlisted: bool | None,
@@ -827,7 +848,8 @@ def _bought(db, location_id: int | None) -> dict[str, Any]:
 
 def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
                               wishlisted: bool | None, *,
-                              location_id: int | None = None) -> None:
+                              location_id: int | None = None,
+                              joins: str = series_defaults.AUTO) -> None:
     """Carry the caller's ownership intent onto a row just restored.
 
     **Ownership only ever moves toward owned**, which is the rule the existing
@@ -847,7 +869,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
     `location_id` is the shelf a person chose with the add. It is used only
     when the row turns from unowned to owned; an item that was already owned
     keeps its shelf and its copies. An import passes none: a file's location
-    is not a shelf someone just chose.
+    is not a shelf someone just chose. `joins` is as in `update_item_fields`.
     """
     incoming_owned = _coerce_owned(values["owned"]) if "owned" in values else 1
     stored = db.execute(
@@ -858,7 +880,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
 
     if incoming_owned == 1:
         if not stored["owned"]:
-            update_item_fields(db, item_id, _bought(db, location_id))
+            update_item_fields(db, item_id, _bought(db, location_id), joins=joins)
         return
 
     if wishlisted and not stored["owned"]:
@@ -867,7 +889,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
 
 def insert_item(db, fields: Mapping[str, Any] | None = None, *,
                 restore_trashed: bool = True, shelf_is_chosen: bool = True,
-                **kwargs) -> int:
+                joins: str = series_defaults.AUTO, **kwargs) -> int:
     """Insert one row into `items` and return its id.
 
     Accepts a dict, keyword arguments, or both. Fields whose value is not
@@ -882,8 +904,8 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
 
     Raises `ItemValueError` (a `ValueError`) — `InvalidIsbn`,
     `UnknownMediaType`, `UnknownLocationError`, `UnknownPlatform`,
-    `InvalidDiscFormat`, `InvalidDigitization`, `DigitizationNoteTooLong`,
-    `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned` — when a value fails its invariant; see
+    `InvalidDiscFormat`, `InvalidPieceCount`, `InvalidDigitization`,
+    `DigitizationNoteTooLong`, `InvalidReadingStatus`, `InvalidRating`, `InvalidOwned` — when a value fails its invariant; see
     `validate_item_fields`. `sqlite3.IntegrityError` still
     reaches the caller — which now means a **lost race**, exactly as the
     handlers' comments say, rather than an ordinary duplicate: a live twin is
@@ -919,6 +941,11 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
     `fill_sessions.claiming`. The last raises `KeyTaken` or `AlreadyResolved`
     (each a `RuntimeError`) when another request already made the decision:
     let it leave the transaction, so the row rolls back with it.
+
+    A row inserted with a `series_name` also gets the tags of that series, and
+    its default location when it is owned and has none; `joins` says how
+    (`series_defaults`). A restored row does not join: it is the same book,
+    back in the series it was in.
     """
     values: dict[str, Any] = dict(fields or {})
     values.update(kwargs)
@@ -977,7 +1004,7 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
             # to a restored row, personal state included: each user's row in user_item_state survived the Trash.
             apply_restored_ownership(
                 db, row["id"], values, wishlisted,
-                location_id=values.get("location_id") if shelf_is_chosen else None)
+                location_id=values.get("location_id") if shelf_is_chosen else None, joins=joins)
             if pending_status is not None:
                 _restore_default_status(db, row["id"], pending_status)
             tags.attach_pending(db, row["id"])
@@ -1002,6 +1029,7 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
         item_copies.sync_primary_location(db, item_id, values["location_id"])
     _apply_membership(db, [item_id], wishlisted, values)
     tags.attach_pending(db, item_id)
+    series_defaults.joined(db, values.get("series_name"), [item_id], joins)
     # The author index (#117b). Not on the restored-twin return above: a
     # restore changes no field, and the trashed row's index is still there.
     if values.get("authors"):
@@ -1069,6 +1097,30 @@ def _restore_default_status(db, item_id: int, status: str) -> None:
     ).fetchone()
     if row and row["reading_status"] is None and _status_type(row["media_type"]):
         update_item_fields(db, item_id, {"reading_status": status})
+
+
+def trashed_record(db, item_id: int) -> dict | None:
+    """What the card of a scan that asks first shows of an item **in Trash**,
+    or None. A restore leaves every stored field alone, so the card shows the
+    stored ones and not the provider's."""
+    row = db.execute(
+        "SELECT id, title, subtitle, authors, publisher, publish_year, cover_path, media_type "
+        "FROM items WHERE id = ? AND deleted_at IS NOT NULL "
+        "AND household_id = (SELECT household_id FROM temp._scope)",
+        (item_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def trashed_holder(db, values: Mapping[str, Any]) -> dict | None:
+    """`trashed_record` of the item in Trash that an insert of `values` would
+    restore, or None. `values` holds the media type and the identifiers as the
+    insert would claim them: an ISBN-13, or a barcode in its stored form."""
+    pair = isbn_svc.canonical_isbn_pair(values["isbn"]) if values.get("isbn") else None
+    if pair is not None:
+        values = {**values, "isbn": pair[0], "isbn10": pair[1]}
+    hit = _trashed_twin(db, values)
+    return trashed_record(db, hit[0]["id"]) if hit is not None else None
 
 
 def trashed_title(db, item_id: int) -> str | None:
@@ -1222,22 +1274,30 @@ def _execute_update(db, fields: Mapping[str, Any], where: str,
     return values, affected
 
 
-def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
+def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
+                       joins: str = series_defaults.AUTO) -> None:
     """Update user-supplied fields on one item through the value stage.
 
     Same name and value contract as `insert_item` (managed on update: `id`,
     `created_at`); always stamps `updated_at`. Raises `ItemValueError` on a
     bad value, `ValueError` on a bad name. Turning an unowned item owned gives
-    it a first copy at its location. Writing `visibility = 'private'`
+    it a first copy at its location, or at the default location of its series when
+    it has none and `fields` names none. Writing `visibility = 'private'`
     declines the item's pending borrow requests in the same transaction
     (`borrow_requests.decline_pending_for_items`), here and in the bulk form.
+    Writing a `series_name` the item was not in gives it the tags of that
+    series, and its default location when it is owned, has none and `fields`
+    names none, also in both forms; `joins` says how (`series_defaults`).
     """
     fields = dict(fields)
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, [item_id])
     unowned = _unowned_before(db, fields, [item_id])
+    joining = series_defaults.joining(db, fields.get("series_name"), [item_id], joins)
 
     values, _ = _execute_update(db, fields, "id = ?", [item_id], "update_item_fields")
+    series_defaults.joined(db, values.get("series_name"), joining, joins,
+                           shelf_named="location_id" in values)
     if values.get("visibility") == "private":
         borrow_requests.decline_pending_for_items(db, [item_id])
     if "authors" in values:
@@ -1246,7 +1306,7 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any]) -> None:
         "SELECT 1 FROM items_live WHERE id = ?", (item_id,)
     ).fetchone():
         item_copies.sync_primary_location(db, item_id, values["location_id"])
-    _copy_what_became_owned(db, unowned)
+    _copy_what_became_owned(db, unowned, joins, shelf_named="location_id" in values)
     existing = [
         row["id"] for row in db.execute(
             "SELECT id FROM items_live WHERE id = ?", (item_id,)
@@ -1360,7 +1420,8 @@ def clear_hardcover_user_book_ids(db, user_id: int) -> int:
 
 
 def update_items_fields(db, item_ids: Iterable[int],
-                        fields: Mapping[str, Any]) -> int:
+                        fields: Mapping[str, Any], *,
+                        joins: str = series_defaults.AUTO) -> int:
     """Bulk form: validated once, returning the number of scoped targets.
 
     Accepted assignments count even if a value was already equal. Like the
@@ -1375,8 +1436,11 @@ def update_items_fields(db, item_ids: Iterable[int],
     wishlisted = _pop_wishlisted(fields)
     _refuse_owned_wishlist(db, wishlisted, fields, ids)
     unowned = _unowned_before(db, fields, ids)
+    joining = series_defaults.joining(db, fields.get("series_name"), ids, joins)
 
     values, affected = _execute_update(db, fields, f"id IN ({marks})", ids, "update_items_fields")
+    series_defaults.joined(db, values.get("series_name"), joining, joins,
+                           shelf_named="location_id" in values)
     if values.get("visibility") == "private":
         borrow_requests.decline_pending_for_items(db, ids)
     if "authors" in values:
@@ -1389,7 +1453,7 @@ def update_items_fields(db, item_ids: Iterable[int],
     if "location_id" in values:
         for item_id in existing_ids:
             item_copies.sync_primary_location(db, item_id, values["location_id"])
-    _copy_what_became_owned(db, unowned)
+    _copy_what_became_owned(db, unowned, joins, shelf_named="location_id" in values)
     _apply_membership(db, existing_ids, wishlisted, fields)
     return affected
 

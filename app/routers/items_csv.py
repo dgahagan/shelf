@@ -38,7 +38,7 @@ async def export_csv(user=Depends(require_role("viewer"))):
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["title", "authors", "isbn", "media_type", "platform", "disc_format", "digitization", "digitization_note", "publisher", "publish_year", "page_count", "language", "series_name", "series_position", "location", "source", "estimated_value", "manual_value", "owned", "wishlisted", "deleted", "tags"])
+    writer.writerow(["title", "authors", "isbn", "media_type", "platform", "disc_format", "digitization", "digitization_note", "publisher", "publish_year", "page_count", "piece_count", "language", "series_name", "series_position", "location", "source", "estimated_value", "manual_value", "owned", "wishlisted", "deleted", "tags"])
 
     # editor/admin exports carry Trash; the Trash page itself is editor+, so
     # a viewer export must not become the one place a viewer sees a trashed
@@ -68,7 +68,7 @@ async def export_csv(user=Depends(require_role("viewer"))):
             row["title"], row["authors"], row["isbn"], row["media_type"],
             row["platform"], row["disc_format"], row["digitization"],
             row["digitization_note"], row["publisher"], row["publish_year"],
-            row["page_count"], row["language"], row["series_name"],
+            row["page_count"], row["piece_count"], row["language"], row["series_name"],
             series_number.display(row["series_position"], row["series_label"]),
             row["location_name"], row["source"],
             row["estimated_value"], row["manual_value"],

@@ -9,9 +9,9 @@ import copy
 from app.services import buy_links, series_completeness as sc
 
 
-def _local(id_, title, pos=None, *, owned=1, wishlisted=0, hc_id=None):
+def _local(id_, title, pos=None, *, label=None, owned=1, wishlisted=0, hc_id=None):
     return {"id": id_, "title": title, "owned": owned, "wishlisted": wishlisted,
-            "hardcover_book_id": hc_id, "series_position": pos}
+            "hardcover_book_id": hc_id, "series_position": pos, "series_label": label}
 
 
 def _book(hc_id, title, pos, authors="A"):
@@ -90,7 +90,8 @@ class TestBuildResult:
         books = [_book(101, "Dune", 1), _book(102, "Dune Messiah", 2), _book(103, "Children", 3)]
         result = sc.build_result("Dune Saga", books, local, None)
         assert list(result) == ["ok", "series", "total", "missing", "wishlisted",
-                                "books", "buy_links_disclosure"]
+                                "cut", "books", "buy_links_disclosure"]
+        assert result["cut"] is False
         assert (result["ok"], result["series"], result["total"],
                 result["missing"], result["wishlisted"]) == (True, "Dune Saga", 3, 1, 1)
         assert [b["status"] for b in result["books"]] == ["owned", "wishlist", "missing"]

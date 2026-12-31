@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 import app.config
-from app.services import googlebooks, openlibrary
+from app.services import book_cover_search, googlebooks, neodb, openlibrary, periodical_google
 from app.services import provider_fields as pf
 
 ISBN = "9780306406157"
@@ -384,3 +384,45 @@ async def test_open_library_match_survives_one_empty_field(body):
 async def test_google_books_match_survives_one_empty_field(extra):
     async with _client({"items": [{"volumeInfo": {"title": "X", **extra}}]}) as client:
         assert (await googlebooks.lookup(ISBN, client)).outcome == "found"
+
+
+# --- cover searches, magazines and NeoDB ----------------------------------------
+
+
+@pytest.mark.parametrize("odd", [None, 5, {}, {"volumeInfo": None}, {"volumeInfo": {"imageLinks": "x"}},
+                                 {"volumeInfo": {"imageLinks": {"thumbnail": 5}}},
+                                 {"volumeInfo": {"imageLinks": {"thumbnail": " "}}}])
+async def test_one_odd_volume_does_not_remove_the_other_covers(odd):
+    good = {"volumeInfo": {"imageLinks": {"large": ["x"], "medium": "http://x.test/m\ud800",
+                                          "thumbnail": 5, "smallThumbnail": "http://x.test/s"}}}
+    want = ("https://x.test/m", "https://x.test/s")
+    async with _client({"items": [odd, good]}) as c:
+        (cover,) = await googlebooks.search_covers("Dune", None, c)
+        assert (cover["url"], cover["thumbnail"]) == want
+        # What the cover picker calls.
+        (cover,) = (await book_cover_search.google_candidates("Dune", None, None, c)).payload
+        assert (cover["url"], cover["thumbnail"]) == want
+
+
+async def test_an_odd_identifier_list_does_not_end_a_cover_search():
+    volumes = [_volume(industryIdentifiers=odd)["items"][0] for odd in (5, [None, 5, {}])]
+    async with _client({"items": [*volumes, _volume()["items"][0]]}) as c:
+        found = await book_cover_search.google_candidates("Dune", None, ISBN, c)
+    assert [cover["match"] for cover in found.payload] == ["isbn"]
+
+
+@pytest.mark.parametrize("pages, kept", [
+    (96, 96), (None, None), ("96", None), ([96], None), (True, None), (1.5, None), (BIG, None)])
+def test_a_magazines_page_count_is_a_number_or_nothing(pages, kept):
+    issue = periodical_google._issue_from_item({"id": "mag-1", "volumeInfo": {
+        "printType": "MAGAZINE", "title": "Popular Science", "pageCount": pages}})
+    assert (issue["title"], issue["page_count"]) == ("Popular Science", kept)
+
+
+@pytest.mark.parametrize("cover, kept", [
+    ("https://neodb.social/m/x.jpg", "https://neodb.social/m/x.jpg"),
+    ("https://neodb.social/m/x\ud800.jpg", "https://neodb.social/m/x.jpg"),
+    (None, None), (5, None), (["https://neodb.social/m/x.jpg"], None)])
+def test_a_neodb_cover_is_a_text_that_can_be_sent(cover, kept):
+    meta = neodb._parse_record({"title": "书", "cover_image_url": cover})
+    assert (meta["title"], meta.get("cover_url")) == ("书", kept)

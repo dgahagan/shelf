@@ -29,14 +29,20 @@ personal URL, then the server-wide URL only when `server_wide_reaches` — some
 server admin (`users.is_server_admin = 1`) is an owner or member of that
 library. Viewers are never targets. These helpers only read, on a connection
 the caller passes, and log nothing; memberships are re-read on every call.
+
+Each target carries the language its message is written in (`Target.locale`);
+the texts themselves are in `notify_text`. Only the text changes with the
+language: the webhook body is always `{"title", "message"}`.
 """
 import base64
 import logging
+from typing import NamedTuple
 
 import httpx
 
+from app import i18n
 from app.config import HTTP_TIMEOUT
-from app.services import integration_url
+from app.services import integration_url, notify_text
 from app.services.url_origin import display as _target
 
 logger = logging.getLogger(__name__)
@@ -69,17 +75,33 @@ def server_wide_reaches(db, household_id: int) -> bool:
     return bool(row[0])
 
 
-def notify_targets(db, household_id: int) -> list[tuple[str, str]]:
-    """The `(url, fmt)` pairs a library's digest goes to.
+class Target(NamedTuple):
+    """One address a library's message goes to, and the language it is in."""
+    url: str
+    fmt: str
+    locale: str
+
+
+def person_locale(db, user_id: int) -> str:
+    """The language for a message to one person (`i18n.person_locale`)."""
+    row = db.execute("SELECT language FROM users WHERE id = ?", (user_id,)).fetchone()
+    return i18n.person_locale(row["language"] if row else None)
+
+
+def notify_targets(db, household_id: int) -> list[Target]:
+    """The addresses a library's digest goes to.
 
     Each owner's and member's personal URL in ascending user id, then the
     server-wide URL when `server_wide_reaches`. A URL repeated (after
     `strip()`) is listed once; the first occurrence and its format win.
+
+    Its language is that of the people who saved it. When they differ, and for
+    a server-wide URL nobody saved as their own, it is `i18n.library_locale()`.
     """
     from app.database import get_setting
     from app.services import user_settings
 
-    pairs = []
+    found = []  # (url, format, the person's language or None for the server-wide URL)
     for (uid,) in db.execute(
         "SELECT user_id FROM household_members "
         "WHERE household_id = ? AND role IN ('owner', 'member') ORDER BY user_id",
@@ -87,19 +109,26 @@ def notify_targets(db, household_id: int) -> list[tuple[str, str]]:
     ).fetchall():
         url = user_settings.get(db, uid, "notify_url")
         if url:
-            pairs.append((url, user_settings.get(db, uid, "notify_format") or "ntfy"))
+            found.append((url, user_settings.get(db, uid, "notify_format") or "ntfy",
+                          person_locale(db, uid)))
     server_url = get_setting(db, "notify_url")
     if server_url and server_wide_reaches(db, household_id):
-        pairs.append((server_url, get_setting(db, "notify_format") or "ntfy"))
+        found.append((server_url, get_setting(db, "notify_format") or "ntfy", None))
 
-    targets, seen = [], set()
-    for url, fmt in pairs:
+    formats: dict[str, str] = {}
+    locales: dict[str, set[str]] = {}
+    for url, fmt, locale in found:
         key = url.strip()
-        if not key or key in seen:
+        if not key:
             continue
-        seen.add(key)
-        targets.append((key, fmt))
-    return targets
+        formats.setdefault(key, fmt)
+        spoken = locales.setdefault(key, set())
+        if locale:
+            spoken.add(locale)
+    return [
+        Target(url, fmt, next(iter(locales[url])) if len(locales[url]) == 1 else i18n.library_locale())
+        for url, fmt in formats.items()
+    ]
 
 
 def library_label(db, household_id: int) -> str | None:
@@ -135,6 +164,8 @@ async def send_notification(url: str, title: str, message: str, fmt: str = "ntfy
         return False
 
 
-async def send_test(url: str, fmt: str = "ntfy") -> bool:
-    """Send the fixed test notification. True on 2xx; the response is not read."""
-    return await send_notification(url, "Shelf test notification", "Loan reminders are working!", fmt)
+async def send_test(url: str, fmt: str, locale: str) -> bool:
+    """Send the fixed test notification in `locale`. True on 2xx; the response
+    is not read."""
+    title, message = notify_text.test_message(locale)
+    return await send_notification(url, title, message, fmt)

@@ -25,7 +25,7 @@ function intakePage() {
         preview: false,
         analyzing: false,
         confirming: false,
-        error: false,
+        error: '',
         books: [],
         result: false,
         locationId: '',
@@ -103,7 +103,7 @@ function intakePage() {
         // library input, the camera-app input, or a viewfinder grab.
         async setPhoto(file) {
             this.file = file;
-            this.error = false;
+            this.error = '';
             this.books = [];
             this.result = false;
             this.plan = emptyPlan();
@@ -185,7 +185,7 @@ function intakePage() {
             // rapid clicks must never acquire two streams.
             if (this.viewfinder) return;
             this.viewfinder = true;
-            this.error = false;
+            this.error = '';
             // Framing a new photo shouldn't leave the old photo's advisory up.
             this.lowRes = false;
             if (!this.capture) {
@@ -328,7 +328,7 @@ function intakePage() {
             // returns without clearing `analyzing` — the replacer clears it.
             var gen = this.photoGeneration;
             this.analyzing = true;
-            this.error = false;
+            this.error = '';
             this.books = [];
             this.result = false;
             // Analysis can run for a minute; the camera must not stay lit.
@@ -471,7 +471,7 @@ function intakePage() {
             // still deliver another one while the add runs.
             var gen = this.photoGeneration;
             this.confirming = true;
-            this.error = false;
+            this.error = '';
             // Kept for the reply, which names a row by its place in this list.
             var sent = this.books.filter(b => b.include);
             // Read synchronously, before the await, so a re-render mid-request
@@ -532,7 +532,7 @@ function intakePage() {
             this.preview = false;
             this.books = [];
             this.result = false;
-            this.error = false;
+            this.error = '';
             // emptyPlan(), not null: the CSP evaluator throws on a null
             // dereference in a template guard, and the tiling card's
             // x-text="plan.factor" would hit exactly that.

@@ -307,6 +307,16 @@ class TestSingleWritePath:
         writers = _writers_of("trip_items")
         assert set(writers) == {"app/services/trip.py"}, writers
 
+    def test_who_writes_the_tags_of_a_series(self):
+        """`series_defaults` owns `series_tags`; `tags.delete_tag` takes a
+        deleted tag off every series. `item_tags_removed` is written where a
+        person takes a tag off, where a tag is deleted, and by the merge."""
+        assert _writers_of("series_tags").keys() == {
+            "app/services/series_defaults.py", "app/services/tags.py"}
+        assert _writers_of("series_tags")["app/services/tags.py"] == 1
+        assert _writers_of("item_tags_removed") == {
+            "app/services/tags.py": 2, "app/services/item_merge.py": 2}
+
     def test_the_writer_scan_sees_a_split_literal_and_skips_a_comment(self, tmp_path):
         """The scan the pins above share (G53, G88)."""
         source = tmp_path / "rival.py"

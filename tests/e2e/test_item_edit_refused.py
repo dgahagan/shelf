@@ -31,6 +31,8 @@ pytestmark = pytest.mark.e2e
 
 BAD_ISBN = "That ISBN's check digit doesn't add up — correct it or clear the field. Nothing else you typed was saved."
 BAD_UPC = "That UPC / EAN isn't a valid retail barcode — correct it or clear the field. Nothing was saved."
+ROLE_GONE = ("Your role in this library no longer allows this. "
+             "Nothing was saved, but what you typed is still on this page.")
 NOTE = "A long note.\n" + "Typed with care, and only here. " * 40
 
 
@@ -276,6 +278,32 @@ def test_a_repeated_save_while_signed_out_renews_the_message(edit):
     assert page.evaluate("window.__samePage") is True
 
 
+def test_a_save_after_the_role_was_taken_away_keeps_everything(live_server, signed_in, second_person):
+    """The answer would lead away, to Home. A role given back lets the same form go through."""
+    _, [item] = _seed(live_server, "Book")
+    page = signed_in(live_server, second_person)
+    page.goto(f"{live_server['url']}/item/{item}/edit")
+    page.wait_for_load_state("networkidle")
+    page.evaluate("window.__samePage = true")
+    page.item, page.path = item, f"/api/items/{item}"
+    page.locator("#notes").fill(NOTE)
+    _choose_cover(page)
+    before, url = _item_rows(live_server, page.item), page.url
+    me = second_person["id"]
+    [[role]] = _sql(live_server, "SELECT role FROM household_members WHERE user_id = ?", me)
+    _change(live_server, "UPDATE household_members SET role = 'viewer' WHERE user_id = ?", me)
+    for _ in range(2):
+        assert _save(page).status == 403
+        # The second press renews the message.
+        assert _toasts(page) == [[ROLE_GONE, "bg-shelf-error"]]
+        expect(page.locator("#notes")).to_have_value(NOTE)
+        assert _chosen_cover(page) == [IMAGE.name]
+        assert page.url == url and page.evaluate("window.__samePage") is True
+        assert _item_rows(live_server, page.item) == before
+    _change(live_server, "UPDATE household_members SET role = ? WHERE user_id = ?", role, me)
+    _save_and_land(live_server, page)
+
+
 @pytest.mark.parametrize("first", ["save", "cover"])
 def test_a_save_and_a_cover_from_a_url_do_not_cancel_each_other(live_server, edit, first):
     page = edit()
@@ -309,3 +337,43 @@ def test_player_limits_in_the_wrong_order_send_nothing(edit):
     page.wait_for_timeout(250)
     assert sent == []
     expect(page.locator("#item-edit-message")).to_be_empty()
+
+
+def test_a_change_on_a_series_page_after_the_role_was_taken_away_stays_there(live_server, signed_in, second_person):
+    """Its tags and default location are sent by htmx too, and the answer would lead Home."""
+    word, [item] = _seed(live_server, "Book")
+    _change(live_server, "UPDATE items SET series_name = ? WHERE id = ?", word, item)
+    page = signed_in(live_server, second_person)
+    page.goto(f"{live_server['url']}/series/{word}")
+    page.wait_for_load_state("networkidle")
+    page.evaluate("window.__samePage = true")
+    _change(live_server, "UPDATE household_members SET role = 'viewer' WHERE user_id = ?", second_person["id"])
+    url, field = page.url, page.locator("#series-tags input[name=name]")
+    field.fill("Fantasy")
+    with page.expect_response(lambda r: r.url.endswith("/tags")) as answer:
+        field.press("Enter")
+    assert answer.value.status == 403
+    page.evaluate(TWO_FRAMES)
+    assert _toasts(page) == [[ROLE_GONE, "bg-shelf-error"]]
+    expect(field).to_have_value("Fantasy")
+    assert page.url == url and page.evaluate("window.__samePage") is True
+
+
+def test_restore_after_the_role_was_taken_away_keeps_trash_open(live_server, signed_in, second_person):
+    """The page lists what is in Trash, and the answer would lead Home without a word."""
+    _, [item] = _seed(live_server, "Book")
+    _change(live_server, "UPDATE items SET deleted_at = datetime('now') WHERE id = ?", item)
+    page = signed_in(live_server, second_person)
+    page.goto(f"{live_server['url']}/trash")
+    page.wait_for_load_state("networkidle")
+    page.evaluate("window.__samePage = true")
+    _change(live_server, "UPDATE household_members SET role = 'viewer' WHERE user_id = ?", second_person["id"])
+    url, restore = page.url, page.get_by_test_id(f"trash-restore-item-{item}")
+    with page.expect_response(lambda r: r.url.endswith("/restore")) as answer:
+        restore.click()
+    assert answer.value.status == 403
+    page.evaluate(TWO_FRAMES)
+    assert _toasts(page) == [["Your role in this library no longer allows this. Nothing was changed.", "bg-shelf-error"]]
+    expect(restore).to_be_enabled()
+    assert page.url == url and page.evaluate("window.__samePage") is True
+    _change(live_server, "DELETE FROM items WHERE id = ?", item)

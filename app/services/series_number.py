@@ -13,6 +13,10 @@ number. No writer needs a clear-the-label step, so none can forget one.
 
 Ordering is natural, segment by segment: 3.9 < 3.10, 44 < 44a < 44b, and
 1 < 1.5 < 2. Accepted cost (Dan, 2026-11-28): 2.25 sorts after 2.5.
+
+An omnibus holds several volumes: the label `8, 15, 19` or `1-3` names them all
+(#354). `volumes` is the one reader of such a list. The book still sorts and
+shows as one, at its first number.
 """
 
 from __future__ import annotations
@@ -24,9 +28,15 @@ from functools import lru_cache
 from typing import Any
 
 LABEL_MAX = 32
+#: A longer range is more likely two years or two other numbers than an omnibus.
+RANGE_MAX = 100
 
 _LEADING = re.compile(r"^(-?\d+(?:\.\d+)?)(.*)$", re.DOTALL)
 _RUNS = re.compile(r"\d+|\D+")
+_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+_RANGE = re.compile(r"([0-9]+)\s*[-–]\s*([0-9]+)")
+_TIGHT_COMMA = re.compile(r",(?!\s)")
+_SEPARATOR = re.compile(r"\s*[,;&+]\s*")
 
 
 def render(position: float) -> str:
@@ -73,6 +83,48 @@ def display(position: float | None, label: str | None) -> str | None:
         if matches:
             return label
     return render(position)
+
+
+def _listed(text: str) -> list[tuple[float, str | None]]:
+    """The volumes a label lists, each as `parse` reads it, or [] when the text
+    is not clearly a list. `3,5` is 3.5 in much of Europe, so a comma without a
+    space separates only when all separators are such commas and there are three
+    parts or more. A range runs up between two whole numbers."""
+    if _TIGHT_COMMA.search(text):
+        parts = text.split(",")
+        if len(parts) < 3:
+            return []
+    else:
+        parts = _SEPARATOR.split(text)
+    found: list[tuple[float, str | None]] = []
+    for part in parts:
+        if _NUMBER.fullmatch(part):
+            found.append(parse(part))
+        elif (ends := _RANGE.fullmatch(part)) and 0 < int(ends[2]) - int(ends[1]) < RANGE_MAX:
+            found.extend((float(n), None) for n in range(int(ends[1]), int(ends[2]) + 1))
+        else:
+            return []
+    return found
+
+
+def places(position: float | None, label: str | None) -> list[tuple[tuple, float]]:
+    """(sort key, number) of every volume the book holds, its own number first.
+    One pair for a book that is no omnibus, none for a book without a number."""
+    position = _number(position)
+    if position is None:
+        return []
+    listed = _listed(label.strip()) if label and display(position, label) == label else []
+    if len(listed) < 2:
+        return [(sort_key(position, label), position)]
+    return list(dict.fromkeys((sort_key(n, text), n) for n, text in listed))
+
+
+def volumes(position: float | None, label: str | None) -> list[float]:
+    """The numbers a book holds: `8, 15, 19` -> 8, 15 and 19, `1-3` -> 1, 2 and 3.
+    Every other text (`44a`, `3,5`, `3.6-8`), and a label that no longer matches
+    the number, holds the one number. Both arguments are required: a SELECT that
+    forgets `series_label` must fail and not count an omnibus as one volume."""
+    return list(dict.fromkeys(n for _, n in places(position, label)))
 
 
 def _token(run: str) -> tuple:

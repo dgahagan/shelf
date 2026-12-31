@@ -58,9 +58,9 @@
                        playsinline>
                 </video>
             </div>
-            <!-- Scan result overlay -->
+            <!-- Scan result overlay: at least as high as the picture, and higher where the card needs it -->
             <div x-show="scanPaused" x-transition
-                 class="dark absolute inset-0 bg-black/80 rounded-xl flex flex-col items-center justify-center p-4 text-center z-10"
+                 class="dark absolute top-0 left-0 right-0 min-h-full bg-black/80 rounded-xl flex flex-col items-center justify-center p-4 text-center z-10"
                  style="display:none">
                 <div x-show="scanLoading" class="text-shelf-muted text-sm mb-2">
                     <svg class="animate-spin h-6 w-6 mx-auto mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -71,9 +71,10 @@
                 </div>
                 <template x-if="scanResult">
                     <div>
-                        <img x-show="scanResult.cover" :src="scanResult.cover ? '/' + scanResult.cover : null" class="w-16 object-cover rounded-sm mx-auto mb-3" alt="">{# base-path: ok — scanResult.cover is the rendered src with one slash stripped by scan.js, so '/' restores the already-prefixed value #}
+                        <img x-show="scanResult.cover" :src="scanResult.cover || null" class="w-16 object-cover rounded-sm mx-auto mb-3" alt="">{# base-path: ok — the src of the card's own picture, so it has the prefix already, or is a provider's address #}
                         <p data-testid="overlay-title" class="text-shelf-strong font-medium text-lg mb-1" x-text="scanResult.title || scanResult.isbn"></p>
                         <p x-show="scanResult.authors" class="text-shelf-muted text-sm mb-2" x-text="scanResult.authors"></p>
+                        <p x-show="scanResult.type" data-testid="overlay-type" class="text-shelf-warning text-sm mb-2" x-text="scanResult.type"></p>
                         <span class="text-xs px-3 py-1 rounded-full inline-block mb-4"
                               :class="scanResult.ok ? 'bg-shelf-success/30 text-shelf-success' :
                                       scanResult.warn ? 'bg-shelf-warning/30 text-shelf-warning' :
@@ -84,10 +85,20 @@
                         <div><a href="{{ base_path }}/login" data-scan-sign-in data-testid="overlay-sign-in" x-show="scanResult.signedOut" class="inline-flex items-center min-h-11 px-4 mb-2 text-shelf-strong text-sm font-medium underline">{{ _('Sign in') }}</a></div>
                     </div>
                 </template>
-                <button @click="resumeScanning()" type="button"
-                        class="mt-2 px-6 py-2.5 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors">
-                    {{ _('Scan Next') }}
-                </button>
+                {# Add and Cancel are a check card's own (#340). They press the card in
+                   the list below, so there is one way to file. scan.js holds it. #}
+                <div class="flex flex-wrap justify-center gap-2 mt-2">
+                    <button @click="overlayAdd()" type="button" data-testid="overlay-add" x-show="scanResult.check" :disabled="checkBusy"
+                            class="px-4 py-2.5 min-h-11 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors disabled:opacity-50"
+                            x-text="scanResult.addWord" style="display:none"></button>
+                    <button @click="overlayCancel()" type="button" data-testid="overlay-cancel" x-show="scanResult.check" :disabled="checkBusy"
+                            class="px-4 py-2.5 min-h-11 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors disabled:opacity-50" style="display:none">{{ _('Cancel') }}</button>
+                    <button @click="resumeScanning()" type="button" :disabled="checkBusy"
+                            :class="scanResult.check ? 'px-4 bg-shelf-hover text-shelf-text hover:bg-shelf-border' : 'px-6 bg-shelf-accent text-white hover:bg-shelf-accent2'"
+                            class="py-2.5 min-h-11 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
+                        {{ _('Scan Next') }}
+                    </button>
+                </div>
             </div>
         </div>
         <p x-show="cameraActive && !scanPaused" class="text-xs text-shelf-muted text-center mt-2">{{ _('Point your camera at a barcode') }}</p>
@@ -196,6 +207,26 @@
                 </div>
             </div>
 
+            <!-- Check before adding (add/wishlist only) -->
+            {# Sticky per device (shelf_scan_check). Inside the form, because the
+               queue and the camera both read the form; :disabled, not only
+               x-show, keeps it out of the other modes' scans (G90). #}
+            <div x-show="mode === 'add' || mode === 'wishlist'" x-transition class="mt-4">
+                <label class="inline-flex items-center gap-2 min-h-11 text-sm font-medium text-shelf-text cursor-pointer">
+                    <input type="checkbox" name="check" value="1" data-testid="scan-check-switch" autocomplete="off"
+                           aria-describedby="scan-check-help"
+                           x-model="checkFirst" @change="persistCheckFirst()"
+                           :disabled="mode !== 'add' && mode !== 'wishlist'"
+                           class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+                    {{ _('Check before adding') }}
+                </label>
+                <p id="scan-check-help" class="text-xs text-shelf-muted">{{ _('Shelf shows what it found and adds it only when you press Add.') }}</p>
+            </div>
+            {# How many check cards wait for an answer, in every mode: they stay
+               when the mode changes. Always in the page and empty at none, as the
+               queue's own line below. scan.js writes it. #}
+            <p role="status" data-scan-check-count data-testid="scan-check-count" class="text-sm text-shelf-text not-empty:mt-4"></p>
+
             {# Below the grid, not in the barcode's cell, which is a third of the
                card wide. #}
             {% include "fragments/scan_queue.html" %}
@@ -251,9 +282,10 @@
             <p x-show="mediaType === 'board_game'" class="text-xs text-shelf-muted mb-4" style="display:none">{{ _('Search BoardGameGeek for board games by title.') }}</p>
             {# Was true under Auto, which asserted a book search under a
                setting that means "I don't know". Auto gets its own arm. #}
-            <p x-show="mediaType !== 'video_game' && mediaType !== 'dvd' && mediaType !== 'board_game' && mediaType !== 'auto'" class="text-xs text-shelf-muted mb-4">{{ _('Search Open Library for books by title, author, or keyword.') }}</p>
+            <p x-show="mediaType !== 'video_game' && mediaType !== 'dvd' && mediaType !== 'board_game' && mediaType !== 'puzzle' && mediaType !== 'auto'" class="text-xs text-shelf-muted mb-4">{{ _('Search Open Library for books by title, author, or keyword.') }}</p>
             <p x-show="mediaType === 'auto'" class="text-xs text-shelf-muted mb-4" style="display:none">{{ _('Title search has no barcode to detect from, so it searches books. Pick a media type above to search TMDb or IGDB instead.') }}</p>
-            <div class="flex gap-3">
+            <p x-show="mediaType === 'puzzle'" class="text-xs text-shelf-muted" style="display:none">{{ _('Shelf has no title search for jigsaw puzzles. Use Add by hand below.') }}</p>
+            <div class="flex gap-3" x-show="mediaType !== 'puzzle'">
                 <input type="text" id="title-search-input"
                        :placeholder="titlePlaceholder"
                        class="flex-1 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden"
@@ -291,7 +323,8 @@
                    component is mounted by every not_found card, and several
                    can sit on this page at once. #}
                 <div x-data="manualAddForm" data-manual-host="panel"
-                     data-creator-labels='{{ translated_creator_labels() | tojson }}'>
+                     data-creator-labels='{{ translated_creator_labels() | tojson }}'
+                     data-publisher-labels='{{ translated_publisher_labels() | tojson }}'>
                     {% set manual_host = 'panel' %}
                     {% include "fragments/manual_add_form.html" with context %}
                 </div>

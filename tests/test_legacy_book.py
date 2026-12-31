@@ -175,9 +175,16 @@ def test_resolver_does_not_treat_provider_uncertainty_as_a_candidate_miss(failur
 
     resolution = asyncio.run(legacy_book.resolve(KRISTY_UPC5, lookup))
 
-    assert resolution.outcome == "inconclusive"
+    # Shown for confirmation, never filed by itself: the refused one may be the book.
+    assert resolution.outcome == "unproved"
     assert resolution.isbn13 is None
     assert [match.isbn13 for match in resolution.matches] == [KRISTY_ISBN13]
+
+    async def refused(_isbn: str):
+        return None, "manual", {}, failure
+
+    nothing = asyncio.run(legacy_book.resolve(KRISTY_UPC5, refused))
+    assert (nothing.outcome, nothing.matches) == ("inconclusive", ())
 
 
 def test_resolver_does_not_swallow_cancellation():

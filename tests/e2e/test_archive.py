@@ -736,8 +736,7 @@ def test_archive_names_the_items_left_out(
     check(_PLAN_LIST)
     expect(panel).to_contain_text(
         "0 new, 1 already in your library (skipped), 1 not imported.")
-    expect(panel.get_by_text("items already in your library are skipped either way")
-           ).to_contain_text("1 items")
+    expect(panel.get_by_text("either way")).to_have_text("1 item already in your library is skipped either way.")
 
     with authed_page.expect_response("**/api/import/archive/apply") as resp_info:
         panel.get_by_role("button", name="Import").last.click()

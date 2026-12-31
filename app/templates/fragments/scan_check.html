@@ -1,0 +1,64 @@
+{# Check before adding (#340): what a scan found, before anything is filed. Add
+   posts the signed ticket alone, and the server files the record it holds. Cancel
+   only takes the card away (static/js/scan.js).
+   - The title is never cut off: it is what the person compares with the item in
+     their hand. Every value is escaped; no |safe (G58).
+   - Nothing here has an id. Two cards of one code can be on the page (G327).
+   - No control takes the focus by itself. A barcode scanner types into whatever
+     has it, and its Enter would press Add (G237).
+   - G62: the toast and the camera overlay read the data-scan-* attributes. #}
+{% set add_word = _('Add to wishlist') if wishlist else _('Add') %}
+<div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4"
+     role="group" aria-label="{{ shown.title }}" data-scan-status="{{ status }}">
+    <div class="flex items-start gap-4">
+        {% if shown.cover_path %}
+        <img src="{{ base_path }}/{{ shown.cover_path }}" class="w-16 h-24 object-cover rounded-sm shrink-0" alt="" data-scan-cover data-cover-shape="{{ cover_shape(shown.media_type) }}">
+        {% elif shown.cover_url %}
+        <img src="{{ shown.cover_url }}" class="w-16 h-24 object-cover rounded-sm shrink-0" alt="" data-scan-cover data-cover-shape="{{ cover_shape(shown.media_type) }}">
+        {% else %}
+        <div class="w-16 h-24 bg-shelf-hover rounded-sm flex items-center justify-center text-shelf-muted text-lg shrink-0" aria-hidden="true">?</div>
+        {% endif %}
+        <div class="flex-1 min-w-0">
+            <p class="font-medium wrap-anywhere" data-scan-title>{{ shown.title }}</p>
+            {% if shown.subtitle %}<p class="text-sm text-shelf-text wrap-anywhere">{{ shown.subtitle }}</p>{% endif %}
+            {% if shown.authors %}<p class="text-sm text-shelf-muted wrap-anywhere" data-scan-authors>{{ shown.authors }}</p>{% endif %}
+            {% if shown.publisher or shown.publish_year %}
+            <p class="text-xs text-shelf-muted wrap-anywhere mt-1">{{ (shown.publisher, shown.publish_year) | select | join(' · ') }}</p>
+            {% endif %}
+            <p class="text-xs text-shelf-muted wrap-anywhere mt-1">
+                <span {% if picked_label %}class="text-shelf-warning" {% endif %}data-scan-type{% if picked_label %}="overridden"{% endif %}>{% if picked_label %}{{ _('%(type)s (you picked %(picked)s)', type=media_type_label, picked=picked_label) }}{% else %}{{ media_type_label }}{% endif %}</span>
+                &middot; <span class="font-mono">{{ shown.code }}</span>
+            </p>
+            {% if location_name or tags or status_word %}
+            <p class="text-xs text-shelf-muted wrap-anywhere mt-1" data-testid="scan-check-settings">
+                {%- if location_name %}{{ _('Location') }}: {{ location_name }}{% endif %}
+                {%- if tags %}{% if location_name %} &middot; {% endif %}{{ _('Tags') }}: {{ tags|join(', ') }}{% endif %}
+                {%- if status_word %}{% if location_name or tags %} &middot; {% endif %}{{ status_word }}{% endif -%}
+            </p>
+            {% endif %}
+            {% if note == 'wish' %}
+            <p class="text-sm text-shelf-text mt-1">{{ _('On your wishlist. Add marks it as owned.') }}</p>
+            {% elif note == 'trash' %}
+            <p class="text-sm text-shelf-text mt-1">{{ _('In Trash. Add brings it back as it was.') }}</p>
+            {% elif title_only %}
+            <p class="text-xs text-shelf-warning mt-1">{{ _('Shelf found only the title.') }}</p>
+            {% endif %}
+            {% if search_status %}<div class="mt-1">{% include "fragments/search_status_notice.html" %}</div>{% endif %}
+            {% if also_in %}
+            <p class="text-xs text-shelf-muted wrap-anywhere mt-1" data-testid="scan-also-in">{{ _('Also in %(libraries)s', libraries=also_in|join(', ')) }}</p>
+            {% endif %}
+            <p class="text-xs text-shelf-muted mt-1" data-scan-detail>{{ _('Not added yet') }}</p>
+        </div>
+        <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-blue-500/20 text-blue-400" data-scan-badge>{{ _('check') }}</span>
+    </div>
+    <form hx-post="{{ base_path }}/api/scan/add" hx-target="closest .scan-result" hx-swap="outerHTML"
+          class="flex flex-wrap gap-2 mt-3">
+        <input type="hidden" name="ticket" value="{{ ticket }}">
+        <button type="submit" data-testid="scan-check-add"
+                aria-label="{% if wishlist %}{{ _('Add to wishlist: %(title)s', title=shown.title) }}{% else %}{{ _('Add: %(title)s', title=shown.title) }}{% endif %}"
+                class="flex-1 min-h-11 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors">{{ add_word }}</button>
+        <button type="button" data-scan-check-cancel data-testid="scan-check-cancel"
+                aria-label="{{ _('Cancel: %(title)s', title=shown.title) }}"
+                class="flex-1 min-h-11 px-4 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">{{ _('Cancel') }}</button>
+    </form>
+</div>

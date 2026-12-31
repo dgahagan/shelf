@@ -7,7 +7,7 @@
    replace a newer one (#278). #}
 <div id="shelf-fill-summary" class="text-xs text-shelf-muted mt-3" data-location-id="{{ location_id or '' }}"{% if fill_seq %} data-fill-seq="{{ fill_seq }}"{% endif %}{% if render_oob_summary %} hx-swap-oob="true"{% endif %}>
     {% if error %}
-    <span class="text-shelf-error">{{ error }}</span>
+    <span role="alert" class="text-shelf-error">{{ error }}</span>
     {% elif summary %}
     <span data-testid="shelf-fill-summary-counts">
         {% if summary.total == 0 %}

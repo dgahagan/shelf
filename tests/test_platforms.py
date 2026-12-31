@@ -35,6 +35,13 @@ class TestCreatePlatform:
             count = db.execute("SELECT COUNT(*) as c FROM game_platforms WHERE slug = 'neogeo'").fetchone()["c"]
         assert count == 1
 
+    def test_a_built_in_platform_is_not_added_twice(self, admin_client):
+        admin_client.post("/api/platforms", data={"name": "nintendo switch"}, follow_redirects=False)
+        with get_db() as db:
+            names = [r["name"] for r in db.execute(
+                "SELECT name FROM game_platforms WHERE name LIKE 'nintendo switch'")]
+        assert names == ["Nintendo Switch"]
+
     def test_create_empty_name_rejected(self, admin_client):
         resp = admin_client.post("/api/platforms", data={"name": "---"}, follow_redirects=False)
         assert resp.status_code == 303  # redirects without creating

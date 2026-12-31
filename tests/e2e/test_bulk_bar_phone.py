@@ -500,3 +500,40 @@ def test_a_wide_window_shows_the_whole_bar_once_something_is_selected(browse):
     expect(_bar(pg)).to_be_visible()
     expect(_actions(pg)).to_be_hidden()
     expect(_panel(pg).locator("button").last).to_be_visible()
+
+
+# --- 9. Messages while the bar is open ---------------------------------------
+
+
+def _toast_and_bar(pg, text):
+    """Raise a message; its bottom edge and the bar's top edge."""
+    pg.evaluate("(text) => showToast(text, 'success')", text)
+    toast = pg.locator("#toast-container > div").filter(has_text=text)
+    expect(toast).to_be_visible()
+    _painted(pg)
+    box = toast.bounding_box()
+    assert box["y"] >= 0
+    return box["y"] + box["height"], pg.get_by_test_id("bulk-bar").bounding_box()["y"]
+
+
+@pytest.mark.parametrize("query", [MANY, ONE])
+@pytest.mark.parametrize("width, height, touch", [(390, 844, True), (1280, 800, False)], ids=["phone", "desktop"])
+def test_a_message_shows_above_the_open_bar(browse, width, height, touch, query):
+    """The bar stays open after an edit, so its fields must stay in view."""
+    pg = browse(width, height, touch=touch, query=query)
+    _press(_cards(pg).first)
+    _expect_count(pg, 1)
+    _painted(pg)
+    toast, bar = _toast_and_bar(pg, "First edit")
+    assert toast <= bar
+    if touch:
+        # The same message moves up when the panel opens under it.
+        open_bulk_actions(pg)
+        _painted(pg)
+        toast, bar = _toast_and_bar(pg, "Second edit")
+        assert toast <= bar
+
+    _press(pg.locator(SELECT))
+    expect(_bar(pg)).to_be_hidden()
+    _painted(pg)
+    assert pg.evaluate("document.getElementById('toast-container').style.bottom") == ""

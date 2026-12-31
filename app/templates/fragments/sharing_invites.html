@@ -17,7 +17,7 @@
 {% if created %}
 <div class="mb-4 bg-shelf-card border border-shelf-accent/40 rounded-xl p-4 space-y-2" data-testid="sharing-new-invite"
      x-data="inviteLink" data-token="{{ created.token }}">
-    <p class="text-sm">{{ _('Invite created. Copy the link now: it is not shown again.') }}</p>
+    <p data-announce="status" class="text-sm">{{ _('Invite created. Copy the link now: it is not shown again.') }}</p>
     <div class="flex flex-wrap items-center gap-2">
         <input type="text" readonly :value="link" aria-label="{{ _('Invite link') }}" data-testid="sharing-invite-link"
                class="flex-1 min-w-48 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-xs font-mono">

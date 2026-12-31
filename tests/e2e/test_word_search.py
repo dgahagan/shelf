@@ -85,7 +85,7 @@ def test_clear_all_brings_the_ranking_back(browse, device_sort):
 
 @pytest.mark.parametrize("width", [1280, 390])
 def test_the_search_chip_clears_the_results_too(browse, width):
-    """On a wide page the keyup went to the hidden phone box, which had sent nothing, so htmx saw no change."""
+    """The chip belongs to no search box, and there are two boxes."""
     browse.set_viewport_size({"width": width, "height": 800})
     media_type = browse.locator("select[name=media_type_filter]")
     if width == 1280:
@@ -102,6 +102,62 @@ def test_the_search_chip_clears_the_results_too(browse, width):
     expect(browse.locator("#item-grid")).to_contain_text("Wordprobe & Willow")
     expect(browse.locator("[data-testid=search-input]:visible")).to_have_value("")
     expect(browse).not_to_have_url(re.compile("q="))
+
+
+def _press_clear_all(page):
+    with page.expect_response(lambda r: "/api/search" in r.url):
+        page.locator("button:visible", has_text="Clear all").first.click()
+
+
+@pytest.mark.parametrize("way", ["reload", "back", "home"])
+def test_a_cleared_sort_is_no_chosen_one_after_leaving_the_page(browse, way):
+    """The address names newest then, or the device's own sort would come back."""
+    sort = browse.locator("select[name=sort]")
+    with browse.expect_response(lambda r: "/api/search" in r.url):
+        sort.select_option("title_asc")
+    _search(browse, "wordprobe")
+    _press_clear_all(browse)
+    expect(browse).to_have_url(re.compile("sort=newest"))
+    if way == "reload":
+        browse.reload()
+    else:
+        base = browse.url.split("/browse")[0]
+        browse.goto(f"{base}/")
+        browse.go_back() if way == "back" else browse.goto(f"{base}/browse")
+    browse.wait_for_load_state("networkidle")
+    expect(sort).to_have_value("newest")
+    assert "sort=best" in _search(browse, "wordprobe and willow")
+    expect(sort).to_have_value("best")
+    # A sort picked from now on counts as chosen again, also after a reload.
+    with browse.expect_response(lambda r: "/api/search" in r.url):
+        sort.select_option("newest")
+    expect(browse).to_have_url(re.compile("sort=newest"))
+    browse.reload()
+    browse.wait_for_load_state("networkidle")
+    assert "sort=newest" in _search(browse, "wordprobe valley")
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+@pytest.mark.parametrize("clear", ["chip", "clear all"])
+def test_the_same_word_pasted_after_a_clear_searches_again(browse, width, clear):
+    """`keyup changed` still knew the word, and a paste with the mouse has no key."""
+    browse.set_viewport_size({"width": width, "height": 800})
+    _search(browse, "wordprobe valley")
+    grid = browse.locator("#item-grid")
+    expect(grid).not_to_contain_text("Wordprobe & Willow")
+    if clear == "clear all":
+        _press_clear_all(browse)
+    else:
+        chip = browse.locator("span", has_text=re.compile("^Search: ")).locator("visible=true").last
+        with browse.expect_response(lambda r: "/api/search" in r.url):
+            chip.locator("xpath=following-sibling::button").click()
+    expect(grid).to_contain_text("Wordprobe & Willow")
+
+    browse.locator("[data-testid=search-input]:visible").click()
+    with browse.expect_response(lambda r: "/api/search" in r.url) as reply:
+        browse.keyboard.insert_text("wordprobe valley")  # one input event and no key, as a paste
+    assert "q=wordprobe" in reply.value.url
+    expect(grid).not_to_contain_text("Wordprobe & Willow")
 
 
 def test_newest_named_in_the_address_stays(browse):

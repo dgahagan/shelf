@@ -193,10 +193,14 @@ document.addEventListener('alpine:init', function () {
                 this.nameSaving = true; this.nameResult = false;
                 const form = new FormData();
                 form.append('display_name', this.displayName);
-                const r = await fetch(shelfUrl('/api/account/display-name'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
-                this.nameResult = await r.json();
+                // Offline, or signed out (the sign-in page answers): no JSON.
+                const result = await fetch(shelfUrl('/api/account/display-name'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form })
+                    .then((r) => r.json()).catch(() => ({ ok: false, message: t('Could not save. Try again.') }));
                 this.nameSaving = false;
-                if (this.nameResult.ok) setTimeout(() => location.reload(), 800);
+                if (!result.ok) { this.nameResult = result; return; }
+                // Said after the reload, which would cut it off here (G267).
+                document.body.dispatchEvent(new CustomEvent('shelfReloadWithToast',
+                    { detail: { message: result.message, type: 'success' } }));
             },
             async saveLanguage() {
                 const form = new FormData();

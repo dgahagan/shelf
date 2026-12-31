@@ -60,7 +60,7 @@ def _issue_from_item(item: dict) -> dict | None:
         "issn": issn,
         "issue_date": published,
         "publish_year": year,
-        "page_count": info.get("pageCount"),
+        "page_count": provider_fields.whole(info.get("pageCount")),
         "cover_url": cover_url,
         "language": language,
     }

@@ -253,7 +253,7 @@ async def save_notes(
             return _notes_response(
                 request, session, notes,
                 i18n.gettext("Notes are limited to %(max)s characters; yours has %(count)s.")
-                % {"max": f"{NOTES_MAX:,}", "count": f"{len(notes):,}"})
+                % {"max": NOTES_MAX, "count": len(notes)})  # no separator: it differs by language
         audits.set_notes(db, audit_id, notes.strip())
         db.commit()
         session = audits.get_session(db, audit_id)

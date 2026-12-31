@@ -125,6 +125,59 @@ their own list, and you see it only in the library, and as the person, it was
 made for. It is gone when you close the tab. If the browser blocks or runs out
 of storage, a reload can lose it too.
 
+## Check before adding
+
+Shelf adds what a barcode names at once. If you would rather see it first, tick
+**Check before adding** below the barcode field. It is there in **Add** and
+**Wishlist** mode, it is off until you tick it, and this device remembers it.
+
+A scan then shows a card with what Shelf found: the cover, title, author,
+publisher, year, type and code, and the location, tags and status it would get.
+(In **Wishlist** mode it names no location, as the page has no location field there.)
+If Shelf filed it as another type than you picked, the card says so. If TMDb, IGDB,
+MusicBrainz or BoardGameGeek did not answer, the card names it, so you can cancel and
+scan again later. **Nothing is
+added until you press Add.** Shelf does not look the item up a second time, so you
+get what the card shows. The card does not list what a book gets because it joins a
+series: the [tags of the series](series.md#tags-for-a-whole-series) and its
+[default location](series.md#default-location-for-a-series).
+
+- **Add** adds it, or puts it on your wishlist if you scanned in **Wishlist** mode.
+- **Cancel** removes the card. Nothing was added, and the scan is not in **Recent
+  scans**.
+
+You can go on scanning while cards wait. Each card keeps the mode, location, tags
+and status its scan was made with, even if you change them. A line below the
+switch says how many are waiting, such as *2 scans waiting for Add*. A scanner's
+Enter never presses **Add**. Scanning a barcode again does not answer its card
+either: it brings a second one.
+
+A waiting card is good for two hours. After that, **Add** asks you to scan the
+item again. **Reloading or leaving the page drops the cards that wait.** Changing
+the mode does not.
+
+These scans show the card:
+
+- a new item of any type: a book, film, game, record or board game. For an
+  [older book](#legacy-price-point-book-barcodes) it comes once you have typed the
+  five digits;
+- something on your wishlist, scanned in **Add** mode. **Add** marks it as owned;
+- something in Trash. **Add** brings it back as it was.
+
+These do not, because there is nothing to check or the card asks already:
+
+- something you own: you see the existing item, as always;
+- a card with a choice, such as several films, records or board games, or *Is this
+  the book in your hand?*. What you pick is added at once;
+- a new magazine issue, which has a form of its own to confirm;
+- a barcode that was not found;
+- **Add** on a [title search](#title-search-no-barcode) result, and **Add by hand**;
+- every other mode, and [Shelf Fill](shelf-fill.md).
+
+**With the camera**, the result over the picture has **Add** and **Cancel** too.
+**Cancel** starts the camera again. **Scan Next** also does, and leaves the card
+waiting in the list below.
+
 ## Sounds
 
 A scan plays a short sound when Shelf has answered, so you can scan along a
@@ -132,7 +185,7 @@ shelf without looking at the screen:
 
 - **One short note:** done.
 - **Two notes:** look at the screen. It may be a duplicate, a choice for you
-  to make, an item that is in Trash, or a copy that has left.
+  to make, a card that waits for [Add](#check-before-adding), an item that is in Trash, or a copy that has left.
 - **Three falling notes:** it failed. Shelf found nothing for the code, refused
   it, or did not answer. A code that got no answer is listed under the barcode
   field (see [Scans that were not sent](#scans-that-were-not-sent)).
@@ -154,7 +207,7 @@ device last left in one of them opens in **Add**.
 
 | Mode | What happens on each scan |
 |---|---|
-| **Add** | Look up metadata, download the cover, add the item as owned. Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. If a barcode belongs to something you own and to a wish, **Auto** answers with the one you own (see [Media types](#media-types)). Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish. Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
+| **Add** | Look up metadata, download the cover, add the item as owned. To see it before it is added, tick [Check before adding](#check-before-adding). Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. If a barcode belongs to something you own and to a wish, **Auto** answers with the one you own (see [Media types](#media-types)). Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish, or gets the [default location of its series](series.md#default-location-for-a-series). Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
 | **Wishlist** | Same lookup, but the item is added to your wishlist, not as owned. A [title search](#title-search-no-barcode) result you add goes on the wishlist too. An item already in your library is left as it is |
 | **Lend** | Pick a borrower first; each scan checks that item out to them. Optional due date |
 | **Return** | Each scan checks the item back in, whoever had it |
@@ -174,6 +227,12 @@ no move, no rating, no inventory mark (an open audit lists the scan under
 *Unexpected*). A **Restore** button on the card brings
 the item back, and the card turns into *Restored from Trash*; scan it again to
 lend, move or rate it. Both scans appear in Recent scans.
+
+**Add** and **Wishlist** show the same card when no source knows the barcode and
+something in Trash has it. An item that was not marked owned comes back that way;
+if you have it now, scan it again after **Restore**. For a picked Board Game or
+Jigsaw Puzzle, an item of that same type gets the add-by-hand form instead, which
+brings it back and marks it owned.
 
 ### When a print and a digital edition share an ISBN
 
@@ -328,6 +387,8 @@ pre-ISBN books, retro game cartridges, discs with a scuffed UPC:
   choose the platform **before** you scan, and Shelf searches only that
   platform's games.
 
+There is no title search for **jigsaw puzzles**: use [Add by hand](#add-by-hand).
+
 An empty result box tells you *why* it is empty, in the same words the scan
 card uses: a rejected key, a provider that is rate-limiting us, a provider that
 answered with a server error, or a provider Shelf could not reach at all.
@@ -388,8 +449,10 @@ anywhere else switches you to Add mode so the panel is there when you land.
 - **Wishlist mode** works here too: switch the Scan page to Wishlist and what
   you add by hand goes on the wishlist rather than the shelf.
 - The **creator field** renames itself to match the type — Author(s) for
-  books, Developer for games, Director for discs, Artist for music.
-- The **platform** picker appears only for video games.
+  books, Developer for games, Director for discs, Artist for music and
+  jigsaw puzzles.
+- The **platform** picker appears only for video games, and **Pieces** only for
+  jigsaw puzzles. A puzzle's publisher is called **Brand**.
 - The card's [default tags](#default-tags) and [default reading
   status](#default-reading-status) apply here too.
 
@@ -475,21 +538,58 @@ and leaves the wish alone. To mark the wish as bought, choose its type in the
 dropdown and scan again. The modes that act on an existing item, such as
 **Lend**, **Move** and **Lookup**, always take the one you own.
 
+### Jigsaw puzzles
+
+Set the media type to **Jigsaw Puzzle** before you scan puzzles. **Auto** never
+picks it, because nothing in a barcode says "puzzle".
+
+Shelf asks UPC Item DB, the product list it asks for discs and games, what the
+barcode is called:
+
+- **It has a name:** the puzzle is added under that name, with the brand if the
+  list has one. If the name says how many pieces there are, such as *1000 Piece*,
+  Shelf fills that in too. Shop names can be long, so you may want to tidy the title.
+- **It has no name:** the card shows the add-by-hand form with the barcode already
+  filled in.
+
+With [Check before adding](#check-before-adding) on, you see the name and the brand
+first. A barcode that starts with 978 or 979 is an ISBN, also on a puzzle box, so
+Shelf looks for a book. Use [Add by hand](#add-by-hand) for such a puzzle: there the
+type you choose counts.
+
 ### Legacy price-point book barcodes
 
-Before Bookland EAN, some books — Scholastic paperbacks in particular — carried
-an ordinary UPC-A plus a five-digit supplement. The UPC identifies a publisher
-and a price band shared by many titles; only the supplement says *which* book.
-Treating that UPC as a normal product barcode would file the wrong book.
+Before Bookland EAN, many US paperbacks carried an ordinary UPC-A plus a
+five-digit supplement. The UPC identifies a publisher and a price band shared by
+many titles; only the supplement says *which* book. Treating that UPC as a normal
+product barcode would file the wrong book.
+
+Shelf knows these barcodes for 37 publisher numbers. Among them are Scholastic,
+Tor, Berkley, Baen, Bantam, Dell, Ballantine, Avon, Signet, Ace, Jove, Warner,
+Pocket, DAW, Harlequin and St. Martin's. The list is not complete.
+
+Leave the media type on **Auto**, or choose **Book** or another book type. If you
+choose a type that is not a book, such as **DVD / Blu-ray** or **CD**, Shelf
+treats the barcode as a normal product. Scholastic's barcode is the exception: it
+is always read as a book.
 
 When Shelf recognizes one of these, it works out the small set of ISBNs the
 supplement could mean and looks each one up:
 
-- **One match** — the book is filed, exactly as an ISBN scan would.
-- **Two matches** — Shelf stops and shows both so you can pick the book in your
-  hand. It will not guess. Your choice is remembered, so the next copy of that
+- **One match, and the publisher number is confirmed by a real book** — the book is
+  filed, exactly as an ISBN scan would. This is so for Scholastic, Tor (`0-812`),
+  Berkley (`0-425`) and Baen (`0-671`).
+- **One match for any other publisher number** — Shelf shows the book and asks **Is
+  this the book in your hand?** Nothing is filed until you press **Add**. In the
+  modes for items you already have, such as **Lend**, the button says **Yes, this
+  book**. Your answer is remembered, so the next copy of that barcode files itself.
+- **Two or more matches** — Shelf stops and shows them so you can pick the book in
+  your hand. It will not guess. Your choice is remembered, so the next copy of that
   barcode files itself.
-- **A provider was unreachable** — Shelf says it could not verify the scan
+- **One match, but another possible book could not be looked up** — Shelf asks here
+  too, because the one it could not check may be yours. This is common without a Google
+  Books key: Google often refuses lookups that have none.
+- **No match, and a provider was unreachable** — Shelf says it could not verify the scan
   rather than reporting "not found", because an unanswered lookup is not the
   same as a book that does not exist.
 
@@ -512,8 +612,12 @@ there: scan it in the barcode field. Five digits always answer the older book.
 Your answer is remembered under the **full** 17-digit code, so scanning the bare
 12 digits again asks for the digits again. That is deliberate: the bare code
 alone does not say which book it is — on the order of 100,000 titles share it —
-so remembering an answer under it would put that answer on the next Scholastic
-book you scanned.
+so remembering an answer under it would put that answer on the next book from the
+same publisher that you scanned.
+
+If an older version of Shelf filed one of these books as a DVD, that wrong entry
+stays until you delete it. **Lend**, **Move**, **Lookup** and the other modes for
+existing items still find it by its barcode.
 
 All of this works the same way in [Shelf Fill](shelf-fill.md): the card appears
 without leaving the page, and the book you resolve takes its position on the
@@ -521,8 +625,8 @@ shelf you are filling. The one difference is the escape hatch. On this page the
 card offers **Add it by hand**; Shelf Fill has no by-hand panel, so there it
 offers what its other cards offer — scan the printed ISBN instead.
 
-A barcode whose publisher prefix is **not** confirmed still falls through to the
-ordinary UPC path, unchanged. If a scan will not resolve, scanning the printed
+A barcode whose publisher number Shelf does **not** know is still looked up as an
+ordinary product, and can be filed as something else, such as a DVD. If a scan will not resolve, scanning the printed
 ISBN on the copyright page always works.
 
 For a UPC there is no certain prefix, so Shelf reads the product record it
@@ -840,7 +944,7 @@ there to stop a second purchase of a book the family already has.
 - **What it never reads:** a [copy label](#scanning-a-copy-label) or a
   periodical issue. Those belong to one library.
 - **Not in Inventory or Shelf Fill.** [Store Mode](wishlist-and-store-mode.md)
-  has its own offline version: a *Not in library* scan of a book another of
+  has its own offline version: a *Not in library* scan of something another of
   your libraries owns says *Also in* too. See
   [More than one library](wishlist-and-store-mode.md#more-than-one-library).
 

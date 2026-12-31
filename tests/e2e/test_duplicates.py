@@ -148,6 +148,38 @@ def test_merge_highlights_fill_and_keeps_both_copies(live_server, authed_page, s
         _cleanup(data_dir, (first, second), (loc_a, loc_b))
 
 
+@pytest.mark.parametrize("tick, copies", [(False, 0), (True, 2)], ids=["empty", "ticked"])
+def test_the_page_asks_whether_both_are_owned(live_server, authed_page, tick, copies):
+    data_dir = live_server["data_dir"]
+    title = f"Dupe {uuid.uuid4().hex[:8]}"
+    pair = [insert_item(data_dir, title=title, media_type="book", isbn=None) for _ in range(2)]
+    pg = authed_page
+    pg.set_viewport_size({"width": 390, "height": 844})
+    try:
+        pg.goto(f"{live_server['url']}/duplicates")
+        group = _group(pg, *pair)
+        box = group.get_by_role("checkbox", name="I own both of these")
+        expect(box).not_to_be_checked()
+        if tick:
+            box.check()
+        _accepting(pg)
+        with pg.expect_response(
+                lambda r: "/api/items/merge" in r.url and r.request.method == "POST") as resp:
+            group.locator('[data-dup-action="merge"]').click()
+        assert resp.value.json() == {"ok": True, "merged": 1}
+        expect(group).to_have_count(0)
+        conn = _db(data_dir)
+        try:
+            held = conn.execute("SELECT COUNT(*) FROM item_copies WHERE item_id = ?",
+                                (pair[0],)).fetchone()[0]
+        finally:
+            conn.close()
+        assert held == copies
+        assert_page_clean(pg)
+    finally:
+        _cleanup(data_dir, pair)
+
+
 def test_choosing_the_other_card_moves_the_marks(live_server, authed_page):
     """A barcode is copied; notes are added when the kept record has its own."""
     data_dir = live_server["data_dir"]
@@ -264,6 +296,24 @@ def test_refusal_is_shown_verbatim(live_server, authed_page):
         assert_page_clean(pg)
     finally:
         _cleanup(data_dir, (first, second), (), (borrower,))
+
+
+def test_a_merge_that_gets_no_reply_says_so_in_the_readers_words(live_server, authed_page):
+    data_dir = live_server["data_dir"]
+    title = f"Dupe {uuid.uuid4().hex[:8]}"
+    pair = [insert_item(data_dir, title=title, media_type="book", isbn=None) for _ in range(2)]
+    pg = authed_page
+    try:
+        pg.goto(f"{live_server['url']}/duplicates")
+        group = _group(pg, *pair)
+        _accepting(pg)
+        pg.evaluate("_i18nCatalog = {'network error': 'Netzwerkfehler'}")
+        pg.route("**/api/items/merge", lambda route: route.abort("failed"))
+        group.locator('[data-dup-action="merge"]').click()
+        expect(group.locator("[data-dup-error]")).to_have_text(
+            "That did not go through (Netzwerkfehler) — reload and try again")
+    finally:
+        _cleanup(data_dir, pair)
 
 
 def test_dismiss_then_restore(live_server, authed_page):

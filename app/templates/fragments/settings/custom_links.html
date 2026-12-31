@@ -5,7 +5,7 @@
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" data-testid="custom-links-block">
         <h2 class="text-lg font-semibold mb-1">{{ _('Custom links') }}</h2>
         <p class="text-sm text-shelf-muted mb-2">{{ _('Show links on every item page that look the item up somewhere else, such as your public library, a local bookstore or another app you host. Shelf only builds the link and never contacts the site.') }}</p>
-        <p class="text-sm text-shelf-muted mb-4">{{ _('An address can use {title}, {author} and {isbn}. A link is hidden when the item has no value for one it uses. To remove a link, clear its name and address.') }}</p>
+        <p class="text-sm text-shelf-muted mb-4">{{ _('An address can use {title}, {author}, {isbn} and {barcode}. A link is hidden when the item has no value for one it uses. One that uses only {barcode} also shows in Store Mode. To remove a link, clear its name and address.') }}</p>
         <form method="POST" action="{{ base_path }}/api/settings/custom-links" class="space-y-4" data-keep-edits
               hx-post="{{ base_path }}/api/settings/custom-links" hx-target="#custom-links-message" hx-swap="innerHTML" hx-sync="this:replace">
             {% for row in custom_links_rows %}

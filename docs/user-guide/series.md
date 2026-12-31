@@ -25,7 +25,8 @@ shortcut goes too.
   44a before 44b, and 1.5 between 1 and 2.
 - **Gaps** — positions with no item are flagged when the numbering has holes
   (you have #1, #2 and #4). Only whole numbers count: `44a` fills 44, and
-  `2.5` or `3.10` fill no whole position.
+  `2.5` or `3.10` fill no whole position. [An omnibus](#an-omnibus) fills each
+  volume it lists.
 - **Complete** — mark a series finished so it stops nagging about gaps; the
   badge shows on the card.
 - **Next for you** or **You are on** — the volume to read next, or the one you are
@@ -39,6 +40,25 @@ shortcut goes too.
   series whose name contains what you typed, in any case. **Complete** and
   **Incomplete** then narrow the results further. The **Unassigned** block
   is hidden while a search is active. **Clear** shows every series again.
+
+## An omnibus
+
+One book can hold several volumes. List them in **Series #** on the book's edit
+page: `8, 15, 19` for three volumes, or `1-3` for a range
+([what you can type](items.md)). Lists you typed before Shelf could read them
+count too.
+
+- Every volume in the list counts as yours: in the gaps, in **you own N of …**
+  on the item page, and in Hardcover's list. If the omnibus is on your wishlist,
+  each volume reads **On wishlist**.
+- The omnibus is still one item with one status. When you finish it, you have
+  finished all its volumes.
+- It stands at its first number, in the order and for
+  [your next volume](#your-next-volume). After you finish `8, 15, 19`, the next
+  volume is #9. When you get to #15 later, it is passed over.
+- An omnibus you have not read is suggested for each volume in it.
+- The badge on the **Series** list changes at the next **Refresh**, as for any
+  other change.
 
 ## Where a scanned book's series comes from
 
@@ -79,10 +99,10 @@ On the series' own page, **Add to Up Next** puts the volume shown in
 [your Up Next list](home.md#your-up-next-list). The button is not there while
 the volume is in progress.
 
-Books, films, video games and board games are counted separately, so a film never
+Books, films, video games, board games and jigsaw puzzles are counted separately, so a film never
 follows a novel. Audiobooks, ebooks, comics and manga count as books. The line
-has room for one volume: Shelf looks at your books first, then films, video games
-and board games. Music and magazines have no reading status, so they are never
+has room for one volume: Shelf looks at your books first, then films, video games,
+board games and jigsaw puzzles. Music and magazines have no reading status, so they are never
 suggested.
 
 This follows your own reading status, so each member sees their own next volume.
@@ -106,16 +126,19 @@ never fills a novel's place. On the Series page, the volumes you don't own
 then appear under the card, each with a **+ Wishlist** button. On a
 [series' own page](#a-series-own-page) they show without a click, from the
 list the last check stored. This is the feature that turns a wishlist into a
-completion list.
+completion list. Shelf reads the first 1,000 entries of a series. When a series
+fills that limit, the result says that it may have more.
 
 You may hold such a volume already, for example under another series name or on your
 wishlist under another title. Then **+ Wishlist** adds nothing. It says **Already in your
-library** and shows a link to your item in its place.
+library** and shows a link to your item in its place. For a volume whose Hardcover book
+you own or want under another series name, the link is there from the start.
 
 A volume counts as yours when it matches Hardcover's book ID or its title,
 or, failing both, the **series position** you gave it, so a translated
-edition or a volume added by ISBN scan is still found. Each of your volumes
-fills one position at most.
+edition or a volume added by ISBN scan is still found. Each of your books
+fills one position at most, and [an omnibus](#an-omnibus) one for each volume it
+lists.
 When [buy links](wishlist-and-store-mode.md#buy-links) are set up, each
 missing volume also carries Bookshop.org and Amazon search links that use
 your own affiliate tags.
@@ -141,7 +164,8 @@ left alone.
 - Each library runs one lookup at a time. If you switched libraries in another
   tab, reload Settings first.
 - A book you took out of a series can get it back, because Shelf cannot tell it
-  from a book that never had one.
+  from a book that never had one. It then gets the [tags of the
+  series](#tags-for-a-whole-series) again, but not one you had removed from it.
 - If such a book still has its old number, the number stays, also beside the
   new series name. You can correct it on the item page.
 
@@ -167,6 +191,9 @@ no new check. The page's **N missing** badge counts the same list, so the
 two always agree. On the **Series** list, a card's badge keeps the count from
 the last check until you press **Refresh**.
 
+- A row names the people who wrote the book. Hardcover also lists translators,
+  narrators and editors; Shelf leaves them out, unless nobody else is named.
+- Omnibus editions and box sets are left out.
 - **Refresh** asks Hardcover again and stores the new list. The button reads
   **Check completeness** while no list is stored.
 - The button shows only for a book series, as on the card. A series of games
@@ -182,6 +209,75 @@ the last check until you press **Refresh**.
 
 When you rename the series on its page, you land on the page for the new
 name. When you remove all its books, you land on the Series list.
+
+## Tags for a whole series
+
+You can give a series [tags](items.md) of its own, on
+[the series' own page](#a-series-own-page), under **Tags for this series**.
+Members and owners can change them; a viewer sees them as links.
+
+- **A book that joins the series gets these tags**, however it joins: by a scan,
+  an import, a sync, the edit page or **Set series** in Browse. Films and games in
+  the series get them too, and so does a book on your wishlist.
+- From then on they are ordinary tags of the book. If you take one off the book, the
+  series keeps it. If you take one off the series, the books keep it.
+- **Books that are already in the series do not change by themselves.** Press
+  **Add to N books** to give them the tags. The number counts the books that lack
+  at least one. Shelf asks first, and there is no undo. The button means every
+  book, so it also adds a tag that you took off one of them earlier.
+- To take a tag off many books again, search for the series in Browse, select
+  the books and remove the tag in the bar at the bottom.
+
+A few cases to know:
+
+- Saving a book again in the same series, or changing only its number, gives it
+  nothing. Neither does restoring it from Trash.
+- **A sync does not bring back a tag you removed from a book**, also when it puts
+  the book in the series again. If you put the book in the series yourself, it
+  gets all the tags. Shelf remembers only what you remove after the upgrade that
+  added this.
+- **Renaming the series** keeps its tags. When you merge it into a series that
+  has tags, the books that move get those, and the tags of the old series go.
+  Shelf says so before you press **Merge into**.
+  When the other series has none, it takes over the tags, and no book changes
+  until you press the button.
+- **Remove all books**, or moving the last book to another series, drops the tags
+  of the series. The books keep theirs.
+- **Audiobookshelf, Komga:** keep the same series name there and in Shelf. After a
+  rename in Shelf only, the next sync can put the books back under the old name,
+  and that series has no tags.
+- Importing a [portable archive](import-and-export.md#portable-archive) and merging
+  duplicates give no book the tags of its series: the records bring their own.
+- While Series is turned off in Settings → **Features**, a book that joins gets
+  nothing.
+
+## Default location for a series
+
+If all volumes of a series stand in one place, you can set that place once. On
+[the series' own page](#a-series-own-page), choose it under **Default location**
+and press **Save**. Members and owners can do this. The list is there once your
+library has a [location](locations.md).
+
+- **A book that joins the series gets this location, if it has none.** "Joins"
+  means the same as for [tags](#tags-for-a-whole-series). A location you chose for
+  the scan, or in the form, stays.
+- **No book moves.** Setting, changing or clearing the default changes only what
+  happens to the next book. To move the books already there, search for the series
+  in Browse, select them and set the location in the bar at the bottom.
+- If you clear the location of a book in the same save that puts it in the series,
+  it stays without one.
+- **A book on your wishlist gets it when you buy it**, that is, when Shelf marks it
+  as owned. Until then it gets none. A location you choose then, or saved with the
+  wish, stays.
+- **E-books, digital music and items that came from Audiobookshelf, Komga or RomM
+  get none.** They are files, and a location would give them a physical copy.
+- **Renaming the series** keeps its default location. When you merge it into a
+  series that has one, that one stays, and the books that move and have no location
+  get it. When the other series has none, it takes over the default, and no book
+  moves.
+- Deleting the location, **Remove all books** and moving the last book to another
+  series clear the default.
+- The [portable archive](import-and-export.md#portable-archive) carries it.
 
 ## Watching for new volumes
 
@@ -216,7 +312,8 @@ can tell you when a new book in a series is announced.
   library who has their own notification URL (Account → **Notifications**),
   and to the server-wide URL on Settings → Library → Lending only when a
   server admin owns or is a member of the library. Viewers get none. On a
-  server with more than one library, the title names the library. With no
+  server with more than one library, the title names the library. It is written
+  in [its reader's language](lending.md#the-language-of-a-message). With no
   URL that applies, the page still fills in. Owners and members also see
   new volumes in [the notice bell](home.md#the-notice-bell) for 14 days, with
   or without a URL. The number of
@@ -236,7 +333,8 @@ page, open the **⋮** menu:
 
 - **Rename series** — renaming onto an existing name **merges** the two.
   The box reads **Merge into** when the name you type matches an existing
-  series by the rule at the top of this page.
+  series by the rule at the top of this page. What happens to the tags is under
+  [Tags for a whole series](#tags-for-a-whole-series).
 - **Remove all books** (disband) — clears the series from every item in it
   (items stay). **Fetch Missing Series** can
   [fill these books again](#books-you-added-before-connecting-hardcover).

@@ -90,8 +90,8 @@ class TestStatusFilterSpansTypes:
 
 
 class TestBulkEditStatusOptions:
-    def test_bulk_edit_select_shows_neutral_words(self, viewer_client):
-        html = viewer_client.get("/browse").text
+    def test_bulk_edit_select_shows_neutral_words(self, admin_client):
+        html = admin_client.get("/browse").text
         m = re.search(r'x-model="bulkStatusVal".*?</select>', html, re.S)
         assert m, "no bulk-edit status select rendered"
         select = m.group(0)

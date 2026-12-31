@@ -18,6 +18,9 @@ from the hiding transaction's commit. Inside a request it joins that
 response's background tasks (`collect_response_tasks`, an app-wide
 dependency); with no request, as in a sync, it is sent from a short-lived
 thread. Either way it is best-effort and never fails the hiding write.
+
+`send` runs in the context of the request that acted, so its locale is the
+actor's. Every text comes from `notify_text` in the recipient's own language.
 """
 
 from __future__ import annotations
@@ -30,10 +33,10 @@ from contextvars import ContextVar
 
 from fastapi import BackgroundTasks
 
-from app import household, i18n
+from app import household
 from app.database import get_db
 from app.services import borrow_requests as br
-from app.services import notify, user_settings
+from app.services import notify, notify_text, user_settings
 
 logger = logging.getLogger(__name__)
 
@@ -62,11 +65,6 @@ class _ResponseTasks:
 _response_tasks: ContextVar[_ResponseTasks | None] = ContextVar(
     "borrow_notify_response_tasks", default=None
 )
-
-
-def _title(db, hid: int, what: str) -> str:
-    label = notify.library_label(db, hid)
-    return f"Shelf · {label}: {what}" if label else f"Shelf: {what}"
 
 
 def _requester_target(db, requester_id: int, hid: int) -> tuple[str, str] | None:
@@ -105,58 +103,47 @@ def plan(result: br.Result) -> list[Message]:
     else:
         return []
     hid = info["household_id"]
-    item = info.get("item_title") or "an item"
+    item = info.get("item_title")
     # The hidden-decline count reads `borrow_requests_live`, so that one case
     # opens in the request's library; every other read here is by id.
     scope = hid if info.get("hidden") else None
     with household.household_scope(scope), household.user_scope(None), get_db() as db:
+        library = notify.library_label(db, hid)
         if kind == "request":
-            title = _title(db, hid, "borrow request")
-            body = f"{item} — requested by {info['requester_name']}"
-            return [(url, fmt, title, body) for url, fmt in notify.notify_targets(db, hid)]
+            return [
+                (url, fmt, *notify_text.borrow_requested(locale, item, info["requester_name"], library))
+                for url, fmt, locale in notify.notify_targets(db, hid)
+            ]
         target = _requester_target(db, info["requester_id"], hid)
         if target is None:
             return []
+        locale = notify.person_locale(db, info["requester_id"])
         if kind == "approved":
-            due = info.get("due_date")
-            body = f"{item} — approved, due {due}" if due else f"{item} — approved, no due date"
+            text = notify_text.borrow_approved(locale, item, info.get("due_date"), library)
         elif info.get("hidden"):
-            body = _hidden_body(db, info)
-            if body is None:
+            count = _still_declined(db, info)
+            if count == 0:
                 return []
+            text = notify_text.borrow_declined(locale, None, None, library, count=count)
         else:
-            reply = info.get("reply")
-            body = f"{item} — declined: {reply}" if reply else f"{item} — declined"
-        title = _title(db, hid, f"borrow request {kind}")
-    return [(target[0], target[1], title, body)]
+            text = notify_text.borrow_declined(locale, item, info.get("reply"), library)
+    return [(*target, *text)]
 
 
-def _hidden_body(db, info: dict) -> str | None:
-    """The body for one requester's declines from one hide, or None.
+def _still_declined(db, info: dict) -> int:
+    """How many of one requester's declines from one hide still stand.
 
-    Counts only the requests still declined, in one query: `after_commit`
-    drops its callbacks on `rollback()`, not on a `ROLLBACK TO SAVEPOINT`, so
-    a hide undone by a savepoint (the archive import's per-record one) would
-    otherwise announce declines that never landed. One request keeps the
-    generic text; more say how many, in the requester's language.
+    One query: `after_commit` drops its callbacks on `rollback()`, not on a
+    `ROLLBACK TO SAVEPOINT`, so a hide undone by a savepoint (the archive
+    import's per-record one) would otherwise announce declines that never
+    landed.
     """
     ids = info.get("request_ids") or [info["request_id"]]
-    n = db.execute(
+    return db.execute(
         "SELECT COUNT(*) FROM borrow_requests_live WHERE status = 'declined' "
         "AND id IN (SELECT value FROM json_each(?))",
         (json.dumps(ids),),
     ).fetchone()[0]
-    if n == 0:
-        return None
-    if n == 1:
-        return "an item — declined"
-    row = db.execute("SELECT language FROM users WHERE id = ?", (info["requester_id"],)).fetchone()
-    lang = i18n.resolve(row["language"] if row else None, None) if i18n.enabled() else i18n.DEFAULT
-    token = i18n.current_locale.set(lang)
-    try:
-        return i18n.ngettext("%(num)d request declined", "%(num)d requests declined", n) % {"num": n}
-    finally:
-        i18n.current_locale.reset(token)
 
 
 async def send(result: br.Result) -> None:

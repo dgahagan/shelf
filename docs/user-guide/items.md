@@ -21,6 +21,7 @@ its home.
   | Books, ebooks, audiobooks, comics | Google Books and Open Library — the exact ISBN edition first, followed by the other editions of the same work Open Library knows; title matches only when neither source has that edition | by source and match (`Open Library · ISBN match`, `Google Books · Check edition`); another edition's tile reads `Open Library · Check edition` with a second line giving its year, publisher and (when known) language, e.g. `1965 · Chilton Book Company` |
   | DVDs and Blu-rays | the film's poster set on TMDb — films only, so a TV season or series gets the posters of a film found by its title, or none; use **Upload** or **Use image from URL** for those | by language (`TMDb · EN`) — the same film's posters differ mostly by language |
   | Video games | IGDB cover art **and** key artwork, as separate tiles | by game and kind (`IGDB · Portal · cover`) |
+  | Jigsaw puzzles | nothing: no service Shelf asks has their pictures, so there is no **Find cover** button. Use **Upload** or **Use image from URL** | — |
   | Music | the Cover Art Archive's images for the exact MusicBrainz release saved on the item, never a search by title. See [Music → Artwork](music.md#artwork) | by what the image shows (Front, Back, Disc) |
 
   For **books and comics**, the default search uses the item's stored ISBN
@@ -75,7 +76,17 @@ its home.
   **Series #** keeps what you type: `44a`, `3.10` and `3.6-8` stay exactly
   as written. It must start with a number, which Shelf uses to find gaps
   and to match Hardcover's volumes (`44a` counts as 44, `3.10` as 3.1).
-  Clear the field to remove it. On the item page, the series name opens
+  Clear the field to remove it.
+
+  For an omnibus, list its volumes: `8, 15, 19`, `1-3` or `1-3, 5`. Every
+  volume then counts as yours in the [series](series.md#an-omnibus). Put a
+  space after each comma, because `3,5` can also mean 3.5. (`8,15,19`, with
+  three numbers or more, works too.) You can also use `;`, `&` or `+`. A range
+  runs between two whole numbers and holds 100 volumes at most. Any other text,
+  such as `3.6-8`, counts as its first number only. The field takes 32
+  characters, and a book belongs to one series.
+
+  On the item page, the series name opens
   [that series' own page](series.md#a-series-own-page).
 
   **Fill details from Audible** appears on an audiobook that has an ASIN, for
@@ -111,8 +122,9 @@ its home.
   finished. Books, audiobooks, ebooks, comics and manga are read (Want to
   read / Reading / Paused / Did not finish / Read), DVDs and Blu-rays are
   watched (Want to watch / Watching / Paused / Stopped watching / Watched),
-  and video games and board games are played (Want to play / Playing /
-  Paused / Dropped / Played).
+  video games and board games are played (Want to play / Playing /
+  Paused / Dropped / Played), and jigsaw puzzles are done (Want to Do / In
+  progress / Paused / Did not finish / Completed).
 
   The item page shows Want to, the in-progress word and the finished word as
   the main buttons. **Paused** and **Did not finish** (Stopped watching,
@@ -158,7 +170,9 @@ its home.
   - **Edit a read's dates** in its row and press **Save**. A read in
     progress has a start date only. Dates are `YYYY-MM-DD`, and a start
     date after the end date is refused, with the reason under the row (the
-    item's **Edit** form refuses the same, for the book's own dates). A
+    item's **Edit** form refuses the same, for the book's own dates). So is an
+    end date in the future; tomorrow is allowed, because the server can be in
+    another time zone. A
     date that came from Hardcover as a month or a year (`2019-05`, `2019`)
     shows as typed text and is kept when you save; to change it, give a
     full day.
@@ -170,6 +184,8 @@ its home.
     date is required, and the start date is optional. An added read is
     always a finished one. On an item with no reads yet, the form sits
     under its own **Add a past read** heading.
+    A film, a game or a puzzle has its own words here, such as
+    **Add a past play**.
   - **Reads you import from Audiobookshelf** appear here like any other, and
     you can correct or delete them the same way. A read you delete is offered
     again the next time you check. See
@@ -194,7 +210,7 @@ its home.
      not count toward your own reading goal unless you want them to, but they
      do count for a reader. See
      [Books read together](stats-and-valuation.md#books-read-together).
-  3. Check **Finished on**. It starts as today and cannot be in the future.
+  3. Check **Finished on**. It starts as today and cannot be later than tomorrow.
   4. Press **Record**.
 
   A message names who was recorded. The history opens to show the new read if
@@ -276,7 +292,7 @@ its home.
 - **Add to Up Next** — a button under the status puts the item at the end of
   [your Up Next list](home.md#your-up-next-list), the things you mean to read,
   watch or play next, in the order you choose. It is on books, audiobooks,
-  ebooks, comics, manga, DVDs, video games and board games, owned or not, and
+  ebooks, comics, manga, DVDs, video games, board games and jigsaw puzzles, owned or not, and
   not while the item is in progress. Adding an item does not change its
   status, so a book you have read can wait there for a re-read. Once it is in
   the list, the button reads **Remove from Up Next**, and **Added to Up Next**
@@ -380,7 +396,9 @@ its home.
   delete it in [Settings](settings.md#tags).
   Tags can also be set as items arrive: **Default tags** on Scan, Shelf Fill
   and Photo Intake tags everything a session adds (see
-  [Default tags](scanning.md#default-tags)).
+  [Default tags](scanning.md#default-tags)). A series can have tags too, and a
+  book gets them when it joins the series (see
+  [Tags for a whole series](series.md#tags-for-a-whole-series)).
 - **Related Media** — the other items this one belongs with: another format of
   the same work, an adaptation of it, or something simply related. The panel
   shows the whole connected group, so an item reached only through a third item
@@ -677,7 +695,7 @@ shows no marks, and says so; it merges by the same rules.
 An ISBN or barcode that another item in your catalogue also holds is left out,
 even if the page marked it, and the rest of the merge goes ahead.
 
-**Every physical copy** comes across too, with tags, loans, lists, reading
+**Every copy on record** comes across too ([how many there will be](#how-many-copies-a-merge-leaves)), with tags, loans, lists, reading
 history and audit history. What stays behind is the merged-away record's title,
 the date it was added, its fetched value estimate and price history, any link
 to RomM or Komga, and any detail the kept record has its own answer for.
@@ -721,6 +739,24 @@ A merge that would copy an invalid ISBN is refused, and so is one that would
 copy an ISBN or barcode held by an item in [Trash](#trash). Every record is left
 in place. The message names the record it stopped on, by title and id, so a merge
 of several records tells you which one to fix.
+
+### How many copies a merge leaves
+
+A merge keeps every copy that is on record. A record you own but never gave a
+location often has [no copy on record](#an-item-with-no-copy-recorded), so Shelf
+cannot tell whether you have a second one or entered the same one twice. It then
+shows a box in the group, **I own both of these** (**I own all of these** in a
+larger group), which starts empty:
+
+- **Leave it empty** if you entered the same one twice. No copy is added.
+- **Tick it** if you have more than one. Each record you own that has no copy
+  gets one, so the merged record has at least one copy for each of them. A new
+  copy has the record's location, or none. Set it with **Edit** on that copy. A
+  new copy without a location is the primary one only if there was no other.
+
+There is no box when each record you own has a copy or a location (one with only a
+location gets a copy there), or when you own only one of them. A record you do not own, an eBook, and an item that came from
+Audiobookshelf, Komga, RomM or an Audible import never get a copy.
 
 Merging two records that were filed in **different** places keeps both physical
 copies, in both places — the kept record then shows a Copies list naming each
@@ -845,7 +881,7 @@ Scanning something that is in Trash, or adding it again by its ISBN or barcode,
 restores it rather than making a duplicate. An item you owned comes back as it
 was. One you did not own, such as a wishlist item, becomes owned and goes on the
 location you chose, unless you add it in **Wishlist** mode. A film,
-video game or board game added by title alone is not looked for in Trash, so it
+video game, board game or jigsaw puzzle added by title alone is not looked for in Trash, so it
 becomes a new item. The existing-item scan modes do not restore: they report the
 item as *In Trash* and offer **Restore** — see [Scanning](scanning.md).
 
@@ -868,6 +904,32 @@ row you typed Video Game, looked up by title when you confirm. The intake path
 matches on title alone, so it takes an exact match only and marks the row
 **declined** rather than guess — platform is not part of that match, so a
 multi-platform title may need the platform set by hand afterwards.
+
+## Jigsaw puzzles
+
+A puzzle has a **brand** (such as Ravensburger), a number of **pieces**, a year,
+a barcode, a cover you upload, and everything else an item has: notes, tags, a
+location, copies, lending, the wishlist and a value. The artist goes in the
+creator field.
+
+No service Shelf asks knows jigsaw puzzles, so you fill the details in yourself:
+with [Add by hand](scanning.md#add-by-hand), or by
+[scanning the barcode](scanning.md#jigsaw-puzzles), which often finds the name.
+
+**Pieces** is a whole number from 1 to 100,000, or empty. Browse has a
+[Pieces filter](browse-and-search.md#filters) once a puzzle in your library has one.
+
+**Is a piece missing?** There is no field for it. Add the tag `Missing pieces`,
+so you can find those puzzles in Browse, and write in the notes which ones are
+missing.
+
+**Did you file your puzzles as board games with a tag such as `Puzzle`?** Shelf
+does not change them by itself. In Browse, filter by the type Board Game and that
+tag, press **Select**, then **Select All**, and use
+[**Change type**](browse-and-search.md#bulk-editing) to make them Jigsaw Puzzle.
+Look through the list first: a board game that Shelf looked up on BoardGameGeek
+can have the tag `Puzzle` too. The items keep their notes, tags, copies and
+barcodes. Add the pieces on each one's edit page.
 
 ## DVDs / Blu-rays
 

@@ -378,6 +378,9 @@ for each library you belong to.
 
 - **Profile** — display name, language and theme. Your role in the library you are
   looking at is shown, but an owner changes it on the Sharing page.
+  **Language** is used for the pages you see and for the notifications sent to
+  your own URL. On **Automatic**, pages follow your browser, and notifications
+  are in [the server's language](lending.md#the-language-of-a-message).
   **Theme** is **Automatic**, **Light** or **Dark**. Automatic is the default
   and follows your device's own setting; a pick of Light or Dark is saved with
   your account and goes with you to every device. Pages you see before you sign
@@ -430,7 +433,8 @@ for each library you belong to.
   borrow request you made comes here too, and never to the server-wide URL.
   Only an owner or member of some library sees this section: a viewer cannot
   lend. A person who is a viewer everywhere sees the answer to a request on
-  their Borrowing page instead. While Lending is off, the section says no reminders are sent. See [Lending → Reminders](lending.md#reminders).
+  their Borrowing page instead. Messages are in the language you picked under
+  **Profile**. While Lending is off, the section says no reminders are sent. See [Lending → Reminders](lending.md#reminders).
 
 The Hardcover token, the Audiobookshelf key and the notification URL are
 stored encrypted and are never shown again after you save them.

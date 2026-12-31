@@ -24,16 +24,11 @@ from tests.test_page_owner import ran as ran, world as world
 from tests.test_rate_limit_refusals import IP, RPM, _fill, _token, _token_key
 from tests.test_rate_limit_refusals import limiter as limiter
 
-ROLE = "You no longer have access here. Shelf refused this request. Reload the page to see why."
-SIGNED_OUT = "You are signed out, so nothing was saved. Sign in in another tab, then try again here."
+ROLE = "You no longer have access here. Shelf refused this request."
+SIGNED_OUT = "You are signed out, so nothing was started. Sign in in another tab, then try again here."
 LIMIT = "Too many requests — try again in 13 s"
 NO_LIBRARY = "You are not in any library yet. Ask an owner for an invite."
-ROLE_DE = ("Du hast hier keinen Zugriff mehr. Shelf hat diese Anfrage abgelehnt. "
-           "Lade die Seite neu, um den Grund zu sehen.")
-SIGNED_OUT_DE = ("Du bist abgemeldet. Es wurde nichts gespeichert. Melde dich in einem anderen Tab an "
-                 "und versuch es dann hier noch einmal.")
 LIMIT_DE = "Zu viele Anfragen – in 13 s erneut versuchen"
-NO_LIBRARY_DE = "Du bist noch in keiner Bibliothek. Bitte die Verwaltung um eine Einladung."
 
 SSE = {"Accept": "text/event-stream"}
 STREAM = "/api/valuate/stream"
@@ -112,6 +107,15 @@ def test_a_stream_refused_by_a_role_says_why_to_htmx_too(client, world, ran):
     _demote(client, world["me"])
     resp = client.get(STREAM, headers=SSE | {"HX-Request": "true"}, follow_redirects=False)
     assert _frames(resp) == [{"type": "error", "message": ROLE}]
+    assert "hx-redirect" not in resp.headers and "hx-trigger" not in resp.headers
+    assert ran == []
+
+
+def test_a_stream_refused_by_a_missing_sign_in_says_why_to_htmx_too(client, world, ran):
+    """The error frame, and not htmx's 401 with its way to the sign-in page."""
+    _sign_out(client, world["me"])
+    resp = client.get(STREAM, headers=SSE | {"HX-Request": "true"}, follow_redirects=False)
+    assert _frames(resp) == [{"type": "error", "message": SIGNED_OUT}]
     assert "hx-redirect" not in resp.headers and "hx-trigger" not in resp.headers
     assert ran == []
 
@@ -229,27 +233,34 @@ def test_without_the_header_the_proxy_text_stays_english(proxied_client, stub_ca
 
 @pytest.fixture
 def stub_catalog(monkeypatch):
-    """A catalog that marks what goes through it: the proxy texts have no
-    translation in any language."""
+    """A catalog that marks what goes through it, and in which language. A test
+    with it does not wait for the translators."""
     monkeypatch.setenv("SHELF_I18N", "on")
     monkeypatch.setattr(i18n, "_catalog", lambda domain, lang: SimpleNamespace(
         gettext=lambda message: f"{domain}/{lang}: {message}"))
 
 
 @pytest.mark.parametrize("refuse, sentence", [
-    pytest.param(_demote, ROLE_DE, id="role"), pytest.param(_leave, NO_LIBRARY_DE, id="no library")])
-def test_a_signed_in_refusal_is_in_the_saved_language(client, world, ran, monkeypatch, refuse, sentence):
-    monkeypatch.setenv("SHELF_I18N", "on")
+    pytest.param(_demote, ROLE, id="role"), pytest.param(_leave, NO_LIBRARY, id="no library")])
+def test_a_signed_in_refusal_is_in_the_saved_language(client, world, ran, stub_catalog, refuse, sentence):
     _execute("UPDATE users SET language = 'de' WHERE id = ?", world["me"])
     refuse(client, world["me"])
-    assert _answers(client, **{"Accept-Language": "it"}) == _all(sentence)
+    assert _answers(client, **{"Accept-Language": "it"}) == _all(f"messages/de: {sentence}")
 
 
-def test_a_signed_out_refusal_is_in_the_browsers_language(client, world, ran, monkeypatch):
-    monkeypatch.setenv("SHELF_I18N", "on")
+def test_a_signed_out_refusal_is_in_the_browsers_language(client, world, ran, stub_catalog):
     _execute("UPDATE users SET language = 'it' WHERE id = ?", world["me"])
     _sign_out(client, world["me"])
-    assert _answers(client, **{"Accept-Language": "de"}) == _all(SIGNED_OUT_DE)
+    assert _answers(client, **{"Accept-Language": "de"}) == _all(f"messages/de: {SIGNED_OUT}")
+
+
+@pytest.mark.parametrize("name, kind", [("nobody", "unknown_user"), ("root", "admin_not_allowed")])
+def test_the_proxy_refusal_has_the_words_of_the_notice_page(proxied_client, name, kind):
+    """The page's sentences are translated, so the frame's are too."""
+    _create_user("root", "password123", "Root", "admin")
+    page = proxied_client.get("/", headers={"Remote-User": name})
+    assert page.status_code == 403
+    assert f">{PROXY_REFUSAL_TEXT[kind]}</p>" in page.text
 
 
 @pytest.mark.parametrize("name, kind", [("nobody", "unknown_user"), ("root", "admin_not_allowed")])

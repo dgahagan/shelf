@@ -163,7 +163,7 @@ class TestDecideLaterIsOffered:
         assert "scan-result" in resp.text
 
     @pytest.mark.parametrize("kind", ("not_found", "board_game_choice"))
-    def test_without_a_session_the_card_passes_through_unchanged(
+    def test_without_a_session_only_the_shelf_is_chosen_in_the_add_form(
             self, editor_client, shelf, monkeypatch, kind):
         captured = {}
         inner = _card(kind)
@@ -174,7 +174,12 @@ class TestDecideLaterIsOffered:
         monkeypatch.setattr(items, "scan_isbn", _keep)
         resp = editor_client.post(SCAN, data={"isbn": ISBN, "location_id": shelf,
                                               "media_type": "auto", "tags": "fresh"})
-        assert resp.content == captured["body"]
+        want = captured["body"].decode()
+        if kind == "not_found":
+            blank = f'<option value="{shelf}">'
+            assert want.count(blank) == 1
+            want = want.replace(blank, f'<option value="{shelf}" selected>')
+        assert resp.text == want
 
     @pytest.mark.parametrize("kind", KIND)
     def test_a_card_resolving_an_entry_does_not_offer_it_again(

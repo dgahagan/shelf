@@ -122,7 +122,7 @@ nothing.
    the event from the page's own catalog ("Too many requests — try again in
    N s"). A repeat of a refusal whose notice is still up renews that
    notice: it is lifted above any dialog opened since, takes the new wait,
-   and starts its 3 seconds again. A repeat is the same
+   and starts its 8 seconds again. A repeat is the same
    deadline, within 2 seconds, for `rate`, and the same size cap for `body`.
    A burst shows one toast, and a second bucket's different wait still shows
    its own. Once the notice has gone, a repeat raises a new one. A lost reply
@@ -383,6 +383,8 @@ answer never carries a `next` word, because the path is a fragment's and not
 the page's. A page load and a `fetch()` without that header still get the 303.
 The item edit form is marked `data-keep-signed-out`: for it, `app.js` refuses the
 401 at `htmx:beforeOnLoad`, so the page stays with what was typed, and says why.
+It does the same with the 403 and `HX-Redirect` of a role gate, when the role was
+taken away while the form was open.
 
 **A stream is told why.** Without a session, a stream request
 (`auth.is_stream_request`) gets `200` and one error frame that says to sign in
@@ -1230,7 +1232,7 @@ unscoped connection reads nothing.**
   filters on household only, never on `deleted_at`: `locations_live`,
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `fill_sessions_live`,
-  `fill_entries_live`, `valuation_history_live`, `reader_guardians_live`,
+  `fill_entries_live`, `valuation_history_live`, `reader_guardians_live`, `series_tags_live`,
   `scan_log_live`, `periodical_publications_live`, `borrow_requests_live`,
   `checkouts_live` (a
   loan belongs to its item's household, trashed item or not), and
@@ -1335,9 +1337,10 @@ unscoped connection reads nothing.**
     warning and the card renders without the line.
   - **Store Mode's offline dataset** (`owned_codes`, called by
     `GET /api/store/data` in `routers/store.py` after its own `get_db()`
-    block has closed). Each other library's owned rows with an ISBN are
-    reduced to the sorted union of their `isbn.match_codes` — the same
-    expansion the dataset uses for its own items — and returned as
+    block has closed). Each other library's owned rows with an ISBN or a UPC
+    are reduced to the sorted union of their `isbn.match_codes` and
+    `upc.match_codes` — the same expansion the dataset uses for its own items
+    — and returned as
     `elsewhere: [{"name", "codes"}]`, one entry per library that has any.
     No title, author or item id. It is best-effort per library like
     `owners`: a `sqlite3.Error` in one library's read drops that library,
@@ -2032,7 +2035,11 @@ for, `ON DELETE SET NULL`; see *Borrow requests* below) + `checkouts`
 loan, `ON DELETE SET NULL`; NULL means "lender unknown" and nothing else —
 every loan made before the column existed, and every loan an archive
 imports), `borrow_requests` (below), `tags` (`name` unique NOCASE within a household, plus a
-nullable `media_type` **scope**) + `item_tags`, `authors` + `item_authors`
+nullable `media_type` **scope**) + `item_tags`, `series_tags` (the tags of a
+series, keyed `(household_id, series_name, tag_id)`: a series has no id, so the
+key is its trimmed name, NOCASE) and `item_tags_removed` (the tags a person took
+off an item, keyed `(item_id, tag_id)`, a child of `items` with no view) — see
+*Tags* below — `authors` + `item_authors`
 (the author index, below), `series_meta` (Hardcover
 completeness: the counts `hc_total`/`hc_missing` and `hc_books`, the raw book
 list Hardcover returned, as JSON with no status labels. Labels are computed
@@ -2175,7 +2182,11 @@ series progress. `series_label` (TEXT) holds what the user typed (`3.10`,
 a label is shown only while its leading number still equals
 `series_position`, so a provider that overwrites the number never has to
 clear the label — the display falls back to the number. Members sort
-naturally over the displayed text (3.9 < 3.10). `app/services/series_number.py`
+naturally over the displayed text (3.9 < 3.10). A label can list the volumes of
+an omnibus (`8, 15, 19`, `1-3`). `series_number.volumes` is the one reader of
+such a list, and the completeness check, the gaps and the next volume count
+with it instead of the bare position, so a query for them selects both columns.
+`app/services/series_number.py`
 owns the rule; templates use its `series_number` filter. Its `sort_text` gives
 the same order as a text, which `get_db()` registers as the SQLite function
 `series_sort_text` for Browse's series sort; like `book_lang_key`, it may appear
@@ -2219,7 +2230,7 @@ never reads claims. The archive format stays 3. The export
 selects a borrower's `name` only, and the import resolves an archive
 borrower name against rows with `user_id IS NULL` only
 (`archive_apply._get_or_create_borrower`; the preview walks the same names
-through `archive_plan.borrower_names`). A name held only by a linked row
+through `archive_borrowers.borrower_names`). A name held only by a linked row
 takes the next free suffix, so an imported loan never lands on a linked
 borrower and never shows on that account's Borrowing page.
 
@@ -2384,7 +2395,9 @@ writes) and `archive_history` (the reads, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
 Outside that chain, `archive_messages` (imports only `app.i18n`) holds the
-sentences of the preview's and the import's error list, one function each, and
+sentences of the preview's and the import's error list, one function each,
+`archive_borrowers` says which borrower an imported name lands on (reads only,
+for the preview and the import alike), and
 `archive_tmp` (imports only `app.config`) creates each
 request's temp zip and sweeps stray ones; see **Archive requests are isolated
 from each other** below.
@@ -2416,7 +2429,8 @@ before its first write, and the preview names the platform; `skip` and
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
 `game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
-periodical tables, `borrow_requests`, `saved_searches` and `trip_items` travel only in a
+periodical tables, `borrow_requests`, `saved_searches`, `trip_items` and
+`item_tags_removed` travel only in a
 database backup (`GOTCHAS.md` G147). A saved search could not be copied as it
 is: its query names locations and authors by this server's ids.
 The manifest's optional `library` key, the exporting library's name, ships
@@ -2493,7 +2507,8 @@ fails its write does not give its item to another record: the others keep the
 partners the preview showed. A record is
 preflighted first (`archive_plan._record_preflight`, and the platform decision in
 `archive_apply._apply_record`), so the preview names every refusal it can
-predict before anything is written (`GOTCHAS.md` G190). It is then written
+predict before anything is written (`GOTCHAS.md` G190): the refused record is one
+of the preview's errors and is in none of its counts. It is then written
 inside its own `SAVEPOINT archive_record` (`ImportRun.savepoint`), taken under
 the `BEGIN IMMEDIATE` `apply_plan` opens before its registry snapshot (G18).
 That savepoint is for what no preview predicts — a value SQLite will not bind,
@@ -2882,10 +2897,11 @@ the item for the same reason the table exists at all: two copies of one book are
 two objects, and they may sit apart.
 
 **Media families are declared in `app/config.py`, beside the types themselves.**
-`MEDIA_TYPES` is the flat list of twelve; three frozensets name the families
+`MEDIA_TYPES` is the flat list of fourteen; three frozensets name the families
 over it — `BOOK_MEDIA_TYPES` (book, audiobook, eBook, comic, manga),
 `PERIODICAL_MEDIA_TYPES` (magazine) and `MUSIC_MEDIA_TYPES` (vinyl, cassette,
-cd, digital music). `dvd` and `video_game` belong to no family, deliberately.
+cd, digital music). `dvd`, `video_game`,
+`board_game` and `puzzle` belong to no family, deliberately.
 Routes, templates and services share one membership test rather than each
 re-deciding what counts as a book. `manga` is what the arrangement is for: it
 needed a `MEDIA_TYPES` entry and a place in `BOOK_MEDIA_TYPES` and no table at
@@ -3280,6 +3296,32 @@ path files a picture book as a DVD (issue #90). Both the `/api/scan` and
 `/api/shelf-fill/scan` routes intercept, and the card posts back to whichever
 one rendered it, so a resolution inside Shelf Fill keeps its shelf position. A
 publisher prefix the module does not recognise is not intercepted at all.
+The table names a source for each row and marks the prefixes a real book proved:
+a single match under any other prefix, or beside a candidate whose lookup was
+refused, resolves as `unproved` and is shown for
+confirmation, never filed by itself. In Add and Wishlist a picked type outside
+the book family skips the interception (`applies_to_pick`), except for
+Scholastic's prefix; the modes for existing items ignore the pick.
+
+**A scan can stop before it writes** (#340). With *Check before adding* on, the Scan
+form sends `check=1`, and in Add and Wishlist mode `items.scan_isbn` sets
+`request.state.scan_check` (`scan_check.start`). Nothing else sets it: a pick on a
+choice card, Shelf Fill and a direct call of `scan_isbn` file at once. The lookup runs
+as always. Each function that would then file the item looks at
+`scan_check.active(request)` first and answers with `routers/scan_check.answer`
+instead: the `scan_check` card, or the normal duplicate card if the item is owned.
+`scan_check.held` does the same for an item found before the lookup, so that a wish is
+not bought by the scan. The card holds everything Add needs in a **signed ticket**
+(`services/scan_check.py`): the scan's own mode, location, tags and status, the name of
+the filing function and its arguments. It is a JWT under a key of its own, valid for two hours for one
+person, library, reader and session, and 256 KB at most. No table and no `scan_log` row is written.
+**`POST /api/scan/add`** takes the ticket alone and calls that same function, without the
+stop. So the result is the one a plain scan gives, with no second metadata lookup, and
+the function's duplicate check under the write lock makes a second press harmless. The
+functions are `items_book_scan.file_book`, `items_game_scan.file_game`,
+`items_film_scan.file_film`, `items_music_scan.file_scan`, `items_board_games._file_game`
+and `scan_check._buy`; their arguments must survive JSON. A music release too large for
+a ticket gets the choice card with that one release, whose pick looks it up again.
 
 UPCs go to **UPC Item DB** (`services/upcitemdb.py`) for a retail product,
 then TMDb (film or TV), IGDB (game) or MusicBrainz (music). The endpoint is
@@ -4347,7 +4389,7 @@ library's targets, and its title label (`notify.library_label`: the
 household's name when the server has more than one household, else `None`),
 on one unscoped connection closed before any `household_scope` pass or send
 (G3). Memberships are re-read on every pass, so a role change applies at the
-next one. The digest is built once per library and sent to each target in
+next one. The digest is built for each target in its language and sent in
 turn, each in its own `try`; one that raises or refuses does not stop the
 rest, and the warning names only the exception type (G76). The result is one
 digest per recipient per library: a person in two libraries gets two. With a
@@ -4355,6 +4397,24 @@ label the title reads `Shelf · <library>: …`; without one it is `Shelf: …`,
 byte for byte as before. An ntfy title travels in the `X-Title` header, so a
 non-ASCII one (the `·`, an accented name) is sent as one RFC 2047
 encoded-word; the webhook format keeps the title in its JSON body.
+
+**A notification is written in its reader's language, not the actor's**
+(`app/services/notify_text.py`). That module holds the text of every message.
+Each function takes the locale first and runs inside `i18n.speaking(locale)`,
+which puts the previous locale back, so a text depends neither on the request
+that caused it (a background task runs in a copy of the actor's context) nor on
+the message a loop built before it. The locale is `i18n.person_locale(saved)`:
+the reader's `users.language`, else `i18n.library_locale()`, and always English
+with `SHELF_I18N` off. `notify_targets` returns `Target(url, fmt, locale)`. The
+people who saved one URL are merged into one target: with one language between
+them it is that one, else `library_locale()`. The server-wide URL adds no
+language of its own, so it is `library_locale()` unless people saved it too. A
+lender's own digest and a decision on a request are for one person and use that
+person's locale; the server-wide loan digest uses `library_locale()`. The
+Account page's test uses the reader's locale, not the browser's, so it looks
+like the messages that will follow. The webhook body is always
+`{title, message}`, and only words are translated: amounts and dates keep one
+form.
 
 **Borrow-request messages are sent per event, not by a pass**
 (`app/services/borrow_notify.py`). A route that asked, approved or declined
@@ -4377,7 +4437,7 @@ it is sent from a short-lived thread, and so is one dispatched after the
 response's tasks have started (a task the request spawned keeps a copy of its
 context). One transaction's declines are gathered once per request id, then
 coalesced to one message per requester and library: `an item — declined`, or
-`<N> requests declined` in the requester's language. `plan` re-counts the
+`<N> requests declined`. `plan` re-counts the
 still-declined rows in one query first, because a `ROLLBACK TO SAVEPOINT` does
 not drop an `after_commit` callback.
 Each target is sent in its own `try`, and a failure logs only the exception
@@ -4530,6 +4590,27 @@ Native links/Tab/Escape and guarded arrows/Enter preserve keyboard navigation;
 closing returns focus. Editable fields, composition, handled events and modified
 browser shortcuts are left alone. Without JavaScript the launcher button is
 hidden and ordinary navigation is unchanged.
+
+**Whatever Shelf shows a person in answer to something they did, a screen reader
+hears once.** `static/js/announce.js` holds two hidden live regions, one polite and
+one assertive, and `shelfAnnounce(text, urgent)`, which adds each message to one of
+them as a new element. Errors interrupt; successes, warnings and information wait.
+There are four ways in:
+
+- `showToast` announces every toast, and nothing else may write to
+  `#toast-container`. A renewed toast is said again, at most once a second.
+- A message that a script fills or shows carries `data-announce="error"` or
+  `"status"`. One observer speaks it when it appears or its text is written.
+- A message in HTML from the server carries `role="alert"` and no mark. The browser
+  announces an alert that is put into the page itself.
+- A few direct calls, for a sentence that is not on the page in one piece: the Store
+  Mode verdict, the camera overlay, the answer to a scan card, the unsent scans.
+
+A modal `<dialog>` makes the rest of the page inert, and a live region there is
+silent, so the regions move into the open dialog and back. What a page holds when it
+has loaded is not announced, and nothing is said in the first half second. While more
+scans wait, a scan card is announced as its status and title only. Store Mode, setup
+and join load the file without `app.js`; the sign-in page needs only `role="alert"`.
 
 **Every URL Shelf emits carries the base path; every path it receives is
 prefix-free.** With `SHELF_BASE_PATH` unset the prefix is the empty string and
@@ -5066,8 +5147,41 @@ meaningful: it compares document `scrollWidth` against `clientWidth`, which an
 inner scroll container does not affect.
 
 Store Mode is a PWA: a service worker precaches the
-store page and the library ISBN set lives in the browser; unknown scans
-queue locally and flush via `/api/store/queue`. **Both are per library.** The
+store page and the library's owned and wishlisted items live in the browser;
+unknown books queue locally and flush via `/api/store/queue`. **An unknown
+product barcode is only checked.** `barcodeClass` in `store.js` decides by the
+digits what a code is, after the list had no answer: a book, a product, a
+magazine (977, which names no issue, so it gets no verdict) or a misread.
+`joinsQueue` is the one place that says which of them the queue takes.
+
+`GET /api/store/data` sends every owned or wishlisted row, also one with no code
+(`codes: []`), for the title search, which runs on the device. `kind` is a ready
+label (a film's disc format, a game's platform, else the type; absent for a plain
+book). `barcodes: true` tells the page that the list has more than ISBNs: one
+that an older `store.js` stored has no such key, and then a disc gets no verdict
+in place of a wrong "not in library". On the device the list is stored in a
+shorter form (`packData`: rows, and no code that another one implies). Measured
+with 35,000 made-up items: 4.5 MB as answered, 2.5 million characters as stored,
+of about 5 million that a browser allows. The answer keeps the shape an older
+`store.js` can read, because the worker can run that one on the first load after
+an upgrade. A script from before 0.171.0 would also still queue a disc, or have some
+waiting. The flush looks such a barcode up among the items, under the same write
+lock as for an ISBN, and files nothing when none holds it: it names the code in
+`unknown`, beside `results`, and repeats in `trashed` those that an item in Trash
+holds. `store.js` takes them off the queue and names them on the page until the person
+dismisses the line or scans something new. They are kept in
+`shelf-store-not-saved:<user>`, which a sign-out leaves alone, as it does the queue. An
+older script does not know the key, so it keeps them in its queue, sends no second
+request in that flush, and the newer script clears them on its first sync.
+
+**Price links are addresses, never prices.** `price_links` in the same answer is
+`price_links.for_store`: `[{"name", "url"}]` with `{barcode}` or `{title}` still in
+the address. The eBay host comes from a fixed list; a custom link goes along when
+`{barcode}` is its only placeholder. `store.js` encodes the value, drops a link it
+has no value for, and draws plain links (`renderPriceLinks`). The server contacts
+no shop, and the service worker does not touch a request to another origin.
+
+**The dataset and the queue are per library.** The
 page carries the identity it was rendered for (`data-household-id`,
 `data-user-id`); the dataset lives under `shelf-store-data:<household>:<user>`,
 and every other `shelf-store-data*` key is removed on load, so a switch of
@@ -5190,6 +5304,7 @@ two independent changes together pushed the module past the cap.
 `items_film_scan.py` is a third of this shape: the film tail of the UPC scan,
 moved out of `items_common.py` at that module's own size cap. It declares no
 router; `/api/dvds/add` and `/api/shelf-fill/film-pick` call its `pick_film`.
+`items_book_scan.py` and `items_game_scan.py` hold the same tail for a book and a game.
 
 - **Every `items` column has a declared merge rule, and the kept item mirrors
   its primary copy.** `item_merge.MERGE_RULES` names each column's rule: fill
@@ -5202,6 +5317,14 @@ router; `/api/dvds/add` and `/api/shelf-fill/film-pick` call its `pick_film`.
   item that never had a copy row its first copy, so its shelf is not lost. It
   reads the `owned` each record had before the pair was merged, so an unowned
   record's shelf does not become a copy.
+- **A copy nobody recorded is asked for, never inferred.** An owned record with
+  no copy and no location may be a second object or the same one entered twice.
+  `asks_own_each` says when that is open, for the box on the Duplicates page and
+  for the route alike. With `own_each: true` the route calls `give_each_a_copy`
+  before the first pair, so the new copies are moved and numbered like the rest.
+  One without a location stays secondary until `settle_primary`, after the last
+  pair, so that it cannot blank the item's location.
+  Anything but a JSON `true` means no. A file (`owned_objects`) never gets one.
 - **An identifier is copied only if its slot is free.** An ISBN or UPC a third
   live item holds is left out. One a trashed row holds, or an ISBN that is not
   valid, refuses the merge before that pair writes anything, and the route
@@ -5253,6 +5376,17 @@ the viewer's language first; **Update from BGG** fills only empty fields and a
 missing cover, never a value already on the item. It chooses the empty fields
 under the write lock, so a value saved during the lookup counts. A game with no
 BGG id is found by its title, so a new title during the lookup drops the match.
+
+**Jigsaw puzzles** (`puzzle`, #339) have no metadata source. The piece count is
+the one new column, `items.piece_count`; a type with a single number of its own
+does not earn a side table, as a board game's players do not. `services/puzzles.py`
+holds its limits, the ranges of Browse's **Pieces** filter and the reading of a
+count out of a product name; the write funnel applies the limits on every path. The
+brand is `publisher`, under another label (`config.publisher_label`). A scan with
+the type picked goes to `items_puzzle_scan.py` before detection, asks UPC Item DB
+for the name, and files through `items_film_scan.file_film` like a disc, or
+answers with the add-by-hand card. Auto never picks the type. `covers.NO_COVER_SOURCE`
+keeps the cover search from asking the book providers about a puzzle.
 
 BGG's categories ("Puzzle", "Party Game", …) and a handful of mechanics a
 player picks a game by ("Cooperative", "Trick-taking", …) are filed as
@@ -5448,6 +5582,38 @@ wins. Admins rename, re-scope and delete through two plain form routes,
 `/settings` or `/settings?tag_error=<code>`; a rename collision is caught by
 the household's `UNIQUE(household_id, name COLLATE NOCASE)` key rather than a pre-read. The admin gate is per route,
 since the same router carries the editor routes.
+
+**A series has tags and a default location, and a book that joins it gets them.**
+`services/series_defaults.py` owns `series_tags` and the rule. A book *joins*
+when a write leaves it in a series and `series_names.key` of its series was
+another before; there is no live inheritance after that. The rule sits in the
+three write funnels of `item_write`: `joining()` reads which rows are outside the
+series before the `UPDATE` (G217), and `joined()` tags them after it, on the same
+connection (G118). The rename of a series, a raw `UPDATE`, calls the same
+functions. A writer says who it is with `joins=`: `AUTO`, the default, leaves out
+what `item_tags_removed` holds for that book; `BY_HAND` (the edit form, bulk **Set
+series**, a rename onto a series with tags) gives every tag; `NOT_A_JOIN` (the
+archive import, a duplicate merge) gives none. A row restored from Trash does not
+join, and with the Series feature off nothing is given. `tags.detach_tags` is the
+one place that records a removal. `gc_orphaned_series_meta` also drops the tags
+of a series that no item is in, and `tags.gc_orphans` keeps a tag that a series
+uses. `routers/series_tags.py` has the four routes of the series page.
+
+The default location is `series_meta.default_location_id` (`ON DELETE SET NULL`),
+written by `store_default_location` in `routers/series.py`. `joined()` ends in
+`give_location()`: a live, owned book with no location on itself or on a live copy
+gets it, through `update_item_fields`, which makes the first copy (G96). An item
+that turns from unowned to owned gets it by the same rule (`bought()`, called by
+`item_write._copy_what_became_owned`). It is left
+out when the update names `location_id` itself, for e-books and digital music, for a
+row whose `source` is `audiobookshelf`, `komga` or `romm`, and for every write of
+those three (`joins=SYNC`), because a file on a shelf would get a physical copy. `NOT_A_JOIN` leaves it out too,
+also for a copy that comes back after it had left. A wish gets none until it is
+bought. A rename settles in three steps: `renaming()`
+before the items move, `joined()` after, and only then does the target take over what
+the source alone had, so that no book is touched by it. The archive carries the
+default as `default_location`, a path; preview and import both keep such a location
+out of the ones only items name (`locations_to_import`).
 
 **Add-time defaults ride the insert funnel's transaction.** Two
 `ContextVar` blocks carry what the Scan card sets for a session:

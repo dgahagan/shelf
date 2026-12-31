@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse
 
 from app import household, i18n
 from app.auth import require_role
+from app.config import READ_LABELS, status_labels
 from app.database import get_db
 from app.routers import items_common
 from app.row_ids import RowId
@@ -45,7 +46,7 @@ def _refusal(message: str, status_code: int) -> HTMLResponse:
 def _dates(started: str, ended: str, stored: tuple[str | None, str | None] = (None, None)
            ) -> tuple[str | None, str | None, str | None]:
     """`(started, ended, error)`: each date `YYYY-MM-DD` or empty (None), and
-    a start no later than the end. `error` is the reader's sentence, or None.
+    a start no later than the end, and an end that has come. `error` is the reader's sentence, or None.
 
     `stored` is the read's own `(started_at, ended_at)`. A value equal to the
     stored one passes unchanged, so a month- or year-precise date that came
@@ -68,6 +69,8 @@ def _dates(started: str, ended: str, stored: tuple[str | None, str | None] = (No
     start, end = values
     if reading.start_after_end(start, end):
         return None, None, i18n.gettext("The start date is after the end date")
+    if end != stored[1] and reading.in_future(end):
+        return None, None, i18n.gettext("The date cannot be in the future")
     return start, end, None
 
 
@@ -134,15 +137,18 @@ async def add_read(request: Request, item_id: RowId, started: str = Form(""),
     with get_db() as db:
         # The write lock first (G18), then the membership, then the visibility gate.
         db.execute("BEGIN IMMEDIATE")
-        if not membership.actor_is_member(db) or not db.execute(
-                "SELECT id FROM items_live WHERE id = ?", (item_id,)).fetchone():
+        item = membership.actor_is_member(db) and db.execute(
+            "SELECT media_type FROM items_live WHERE id = ?", (item_id,)).fetchone()
+        if not item:
             db.rollback()
             return _refusal(i18n.gettext("Not found"), 404)
         start, end, error = _dates(started, ended)
         if not error and end is None:
             # An undated read would sort by when it was added and become the
             # latest closed read, moving a read book's summary dates to it.
-            error = i18n.gettext("A past read needs an end date")
+            error = (i18n.gettext("A past read needs an end date")
+                     if status_labels(item["media_type"]) is READ_LABELS
+                     else i18n.gettext("Enter the date it ended"))
         if error:
             db.rollback()
             return _render(request, db, item_id, error={
@@ -151,7 +157,9 @@ async def add_read(request: Request, item_id: RowId, started: str = Form(""),
         before = reading.latest(db, user_id, item_id)
         reading.add_read(db, user_id, item_id, start, end)
         _project(db, user_id, item_id, before)
-        return _render(request, db, item_id, message=i18n.gettext("Read added"))
+        return _render(request, db, item_id, message=(
+            i18n.gettext("Read added") if status_labels(item["media_type"]) is READ_LABELS
+            else i18n.gettext("Added to the history")))
 
 
 @router.post("/items/{item_id}/reads/{read_id}")
@@ -230,11 +238,9 @@ def _finish_error(who: list[str], ended: str, how: str, key: str) -> tuple[str, 
         return "who", i18n.gettext("Tick at least one person")
     if not ended:
         return "ended", i18n.gettext("Enter the date it was finished")
-    _start, day, error = _dates("", ended)
+    error = _dates("", ended)[2]
     if error:
         return "ended", error
-    if day > date.today().isoformat():
-        return "ended", i18n.gettext("The date cannot be in the future")
     return None
 
 

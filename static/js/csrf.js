@@ -140,6 +140,9 @@ document.addEventListener('htmx:load', function(evt) { injectCsrfFields(evt.deta
             clearTimeout(timer);
         }
     }
+    function tell(form, name, submitter) {
+        form.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { submitter: submitter || null } }));
+    }
     // The same reason again renews the message that is up.
     function say(reason) {
         if (reason === said.reason && said.toast.renew()) return;
@@ -171,10 +174,14 @@ document.addEventListener('htmx:load', function(evt) { injectCsrfFields(evt.deta
         evt.preventDefault();
         if (asking.has(form)) return;
         asking.add(form);
+        // For the busy state in app.js, which reads a cancelled submit as "not sent".
+        tell(form, 'shelf:form-held', evt.submitter);
         const reason = await reasonToStay();
         // Before the form goes out: Download Backup leaves this page open for the next press.
         asking.delete(form);
-        if (reason) say(reason);
-        else send(form);
+        if (reason) {
+            tell(form, 'shelf:form-kept');
+            say(reason);
+        } else send(form);
     });
 })();

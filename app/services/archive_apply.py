@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 
 from app import household, live_user
+from app.services import archive_borrowers
 from app.services import archive_format
 from app.services import archive_history
 from app.services import archive_match
@@ -25,6 +26,7 @@ from app.services import item_copies
 from app.services import covers
 from app.services import locations as locations_svc
 from app.services import item_write
+from app.services import series_defaults
 from app.services.item_write import insert_item, update_item_fields, was_restored
 
 
@@ -195,7 +197,7 @@ def _get_or_create_by_name(db, table: str, name: str | None, extra: dict | None 
 def _get_or_create_borrower(db, name: str | None, taken) -> int | None:
     """The borrower row an imported borrower name lands on, created if needed.
 
-    Resolved by `archive_plan.resolve_borrower`, the one resolver the preview
+    Resolved by `archive_borrowers.resolve_borrower`, the one resolver the preview
     calls too, so the preview names exactly the rows apply creates (codex-B1).
     A name matches only a row **linked to no account**: an archive carries no
     account, so an imported loan never lands on a linked borrower, where it
@@ -207,8 +209,8 @@ def _get_or_create_borrower(db, name: str | None, taken) -> int | None:
     name = (name or "").strip()
     if not name:
         return None
-    row_id, new_name = archive_plan.resolve_borrower(
-        name, archive_plan.borrower_rows(db), taken)
+    row_id, new_name = archive_borrowers.resolve_borrower(
+        name, archive_borrowers.borrower_rows(db), taken)
     if row_id is not None:
         return row_id
     return db.execute(
@@ -295,29 +297,33 @@ def _location_resolver(db, tree: list[dict], cache: dict[str, int]):
     return get_location_id
 
 
-def _merge_series(db, series_list: list[dict]) -> None:
+def _merge_series(db, series_list: list[dict], get_tag_id, tree: set[str],
+                  get_location_id) -> None:
     """get-or-create series_meta rows by NOCASE name — never overwrite an
     existing row's columns (existing instance wins on e.g. synopsis
-    conflicts, per the frozen import semantics)."""
+    conflicts, per the frozen import semantics). Its tags and its default
+    location follow that rule too: each is taken only when the local series has
+    none."""
     for s in series_list or []:
         name = (s.get("name") or "").strip()
         if not name:
             continue
+        series_defaults.import_tags(db, s, get_tag_id)
         existing = db.execute(
             "SELECT name FROM series_meta_live WHERE name = ? COLLATE NOCASE", (name,)
         ).fetchone()
-        if existing:
-            continue
-        db.execute(
-            "INSERT INTO series_meta (name, description, source, complete, "
-            "hc_total, hc_missing, hc_checked_at, updated_at, household_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                name, s.get("description"), s.get("source"), s.get("complete"),
-                s.get("hc_total"), s.get("hc_missing"), s.get("hc_checked_at"),
-                s.get("updated_at"), household.scope_id(db),
-            ),
-        )
+        if not existing:
+            db.execute(
+                "INSERT INTO series_meta (name, description, source, complete, "
+                "hc_total, hc_missing, hc_checked_at, updated_at, household_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    name, s.get("description"), s.get("source"), s.get("complete"),
+                    s.get("hc_total"), s.get("hc_missing"), s.get("hc_checked_at"),
+                    s.get("updated_at"), household.scope_id(db),
+                ),
+            )
+        series_defaults.import_location(db, s, tree, get_location_id)
 
 
 
@@ -363,7 +369,7 @@ def _apply_item_update(db, item_id: int, item: dict, loc_name: str | None,
         if current is not None and current["location_id"] is None:
             updates["location_id"] = get_location_id(loc_name)
 
-    update_item_fields(db, item_id, updates)
+    update_item_fields(db, item_id, updates, joins=series_defaults.NOT_A_JOIN)
 
 
 
@@ -535,8 +541,8 @@ class ImportRun:
         return self.tag_cache[key]
 
     def get_borrower_id(self, name):
-        # The preview keys its claims the same way (`archive_plan.borrower_key`).
-        key = archive_plan.borrower_key(name or "")
+        # The preview keys its claims the same way (`archive_borrowers.borrower_key`).
+        key = archive_borrowers.borrower_key(name or "")
         if not key:
             return None
         if key not in self.borrower_cache:
@@ -745,7 +751,8 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
 
     if item_work:
         referenced = archive_plan._referenced_locations(
-            library, {entry["name"]: entry for entry in library["locations"]})
+            library, {entry["name"]: entry for entry in library["locations"]}
+        ) - series_defaults.locations_to_import(db, library)
         for loc in library["locations"]:
             if loc["name"] not in referenced:
                 run.get_location_id(loc["name"])
@@ -753,7 +760,8 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
             run.get_tag_id(tag.get("name"))
         for b in library.get("borrowers") or []:
             run.get_borrower_id(b.get("name"))
-        _merge_series(db, library.get("series") or [])
+        _merge_series(db, library.get("series") or [], run.get_tag_id,
+                      {loc["name"] for loc in library["locations"]}, run.get_location_id)
 
     # Highest item id that predates this import, snapshotted once. SQLite
     # hands new rows ids above the current maximum, so this cleanly separates
@@ -975,7 +983,8 @@ def _apply_restore(run: ImportRun, twin, item_norm: dict, item_tag_names,
     # Only ever toward owned (G100), exactly as a restore through
     # insert_item. The row's other fields stay as the user left
     # them, in both modes.
-    item_write.apply_restored_ownership(db, twin_id, intent, wishlisted)
+    item_write.apply_restored_ownership(db, twin_id, intent, wishlisted,
+                                        joins=series_defaults.NOT_A_JOIN)
     for tag_name in item_tag_names:
         tag_id = run.get_tag_id(tag_name)
         if tag_id:
@@ -1095,7 +1104,8 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # `archive_match._classify` has already found no trashed twin, so a refusal
     # here is a race, and it lands in `errors` like any other.
     real_id = insert_item(db, fields,
-                          restore_trashed=trash_stamp is None, shelf_is_chosen=False)
+                          restore_trashed=trash_stamp is None, shelf_is_chosen=False,
+                          joins=series_defaults.NOT_A_JOIN)
     # Read the restore flag BEFORE real_id goes anywhere that
     # could normalise it — `ItemId` loses the flag through int().
     restored = was_restored(real_id)

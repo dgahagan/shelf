@@ -12,7 +12,7 @@ from app.features import require_feature
 from app.i18n import N_
 from app.config import (
     MEDIA_TYPES, DEFAULT_PAGE_SIZE, MAX_PAGE, BOOK_MEDIA_TYPES, MUSIC_MEDIA_TYPES, STATUS_MEDIA_TYPES,
-    status_labels, READ_LABELS, WATCH_LABELS, PLAY_LABELS,
+    status_labels, FINISHED_LABELS,
     MAX_INGEST_LONG_EDGE, MIN_INGEST_LONG_EDGE,
 )
 from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
@@ -42,12 +42,12 @@ from app.services import price_alerts
 from app.services import tiling
 from app.services import buy_links as buy_links_svc
 from app.services import custom_links as custom_links_svc
+from app.services import price_links as price_links_svc
 from app.services import release_radar
-from app.services import series_completeness
+from app.services import series_completeness, series_defaults, series_list
 from app.services import local_day, wrapups
 from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
-from app.routers.series import find_gaps
 from app.routers import journal as journal_routes
 from app.routers import related_media
 from app.services import copy_departures, item_copies, item_template, item_write
@@ -454,13 +454,15 @@ async def item_detail(
         series_progress = None
         if item["series_name"] and item["series_name"].strip():
             siblings = db.execute(
-                "SELECT owned, series_position FROM items_live "
+                "SELECT owned, series_position, series_label FROM items_live "
                 "WHERE series_name = ? COLLATE NOCASE",
                 (item["series_name"],),
             ).fetchall()
-            positions = [r["series_position"] for r in siblings]
-            whole = [int(p) for p in positions
-                     if isinstance(p, (int, float)) and float(p).is_integer() and p >= 1]
+            # Volumes, not rows: an omnibus holds several, and two editions of
+            # one volume are one.
+            volumes = series_list.held_volumes(siblings)
+            whole = {int(n) for n in volumes if n.is_integer() and n >= 1}
+            owned = whole.intersection(series_list.held_volumes(r for r in siblings if r["owned"]))
             meta = db.execute(
                 "SELECT hc_total, hc_books FROM series_meta_live "
                 "WHERE name = ? COLLATE NOCASE",
@@ -472,10 +474,10 @@ async def item_detail(
                     and series_completeness.parse_stored_books(meta["hc_books"]) is None:
                 meta = None
             series_progress = {
-                "count": len(siblings),
-                "owned": sum(1 for r in siblings if r["owned"]),
+                "count": max(len(siblings), len(volumes)),
+                "owned": len(owned),
                 "top": max(whole) if whole else None,
-                "gaps": find_gaps(positions),
+                "gaps": series_list.find_gaps(volumes),
                 "hc_total": meta["hc_total"] if meta else None,
             }
         # The list-price line reads history only for the live item on screen;
@@ -678,8 +680,8 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
 
     read_pairs = sorted(book_by_year.items())
     finished_this_year = [
-        (by_key.get(k, {}).get(current_year, 0), i18n.gettext(labels.done_lower))
-        for k, labels in (("read", READ_LABELS), ("watch", WATCH_LABELS), ("play", PLAY_LABELS))
+        (by_key.get(labels.key, {}).get(current_year, 0), i18n.gettext(labels.done_lower))
+        for labels in FINISHED_LABELS
     ]
     finished_this_year = [(n, word) for n, word in finished_this_year if n > 0]
 
@@ -886,6 +888,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
         borrower_error_message = i18n.gettext(borrower_error) if borrower_error else None
         with get_db() as db:
             locations = location_svc.location_tree(db)
+            location_series = series_defaults.series_by_location(db)
             # Excludes items dismissed from the cover-review queue
             # (items.cover_review_dismissed, migration 32) — this figure and the
             # /cover-review entry point's count are the same number, and an item
@@ -915,7 +918,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             ).fetchall()
             tags = tags_svc.list_tags_with_counts(db)
         ctx.update({
-            "locations": locations, "share_links": share_links, "borrowers": borrowers,
+            "locations": locations, "location_series": location_series, "share_links": share_links, "borrowers": borrowers,
             "borrower_error_message": borrower_error_message,
             "missing_covers": missing_covers, "cover_queue_stats": cover_queue_stats,
             "tags": tags,
@@ -1015,6 +1018,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             "release_radar_max_cap": release_radar.MAX_CAP,
             "buy_links_bookshop_hosts": buy_links_svc.BOOKSHOP_HOSTS,
             "buy_links_amazon_hosts": buy_links_svc.AMAZON_HOSTS,
+            "price_links_ebay_hosts": price_links_svc.EBAY_HOSTS,
             "custom_links_rows": custom_links_rows,
             "custom_links_max_name": custom_links_svc.MAX_NAME,
             "custom_links_max_url": custom_links_svc.MAX_URL,

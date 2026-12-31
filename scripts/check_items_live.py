@@ -284,6 +284,12 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
         "SELECT title FROM items WHERE id = ? AND deleted_at IS NOT NULL": 1,
+        # trashed_record — what the check card of a scan shows of the item in
+        # Trash that Add would restore. The view hides exactly that row.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT id, title, subtitle, authors, publisher, publish_year, cover_path, media_type "
+        "FROM items WHERE id = ? AND deleted_at IS NOT NULL": 1,
         # _write_personal — the funnel's user_item_state upsert (Households
         # 2b). It selects the item ids with the item statement's own WHERE,
         # and _execute_update's UPDATE matches trashed rows too, so the view
@@ -674,6 +680,24 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id, isbn, cover_path FROM items WHERE id = ? "
         "AND household_id = (SELECT household_id FROM temp._scope)": 1,
     },
+    "app/services/series_defaults.py": {
+        # joining — which of the items a write is about to touch are not in
+        # the series yet. Physical because the UPDATE is: a bulk edit writes a
+        # trashed item too, and restoring it later is not a join.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT id FROM items WHERE id IN ({marks}) AND household_id = {household.SCOPE_SQL}": 1,
+        # renaming — the items that a rename moves onto a series with tags,
+        # trashed ones too, for the same reason.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT id FROM items WHERE {_IN_SERIES} AND household_id = {household.SCOPE_SQL}": 1,
+        # gc — is any item still in the series? A trashed one can come back,
+        # so it holds the tags of its series, as it holds the synopsis.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT 1 FROM items WHERE {_IN_SERIES} AND household_id = {household.SCOPE_SQL} LIMIT 1": 1,
+    },
     "app/services/membership.py": {
         # delete_household's HasItems probe (issue #292). Physical so a
         # trashed item still refuses the delete: Trash is restorable, so it
@@ -932,6 +956,7 @@ TENANT_VIEWS: dict[str, str] = {
     "fill_entries": "fill_entries_live",
     "reader_guardians": "reader_guardians_live",
     "trip_items": "trip_items_live",
+    "series_tags": "series_tags_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -957,6 +982,7 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "fill_entries",
         "reader_guardians",
         "trip_items",
+        "series_tags",
     }
 )
 

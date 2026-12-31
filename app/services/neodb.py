@@ -38,7 +38,7 @@ import re
 
 import httpx
 
-from app.services import authors, bib_normalize, outbound, provider_result
+from app.services import authors, bib_normalize, outbound, provider_fields, provider_result
 
 logger = logging.getLogger(__name__)
 
@@ -108,8 +108,8 @@ def _parse_record(record: dict) -> dict | None:
     if language:
         result["language"] = language
 
-    cover = record.get("cover_image_url")
-    if isinstance(cover, str) and cover.startswith(f"https://{HOST}/m/"):
+    cover = provider_fields.text(record.get("cover_image_url"))
+    if cover and cover.startswith(f"https://{HOST}/m/"):
         result["cover_url"] = cover
 
     return result

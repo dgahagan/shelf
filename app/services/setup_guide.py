@@ -28,6 +28,7 @@ MEDIA_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (N_("Digital music"), ("digital_music",)),
     (N_("Video games"), ("video_game",)),
     (N_("Board games"), ("board_game",)),
+    (N_("Jigsaw puzzles"), ("puzzle",)),
 )
 
 #: Question 2: task key -> (label, the features it turns on), in page order.

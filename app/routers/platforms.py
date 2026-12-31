@@ -22,6 +22,11 @@ async def create_platform(name: str = Form(...)):
     if not slug:
         return RedirectResponse(url="/settings", status_code=303)
     with get_db() as db:
+        # By name too: the slug of a built-in platform can differ from its name
+        # ("Nintendo Switch" is `switch`), so the slug alone lets a second one in.
+        names = db.execute("SELECT name FROM game_platforms").fetchall()
+        if any(_slugify(row["name"]) == slug for row in names):
+            return RedirectResponse(url="/settings", status_code=303)
         db.execute(
             "INSERT OR IGNORE INTO game_platforms (slug, name) VALUES (?, ?)",
             (slug, name),

@@ -3,7 +3,7 @@
 // RateLimitMiddleware (app/main.py) answers a throttled /api/ request with a
 // 429 *before* the route runs, so this state cannot be rendered server-side.
 // HTMX does not swap a non-2xx response. The 429's shelfRefused event raises
-// a toast (app.js), but a toast is gone in 3 s, and a reviewer working through
+// a toast (app.js), but a toast is gone in 8 s, and a reviewer working through
 // a queue needs the state to stay on screen until it clears. So this handler
 // also unhides a notice that is already in the page.
 //

@@ -24,6 +24,19 @@ def normalize_upc(raw: str) -> str:
     return code
 
 
+def match_codes(value: str | None) -> list[str]:
+    """Every form a scanner can read a stored UPC/EAN in: the 13 digits, and
+    the 12 when the first is a zero. Sorted; `[]` for none.
+
+    A 977 code gives none: it names the magazine and not the issue, so a match
+    on it would answer for every other issue too.
+    """
+    code = normalize_upc(value or "")
+    if not code or (len(code) == 13 and code.startswith("977")):
+        return []
+    return sorted({code, code[1:]} if len(code) == 13 and code[0] == "0" else {code})
+
+
 def detect_barcode_type(code: str) -> str:
     """Detect barcode type: 'isbn', 'upc', or 'unknown'."""
     code = normalize_barcode(code)

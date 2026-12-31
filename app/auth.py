@@ -472,10 +472,11 @@ def _session_user(db, request: Request, user_id: int, row) -> dict:
 
 # Fixed reason lines for a refused proxy sign-in (`Identity.refusal`): English
 # plain text on `/api` and htmx, translated only in a stream's error frame. A
-# navigation gets the notice page instead.
+# navigation gets the notice page instead, which has the same two sentences: keep
+# them word for word, so that they share one translation.
 PROXY_REFUSAL_TEXT = {
-    "unknown_user": N_("No Shelf account is linked to this sign-in - ask an admin to create one"),
-    "admin_not_allowed": N_("Server admins cannot sign in through the proxy here - use a local login"),
+    "unknown_user": N_("No Shelf account is linked to this sign-in. Ask an admin to create one."),
+    "admin_not_allowed": N_("Server admins cannot sign in through the proxy on this server. Open Shelf directly to sign in."),
 }
 
 
@@ -797,7 +798,7 @@ def _raise_insufficient_role(request: Request):
     htmx, 403 `Forbidden` for `/api/`, otherwise a 303 to `/browse`."""
     if is_stream_request(request):
         raise _ResponseException(stream_refusal(i18n.gettext(
-            "You no longer have access here. Shelf refused this request. Reload the page to see why.")))
+            "You no longer have access here. Shelf refused this request.")))
     if request.headers.get("HX-Request"):
         resp = HTMLResponse(status_code=403)
         resp.headers["HX-Redirect"] = "/login"

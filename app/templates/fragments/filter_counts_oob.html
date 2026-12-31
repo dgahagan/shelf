@@ -76,6 +76,10 @@
 {% with oob = true %}{% include "fragments/board_game_filters.html" %}{% endwith %}
 {% endif %}
 
+{% if piece_counts is defined %}
+{% with pieces_oob = true %}{% include "fragments/pieces_filter.html" %}{% endwith %}
+{% endif %}
+
 {% if disc_format_counts is defined %}
 {% with disc_format_oob = true %}{% include "fragments/disc_format_filter.html" %}{% endwith %}
 {% endif %}

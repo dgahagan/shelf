@@ -324,6 +324,13 @@ the first series, stores "Discworld" as the series name and 3 as its position,
 so the volumes group as one series. A series name with no number is kept as it
 is, and a position you set by hand stays when ABS sends none.
 
+**A synced book gets the [tags of the series](series.md#tags-for-a-whole-series) it
+joins**, from Audiobookshelf, Komga and a Hardcover import alike. A later sync of
+the same series adds nothing, and a tag you removed from the book does not come back.
+Books from Audiobookshelf and Komga do not get the
+[default location](series.md#default-location-for-a-series) of a series, because they
+are files. A book from a Hardcover import can get it.
+
 **The first sync after upgrading may count items as Updated.** Every ABS
 item whose record has an ASIN gains it on that sync, which is a change. Later
 syncs go back to counting them as **Unchanged**. ABS fills the ASIN from its
@@ -568,6 +575,11 @@ request** (approved, with its due date, or declined, with the reply) goes to
 the requester's own URL only, and **never to the server-wide URL**: it is
 about one person, and the shared destination may be read by someone outside
 the library. See [Lending → Request notifications](lending.md#request-notifications).
+
+Each message is in the language of the person who gets it, and the server-wide
+URL's are in the server's language. A webhook's body is always
+`{title, message}`; only the text in it is translated. See
+[Lending → The language of a message](lending.md#the-language-of-a-message).
 
 Each library's digest is sent once to each URL, so two people who saved the
 same URL get one message. On a server with more than one library, the title

@@ -1095,6 +1095,8 @@ def two_households(client):
                 "INSERT INTO tags (name, household_id) VALUES (?, ?) RETURNING id",
                 (f"MARK{tag}TAG", hid)).fetchone()[0]
             db.execute("INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)", (k["item"], k["tag"]))
+            db.execute("INSERT INTO series_tags (household_id, series_name, tag_id) VALUES (?, ?, ?)",
+                       (hid, f"MARK{tag}SERIES", k["tag"]))
             k["borrower"] = db.execute(
                 "INSERT INTO borrowers (name, household_id) VALUES (?, ?) RETURNING id",
                 (f"MARK{tag}BOR", hid)).fetchone()[0]

@@ -14,6 +14,8 @@ identity with `signed_in`.
 import json
 import re
 
+from datetime import date, timedelta
+
 import pytest
 
 from app.database import get_db
@@ -220,6 +222,7 @@ def test_an_end_on_an_open_read_is_an_inline_error_and_writes_nothing(client, pe
     ("2021-05-01", "2021-04-01", "The start date is after the end date"),
     ("2021-13-01", "", "Enter dates as YYYY-MM-DD"),
     ("yesterday", "", "Enter dates as YYYY-MM-DD"),
+    ("2021-05-01", "2099-01-01", "The date cannot be in the future"),
 ])
 def test_a_bad_date_on_an_edit_is_an_inline_error_and_writes_nothing(
         client, people, items, started, ended, message):
@@ -542,3 +545,24 @@ def test_every_history_control_swaps_the_section_and_keeps_a_stable_id(client, p
     assert f'id="read-ended-{open_id}"' not in history
     assert f'id="read-ended-{done_id}"' in history
     assert history.count('type="submit"') == 3
+
+
+def test_a_past_finish_may_not_be_in_the_future(client, people, items):
+    viewer, book = people["viewer"], items["book"]
+    signed_in(client, viewer)
+    today = date.today()
+    # A reader ahead of the server's clock has tomorrow's date already.
+    for days, message in ((2, "The date cannot be in the future"), (1, None)):
+        resp = _add(client, book, "", (today + timedelta(days=days)).isoformat())
+        assert ("read-error" in resp.text) is bool(message)
+        assert (message or "Read added") in resp.text + resp.headers.get("HX-Trigger", "")
+    assert len(_reads(viewer, book)) == 1
+
+
+def test_a_future_finish_stored_before_does_not_block_an_edit_of_the_start(client, people, items):
+    viewer, book = people["viewer"], items["book"]
+    [read_id] = _seed(viewer, book, "read", "2020-01-01", "2099-02-01",
+                      [("2020-01-01", "2099-02-01", "finished")])
+    signed_in(client, viewer)
+    assert "read-error" not in _edit(client, book, read_id, "2020-01-05", "2099-02-01").text
+    assert _reads(viewer, book) == [(read_id, "2020-01-05", "2099-02-01", "finished")]

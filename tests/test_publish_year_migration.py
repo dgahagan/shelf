@@ -85,6 +85,8 @@ def test_the_upgrade_turns_every_stored_date_into_its_year(v144):
     for rows in (before, after):
         for row in rows.values():
             del row["publish_year"]
+    for row in after.values():
+        assert row.pop("piece_count") is None  # migration 153, after this one
     assert after == before
 
 

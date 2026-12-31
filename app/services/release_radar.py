@@ -21,7 +21,7 @@ from app import i18n
 from app.config import BOOK_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.i18n import N_
-from app.services import hardcover, lists, notify, series_names
+from app.services import hardcover, lists, notify, notify_text, series_names
 
 logger = logging.getLogger(__name__)
 
@@ -203,33 +203,6 @@ def in_week(row: dict, today: date) -> bool:
     return d is not None and today.isoformat() <= d <= (today + timedelta(days=WEEK_DAYS)).isoformat()
 
 
-def _position(pos) -> str:
-    if pos is None:
-        return ""
-    return f" #{int(pos)}" if float(pos).is_integer() else f" #{pos}"
-
-
-def _line(r: dict) -> str:
-    return (f"{r['title']} — {r['series_name']}{_position(r['series_position'])} — "
-            f"{r['release_date'] or 'date TBA'}")
-
-
-def build_digest(new: list[dict], this_week: list[dict],
-                 library: str | None = None) -> tuple[str, str]:
-    """Title and body for one digest. Omits an empty section. With `library`
-    set (a server with more than one library) the title reads
-    `Shelf · <library>: …`; with None it is `Shelf: …`."""
-    n = len(new) + len(this_week)
-    prefix = f"Shelf · {library}" if library else "Shelf"
-    title = f"{prefix}: {n} release update{'' if n == 1 else 's'}"
-    parts = []
-    if new:
-        parts.append("New:\n" + "\n".join(_line(r) for r in new))
-    if this_week:
-        parts.append("Out this week:\n" + "\n".join(_line(r) for r in this_week))
-    return title, "\n\n".join(parts)
-
-
 def stamp(db, ids_new: list[int], ids_week: list[int]) -> None:
     """Mark rows announced (`notified_at`) and reminded (`reminded_at`)."""
     for rid in ids_new:
@@ -344,7 +317,7 @@ def _save_answer(watch: dict, result, today: date) -> None:
         mark_watch(db, watch["id"], "ok")
 
 
-async def run_pass(token: str, *, cap: int, targets: list[tuple[str, str]],
+async def run_pass(token: str, *, cap: int, targets: list[notify.Target],
                    library: str | None = None, today: date | None = None) -> dict:
     """One daily pass. Returns the summary
     `{checked, not_found, failed, outcome, new, reminded, sent}`.
@@ -357,10 +330,10 @@ async def run_pass(token: str, *, cap: int, targets: list[tuple[str, str]],
     the pass and reaches the caller. `outcome` is `complete`, or the outcome that ended the
     pass early (`rejected`, `rate_limited`, `no_credential`).
 
-    `targets` is the library's `[(url, fmt), …]` from `notify.notify_targets`,
+    `targets` is what `notify.notify_targets` returned for the library,
     resolved by the caller outside this household's scope. The digest goes to
-    each in turn; one that raises or refuses does not stop the rest. The rows
-    are stamped when any target accepted, or when there are no targets; when
+    each in turn, in that target's language; one that raises or refuses does
+    not stop the rest. The rows are stamped when any target accepted, or when there are no targets; when
     every target refused they stay unstamped and the next run sends again.
     """
     today = today or date.today()
@@ -400,9 +373,9 @@ async def run_pass(token: str, *, cap: int, targets: list[tuple[str, str]],
     sent = False
     deliver = True
     if (new or week) and targets:
-        title, body = build_digest(new, week, library)
-        for url, fmt in targets:
+        for url, fmt, locale in targets:
             try:
+                title, body = notify_text.releases(locale, new, week, library)
                 ok = await notify.send_notification(url, title, body, fmt)
             except Exception as exc:
                 # The type only: an httpx error's string embeds the URL (G76).

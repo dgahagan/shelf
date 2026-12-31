@@ -189,8 +189,9 @@ def test_a_copy_integer_past_sqlite_range_is_refused_before_any_write(
 
     with _reader(tmp_path, library) as reader:
         plan = archive_plan.plan_archive(db, reader)
-        # A preflight refusal keeps the verdict and notes no location for it.
-        assert plan["summary"]["create"] == 1
+        # A preflight refusal is an error here too, and notes no location.
+        assert plan["summary"]["create"] == 0
+        assert plan["summary"]["error_count"] == 1
         assert plan["summary"]["would_create"]["locations"] == []
         report = archive_apply.apply_plan(db, reader, plan)
 

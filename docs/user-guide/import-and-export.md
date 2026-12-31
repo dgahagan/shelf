@@ -24,8 +24,8 @@ so does a CSV, except where a deleted row matches an item you have.
 **Import / Export → Export CSV** writes one row per item:
 
 `title, authors, isbn, media_type, platform, disc_format, digitization,
-digitization_note, publisher, publish_year, page_count, language, series_name,
-series_position, location, source, estimated_value, manual_value, owned,
+digitization_note, publisher, publish_year, page_count, piece_count, language,
+series_name, series_position, location, source, estimated_value, manual_value, owned,
 wishlisted, deleted, tags`
 
 `location` is the location's full path, such as `Office / Shelf 2`.
@@ -33,6 +33,8 @@ wishlisted, deleted, tags`
 `disc_format` is a film's [disc format](items.md#disc-formats): `dvd`, `bluray`,
 `uhd`, or several joined by commas, such as `bluray,uhd`. It is empty when none
 is recorded.
+`piece_count` is the number of [pieces of a jigsaw puzzle](items.md#jigsaw-puzzles).
+Its brand is in `publisher`.
 `digitization` is a disc's or tape's [digitization state](items.md#digitization):
 `done`, `verified` (Digitized and checked) or `skipped`. It is empty for an item
 that is not digitized. `digitization_note` is its note.
@@ -150,6 +152,10 @@ catalogue apps below are read as they are.
   releases back into an empty library. In a CSV from anywhere else, a second row
   with the same title, director and type, and no ISBN, is the same film listed
   twice, and is [left out](#rows-not-imported).
+- **`piece_count`** — a whole number from 1 to 100,000. The forms a
+  spreadsheet writes, `1,000` and `1000.0`, are read too. When two items share a
+  title, creator and type, an **Update** leaves the piece count of both alone, as
+  it does the disc format.
 - **`digitization`** — `done`, `verified` or `skipped`, in any case. For an
   item that is not digitized, leave the cell empty.
 - **`digitization_note`** — free text, up to 500 characters.
@@ -170,8 +176,8 @@ catalogue apps below are read as they are.
 A cell in one of these columns that Shelf cannot read — `vol. 3` as a series
 number, `£5 (2 for 1)` as a value, a negative value, an unknown platform —
 is a **row error**. That row is not imported, and nothing it named is
-created; the rest of the file still imports. `disc_format`, `digitization` and
-`digitization_note` are the exceptions: the row imports without the value (see
+created; the rest of the file still imports. `disc_format`, `piece_count`,
+`digitization` and `digitization_note` are the exceptions: the row imports without the value (see
 **Not imported** below).
 
 **An empty cell leaves a field alone.** For these columns an empty cell and a
@@ -183,7 +189,12 @@ file written before these columns existed imports exactly as it did.
 **Tags.** Import is **additive**: a `tags` cell adds tags, and never removes
 one the item already has. A file with no `tags` column and a row with an
 empty `tags` cell are the same thing — both leave existing tags alone, so
-there is no way for a CSV row to clear an item's tags.
+there is no way for a CSV row to clear an item's tags. A row that puts a book in a
+series also gives it the [tags of that series](series.md#tags-for-a-whole-series).
+If the row names no location, the book can also get the
+[default location](series.md#default-location-for-a-series) of that series.
+The file has no place for the tags or the default location of a series themselves; the portable archive
+carries those.
 
 **A row whose `media_type` is `kids_book`** — an export from Shelf 0.42.x or
 earlier — imports as a `book` **and gains the `Kids` tag**, matching what the
@@ -270,7 +281,7 @@ is not listed. Re-importing Shelf's own export lists only `source`.
 In Shelf's own format, a full date in the year column (`2013-07-08`) gives its
 year.
 
-A page count or year that Shelf cannot read, such as `unknown` or
+A page count, piece count or year that Shelf cannot read, such as `unknown` or
 `c. 2023`, is listed here too, marked *not a number Shelf can read*. It is
 not a row error: the row still imports without that value, and in
 **Update** mode the item keeps the value it already has. A blank cell or
@@ -342,7 +353,8 @@ summary names the format it detected.
   kept as a finish date). Goodreads maps only its
   read, currently-reading and to-read shelves. Any other status imports with
   no status — including a StoryGraph `paused`, which no sample export has
-  confirmed yet
+  confirmed yet. A finish date that does not exist or is in the future is
+  left out, and the rest of the row still imports
 - owned copies (Goodreads) / "Owned?" (StoryGraph) → owned or not owned
 - to-read + not owned → wishlist, with the option above on
 - everything else not owned — a book you read or are reading but don't own
@@ -683,13 +695,19 @@ Five things to know about how copies come back:
   reason, a date that does not exist, a note over 500 characters, or a copy that
   is both in Trash and gone.
 
-And two about tags:
+And three about tags:
 
 - **Each tag carries an optional media-type scope.** An archive written by an
   older Shelf has no scope on its tags, and still imports — those tags arrive
   global, which is what they were. A scope your library does not recognise is
   imported as global rather than losing the tag. A tag you already have keeps
   its own scope; the archive never overwrites it.
+- **The [tags of a series](series.md#tags-for-a-whole-series) are carried.** They
+  are taken when the series has none in your library, and no book is tagged by
+  them: each item brings its own tags. An older Shelf ignores them.
+- **The [default location of a series](series.md#default-location-for-a-series) is
+  carried** in the same way: it is taken when the series has none in your library,
+  and no item moves by it.
 - **An item whose `media_type` is `kids_book`** — from Shelf 0.42.x or earlier
   — imports as a `book` carrying the `Kids` tag. If the same archive also holds
   the real `book` for that ISBN or barcode, the two become one item once the

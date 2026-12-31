@@ -17,7 +17,7 @@ from app.config import BOOK_MEDIA_TYPES
 from app.database import gc_orphaned_series_meta, get_db, get_setting
 from app.routers import items_common
 from app.services import lists
-from app.services import buy_links, hardcover, series_completeness, series_names, up_next
+from app.services import buy_links, hardcover, provider_fields, series_completeness, series_defaults, series_names, up_next
 from app.services.series_list import find_gaps, series_list  # noqa: F401  find_gaps re-exported: pages.py:28, tests/test_series.py:8
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,17 @@ _BOOK_FAMILY_SQL = (
 )
 
 
+def _held_books(db, books) -> dict:
+    """{Hardcover id: item id} of the listed books that **+ Wishlist** would
+    refuse as already in the library (`hardcover.add_to_shelf`), whatever their
+    series is called."""
+    ids = [i for b in books if (i := provider_fields.whole(b["hardcover_book_id"])) is not None]
+    return {r["hardcover_book_id"]: r["id"] for r in db.execute(
+        "SELECT i.id, i.hardcover_book_id FROM items_live i "
+        "WHERE i.hardcover_book_id IN (SELECT value FROM json_each(?)) "
+        f"AND (i.owned = 1 OR {lists.WISHLISTED_SQL}) ORDER BY i.id DESC", (json.dumps(ids),))}
+
+
 def _series_exists(db, name: str) -> bool:
     """Whether any live item belongs to series `name` (`name` already stripped)."""
     return bool(db.execute(_EXISTS_SQL, (name,)).fetchone()[0])
@@ -83,6 +94,15 @@ def _all_series_names(db) -> list[str]:
     ).fetchall()]
 
 
+def _tag_ids_by_series(db, names) -> dict[str, str]:
+    """{name: its tag ids as "3 5"} for the series in `names` that have tags.
+    rename's merge warning reads it to say when a merge drops tags."""
+    ids: dict[str, list[str]] = {}
+    for row in db.execute("SELECT series_name, tag_id FROM series_tags_live ORDER BY tag_id"):
+        ids.setdefault(series_names.key(row["series_name"]), []).append(str(row["tag_id"]))
+    return {n: " ".join(ids[series_names.key(n)]) for n in names if series_names.key(n) in ids}
+
+
 @router.get("/series")
 async def series_page(request: Request, q: str = "", _=Depends(require_role("viewer")),
                       __=Depends(require_feature("series"))):
@@ -93,6 +113,7 @@ async def series_page(request: Request, q: str = "", _=Depends(require_role("vie
     with get_db() as db:
         series = series_list(db, q=q or None)
         all_series_names = _all_series_names(db) if q else [s["name"] for s in series]
+        series_tag_ids = _tag_ids_by_series(db, all_series_names)
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         if not q:
             _unassigned_where = (
@@ -116,6 +137,7 @@ async def series_page(request: Request, q: str = "", _=Depends(require_role("vie
         {
             "series_list": series,
             "series_names": all_series_names,
+            "series_tag_ids": series_tag_ids,
             "q": q,
             "has_hardcover": has_hardcover,
             # The radar needs both flags; every watch control hides otherwise.
@@ -151,7 +173,7 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         # legacy padded name opens its page with its items.
         # Book rows only, as in the check route (#271).
         local = db.execute(
-            "SELECT id, title, owned, hardcover_book_id, series_position, "
+            "SELECT id, title, owned, hardcover_book_id, series_position, series_label, "
             f"{lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
             f"WHERE {_MATCH_SERIES} AND i.media_type IN {_BOOK_FAMILY_IN}",
             (name, *BOOK_FAMILY_TYPES),
@@ -162,11 +184,14 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
         ).fetchone()
         # rename's merge warning reads every series name, not only this one.
         all_series_names = _all_series_names(db)
+        series_tag_ids = _tag_ids_by_series(db, all_series_names)
+        series_tags = series_defaults.for_page(db, name)
         has_hardcover = bool(get_setting(db, "hardcover_token"))
         cfg = buy_links.configured(db) if feature_enabled("buy_links") else None
+        books = series_completeness.parse_stored_books(row["hc_books"]) if row is not None and row["hc_books"] else None
+        held = _held_books(db, books) if books else None
 
-    books = series_completeness.parse_stored_books(row["hc_books"]) if row is not None and row["hc_books"] else None
-    stored = series_completeness.build_result(entry["name"], books, local, cfg) if books is not None else None
+    stored = series_completeness.build_result(entry["name"], books, local, cfg, held) if books is not None else None
 
     return templates.TemplateResponse(
         request, "series_detail.html",
@@ -177,6 +202,9 @@ async def series_detail_page(request: Request, name: str, _=Depends(require_role
             "has_hardcover": has_hardcover,
             "radar_on": feature_enabled("release_radar") and feature_enabled("hardcover"),
             "series_names": all_series_names,
+            "series_tag_ids": series_tag_ids,
+            "series_name": name,
+            "series_tags": series_tags,
         },
     )
 
@@ -199,7 +227,7 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
         # can be a correct match at any pass of classify, not even a tie-in
         # whose title equals a novel's (#271).
         local = db.execute(
-            "SELECT id, title, owned, hardcover_book_id, series_position, "
+            "SELECT id, title, owned, hardcover_book_id, series_position, series_label, "
             f"{lists.WISHLISTED_SQL} AS wishlisted FROM items_live i "
             f"WHERE {_MATCH_SERIES} AND i.media_type IN {_BOOK_FAMILY_IN}",
             (name, *BOOK_FAMILY_TYPES),
@@ -222,7 +250,9 @@ async def check_series(name: str = "", _=Depends(require_role("viewer")),
     if books is None:
         return {"ok": False, "message": i18n.gettext("Series not found on Hardcover (or lookup failed)")}
 
-    result = series_completeness.build_result(name, books, local, cfg)
+    with get_db() as db:
+        held = _held_books(db, books)
+    result = series_completeness.build_result(name, books, local, cfg, held)
 
     # Cache the result only for a series the library actually holds. This is a
     # viewer-role GET, so without the guard any name Hardcover recognises would
@@ -335,6 +365,7 @@ _META_GROUPS = (
     ("description", "source", "updated_at"),
     ("hc_checked_at", "hc_total", "hc_missing", "hc_books"),
     ("complete",),
+    ("default_location_id",),
 )
 
 
@@ -446,17 +477,32 @@ def _gc_empty_series_meta(db, name: str) -> None:
     Distinct from database.gc_orphaned_series_meta, which drops rows no item
     references any more. This one drops rows whose every meaningful column is
     empty — the state a cleared synopsis leaves behind on a series that was
-    never marked complete and never checked against Hardcover (no counts, no
-    check date and no stored Hardcover list).
+    never marked complete, never checked against Hardcover (no counts, no
+    check date and no stored Hardcover list) and has no default location.
     """
     db.execute(
         f"DELETE FROM series_meta WHERE {_MATCH_META} "
         "AND household_id = (SELECT household_id FROM temp._scope) "
         "AND description IS NULL AND complete IS NULL "
         "AND hc_total IS NULL AND hc_missing IS NULL AND hc_checked_at IS NULL "
-        "AND hc_books IS NULL",
+        "AND hc_books IS NULL AND default_location_id IS NULL",
         (name,),
     )
+
+
+def store_default_location(db, name: str, location_id: int | None) -> None:
+    """Set or clear the default location of a series (#342). No book moves: only
+    a book that joins later gets it (`series_defaults.give_location`). The caller
+    holds the write lock and has checked that the location is this library's."""
+    _fold_padded_meta(db, name)
+    db.execute(
+        "INSERT INTO series_meta (name, default_location_id, household_id) VALUES (?, ?, ?) "
+        "ON CONFLICT(household_id, name) DO UPDATE SET "
+        "default_location_id = excluded.default_location_id "
+        "WHERE series_meta.household_id = excluded.household_id",
+        (name, location_id, household.scope_id(db)),
+    )
+    _gc_empty_series_meta(db, name)
 
 
 def _upsert_series_description(db, name: str, description: str, source: str) -> None:
@@ -696,7 +742,7 @@ async def rename_series(name: str, new_name: str = Form(""),
         ).fetchone())
         src_meta = db.execute(
             "SELECT description, source, complete, hc_total, hc_missing, hc_checked_at, "
-            f"hc_books FROM series_meta_live WHERE {_MATCH_META}",
+            f"hc_books, default_location_id FROM series_meta_live WHERE {_MATCH_META}",
             (name,),
         ).fetchone()
         # Fold the destination's padded rows first, so the TRIM read below
@@ -709,10 +755,19 @@ async def rename_series(name: str, new_name: str = Form(""),
             (new_name,),
         ).fetchone()
 
+        # The tags and the default location too, and here the books that move onto
+        # a series that has them join it (#342). The answer is read before the
+        # UPDATE, like the rest. What only the source has moves after the join.
+        joining = series_defaults.renaming(db, name, new_name)
         db.execute(
             f"UPDATE items SET series_name = ? WHERE {_MATCH_SERIES} AND household_id = (SELECT household_id FROM temp._scope)",
             (new_name, name),
         )
+        series_defaults.joined(db, new_name, joining, series_defaults.BY_HAND)
+        series_defaults.take_over_tags(db, name, new_name)
+        if src_meta and src_meta["default_location_id"] is not None and (
+                series_defaults.default_location(db, new_name) is None):
+            store_default_location(db, new_name, src_meta["default_location_id"])
 
         # The whole meta row follows the series, or the rename quietly loses
         # it. Each group is carried independently, on the same rule: on a

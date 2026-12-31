@@ -1320,3 +1320,13 @@ class TestDigitizationCells:
     def test_absent_columns_are_no_opinion(self):
         n = normalize_generic({"title": "T"})
         assert (n["digitization"], n["digitization_note"], n["dropped"]) == (None, None, [])
+
+
+def test_a_finish_in_the_future_is_left_out_and_the_row_still_imports(admin_client, db):
+    page = _post_csv(admin_client, "\n".join([
+        GOODREADS_HEADER, _gr_row(date_read="2099/01/01"),
+        _gr_row(title="Emma", isbn10="", isbn13="9780141439587", date_read="2023/08/15")]))
+    assert page.status_code == 200
+    rows = db.execute("SELECT i.title, s.reading_status, s.date_finished FROM items i "
+                      "JOIN user_item_state s ON s.item_id = i.id ORDER BY i.title").fetchall()
+    assert [tuple(r) for r in rows] == [("Dune", "read", None), ("Emma", "read", "2023-08-15")]

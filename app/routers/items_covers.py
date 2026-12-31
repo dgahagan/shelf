@@ -130,6 +130,8 @@ def _search_note(media_type: str | None, creds: dict) -> str | None:
     """
     if media_type in MUSIC_MEDIA_TYPES:
         return i18n.gettext("Use Find cover on the item page to see artwork for the saved release.")
+    if media_type in covers.NO_COVER_SOURCE:
+        return i18n.gettext("Shelf has no cover source for this type. Upload a picture, or paste its address on the edit page.")
     keys = covers.required_credentials(media_type)
     if not keys:
         return None
@@ -155,7 +157,7 @@ def _search_status(result) -> tuple[str | None, str | None]:
 
 def _cover_search_credentials(db, media_type: str | None) -> dict[str, str]:
     """Load required provider credentials plus the optional Google book key."""
-    if media_type in MUSIC_MEDIA_TYPES:
+    if media_type in MUSIC_MEDIA_TYPES or media_type in covers.NO_COVER_SOURCE:
         return {}
     keys = covers.required_credentials(media_type)
     creds = {key: get_setting(db, key) for key in keys}
@@ -488,6 +490,8 @@ async def cover_remove(item_id: RowId, _=Depends(require_role("editor"))):
 # item has no authors, then writes that book's ISBN onto the row. Sweeping a
 # cover-less DVD or video game through it attaches a novel's cover and ISBN to
 # the disc. Non-book cover misses are re-fetched from the item page instead.
+# The type is checked again at the item's turn (`expected`): one retyped while the
+# sweep runs may keep its book's ISBN, which is tried before any type check.
 _COVER_RETRY_PLACEHOLDERS = ", ".join(
     "?" for _ in cover_queue.COVER_REQUEUE_MEDIA_TYPES
 )
@@ -497,7 +501,7 @@ async def bulk_retry_covers(request: Request, _=Depends(require_role("admin"))):
     """Retry downloading covers for all book items missing them."""
     with get_db() as db:
         items = db.execute(
-            f"SELECT id FROM items_live WHERE cover_path IS NULL "
+            f"SELECT id, media_type FROM items_live WHERE cover_path IS NULL "
             f"AND media_type IN ({_COVER_RETRY_PLACEHOLDERS})",
             cover_queue.COVER_REQUEUE_MEDIA_TYPES,
         ).fetchall()
@@ -507,7 +511,8 @@ async def bulk_retry_covers(request: Request, _=Depends(require_role("admin"))):
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         for item in items:
             try:
-                if await items_common.resolve_missing_cover(item["id"], client):
+                if await items_common.resolve_missing_cover(
+                        item["id"], client, expected={"media_type": item["media_type"]}):
                     results["success"] += 1
                 else:
                     results["failed"] += 1
@@ -526,7 +531,7 @@ async def bulk_retry_covers_stream(request: Request, _=Depends(require_role("adm
     """SSE endpoint for bulk cover retry with progress updates."""
     with get_db() as db:
         items = db.execute(
-            f"SELECT id, isbn, title FROM items_live WHERE cover_path IS NULL "
+            f"SELECT id, isbn, title, media_type FROM items_live WHERE cover_path IS NULL "
             f"AND media_type IN ({_COVER_RETRY_PLACEHOLDERS})",
             cover_queue.COVER_REQUEUE_MEDIA_TYPES,
         ).fetchall()
@@ -547,7 +552,9 @@ async def bulk_retry_covers_stream(request: Request, _=Depends(require_role("adm
                     for i, item in enumerate(items, 1):
                         dropped: list = []  # filled when the find could not be stored
                         try:
-                            if await items_common.resolve_missing_cover(item["id"], client, dropped=dropped):
+                            if await items_common.resolve_missing_cover(
+                                    item["id"], client, dropped=dropped,
+                                    expected={"media_type": item["media_type"]}):
                                 results["success"] += 1
                                 status = "found"
                             else:

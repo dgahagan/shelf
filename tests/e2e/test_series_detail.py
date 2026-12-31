@@ -71,6 +71,40 @@ def test_item_link_opens_the_page_and_rename_lands_on_the_new_name(live_server, 
         _drop_meta(data_dir, "Qux / Quux")
 
 
+def test_a_merge_says_when_it_drops_the_tags_of_this_series(live_server, authed_page):
+    page, data_dir = authed_page, live_server["data_dir"]
+    tags = {"Mergetag Old": ("Mt One", "Mt Two"), "Mergetag Other": ("Mt Three",),
+            "Mergetag Same": ("Mt One", "Mt Two", "Mt Three"), "Mergetag Bare": ()}
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    try:
+        for series, names in tags.items():
+            insert_item(data_dir, title=f"{series} 1", series_name=series, series_position=1)
+            for name in names:
+                conn.execute("INSERT OR IGNORE INTO tags (household_id, name) VALUES (1, ?)", (name,))
+                conn.execute("INSERT INTO series_tags (household_id, series_name, tag_id) "
+                             "SELECT 1, ?, id FROM tags WHERE household_id = 1 AND name = ?", (series, name))
+            conn.commit()
+    finally:
+        conn.close()
+
+    def check(own, target, warns):
+        page.goto(f"{live_server['url']}/series/{quote(own, safe='')}")
+        page.wait_for_load_state("networkidle")
+        page.get_by_test_id("series-actions").click()
+        page.get_by_test_id("rename-series").click()
+        page.get_by_test_id("rename-input").fill(target)
+        label = "Rename" if target == "Mergetag Free" else "Merge into"
+        expect(page.get_by_test_id("rename-submit")).to_contain_text(label)
+        # The warning is drawn after the label: wait, before saying that there is none too.
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        expect(page.get_by_test_id("rename-drops-tags")).to_be_visible(visible=warns)
+
+    check("Mergetag Old", "mergetag OTHER ", True)
+    for own, target in (("Mergetag Old", "Mergetag Free"), ("Mergetag Old", "Mergetag Bare"),
+                        ("Mergetag Old", "Mergetag Same"), ("Mergetag Bare", "Mergetag Other")):
+        check(own, target, False)
+
+
 def test_the_stored_list_shows_on_load_with_no_click(live_server, authed_page):
     base, data_dir = live_server["url"], live_server["data_dir"]
     name = "Lumen Stored Saga"
@@ -89,6 +123,42 @@ def test_the_stored_list_shows_on_load_with_no_click(live_server, authed_page):
         expect(authed_page.get_by_test_id("series-book-missing").filter(visible=True)).to_have_count(1)
         expect(authed_page.get_by_test_id("series-missing-row")).to_contain_text("Lumen Vol 2")
         expect(authed_page.get_by_test_id("series-book-row")).to_contain_text("Lumen Vol 1")
+    finally:
+        _drop_meta(data_dir, name)
+
+
+def test_a_list_typed_as_the_series_number_counts_every_volume(live_server, authed_page):
+    """#354: an omnibus holds #8, #15 and #19 once they are typed in Series #."""
+    base, data_dir = live_server["url"], live_server["data_dir"]
+    name = "Omnibus Typed Saga"
+    item = insert_item(data_dir, title="Omnibus Typed Book", isbn=None,
+                       series_name=name, series_position=8, owned=1)
+    _store_books(data_dir, name, [
+        {"hardcover_book_id": 919200 + n, "title": f"Omnibus Part {n}", "authors": "A. Writer",
+         "cover_url": None, "year": 2001, "series_position": n, "_missing": n != 8}
+        for n in (8, 9, 15, 19)])
+    owned = authed_page.get_by_test_id("series-book-owned").filter(visible=True)
+    try:
+        authed_page.goto(f"{base}/series/{quote(name)}")
+        expect(owned).to_have_count(1)
+
+        authed_page.set_viewport_size({"width": 360, "height": 740})
+        authed_page.goto(f"{base}/item/{item}/edit")
+        number = authed_page.get_by_label("Series #")
+        expect(number).to_have_accessible_description("For an omnibus, list its volumes: 8, 15, 19 or 1-3")
+        expect(authed_page.locator("#series_position-help")).to_be_visible()
+        assert authed_page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+        number.fill("8, 15, 19")
+        with authed_page.expect_navigation():
+            authed_page.get_by_test_id("save-btn").click()
+        expect(authed_page.get_by_test_id("series-progress")).to_contain_text("you own 3 of 1–19")
+
+        authed_page.goto(f"{base}/series/{quote(name)}")
+        expect(owned).to_have_count(3)
+        missing = authed_page.get_by_test_id("series-missing-row").filter(visible=True)
+        expect(missing).to_have_count(1)
+        expect(missing).to_contain_text("Omnibus Part 9")
     finally:
         _drop_meta(data_dir, name)
 
@@ -540,6 +610,12 @@ def test_a_book_held_under_another_name_is_said_to_be_held(server_factory, brows
 
     link.click()
     page.wait_for_url(f"{base}/item/{held}")
+    if host == "page":  # the link is there on the next visit too, without a press
+        _store_books(data_dir, name, [{**b, "_missing": True} for b in missing])
+        page.goto(f"{base}/series/{quote(name)}")
+        expect(link).to_have_attribute("href", f"/item/{held}")
+        expect(link).to_be_visible()
+        expect(card.get_by_role("button", name=words["add"])).to_have_count(1)
     assert_page_clean(page)
     ctx.close()
 
@@ -847,5 +923,132 @@ def test_a_book_back_from_trash_shows_what_it_is_on_the_series_list(server_facto
     else:
         expect(wished).to_be_visible()
         expect(link).to_be_hidden()
+    assert_page_clean(page)
+    ctx.close()
+
+
+def test_the_tags_of_a_series_on_a_phone(live_server, authed_page):
+    """#342, at 320 px and with a 40-character tag: add, give to all, take off.
+    Element boxes are measured, not only the width of the document (G43)."""
+    base, data_dir = live_server["url"], live_server["data_dir"]
+    name = "Tagged / Page Saga"
+    long_tag = "W" * 40
+    books = [insert_item(data_dir, title=f"Tagged Vol {n}", isbn=None, series_name=name,
+                         series_position=n, owned=1) for n in (1, 2)]
+    box = authed_page.get_by_test_id("series-tags")
+    chips = authed_page.get_by_test_id("series-tag")
+    button = authed_page.get_by_test_id("series-tags-apply")
+
+    def fits():
+        inside = authed_page.evaluate("""() => [...document.querySelectorAll('#series-tags *')]
+            .filter(e => e.getClientRects().length)
+            .filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth || r.left < 0; })
+            .map(e => e.outerHTML.slice(0, 80))""")
+        assert inside == []
+        assert authed_page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+
+    authed_page.set_viewport_size({"width": 320, "height": 640})
+    authed_page.goto(f"{base}/series/{quote(name, safe='')}")
+    for n, tag in enumerate((long_tag, "Fantasy"), start=1):
+        field = box.get_by_role("combobox", name="Tags for this series")
+        field.fill(tag)
+        field.press("Enter")
+        expect(chips).to_have_count(n)
+    expect(button).to_have_text("Add to 2 books")
+    fits()
+
+    asked = []
+    authed_page.once("dialog", lambda d: (asked.append(d.message), d.accept()))
+    button.click()
+    expect(authed_page.get_by_test_id("series-tags-done")).to_be_visible()
+    assert asked == [f"Add Fantasy, {long_tag} to 2 books? Books that have them stay as they are."]
+    fits()
+
+    chips.filter(has_text="Fantasy").get_by_role("button").click()
+    expect(chips).to_have_count(1)
+    # Off the series, and still on the book.
+    authed_page.goto(f"{base}/item/{books[0]}")
+    expect(authed_page.locator("#item-tags")).to_contain_text("Fantasy")
+    # The long tag is now on a book and in the tag list of Settings.
+    for path in (f"/item/{books[0]}", "/settings"):
+        authed_page.goto(base + path)
+        expect(authed_page.get_by_text(long_tag).first).to_be_visible()
+        assert authed_page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, path
+
+
+def test_the_default_location_of_a_series_on_a_phone(live_server, authed_page):
+    """#342, at 320 px and with a long path: a real press saves it, it is still
+    chosen after a reload, and the book already there does not move."""
+    base, data_dir = live_server["url"], live_server["data_dir"]
+    name = "Placed / Page Saga"
+    place = "Living Room / " + "W" * 60
+    book = insert_item(data_dir, title="Placed Vol 1", isbn=None, series_name=name, owned=1)
+    with sqlite3.connect(data_dir / "shelf.db") as conn:
+        place_id = conn.execute("INSERT INTO locations (name) VALUES (?)", (place,)).lastrowid
+    conn.close()
+    select = authed_page.get_by_label("Default location")
+    save = authed_page.get_by_test_id("series-default-location-save")
+
+    authed_page.set_viewport_size({"width": 320, "height": 640})
+    for value, toast in ((str(place_id), "Default location saved"), ("", "Default location cleared")):
+        authed_page.goto(f"{base}/series/{quote(name, safe='')}")
+        select.select_option(value)
+        save.click()
+        expect(authed_page.get_by_text(toast)).to_be_visible()
+        authed_page.goto(f"{base}/series/{quote(name, safe='')}")
+        expect(select).to_have_value(value)
+        for box in (select.bounding_box(), save.bounding_box()):
+            assert box["x"] >= 0 and box["x"] + box["width"] <= 320
+        assert authed_page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+
+    with sqlite3.connect(data_dir / "shelf.db") as conn:
+        assert conn.execute("SELECT location_id FROM items WHERE id = ?", (book,)).fetchone()[0] is None
+        conn.execute("DELETE FROM locations WHERE id = ?", (place_id,))
+    conn.close()
+
+
+def test_a_list_cut_at_the_limit_says_so(server_factory, browser):
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    for name, more in (("Whole Saga", {}), ("Cut Saga", {"list_cut": True})):
+        insert_item(data_dir, title=name, series_name=name)
+        _store_books(data_dir, name, [
+            {"hardcover_book_id": 9001, "title": "Volume", "authors": "A. Writer", "cover_url": None,
+             "year": 2011, "series_position": 7, **more}])
+        page.goto(f"{base}/series/{quote(name)}")
+        expect(page.get_by_test_id("series-missing-row")).to_have_count(1)
+        cut = page.get_by_test_id("series-list-cut")
+        expect(cut).to_be_visible() if more else expect(cut).to_be_hidden()
+    # Owning every volume of a cut list is not owning them all.
+    for name, whole in (("Whole Saga", True), ("Cut Saga", False)):
+        with sqlite3.connect(f"{data_dir}/shelf.db") as conn:
+            conn.execute("UPDATE items SET hardcover_book_id = 9001, series_position = 7 WHERE series_name = ?", (name,))
+        page.goto(f"{base}/series/{quote(name)}")
+        expect(page.get_by_test_id("series-missing-row")).to_have_count(0)
+        expect(page.get_by_test_id("series-list-cut")).to_be_visible(visible=not whole)
+        expect(page.get_by_text("you have them all!")).to_be_visible(visible=whole)
+    assert_page_clean(page)
+    ctx.close()
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_a_very_long_word_does_not_widen_the_item_pages_or_stats(server_factory, browser, width):
+    """The tag chips have their own test above; here it is a title and a location."""
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    word, room = "W" * 90, "M" * 90
+    conn = sqlite3.connect(str(data_dir / "shelf.db"))
+    with conn:
+        location = conn.execute("INSERT INTO locations (name, household_id) VALUES (?, 1)", (room,)).lastrowid
+    conn.close()
+    item = insert_item(data_dir, title=word, subtitle=word, series_name=word, publisher=word, authors=word, location_id=location)
+    page.set_viewport_size({"width": width, "height": 800})
+    for path, place in ((f"/item/{item}/edit", page.locator("h1")), (f"/item/{item}", page.locator("h1")),
+                        ("/stats", page.get_by_text(room))):
+        page.goto(base + path)
+        expect(place).to_be_visible()
+        assert page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, path
     assert_page_clean(page)
     ctx.close()

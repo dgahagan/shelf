@@ -100,7 +100,7 @@ def test_the_words_are_pinned():
 
 
 def test_status_media_types_is_the_book_family_plus_disc_and_games():
-    assert STATUS_MEDIA_TYPES == BOOK_MEDIA_TYPES | {"dvd", "video_game", "board_game"}
+    assert STATUS_MEDIA_TYPES == BOOK_MEDIA_TYPES | {"dvd", "video_game", "board_game", "puzzle"}
 
 
 def test_status_verbs_holds_overrides_only():

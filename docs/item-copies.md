@@ -41,6 +41,11 @@ Two callers do not follow the plain rule:
   three or more records, the next pair finds the kept item owned and located,
   and gives it a first copy if it still has none.
 
+An owned record with no copy and no location may be a second object or the same one
+entered twice. The Duplicates page asks, and only a ticked **I own both of these**
+(`own_each` in `POST /api/items/merge`) gives each owned record a copy first, with
+`add_copy`. An eBook or an item from a digital server gets none.
+
 A merge otherwise follows the same mirror rule: once the copies have moved, the
 kept item's location is set to its primary copy's.
 

@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from app.routers import items_board_games
-from app.services import bgg, covers, gameupc, provider_result
+from app.services import bgg, covers, gameupc, item_write, provider_result
 from app.services import upc as upc_svc
 
 CATAN_EAN = "4002051693602"
@@ -294,6 +294,13 @@ class TestScanABoardGame:
         assert "check connectivity" in resp.text
         assert _board_games(db) == []
 
+    def test_a_server_error_at_gameupc_is_named(self, editor_client, db, board_game_stubs):
+        board_game_stubs["gameupc"] = provider_result.transport_failed("gameupc", status=503)
+        resp = _scan(editor_client, CATAN_EAN)
+        assert "GameUPC returned an error" in resp.text and "onnectivity" not in resp.text
+        assert 'data-scan-status="not_found"' in resp.text  # with the form to add it by hand
+        assert db.execute("SELECT result FROM scan_log").fetchone()[0] == "error"
+
     def test_wishlist_mode_files_an_unowned_game(self, editor_client, db, board_game_stubs):
         _scan(editor_client, CATAN_EAN, mode="wishlist")
         assert _board_games(db)[0]["owned"] == 0
@@ -341,6 +348,16 @@ class TestItemPage:
 def test_bgg_box_art_passes_the_cover_allowlist():
     """Live run, 2026-11-18: BGG and GameUPC both hand out cf.geekdo-images.com URLs."""
     assert covers.is_allowed_cover_url("https://cf.geekdo-images.com/abc__original/img/x.jpg")
+
+
+def test_a_puzzle_in_trash_is_found_by_an_unknown_board_game_barcode(editor_client, db, board_game_stubs):
+    from tests.conftest import _insert_item
+    board_game_stubs["gameupc"] = provider_result.no_match("gameupc")
+    item_id = _insert_item(db, title="Old Harbour", isbn=None, media_type="puzzle", upc="4005556123452")
+    item_write.trash_item(db, item_id)
+    db.commit()
+    page = _scan(editor_client, "4005556123452").text
+    assert 'data-scan-status="in_trash"' in page and f"/api/trash/items/{item_id}/restore" in page
 
 
 class TestAutoFindsBoardGames:

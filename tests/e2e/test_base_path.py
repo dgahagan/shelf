@@ -177,9 +177,8 @@ def test_browse_filter_and_second_page(server, browser):
     pg.mouse.wheel(0, 100_000)
     expect(cards).to_have_count(65, timeout=10_000)
     search = pg.locator("input[name=q]:visible").first
-    search.fill("Prefix Book 07")
     with pg.expect_response(lambda r: f"{PREFIX}/api/search" in r.url):
-        search.press("Enter")
+        search.fill("Prefix Book 07")
     expect(cards).to_have_count(1, timeout=10_000)
     assert PREFIX + "/browse" in pg.url
     assert_page_clean(pg)

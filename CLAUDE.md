@@ -36,7 +36,7 @@ make badges                # restamp README's test-count badges (generated — r
 make check-badges          # lint: README test-count badges match what pytest collects, and neither suite lost over 5%
 make check-tests           # lint: test conventions — app.main import isolation, CSP-safe waits, page guards, no networkidle wait after a click, no assertion that is always true
 make check-ruff            # lint: ruff (E9 + F — unused imports/variables, redefinitions, syntax errors)
-make checks-fast           # instant offline lints (secrets, csrf, colours, alpine, sw-version, tests, ruff, badges, workflows) — the inner-loop target
+make checks-fast           # instant offline lints (secrets, csrf, colours, alpine, sw-version, tests, ruff, badges, workflows, Docker Hub text) — the inner-loop target
 make checks                # everything, incl. network check-lock + check-lock-selftest + pip-audit + licenses + check-base-image + check-actions — before a release
 make lock                  # regenerate the hashed requirements*.txt locks from requirements*.in (generated — never hand-edit a .txt)
 make lock-upgrade          # same, taking new versions of indirect dependencies on purpose
@@ -46,6 +46,7 @@ make pin-base              # refresh the Dockerfile's python base-image digest p
 make check-base-image      # lint: the Dockerfile's base-image digest is the tag's current one; red -> make pin-base (needs Docker Hub)
 make check-workflows       # lint: every workflow action pinned by SHA + `# vX.Y.Z`; Python/Node set once per workflow, Python = Dockerfile's; a time limit on every job
 make check-actions         # lint: every pinned SHA is what its version tag points at (needs GitHub); red is a stop
+make check-dockerhub       # lint: DOCKERHUB_README.md is at most 24,900 bytes (Docker Hub's text is cut at 25,000)
 make dev / dev-down / dev-logs   # docker compose up/down/logs
 uvicorn app.main:app --reload    # run without Docker
 ```

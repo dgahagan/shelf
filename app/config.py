@@ -26,6 +26,7 @@ MEDIA_TYPES = {
     "manga": N_("Manga"),
     "video_game": N_("Video Game"),
     "board_game": N_("Board Game"),
+    "puzzle": N_("Jigsaw Puzzle"),
 }
 
 # The book family: media types that are read, carry ISBNs, and belong to a
@@ -61,6 +62,8 @@ class StatusLabels:
     # The in-progress button's label while the status is "read": pressing it
     # starts a new read of something already finished.
     again: str
+    # The heading of the form that adds an earlier finish with its dates.
+    add_past: str
 
     def options(self):
         """[(stored value, word)] for every reading status, in READING_STATUSES order."""
@@ -78,23 +81,38 @@ class StatusLabels:
 READ_LABELS = StatusLabels(
     "read", N_("Want to Read"), N_("Reading"), N_("Read"), N_("read"),
     N_("Paused"), N_("Did not finish"), N_("Read again"),
+    N_("Add a past read"),
 )
 WATCH_LABELS = StatusLabels(
     "watch", N_("Want to Watch"), N_("Watching"), N_("Watched"), N_("watched"),
     N_("Paused"), N_("Stopped watching"), N_("Watch again"),
+    N_("Add a past viewing"),
 )
 PLAY_LABELS = StatusLabels(
     "play", N_("Want to Play"), N_("Playing"), N_("Played"), N_("played"),
     N_("Paused"), N_("Dropped"), N_("Play again"),
+    N_("Add a past play"),
+)
+# A jigsaw puzzle is done, not played.
+PUZZLE_LABELS = StatusLabels(
+    "puzzle", N_("Want to Do"), N_("In progress"), N_("Completed"), N_("completed"),
+    N_("Paused"), N_("Did not finish"), N_("Do again"),
+    N_("Add a past completion"),
 )
 # For places that show several types at once.
 NEUTRAL_LABELS = StatusLabels(
     "neutral", N_("Want to"), N_("In progress"), N_("Finished"), N_("finished"),
     N_("Paused"), N_("Did not finish"), N_("Start again"),
+    N_("Add a past finish"),
 )
 
 # Overrides only, as CREATOR_LABELS does; every other type reads.
-STATUS_VERBS = {"dvd": WATCH_LABELS, "video_game": PLAY_LABELS, "board_game": PLAY_LABELS}
+STATUS_VERBS = {"dvd": WATCH_LABELS, "video_game": PLAY_LABELS, "board_game": PLAY_LABELS,
+                "puzzle": PUZZLE_LABELS}
+
+# The sets a count of finished items is split by, in the order Stats and the
+# wrap-ups show them.
+FINISHED_LABELS = (READ_LABELS, WATCH_LABELS, PLAY_LABELS, PUZZLE_LABELS)
 
 # A type with its own verb gets its own status control on the item page.
 STATUS_MEDIA_TYPES = BOOK_MEDIA_TYPES | frozenset(STATUS_VERBS)
@@ -163,6 +181,7 @@ CREATOR_LABELS = {
     "video_game": N_("Developer"),
     "board_game": N_("Designer"),
     "dvd": N_("Director"),
+    "puzzle": N_("Artist"),
     # Derived from MUSIC_MEDIA_TYPES rather than retyped, so a fifth music
     # format added above cannot silently fall back to "Author(s)".
     **{media_type: N_("Artist") for media_type in MUSIC_MEDIA_TYPES},
@@ -172,6 +191,18 @@ CREATOR_LABELS = {
 def creator_label(media_type):
     """The label for the creator field of `media_type`."""
     return CREATOR_LABELS.get(media_type, DEFAULT_CREATOR_LABEL)
+
+
+# What to call `items.publisher`: the maker of a puzzle is its brand. Overrides
+# only, as above; read it through publisher_label().
+DEFAULT_PUBLISHER_LABEL = N_("Publisher")
+
+PUBLISHER_LABELS = {"puzzle": N_("Brand")}
+
+
+def publisher_label(media_type):
+    """The label for the publisher field of `media_type`."""
+    return PUBLISHER_LABELS.get(media_type, DEFAULT_PUBLISHER_LABEL)
 
 
 # Media types whose artwork is square. Derived from MUSIC_MEDIA_TYPES, not
@@ -212,6 +243,8 @@ TAG_SUGGESTIONS = {
     "board_game": [NC_("tag", "Family"), NC_("tag", "Strategy"), NC_("tag", "Party Game"), NC_("tag", "Puzzle"),
                    NC_("tag", "Cooperative"), NC_("tag", "Children's Game"),
                    NC_("tag", "Two-player"), NC_("tag", "Expansion")],
+    # Missing pieces have no column of their own: the tag finds them, notes say which.
+    "puzzle": [NC_("tag", "Kids"), NC_("tag", "3D"), NC_("tag", "Panorama"), NC_("tag", "Missing pieces")],
     "cd": MUSIC_GENRES,
     "vinyl": MUSIC_GENRES,
     "cassette": MUSIC_GENRES,

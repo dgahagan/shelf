@@ -481,6 +481,20 @@ def add_copy(db, item_id: int, fields: Mapping[str, Any] | None = None) -> int:
     return copy_id
 
 
+def describe_first_copy(db, item_id: int, fields: Mapping[str, Any]) -> int:
+    """Store what an import says about the one copy of a new item.
+
+    The item has a copy already when the default location of its series gave it
+    one (#342). The details then belong to that copy: `add_copy` would record a
+    second object that nobody has.
+    """
+    copy = _lowest_numbered_copy(db, item_id)
+    if copy is None:
+        return add_copy(db, item_id, fields)
+    update_copy(db, copy["id"], fields)
+    return copy["id"]
+
+
 def _our_location(db, location_id: int | None) -> int | None:
     """A copy's stored location, or `None` when this library does not have it.
 
@@ -824,9 +838,11 @@ def return_copy(db, copy_id: int) -> dict[str, Any] | None:
     result = _settle_after_return(db, copy)
     result["became_owned"] = not copy["owned"]
     if result["became_owned"]:
-        from app.services import item_write
+        from app.services import item_write, series_defaults
 
-        item_write.update_item_fields(db, copy["item_id"], {"owned": 1})
+        # The copy is back as it was, so it gets no default location of its series.
+        item_write.update_item_fields(db, copy["item_id"], {"owned": 1},
+                                      joins=series_defaults.NOT_A_JOIN)
     return result
 
 

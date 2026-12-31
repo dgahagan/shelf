@@ -6,6 +6,304 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.177.0] - 2026-12-30
+
+See what a used disc, game or book really sold for, and say how many you own when you merge duplicates.
+
+### Added
+
+- **Store Mode can link to eBay's sold items.** After a scan there is a link by barcode and, when Shelf knows the title,
+  one by title. The title search has one too. Your phone opens eBay itself, so the links work in a shop where it cannot
+  reach Shelf. They are off until a server admin picks an eBay site under **Settings → Library → Used price links**.
+  Shelf shows no prices itself, eBay may ask you to sign in, and the links earn nothing.
+- **Custom links can use `{barcode}`.** A link that uses only `{barcode}` also shows in Store Mode.
+- **When you merge duplicates and Shelf cannot tell how many you own, the page asks.** Tick **I own both of these**, and
+  the merged record gets a copy for each record you own. Leave it empty if you entered the same one twice.
+
+### Fixed
+
+- The Duplicates page promised two copies after every merge, also when the records had no copy on record. The text now
+  says what really happens.
+
+## [0.176.0] - 2026-12-30
+
+Small points from the test drives of the last five releases.
+
+### Added
+
+- **Deleting a location tells you when it is the default location of a series.**
+- **When you scan a wish that you bought, the card names the location** it got from its series.
+- The completeness check says when a series is so long that Shelf reads only its first 1,000 entries.
+
+### Changed
+
+- **A finish date can no longer be in the future.** In a file import, such a date is left out and the rest of the row
+  is imported.
+
+### Fixed
+
+- **With Auto, DVD or Video Game picked, the unknown barcode of an item in Trash offers Restore** instead of "Not found".
+- **When GameUPC answers with an error, the scan card says so.** Before, it told you to check your connection.
+- **If your role changes while Trash is open, the page stays** and says why the button did not work.
+- **Store Mode keeps the list of older scans that were not saved** until you dismiss it or scan something new. It also
+  says when the item is in Trash.
+- A game platform that Shelf already has, such as Nintendo Switch, can no longer be added a second time.
+
+## [0.175.0] - 2026-12-30
+
+Long series are complete, and a book you bought goes to the shelf of its series.
+
+### Changed
+
+- **A book on your wishlist gets the default location of its series when you buy it,** if it has no location yet.
+  E-books, digital music and synced items still get none.
+- **Error messages stay on the screen for 8 seconds instead of 3,** so there is time to read them. Other messages stay
+  3 seconds. The same error again renews the one on the screen.
+
+### Fixed
+
+- **Check completeness and the release radar see all volumes of a long series.** Before, translations filled up
+  Hardcover's answer, and Discworld stopped at volume 10. Press **Refresh** on the page of a series
+  to update it.
+- **Store Mode:** a disc or game that an older version left waiting on your phone no longer goes on your wishlist as "Not
+  a book barcode". The page shows its barcode and says that it is not in your library. Such entries that are already on
+  your wishlist stay until you delete them.
+
+## [0.174.0] - 2026-12-30
+
+Ten small faults that turned up while testing the last releases.
+
+### Changed
+
+- **Puzzles, games and films have their own words for an earlier finish**, such as "Add a past play". A shared
+  wishlist says "items" when it holds more than books.
+
+### Fixed
+
+- **When UPC Item DB closes the connection, a scan says that the lookup failed.** Before, it said "Not found", as if
+  the barcode were unknown.
+- **A board game in Trash is found when you scan it as a puzzle, and a puzzle when you scan it as a board game**, if
+  no source knows the barcode. The card offers Restore.
+- **CSV import reads a piece count the way a spreadsheet writes it**, such as `1,000` or `1000.0`.
+- **Restoring one item or copy from Trash now shows a message.**
+- **If your role was changed while a series page was open, saving its tags or location keeps the page and says why.**
+  Before, it led to Home without a message.
+- **On a phone, a very long word in a title or a location no longer makes an item's pages or Stats scroll sideways.**
+- **Saving your display name while offline or signed out says that it failed.** Before, nothing happened and the Save
+  button stayed off.
+- **Store Mode: Sync now tells you to sign in when you are signed out.** Your scans stay in the list.
+- **Screen readers** can read "Display name updated" to the end, and with "Check before adding" on they also say that a
+  source did not answer.
+
+## [0.173.0] - 2026-12-30
+
+Jigsaw puzzles get a place of their own in your library, and notifications speak the language of the person who
+gets them. Thank you [@Warlord71](https://github.com/Warlord71) for suggesting the puzzles.
+
+### Added
+
+- **Jigsaw puzzles are a media type of their own.** A puzzle has a brand, a number of pieces, a year, a barcode and a
+  picture you upload, plus what every item has: tags, locations, copies, lending, the wishlist and a value. Its status
+  reads Want to Do, In progress or Completed. Fill it in by hand, or set the type to Jigsaw Puzzle and scan: when the
+  product list knows the barcode, Shelf fills in the name, the brand and often the pieces. Browse can filter by number
+  of pieces, and the CSV file, the archive and the API carry it. If you filed puzzles as board games, you can change
+  them all at once. See
+  [Jigsaw puzzles](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/items.md#jigsaw-puzzles)
+  ([#339](https://github.com/dgahagan/shelf/issues/339)).
+
+### Changed
+
+- **Notifications sent to ntfy or a webhook are in the language of the person who gets them,** instead of always in
+  English. It is the language you picked on the Account page; somebody on Automatic gets the server's language. The
+  server-wide address uses `SHELF_DEFAULT_LANGUAGE`. A webhook's body is still `{title, message}`, but a program that
+  looks for English words in it can miss a message. See the
+  [upgrade notes](https://github.com/dgahagan/shelf/blob/main/docs/upgrading-and-backups.md#after-upgrading-to-01730).
+
+### Fixed
+
+- **On the edit page, a board game has fields for its status, rating and barcode, and a record or cassette for its
+  barcode.** Before, they appeared only when the item already had one.
+- **Shelf Fill keeps the shelf when it does not know a barcode.** The add-by-hand form now has the shelf you are
+  filling as its location. Without a session, the item was saved with no location.
+- An overdue reminder says "1 day out", not "1 days out", and the test notification no longer speaks only of loan
+  reminders.
+
+## [0.172.0] - 2026-12-30
+
+If you use Shelf with a screen reader, it now tells you what everyone else could only see. Some small faults are
+fixed as well, among them buttons on Browse that could never work for a member or a viewer.
+
+### Added
+
+- **Screen readers now speak Shelf's messages:** every short notice, refusals and results on a page, scan results,
+  scans that were not sent, and Store Mode's answer, also while a dialog is open. Errors interrupt, everything else
+  waits its turn. This was checked with automated browser tests and not with a real screen reader. If something is
+  silent, or said twice, please [open an issue](https://github.com/dgahagan/shelf/issues).
+
+### Fixed
+
+- **A link to one field in Settings shows that field on a slow device too.** The page could move after the jump and
+  leave the field off screen.
+- **With Check before adding on, the card says when a film, game, music or board game source did not answer.** In
+  Wishlist mode it no longer names a location.
+- **A member no longer sees bulk actions on Browse that only an owner may use** (Move, Change type, Set status, the
+  wishlist action and Set series), and a viewer no longer sees **Select**. They always failed.
+- **Store Mode for a viewer:** an unknown book is only checked. Before, it was queued and never sent, with the wrong
+  advice to sign in.
+- **Store Mode:** an unknown barcode of eight digits no longer goes on the wishlist as "Unreadable barcode", and the
+  title search shows season 2 before season 10.
+- On Browse in a wide window, the round **?** button no longer covers part of the bulk bar.
+- **On Browse, the grid/list switch, Clear all and the × on the search chip now say when they fail.**
+- **The "Already in your library" link on a series book stays after a reload.**
+- **The archive import preview counts a record it would refuse as an error,** not as a new item or an update.
+- A failed add on Discover says why, **Fetch synopsis** says how long to wait after too many requests, and the same
+  failure twice on Upcoming shows one message.
+- **Retry missing covers** no longer puts a book's cover on an item that was changed to another type while it runs.
+- An odd cover link or page count from Google Books or NeoDB no longer ends a cover or magazine search.
+- Several small texts that were always in English, or wrong for one item, are fixed.
+
+## [0.171.0] - 2026-12-30
+
+Standing in a shop with a second-hand film in your hand, you can now scan it and see whether you already have it.
+A series can also have a default location, and eight small faults are fixed. Thank you
+[@originalnunch](https://github.com/originalnunch) for the idea of the default location.
+
+### Added
+
+- **Store Mode knows your discs, games and music.** Scan one in the shop and it says **Owned**, **On wishlist** or
+  **Not in library**, also without a signal. Open **Store** once while online after you upgrade, so that the device
+  gets the new list. See
+  [Discs, games and music](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/wishlist-and-store-mode.md#discs-games-and-music).
+- **Search your titles in Store Mode,** also without a signal. It shows what each item is, so you find the DVD you
+  have when the Blu-ray in your hand has another barcode.
+- **A default location for a series.** Choose it on the series' own page. A book that joins the series and has no
+  location gets it. No book moves when you set or change it. A book on your wishlist gets none, and neither do
+  e-books, digital music and items from Audiobookshelf, Komga or RomM. The portable archive carries it. See
+  [Default location for a series](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#default-location-for-a-series)
+  ([#342](https://github.com/dgahagan/shelf/issues/342)).
+
+### Changed
+
+- **An unknown disc or game scanned in Store Mode is only checked, not saved.** Before, each one left an entry "Not a
+  book barcode" on your wishlist, even for a disc you own. An unknown book still goes on your wishlist.
+
+### Fixed
+
+- **On Browse, messages no longer cover the fields of the open bulk bar.** They now show above it.
+- **After Clear all, the next search on Browse is sorted by best match again,** also after a reload or Back. Pasting
+  into the search box starts the search too.
+- **If your role is taken away while you edit an item, Save keeps what you typed** and says why it was refused.
+- **Before you merge a series into one that has its own tags,** Shelf now says that the tags of the old series are
+  dropped.
+- A very long word in a title or a location name no longer makes the Scan page scroll sideways on a phone.
+- A book whose old volume number was stored as text no longer shows a "#" with nothing after it.
+- Searching Music for a barcode without digits now says so and keeps what you typed.
+- When Shelf refuses a sync, an export or another request, the message no longer promises a reason after a reload,
+  and no longer speaks of saving when nothing was being saved.
+
+## [0.170.0] - 2026-12-30
+
+You can now tag a whole series, and new books get the tags by themselves. Thank you
+[@originalnunch](https://github.com/originalnunch) for the idea.
+
+### Added
+
+- **Tags for a whole series.** Set them on the series' own page. A book that joins the series later gets them at
+  that moment, whether you scan it, edit it or a sync adds it. One button adds them to the books you already have
+  in the series, after it shows you how many. After that they are ordinary tags: you can remove one from a single
+  book, and a sync does not bring it back. Removing a tag from the series changes no book. The portable archive
+  keeps the tags of a series. See
+  [Tags for a whole series](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#tags-for-a-whole-series)
+  ([#342](https://github.com/dgahagan/shelf/issues/342)).
+
+### Fixed
+
+- **Check before adding: after Cancel, the camera no longer asks about the same item again at once.** It asks
+  again when the item was out of view for three seconds.
+- **On a phone, a long tag no longer makes the Settings page or an item's page scroll sideways.**
+
+## [0.169.0] - 2026-12-30
+
+Two wishes from readers. You can now look at what a scan found before Shelf adds it, and one book can count
+as several volumes of its series. Thank you [@duh0dan](https://github.com/duh0dan) and
+[@originalnunch](https://github.com/originalnunch) for the ideas.
+
+### Added
+
+- **Check before adding.** A new switch on the **Scan** page. When it is on, a scan shows what Shelf found, with
+  **Add** and **Cancel**, and saves nothing until you press **Add**. You can scan a whole pile first and answer
+  the cards afterwards. It also asks before it marks something on your wishlist as bought, or brings an item
+  back from Trash. It works in the camera view too. The switch is off by default, and each device remembers its
+  own choice. A page reload removes the cards that still wait. Shelf Fill does not have it. See
+  [Check before adding](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#check-before-adding)
+  ([#340](https://github.com/dgahagan/shelf/issues/340)).
+- **An omnibus counts as every volume in it.** List the volumes in **Series #** on the edit page, for example
+  `8, 15, 19` or `1-3`. The gaps, your next volume, and the comparison with Hardcover's list then count all of
+  them. It is still one book with one status. Lists you typed before count too. See
+  [An omnibus](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/series.md#an-omnibus)
+  ([#354](https://github.com/dgahagan/shelf/issues/354)).
+
+### Changed
+
+- **"You own N of 1–12" on an item's page counts volumes, not items.** Two editions of volume 2 now count once,
+  and a novella such as 2.5 is not counted ([#354](https://github.com/dgahagan/shelf/issues/354)).
+- **API:** `owned_positions` of a series lists every volume of an omnibus, so it can be longer than
+  `owned_count` ([#354](https://github.com/dgahagan/shelf/issues/354)).
+
+## [0.168.0] - 2026-12-30
+
+This release is about getting the right book. Older US paperbacks have a barcode that names only the
+publisher and the price, so Shelf added another book, or even a DVD. And the list of a series from
+Hardcover could show a translation in place of the original. Thank you
+[@duh0dan](https://github.com/duh0dan) and [@originalnunch](https://github.com/originalnunch) for the
+reports and the examples.
+
+### Added
+
+- **Shelf reads the barcodes of many more old paperbacks.** It knew Scholastic's; now it knows 36 more
+  publisher numbers, among them Tor, Berkley, Baen, Bantam, Ballantine and Signet. The five small digits
+  beside the barcode say which book it is. Scan both, or type the digits when Shelf asks for them; until
+  then it adds nothing. Shelf shows the book first and waits for **Add** when it is not sure: when no real
+  book has confirmed that publisher number yet, or when Google refused to look up another possible book, which
+  is common without a Google Books key. If you picked a type that is not a book, such as DVD, nothing changes. See
+  [Older book barcodes](https://github.com/dgahagan/shelf/blob/main/docs/user-guide/scanning.md#legacy-price-point-book-barcodes)
+  ([#340](https://github.com/dgahagan/shelf/issues/340)).
+
+### Changed
+
+- **Translators, narrators and editors from Hardcover are no longer saved as authors.** This covers a scan,
+  the import, the series list and its **+ Wishlist** button. If nobody else is named, they stay. Items you
+  already have do not change; you can correct them on the edit page
+  ([#355](https://github.com/dgahagan/shelf/issues/355)).
+
+### Fixed
+
+- **The Hardcover list of a series shows the original again.** Hardcover marks some single books as
+  collections by mistake. Shelf left those out and showed a translation in their place. Press **Refresh**
+  on the page of the series to get the corrected list
+  ([#355](https://github.com/dgahagan/shelf/issues/355)).
+
+## [0.167.0] - 2026-12-29
+
+MusicBrainz can take up to half a minute to answer, and until now the Music pages gave no sign that
+your press had arrived. The idea and the work are by [@larsvilhuber](https://github.com/larsvilhuber).
+
+### Changed
+
+- **Music shows that a search is under way.** The button you press is disabled and the bar at the top
+  moves until the answer is there. This covers the MusicBrainz search, **Add release**, **Review**,
+  **Refresh metadata** and **Use this pressing**. If you stop a search with Escape, the button works
+  again at once.
+  Contributed by [@larsvilhuber](https://github.com/larsvilhuber) in
+  [#361](https://github.com/dgahagan/shelf/pull/361).
+
+### Fixed
+
+- **A search that finds nothing says so.** The Music page stayed empty, so "nothing found" looked
+  like "nothing happened".
+  Contributed by [@larsvilhuber](https://github.com/larsvilhuber) in
+  [#361](https://github.com/dgahagan/shelf/pull/361).
+
 ## [0.166.0] - 2026-12-29
 
 This release lets you page through more of your library in place: the last 24 additions on Home, and
@@ -11035,6 +11333,17 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.177.0]: https://github.com/dgahagan/shelf/releases/tag/v0.177.0
+[0.176.0]: https://github.com/dgahagan/shelf/releases/tag/v0.176.0
+[0.175.0]: https://github.com/dgahagan/shelf/releases/tag/v0.175.0
+[0.174.0]: https://github.com/dgahagan/shelf/releases/tag/v0.174.0
+[0.173.0]: https://github.com/dgahagan/shelf/releases/tag/v0.173.0
+[0.172.0]: https://github.com/dgahagan/shelf/releases/tag/v0.172.0
+[0.171.0]: https://github.com/dgahagan/shelf/releases/tag/v0.171.0
+[0.170.0]: https://github.com/dgahagan/shelf/releases/tag/v0.170.0
+[0.169.0]: https://github.com/dgahagan/shelf/releases/tag/v0.169.0
+[0.168.0]: https://github.com/dgahagan/shelf/releases/tag/v0.168.0
+[0.167.0]: https://github.com/dgahagan/shelf/releases/tag/v0.167.0
 [0.166.0]: https://github.com/dgahagan/shelf/releases/tag/v0.166.0
 [0.165.1]: https://github.com/dgahagan/shelf/releases/tag/v0.165.1
 [0.165.0]: https://github.com/dgahagan/shelf/releases/tag/v0.165.0

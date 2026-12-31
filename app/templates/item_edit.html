@@ -9,7 +9,7 @@
     <a href="{{ base_path }}/item/{{ item.id }}{% if back.key %}?from={{ back.key }}{% endif %}" class="text-shelf-muted hover:text-shelf-text text-sm mb-4 inline-block">&larr; {{ _('Back to item') }}</a>
 
     <div class="flex items-center justify-between gap-4 mb-6">
-        <div>
+        <div class="min-w-0 wrap-anywhere">
             <p class="text-xs uppercase tracking-wider text-shelf-muted">{{ _('Edit item') }}</p>
             <h1 class="text-2xl font-bold mt-1">{{ item.title }}</h1>
         </div>
@@ -20,9 +20,9 @@
         <a href="#edit-general" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('General') }}</a>
         <a href="#edit-artwork" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Artwork') }}</a>
         <a href="#edit-series" data-section-nav="series" data-media-types="book audiobook ebook comic manga" data-always-visible="{{ 'true' if item.series_name or item.series_position is not none or item.page_count is not none else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Series') }}</a>
-        <a href="#edit-identifiers" data-section-nav="identifiers" data-media-types="book audiobook ebook comic manga dvd cd video_game" data-always-visible="{{ 'true' if item.isbn or item.upc else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Identifiers') }}</a>
+        <a href="#edit-identifiers" data-section-nav="identifiers" data-media-types="book audiobook ebook comic manga dvd cd vinyl cassette video_game board_game puzzle" data-always-visible="{{ 'true' if item.isbn or item.upc else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Identifiers') }}</a>
         <a href="#edit-location" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Location') }}</a>
-        <a href="#edit-media" data-section-nav="media" data-media-types="video_game audiobook board_game dvd" data-always-visible="{{ 'true' if item.platform or item.disc_format or item.narrator or item.duration_mins is not none or item.asin or item.min_players is not none or item.max_players is not none or item.min_age is not none else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Media Details') }}</a>
+        <a href="#edit-media" data-section-nav="media" data-media-types="video_game audiobook board_game dvd puzzle" data-always-visible="{{ 'true' if item.platform or item.disc_format or item.narrator or item.duration_mins is not none or item.asin or item.min_players is not none or item.max_players is not none or item.min_age is not none or item.piece_count is not none else 'false' }}" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Media Details') }}</a>
         <a href="#edit-tags" class="px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text hover:border-shelf-accent/50 transition-colors">{{ _('Tags') }}</a>
     </nav>
 
@@ -32,7 +32,7 @@
        string, because the middleware never reads a body (G9).
        htmx sends the form, so a refusal keeps everything typed and a chosen cover;
        `action` is the way without htmx. The page stays when the person is signed out
-       as well (`data-keep-signed-out`, app.js). `hx-disinherit` is for the Use URL
+       or may no longer edit as well (`data-keep-signed-out`, app.js). `hx-disinherit` is for the Use URL
        button inside: with the form's `hx-sync` it and a save would cancel each other.
        No `novalidate`: the browser holds back two player limits in the wrong order. #}
     <form id="item-edit-form" action="{{ base_path }}/api/items/{{ item.id }}?reading_as={{ reading_as.id if (reading_as is defined and reading_as) else 'self' }}" method="post" enctype="multipart/form-data"
@@ -54,16 +54,17 @@
             'location_id': locations|map(attribute='id')|list,
             'platform': game_platforms.keys()|list,
             'disc_format': disc_format_options()|map('first')|list} %}
-        <input type="hidden" name="drawn_empty" value="{% for name in ('subtitle', 'original_title', 'authors', 'isbn', 'upc', 'publisher', 'publish_year', 'page_count', 'description', 'series_name', 'series_position', 'narrator', 'duration_mins', 'location_id', 'notes', 'reading_status', 'date_started', 'date_finished', 'platform', 'manual_value', 'language', 'asin', 'min_players', 'max_players', 'min_age', 'disc_format') %}{% set shown = item|series_number if name == 'series_position' else item[name] %}{% if shown is none or shown == '' or (name in listed and shown not in listed[name]) %}{{ name }} {% endif %}{% endfor %}">
+        <input type="hidden" name="drawn_empty" value="{% for name in ('subtitle', 'original_title', 'authors', 'isbn', 'upc', 'publisher', 'publish_year', 'page_count', 'description', 'series_name', 'series_position', 'narrator', 'duration_mins', 'location_id', 'notes', 'reading_status', 'date_started', 'date_finished', 'platform', 'manual_value', 'language', 'asin', 'min_players', 'max_players', 'min_age', 'piece_count', 'disc_format') %}{% set shown = item|series_number if name == 'series_position' else item[name] %}{% if shown is none or shown == '' or (name in listed and shown not in listed[name]) %}{{ name }} {% endif %}{% endfor %}">
 
         {# So that the route can tell a type changed here from one changed in another tab. #}
         <input type="hidden" name="drawn_media_type" value="{{ item.media_type }}">
 
-        {% macro field(name, label, value, type="text", placeholder="", step="", inputmode="") %}
+        {% macro field(name, label, value, type="text", placeholder="", step="", inputmode="", help="") %}
         <div>
             <label for="{{ name }}" class="block text-sm font-medium text-shelf-muted mb-1">{{ label }}</label>
-            <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if step %} step="{{ step }}"{% endif %}
+            <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if step %} step="{{ step }}"{% endif %}{% if help %} aria-describedby="{{ name }}-help"{% endif %}
                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+            {% if help %}<p id="{{ name }}-help" class="text-xs text-shelf-muted mt-1">{{ help }}</p>{% endif %}
         </div>
         {% endmacro %}
 
@@ -89,7 +90,7 @@
             </div>
 
             <div class="grid grid-cols-2 gap-4">
-                {{ field("publisher", _("Publisher"), item.publisher) }}
+                {{ field("publisher", _(publisher_label(item.media_type)), item.publisher) }}
                 {{ field("publish_year", _("Year"), item.publish_year, type="number") }}
             </div>
 
@@ -107,7 +108,7 @@
                 </select>
             </div>
 
-            <div data-media-types="book audiobook ebook comic manga dvd video_game" data-always-visible="{{ 'true' if item.reading_status or item.date_started or item.date_finished or item.rating else 'false' }}" class="space-y-4">
+            <div data-media-types="book audiobook ebook comic manga dvd video_game board_game puzzle" data-always-visible="{{ 'true' if item.reading_status or item.date_started or item.date_finished or item.rating else 'false' }}" class="space-y-4">
                 <div>
                     <label for="reading_status" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Status') }}</label>
                     {% set sl = status_labels(item.media_type) %}
@@ -207,12 +208,12 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {{ field("series_name", _("Series"), item.series_name) }}
-                {{ field("series_position", _("Series #"), item|series_number, type="text") }}
+                {{ field("series_position", _("Series #"), item|series_number, type="text", help=_("For an omnibus, list its volumes: 8, 15, 19 or 1-3")) }}
                 {{ field("page_count", _("Pages"), item.page_count, type="number") }}
             </div>
         </section>
 
-        <section id="edit-identifiers" data-testid="edit-section-identifiers" data-media-types="book audiobook ebook comic manga dvd cd video_game" data-always-visible="{{ 'true' if item.isbn or item.upc else 'false' }}" class="bg-shelf-card rounded-xl border border-shelf-border p-6 space-y-4">
+        <section id="edit-identifiers" data-testid="edit-section-identifiers" data-media-types="book audiobook ebook comic manga dvd cd vinyl cassette video_game board_game puzzle" data-always-visible="{{ 'true' if item.isbn or item.upc else 'false' }}" class="bg-shelf-card rounded-xl border border-shelf-border p-6 space-y-4">
             <div>
                 <h2 class="text-lg font-semibold">{{ _('Identifiers') }}</h2>
                 <p class="text-sm text-shelf-muted mt-1">{{ _('Identifiers printed on this edition.') }}</p>
@@ -245,12 +246,12 @@
                              x-show="isZxingFallback" style="display:none">
                             <video id="edit-isbn-zxing-video" class="w-full" autoplay muted playsinline></video>
                         </div>
-                        <p class="text-xs text-shelf-muted text-center mt-2" x-text="status"></p>
+                        <p data-announce="status" class="text-xs text-shelf-muted text-center mt-2" x-text="status"></p>
                     </div>
                 </div>
             </div>
 
-            <div data-upc-editor data-media-types="dvd cd comic video_game" data-always-visible="{{ 'true' if item.upc else 'false' }}" x-data="upcCamera" class="space-y-4">
+            <div data-upc-editor data-media-types="dvd cd vinyl cassette comic video_game board_game puzzle" data-always-visible="{{ 'true' if item.upc else 'false' }}" x-data="upcCamera" class="space-y-4">
                 {{ field("upc", _("UPC / EAN"), item.upc, placeholder=_("UPC-A or EAN-13")) }}
                 {# #87 T2: the stored value fails its check digit and the edit funnel now keeps it as-is rather than bouncing every save. #}
                 {% if upc_invalid %}
@@ -278,7 +279,7 @@
                              x-show="isZxingFallback" style="display:none">
                             <video id="edit-upc-zxing-video" class="w-full" autoplay muted playsinline></video>
                         </div>
-                        <p class="text-xs text-shelf-muted text-center mt-2" x-text="status"></p>
+                        <p data-announce="status" class="text-xs text-shelf-muted text-center mt-2" x-text="status"></p>
                     </div>
                 </div>
             </div>
@@ -346,7 +347,7 @@
             </div>
         </section>
 
-        <section id="edit-media" data-testid="edit-section-media" data-media-types="video_game audiobook board_game dvd" data-always-visible="{{ 'true' if item.platform or item.disc_format or item.narrator or item.duration_mins is not none or item.asin or item.min_players is not none or item.max_players is not none or item.min_age is not none else 'false' }}" class="bg-shelf-card rounded-xl border border-shelf-border p-6 space-y-4">
+        <section id="edit-media" data-testid="edit-section-media" data-media-types="video_game audiobook board_game dvd puzzle" data-always-visible="{{ 'true' if item.platform or item.disc_format or item.narrator or item.duration_mins is not none or item.asin or item.min_players is not none or item.max_players is not none or item.min_age is not none or item.piece_count is not none else 'false' }}" class="bg-shelf-card rounded-xl border border-shelf-border p-6 space-y-4">
             <div>
                 <h2 class="text-lg font-semibold">{{ _('Media Details') }}</h2>
                 <p class="text-sm text-shelf-muted mt-1">{{ _('Fields specific to the selected media type.') }}</p>
@@ -387,6 +388,10 @@
                 {{ field("min_players", _("Min. players"), item.min_players, type="number") }}
                 {{ field("max_players", _("Max. players"), item.max_players, type="number") }}
                 {{ field("min_age", _("Minimum age"), item.min_age, type="number") }}
+            </div>
+
+            <div data-media-types="puzzle" data-always-visible="{{ 'true' if item.piece_count is not none else 'false' }}">
+                {{ field("piece_count", _("Pieces"), item.piece_count, type="number") }}
             </div>
         </section>
 

@@ -95,6 +95,8 @@
         // library. Only the server knows who is signed in when a scan arrives, so
         // Send again just sends, and this is what it may be told.
         var elsewhere = false;
+        // What a screen reader has been told of the list: how many, and which advice.
+        var toldFailed = 0, toldAdvice = null;
         // The last scan on the page came from the camera. The next one probably will
         // too, so the barcode field is left alone: focusing it opens a phone's keyboard.
         // A scanner needs no exception: its first key moves the focus there (below).
@@ -285,7 +287,6 @@
             if (n) parts.push(n === 1 ? t('1 scan waiting') : t('{count} scans waiting').replace('{count}', n));
             if (m) parts.push(m === 1 ? t('1 scan not sent') : t('{count} scans not sent').replace('{count}', m));
             var text = parts.join(' \u00b7 ');
-            // Written only when it changes, so a screen reader hears it once.
             if (status.textContent !== text) status.textContent = text;
             codeList.replaceChildren.apply(codeList, failed.map(function (scan) {
                 var row = document.createElement('li');
@@ -299,6 +300,23 @@
             form.querySelectorAll('[data-scan-queue-not-kept]').forEach(function (text) { text.hidden = kept; });
             // app.js does not leave a page with this mark for the sign-in page.
             form.toggleAttribute('data-scan-queue-memory-only', memoryOnly());
+            // app.js says less about each card while others wait.
+            form.toggleAttribute('data-scan-queue-waiting', n > 0);
+            tell(m);
+        }
+
+        // The list, for a screen reader: how many were not sent, each time there are
+        // more, and the advice above it when that appears. The number still waiting
+        // is only shown: it changes with every scan and would talk over the results.
+        function tell(m) {
+            if (!window.shelfAnnounce) return;
+            if (m > toldFailed) shelfAnnounce(m === 1 ? t('1 scan not sent') : t('{count} scans not sent').replace('{count}', m));
+            toldFailed = m;
+            var block = !m ? null : signedOut ? signedOutLine : elsewhere ? elsewhereLine : null;
+            if (block && block !== toldAdvice) {
+                block.querySelectorAll('p').forEach(function (p) { if (!p.hidden) shelfAnnounce(p.textContent); });
+            }
+            toldAdvice = block;
         }
 
         // The camera, a pick, Look up again and an Add do not go through the queue. Nor
@@ -351,6 +369,13 @@
         // In the capture phase, so the focus has left the pressed button before
         // app.js disables it (G237).
         document.addEventListener('shelf:camera-scan', function () { byCamera = true; });
+        // Cancel on a check card sends nothing, but the card and its button are gone,
+        // and the focus with them (scan.js).
+        document.addEventListener('shelf:scan-cancelled', function () {
+            if (byCamera || cameraOpen) return;
+            taken++;
+            field.focus({ preventScroll: true });
+        });
         document.addEventListener('shelf:camera-open', function (evt) { cameraOpen = evt.detail; });
         document.addEventListener('htmx:beforeRequest', function (evt) {
             var d = evt.detail;

@@ -44,7 +44,9 @@ var SCAN_WARN_STATUSES = [
 // the card below lists them and nothing is filed yet.
 // 'film_choice' is a film barcode whose TMDb match is doubtful: the card
 // below lists the candidates and nothing is filed yet.
-var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm', 'board_game_choice', 'music_choice', 'film_choice', 'put_aside'];
+// 'scan_check' is a scan made with "Check before adding" on: the card shows what
+// was found, and nothing is filed before Add.
+var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm', 'board_game_choice', 'music_choice', 'film_choice', 'scan_check', 'put_aside'];
 
 // `ok` promises that nothing is left to do, so an item filed without its place
 // on the shelf is a `warn`, whatever its status:
@@ -64,6 +66,7 @@ function scanCardOutcome(root, needsPlacement) {
     var coverEl = root.querySelector('[data-scan-cover]');
     var badgeEl = root.querySelector('[data-scan-badge]');
     var detailEl = root.querySelector('[data-scan-detail]');
+    var noticeEl = root.querySelector('[data-search-status]');
     return {
         status: status,
         ok: !unplaced && SCAN_OK_STATUSES.indexOf(status) !== -1,
@@ -73,6 +76,8 @@ function scanCardOutcome(root, needsPlacement) {
         title: titleEl ? titleEl.textContent.trim() : null,
         authors: authorsEl ? authorsEl.textContent.trim() : null,
         detail: detailEl ? detailEl.textContent.trim() : null,
+        // On a check card: a source that did not answer, or refused.
+        notice: noticeEl ? noticeEl.textContent.trim() : null,
         cover: coverEl ? coverEl.getAttribute('src') : null
     };
 }
@@ -184,7 +189,31 @@ function scanCardToast(root) {
     var type = 'warning';
     if (outcome.ok) type = 'success';
     else if (outcome.info) type = 'info';
-    return {text: text, type: type};
+    // The toast of a red card is a warning too, but it interrupts like an error: the
+    // person is about to scan the next one.
+    return {text: text, type: type, spoken: spokenCard(outcome, label, text, !!errEl),
+        urgent: !outcome.ok && !outcome.warn && !outcome.info};
+}
+
+// What a screen reader hears of a card: the same as the toast, and the notice about a
+// source that did not answer, which is read on the card. While more scans wait, only
+// the status and the title, or the voice falls far behind the scanner.
+function spokenCard(outcome, label, text, isError) {
+    if (isError) return text;
+    if (!document.querySelector('form[data-scan-queue-waiting]')) {
+        return text + (outcome.notice ? '. ' + outcome.notice : '');
+    }
+    return label + (outcome.title ? ': ' + capScanTitle(outcome.title) : '');
+}
+
+// The camera overlay raises no toast, so its result is said here. The caller passes
+// the object it shows, and nothing when it raised a toast in its place.
+function announceOverlay(result) {
+    if (!result || !window.shelfAnnounce) return;
+    var title = result.title || result.isbn || result.code;
+    shelfAnnounce([result.label, title && capScanTitle(title)].filter(Boolean).join(': ') +
+        (result.notice ? '. ' + result.notice : ''),
+        !result.ok && !result.warn && !result.info);
 }
 
 // --- Translation ---
@@ -319,17 +348,30 @@ function liftToasts(container) {
 // Returns a handle, so a caller whose message repeats can renew the toast it
 // already has up instead of adding another:
 //   isUp()      - the toast is still on the page;
-//   renew(text) - lifts it and starts its 3 s again, with the new text if one
+//   renew(text) - lifts it and starts its time again, with the new text if one
 //                 is given. False when the toast has gone.
-// The refusal of a page drawn for another person or library is renewed here, for
-// every caller: each press on such a page is refused with the same sentence. No
-// other text is, so two failed scans still show two toasts.
-var drawnForAnotherToast = null;
-function showToast(message, type) {
+// Each toast is also spoken (announce.js), an error at once and the rest in turn, and
+// `spoken` and `urgent` are for a scan card, which says less or interrupts. A renewed toast is
+// spoken again, since somebody pressed again, but at most once a second: a burst of
+// refused polls is one sentence. Nothing else may write to #toast-container
+// (tests/test_announce.py).
+// An error whose sentence is still up is renewed here, for every caller. It goes to
+// the end, where a new one would stand, and blinks once, so a press is answered. At 8 s each, nine equal ones cover the Scan button of
+// a phone. Other words, and every other type, get a toast of their own.
+var errorsUp = [];  // the toasts of the errors that are still up
+function showToast(message, type, spoken, urgent) {
     // Structural, not belt-and-braces: makes a pill with nothing in it impossible from any caller.
     message = (message || '').toString().trim() || t('Done');
-    var sayOnce = type === 'error' && message === drawnForAnotherText();
-    if (sayOnce && drawnForAnotherToast && drawnForAnotherToast.renew()) return drawnForAnotherToast;
+    if (type === 'error') {
+        errorsUp = errorsUp.filter(function(up) { return up.isUp(); });
+        for (var i = 0; i < errorsUp.length; i++) {
+            if (errorsUp[i].says(message)) {
+                errorsUp[i].renew('', spoken, urgent);
+                errorsUp[i].toTheEnd();
+                return errorsUp[i];
+            }
+        }
+    }
     var container = document.getElementById('toast-container');
     // The page's own ground as the text colour: these fills are light in the dark theme.
     var colors = {success: 'bg-shelf-success', error: 'bg-shelf-error', warning: 'bg-shelf-warning', info: 'bg-shelf-accent2'};
@@ -338,24 +380,40 @@ function showToast(message, type) {
     el.textContent = message;
     container.appendChild(el);
     liftToasts(container);
+    var saidAt = 0;
+    function announce(text) {
+        if (!window.shelfAnnounce) return;
+        saidAt = Date.now();
+        shelfAnnounce(text, urgent || type === 'error');
+    }
+    announce(spoken || message);
+    // An error stays longer: it is often a whole sentence, and says what to do.
+    var life = type === 'error' ? 8000 : 3000;
     var fadeTimer, removeTimer;
     function startTimers() {
-        fadeTimer = setTimeout(function() { el.style.opacity = '0'; }, 2700);
+        fadeTimer = setTimeout(function() { el.style.opacity = '0'; }, life - 300);
         removeTimer = setTimeout(function() {
             el.remove();
             // The last toast takes the empty container out of the top layer.
             if (container.showPopover && !container.children.length && container.matches(':popover-open')) container.hidePopover();
-        }, 3000);
+        }, life);
     }
     startTimers();
     var toast = {
         isUp: function() { return el.isConnected; },
-        renew: function(text) {
+        says: function(text) { return el.textContent === text; },
+        toTheEnd: function() {
+            container.appendChild(el);
+            if (el.animate) el.animate([{opacity: 0.3}, {opacity: 1}], 300);
+        },
+        renew: function(text, say, now) {
             if (!el.isConnected) return false;
             // Blank text keeps the old sentence, so a pill is never empty here either.
             var next = (text || '').toString().trim();
             if (next && next !== el.textContent) el.textContent = next;
             liftToasts(container);
+            if (now) urgent = true;
+            if (Date.now() - saidAt >= 1000) announce(say || el.textContent);
             // It may already be fading out.
             el.style.opacity = '1';
             clearTimeout(fadeTimer);
@@ -364,7 +422,7 @@ function showToast(message, type) {
             return true;
         }
     };
-    if (sayOnce) drawnForAnotherToast = toast;
+    if (type === 'error') errorsUp.push(toast);
     return toast;
 }
 
@@ -526,7 +584,7 @@ document.body.addEventListener('showToast', function(e) {
 // for a 4xx (G145), so this fires although nothing is swapped.
 // A burst (several cover polls throttled together) would stack identical
 // toasts, so a refusal whose toast is still up renews that toast: it is lifted
-// over a dialog opened since, its 3 s start again, and it takes the new text,
+// over a dialog opened since, its 8 s start again, and it takes the new text,
 // because a toast renewed for a long time would go on naming an old wait. The
 // toast is the only clock: once it has gone, a repeat raises a new one.
 // "The same refusal" is the same deadline within 2 s for `rate` (two polls of
@@ -547,7 +605,7 @@ document.body.addEventListener('showToast', function(e) {
             msg = t('That is larger than the {size} MB limit').replace('{size}', String(Math.round(Number(d.limit_bytes) / 1048576)));
             key = Number(d.limit_bytes);
         } else if (d.kind === 'access') {
-            msg = t('You no longer have access here. Shelf refused this request. Reload the page to see why.');
+            msg = t('You no longer have access here. Shelf refused this request.');
             key = 'access';
         } else {
             return;
@@ -679,6 +737,25 @@ function sentByAPress(cfg) {
     });
 })();
 
+// The answer to a scan card (a pick, the five digits, Restore), and to an item added
+// from elsewhere on Scan or Shelf Fill, is a new card and no toast, so it is said here.
+// Not for the barcode form, whose card is toasted by clear-scan-input below, and not
+// where the server sent a toast with the card.
+document.body.addEventListener('htmx:beforeSend', function(evt) {
+    var d = evt.detail;
+    if (!d || !d.xhr || !(isScanRequest(d) || isAddToResults(d))) return;
+    if (d.elt.getAttribute('data-after-request') === 'clear-scan-input') return;
+    var xhr = d.xhr;
+    xhr.addEventListener('load', function() {
+        if (xhr.status < 200 || xhr.status >= 300) return;
+        if ((xhr.getResponseHeader('HX-Trigger') || '').indexOf('showToast') !== -1) return;
+        var card = scanReplyCard(xhr.responseText);
+        if (!card || !window.shelfAnnounce) return;
+        var toast = scanCardToast(card);
+        shelfAnnounce(toast.spoken, toast.urgent);
+    }, {once: true});
+});
+
 // A request that got no reply at all (the XHR's `error`: the network dropped
 // it; `timeout`: htmx.config.timeout ran out) leaves the page as it was, so the
 // user cannot tell whether the server acted. Every background request in Shelf
@@ -687,7 +764,7 @@ function sentByAPress(cfg) {
 // otherwise, while a search and a poll stay quiet. Not every request is a
 // change, which is why the sentence says "if you made a change". One message, so
 // one toast: while it is up, another lost reply renews it (lifts it over a dialog
-// opened since, and starts its 3 s again) and adds none. Once it has gone, the
+// opened since, and starts its time again) and adds none. Once it has gone, the
 // next one raises a new toast. The window is the toast's own life, so the two
 // cannot drift apart.
 // htmx dispatches htmx:sendError and htmx:timeout
@@ -717,9 +794,11 @@ function sentByAPress(cfg) {
 //   follows it, whatever sent the request: after a reload the page belongs to somebody
 //   else, and what was typed or scanned is gone with nothing to explain it. The page
 //   stays and says why. The header is only the mark that tells this 409 from others.
-// - A form marked data-keep-signed-out (the edit form) keeps the page when its session
+// - A sender marked data-keep-signed-out (the edit form, the tags of a series, Trash) keeps the page when its session
 //   has expired, on any page: the 401 with HX-Redirect would lead to the sign-in page,
-//   and what was typed would be lost. While the message is up, a repeat renews it.
+//   and what was typed would be lost. The same for the 403 with HX-Redirect of a role
+//   that was taken away. "nothing-typed" as the value leaves out the words about what was
+//   typed. While the message is up, a repeat renews it.
 // The rest is for Scan and Shelf Fill. A scan answered without a scan card is a
 // failure, and the page stays: its results and an open choice card would be lost with
 // it. The sender is known only at beforeSend (isScanRequest), so the request's XHR is
@@ -745,7 +824,7 @@ function sentByAPress(cfg) {
 //   marks the request successful (G237).
 (function() {
     var scans = new WeakSet(), adds = new WeakSet();
-    var signedOut = null;  // the message of a form that keeps the page
+    var kept = {reason: '', toast: null};  // the message of a form that keeps the page
     document.body.addEventListener('htmx:beforeSend', function(evt) {
         var d = evt.detail;
         if (!d || !d.xhr) return;
@@ -768,13 +847,17 @@ function sentByAPress(cfg) {
             showToast(announceDrawnForAnother(xhr), 'error');
             return;
         }
-        if (xhr.status !== 401 || !xhr.getResponseHeader('HX-Redirect')) return;
+        if ((xhr.status !== 401 && xhr.status !== 403) || !xhr.getResponseHeader('HX-Redirect')) return;
         if (sender.hasAttribute('data-keep-signed-out')) {
             evt.preventDefault();
-            if (!signedOut || !signedOut.renew()) signedOut = showToast(t('You are signed out. Sign in and try again.'), 'error');
+            var reason = xhr.status === 401 ? t('You are signed out. Sign in and try again.')
+                : sender.getAttribute('data-keep-signed-out') === 'nothing-typed'
+                ? t('Your role in this library no longer allows this. Nothing was changed.')
+                : t('Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page.');
+            if (reason !== kept.reason || !kept.toast.renew()) kept = {reason: reason, toast: showToast(reason, 'error')};
             return;
         }
-        if (!scanPage) return;
+        if (!scanPage || xhr.status !== 401) return;
         if (!(scans.has(xhr) || adds.has(xhr) || scansOnlyInMemory())) {
             if (sender.hasAttribute('data-cover-pending')) evt.preventDefault();
             return;
@@ -893,6 +976,76 @@ function sentByAPress(cfg) {
                 rec.el.focus({preventScroll: true});
             }
         });
+    });
+})();
+
+// --- Busy state for a form that loads a new page ---
+// A plain form (no htmx) navigates, and until the next page arrives nothing on
+// this one changes: a MusicBrainz search or add can take several seconds, and
+// the button looks as if the tap was lost. A form marked `data-busy-submit`
+// shows what an htmx request shows: its submit button aria-busy and disabled,
+// and the loading bar. The next page replaces both. A page the browser restores
+// from its back-forward cache is reset, so the button works again after Back.
+// - Marked after the submit event's task: a listener after this one may still
+//   cancel the submit (checked then), and a submitter disabled during the event
+//   would drop its name and value from the form data.
+// - A disabled default button also stops Enter in a field from submitting the
+//   form a second time (implicit submission skips a disabled default button).
+// - A load the reader stops brings no new page and fires no event here. Escape
+//   resets the page at once; the browser's Stop button only after a minute.
+(function() {
+    var bar = document.getElementById('htmx-indicator');
+    var marked = [];
+    var timer = null;
+
+    function reset() {
+        clearTimeout(timer);
+        timer = null;
+        marked.forEach(function(btn) {
+            btn.removeAttribute('aria-busy');
+            btn.disabled = false;
+        });
+        marked = [];
+        if (bar) { bar.style.opacity = '0'; bar.style.width = '0'; }
+    }
+
+    function mark(form, submitter) {
+        var btn = submitter || form.querySelector('button[type=submit], input[type=submit]');
+        if (btn && !btn.disabled) {
+            btn.setAttribute('aria-busy', 'true');
+            btn.disabled = true;
+            marked.push(btn);
+        }
+        if (bar) {
+            bar.style.opacity = '1';
+            bar.style.width = (30 + Math.random() * 30) + '%';
+        }
+        clearTimeout(timer);
+        timer = setTimeout(reset, 60000);
+    }
+    function isOurs(form) {
+        return !!(form && form.hasAttribute && form.hasAttribute('data-busy-submit'));
+    }
+
+    document.addEventListener('submit', function(evt) {
+        if (!isOurs(evt.target)) return;
+        setTimeout(function() {
+            if (!evt.defaultPrevented) mark(evt.target, evt.submitter);
+        }, 0);
+    });
+    // A POST form is cancelled by csrf.js, which asks a question and then sends the
+    // form itself. It says so here, and says when the form stays after all.
+    document.addEventListener('shelf:form-held', function(evt) {
+        if (isOurs(evt.target)) mark(evt.target, evt.detail.submitter);
+    });
+    document.addEventListener('shelf:form-kept', function(evt) {
+        if (isOurs(evt.target)) reset();
+    });
+    window.addEventListener('pageshow', function(evt) {
+        if (evt.persisted) reset();
+    });
+    document.addEventListener('keydown', function(evt) {
+        if (evt.key === 'Escape' && timer) reset();
     });
 })();
 
@@ -1124,10 +1277,16 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
         // #scan-results below the fold, so without this the submit looks like
         // a silent no-op. The card is the only input — see GOTCHAS "When
         // adding a response branch to /api/scan".
-        var card = ok && document.querySelector('#scan-results > :first-child');
+        // On Shelf Fill the card appears right under the field, so it is only spoken,
+        // and not when the server sent a toast in its place.
+        var fill = el.id === 'shelf-fill-form';
+        var toasted = fill && (evt.detail.xhr.getResponseHeader('HX-Trigger') || '').indexOf('showToast') !== -1;
+        var card = ok && !toasted &&
+            document.querySelector((fill ? '#shelf-fill-results' : '#scan-results') + ' > :first-child');
         if (card) {
             var toast = scanCardToast(card);
-            showToast(toast.text, toast.type);
+            if (!fill) showToast(toast.text, toast.type, toast.spoken, toast.urgent);
+            else if (window.shelfAnnounce) shelfAnnounce(toast.spoken, toast.urgent);
         }
         // An HTTP error swaps nothing, so say so. Not for a refusal that words
         // its own toast (429, 413 and the auth stage's 403, shelfRefused above), a redirect or a reload. No

@@ -229,7 +229,7 @@ def test_sync_records_a_bad_update_value_as_an_error_without_aborting(db, monkey
     )
     db.execute("COMMIT")
 
-    def _boom(db, item_id, fields):
+    def _boom(db, item_id, fields, **kwargs):
         raise abs_svc.ItemValueError("forced for the test", value=None)
 
     monkeypatch.setattr(abs_svc, "update_item_fields", _boom)

@@ -15,7 +15,7 @@ import pytest
 
 from app.database import get_db
 from app.services import archive_export, covers, item_copies, item_merge, item_write, lists
-from tests.conftest import _insert_item, _insert_location
+from tests.conftest import _insert_borrower, _insert_item, _insert_location
 
 ISBN = "9780306406157"
 
@@ -278,6 +278,140 @@ class TestOwnership:
             assert sorted(c[0] for c in _copies(db, keep).values()) == sorted([a, b])
 
 
+class TestOwnEach:
+    """The tick box "I own both of these" on the Duplicates page (`own_each`)."""
+
+    @staticmethod
+    def _merged(client, keep, others, **sent):
+        """The kept item's live copies as (number, location, primary), after a merge."""
+        body = client.post("/api/items/merge", json={
+            "keep_id": keep, "merge_ids": others, **sent}).json()
+        assert body == {"ok": True, "merged": len(others)}
+        with get_db() as db:
+            return [tuple(r) for r in db.execute(
+                "SELECT copy_number, location_id, is_primary FROM copies_live "
+                "WHERE item_id = ? ORDER BY copy_number", (keep,))]
+
+    def test_ticked_gives_two_records_without_a_copy_one_each(self, admin_client):
+        with get_db() as db:
+            keep, other = (item_write.insert_item(db, title="Same") for _ in range(2))
+        assert self._merged(admin_client, keep, [other], own_each=True) == [
+            (1, None, 1), (2, None, 0)]
+
+    @pytest.mark.parametrize("sent", [
+        {}, {"own_each": False}, {"own_each": None}, {"own_each": "true"}, {"own_each": 1},
+        {"own_each": [True]}])
+    def test_anything_but_true_adds_no_copy(self, admin_client, sent):
+        with get_db() as db:
+            keep, other = (item_write.insert_item(db, title="Same") for _ in range(2))
+        assert self._merged(admin_client, keep, [other], **sent) == []
+
+    @pytest.mark.parametrize("placed", ["keep", "other"])
+    def test_a_copy_with_a_place_is_primary_before_a_new_one_without(self, admin_client, placed):
+        with get_db() as db:
+            shelf = _insert_location(db, "Shelf A")
+            keep = item_write.insert_item(
+                db, title="Same", location_id=shelf if placed == "keep" else None)
+            other = item_write.insert_item(
+                db, title="Same", location_id=shelf if placed == "other" else None)
+        expected = [(1, shelf, 1), (2, None, 0)] if placed == "keep" else [(1, None, 0), (2, shelf, 1)]
+        assert self._merged(admin_client, keep, [other], own_each=True) == expected
+        with get_db() as db:
+            assert _item(db, keep)["location_id"] == shelf
+
+    @pytest.mark.parametrize("order", [(0, 1, 2), (1, 0, 2), (1, 2, 0)])
+    def test_a_record_with_only_a_location_gives_it_to_a_group(self, admin_client, order):
+        with get_db() as db:
+            shelf = _insert_location(db, "Shelf A")
+            ids = [_legacy(db, "Same", shelf),
+                   *(item_write.insert_item(db, title="Same") for _ in range(2))]
+        keep, *others = (ids[n] for n in order)
+        copies = self._merged(admin_client, keep, others, own_each=True)
+        assert sorted((loc or 0, primary) for _, loc, primary in copies) == [(0, 0), (0, 0), (shelf, 1)]
+        with get_db() as db:
+            assert _item(db, keep)["location_id"] == shelf
+
+    def test_the_arriving_records_own_primary_wins_among_its_copies(self, admin_client):
+        with get_db() as db:
+            a, b = _insert_location(db, "A"), _insert_location(db, "B")
+            keep, other = (item_write.insert_item(db, title="Same") for _ in range(2))
+            for number, place in ((1, a), (2, b)):
+                item_copies.insert_copy(db, {"item_id": other, "copy_number": number,
+                                             "location_id": place, "is_primary": number - 1})
+        assert self._merged(admin_client, keep, [other], own_each=True) == [
+            (1, None, 0), (2, a, 0), (3, b, 1)]
+        with get_db() as db:
+            assert _item(db, keep)["location_id"] == b
+
+    def test_a_group_of_four_with_a_wish_in_it(self, admin_client):
+        """Two copies, none, none, and a wish: 2 + 1 + 1, and nothing for the wish."""
+        with get_db() as db:
+            a, b, wished = (_insert_location(db, n) for n in "ABW")
+            two = item_write.insert_item(db, title="Same", location_id=a)
+            item_copies.add_copy(db, two, {"location_id": b})
+            none, bare = (item_write.insert_item(db, title="Same") for _ in range(2))
+            wish = item_write.insert_item(
+                db, title="Same", owned=0, wishlisted=True, location_id=wished)
+        assert self._merged(admin_client, wish, [two, none, bare], own_each=True) == [
+            (1, a, 1), (2, b, 0), (3, None, 0), (4, None, 0)]
+        with get_db() as db:
+            assert _item(db, wish)["location_id"] == a
+
+    def test_one_owned_record_and_a_wish_have_nothing_to_ask(self, admin_client):
+        with get_db() as db:
+            keep = item_write.insert_item(db, title="Same")
+            wish = item_write.insert_item(db, title="Same", owned=0, wishlisted=True)
+        assert self._merged(admin_client, keep, [wish], own_each=True) == []
+
+    @pytest.mark.parametrize("fields", [
+        {"media_type": "ebook"}, {"media_type": "digital_music"},
+        {"media_type": "audiobook", "source": "audiobookshelf"},
+        {"media_type": "audiobook", "source": "audible_import"},
+        {"media_type": "audiobook", "abs_id": "li_1"},
+        {"media_type": "comic", "source": "komga"}, {"media_type": "video_game", "source": "romm"},
+    ], ids=lambda f: "-".join(f.values()))
+    def test_a_file_never_gets_a_copy(self, admin_client, fields):
+        """Beside two owned objects of its type, so that the box is there."""
+        with get_db() as db:
+            keep, other = (item_write.insert_item(
+                db, title="Same", media_type=fields["media_type"]) for _ in range(2))
+            digital = item_write.insert_item(db, title="Same", **fields)
+        objects = 0 if fields["media_type"] in ("ebook", "digital_music") else 2
+        assert len(self._merged(admin_client, keep, [digital, other], own_each=True)) == objects
+
+    def test_a_loan_follows_and_a_trashed_copy_keeps_its_number(self, admin_client):
+        with get_db() as db:
+            keep, other = (item_write.insert_item(db, title="Same") for _ in range(2))
+            item_copies.trash_copy(db, item_copies.add_copy(db, keep))
+            db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)",
+                       (other, _insert_borrower(db)))
+        assert self._merged(admin_client, keep, [other], own_each=True) == [
+            (2, None, 1), (3, None, 0)]
+        with get_db() as db:
+            assert item_merge.active_loan_ids(db, [keep]) == {keep}
+
+    def test_a_refused_merge_leaves_no_new_copy(self, admin_client):
+        with get_db() as db:
+            blocker = item_write.insert_item(db, title="Blocker", isbn=ISBN, media_type="audiobook")
+            item_write.trash_item(db, blocker)
+            keep = item_write.insert_item(db, title="Same", media_type="audiobook")
+            other = item_write.insert_item(db, title="Same", isbn=ISBN)
+        body = admin_client.post("/api/items/merge", json={
+            "keep_id": keep, "merge_ids": [other], "own_each": True}).json()
+        assert body["ok"] is False
+        with get_db() as db:
+            assert not _copies(db, keep, other)
+
+    def test_an_editor_may_not_merge(self, editor_client):
+        with get_db() as db:
+            keep, other = (item_write.insert_item(db, title="Same") for _ in range(2))
+        resp = editor_client.post("/api/items/merge", json={
+            "keep_id": keep, "merge_ids": [other], "own_each": True})
+        assert resp.status_code == 403
+        with get_db() as db:
+            assert not _copies(db, keep, other)
+
+
 def test_a_refused_second_target_rolls_back_the_first(admin_client):
     with get_db() as db:
         a, b = _insert_location(db, "A"), _insert_location(db, "B")
@@ -397,6 +531,7 @@ FILL_VALUES = {
     "min_players": (2, 1),
     "max_players": (4, 6),
     "min_age": (10, 12),
+    "piece_count": (500, 1000),
     "bgg_id": (13, 42),
 }
 
@@ -881,3 +1016,20 @@ def test_the_packing_list_follows_the_merge(admin_client, kept, other, expected)
     with get_db() as db:
         rows = [tuple(r) for r in db.execute("SELECT item_id, packed FROM trip_items")]
     assert rows == ([] if expected is None else [(keep, expected)])
+
+
+def test_a_removed_tag_stays_removed_after_the_merge(admin_client):
+    """What a person took off the merged-away record is remembered on the kept
+    one, so a sync cannot bring it back (#342, G208)."""
+    from app.services import tags as tags_svc
+    with get_db() as db:
+        keep, gone = (_insert_item(db, title="Same", isbn=None) for _ in range(2))
+        ids = {}
+        for item_id, names in ((keep, ["Both"]), (gone, ["Both", "Theirs"])):
+            tags_svc.attach_tags(db, item_id, names)
+            ids.update({n: tags_svc.tag_ids_for_names(db, [n])[0] for n in names})
+            tags_svc.detach_tags(db, item_id, [ids[n] for n in names])
+    _merge(admin_client, keep, gone)
+    with get_db() as db:
+        rows = [tuple(r) for r in db.execute("SELECT item_id, tag_id FROM item_tags_removed")]
+    assert sorted(rows) == sorted([(keep, ids["Both"]), (keep, ids["Theirs"])])

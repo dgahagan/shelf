@@ -152,11 +152,17 @@ async def music_page(
 
     q = q.strip()[:200]
     artist = artist.strip()[:200]
-    barcode = upc_svc.normalize_barcode(barcode)[:32]
+    typed_barcode = barcode.strip()[:64]
+    barcode = upc_svc.normalize_barcode(typed_barcode)[:32]
     catalog_number = catalog_number.strip()[:100]
     results: list[dict] = []
     error = None
-    if q or artist or barcode or catalog_number:
+    if typed_barcode and not barcode:
+        # Also with a title beside it: a search without the barcode would look
+        # like an answer to it.
+        barcode = typed_barcode
+        error = i18n.gettext("A barcode is made of digits. Correct it or clear the field, then search again.")
+    elif q or artist or barcode or catalog_number:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             result = await musicbrainz.search_releases(
                 q,

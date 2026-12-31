@@ -18,10 +18,17 @@ def find_gaps(positions: list) -> list[int]:
     return [n for n in range(1, max(ints) + 1) if n not in ints]
 
 
+def held_volumes(items) -> list[float]:
+    """The number of every volume in these rows, for `find_gaps`. An omnibus gives
+    each volume it holds."""
+    return [n for i in items for n in series_number.volumes(i["series_position"], i["series_label"])]
+
+
 #: The kinds that share one set of numbers and one progress, in the order a card
 #: asks them. The books come first because the page itself is about books. Music
 #: and magazines carry no reading status, so they are never suggested.
-_KINDS = (BOOK_MEDIA_TYPES, frozenset({"dvd"}), frozenset({"video_game"}), frozenset({"board_game"}))
+_KINDS = (BOOK_MEDIA_TYPES, frozenset({"dvd"}), frozenset({"video_game"}),
+          frozenset({"board_game"}), frozenset({"puzzle"}))
 
 
 def next_volume(items: list[dict], kind=BOOK_MEDIA_TYPES) -> dict | None:
@@ -31,71 +38,82 @@ def next_volume(items: list[dict], kind=BOOK_MEDIA_TYPES) -> dict | None:
     scope user's own `reading_status`. Items outside `kind` and items with no
     number are ignored: a film and a novel may share a series name and still
     count from 1 each. Text left in the number column by an old row is no number.
+    An omnibus (`series_number.volumes`) is read at its first number, but it holds
+    and finishes all of them: after "8, 15, 19" comes 9, and 15 is passed over
+    later. An unread one is offered for each volume in it, never after itself.
     Returns None for a series that is not started or has
     nothing left to name, otherwise:
 
     `current`: the volume the reader is on, or None. The furthest one in
         progress wins. Without one it is the furthest paused volume, unless a
-        finished volume equals or passes it: reading on past a paused volume
-        says it was left behind.
+        finished volume equals, holds or passes it: reading on past a paused
+        volume says it was left behind.
     `following`: every item at the first place after the furthest volume
         finished, in progress or paused, skipping a place where any item is
-        finished or given up. Owned items come first, then wishlisted ones, then
-        the rest. It is filled beside `current` too, because a list of books to
-        pack (#324) needs the volume after the one being read.
+        finished, given up or in progress. Owned items come first, then
+        wishlisted ones, then the rest. It is filled beside `current` too,
+        because a list of books to pack (#324) needs the volume after the one
+        being read.
     `missing`: the first whole number between the two that this kind has no item
         for, or None. Numbers below 1 are never missing, as in `find_gaps`.
+    `at`: the number `following` stands at, or None. For an omnibus it can be a
+        later one than its own `series_position`.
     """
-    placed = [
-        (series_number.sort_key(i["series_position"], i.get("series_label")), i)
-        for i in items
-        # Not a NULL check: an old row can hold text here, which is no number.
-        if series_number.display(i["series_position"], i.get("series_label")) is not None
-        and i["media_type"] in kind
+    held = [
+        (places, i) for i in items
+        # Empty without a number, also for the text an old row can hold here.
+        if i["media_type"] in kind
+        and (places := series_number.places(i["series_position"], i["series_label"]))
     ]
     by_status: dict[str, list] = {"read": [], "reading": [], "paused": []}
-    for pair in placed:
-        if pair[1]["reading_status"] in by_status:
-            by_status[pair[1]["reading_status"]].append(pair)
-    started = [pair for pairs in by_status.values() for pair in pairs]
+    for book in held:
+        if book[1]["reading_status"] in by_status:
+            by_status[book[1]["reading_status"]].append(book)
+    started = [book for books in by_status.values() for book in books]
     if not started:
         return None
 
-    def place(pair):
-        return pair[0]
+    def place(book):
+        return book[0][0][0]
 
-    reached, furthest = max(started, key=place)
-    finished = max((p for p, _ in by_status["read"]), default=None)
-    paused = [pair for pair in by_status["paused"] if finished is None or pair[0] > finished]
+    furthest = max(started, key=place)
+    reached = place(furthest)
+    finished = max(map(place, by_status["read"]), default=None)
+    done_with = {key for places, _ in by_status["read"] for key, _ in places}
+    paused = [book for book in by_status["paused"]
+              if finished is None or (place(book) > finished and place(book) not in done_with)]
     current = max(by_status["reading"] or paused, key=place, default=(None, None))[1]
 
-    done_with = {p for p, i in placed if i["reading_status"] in ("read", "dnf")}
-    ahead = [pair for pair in placed if pair[0] > reached and pair[0] not in done_with]
+    done_with |= {key for places, i in held for key, _ in places
+                  if i is current or i["reading_status"] in ("dnf", "reading")}
+    ahead = [(key, number, i) for places, i in held for key, number in places
+             if key > reached and key not in done_with]
     following: list[dict] = []
-    missing = None
+    missing = at = None
     if ahead:
-        first = min(p for p, _ in ahead)
+        first, at = min((key, number) for key, number, _ in ahead)
         # Stable, so the shelf order (title) survives within equal keys.
-        following = sorted((i for p, i in ahead if p == first),
+        following = sorted((i for key, _, i in ahead if key == first),
                            key=lambda i: (not i["owned"], not i["wishlisted"]))
-        numbers = {i["series_position"] for _, i in placed}
-        number = max(1, math.floor(furthest["series_position"]) + 1)
+        numbers = {n for places, _ in held for _, n in places}
+        number = max(1, math.floor(furthest[0][0][1]) + 1)
         while number in numbers:
             number += 1
-        if number < following[0]["series_position"]:
+        if number < at:
             missing = number
     if current is None and not following:
         return None
-    return {"current": current, "following": following, "missing": missing}
+    return {"current": current, "following": following, "missing": missing, "at": at}
 
 
 def card_volume(items: list[dict]) -> dict | None:
-    """The one volume a series card names, or None: `{"item", "current", "missing", "books"}`.
+    """The one volume a series card names, or None: a dict of `item`, `current`,
+    `missing`, `at` and `books`.
 
     The first of `_KINDS` with an answer gives it, so finished novels do not
     hide a film series the reader is in the middle of. `current` is True when
-    `item` is the volume the reader is on, and `missing` is then None. `books` is
-    True when the book kind gave the answer: a new book can replace any other.
+    `item` is the volume the reader is on, and `missing` and `at` are then None.
+    `books` is True when the book kind gave the answer: a new book can replace any other.
     """
     for kind in _KINDS:
         found = next_volume(items, kind)
@@ -103,8 +121,9 @@ def card_volume(items: list[dict]) -> dict | None:
             continue
         books = kind is BOOK_MEDIA_TYPES
         if found["current"] is not None:
-            return {"item": found["current"], "current": True, "missing": None, "books": books}
-        return {"item": found["following"][0], "current": False, "missing": found["missing"], "books": books}
+            return {"item": found["current"], "current": True, "missing": None, "at": None, "books": books}
+        return {"item": found["following"][0], "current": False, "missing": found["missing"],
+                "at": found["at"], "books": books}
     return None
 
 
@@ -199,7 +218,7 @@ def series_list(db, *, name: str | None = None, q: str | None = None) -> list[di
     for entry in series.values():
         entry["owned_count"] = sum(1 for i in entry["items"] if i["owned"])
         entry["wishlist_count"] = sum(1 for i in entry["items"] if i["wishlisted"])
-        entry["gaps"] = find_gaps([i["series_position"] for i in entry["items"]])
+        entry["gaps"] = find_gaps(held_volumes(entry["items"]))
         entry["next_volume"] = card_volume(entry["items"])
         key = series_names.key(entry["name"])
         meta = meta_rows.get(key)

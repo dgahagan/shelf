@@ -26,7 +26,7 @@ COLOUR_LISTS = {
     "bg-blue-500": {"OK", "INFO"},
     "bg-shelf-warning": {"WARN"},
 }
-CHOICES = {"board_game_choice", "music_choice", "film_choice"}
+CHOICES = {"board_game_choice", "music_choice", "film_choice", "scan_check"}
 # Listed statuses that a colour chain does not name. On the card: those with a
 # card or an arm of their own. In the history: those that are never logged,
 # because nothing is filed until the reader answers.

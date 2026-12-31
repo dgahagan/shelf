@@ -104,13 +104,14 @@ def test_following_is_there_beside_the_current_volume():
     """A list of books to pack needs what comes after the one being read."""
     two, three, ebook = _vol(2, "reading"), _vol(3, owned=0), _vol(3, media_type="ebook")
     assert next_volume([_vol(1, "read"), two, three, ebook, _vol(4)]) == {
-        "current": two, "following": [ebook, three], "missing": None}
+        "current": two, "following": [ebook, three], "missing": None, "at": 3}
 
 
 def test_the_kind_picks_which_items_count():
     films = [_vol(1, "read", media_type="dvd"), _vol(3, media_type="dvd")]
     items = [_vol(1, "reading"), _vol(2), *films]
-    assert next_volume(items, kind={"dvd"}) == {"current": None, "following": [films[1]], "missing": 2}
+    assert next_volume(items, kind={"dvd"}) == {
+        "current": None, "following": [films[1]], "missing": 2, "at": 3}
 
 
 def _saga(db, **status):

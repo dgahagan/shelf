@@ -33,7 +33,7 @@ from app import i18n
 from app.auth import require_role
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
-from app.routers import items_common
+from app.routers import items_common, items_scan_modes, scan_check
 from app.services import bgg, bgg_tags, cover_fill, covers, fill_sessions, gameupc, item_write, player_limits, provider_result, restore_report, scan_outcome
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
@@ -105,7 +105,10 @@ async def _file_game(
     Shelf Fill session; only `add_board_game`'s explicit pick passes it. The
     automatic GameUPC/BGG match returns to Shelf Fill, which places and records
     it (codex R3). A refusal raises one of `fill_sessions.REFUSALS`, rolled back.
+
+    A scan that asks first (#340) gets the check card, and nothing is written.
     """
+    found = meta
     upc_key = upc_svc.normalize_upc(upc_raw) if upc_raw else None
     log_key = upc_raw or ""
     # The title on the box in the library's language, not BGG's English name,
@@ -117,6 +120,17 @@ async def _file_game(
             request, "fragments/scan_result.html",
             {"status": "error", "isbn": log_key, "message": i18n.gettext("No title for this game")},
         )
+
+    if scan_check.active(request):
+        return scan_check.answer(
+            request, templates, filer="board_game",
+            args={"meta": found, "source": source, "upc_raw": upc_raw, "enrich_status": enrich_status},
+            shown={"title": title, "authors": meta.get("authors"), "publisher": meta.get("publisher"),
+                   "publish_year": meta.get("publish_year"),
+                   "cover_url": scan_check.cover_address(meta.get("cover_url"), meta.get("thumbnail_url")),
+                   "media_type": MEDIA_TYPE, "code": log_key},
+            find=lambda db: _find_duplicate(db, upc_key, meta.get("bgg_id")),
+            slot={"upc": upc_key, "media_type": MEDIA_TYPE}, key={"upc": upc_key}, provider="BGG")
 
     existing = None
     item_id = None
@@ -257,7 +271,7 @@ async def scan_upc(request: Request, templates, upc_raw: str, location_id: int |
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         if upc_result is None:
             upc_result = await gameupc.lookup(upc_raw, client, api_key=gameupc_key)
-        if upc_result.outcome == "transport_failed":
+        if scan_outcome.enrich_status(upc_result) == "offline":  # a 5xx falls through, as in _scan_upc
             return items_common._upc_lookup_error(request, templates, upc_raw, MEDIA_TYPE, mode, upc_result)
         found = upc_result.payload if upc_result.found else {"name": None, "candidates": []}
 
@@ -295,12 +309,16 @@ async def scan_upc(request: Request, templates, upc_raw: str, location_id: int |
                             location_id=location_id, mode=mode, query=found["name"] or "",
                             search_status=search_status)
 
-    items_common._log_scan(upc_raw, MEDIA_TYPE, "not_found", mode=mode)
+    in_trash = items_scan_modes.unnamed_in_trash(request, templates, upc_raw, MEDIA_TYPE, mode)
+    if in_trash is not None:
+        return in_trash
+    state = search_status or scan_outcome.not_found_status(upc_result)
+    items_common._log_scan(upc_raw, MEDIA_TYPE, "error" if state == "unavailable" else "not_found", mode=mode)
     return templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {"status": "not_found", "isbn": upc_raw, "media_type": MEDIA_TYPE,
          "message": i18n.gettext("Not found — add manually below"), "preview_cover": None,
-         "enrich_status": search_status or scan_outcome.not_found_status(upc_result),
+         "enrich_status": state,
          # search_status is set only by a failed BGG name search, so it names
          # whose state the card shows (#267). A display label, not bgg.PROVIDER.
          "enrich_provider": "BGG" if search_status else "GameUPC",

@@ -52,7 +52,7 @@ from fastapi import Request
 from app import i18n, numbers
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_setting
-from app.routers import items_common
+from app.routers import items_common, items_scan_modes, scan_check
 from app.services import (
     covers, item_write, provider_result, restore_report, scan_outcome, title_lookup, tmdb, upcitemdb,
 )
@@ -161,6 +161,9 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
                 )
 
     if not queries:
+        in_trash = items_scan_modes.unnamed_in_trash(request, templates, upc_norm, None, mode)
+        if in_trash is not None:
+            return in_trash
         # A 429 on the *product* lookup lands here, not on the ladder below:
         # `upcitemdb.lookup`'s payload is None for any non-200, so there is no
         # title to build a query from and this branch returns before `enrich_status`
@@ -241,9 +244,30 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
 
     `disc_format` is written by the insert alone: a duplicate, a promoted
     wishlist film and a restored one keep the value they have.
+
+    A jigsaw puzzle is filed here too (`items_puzzle_scan`): its record alone
+    carries a `publisher` and a `piece_count`.
+
+    A scan that asks first (#340) gets the check card, and nothing is written.
+    A pick on a choice card never asks: choosing was the check.
     """
     if media_type != "dvd":
         disc_format = None
+    if scan_check.active(request):
+        return scan_check.answer(
+            request, templates, filer="film",
+            args={"metadata": metadata, "source": source, "media_type": media_type,
+                  "upc_norm": upc_norm, "upc_key": upc_key, "enrich_status": enrich_status,
+                  "enrich_provider": enrich_provider, "detect_reason": detect_reason,
+                  "detect_overrode": detect_overrode, "disc_format": disc_format},
+            shown={"title": metadata["title"], "authors": metadata.get("authors"),
+                   "publisher": metadata.get("publisher"),
+                   "publish_year": metadata.get("publish_year"),
+                   "cover_url": scan_check.cover_address(metadata.get("cover_url")),
+                   "media_type": media_type, "code": upc_norm},
+            find=lambda db: items_common._find_upc_row(db, upc_key, media_type),
+            slot={"upc": upc_key, "media_type": media_type}, key={"upc": upc_key},
+            provider=enrich_provider)
     # --- Duplicate check, part 2 of 2: media_type-keyed, under the write lock.
     #
     # `G18` — this is a guard-then-write route. The barcode-alone pre-check at
@@ -268,6 +292,8 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
                     media_type=media_type,
                     publish_year=metadata.get("publish_year"),
                     authors=metadata.get("authors"),
+                    publisher=metadata.get("publisher"),
+                    piece_count=metadata.get("piece_count"),
                     duration_mins=metadata.get("duration_mins"),
                     location_id=location_id,
                     upc=upc_key,

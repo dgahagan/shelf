@@ -15,6 +15,7 @@ so extraction sees them, and translated where they are rendered.
 
 import gettext as _gettext
 import os
+from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
@@ -125,6 +126,26 @@ def library_locale() -> str:
     UI is on, else English. Stored data every user shares (tag names, for
     one) is filed in it, whoever did the scan."""
     return default_locale() if enabled() else DEFAULT
+
+
+def person_locale(saved: str | None) -> str:
+    """The language for text sent to a person outside any request: the one
+    they saved (`users.language`), else `library_locale()`, which is what a
+    browser that names no language gets too. Never the current request's."""
+    return (enabled() and match(saved)) or library_locale()
+
+
+@contextmanager
+def speaking(locale: str):
+    """Translate into `locale` inside the block, then put the previous one back.
+
+    For text whose reader is not the person of the current request. Keep any
+    `await` outside the block."""
+    token = current_locale.set(locale)
+    try:
+        yield
+    finally:
+        current_locale.reset(token)
 
 
 def library_pgettext(context: str, message: str) -> str:

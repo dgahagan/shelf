@@ -20,7 +20,7 @@
 // (scripts/stamp_sw_version.py) and verified by `make checks-fast`. Changing a
 // precached file therefore renames the cache on its own, which is what makes
 // activate() purge the stale one.
-const SW_VERSION = 'v84d43918';
+const SW_VERSION = 'vcf03de7a';
 const CACHE = `shelf-store-${SW_VERSION}`;
 
 const PRECACHE = [
@@ -28,6 +28,7 @@ const PRECACHE = [
     '/static/js/store.js',
     '/static/js/shelf-url.js',
     '/static/js/scanner-engine.js',
+    '/static/js/announce.js',
     '/static/vendor/html5-qrcode-2.3.8.min.js',
     '/static/vendor/zxing-browser-0.1.5.min.js',
     '/static/manifest.webmanifest',

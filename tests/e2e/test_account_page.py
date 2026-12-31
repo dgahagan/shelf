@@ -59,10 +59,21 @@ def test_display_name_saves_from_the_page(live_server, authed_page, viewport):
     page.wait_for_load_state("networkidle")
     name = page.locator("input[x-model='displayName']")
     name.fill(name.input_value())  # the same value back exercises the endpoint
-    with page.expect_response("**/api/account/display-name") as resp_info:
+    with page.expect_navigation():
         page.get_by_test_id("account-section-profile").get_by_role("button", name="Save").click()
-    assert resp_info.value.status == 200
-    expect(page.get_by_test_id("account-name-result")).to_be_visible()
+    expect(page.locator("#toast-container > div")).to_have_text("Display name updated")
+
+
+def test_a_display_name_that_cannot_be_saved_says_so(live_server, authed_page):
+    """Signed out, the sign-in page answers: no JSON. Save works again."""
+    page = authed_page
+    page.goto(f"{live_server['url']}/account")
+    page.wait_for_load_state("networkidle")
+    page.route("**/api/account/display-name", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Sign in</p>"))
+    save = page.get_by_test_id("account-section-profile").get_by_role("button", name="Save")
+    save.click()
+    expect(page.get_by_test_id("account-name-result")).to_have_text("Could not save. Try again.")
+    expect(save).to_be_enabled()
 
 
 def test_a_wrong_current_password_is_refused_on_the_page(live_server, authed_page):
@@ -765,7 +776,7 @@ def test_a_403_puts_the_box_back_and_is_said_once(live_server, authed_page, shar
     expect(box).to_be_checked(checked=bool(start))
     expect(box).to_be_focused()
     assert page.evaluate("window.__toasts") == [
-        "You no longer have access here. Shelf refused this request. Reload the page to see why."
+        "You no longer have access here. Shelf refused this request."
         if worded else "Could not save. Try again."]
     page.unroute(SHARE)
     assert_page_clean(page)

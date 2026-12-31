@@ -16,6 +16,7 @@ from app import features
 from app import household
 from app import live_user
 from app.auth import require_role
+from app.config import BOOK_MEDIA_TYPES
 from app.database import get_db
 from app.services import covers, lists
 
@@ -106,9 +107,10 @@ async def share_page(request: Request, token: str, page: str = ""):
         return _not_found()
     with household.household_scope(link["household_id"]), household.public_scope(), get_db() as db:
         scope_where = _scope_where(link)
-        total = db.execute(
-            f"SELECT COUNT(*) FROM items_live i WHERE {scope_where}"
-        ).fetchone()[0]
+        types = dict(db.execute(
+            f"SELECT media_type, COUNT(*) FROM items_live i WHERE {scope_where} GROUP BY media_type"
+        ).fetchall())
+        total = sum(types.values())
         size = SHARE_PAGE_SIZE
         pages = max(1, -(-total // size))
         current = _page_number(page, pages)
@@ -132,6 +134,7 @@ async def share_page(request: Request, token: str, page: str = ""):
     resp = templates.TemplateResponse(
         request, "share.html",
         {"link": link, "items": items, "scope": link["scope"],
+         "only_books": BOOK_MEDIA_TYPES.issuperset(types),
          "total": total, "page": current, "pages": pages,
          "prev_url": _page_url(current - 1) if current > 1 else None,
          "next_url": _page_url(current + 1) if current < pages else None},

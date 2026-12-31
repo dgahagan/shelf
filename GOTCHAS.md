@@ -4129,7 +4129,7 @@ git grep -n -B 2 "if existing is None:" -- app/routers/
 ## G82 — When a test asserts how many toasts a page raised
 
 - **Rule:** Do not count them in the DOM. `showToast` deletes its own element
-  after 3000ms (`static/js/app.js`), so any read of `#toast-container` is a
+  after 3 s, an error after 8 s (`static/js/app.js`), so any read of `#toast-container` is a
   read of *what has not been removed yet*, not of what was raised. Record the
   appends instead: a `MutationObserver` installed through
   `page.add_init_script` **before the first navigation**, filtered on the
@@ -6924,6 +6924,11 @@ grep -rn "import gettext as _" app/routers/            # expect no hits
 - **Also:** never pass `gettext()` a subscript. The extractor reads
   `gettext(row["label"])` as the string "label" and adds it to every catalog.
   Put the value in a local variable first. Evidence: `2e1c76fd`, 2026-12-20.
+- **Also:** text for somebody other than the person of the request (a
+  notification) must name its locale: write it as a function in
+  `app/services/notify_text.py`, or wrap it in `i18n.speaking(locale)`. A
+  background task runs in a copy of the actor's context, so a bare `gettext`
+  there answers in the actor's language (`tests/test_notify_language.py`).
 
 ## G155 — When the Audiobookshelf sync gains a field in its `desired` dict
 
@@ -7803,7 +7808,7 @@ python -m pytest tests/test_entrypoint.py -q -k "other_san_is_preserved or marke
 ## G194 — When an archive preview and its apply resolve the same rows by name
 
 - **Rule:** the preview and the apply call one resolver. For borrowers that is
-  `archive_plan.resolve_borrower`, with `borrower_key` as the fold. The fold is
+  `archive_borrowers.resolve_borrower`, with `borrower_key` as the fold. The fold is
   SQLite's `NOCASE`, which folds ASCII `A–Z` only, never Python's `casefold()`.
   Both sides claim rows by row id. The preview also adds each row it would
   create under a provisional id, so later names in the same archive see it.
@@ -10252,3 +10257,80 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Evidence:** `tests/test_scan_surrogates.py` while its fix was missing (2026-12-29).
 - **Verify:** remove `drop_surrogates` from the scan and run that file with `-n 2`.
 - **Status:** documented.
+
+## G334 — When a script listens to the submit of a plain POST form
+
+- **Rule:** `evt.defaultPrevented` does not mean that the form stays. `csrf.js` cancels every
+  plain POST submit, asks `/api/page-check`, and sends the form with `form.submit()`, which
+  raises no second event. Listen to `shelf:form-held` (taken) and `shelf:form-kept` (stays).
+  Test with a real press on a POST form; a GET form goes the normal way.
+- **Why:** the busy state of #361 worked for the search, a GET form, and never for the five
+  POST forms. Every test was green, because they all used the search.
+- **Evidence:** test drive of 0.167.0 (2026-12-29), `tests/e2e/test_music_busy.py`.
+- **Verify:** `python -m pytest tests/e2e/test_music_busy.py -m e2e -k post_form`.
+- **Status:** covered by that test for the Music forms.
+
+## G335 — When Hardcover's `book.compilation` or `contributions` is read
+
+- **Rule:** ask for `contribution` (the role) with every `contributions` row, and for `details`
+  with every `book_series` row. `_author_names` and `_is_collection` in `services/hardcover.py`
+  read them; do not read either field anywhere else.
+- **Why:** the people list holds translators, narrators and editors beside the author.
+  `book.compilation` is true by mistake on some single books, and `book_series.compilation` was
+  false on every row, real omnibus editions included. `details` tells them apart: "1" or "1-2".
+- **Evidence:** one live query on 2026-12-29 for "Wayward Children" (#355): the English first
+  volume, with 1,694 readers, was dropped, and a Spanish edition with 14 took its place.
+- **Verify:** `python -m pytest tests/test_hardcover_roles.py -q`.
+- **Status:** covered by that file.
+
+## G336 — When a scan gets a new way to file an item, or `scan_isbn` a new caller
+
+- **Rule:** a function that files what a scan found asks `scan_check.active(request)` before its
+  first write, and answers with `scan_check.answer` (or `held`, for an item found before the
+  lookup). Give it a row in `_filers()` and in `KINDS` of `tests/test_scan_check.py`. Only
+  `items.scan_isbn` may call `scan_check.start`, and a caller that cannot show the card (Shelf
+  Fill, the API) does not pass `check`. Declare it `Annotated[str, Form()] = ""`: with
+  `= Form("")` a direct call gets the Form object, which counts as true.
+- **Rule:** a filing function's arguments are in tickets signed up to two hours ago, also across
+  an upgrade. When you rename or remove one, or change what one means, change the key's label in
+  `services/scan_check.py` too, so that an old ticket is refused and not read wrongly.
+- **Why:** without the stop the item is filed although "Check before adding" is on, and no error
+  says so.
+- **Evidence:** built for #340 on 2026-12-30. The barcode checks in `items_common._scan_upc` and
+  `periodicals.render_scan_candidate` bought a wish before any lookup, so both needed the stop.
+- **Verify:** `python -m pytest tests/test_scan_check.py -q -k "writes_nothing or files_at_once"`.
+- **Status:** covered by that file, for the kinds it lists.
+
+## G337 — When a new writer sets `items.series_name`
+
+- **Rule:** choose its `joins=` value (`services/series_defaults.py`). A book that joins a
+  series gets the tags of the series, and its default location when it is owned and has none; a wish gets that when it is bought. `AUTO` is the default and leaves out a tag that a person
+  removed from that book; `SYNC` is `AUTO` for a server whose records are files, and gives
+  no default location; `BY_HAND` is for a person who puts this book in the series;
+  `NOT_A_JOIN` is for a record that brings its own tags. A raw `UPDATE` skips the rule, so it
+  calls `joining` before and `joined` after, as the rename does. Code that describes the
+  copy of a book it just inserted uses `item_copies.describe_first_copy`, not `add_copy`: the
+  default location may have made that copy already.
+- **Why:** a sync that passes `BY_HAND` brings back tags people took off. An import that passes
+  nothing adds tags the source did not have. A location makes a physical copy (G96), so a
+  synced audiobook would get one, and a LibraryThing row would get two.
+- **Evidence:** #342 (2026-12-30), `docs/architecture.md` under *Tags*.
+- **Verify:** `python -m pytest tests/test_series_join.py -k not_automatic -q`.
+- **Status:** covered by that test, which lists every caller that is not automatic.
+
+## G338 — When a message must be heard by a screen reader
+
+- **Rule:** use `showToast`, a `data-announce` mark or `shelfAnnounce`
+  (`static/js/announce.js`). Do not add a live region of your own, and do not put
+  `role="status"` or `role="alert"` on an element that is hidden while it is empty.
+- **Rule:** in a browser test, read the regions through a recorder that is there before the
+  page (`_RECORD` in `tests/e2e/test_announce.py`): a text leaves its region after 7 s.
+- **Why:** each of these looks right in the markup and says nothing. A region behind an open
+  modal `<dialog>` is inert. A region shown and filled at once is often missed. A region that
+  gets the same text again has not changed, so a second refusal is silent. A mark speaks when
+  the text is *written*, so a script that writes the same words on every keystroke repeats
+  them: write only when they change, as Store Mode's title search does.
+- **Evidence:** built 2026-12-30. The update dialog's error had a role and was hidden while
+  empty, and its second refusal swapped in the same words.
+- **Verify:** `python -m pytest tests/e2e/test_announce.py -m e2e -q -k "dialog or twice"`.
+- **Status:** covered by that file and `tests/test_announce.py`. No test uses a screen reader.

@@ -222,10 +222,10 @@ async def search_covers(
         return []
 
     results = []
-    for item in resp.json().get("items", []):
-        images = item.get("volumeInfo", {}).get("imageLinks", {})
-        thumb = images.get("thumbnail") or images.get("smallThumbnail")
-        large = images.get("large") or images.get("medium") or thumb
+    for item in objects(record(resp.json()).get("items")):
+        images = record(record(item.get("volumeInfo")).get("imageLinks"))
+        thumb = text(images.get("thumbnail")) or text(images.get("smallThumbnail"))
+        large = text(images.get("large")) or text(images.get("medium")) or thumb
         if thumb:
             results.append({
                 "url": large.replace("http://", "https://"),

@@ -214,11 +214,11 @@ def test_nobody_ticked(client, world):
     ("last night", "Enter dates as YYYY-MM-DD"),
     ("2026-02-30", "Enter dates as YYYY-MM-DD"),
     ("20260310", "Enter dates as YYYY-MM-DD"),
-    ("tomorrow", "The date cannot be in the future"),
+    ("in two days", "The date cannot be in the future"),
 ])
 def test_a_date_that_will_not_do(client, world, ended, sentence):
-    if ended == "tomorrow":
-        ended = (date.today() + timedelta(days=1)).isoformat()
+    if ended == "in two days":  # tomorrow is today for a reader east of the server
+        ended = (date.today() + timedelta(days=2)).isoformat()
     resp = _send(client, world["book"], [world["mia"], world["theo"]], ended=ended)
     _refused_in_place(resp, sentence, focus="finish-ended", ended=ended.strip(),
                       ticked=[world["mia"], world["theo"]])
@@ -438,7 +438,7 @@ def test_the_forms_own_attributes(client, world):
     assert " novalidate" in form
     # A second press would carry the new key and record twice (G188).
     assert "data-busy-keep-enabled" not in _tag(page, 'data-testid="finish-submit"')
-    assert f'max="{date.today().isoformat()}"' in _tag(page, 'id="finish-ended-')
+    assert f'max="{(date.today() + timedelta(days=1)).isoformat()}"' in _tag(page, 'id="finish-ended-')
 
 
 def test_the_form_posts_under_the_base_path(client, world, with_base_path):

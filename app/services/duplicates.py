@@ -85,6 +85,7 @@ FIELD_LABELS = {
     "narrator": N_("Narrator"),
     "original_title": N_("Original title"),
     "page_count": N_("Page count"),
+    "piece_count": N_("Piece count"),
     "platform": N_("Platform"),
     "publish_year": N_("Publish year"),
     "publisher": N_("Publisher"),
@@ -134,6 +135,8 @@ class Group:
     key: str
     media_type: str
     members: tuple[Member, ...]
+    #: Whether the page asks if the person owns each of these records.
+    asks_own_each: bool
 
     @property
     def member_ids(self) -> tuple[int, ...]:
@@ -306,8 +309,8 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
     """Identifier groups, title groups, and how many of each fell past ``cap``.
 
     A fixed number of statements per call, whatever the group count: one
-    candidate read, one dismissals read, then four card reads over the
-    grouped members only.
+    candidate read, one dismissals read, then four card reads and one of the
+    owned objects, over the grouped members only.
     """
     rows = [
         row for row in db.execute(f"SELECT {', '.join(_COLUMNS)} FROM items_live")
@@ -327,6 +330,7 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
 
     ids = {r["id"] for _, rs in ident + title for r in rs}
     copies, rooms, tags, loans = _card_facts(db, ids)
+    objects = item_merge.owned_objects(db, sorted(ids))
 
     def members(rs) -> tuple[Member, ...]:
         # Plain dicts: the plan reads every column once per choice of keeper.
@@ -356,7 +360,9 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
             Group(kind=kind,
                   key=key[0] if kind == "identifier" else " / ".join(key[:2]),
                   media_type=rs[0]["media_type"],
-                  members=members(rs))
+                  members=members(rs),
+                  asks_own_each=item_merge.asks_own_each(
+                      objects[r["id"]] for r in rs if r["id"] in objects))
             for key, rs in found
         ]
 

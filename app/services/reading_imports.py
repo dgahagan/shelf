@@ -38,6 +38,8 @@ Each normalizer returns the shelf-native shape consumed by the CSV import:
                                        # (disc_format.parse); None when absent,
                                        # blank or unreadable (the last is
                                        # reported in "dropped")
+        "piece_count": int | None,    # generic only — None when absent, blank, 0
+                                       # or not a count (reported)
         "digitization": str | None,   # generic only — a stored state
                                        # (digitization.parse_state); None as above
         "digitization_note": str | None,  # generic only — None when absent,
@@ -69,7 +71,9 @@ from app.services import bib_normalize
 from app.services import digitization
 from app.services import disc_format
 from app.services import isbn as isbn_svc
+from app.services import puzzles
 from app.services import rating as rating_svc
+from app.services import reading
 from app.services import series_number
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
@@ -181,6 +185,12 @@ def _clean_date(value: str | None) -> str | None:
             return None  # not a calendar date, e.g. 2023/13/45 or 2023/02/30
         return f"{parts[0]}-{d.month:02d}-{d.day:02d}"
     return None
+
+
+def _finish_date(value: str | None) -> str | None:
+    """`_clean_date` for a finish. One that has not come yet is no date either."""
+    day = _clean_date(value)
+    return None if reading.in_future(day) else day
 
 
 _TRUTHY = {"1", "true", "yes"}
@@ -311,7 +321,7 @@ def normalize_goodreads(row: dict) -> dict:
         "series_name": series_name,
         "series_position": series_position,
         "reading_status": status,
-        "date_finished": _clean_date(row.get("date_read")),
+        "date_finished": _finish_date(row.get("date_read")),
         "rating": rating_svc.from_stars(row.get("my_rating")),
         # Goodreads tracks reading, not possession — trust its Owned Copies
         # count instead of assuming everything on a shelf is on a shelf.
@@ -341,7 +351,7 @@ def normalize_storygraph(row: dict) -> dict:
         "reading_status": status,
         # A DNF row's Last Date Read is where the reader stopped, not a finish
         # (design: paused/DNF set no date). Other rows keep it, as before.
-        "date_finished": None if status == "dnf" else _clean_date(row.get("last_date_read")),
+        "date_finished": None if status == "dnf" else _finish_date(row.get("last_date_read")),
         "rating": rating_svc.from_stars(row.get("star_rating")),
         # Only an explicit "No" marks the book as not owned (wishlist)
         "owned": owned_raw != "no",
@@ -398,6 +408,23 @@ def _generic_disc_format(drops: list, row: dict) -> str | None:
         return disc_format.parse(row.get("disc_format"))
     except ValueError:
         drops.append(("disc_format", "invalid_disc_format"))
+        return None
+
+
+# What a spreadsheet makes of 1000: "1,000", "1000.0", "1,000.00". Three zeros after
+# the point are left alone, because "1.000" is one thousand in many countries.
+_SPREADSHEET_COUNT = re.compile(r"([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.0{1,2})?")
+
+
+def _generic_piece_count(drops: list, row: dict) -> int | None:
+    """The `piece_count` cell, or None for no opinion: blank, 0 or unreadable."""
+    text = (row.get("piece_count") or "").strip()
+    written = _SPREADSHEET_COUNT.fullmatch(text)
+    count = _whole_number(drops, "piece_count", written[1].replace(",", "") if written else text)
+    try:
+        return puzzles.parse_pieces(count)
+    except ValueError:
+        drops.append(("piece_count", "invalid_number"))
         return None
 
 
@@ -468,6 +495,7 @@ def normalize_generic(row: dict) -> dict:
         "language": language,
         "platform": (row.get("platform") or "").strip() or None,
         "disc_format": _generic_disc_format(dropped, row),
+        "piece_count": _generic_piece_count(dropped, row),
         "digitization": _generic_digitization(dropped, row),
         "digitization_note": _generic_digitization_note(dropped, row),
         "location": (row.get("location") or "").strip() or None,
@@ -703,7 +731,7 @@ def normalize_librarything(row: dict) -> dict:
         if name in collections_lower:
             status = mapped
             break
-    date_finished = _clean_date(row.get("date_read") or row.get("date_ended"))
+    date_finished = _finish_date(row.get("date_read") or row.get("date_ended"))
     if status is None and date_finished:
         status = "read"
 
@@ -820,7 +848,7 @@ def normalize_libib(row: dict) -> dict:
         # Abandoned (dnf) carries no finish date; other rows keep it, as before.
         "date_finished": (
             None if status == "dnf"
-            else _clean_date(row.get("completed") or row.get("completed_date"))
+            else _finish_date(row.get("completed") or row.get("completed_date"))
         ),
         "rating": None,
         "owned": True,
@@ -973,7 +1001,7 @@ CONSUMED_COLUMNS: dict[str, frozenset[str]] = {
         "series", "owned", "wishlisted", "deleted", "tags",
         "series_position", "series_number", "series_#", "series_index",
         "manual_value", "estimated_value", "language", "platform", "location",
-        "disc_format", "digitization", "digitization_note",
+        "disc_format", "piece_count", "digitization", "digitization_note",
     }),
     GOODREADS: frozenset({
         "title", "author", "additional_authors", "exclusive_shelf", "isbn13",

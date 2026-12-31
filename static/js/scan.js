@@ -10,6 +10,53 @@ function setScanPref(key, value) {
     } catch (e) { /* storage refused */ }
 }
 
+// --- Cards of "Check before adding" ---
+// A card with Add and Cancel, for an item that is found and not filed. It waits in
+// the results list until it is answered, so a new history must not drop it.
+function isCheckCard(el) {
+    return el.nodeType === 1 && el.getAttribute('data-scan-status') === 'scan_check';
+}
+
+// Is the card's Add out? app.js marks the pressed button while its request is.
+function checkCardBusy(card) {
+    return !!card.querySelector('[aria-busy="true"]');
+}
+
+// Nothing was filed, so there is nothing to undo and the server is not told. Not
+// while Add is out: the item may be filed already, and the answer needs its card.
+function cancelCheckCard(card) {
+    if (checkCardBusy(card)) return false;
+    card.remove();
+    showToast(t('Not added'), 'info');
+    // scan-queue.js puts the focus in the barcode field, if the camera is not used.
+    document.dispatchEvent(new CustomEvent('shelf:scan-cancelled'));
+    return true;
+}
+
+document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-scan-check-cancel]') : null;
+    if (btn) cancelCheckCard(btn.closest('.scan-result'));
+});
+
+// The check card that the camera overlay shows, or null. Not in the component: Alpine
+// would hand out a proxy of the element, and its methods refuse one.
+var overlayCard = null;
+
+// The line that counts them follows the list itself: a card comes, goes and is
+// answered in many ways, and none of them has to tell.
+(function () {
+    var results = document.getElementById('scan-results');
+    var line = document.querySelector('[data-scan-check-count]');
+    if (!results || !line) return;
+    new MutationObserver(function () {
+        var n = Array.from(results.children).filter(isCheckCard).length;
+        var text = !n ? '' : n === 1 ? t('1 scan waiting for Add')
+            : t('{count} scans waiting for Add').replace('{count}', n);
+        // Written only when it changes, so a screen reader hears it once.
+        if (line.textContent !== text) line.textContent = text;
+    }).observe(results, { childList: true });
+})();
+
 function scanPage() {
     return {
         mode: scanPref('shelf_scan_mode') || 'add',
@@ -44,11 +91,13 @@ function scanPage() {
         },
         statusTypeOk: true,
         statusDisabled: false,
+        checkFirst: scanPref('shelf_scan_check') === 'on',
         borrowerId: '',
         cameraActive: false,
         scanPaused: false,
         scanLoading: false,
         scanResult: false,
+        checkBusy: false,  // an Add pressed in the overlay is out
         scanner: false,
         lastScanned: '',
         lastScanTime: 0,
@@ -85,7 +134,7 @@ function scanPage() {
         get barcodePlaceholder() {
             if (this.barcodeOnly) return t('Scan barcode...');
             if (this.mediaType === 'auto') return t('Scan any barcode...');
-            return (this.mediaType === 'video_game' || this.mediaType === 'board_game') ? t('Scan UPC barcode...') : t('Scan or type ISBN...');
+            return ['video_game', 'board_game', 'puzzle'].indexOf(this.mediaType) !== -1 ? t('Scan UPC barcode...') : t('Scan or type ISBN...');
         },
         get titlePlaceholder() {
             return {auto: t('Title or author...'), video_game: t('Game title...'), board_game: t('Game title...'), dvd: t('Movie or TV title...')}[this.mediaType] ||
@@ -115,7 +164,10 @@ function scanPage() {
             var self = this;
             var request = ++this.recentScansRequest;
             var results = document.getElementById('scan-results');
-            var firstResult = results.firstChild;
+            var newest = function() {
+                return Array.from(results.children).find(function(el) { return !isCheckCard(el); });
+            };
+            var newestResult = newest();
             fetch(shelfUrl('/api/recent-scans?mode=' + encodeURIComponent(m)))
                 .then(function(r) {
                     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -125,8 +177,13 @@ function scanPage() {
                 })
                 .then(function(html) {
                     // A newer history load or an inserted scan card makes this snapshot stale.
-                    if (request === self.recentScansRequest && results.firstChild === firstResult) {
-                        results.innerHTML = html;
+                    // Check cards are no history. They stay on top, in place, so the focus
+                    // and an Add that is out are not disturbed.
+                    if (request === self.recentScansRequest && newest() === newestResult) {
+                        Array.from(results.childNodes).forEach(function(node) {
+                            if (!isCheckCard(node)) node.remove();
+                        });
+                        results.insertAdjacentHTML('beforeend', html);
                         htmx.process(results);
                     }
                 })
@@ -163,6 +220,10 @@ function scanPage() {
 
         persistReadingStatus() {
             setScanPref('shelf_reading_status', this.readingStatus);
+        },
+
+        persistCheckFirst() {
+            setScanPref('shelf_scan_check', this.checkFirst ? 'on' : null);
         },
 
         // The neutral pairs, for a page whose data-status-labels is missing
@@ -336,6 +397,14 @@ function scanPage() {
                     self.refreshAudit();
                 }
             });
+            // The card in the overlay can be answered in the list below as well.
+            // Then there is nothing left to ask, and the camera goes on.
+            var list = document.getElementById('scan-results');
+            if (list) {
+                new MutationObserver(function() {
+                    if (self.scanPaused && overlayCard && !overlayCard.isConnected && !self.checkBusy) self.resumeScanning();
+                }).observe(list, { childList: true });
+            }
             var strip = document.getElementById('audit-strip');
             if (strip) {
                 strip.addEventListener('click', function(e) {
@@ -407,6 +476,7 @@ function scanPage() {
                 this.cameraActive = true;
                 this.scanPaused = false;
                 this.scanResult = false;
+                overlayCard = null;
 
                 this.scanner = window.createBarcodeScanner({
                     html5ElId: 'camera-reader',
@@ -456,10 +526,73 @@ function scanPage() {
             this.scanPaused = false;
             this.scanLoading = false;
             this.scanResult = false;
+            overlayCard = null;
+            this.checkBusy = false;
             if (scanner) await scanner.stop();
         },
 
+        // What the overlay shows of a card.
+        overlayResult(outcome, card, code) {
+            var check = outcome.status === 'scan_check';
+            var type = check && card.querySelector('[data-scan-type="overridden"]');
+            var add = check && card.querySelector('form button[type="submit"]');
+            return {
+                ok: outcome.ok,
+                warn: outcome.warn,
+                info: outcome.info,
+                label: outcome.label || t('done'),
+                title: outcome.title,
+                authors: outcome.authors,
+                notice: outcome.notice,
+                cover: outcome.cover,
+                type: type ? type.textContent.trim() : '',
+                addWord: add ? add.textContent.trim() : '',
+                check: check,
+                isbn: code
+            };
+        },
+
+        // Add in the overlay sends the card's own form, so the page treats it like
+        // any Add. After a failure the card is still there, and so are the buttons;
+        // app.js has said what happened.
+        overlayAdd() {
+            var self = this, card = overlayCard;
+            if (this.checkBusy || !card) return;
+            if (checkCardBusy(card)) return; // pressed in the list already
+            var form = card.querySelector('form'), xhr = null;
+            var started = function(e) { if (e.detail.elt === form) xhr = e.detail.xhr; };
+            this.checkBusy = true;
+            // htmx sends at once or not at all.
+            document.body.addEventListener('htmx:beforeSend', started);
+            form.requestSubmit(form.querySelector('button[type="submit"]'));
+            document.body.removeEventListener('htmx:beforeSend', started);
+            if (!xhr) {
+                this.checkBusy = false;
+                return;
+            }
+            // loadend comes after htmx has put the answer in the card's place.
+            xhr.addEventListener('loadend', function() {
+                if (overlayCard !== card) return; // the camera was closed meanwhile
+                self.checkBusy = false;
+                var answer = xhr.status >= 200 && xhr.status < 300 && scanReplyCard(xhr.responseText);
+                if (!answer) return;
+                overlayCard = null;
+                self.scanResult = self.overlayResult(scanCardOutcome(answer), answer, self.scanResult.isbn);
+            }, { once: true });
+        },
+
+        overlayCancel() {
+            var card = overlayCard;
+            if (this.checkBusy || !card || !cancelCheckCard(card)) return;
+            var code = this.scanResult.isbn;
+            this.resumeScanning();
+            // The item is still in front of the camera: do not ask again at once.
+            this.lastScanned = code;
+            this.lastScanTime = Date.now();
+        },
+
         async resumeScanning() {
+            overlayCard = null;
             this.scanResult = false;
             this.scanLoading = false;
             this.lastScanned = '';
@@ -486,7 +619,10 @@ function scanPage() {
             }
 
             var now = Date.now();
-            if (code === this.lastScanned && now - this.lastScanTime < 3000) return;
+            if (code === this.lastScanned && now - this.lastScanTime < 3000) {
+                this.lastScanTime = now; // still in view: it counts again once it was away for 3 s
+                return;
+            }
             this.lastScanned = code;
             this.lastScanTime = now;
 
@@ -532,7 +668,8 @@ function scanPage() {
                 // Insert result into the scan results list
                 var results = document.getElementById('scan-results');
                 results.insertAdjacentHTML('afterbegin', html);
-                htmx.process(results.firstElementChild);
+                var inserted = results.firstElementChild;
+                htmx.process(inserted);
                 // insertAdjacentHTML fires no htmx:afterSwap, so mirror the
                 // session tags / reading status into the new card by hand.
                 syncDefaultTags();
@@ -566,16 +703,9 @@ function scanPage() {
                     return;
                 }
 
-                this.scanResult = {
-                    ok: outcome.ok,
-                    warn: outcome.warn,
-                    info: outcome.info,
-                    label: outcome.label || t('done'),
-                    title: outcome.title,
-                    authors: outcome.authors,
-                    cover: outcome.cover ? outcome.cover.replace(/^\//, '') : null,
-                    isbn: code
-                };
+                // An item found and not filed: the overlay asks, and the camera stays.
+                overlayCard = outcome.status === 'scan_check' ? inserted : null;
+                this.scanResult = this.overlayResult(outcome, card, code);
 
                 // The server recorded the scan into the open audit; refresh
                 // the strip's counts (the typed path does this on afterSwap).
@@ -586,6 +716,7 @@ function scanPage() {
             } finally {
                 // First, so a missing scan-sound.js cannot leave the spinner up.
                 this.scanLoading = false;
+                announceOverlay(this.scanResult);
                 playScanSound(scanSoundFor(outcome));
             }
         }

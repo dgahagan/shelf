@@ -113,7 +113,7 @@
         {%- endif %}
         <input type="hidden" name="reading_status" class="reading-status-sync" value="">
         <button type="submit"
-                class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs font-medium hover:border-shelf-accent transition-colors">
+                class="px-3 py-1.5 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-xs font-medium wrap-anywhere hover:border-shelf-accent transition-colors">
             {{ _('File as "%(title)s" without details', title=fallback_title) }}
         </button>
     </form>
@@ -127,7 +127,7 @@
 {% elif seasons_missing %}
 <p class="text-sm text-shelf-muted" data-seasons-missing>{{ _('TMDb has no seasons for this series.') }}</p>
 {% elif query %}
-<p class="text-sm text-shelf-muted">{{ _('No movies found for "%(query)s". Try a different search.', query=query) }}</p>
+<p class="text-sm text-shelf-muted wrap-anywhere">{{ _('No movies found for "%(query)s". Try a different search.', query=query) }}</p>
 <button type="button" data-manual-add
         data-manual-add-title="{{ query }}"
         data-manual-add-type="dvd"
@@ -152,7 +152,7 @@
     {%- elif tv_status %}
     {% with search_status=tv_status, search_provider=tv_provider %}{% include "fragments/search_status_notice.html" %}{% endwith %}
     {%- else %}
-    <p class="text-sm text-shelf-muted">{{ _('No TV series found for "%(query)s".', query=query) }}</p>
+    <p class="text-sm text-shelf-muted wrap-anywhere">{{ _('No TV series found for "%(query)s".', query=query) }}</p>
     {%- endif %}
 </section>
 {%- endif %}

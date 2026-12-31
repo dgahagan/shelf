@@ -1018,8 +1018,8 @@ def test_camera_overlay_reads_the_right_fields_through_a_real_scan_with_a_notice
 def test_a_cover_less_overlay_result_requests_no_cover(live_server, authed_page):
     """`x-show` hides the element; it does not stop `:src` from evaluating.
 
-    `scan.js:242` assigns `cover: null` whenever the card carries no cover, so
-    the unguarded binding `'/' + scanResult.cover` produced the string
+    scan.js assigns `cover: null` whenever the card carries no cover, so an
+    unguarded binding that built a path from it produced the string
     `/null` and the browser fetched it — a 404 on every camera scan of a
     cover-less result. Alpine removes an attribute bound to `null`, so the
     guarded binding emits no `src` at all.
@@ -1054,7 +1054,7 @@ def test_an_overlay_result_with_a_cover_still_requests_it(live_server, authed_pa
         "() => { const root = document.querySelector('[x-data=\"scanPage\"]');"
         " Alpine.$data(root).cameraActive = true;"
         " Alpine.$data(root).scanResult = {ok: true, warn: false, label: 'added',"
-        "     title: 'Goodfellas', authors: null, cover: 'covers/7.jpg',"
+        "     title: 'Goodfellas', authors: null, cover: '/covers/7.jpg',"
         "     isbn: '085391163121'}; }"
     )
     cover = authed_page.locator("img[alt=''][src='/covers/7.jpg']")
@@ -1279,7 +1279,7 @@ def _assert_exactly_one_toast(pg, polls: int = 5, gap_ms: int = 100) -> None:
     entirely: the server's `HX-Trigger` toast and the client's
     `htmx:afterRequest` toast land on different ticks, so whichever arrives
     first satisfies a count taken the moment it appears. Toasts start fading
-    at 2700ms and are removed at 3000ms (`app.js` `showToast`), so a ~500ms
+    at 2700ms and are removed at 3000ms, errors 5 s later (`app.js` `showToast`), so a ~500ms
     window is comfortably inside the lifetime of a legitimate single toast.
     """
     for i in range(polls):
@@ -1614,6 +1614,53 @@ def test_every_scan_status_toasts_non_empty_text(live_server, authed_page, statu
         f"{status} toasted type {toast['type']!r}, expected {expected_type!r}"
     )
     assert_page_clean(authed_page)
+
+
+_UNBROKEN = "W" * 126
+
+
+def _unbroken(value):
+    """The same context with every text on the card as one long word."""
+    if isinstance(value, dict):
+        return {k: v if k in ("id", "isbn13", "barcode_ean") else _unbroken(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_unbroken(v) for v in value]
+    return _UNBROKEN if value and isinstance(value, str) else value
+
+
+def _long_cards():
+    keep = {"media_type", "mode", "deleted_at", "source", "raw_barcode", "page_owner"}
+    for status, ctx in _STATUS_CASES.items():
+        long = {k: v if k in keep else _unbroken(v) for k, v in ctx.items()}
+        yield status, _render_status_card(status, isbn=_UNBROKEN, **long)
+    get = template_env().get_template
+    yield "magazine search", get("fragments/periodical_assisted_results.html").render(
+        candidates=[{"title": _UNBROKEN, "publisher": _UNBROKEN, "google_volume_id": "v"}], raw_barcode="977")
+    yield "film choice", get("fragments/dvd_search_results.html").render(
+        from_scan=True, status="film_choice", fallback_title=_UNBROKEN,
+        results=[{"title": _UNBROKEN, "kind": "movie", "tmdb_id": 1}])
+    yield "no film", get("fragments/dvd_search_results.html").render(query=_UNBROKEN)
+
+
+def test_no_scan_card_widens_a_phone_page(live_server, authed_page):
+    """One word of 126 letters, in every text a card can show."""
+    page = authed_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{live_server['url']}/scan")
+    page.wait_for_load_state("networkidle")
+    wide = {}
+    for name, card in _long_cards():
+        over = page.evaluate("""(html) => {
+            const list = document.querySelector('#scan-results');
+            list.innerHTML = html;
+            const root = document.documentElement;
+            return [root.scrollWidth - root.clientWidth, list.textContent.includes('W'.repeat(126))];
+        }""", card)
+        # Only the older barcode's question shows no text of the reader's or a provider's.
+        assert over[1] or name == "legacy_incomplete", name
+        if over[0] > 0:
+            wide[name] = over[0]
+    assert wide == {}
 
 
 _MOVED_DETAIL = "Office Shelf \u2192 Loft Box"
@@ -2413,6 +2460,34 @@ def test_look_it_up_refuses_an_empty_supplement_without_posting(
         "() => document.querySelector('input[name=\"legacy_supplement\"]')"
         ".checkValidity()"
     ) is False
+    assert_page_clean(authed_page)
+
+
+def test_an_unproved_older_book_is_confirmed_with_add(live_server, authed_page):
+    """#340: one match under a publisher number no real book proved is shown
+    first. Its Add sends the ISBN shown, with the whole barcode."""
+    card = _render_status_card(
+        "legacy_ambiguous", isbn="07678300395826000", legacy_unproved=True,
+        legacy_candidates=[{"isbn13": "9780553260007", "isbn10": "0553260006",
+                            "title": "A Bantam Book", "authors": "A. Author"}])
+    posts = []
+
+    def answer(route):
+        posts.append(route.request.post_data)
+        route.fulfill(status=200, content_type="text/html", body=card if len(posts) == 1
+                      else _render_status_card("added", title="A Bantam Book", item_id=7))
+
+    _open_scan_in_mode(authed_page, live_server, "Add")
+    authed_page.route("**/api/scan", answer)
+    authed_page.fill("#isbn-input", "07678300395826000")
+    with authed_page.expect_response(lambda r: "/api/scan" in r.url):
+        authed_page.press("#isbn-input", "Enter")
+    shown = authed_page.locator("#scan-results [data-scan-status=legacy_ambiguous]")
+    expect(shown.locator("[data-scan-title]")).to_have_text("Is this the book in your hand?")
+    with authed_page.expect_response(lambda r: "/api/scan" in r.url):
+        shown.get_by_text("Add", exact=True).click()
+    expect(authed_page.locator("#scan-results [data-scan-status=added]")).to_be_visible()
+    assert "9780553260007" in posts[1] and "07678300395826000" in posts[1]
     assert_page_clean(authed_page)
 
 

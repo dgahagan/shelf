@@ -1,12 +1,14 @@
-"""Store mode: offline-capable PWA for "do I own this?" checks in bookstores.
+"""Store mode: offline-capable PWA for "do I own this?" checks in shops.
 
 See .devdocs/archive/completed/PWA_STORE_MODE.md. The /store page and its assets are
 precached by the service worker (static/sw.js); library data is fetched from
 /api/store/data and kept in localStorage on the device; barcodes scanned
 offline for unknown books queue locally and are flushed to /api/store/queue
-when the device is back online.
+when the device is back online. The barcode of any other unknown product (a
+disc, a game) is only checked, never queued: `joinsQueue` in static/js/store.js.
 """
 import logging
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,14 +21,17 @@ from app import i18n
 from app.auth import require_role
 from app.i18n import NC_
 from app.features import require_feature
-from app.config import HTTP_TIMEOUT
-from app.database import get_db, get_setting
+from app.config import HTTP_TIMEOUT, MEDIA_TYPES
+from app.database import get_db, get_game_platforms, get_setting
 from app.json_body import json_object
+from app.services import barcode_resolve
 from app.services import covers
 from app.services import cross_library
+from app.services import disc_format
 from app.services import isbn as isbn_svc
 from app.services import isbn_holder
 from app.services import lists
+from app.services import price_links
 from app.services import restore_report
 from app.services import upc as upc_svc
 from app.services.item_write import insert_item, update_item_fields
@@ -43,9 +48,12 @@ QUEUE_BATCH_LIMIT = 50
 # bounded here rather than trusting the client's string length.
 _RAW_CODE_MAX = 32
 
-#: Titles of a queued scan that is no usable ISBN (library language, G58).
+#: Title of a queued scan that is no usable ISBN (library language, G58).
 UNREADABLE = NC_("item", "Unreadable barcode")
-NOT_AN_ISBN = NC_("item", "Not a book barcode (ISBN)")
+
+#: Codes of no book beside the 12 and 13 digits of `detect_barcode_type`: the
+#: eight digits on small goods, and a magazine with its 2 or 5 extra digits.
+_SHORT_OR_MAGAZINE = re.compile(r"\d{8}|977\d{12}|977\d{15}")
 
 
 @router.get("/store")
@@ -62,36 +70,61 @@ async def service_worker():
     return FileResponse(_STATIC_DIR / "sw.js", media_type="application/javascript")
 
 
+def _kind(row, platforms: dict[str, str]) -> str | None:
+    """What an item is, as the device shows it beside the title: a film's disc
+    format when it is recorded, a game's type and platform, else the type. None
+    for a plain book. In the viewer's language, and fixed until the next fetch."""
+    media_type = row["media_type"]
+    if media_type == "book":
+        return None
+    label = (disc_format.label(row["disc_format"]) if media_type == "dvd" else "") \
+        or i18n.gettext(MEDIA_TYPES.get(media_type, media_type))
+    if media_type == "video_game" and row["platform"]:
+        label += " · " + platforms.get(row["platform"], row["platform"])
+    return label
+
+
 @router.get("/api/store/data")
 async def store_data(request: Request, _=Depends(require_role("viewer")),
                      __=Depends(require_feature("store"))):
-    """Compact offline dataset: every owned or wishlisted item with an ISBN,
-    plus all barcode forms it can be matched by (stored ISBN/ISBN-10 and
-    their conversions). A row that is neither owned nor wishlisted is not in
-    the library on this device either — scanning it in a shop means "I want
-    this", which the flush below turns into wishlist membership.
+    """Compact offline dataset: every owned or wishlisted item, plus all barcode
+    forms it can be matched by (stored ISBN/ISBN-10 and their conversions, and
+    the UPC/EAN in 13 and 12 digits). An item with no code has `codes: []` and
+    is there for the title search. A row that is neither owned nor wishlisted
+    is not in the library on this device either — scanning such a book in a
+    shop means "I want this", which the flush below turns into wishlist
+    membership.
+
+    `kind` (`_kind`) is left out for a plain book. `barcodes` tells the page
+    that this list holds more than ISBNs: one stored on the device by an older
+    release does not have it, and must not answer "not in library" for a disc.
+    `price_links` are the shops' addresses the page fills in (`price_links.for_store`).
 
     `elsewhere` lists the user's other libraries that own a coded item, each as
     `{"name", "codes"}` from `cross_library.owned_codes` (no titles), so an
     offline miss can say "Also in <library>"; a failed read of one leaves it out."""
     with get_db() as db:
         rows = db.execute(
-            "SELECT i.title, i.authors, i.owned, i.isbn, i.isbn10 FROM items_live i "
-            "WHERE (i.isbn IS NOT NULL OR i.isbn10 IS NOT NULL) "
-            f"AND (i.owned = 1 OR {lists.WISHLISTED_SQL})"
+            "SELECT i.title, i.authors, i.owned, i.isbn, i.isbn10, i.upc, "
+            "i.media_type, i.disc_format, i.platform FROM items_live i "
+            f"WHERE i.owned = 1 OR {lists.WISHLISTED_SQL}"
         ).fetchall()
+        platforms = get_game_platforms(db)
+        shops = price_links.for_store(db)
 
     items = []
     for r in rows:
-        codes = isbn_svc.match_codes(r["isbn"], r["isbn10"])
-        if not codes:
-            continue
-        items.append({
+        item = {
             "title": r["title"],
             "authors": r["authors"],
             "owned": bool(r["owned"]),
-            "codes": codes,
-        })
+            "codes": sorted({*isbn_svc.match_codes(r["isbn"], r["isbn10"]),
+                             *upc_svc.match_codes(r["upc"])}),
+        }
+        kind = _kind(r, platforms)
+        if kind:
+            item["kind"] = kind
+        items.append(item)
 
     user = request.state.user
     # Opens its own scoped connections, so only after the block above closed (G112).
@@ -100,6 +133,8 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "household_id": user["household_id"],
         "user_id": user["id"],
+        "barcodes": True,
+        "price_links": shops,
         "count": len(items),
         "items": items,
         "elsewhere": elsewhere,
@@ -114,7 +149,54 @@ def _result(raw, isbn, status, owned, **extra):
 
 
 def _existing_row_result(raw, isbn13):
-    """Answer a code whose book is already in the collection, or None.
+    """Answer a code whose book is already in the collection, or None."""
+    def find(db):
+        forms = isbn_holder.stored_forms(db, isbn13)
+        return db.execute(
+            f"SELECT i.id, i.title, i.owned, i.media_type, {lists.WISHLISTED_SQL} AS wishlisted "
+            "FROM items_live i WHERE i.media_type = 'book' "
+            f"AND i.isbn IN ({', '.join('?' for _ in forms)}) "
+            "ORDER BY i.isbn IS NOT ?, i.id LIMIT 1",
+            (*forms, isbn13),
+        ).fetchone()
+
+    return _held_result(raw, isbn13, find)
+
+
+def _is_no_book(raw) -> bool:
+    """Whether a queued code is no book's by its digits alone, misread or not.
+    `barcodeClass` in static/js/store.js queues none of these."""
+    return (upc_svc.detect_barcode_type(raw) == "upc"
+            or _SHORT_OR_MAGAZINE.fullmatch(upc_svc.normalize_barcode(raw)) is not None)
+
+
+def _existing_product_result(raw):
+    """Answer a product barcode (a disc, a game) that an item here holds, of any
+    type, or None. The owned item wins, as it does on the device."""
+    codes = upc_svc.match_codes(raw)
+    if not codes:
+        return None
+
+    def find(db):
+        return db.execute(
+            f"SELECT i.id, i.title, i.owned, i.media_type, {lists.WISHLISTED_SQL} AS wishlisted "
+            f"FROM items_live i WHERE i.upc IN ({', '.join('?' for _ in codes)}) "
+            "ORDER BY i.owned DESC, wishlisted DESC, i.id LIMIT 1",
+            codes,
+        ).fetchone()
+
+    return _held_result(raw, upc_svc.normalize_upc(raw), find)
+
+
+def _in_trash(raw) -> bool:
+    """Whether an item in Trash holds a product barcode that no live item holds. Only
+    for the queue route: its editor sees every item of the library in Trash."""
+    match = barcode_resolve.resolve(raw) if upc_svc.match_codes(raw) else None
+    return bool(match and match["deleted_at"])
+
+
+def _held_result(raw, code, find):
+    """The answer for the row `find(db)` reads, or None when it reads none.
 
     A row that is neither owned nor wishlisted gains wishlist membership; the
     scan means "I want this".
@@ -128,14 +210,7 @@ def _existing_row_result(raw, isbn13):
     # be acted on blind.
     with get_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        forms = isbn_holder.stored_forms(db, isbn13)
-        existing = db.execute(
-            f"SELECT i.id, i.title, i.owned, {lists.WISHLISTED_SQL} AS wishlisted "
-            "FROM items_live i WHERE i.media_type = 'book' "
-            f"AND i.isbn IN ({', '.join('?' for _ in forms)}) "
-            "ORDER BY i.isbn IS NOT ?, i.id LIMIT 1",
-            (*forms, isbn13),
-        ).fetchone()
+        existing = find(db)
         if existing and not existing["owned"] and not existing["wishlisted"]:
             # No `logger.*`/`_log_scan` in here — G3.
             update_item_fields(db, existing["id"], {"wishlisted": True})
@@ -143,11 +218,12 @@ def _existing_row_result(raw, isbn13):
     if not existing:
         return None
     if newly_wishlisted:
-        items_common._log_scan(isbn13, "book", "wishlisted", existing["id"], "wishlist")
+        items_common._log_scan(code, existing["media_type"], "wishlisted",
+                               existing["id"], "wishlist")
         status = "wishlisted"
     else:
         status = "duplicate"
-    return _result(raw, isbn13, status, existing["owned"],
+    return _result(raw, code, status, existing["owned"],
                    title=existing["title"], item_id=existing["id"])
 
 
@@ -163,6 +239,14 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
     same way, without an ISBN, rather than dropped: the client removes a
     flushed code from its queue, so returning a bare refusal would lose the
     scan outright.
+
+    A barcode that is no book's (a disc, a game) is only answered, never filed.
+    The page no longer queues those, but one from an older release did, and an
+    old copy of it still can (G239). One that an item here holds is answered as
+    that item. The others are in `unknown`, as received, and not in `results`:
+    the page takes them off its queue and names them on screen, while an older
+    page, which would call every result a wish, does not know the key and keeps
+    them in its queue (G73). `trashed` repeats those of them that an item in Trash holds.
     """
     from app.routers import items_common
 
@@ -190,11 +274,20 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
         hc_token = get_setting(db, "hardcover_token") or None
         google_api_key = get_setting(db, "google_books_api_key") or None
 
-    results = []
+    results, unknown, trashed = [], [], []
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         for raw in isbns:
             pair = isbn_svc.canonical_isbn_pair(raw)
             if pair is None:
+                if _is_no_book(raw):
+                    existing_result = _existing_product_result(raw)
+                    if existing_result is not None:
+                        results.append(existing_result)
+                    else:
+                        unknown.append(raw)
+                        if _in_trash(raw):
+                            trashed.append(raw)
+                    continue
                 # #54's funnel refuses this code, but this route's promise is
                 # that a queued scan is never lost: the user scanned it in a
                 # shop and has no other record of it. Keep it as a bare
@@ -204,12 +297,8 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                 # Before #54 a bad check digit passed the permissive
                 # `to_isbn13` and landed here as a normal add.
                 label = raw.strip()[:_RAW_CODE_MAX] or "(empty)"
-                # A valid product code that is no ISBN (a game, a puzzle) read
-                # perfectly; only a misread ISBN is "unreadable". The title is
-                # stored data, so it is in the library's language.
-                heading = (i18n.library_pgettext("item", NOT_AN_ISBN)
-                           if upc_svc.detect_barcode_type(label) == "upc"
-                           else i18n.library_pgettext("item", UNREADABLE))
+                # The title is stored data, so it is in the library's language.
+                heading = i18n.library_pgettext("item", UNREADABLE)
                 with get_db() as db:
                     item_id = insert_item(
                         db,
@@ -334,4 +423,4 @@ async def store_queue(request: Request, _=Depends(require_role("editor")),
                 results.append(_result(raw, isbn13, "added_bare", False,
                                        item_id=item_id))
 
-    return {"results": results}
+    return {"results": results, "unknown": unknown, "trashed": trashed}

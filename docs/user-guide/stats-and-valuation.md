@@ -9,7 +9,7 @@ image you can share (see [Wrap-ups](#wrap-ups)). While you
 reader's: Stats and the wrap-up count their reading, not yours. The page shows:
 
 - **Finished in <year>** — how many times you finished something this year,
-  split into read · watched · played; a part with nothing in it is left out
+  split into read · watched · played · completed (puzzles); a part with nothing in it is left out
 - **Reading goal** — how many books you want to finish this year, and how far
   you are (see [Reading goal](#reading-goal))
 - **Books read per year** — how many books you finished in each year. Only
@@ -139,7 +139,7 @@ no image.
 The image shows:
 
 - the period, and how many times you finished something in it, split into
-  read · watched · played. Re-reads count, as they do
+  read · watched · played · completed (puzzles). Re-reads count, as they do
   [everywhere on Stats](#what-counts-as-finished)
 - how many items were added to the library
 - the top author of the period, when at least two different items are by that

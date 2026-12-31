@@ -81,8 +81,8 @@ Library, and thinner otherwise.
 - **A translated interface.** In progress. It is on by default, and the French,
   German, Italian and Simplified Chinese catalogs have landed. Each user can pick a
   language or follow the browser; `SHELF_DEFAULT_LANGUAGE` sets the language
-  for everyone else. The German pages are translated. Notifications and the server log are still
-  English. About half of the text is still English in
+  for everyone else. The German pages are translated. Notifications go out in their reader's
+  language. The server log is still English. About half of the text is still English in
   French, about a third in Italian and about a quarter in Simplified Chinese.
   Translating happens
   in the browser on [Weblate](https://hosted.weblate.org/engage/shelf-library/),
@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
-| [0.165.1](https://github.com/dgahagan/shelf/releases/tag/v0.165.1) | **Simplified Chinese is complete again.** About a thousand texts added since 0.120.0 are translated, a contribution by [@litong5969](https://github.com/litong5969). |
-| [0.165.0](https://github.com/dgahagan/shelf/releases/tag/v0.165.0) | **Search by the words you remember.** Browse finds "willow and maple" as *Maple & Willow Together*: any order, no accents, punctuation or small words to worry about, and the best match first. An idea and a contribution by [@danjurgens](https://github.com/danjurgens). |
-| [0.164.3](https://github.com/dgahagan/shelf/releases/tag/v0.164.3) | **A refused edit keeps what you typed.** The reason stands directly above **Save**, and your text and a chosen cover file stay. **Fetch synopsis** tells you when a source did not answer, and a magazine result that cannot be used leaves the other results on the page. |
-| [0.164.2](https://github.com/dgahagan/shelf/releases/tag/v0.164.2) | **A task that cannot start says why.** When Shelf refuses a sync, an import or a search for missing covers, the page no longer says only *Connection lost*. It tells you that you are signed out, that you are no longer allowed to do this, or how many seconds to wait. |
-| [0.164.1](https://github.com/dgahagan/shelf/releases/tag/v0.164.1) | **Upcoming releases shows every volume.** The page stopped after 500 rows; it now has **Previous** and **Next**. A search for a missing synopsis or cover says "skipped" when you changed the item meanwhile, and a game no longer ends up with "5 to 4 players". |
+| [0.176.0](https://github.com/dgahagan/shelf/releases/tag/v0.176.0) | **Small points from five test drives.** Trash offers Restore for more barcodes, a finish date can no longer be in the future, and the scan card names the shelf of a bought book. |
+| [0.175.0](https://github.com/dgahagan/shelf/releases/tag/v0.175.0) | **Long series are complete.** Shelf now sees every volume of a series such as Discworld, and a book you buy goes to the shelf of its series. |
+| [0.174.0](https://github.com/dgahagan/shelf/releases/tag/v0.174.0) | **Ten small faults.** Trash says what it restored, Store Mode says when you must sign in, and puzzles and games have their own words for an earlier finish. |
+| [0.173.0](https://github.com/dgahagan/shelf/releases/tag/v0.173.0) | **Jigsaw puzzles.** A type of their own, with brand and pieces, by hand or by barcode. Notifications come in the language of the person who gets them. |
+| [0.172.0](https://github.com/dgahagan/shelf/releases/tag/v0.172.0) | **Shelf's messages, spoken.** A screen reader now hears notices, refusals, scan results and Store Mode's answer. Browse shows each person only the bulk actions that work for them. |
 ---
 
 ## Suggesting something

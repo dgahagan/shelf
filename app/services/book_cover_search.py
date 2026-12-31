@@ -16,6 +16,7 @@ import httpx
 from app import i18n
 from app.services import googlebooks, isbn as isbn_svc, outbound, provider_result
 from app.services.openlibrary import WORK_KEY
+from app.services.provider_fields import objects, record, text
 
 logger = logging.getLogger(__name__)
 
@@ -36,14 +37,14 @@ def _matching_isbn(identifiers, wanted: str) -> bool:
 
 def _google_candidates(data: dict, *, wanted: str | None) -> list[dict]:
     candidates = []
-    for volume in data.get("items", [])[:5]:
-        info = volume.get("volumeInfo") or {}
-        images = info.get("imageLinks") or {}
-        thumbnail = images.get("thumbnail") or images.get("smallThumbnail")
-        url = images.get("large") or images.get("medium") or thumbnail
-        if not isinstance(url, str) or not isinstance(thumbnail, str):
+    for volume in objects(data.get("items"))[:5]:
+        info = record(volume.get("volumeInfo"))
+        images = record(info.get("imageLinks"))
+        thumbnail = text(images.get("thumbnail")) or text(images.get("smallThumbnail"))
+        url = text(images.get("large")) or text(images.get("medium")) or thumbnail
+        if not thumbnail:
             continue
-        identifiers = info.get("industryIdentifiers") or []
+        identifiers = objects(info.get("industryIdentifiers"))
         exact = bool(wanted and _matching_isbn(identifiers, wanted))
         if wanted and not exact:
             continue

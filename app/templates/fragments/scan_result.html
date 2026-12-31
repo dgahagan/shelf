@@ -2,14 +2,23 @@
 <div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4"
      data-scan-status="{{ status }}">
     <div class="flex items-start gap-3">
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 wrap-anywhere">
+            {# legacy_unproved: one match, from a publisher number no real book has
+               confirmed yet, so the user checks it before anything is filed (#340). #}
+            {% if legacy_unproved %}
+            <p class="font-medium" data-scan-title>{{ _('Is this the book in your hand?') }}</p>
+            <p class="text-sm text-shelf-muted mt-1" data-scan-detail>
+                {{ _('Shelf worked this out from an older book barcode, and it may be wrong. Nothing is saved until you confirm. Shelf will then remember this barcode.') }}
+            </p>
+            {% else %}
             <p class="font-medium" data-scan-title>{{ _('Which book is this?') }}</p>
             <p class="text-sm text-shelf-muted mt-1" data-scan-detail>
                 {{ _('Older book barcode matches more than one book. Choose the exact title printed on this copy; Shelf will remember this barcode.') }}
             </p>
+            {% endif %}
         </div>
         <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-shelf-warning/20 text-shelf-warning"
-              data-scan-badge>{{ _('choose') }}</span>
+              data-scan-badge>{% if legacy_unproved %}{{ _('check') }}{% else %}{{ _('choose') }}{% endif %}</span>
     </div>
 
     <div class="space-y-2 mt-4">
@@ -32,18 +41,21 @@
             <input type="hidden" name="fill_entry" value="{{ fill_entry }}">
             {%- endif %}
             <button type="submit"
-                    class="w-full text-left bg-shelf-bg border border-shelf-border rounded-lg px-4 py-3 hover:border-shelf-accent hover:bg-shelf-hover transition-colors">
+                    class="w-full text-left wrap-anywhere bg-shelf-bg border border-shelf-border rounded-lg px-4 py-3 hover:border-shelf-accent hover:bg-shelf-hover transition-colors">
                 <span class="block font-medium text-shelf-text">{{ candidate.title }}</span>
                 {% if candidate.authors %}
                 <span class="block text-sm text-shelf-muted mt-0.5">{{ candidate.authors }}</span>
                 {% endif %}
                 <span class="block text-xs text-shelf-muted mt-1">{{ _('ISBN %(isbn)s', isbn=candidate.isbn10 or candidate.isbn13) }}</span>
+                {% if legacy_unproved %}
+                <span class="inline-block mt-3 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm font-medium">{% if mode in ('add', 'wishlist') %}{{ _('Add') }}{% else %}{{ _('Yes, this book') }}{% endif %}</span>
+                {% endif %}
             </button>
         </form>
         {% endfor %}
     </div>
 
-    <p class="text-xs text-shelf-muted mt-3">{{ _('If none matches, scan the printed ISBN instead.') }}</p>
+    <p class="text-xs text-shelf-muted mt-3">{% if legacy_unproved %}{{ _('If it is another book, scan the printed ISBN instead.') }}{% else %}{{ _('If none matches, scan the printed ISBN instead.') }}{% endif %}</p>
     {%- if fill_session_id %}
     {% include "fragments/fill_decide_later.html" %}
     {%- endif %}
@@ -53,10 +65,10 @@
 <div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4"
      data-scan-status="{{ status }}">
     <div class="flex items-start gap-3">
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 wrap-anywhere">
             <p class="font-medium" data-scan-title>{{ _('Older book barcode: five more digits needed') }}</p>
             <p class="text-sm text-shelf-muted mt-1" data-scan-detail>
-                {{ _('This UPC is shared by many Scholastic-era titles. The five digits printed to the right of the barcode say which book — type them and Shelf will look it up.') }}
+                {{ _('Many older books share this barcode. The five small digits to the right of it say which book this is. Type them and Shelf will look it up.') }}
             </p>
         </div>
         <span class="text-xs px-2 py-1 rounded-full shrink-0 bg-shelf-warning/20 text-shelf-warning"
@@ -67,7 +79,7 @@
     {# G58/G62: a boolean state the router set, with the copy written here —
        and a plain paragraph, never `data-scan-error`, which would replace the
        whole toast and read this card as a failure. #}
-    <p class="text-sm text-shelf-error mt-3">{{ _('Enter exactly five digits.') }}</p>
+    <p role="alert" class="text-sm text-shelf-error mt-3">{{ _('Enter exactly five digits.') }}</p>
     {% endif %}
 
     <form hx-post="{{ base_path }}{{ scan_action|default('/api/scan', true) }}" hx-target="closest .scan-result" hx-swap="outerHTML" class="mt-4 flex gap-2">{# base-path: ok — scan_action stays prefix-free (shelf_fill.py passes its own); base_path is prepended outside it #}
@@ -81,6 +93,10 @@
         {% if reading_status %}<input type="hidden" name="reading_status" value="{{ reading_status }}">{% endif %}
         {%- if fill_entry %}
         <input type="hidden" name="fill_entry" value="{{ fill_entry }}">
+        {%- endif %}
+        {%- if check %}
+        {# The digits are not a check of the book they name, so that scan asks too. #}
+        <input type="hidden" name="check" value="1">
         {%- endif %}
         {# `required` and not `pattern` alone: pattern does not reject an empty
            value, so without it "Look it up" on an untouched field posts and the
@@ -132,7 +148,7 @@
         {% else %}
         <div class="w-12 h-16 bg-shelf-hover rounded-sm flex items-center justify-center text-shelf-muted text-lg">?</div>
         {% endif %}
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 wrap-anywhere">
             <p class="font-medium font-mono" data-scan-title>{{ isbn }}</p>
             <p class="text-sm text-shelf-muted">{{ message }}{% if preview_cover %} {{ _('(cover found on Amazon)') }}{% endif %}</p>
             {# G58: a state name and a bare provider name from the router, the
@@ -242,7 +258,7 @@
     </div>
     {% endif %}
 
-    <div class="flex-1 min-w-0">
+    <div class="flex-1 min-w-0 wrap-anywhere">
         {# Statuses with a title link #}
         {% if status in ('added', 'wishlisted', 'duplicate', 'copy_added', 'checked_out', 'returned', 'moved', 'confirmed', 'relocated', 'found', 'marked_read', 'already_checked_out', 'not_checked_out', 'elsewhere', 'promoted', 'restored', 'in_trash', 'copy_left') %}
         <p class="font-medium truncate" data-scan-title>
@@ -267,7 +283,10 @@
         <a href="{{ base_path }}/trash" data-testid="scan-copy-in-trash"
            class="inline-block mt-2 px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">{{ _('Open Trash') }}</a>
         {% elif status == 'in_trash' %}
-        <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('In Trash since %(date)s &mdash; restore it to lend, move or rate it', date=(deleted_at or '')[:10]) }}</p>
+        <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('In Trash since %(date)s', date=(deleted_at or '')[:10]) if mode in ('add', 'wishlist') else _('In Trash since %(date)s &mdash; restore it to lend, move or rate it', date=(deleted_at or '')[:10]) }}</p>
+        {% if mode == 'add' and not owned %}
+        <p class="text-xs text-shelf-muted" data-testid="in-trash-wish">{{ _('It was not marked owned. Restore it, then scan it again if you have it now.') }}</p>
+        {% endif %}
         {# A side-trip to a fixed route, so it does not read scan_action
            (G103): it restores this item whatever mode the scan ran in, and the
            route answers with the `restored` card in this card's place. #}
@@ -287,6 +306,9 @@
         <p class="text-xs text-shelf-muted">{{ _('Added to wishlist') }} &middot; {{ _('%(type)s via manual', type=media_type_label) if source == 'manual' else _('%(type)s via %(source)s', type=media_type_label, source=source) }}</p>
         {% elif status == 'promoted' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Now owned &mdash; was on your wishlist') }}</p>
+        {% if series_location %}
+        <p class="text-xs text-shelf-muted" data-testid="scan-series-location">{{ _('Location: %(place)s, the default location of its series', place=series_location) }}</p>
+        {% endif %}
         {% elif status == 'duplicate' %}
         {# The three labels are exclusive: ownership picks one. "Already in
            collection" is the owned claim, so a wishlist item never shows it.

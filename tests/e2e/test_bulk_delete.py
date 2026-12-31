@@ -282,8 +282,7 @@ def test_access_lost_partway_is_said_beside_the_true_count(browse):
     """The auth stage's 403 carries its own event. Its sentence must hold for a
     run whose first move stands, so it speaks of this request only."""
     b = browse("Bdaccess")
-    gone = ("You no longer have access here. Shelf refused this request. "
-            "Reload the page to see why.")
+    gone = "You no longer have access here. Shelf refused this request."
     count = f"{_ONE_OF_THREE} Shelf did not allow it."
     b.route({1: lambda route: route.fulfill(
         status=403, body="No library membership",
