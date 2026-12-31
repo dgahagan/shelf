@@ -42,6 +42,7 @@ from app.services import price_alerts
 from app.services import tiling
 from app.services import buy_links as buy_links_svc
 from app.services import custom_links as custom_links_svc
+from app.services import price_links as price_links_svc
 from app.services import release_radar
 from app.services import series_completeness, series_defaults, series_list
 from app.services import local_day, wrapups
@@ -1017,6 +1018,7 @@ async def settings(request: Request, user=Depends(require_settings_access())):
             "release_radar_max_cap": release_radar.MAX_CAP,
             "buy_links_bookshop_hosts": buy_links_svc.BOOKSHOP_HOSTS,
             "buy_links_amazon_hosts": buy_links_svc.AMAZON_HOSTS,
+            "price_links_ebay_hosts": price_links_svc.EBAY_HOSTS,
             "custom_links_rows": custom_links_rows,
             "custom_links_max_name": custom_links_svc.MAX_NAME,
             "custom_links_max_url": custom_links_svc.MAX_URL,

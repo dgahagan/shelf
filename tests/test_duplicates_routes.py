@@ -63,6 +63,19 @@ class TestPage:
         assert (f"Groups larger than {duplicates.MAX_IDS} records can be merged "
                 "but not dismissed.") in group
 
+    @pytest.mark.parametrize("n, words", [(2, "I own both of these"), (3, "I own all of these")])
+    def test_the_box_is_there_empty_until_each_record_has_a_copy(self, admin_client, db, n, words):
+        ids, group = self._group_html(admin_client, db, n)
+        (box,) = re.findall(r"<input[^>]*data-dup-own-each[^>]*>", group)
+        assert "checked" not in box
+        assert words in group
+        for i in ids:
+            item_copies.add_copy(db, i)
+        db.commit()
+        html = admin_client.get("/duplicates").text
+        assert "data-dup-group " in html
+        assert "data-dup-own-each" not in html
+
     def test_admin_sees_both_lists(self, admin_client, db):
         a = _insert_item(db, title="Dune", isbn="0441013597")
         b = _insert_item(db, title="Dune", isbn="9780441013593")
@@ -71,8 +84,9 @@ class TestPage:
         assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 4
 
         html = admin_client.get("/duplicates").text
-        assert ("Merging keeps every physical copy — two records of one book become one "
-                "record with two copies. The merged-away record cannot be restored.") in html
+        assert ("Merging keeps every copy on record: two records you own, each with one copy or "
+                "only a location, become one record with two copies. Where Shelf cannot tell how many you own, it asks. "
+                "The merged-away record cannot be restored.") in html
         ident = html.split('data-dup-list="identifier"')[1].split('data-dup-list="title_author"')[0]
         title = html.split('data-dup-list="title_author"')[1].split('data-dup-list="dismissed"')[0]
         assert f'data-member-ids="{a},{b}"' in ident

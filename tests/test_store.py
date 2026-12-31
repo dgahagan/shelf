@@ -358,6 +358,19 @@ class TestStoreData:
         block = re.search(r'<div id="title-search-block"[^>]*class="([^"]*)"', page)
         assert "hidden" in block[1].split()
 
+    @pytest.mark.parametrize("box", ["price-links", "title-price-links"])
+    def test_the_price_links_wait_for_their_script(self, admin_client, box):
+        """The previous store.js fills nothing in, so the row must not show."""
+        page = admin_client.get("/store").text
+        assert "hidden" in re.search(rf'<p id="{box}"[^>]*class="([^"]*)"', page)[1].split()
+
+    def test_each_row_of_price_links_is_named_by_what_it_is_about(self, admin_client):
+        """Both hold a link of one name, so the group must tell them apart."""
+        page = admin_client.get("/store").text
+        names = re.findall(r'<p id="(?:title-)?price-links"[^>]*role="group" aria-labelledby="([^"]*)"', page)
+        assert names == ["verdict-title", "title-search-label"]
+        assert all(page.count(f'id="{name}"') == 1 for name in names)
+
     def test_viewer_can_read(self, client, viewer_user):
         from app.auth import create_token
         token = create_token(viewer_user["id"], viewer_user["username"], viewer_user["role"],

@@ -308,6 +308,32 @@ the item with exactly that title, then the ones you own. The search covers the
 library you are looking at, not your other libraries, and it does not know items
 that you neither own nor want.
 
+### Used prices
+
+Store Mode can link to eBay's list of **sold** items, so that you can see what a
+used one really sold for. The links are off until a server admin picks an eBay site
+under [Settings → Library → Used price links](settings.md#used-price-links). They
+then stand under every result, for books too:
+
+- **eBay sold, by barcode** searches for the barcode you scanned. Many sellers leave
+  the barcode out, so this list can be empty for a disc that sells every day.
+- **eBay sold, by title** is beside it when Shelf knows the title. It is also under
+  the title search, for the words you typed there, such as `heat blu-ray`. A title
+  alone finds every edition, so add the format to the words when it matters.
+
+Read the prices with care. The list has items in every condition, new ones
+included, and postage may be extra. Shelf shows no price and does not say what is
+a good one.
+
+The links need a connection, but not to your Shelf: your phone opens eBay itself.
+Without one, the page says *These links need a connection.* Nothing is sent until
+you open a link. eBay then gets the barcode or the words, and it may ask you to
+sign in. The links earn nothing for anyone here.
+
+A server admin can add other shops as a
+[custom link](settings.md#custom-links) that uses `{barcode}` and nothing else.
+After you change either setting, open the store page once online.
+
 ### Installing it as an app
 
 On the store page use the browser's **Add to Home Screen**. Shelf then launches

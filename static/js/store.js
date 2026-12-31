@@ -8,7 +8,7 @@
  * a later write succeeds, and the queue block says so.
  *
  * The cache holds two things: the active library's dataset (titles, authors,
- * owned/wishlist, what each item is) under DATA_KEY, in the short form of
+ * owned/wishlist, what each item is, the shops' addresses) under DATA_KEY, in the short form of
  * `packData`, and — under ELSEWHERE_KEY — the owned codes
  * of the user's other libraries, by library name only (no titles). The second
  * only adds an "Also in <library>" line to a miss; it is written after the
@@ -57,6 +57,7 @@
     var refreshedAt = 0;       // when the list last came in
     var missRefreshAt = 0;     // when an unknown product last asked for it
     var MISS_REFRESH_MS = 5 * 60 * 1000;
+    var priceLinks = [];       // [{name, url}], with {barcode} or {title} in the url
     var scanner = null;
     var lastScan = { code: null, at: 0 };
     var deferredInstall = null;
@@ -80,6 +81,7 @@
     function buildIndex(data) {
         index = {};
         items = data.items || [];
+        priceLinks = data.price_links || [];   // absent from a list an older release stored
         searchTexts = null;
         items.forEach(function (item) {
             (item.codes || []).forEach(function (code) {
@@ -139,6 +141,7 @@
         return {
             generated_at: stored.generated_at,
             barcodes: stored.barcodes,
+            price_links: stored.price_links,
             count: stored.rows.length,
             items: stored.rows.map(function (row) {
                 var codes = row.slice(4);
@@ -604,6 +607,13 @@
 
     // --- Verdict ----------------------------------------------------------
 
+    // The last digit of an EAN-13, from the twelve before it.
+    function checkDigit(ean) {
+        var sum = 0;
+        for (var i = 0; i < 12; i++) sum += Number(ean.charAt(i)) * (i % 2 ? 3 : 1);
+        return String((10 - sum % 10) % 10);
+    }
+
     // What a code is, by its digits alone. 'book' takes everything that is not
     // clearly something else, so an odd code is still kept for the server.
     function barcodeClass(code) {
@@ -613,9 +623,7 @@
         var magazine = /^977\d{10}(\d{2}|\d{5})?$/.test(code);
         if (!magazine && (!/^\d{12,13}$/.test(code) || /^97[89]\d{10}$/.test(code))) return 'book';
         var ean = magazine ? code.slice(0, 13) : (code.length === 12 ? '0' + code : code);
-        var sum = 0;
-        for (var i = 0; i < 13; i++) sum += Number(ean.charAt(i)) * (i % 2 ? 3 : 1);
-        if (sum % 10) return 'misread';
+        if (checkDigit(ean) !== ean.charAt(12)) return 'misread';
         return magazine ? 'magazine' : 'product';
     }
 
@@ -685,6 +693,7 @@
         label.classList.remove('text-shelf-success', 'text-shelf-warning', 'text-shelf-muted');
         title.textContent = ''; authors.textContent = ''; note.textContent = '';
 
+        renderPriceLinks();
         var hit = index[code];
         if (kind) {
             kind.textContent = (hit && hit.kind) || '';
@@ -839,6 +848,76 @@
         // Written only when it changes: written again, it is spoken again.
         if (note.textContent !== text) note.textContent = text;
         note.classList.toggle('hidden', !text);
+        renderPriceLinks();
+    }
+
+    // --- Price links ------------------------------------------------------
+    // Plain links to a shop: nothing is sent until one is opened, and the phone
+    // then goes there itself, so they work where Shelf cannot be reached.
+
+    // The address with its values in place, or '' when one of them is not known.
+    function filledIn(url, values) {
+        var whole = /^https?:\/\//i.test(url);
+        var filled = String(url).replace(/\{(barcode|title)\}/g, function (match, key) {
+            // Half an emoji, which encodeURIComponent throws on, is left out.
+            var value = (values[key] || '').replace(/[\ud800-\udfff]/gu, '');
+            if (!value) whole = false;
+            return encodeURIComponent(value);
+        });
+        return whole ? filled : '';
+    }
+
+    // The code as a shop lists it: without the 2 or 5 digits printed beside it, an
+    // ISBN-10 as the ISBN-13 of the barcode, a UPC without the zero in front.
+    function shopCode(code) {
+        var parts = /^(\d{12,13})(\d{2}|\d{5})$/.exec(code);
+        if (parts && checkDigit(parts[1].padStart(13, '0')) === parts[1].slice(-1)) code = parts[1];
+        if (code.length === 10) {
+            var isbn = '978' + code.slice(0, 9);
+            isbn += checkDigit(isbn);
+            if (shorterForms(isbn)[0] === code) code = isbn;
+        }
+        return code.replace(/^0(?=\d{12}$)/, '');
+    }
+
+    function renderPriceLinks() {
+        var hit = index[currentCode];
+        var search = $('title-search');
+        // A misread code names nothing.
+        var code = currentCode && (hit || barcodeClass(currentCode) !== 'misread')
+            ? shopCode(currentCode) : '';
+        // "Unknown \u2014 ISBN 978\u2026" is what an item is called until Shelf knows its title.
+        var title = hit && !/\d{10}/.test(hit.title) ? hit.title : '';
+        fillPriceLinks($('price-links'), { barcode: code, title: title });
+        fillPriceLinks($('title-price-links'), { title: search ? search.value.trim() : '' });
+    }
+
+    function fillPriceLinks(box, values) {
+        if (!box) return;   // an older copy of the page
+        var online = navigator.onLine;
+        var links = priceLinks.map(function (link) {
+            return { name: link.name, url: filledIn(link.url, values) };
+        }).filter(function (link) { return link.url; });
+        // Drawn only when it changes, so that a refresh does not take away a
+        // link that is about to be tapped.
+        var state = JSON.stringify([online, links]);
+        if (box.getAttribute('data-state') === state) return;
+        box.setAttribute('data-state', state);
+        box.classList.toggle('hidden', !links.length);
+        box.querySelector('[data-price-label]').classList.toggle('hidden', !online);
+        box.querySelector('[data-price-offline]').classList.toggle('hidden', online);
+        var list = box.querySelector('[data-price-list]');
+        list.textContent = '';
+        if (!online) return;
+        links.forEach(function (link) {
+            var a = document.createElement('a');
+            a.href = link.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.className = 'py-2 text-shelf-accent2 hover:underline wrap-anywhere';
+            a.textContent = link.name;
+            list.appendChild(a);
+        });
     }
 
     // --- Camera -----------------------------------------------------------
@@ -927,6 +1006,7 @@
         }
         parts.push(online ? t('online') : t('offline'));
         $('status-line').textContent = parts.join(' · ');
+        renderPriceLinks();
         renderQueue();
     }
 

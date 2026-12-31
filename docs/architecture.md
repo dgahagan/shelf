@@ -5174,6 +5174,13 @@ dismisses the line or scans something new. They are kept in
 older script does not know the key, so it keeps them in its queue, sends no second
 request in that flush, and the newer script clears them on its first sync.
 
+**Price links are addresses, never prices.** `price_links` in the same answer is
+`price_links.for_store`: `[{"name", "url"}]` with `{barcode}` or `{title}` still in
+the address. The eBay host comes from a fixed list; a custom link goes along when
+`{barcode}` is its only placeholder. `store.js` encodes the value, drops a link it
+has no value for, and draws plain links (`renderPriceLinks`). The server contacts
+no shop, and the service worker does not touch a request to another origin.
+
 **The dataset and the queue are per library.** The
 page carries the identity it was rendered for (`data-household-id`,
 `data-user-id`); the dataset lives under `shelf-store-data:<household>:<user>`,
@@ -5310,6 +5317,14 @@ router; `/api/dvds/add` and `/api/shelf-fill/film-pick` call its `pick_film`.
   item that never had a copy row its first copy, so its shelf is not lost. It
   reads the `owned` each record had before the pair was merged, so an unowned
   record's shelf does not become a copy.
+- **A copy nobody recorded is asked for, never inferred.** An owned record with
+  no copy and no location may be a second object or the same one entered twice.
+  `asks_own_each` says when that is open, for the box on the Duplicates page and
+  for the route alike. With `own_each: true` the route calls `give_each_a_copy`
+  before the first pair, so the new copies are moved and numbered like the rest.
+  One without a location stays secondary until `settle_primary`, after the last
+  pair, so that it cannot blank the item's location.
+  Anything but a JSON `true` means no. A file (`owned_objects`) never gets one.
 - **An identifier is copied only if its slot is free.** An ISBN or UPC a third
   live item holds is left out. One a trashed row holds, or an ISBN that is not
   valid, refuses the merge before that pair writes anything, and the route

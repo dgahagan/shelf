@@ -732,7 +732,7 @@ msgstr ""
 msgid "Dated progress, notes and quotes for what you are reading, private to you."
 msgstr ""
 
-#: app/features.py:218 app/templates/store.html:23
+#: app/features.py:218 app/templates/store.html:32
 msgid "Store Mode"
 msgstr ""
 
@@ -983,7 +983,7 @@ msgstr "Te veel verzoeken — probeer nogmaals in %(n)s s"
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:853
-#: app/routers/items.py:1345 app/routers/items_board_games.py:467
+#: app/routers/items.py:1355 app/routers/items_board_games.py:467
 #: app/routers/items_covers.py:301 app/routers/items_covers.py:349
 #: app/routers/items_covers.py:383 app/routers/items_covers.py:415
 #: app/routers/items_covers.py:464 app/routers/items_rating.py:60
@@ -1041,7 +1041,7 @@ msgstr ""
 msgid "Discover"
 msgstr ""
 
-#: app/nav.py:68 app/templates/fragments/settings/library.html:379
+#: app/nav.py:68 app/templates/fragments/settings/library.html:381
 #: app/templates/trash.html:2 app/templates/trash.html:6
 msgid "Trash"
 msgstr ""
@@ -1201,15 +1201,15 @@ msgstr ""
 #: app/routers/account.py:305 app/routers/account.py:370
 #: app/routers/account.py:375 app/routers/duplicates.py:65
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
-#: app/routers/items.py:937 app/routers/items.py:1038 app/routers/items.py:1539
+#: app/routers/items.py:937 app/routers/items.py:1042 app/routers/items.py:1549
 #: app/routers/journal.py:161 app/routers/komga.py:51 app/routers/komga.py:53
 #: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
 #: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
 #: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:185
 #: app/routers/settings.py:187 app/routers/settings.py:191
-#: app/routers/settings.py:640 app/routers/settings.py:642
-#: app/routers/settings.py:650 app/services/duplicates.py:393
-#: app/services/duplicates.py:398
+#: app/routers/settings.py:653 app/routers/settings.py:655
+#: app/routers/settings.py:663 app/services/duplicates.py:398
+#: app/services/duplicates.py:403
 msgid "Invalid request"
 msgstr ""
 
@@ -1230,15 +1230,15 @@ msgstr ""
 msgid "Notification settings saved"
 msgstr ""
 
-#: app/routers/account.py:383 app/routers/settings.py:659
+#: app/routers/account.py:383 app/routers/settings.py:672
 msgid "No URL provided"
 msgstr ""
 
-#: app/routers/account.py:392 app/routers/settings.py:665
+#: app/routers/account.py:392 app/routers/settings.py:678
 msgid "Test notification sent"
 msgstr ""
 
-#: app/routers/account.py:393 app/routers/settings.py:665
+#: app/routers/account.py:393 app/routers/settings.py:678
 msgid "Send failed — check the URL and server logs"
 msgstr ""
 
@@ -1291,7 +1291,7 @@ msgid "Invalid import mode"
 msgstr ""
 
 #: app/routers/archive.py:125 app/routers/archive.py:164
-#: app/routers/items_csv.py:122 app/routers/settings.py:730
+#: app/routers/items_csv.py:122 app/routers/settings.py:743
 msgid "No file uploaded"
 msgstr ""
 
@@ -1469,7 +1469,7 @@ msgstr ""
 #: app/routers/borrow_requests.py:83 app/routers/checkouts.py:215
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:337 app/routers/item_copies.py:183
-#: app/routers/item_copies.py:240 app/routers/items.py:1404
+#: app/routers/item_copies.py:240 app/routers/items.py:1414
 #: app/routers/items_catalog.py:703 app/routers/items_scan_modes.py:108
 #: app/routers/related_media.py:48 app/routers/related_media.py:86
 #: app/routers/related_media.py:110 app/routers/related_media.py:127
@@ -1577,7 +1577,7 @@ msgid "Digitization saved"
 msgstr ""
 
 #: app/routers/digitization.py:115 app/routers/items.py:942
-#: app/routers/items.py:1013 app/routers/items.py:1043 app/routers/tags.py:72
+#: app/routers/items.py:1013 app/routers/items.py:1047 app/routers/tags.py:72
 msgid "Invalid item IDs"
 msgstr ""
 
@@ -1917,55 +1917,55 @@ msgstr ""
 msgid "Series name cannot be empty"
 msgstr ""
 
-#: app/routers/items.py:1041
+#: app/routers/items.py:1045
 msgid "Specify keep_id and merge_ids"
 msgstr ""
 
-#: app/routers/items.py:1050
+#: app/routers/items.py:1054
 msgid "Cannot merge an item into itself"
 msgstr ""
 
-#: app/routers/items.py:1057
+#: app/routers/items.py:1061
 msgid "Primary item not found"
 msgstr ""
 
-#: app/routers/items.py:1073
+#: app/routers/items.py:1077
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr ""
 
-#: app/routers/items.py:1094
+#: app/routers/items.py:1102
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr ""
 
-#: app/routers/items.py:1377
+#: app/routers/items.py:1387
 msgid "Status: Cleared"
 msgstr ""
 
-#: app/routers/items.py:1379
+#: app/routers/items.py:1389
 #, python-format
 msgid "Status: %(status)s"
 msgstr ""
 
-#: app/routers/items.py:1418
+#: app/routers/items.py:1428
 msgid "The item changed during the search, so the synopsis was not saved. Try again."
 msgstr ""
 
-#: app/routers/items.py:1481
+#: app/routers/items.py:1491
 msgid "Synopsis backfill failed — check server logs"
 msgstr ""
 
-#: app/routers/items.py:1505
+#: app/routers/items.py:1515
 msgid "Item"
 msgstr ""
 
-#: app/routers/items.py:1509
+#: app/routers/items.py:1519
 #, python-format
 msgid "Moved to Trash: %(title)s"
 msgstr ""
 
-#: app/routers/items.py:1546
+#: app/routers/items.py:1556
 msgid "Both Client ID and Client Secret are required"
 msgstr ""
 
@@ -2650,96 +2650,96 @@ msgstr ""
 msgid "Discogs did not return a concrete release"
 msgstr ""
 
-#: app/routers/pages.py:186
+#: app/routers/pages.py:187
 msgid "Author no longer exists"
-msgstr ""
-
-#: app/routers/pages.py:586
-msgctxt "month abbreviation"
-msgid "Jan"
 msgstr ""
 
 #: app/routers/pages.py:587
 msgctxt "month abbreviation"
-msgid "Feb"
+msgid "Jan"
 msgstr ""
 
 #: app/routers/pages.py:588
 msgctxt "month abbreviation"
-msgid "Mar"
+msgid "Feb"
 msgstr ""
 
 #: app/routers/pages.py:589
 msgctxt "month abbreviation"
-msgid "Apr"
+msgid "Mar"
 msgstr ""
 
 #: app/routers/pages.py:590
 msgctxt "month abbreviation"
-msgid "May"
+msgid "Apr"
 msgstr ""
 
 #: app/routers/pages.py:591
 msgctxt "month abbreviation"
-msgid "Jun"
+msgid "May"
 msgstr ""
 
 #: app/routers/pages.py:592
 msgctxt "month abbreviation"
-msgid "Jul"
+msgid "Jun"
 msgstr ""
 
 #: app/routers/pages.py:593
 msgctxt "month abbreviation"
-msgid "Aug"
+msgid "Jul"
 msgstr ""
 
 #: app/routers/pages.py:594
 msgctxt "month abbreviation"
-msgid "Sep"
+msgid "Aug"
 msgstr ""
 
 #: app/routers/pages.py:595
 msgctxt "month abbreviation"
-msgid "Oct"
+msgid "Sep"
 msgstr ""
 
 #: app/routers/pages.py:596
 msgctxt "month abbreviation"
-msgid "Nov"
+msgid "Oct"
 msgstr ""
 
 #: app/routers/pages.py:597
 msgctxt "month abbreviation"
+msgid "Nov"
+msgstr ""
+
+#: app/routers/pages.py:598
+msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:713
+#: app/routers/pages.py:714
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr ""
 
-#: app/routers/pages.py:718
+#: app/routers/pages.py:719
 msgid "Rate items to build this chart"
 msgstr ""
 
-#: app/routers/pages.py:719 app/templates/stats.html:104
+#: app/routers/pages.py:720 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr ""
 
-#: app/routers/pages.py:720
+#: app/routers/pages.py:721
 msgid "No authors yet"
 msgstr ""
 
-#: app/routers/pages.py:728
+#: app/routers/pages.py:729
 msgid "Run a batch valuation to start tracking value over time"
 msgstr ""
 
-#: app/routers/pages.py:734
+#: app/routers/pages.py:735
 msgid "No books finished in the last 12 months"
 msgstr ""
 
-#: app/routers/pages.py:863
+#: app/routers/pages.py:864
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr ""
 
@@ -3104,24 +3104,28 @@ msgstr ""
 msgid "Link %(number)s: %(problem)s"
 msgstr ""
 
-#: app/routers/settings.py:485
+#: app/routers/settings.py:476
+msgid "Unknown eBay site"
+msgstr ""
+
+#: app/routers/settings.py:498
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr ""
 
-#: app/routers/settings.py:734
+#: app/routers/settings.py:747
 msgid "File too large (max 500 MB)"
 msgstr ""
 
-#: app/routers/settings.py:740
+#: app/routers/settings.py:753
 msgid "This backup is encrypted — enter its passphrase"
 msgstr ""
 
-#: app/routers/settings.py:752
+#: app/routers/settings.py:765
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr ""
 
-#: app/routers/settings.py:753
+#: app/routers/settings.py:766
 #, python-format
 msgid "Your previous library was saved as %(name)s in the data folder."
 msgstr ""
@@ -3264,12 +3268,12 @@ msgstr ""
 msgid "Scan the disc's barcode again"
 msgstr ""
 
-#: app/routers/store.py:51
+#: app/routers/store.py:52
 msgctxt "item"
 msgid "Unreadable barcode"
 msgstr ""
 
-#: app/routers/store.py:251
+#: app/routers/store.py:255
 msgid "Invalid JSON body"
 msgstr ""
 
@@ -4553,27 +4557,27 @@ msgstr ""
 msgid "the row could not be compared with the library"
 msgstr ""
 
-#: app/services/custom_links.py:55
+#: app/services/custom_links.py:58
 msgid "Enter both a name and an address"
 msgstr ""
 
-#: app/services/custom_links.py:57
+#: app/services/custom_links.py:60
 #, python-format
 msgid "The name may be up to %(max)s characters"
 msgstr ""
 
-#: app/services/custom_links.py:59
+#: app/services/custom_links.py:62
 #, python-format
 msgid "The address may be up to %(max)s characters"
 msgstr ""
 
-#: app/services/custom_links.py:62
+#: app/services/custom_links.py:65
 msgid "The address must start with http:// or https:// and a fixed host, or be a path such as /search, with no spaces, user name or password"
 msgstr ""
 
-#: app/services/custom_links.py:65
+#: app/services/custom_links.py:68
 #, python-brace-format
-msgid "The address can only use {title}, {author} and {isbn} in braces"
+msgid "The address can only use {title}, {author}, {isbn} and {barcode} in braces"
 msgstr ""
 
 #: app/services/db_restore.py:107
@@ -4773,15 +4777,15 @@ msgstr ""
 msgid "Audiobookshelf"
 msgstr ""
 
-#: app/services/duplicates.py:396
+#: app/services/duplicates.py:401
 msgid "Pick at least two records"
 msgstr ""
 
-#: app/services/duplicates.py:400
+#: app/services/duplicates.py:405
 msgid "Too many records in one group"
 msgstr ""
 
-#: app/services/duplicates.py:416
+#: app/services/duplicates.py:421
 msgid "One of these records no longer exists — reload the page"
 msgstr ""
 
@@ -5543,6 +5547,14 @@ msgstr ""
 msgid ", %(count)s failed (%(why)s)"
 msgstr ""
 
+#: app/services/price_links.py:35
+msgid "eBay sold, by barcode"
+msgstr ""
+
+#: app/services/price_links.py:36
+msgid "eBay sold, by title"
+msgstr ""
+
 #: app/services/puzzles.py:26
 msgid "Under 500 pieces"
 msgstr ""
@@ -6075,10 +6087,11 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:866
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
-#: app/templates/fragments/settings/library.html:340
-#: app/templates/fragments/settings/library.html:372
-#: app/templates/fragments/settings/library.html:392
+#: app/templates/fragments/settings/library.html:342
+#: app/templates/fragments/settings/library.html:374
+#: app/templates/fragments/settings/library.html:394
 #: app/templates/fragments/settings/price_alerts.html:38
+#: app/templates/fragments/settings/price_links.html:23
 #: app/templates/fragments/settings/release_radar.html:30
 #: app/templates/fragments/settings/romm.html:32 app/templates/home.html:228
 #: app/templates/item_edit.html:401 app/templates/version.html:43
@@ -7088,7 +7101,7 @@ msgid "Search Hardcover's catalog to explore books."
 msgstr ""
 
 #: app/templates/duplicates.html:8
-msgid "Merging keeps every physical copy — two records of one book become one record with two copies. The merged-away record cannot be restored."
+msgid "Merging keeps every copy on record: two records you own, each with one copy or only a location, become one record with two copies. Where Shelf cannot tell how many you own, it asks. The merged-away record cannot be restored."
 msgstr ""
 
 #: app/templates/duplicates.html:17
@@ -7141,46 +7154,58 @@ msgstr ""
 msgid "— will be added to the notes"
 msgstr ""
 
-#: app/templates/duplicates.html:63
-msgid "Merge"
+#: app/templates/duplicates.html:66
+msgid "I own both of these"
 msgstr ""
 
 #: app/templates/duplicates.html:66
-msgid "Not duplicates"
+msgid "I own all of these"
 msgstr ""
 
 #: app/templates/duplicates.html:68
+msgid "Tick this only if you have more than one. The merged record then gets a copy for each record you own. Leave it empty if you entered the same one twice."
+msgstr ""
+
+#: app/templates/duplicates.html:73
+msgid "Merge"
+msgstr ""
+
+#: app/templates/duplicates.html:76
+msgid "Not duplicates"
+msgstr ""
+
+#: app/templates/duplicates.html:78
 #, python-format
 msgid "Groups larger than %(n)s records can be merged but not dismissed."
 msgstr ""
 
-#: app/templates/duplicates.html:70
+#: app/templates/duplicates.html:80
 msgid "Link instead"
 msgstr ""
 
-#: app/templates/duplicates.html:70
+#: app/templates/duplicates.html:80
 msgid "— add the others under Related Media"
 msgstr ""
 
-#: app/templates/duplicates.html:73
+#: app/templates/duplicates.html:83
 #, python-format
 msgid "Groups larger than %(n)s records do not show which values will be copied."
 msgstr ""
 
-#: app/templates/duplicates.html:79
+#: app/templates/duplicates.html:89
 #, python-format
 msgid "%(n)s more groups not shown — merge or dismiss these first."
 msgstr ""
 
-#: app/templates/duplicates.html:85
+#: app/templates/duplicates.html:95
 msgid "Dismissed"
 msgstr ""
 
-#: app/templates/duplicates.html:91
+#: app/templates/duplicates.html:101
 msgid "and"
 msgstr ""
 
-#: app/templates/duplicates.html:94
+#: app/templates/duplicates.html:104
 #: app/templates/fragments/scan_result.html:300
 #: app/templates/fragments/settings/data.html:412
 #: app/templates/fragments/trash_list.html:111
@@ -7188,7 +7213,7 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
-#: app/templates/duplicates.html:100
+#: app/templates/duplicates.html:110
 msgid "No pairs dismissed."
 msgstr ""
 
@@ -7237,7 +7262,7 @@ msgid "How to update"
 msgstr ""
 
 #: app/templates/fragments/trash_nag.html:18 app/templates/home.html:51
-#: app/templates/store.html:102 app/templates/upcoming.html:46
+#: app/templates/store.html:114 app/templates/upcoming.html:46
 msgid "Dismiss"
 msgstr ""
 
@@ -7699,7 +7724,7 @@ msgstr ""
 msgid "Bookshop.org supports independent bookstores."
 msgstr ""
 
-#: app/templates/item_detail.html:76
+#: app/templates/item_detail.html:76 app/templates/store.html:5
 msgid "Look it up:"
 msgstr ""
 
@@ -8340,7 +8365,7 @@ msgstr ""
 msgid "Print at 100%% scale, with no fit-to-page and no headers or footers."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:324
+#: app/templates/fragments/settings/library.html:326
 #: app/templates/labels.html:9
 msgid "Copy labels"
 msgstr ""
@@ -8901,7 +8926,7 @@ msgid "This page was open for another person or library, so nothing was done. Op
 msgstr ""
 
 #: app/templates/scan.html:41 app/templates/shelf_fill.html:76
-#: app/templates/store.html:39
+#: app/templates/store.html:48
 msgid "Scan with Camera"
 msgstr ""
 
@@ -9480,58 +9505,62 @@ msgid "latest %(shown)s of %(total)s"
 msgstr ""
 
 #: app/templates/store.html:7
+msgid "These links need a connection."
+msgstr ""
+
+#: app/templates/store.html:16
 msgid "Store Mode - Shelf"
 msgstr ""
 
-#: app/templates/store.html:22
+#: app/templates/store.html:31
 msgid "Back to Shelf"
 msgstr ""
 
-#: app/templates/store.html:24
+#: app/templates/store.html:33
 msgid "Connection status"
 msgstr ""
 
-#: app/templates/store.html:30
+#: app/templates/store.html:39
 msgid "Loading library data…"
 msgstr ""
 
-#: app/templates/store.html:45
+#: app/templates/store.html:54
 msgid "ISBN or barcode"
 msgstr ""
 
-#: app/templates/store.html:49
+#: app/templates/store.html:58
 msgid "Check"
 msgstr ""
 
-#: app/templates/store.html:67
+#: app/templates/store.html:78
 msgid "Search your titles"
 msgstr ""
 
-#: app/templates/store.html:69
+#: app/templates/store.html:80
 msgid "Title or author"
 msgstr ""
 
-#: app/templates/store.html:80
+#: app/templates/store.html:92
 msgid "Pending sync ("
 msgstr ""
 
-#: app/templates/store.html:83
+#: app/templates/store.html:95
 msgid "Sync now"
 msgstr ""
 
-#: app/templates/store.html:87
+#: app/templates/store.html:99
 msgid "This browser could not save these scans. Keep this page open until they sync."
 msgstr ""
 
-#: app/templates/store.html:108
+#: app/templates/store.html:120
 msgid "Install Shelf on this device"
 msgstr ""
 
-#: app/templates/store.html:113
+#: app/templates/store.html:125
 msgid "Scans of books not in your library are added to your wishlist automatically when you're back online."
 msgstr ""
 
-#: app/templates/store.html:115
+#: app/templates/store.html:127
 msgid "Discs, games and music are only checked, not saved."
 msgstr ""
 
@@ -12376,6 +12405,7 @@ msgstr ""
 #: app/templates/fragments/settings/features.html:64
 #: app/templates/fragments/settings/integrations.html:183
 #: app/templates/fragments/settings/integrations.html:338
+#: app/templates/fragments/settings/price_links.html:15
 #: app/templates/fragments/setup_guide_preview.html:27
 msgid "Off"
 msgstr ""
@@ -12953,7 +12983,7 @@ msgstr ""
 
 #: app/templates/fragments/settings/custom_links.html:8
 #, python-brace-format
-msgid "An address can use {title}, {author} and {isbn}. A link is hidden when the item has no value for one it uses. To remove a link, clear its name and address."
+msgid "An address can use {title}, {author}, {isbn} and {barcode}. A link is hidden when the item has no value for one it uses. One that uses only {barcode} also shows in Store Mode. To remove a link, clear its name and address."
 msgstr ""
 
 #: app/templates/fragments/settings/custom_links.html:14
@@ -14417,63 +14447,63 @@ msgstr ""
 msgid "Save Lending Settings"
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:327
+#: app/templates/fragments/settings/library.html:329
 msgid "Generated codes read PREFIX-000001. Changing the prefix does not renumber existing labels."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:329
+#: app/templates/fragments/settings/library.html:331
 msgid "The prefix must be 1 to 8 letters or digits."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:333
+#: app/templates/fragments/settings/library.html:335
 msgid "Code prefix"
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:349
+#: app/templates/fragments/settings/library.html:351
 msgid "Public address"
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:350
+#: app/templates/fragments/settings/library.html:352
 msgid "The address other devices use to open Shelf. The codes on printed location labels open it, so labels cannot be printed until it is set. Changing it does not change labels already printed."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:354
+#: app/templates/fragments/settings/library.html:356
 msgid "The address was not saved. It can be at most 100 characters long."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:355
+#: app/templates/fragments/settings/library.html:357
 msgid "The address was not saved. It must start with http:// or https://."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:356
+#: app/templates/fragments/settings/library.html:358
 msgid "The address was not saved. Enter only http or https, the host and an optional port, with nothing after them and no user name or password."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:357
+#: app/templates/fragments/settings/library.html:359
 msgid "The address was not saved. Check the host name and the port."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:362
+#: app/templates/fragments/settings/library.html:364
 msgid "Address (blank turns location labels off)"
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:368
+#: app/templates/fragments/settings/library.html:370
 msgid "This is the address your browser is using. Save it if other devices can use it too."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:369
+#: app/templates/fragments/settings/library.html:371
 msgid "Enter http or https, the host and an optional port. If Shelf runs under a sub-path, Shelf adds the sub-path itself."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:380
+#: app/templates/fragments/settings/library.html:382
 msgid "Deleted items and copies stay in Trash until someone restores them or an admin deletes them permanently. Nothing is deleted on a timer: past this window, an admin is prompted to empty them."
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:384
+#: app/templates/fragments/settings/library.html:386
 msgid "Prompt to empty Trash after (days — 0 never prompts)"
 msgstr ""
 
-#: app/templates/fragments/settings/library.html:389
+#: app/templates/fragments/settings/library.html:391
 msgid "Browse the deleted items and copies themselves from the account menu → Library → Trash."
 msgstr ""
 
@@ -14544,6 +14574,18 @@ msgstr ""
 #: app/templates/fragments/settings/price_alerts.html:33
 #: app/templates/fragments/settings/release_radar.html:25
 msgid "Set one under Library → Lending"
+msgstr ""
+
+#: app/templates/fragments/settings/price_links.html:6
+msgid "Used price links"
+msgstr ""
+
+#: app/templates/fragments/settings/price_links.html:8
+msgid "Show links to eBay's sold items in Store Mode, so you can see what a used one sold for. They earn nothing. Shelf never contacts eBay and keeps no price. When you open a link, eBay gets the barcode or the title, and may ask you to sign in."
+msgstr ""
+
+#: app/templates/fragments/settings/price_links.html:12
+msgid "eBay site"
 msgstr ""
 
 #: app/templates/fragments/settings/release_radar.html:10

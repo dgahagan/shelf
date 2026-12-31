@@ -1,0 +1,26 @@
+{% import "fragments/settings/feature_off_note.html" as feature_notes %}
+{# Used price links: which eBay site Store Mode links to. No Alpine. The options
+   come from the settings context, never a Jinja global (G92). #}
+    <!-- Used price links -->
+    <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" data-testid="price-links-block">
+        <h2 class="text-lg font-semibold mb-1">{{ _('Used price links') }}</h2>
+        {{ feature_notes.feature_off_note('store') }}
+        <p class="text-sm text-shelf-muted mb-4">{{ _('Show links to eBay\'s sold items in Store Mode, so you can see what a used one sold for. They earn nothing. Shelf never contacts eBay and keeps no price. When you open a link, eBay gets the barcode or the title, and may ask you to sign in.') }}</p>
+        <form method="POST" action="{{ base_path }}/api/settings/price-links" class="space-y-4" data-keep-edits
+              hx-post="{{ base_path }}/api/settings/price-links" hx-target="#price-links-message" hx-swap="innerHTML" hx-sync="this:replace">
+            <div>
+                <label for="price_links_ebay_host" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('eBay site') }}</label>
+                <select id="price_links_ebay_host" name="price_links_ebay_host"
+                        class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                    <option value="">{{ _('Off') }}</option>
+                    {% for h in price_links_ebay_hosts %}
+                    <option value="{{ h }}" {% if h == settings.get('price_links_ebay_host') %}selected{% endif %}>{{ h }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div id="price-links-message" data-form-message class="empty:hidden"></div>
+            <button type="submit" id="price-links-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+                {{ _('Save') }}
+            </button>
+        </form>
+    </div>

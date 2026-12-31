@@ -1428,174 +1428,174 @@ msgstr "Wähle zuerst einen Regal-Ort"
 msgid "Camera access failed. Check browser permissions and HTTPS."
 msgstr "Kamerazugriff fehlgeschlagen. Prüfe die Browser-Berechtigungen und HTTPS."
 
-#: static/js/store.js:440
+#: static/js/store.js:443
 msgid "These scans were made in another library. Switch to it to sync them."
 msgstr "Diese Scans wurden in einer anderen Bibliothek gemacht. Wechsle dorthin, um sie abzugleichen."
 
-#: static/js/store.js:451
+#: static/js/store.js:454
 msgid "Sign in to Shelf to sync your queued scans."
 msgstr "Melde dich bei Shelf an, um deine gespeicherten Scans abzugleichen."
 
-#: static/js/store.js:453
+#: static/js/store.js:456
 msgid "Store Mode is turned off on this Shelf. Your queued scans are kept."
 msgstr "Der Laden-Modus ist in diesem Shelf ausgeschaltet. Deine gespeicherten Scans bleiben erhalten."
 
-#: static/js/store.js:454
+#: static/js/store.js:457
 msgid "Your role in this library cannot add to the wishlist. Your queued scans are kept."
 msgstr ""
 
-#: static/js/store.js:516
+#: static/js/store.js:519
 msgid "1 barcode didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "1 Barcode wurde nicht sauber gelesen – zum späteren Korrigieren auf deiner Wunschliste gespeichert."
 
-#: static/js/store.js:517
+#: static/js/store.js:520
 #, python-brace-format
 msgid "{count} barcodes didn't scan cleanly — saved to your wishlist to fix later."
 msgstr "{count} Barcodes wurden nicht sauber gelesen – zum späteren Korrigieren auf deiner Wunschliste gespeichert."
 
-#: static/js/store.js:521
+#: static/js/store.js:524
 msgid "1 restored from Trash."
 msgstr "1 aus dem Papierkorb wiederhergestellt."
 
-#: static/js/store.js:522
+#: static/js/store.js:525
 #, python-brace-format
 msgid "{count} restored from Trash."
 msgstr "{count} aus dem Papierkorb wiederhergestellt."
 
-#: static/js/store.js:572
+#: static/js/store.js:575
 #, python-brace-format
 msgid "Older scans that were not saved: {codes}"
 msgstr ""
 
-#: static/js/store.js:575
+#: static/js/store.js:578
 #, python-brace-format
 msgid "Not saved, because the item is in Trash: {codes}"
 msgstr ""
 
-#: static/js/store.js:646 static/js/store.js:733
+#: static/js/store.js:654 static/js/store.js:742
 msgid "Already queued for your wishlist."
 msgstr "Steht schon in der Warteschlange für deine Wunschliste."
 
-#: static/js/store.js:650
+#: static/js/store.js:658
 msgid "Added to sync queue — syncing now…"
 msgstr "Zur Abgleich-Warteschlange hinzugefügt – wird jetzt abgeglichen …"
 
-#: static/js/store.js:651
+#: static/js/store.js:659
 msgid "Queued — will be added to your wishlist when back online."
 msgstr "Gespeichert – kommt auf deine Wunschliste, sobald du wieder online bist."
 
-#: static/js/store.js:696
+#: static/js/store.js:705
 msgid "OWNED"
 msgstr "IM BESITZ"
 
-#: static/js/store.js:702
+#: static/js/store.js:711
 msgid "ON WISHLIST"
 msgstr "AUF DER WUNSCHLISTE"
 
-#: static/js/store.js:709
+#: static/js/store.js:718
 #, python-brace-format
 msgid "ISBN {code}"
 msgstr "ISBN {code}"
 
-#: static/js/store.js:709
+#: static/js/store.js:718
 #, python-brace-format
 msgid "Barcode {code}"
 msgstr ""
 
-#: static/js/store.js:713
+#: static/js/store.js:722
 msgid "This barcode was not read correctly. Scan it again."
 msgstr ""
 
-#: static/js/store.js:717
+#: static/js/store.js:726
 msgid "A magazine barcode does not say which issue it is. Search your titles below."
 msgstr ""
 
-#: static/js/store.js:721
+#: static/js/store.js:730
 msgid "Shelf cannot check a barcode of eight digits. Search your titles below."
 msgstr ""
 
-#: static/js/store.js:728
+#: static/js/store.js:737
 msgid "IN TRASH"
 msgstr ""
 
-#: static/js/store.js:728
+#: static/js/store.js:737
 msgid "NOT IN LIBRARY"
 msgstr "NICHT IN DER BIBLIOTHEK"
 
-#: static/js/store.js:730
+#: static/js/store.js:739
 msgid "Not saved, because the item is in Trash. You can restore it there."
 msgstr ""
 
-#: static/js/store.js:734
+#: static/js/store.js:743
 msgid "Not saved, because you can only look in this library."
 msgstr ""
 
-#: static/js/store.js:735
+#: static/js/store.js:744
 msgid "Not saved. The same title can have another barcode, so search your titles below."
 msgstr ""
 
-#: static/js/store.js:739
+#: static/js/store.js:748
 #, python-brace-format
 msgid "Also in {libraries}"
 msgstr "Auch in {libraries}"
 
-#: static/js/store.js:750
+#: static/js/store.js:759
 msgid "This device has no list of your discs, games and music yet. Open Store Mode once while it can reach Shelf."
 msgstr ""
 
-#: static/js/store.js:826
+#: static/js/store.js:835
 msgid "Owned"
 msgstr ""
 
-#: static/js/store.js:826
+#: static/js/store.js:835
 msgid "On wishlist"
 msgstr ""
 
-#: static/js/store.js:833
+#: static/js/store.js:842
 #, python-brace-format
 msgid "and {count} more"
 msgstr ""
 
-#: static/js/store.js:836
+#: static/js/store.js:845
 msgid "No title on this device matches. Check the spelling."
 msgstr ""
 
-#: static/js/store.js:855 static/js/store.js:877
+#: static/js/store.js:934 static/js/store.js:956
 msgid "Scan with Camera"
 msgstr "Mit Kamera scannen"
 
-#: static/js/store.js:873
+#: static/js/store.js:952
 msgid "Stop Camera"
 msgstr "Kamera stoppen"
 
-#: static/js/store.js:883
+#: static/js/store.js:962
 msgid "Camera unavailable — use manual entry."
 msgstr "Kamera nicht verfügbar – gib den Code von Hand ein."
 
-#: static/js/store.js:924
+#: static/js/store.js:1003
 #, python-brace-format
 msgid "{count} title cached"
 msgstr "{count} Titel zwischengespeichert"
 
-#: static/js/store.js:924
+#: static/js/store.js:1003
 #, python-brace-format
 msgid "{count} titles cached"
 msgstr "{count} Titel zwischengespeichert"
 
-#: static/js/store.js:924
+#: static/js/store.js:1003
 msgid "No library data cached yet"
 msgstr "Noch keine Bibliotheksdaten zwischengespeichert"
 
-#: static/js/store.js:926
+#: static/js/store.js:1005
 #, python-brace-format
 msgid "synced {when}"
 msgstr "abgeglichen {when}"
 
-#: static/js/store.js:928
+#: static/js/store.js:1007
 msgid "online"
 msgstr "online"
 
-#: static/js/store.js:928
+#: static/js/store.js:1007
 msgid "offline"
 msgstr "offline"
 

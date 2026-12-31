@@ -1032,7 +1032,11 @@ async def bulk_visibility(request: Request, _=Depends(require_role("editor"))):
 
 @router.post("/items/merge")
 async def merge_items(request: Request, _=Depends(require_role("admin"))):
-    """Merge multiple items into one, keeping the first as primary."""
+    """Merge multiple items into one, keeping the first as primary.
+
+    `own_each: true` is the Duplicates page's "I own both of these". Anything
+    else, or nothing, means that the records may be one object entered twice.
+    """
     data = await json_object(request)
     if data is None:
         return JSONResponse({"ok": False, "message": i18n.gettext("Invalid request")}, status_code=400)
@@ -1074,6 +1078,10 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
                            % {"titles": ", ".join(f'"{t}"' for t in titles)},
             }
 
+        own_each = data.get("own_each") is True
+        if own_each:
+            item_merge.give_each_a_copy(db, [keep_id, *targets])
+
         merged_covers = []  # one entry for each row that was merged
         for mid in targets:
             try:
@@ -1095,6 +1103,8 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
                                % {"title": other["title"] if other else "", "id": mid, "reason": e},
                     "item_id": mid,
                 }
+        if own_each:
+            item_merge.settle_primary(db, keep_id)
         # Last, and only once nothing can be refused: it writes a file, which
         # a rollback would not undo, and it commits.
         item_merge.copy_cover(db, keep_id, merged_covers)

@@ -41,6 +41,7 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
 """
 
 from dataclasses import dataclass
+import json
 
 from app import household
 from app.services import (borrow_requests, covers, fill_sessions, gifts, item_copies, item_write,
@@ -53,6 +54,9 @@ JOIN = "join"          # keep both texts
 RULED = "ruled"        # has a rule of its own, named beside the column
 PERSONAL = "personal"  # each reader's, moved by `_reparent_state`
 KEPT = "kept"          # the kept row's value stands, for the reason beside it
+
+# A record from one of these is a file, whatever its type says.
+_FILE_SOURCES = (*series_defaults.FILE_SOURCES, "audible_import")
 
 
 @dataclass(frozen=True)
@@ -522,6 +526,60 @@ def _seed_first_copy(db, item) -> None:
     item_copies.sync_primary_location(db, item["id"], item["location_id"])
 
 
+def owned_objects(db, item_ids) -> dict[int, dict]:
+    """The records among ``item_ids`` that stand for an object the library owns,
+    as ``{id: {"location_id", "has_copy"}}``. One statement for any number of ids.
+
+    Left out: a record nobody owns, and a file (an eBook, or an item that a
+    digital server or an Audible import supplied). Neither ever gets a copy.
+    """
+    types, sources = series_defaults.FILE_TYPES, _FILE_SOURCES
+    rows = db.execute(
+        "SELECT i.id, l.id AS location_id, "
+        "EXISTS (SELECT 1 FROM copies_live c WHERE c.item_id = i.id) AS has_copy "
+        "FROM items_live i LEFT JOIN locations_live l ON l.id = i.location_id "
+        "WHERE i.id IN (SELECT value FROM json_each(?)) AND i.owned = 1 "
+        "AND COALESCE(i.abs_id, '') = '' "
+        f"AND i.media_type NOT IN ({', '.join('?' for _ in types)}) "
+        f"AND COALESCE(i.source, '') NOT IN ({', '.join('?' for _ in sources)})",
+        (json.dumps(list(item_ids)), *types, *sources),
+    ).fetchall()
+    return {r["id"]: {"location_id": r["location_id"], "has_copy": bool(r["has_copy"])}
+            for r in rows}
+
+
+def asks_own_each(objects) -> bool:
+    """Whether only a person can say how many objects these records stand for.
+
+    ``objects`` are values of ``owned_objects``. Two owned records may be one
+    book entered twice, and a record without a copy leaves that open. One with a
+    location does not: the merge gives it a copy there (``_seed_first_copy``).
+    """
+    objects = list(objects)
+    return len(objects) > 1 and any(
+        not o["has_copy"] and o["location_id"] is None for o in objects)
+
+
+def give_each_a_copy(db, item_ids) -> None:
+    """Record a copy for each owned object that has none, because a person said
+    that they own each of these records.
+
+    Call it before the first ``merge_into``, which then moves and numbers these
+    copies like any other, and ``settle_primary`` after the last. A new copy
+    without a location is not primary meanwhile: the kept item would take that
+    blank for its location, ahead of a copy that has a place. Does nothing where
+    the page would not have asked. The caller holds ``BEGIN IMMEDIATE`` (G18).
+    """
+    objects = owned_objects(db, item_ids)
+    if not asks_own_each(objects.values()):
+        return
+    for item_id, o in objects.items():
+        if not o["has_copy"]:
+            copy_id = item_copies.add_copy(db, item_id, {"location_id": o["location_id"]})
+            if o["location_id"] is None:
+                item_copies.update_copy(db, copy_id, {"is_primary": 0})
+
+
 def _settle_location(db, keep_id: int, other_location_id: int | None) -> None:
     """Make the kept item's location its primary copy's, after the copies moved.
 
@@ -541,6 +599,15 @@ def _settle_location(db, keep_id: int, other_location_id: int | None) -> None:
             item_write.update_item_fields(db, keep_id, {"location_id": copy["location_id"]})
     elif kept["location_id"] is None and other_location_id is not None:
         item_write.set_location_without_copy(db, keep_id, other_location_id)
+
+
+def settle_primary(db, keep_id: int) -> None:
+    """Make the first copy primary when no copy that was there before is
+    (``give_each_a_copy``)."""
+    copies = item_copies.copies_for_item(db, keep_id)
+    if copies and not any(c["is_primary"] for c in copies):
+        item_copies.update_copy(db, copies[0]["id"], {"is_primary": 1})
+        _settle_location(db, keep_id, None)
 
 
 def merge_into(db, keep_id: int, other_id: int) -> dict | None:

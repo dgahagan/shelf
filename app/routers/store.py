@@ -31,6 +31,7 @@ from app.services import disc_format
 from app.services import isbn as isbn_svc
 from app.services import isbn_holder
 from app.services import lists
+from app.services import price_links
 from app.services import restore_report
 from app.services import upc as upc_svc
 from app.services.item_write import insert_item, update_item_fields
@@ -97,6 +98,7 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
     `kind` (`_kind`) is left out for a plain book. `barcodes` tells the page
     that this list holds more than ISBNs: one stored on the device by an older
     release does not have it, and must not answer "not in library" for a disc.
+    `price_links` are the shops' addresses the page fills in (`price_links.for_store`).
 
     `elsewhere` lists the user's other libraries that own a coded item, each as
     `{"name", "codes"}` from `cross_library.owned_codes` (no titles), so an
@@ -108,6 +110,7 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
             f"WHERE i.owned = 1 OR {lists.WISHLISTED_SQL}"
         ).fetchall()
         platforms = get_game_platforms(db)
+        shops = price_links.for_store(db)
 
     items = []
     for r in rows:
@@ -131,6 +134,7 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
         "household_id": user["household_id"],
         "user_id": user["id"],
         "barcodes": True,
+        "price_links": shops,
         "count": len(items),
         "items": items,
         "elsewhere": elsewhere,

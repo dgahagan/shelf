@@ -6,6 +6,25 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.177.0] - 2026-12-30
+
+See what a used disc, game or book really sold for, and say how many you own when you merge duplicates.
+
+### Added
+
+- **Store Mode can link to eBay's sold items.** After a scan there is a link by barcode and, when Shelf knows the title,
+  one by title. The title search has one too. Your phone opens eBay itself, so the links work in a shop where it cannot
+  reach Shelf. They are off until a server admin picks an eBay site under **Settings → Library → Used price links**.
+  Shelf shows no prices itself, eBay may ask you to sign in, and the links earn nothing.
+- **Custom links can use `{barcode}`.** A link that uses only `{barcode}` also shows in Store Mode.
+- **When you merge duplicates and Shelf cannot tell how many you own, the page asks.** Tick **I own both of these**, and
+  the merged record gets a copy for each record you own. Leave it empty if you entered the same one twice.
+
+### Fixed
+
+- The Duplicates page promised two copies after every merge, also when the records had no copy on record. The text now
+  says what really happens.
+
 ## [0.176.0] - 2026-12-30
 
 Small points from the test drives of the last five releases.
@@ -11314,6 +11333,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.177.0]: https://github.com/dgahagan/shelf/releases/tag/v0.177.0
 [0.176.0]: https://github.com/dgahagan/shelf/releases/tag/v0.176.0
 [0.175.0]: https://github.com/dgahagan/shelf/releases/tag/v0.175.0
 [0.174.0]: https://github.com/dgahagan/shelf/releases/tag/v0.174.0
