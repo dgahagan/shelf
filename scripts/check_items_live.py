@@ -511,6 +511,18 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT DISTINCT isbn FROM items WHERE isbn GLOB ? "
         "AND household_id = (SELECT household_id FROM temp._scope)": 1,
     },
+    "app/services/private_guard.py": {
+        # The guard triggers' own test of a row's item: it must see the
+        # private and trashed rows it refuses writes to.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
+        "SELECT visibility FROM items WHERE id = {ref}": 1,
+        # is_private(): a token's answer is filtered by the item's own
+        # visibility, and an item in Trash is one the view hides.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
+        "SELECT 1 FROM items WHERE id = ? AND visibility": 1,
+    },
     "app/services/barcode_resolve.py": {
         # resolve() (moved from items_scan_modes._find_item_by_barcode) —
         # the existing-item scan modes must find a row in Trash so they can report it and offer Restore instead of

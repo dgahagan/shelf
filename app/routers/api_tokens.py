@@ -53,6 +53,7 @@ async def list_own_tokens(
 async def mint_token(
     request: Request,
     name: str = Form(""),
+    can_write: str = Form(""),
     _=Depends(require_role("viewer")),
     __=Depends(require_feature("api")),
 ):
@@ -66,10 +67,15 @@ async def mint_token(
         return {"ok": False,
                 "message": i18n.gettext("Keep the name to %(max)s characters or fewer")
                 % {"max": api_tokens.MAX_NAME}}
+    write = can_write == "1"
+    if write and user["role"] == "viewer":
+        return {"ok": False,
+                "message": i18n.gettext("Only someone who can edit this library can make a token that changes it")}
     with get_db() as db:
         # The token reads the library it was made in, never the cookie's
         # later choice (Households 2a, D15).
-        created = api_tokens.create(db, user["id"], name, household_id=user["household_id"])
+        created = api_tokens.create(db, user["id"], name, household_id=user["household_id"],
+                                    can_write=write)
     if created is None:
         return {"ok": False,
                 "message": i18n.gettext("You already have %(max)s tokens — revoke one first")

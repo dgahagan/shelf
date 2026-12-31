@@ -216,7 +216,8 @@ def test_turning_it_on_changes_the_item_page_and_nothing_else(client, world):
     with_title = {"token /api/v1/items", v1, "token /api/v1/series", "share 0",
                   "share 1", "owner on share 0", "owner on share 1"}
     without = {f"{v1}/cover", *(f"token /api/v1/{n}" for n in
-                                ("stats", "loans", "upcoming", "openapi.json"))}
+                                ("stats", "loans", "upcoming", "openapi.json",
+                                "locations", "token"))}
     assert with_title | without == set(after[None])
     for name, (status, text) in after[None].items():
         assert status == 200 and (TITLE in text) == (name in with_title), (name, status)

@@ -212,7 +212,7 @@ msgid "checked {date}"
 msgstr "检查于 {date}"
 
 #: static/js/components-item.js:159 static/js/components-item.js:163
-#: static/js/components-item.js:242 static/js/components-settings.js:1401
+#: static/js/components-item.js:242 static/js/components-settings.js:1403
 #: static/js/komga-settings.js:45 static/js/location-order.js:198
 #: static/js/romm-settings.js:41
 msgid "Saving…"
@@ -889,25 +889,25 @@ msgstr "已复制"
 msgid "Copy"
 msgstr "复制"
 
-#: static/js/components-settings.js:1264 static/js/components-settings.js:1305
+#: static/js/components-settings.js:1266 static/js/components-settings.js:1307
 #, python-brace-format
 msgid "Revoke token {name}?"
 msgstr "撤销令牌 {name}？"
 
-#: static/js/components-settings.js:1270 static/js/components-settings.js:1310
+#: static/js/components-settings.js:1272 static/js/components-settings.js:1312
 msgid "Token revoked"
 msgstr ""
 
-#: static/js/components-settings.js:1427
+#: static/js/components-settings.js:1429
 msgid "Could not refresh feature settings"
 msgstr "无法刷新功能设置"
 
-#: static/js/components-settings.js:1438 static/js/komga-settings.js:56
+#: static/js/components-settings.js:1440 static/js/komga-settings.js:56
 #: static/js/romm-settings.js:46
 msgid "Saved"
 msgstr "已保存"
 
-#: static/js/components-settings.js:1447
+#: static/js/components-settings.js:1449
 msgid "Could not save feature settings"
 msgstr "无法保存功能设置"
 

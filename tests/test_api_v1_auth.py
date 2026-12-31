@@ -113,7 +113,11 @@ def test_a_bearer_write_is_refused_before_csrf(client, viewer_user, db, method):
     client.cookies.clear()
     client.headers.pop("X-CSRF-Token", None)
     resp = client.request(method, STATS, headers=_bearer(token))
-    _assert_v1_401(resp, "Tokens are read-only: only GET is accepted with a bearer token")
+    assert resp.status_code == 403
+    assert resp.json() == {
+        "error": "forbidden", "ok": False,
+        "message": "Tokens are read-only: only GET is accepted with a bearer token"}
+    assert resp.headers["cache-control"] == "no-store"
 
 
 @pytest.mark.parametrize("header", [

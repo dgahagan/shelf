@@ -36,7 +36,7 @@ def test_a_viewer_mints_a_token_and_sees_it_once(viewer_client, viewer_user):
 
     listed = viewer_client.get("/api/tokens").json()["tokens"]
     assert [t["id"] for t in listed] == [body["id"]]
-    assert set(listed[0]) == {"id", "name", "prefix", "last_used_at", "created_at",
+    assert set(listed[0]) == {"id", "name", "prefix", "last_used_at", "created_at", "can_write",
                               "household_id", "household_name"}
     assert body["token"] not in viewer_client.get("/api/tokens").text
 

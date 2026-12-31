@@ -172,18 +172,21 @@ nothing.
    sliding refresh or a proxy CSRF top-up after the route returns, and no
    refusal sets an auth cookie.
 4. **Auth** — under `/api/v1/` a request carrying an `Authorization` header
-   takes the **bearer branch** first: only `GET`/`HEAD` with a valid
-   `Bearer` token passes (`api_tokens.resolve`), as its user capped at
-   viewer, and the cookie is ignored. The branch also sets
+   takes the **bearer branch** first: only a valid `Bearer` token passes
+   (`api_tokens.resolve`), as its user capped at viewer (at member for a
+   token made with **Allow changes**), and the cookie is ignored. Only such a
+   token passes a `POST`. For a `GET` or `HEAD` the branch also sets
    `household.current_public`, so the request's connections read no
    [private item](#item-visibility) whatever the token owner's role: the
-   viewer cap lives in the user dict, and the scope does not read that dict. Anything else there — another method, a
-   bad or revoked token, another scheme — answers `401` JSON with
+   viewer cap lives in the user dict, and the scope does not read that dict.
+   A write from a token that may not make it answers `403` JSON. A bad or
+   revoked token, or another scheme, answers `401` JSON with
    `WWW-Authenticate: Bearer`, never a redirect, and so does a `/api/v1/`
    request with neither header nor session. The bearer branch skips the
    `/setup` and `/login` redirects and the sliding refresh (a cookie minted
    from the capped user would demote the session). **A bearer token
-   authenticates only `GET` under `/api/v1/` and never above viewer**; on
+   authenticates only under `/api/v1/`, never above member, and writes only
+   when it was made to**; on
    every other path the header is not read. Outside `/api/v1/`, identity
    comes from `auth.identify`: the trusted proxy's header when
    [proxy sign-in](#proxy-sign-in) is on and the request came from that proxy,

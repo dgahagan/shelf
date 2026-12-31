@@ -8,7 +8,7 @@ from typing import Callable, Sequence
 
 from app import household
 from app.config import DATABASE_PATH, COVERS_DIR
-from app.services import national, series_defaults, series_names, series_number, word_search
+from app.services import national, private_guard, series_defaults, series_names, series_number, word_search
 
 logger = logging.getLogger(__name__)
 
@@ -275,6 +275,13 @@ def _retire_reading_log_step(db: sqlite3.Connection) -> None:
 
 
 _retire_reading_log_step.copy_edit = (READING_LOG_CREATE, READING_LOG_RETIRED)  # type: ignore[attr-defined]
+
+
+def _add_token_can_write(db: sqlite3.Connection) -> None:
+    """Add `api_tokens.can_write` where it is missing (migration 154)."""
+    cols = [r[1] for r in db.execute("PRAGMA table_info(api_tokens)")]
+    if cols and "can_write" not in cols:
+        db.execute("ALTER TABLE api_tokens ADD COLUMN can_write INTEGER NOT NULL DEFAULT 0")
 
 
 MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]] = (
@@ -1250,6 +1257,10 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     # How many pieces a jigsaw puzzle has (#339). Migration-only, like 56.
     # NULL on every row; app.services.puzzles holds the limits.
     (153, "Add items piece count", "ALTER TABLE items ADD COLUMN piece_count INTEGER"),
+    # Tokens stay read-only unless their maker says otherwise. A step, not a
+    # bare ALTER: some databases already carry the column from a build that
+    # added it before it had a number.
+    (154, "Add api_tokens write flag", _add_token_can_write),
 )
 
 MIGRATION_TABLES = """
@@ -1796,7 +1807,8 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     prefix       TEXT NOT NULL,
     last_used_at TEXT,
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-    household_id INTEGER REFERENCES households(id) ON DELETE CASCADE
+    household_id INTEGER REFERENCES households(id) ON DELETE CASCADE,
+    can_write    INTEGER NOT NULL DEFAULT 0
 );
 
 -- External sign-in identities: one provider account (issuer, subject) per
@@ -3026,6 +3038,7 @@ def get_db(path: Path | None = None):
     # this connection's TEMP `_scope` once, now. A `household_scope()` entered
     # later does not reach this connection (app/household.py).
     household.open_scope(conn)
+    private_guard.install(conn)
     try:
         yield conn
         conn.commit()

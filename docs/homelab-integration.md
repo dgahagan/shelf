@@ -1,6 +1,6 @@
 # Homelab integration
 
-Shelf can feed a dashboard. You make a **read-only API token**, and a tool such
+Shelf can feed a dashboard. You make an **API token**, and a tool such
 as [Homepage](https://gethomepage.dev), Homarr or
 [Home Assistant](https://www.home-assistant.io) reads one JSON document,
 `GET /api/v1/stats`, with it. The same token reads the rest of `/api/v1` —
@@ -8,14 +8,17 @@ items, loans, series and upcoming releases; see [API](API.md).
 
 ## API tokens
 
-A token is a credential for scripts and dashboards. It has these limits:
+A token is a credential for apps, scripts and dashboards. It has these limits:
 
-- **It reads only.** A token is accepted on `GET` (and `HEAD`) requests under
-  `/api/v1/` and nowhere else. Any other method answers `401`. On any other
-  path the token is ignored, as if no credential was sent.
-- **It never acts above viewer.** A token acts as the user who made it, but
-  always with the **viewer** role, whatever that user's own role is. A server
-  admin's token cannot download a backup or change a setting.
+- **It reads only, unless you allow changes.** A token is accepted under
+  `/api/v1/` and nowhere else. On any other path it is ignored, as if no
+  credential was sent. Without **Allow changes** it works for `GET` (and
+  `HEAD`) alone, and any other method answers `403`. Give a dashboard a token
+  without it.
+- **It never acts above member.** A read-only token acts with the **viewer**
+  role, whatever its owner's role is. A token that allows changes can do what
+  [Writing: scan](API.md#writing-scan) lists, and only while its owner may edit
+  the library. No token can download a backup or change a setting.
 - **It never sees a private item.** An item an owner or member marked
   **Owners and members only** is missing from everything a token reads: lists,
   counts, value, loans and covers. That holds for an owner's token too. See

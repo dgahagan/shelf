@@ -957,7 +957,7 @@ msgid "API tokens"
 msgstr ""
 
 #: app/features.py:459
-msgid "Read-only API tokens for dashboards and scripts, and the /api/v1 endpoints they read."
+msgid "API tokens for apps, dashboards and scripts, and the /api/v1 endpoints they use."
 msgstr ""
 
 #: app/features.py:470
@@ -998,28 +998,28 @@ msgstr ""
 msgid "%(feature)s is turned off on this Shelf."
 msgstr ""
 
-#: app/main.py:338 app/templates/no_library.html:15
+#: app/main.py:357 app/templates/no_library.html:15
 msgid "You are not in any library yet. Ask an owner for an invite."
 msgstr ""
 
-#: app/main.py:494
+#: app/main.py:513
 msgid "You are signed out, so nothing was started. Sign in in another tab, then try again here."
 msgstr ""
 
-#: app/main.py:528
+#: app/main.py:547
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr ""
 
-#: app/main.py:546
+#: app/main.py:565
 msgid "This page is open for another person or library. Nothing was started. Reload the page to go on as you are now."
 msgstr ""
 
-#: app/main.py:669
+#: app/main.py:688
 #, python-format
 msgid "Too many requests — try again in %(n)s s"
 msgstr "Te veel verzoeken — probeer nogmaals in %(n)s s"
 
-#: app/main.py:1470 app/routers/cover_review.py:279
+#: app/main.py:1492 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:853
@@ -1158,7 +1158,7 @@ msgstr ""
 msgid "Ask a server administrator to connect Audiobookshelf first"
 msgstr ""
 
-#: app/routers/account.py:121 app/templates/account.html:262
+#: app/routers/account.py:121 app/templates/account.html:269
 msgid "The Audiobookshelf server address has changed since you saved your key. Enter your key again."
 msgstr ""
 
@@ -1305,22 +1305,30 @@ msgstr ""
 msgid "Your key now opens another Audiobookshelf account. Nothing was imported. Check for finished books again."
 msgstr ""
 
-#: app/routers/api_tokens.py:64
+#: app/routers/api_tokens.py:65
 msgid "Give the token a name"
 msgstr ""
 
-#: app/routers/api_tokens.py:67
+#: app/routers/api_tokens.py:68
 #, python-format
 msgid "Keep the name to %(max)s characters or fewer"
 msgstr ""
 
-#: app/routers/api_tokens.py:75
+#: app/routers/api_tokens.py:73
+msgid "Only someone who can edit this library can make a token that changes it"
+msgstr ""
+
+#: app/routers/api_tokens.py:81
 #, python-format
 msgid "You already have %(max)s tokens — revoke one first"
 msgstr ""
 
-#: app/routers/api_tokens.py:93
+#: app/routers/api_tokens.py:99
 msgid "Token not found"
+msgstr ""
+
+#: app/routers/api_v1_write.py:107
+msgid "Already in the library"
 msgstr ""
 
 #: app/routers/archive.py:39
@@ -6219,8 +6227,8 @@ msgstr ""
 msgid "Store is the only page that works offline. Open it now and then while online to keep its list fresh and send queued scans."
 msgstr ""
 
-#: app/templates/account.html:72 app/templates/account.html:229
-#: app/templates/account.html:294 app/templates/account.html:354
+#: app/templates/account.html:72 app/templates/account.html:236
+#: app/templates/account.html:301 app/templates/account.html:361
 #: app/templates/fragments/digitization_control.html:65
 #: app/templates/fragments/item_copy_departure.html:68
 #: app/templates/fragments/item_copy_edit.html:114
@@ -6309,7 +6317,7 @@ msgid "Your name also appears on items you finished before today and on finishes
 msgstr ""
 
 #: app/templates/account.html:138
-msgid "Read-only tokens for dashboards and scripts. A token reads <code>/api/v1</code> only, and never more than a viewer can see."
+msgid "Tokens for apps, dashboards and scripts. A token works on <code>/api/v1</code> only. It is read-only unless you allow changes."
 msgstr ""
 
 #: app/templates/account.html:140
@@ -6320,38 +6328,46 @@ msgstr ""
 msgid "Create"
 msgstr ""
 
-#: app/templates/account.html:152
+#: app/templates/account.html:150
+msgid "Allow changes"
+msgstr ""
+
+#: app/templates/account.html:158
 msgid "This is the only time the token is shown."
 msgstr ""
 
-#: app/templates/account.html:154
+#: app/templates/account.html:160
 #: app/templates/fragments/settings/integrations.html:866
 msgid "API token"
 msgstr ""
 
-#: app/templates/account.html:158
+#: app/templates/account.html:164
 #: app/templates/fragments/settings/integrations.html:599
 msgid "Copy"
 msgstr ""
 
-#: app/templates/account.html:162
+#: app/templates/account.html:168
 msgid "No tokens yet."
 msgstr ""
 
-#: app/templates/account.html:170
+#: app/templates/account.html:176
+msgid "can make changes"
+msgstr ""
+
+#: app/templates/account.html:177
 #: app/templates/fragments/settings/users.html:127
 msgid "no library"
 msgstr ""
 
-#: app/templates/account.html:171
+#: app/templates/account.html:178
 msgid "created"
 msgstr ""
 
-#: app/templates/account.html:172
+#: app/templates/account.html:179
 msgid "last used"
 msgstr ""
 
-#: app/templates/account.html:177
+#: app/templates/account.html:184
 #: app/templates/fragments/settings/data.html:363
 #: app/templates/fragments/settings/users.html:134
 #: app/templates/fragments/sharing_invites.html:69
@@ -6359,8 +6375,8 @@ msgstr ""
 msgid "Revoke"
 msgstr ""
 
-#: app/templates/account.html:189 app/templates/account.html:255
-#: app/templates/account.html:319
+#: app/templates/account.html:196 app/templates/account.html:262
+#: app/templates/account.html:326
 #: app/templates/fragments/settings/integrations.html:86
 #: app/templates/fragments/settings/integrations.html:295
 #: app/templates/fragments/settings/integrations.html:399
@@ -6374,36 +6390,36 @@ msgstr ""
 msgid "Saved — leave blank to keep"
 msgstr ""
 
-#: app/templates/account.html:189
+#: app/templates/account.html:196
 #: app/templates/fragments/settings/integrations.html:295
 msgid "Your Hardcover API token"
 msgstr ""
 
-#: app/templates/account.html:191
+#: app/templates/account.html:198
 msgid "Reading-status sync, push, import and export use this Hardcover account. Each reader connects their own."
 msgstr ""
 
-#: app/templates/account.html:193 app/templates/account.html:259
+#: app/templates/account.html:200 app/templates/account.html:266
 #: app/templates/fragments/settings/feature_off_note.html:19
 msgid "Turned off by the server administrator."
 msgstr ""
 
-#: app/templates/account.html:193
+#: app/templates/account.html:200
 msgid "You can still save a token for when it is turned back on."
 msgstr ""
 
-#: app/templates/account.html:199
+#: app/templates/account.html:206
 msgid "The server's Hardcover token is in use for your account until you save your own."
 msgstr ""
 
-#: app/templates/account.html:203
+#: app/templates/account.html:210
 #: app/templates/fragments/settings/integrations.html:43
 #: app/templates/fragments/settings/integrations.html:83
 msgid "API Token"
 msgstr ""
 
-#: app/templates/account.html:211 app/templates/account.html:275
-#: app/templates/account.html:340
+#: app/templates/account.html:218 app/templates/account.html:282
+#: app/templates/account.html:347
 #: app/templates/fragments/settings/integrations.html:92
 #: app/templates/fragments/settings/integrations.html:278
 #: app/templates/fragments/settings/integrations.html:301
@@ -6412,7 +6428,7 @@ msgstr ""
 msgid "Test"
 msgstr ""
 
-#: app/templates/account.html:212 app/templates/account.html:276
+#: app/templates/account.html:219 app/templates/account.html:283
 #: app/templates/fragments/settings/integrations.html:93
 #: app/templates/fragments/settings/integrations.html:302
 #: app/templates/fragments/settings/integrations.html:406
@@ -6422,13 +6438,13 @@ msgstr ""
 msgid "Testing..."
 msgstr ""
 
-#: app/templates/account.html:218 app/templates/account.html:283
+#: app/templates/account.html:225 app/templates/account.html:290
 #: app/templates/fragments/settings/integrations.html:309
 msgid "Connected as"
 msgstr ""
 
-#: app/templates/account.html:233 app/templates/account.html:298
-#: app/templates/account.html:358
+#: app/templates/account.html:240 app/templates/account.html:305
+#: app/templates/account.html:365
 #: app/templates/fragments/fill_session_panel.html:38
 #: app/templates/fragments/settings/library.html:138
 #: app/templates/fragments/settings/library.html:139
@@ -6445,73 +6461,73 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
-#: app/templates/account.html:246
+#: app/templates/account.html:253
 msgid "Hardcover import and export"
 msgstr ""
 
-#: app/templates/account.html:255
+#: app/templates/account.html:262
 msgid "Your Audiobookshelf API key"
 msgstr ""
 
-#: app/templates/account.html:257
+#: app/templates/account.html:264
 msgid "Your finished books are read from this Audiobookshelf account. Each reader connects their own."
 msgstr ""
 
-#: app/templates/account.html:259
+#: app/templates/account.html:266
 msgid "You can still save a key for when it is turned back on."
 msgstr ""
 
-#: app/templates/account.html:266
+#: app/templates/account.html:273
 #: app/templates/fragments/settings/komga.html:25
 msgid "API key"
 msgstr ""
 
-#: app/templates/account.html:280
+#: app/templates/account.html:287
 msgid "An Audiobookshelf administrator can make an API key for your account."
 msgstr ""
 
-#: app/templates/account.html:307
+#: app/templates/account.html:314
 msgid "Check for finished books"
 msgstr ""
 
-#: app/templates/account.html:309
+#: app/templates/account.html:316
 msgid "Shows what an import would add. Nothing is changed until you import."
 msgstr ""
 
-#: app/templates/account.html:320
+#: app/templates/account.html:327
 msgid "Notifications"
 msgstr ""
 
-#: app/templates/account.html:321
+#: app/templates/account.html:328
 msgid "Overdue reminders for the loans you make, and the price-drop and new-release digests of every library you own or are a member of, are sent here."
 msgstr ""
 
-#: app/templates/account.html:323
+#: app/templates/account.html:330
 msgid "Lending is turned off, so no reminders are sent."
 msgstr ""
 
-#: app/templates/account.html:327
+#: app/templates/account.html:334
 #: app/templates/fragments/settings/library.html:284
 msgid "Notification URL (ntfy topic or webhook)"
 msgstr ""
 
-#: app/templates/account.html:330
+#: app/templates/account.html:337
 #: app/templates/fragments/related_media_search.html:15
 #: app/templates/music.html:73
 msgid "Format"
 msgstr ""
 
-#: app/templates/account.html:332
+#: app/templates/account.html:339
 #: app/templates/fragments/settings/library.html:288
 msgid "ntfy"
 msgstr ""
 
-#: app/templates/account.html:333
+#: app/templates/account.html:340
 #: app/templates/fragments/settings/library.html:289
 msgid "Webhook (JSON)"
 msgstr ""
 
-#: app/templates/account.html:341
+#: app/templates/account.html:348
 #: app/templates/fragments/settings/library.html:299
 msgid "Sending..."
 msgstr ""

@@ -1,6 +1,6 @@
 # The `/api/v1` API
 
-Shelf has a small, read-only JSON API for scripts and dashboards. It lists
+Shelf has a small JSON API for apps, scripts and dashboards. It lists
 and reads items, open loans, series and upcoming releases. Everything under
 `/api/v1/` is a versioned contract. No other `/api/` route is: those serve
 the web UI and can change in any release.
@@ -14,14 +14,15 @@ curl -k -H "Authorization: Bearer shelf_…" https://shelf.lan:18888/api/v1/item
 ```
 
 [Homelab integration → API tokens](homelab-integration.md#api-tokens) says how
-to turn the feature on and make a token. A token reads only: it is accepted on
-`GET` and `HEAD` under `/api/v1/`, and it always acts with the **viewer** role.
+to turn the feature on and make a token. A token works under `/api/v1/` only.
+It reads only, with the **viewer** role, unless you tick **Allow changes** when
+you make it; see [Writing: scan](#writing-scan).
 A token reads **one library**: the one its owner was looking at when they
 made it. Switching libraries in the browser does not change what a token
 reads, and a token stops working if its owner leaves that library. To read
 two libraries, make a token in each. Reading status and its dates are each
 person's own, so a token reads its owner's.
-**A token never sees an item marked
+**A token never reads an item marked
 [private](user-guide/users-and-roles.md#private-items)**, whoever made it: an
 owner's token reads what a viewer reads.
 A signed-in browser can also open any `/api/v1/` address with its session; it
@@ -37,7 +38,8 @@ starts with that path, and so does every `cover_url` Shelf returns.
 
 ## Routes
 
-Every route answers `GET` and `HEAD`, and sends `Cache-Control: no-store`.
+Every route below answers `GET` and `HEAD`, and sends `Cache-Control: no-store`.
+The one route that writes is under [Writing: scan](#writing-scan).
 
 | route | returns | needs the feature |
 |---|---|---|
@@ -55,7 +57,7 @@ item does the same for a token or a viewer's session: it is missing from every
 list and count, and answers `404` by id, cover included.
 
 **The [reading journal](user-guide/journal.md) is not in the API**, not even
-the token owner's own entries. A read-only token is made to hand to a
+the token owner's own entries. A token is made to hand to an app, a
 dashboard or a script, and private notes do not belong in that channel. No
 route and no item field carries a journal entry or a progress value.
 
@@ -205,14 +207,57 @@ a script that saves every cover in a large library should pace itself.
   Upcoming page's order. At most the first 500 are returned, and `total`
   counts all of them. There is no parameter for the rest.
 
+## Writing: scan
+
+A token is read-only unless you tick **Allow changes** when you make it. A write
+token acts as its owner, capped at member, and only while the owner may edit
+that library. It never gets server administration.
+
+| route | body | does |
+|---|---|---|
+| `POST /api/v1/scan` | `{"code", "mode", "media_type", "location_id"}` | What a scan on the Scan page does. `mode`: `add` (default), `wishlist`, `move`, `lookup`. `media_type`: `auto` (default) or a type such as `book` or `dvd` |
+| `GET /api/v1/locations` | | Locations, for the scan picker |
+| `GET /api/v1/token` | | `{"can_write"}`: may this token make changes? |
+
+A scan answers `{"ok", "status", "message", "item_id", "title", "authors"}`,
+with HTTP `200` whatever the outcome. `ok` says whether the scan found or did
+what was asked. `status` is one of these, and `ok` follows from it. New statuses
+may be added later, so for one your app does not know, go by `ok`. `message` is
+for people to read, not for programs.
+
+| `status` | `ok` | meaning |
+|---|---|---|
+| `added` | `true` | Filed as a new item |
+| `wishlisted` | `true` | Filed on the wishlist |
+| `restored` | `true` | Brought back from Trash |
+| `promoted` | `true` | Was on the wishlist, now owned |
+| `duplicate` | `true` | Already in the library |
+| `found` | `true` | `lookup` found it |
+| `moved` | `true` | Moved to the location |
+| `not_changed` | `false` | Already in the library, and nothing was changed |
+| `not_found` | `false` | No record for this barcode |
+| `not_owned` | `false` | `move` or `lookup` of something not in the library |
+| `in_trash` | `false` | The item is in Trash; nothing was done |
+| `copy_left` | `false` | That copy has left the library; nothing was done |
+| `legacy_incomplete` | `false` | An old book barcode, missing the 5 digits beside it |
+| `needs_choice` | `false` | Shelf needs someone to pick between matches. Nothing was filed; finish on the web |
+| `error` | `false` | Refused; `message` says why |
+
+A scan of an item marked private answers only that it is already in the library,
+with no id, title or authors, and changes nothing: `duplicate` for `add`,
+`wishlist` and `lookup`, and `not_changed` for `move`. A private item of another
+type does not stop `add` or `wishlist` from filing yours. That holds by
+whatever route the scan reaches the item, in Trash or not.
+
 ## Errors
 
 | status | body `error` | when |
 |---|---|---|
 | `401` | `unauthorized` | No credential, or a token that is wrong or revoked |
+| `403` | `forbidden` | A write with a token that cannot write, or the signed-in person's role does not allow it |
 | `403` | `feature_disabled` | The route's feature is off. A browser opening the address gets the "turned off" page instead |
 | `404` | `not_found` | No item has this id, it is in Trash, or (for a cover) it has no cover |
-| `422` | `invalid_parameter` | A query parameter is unknown, repeated or out of range |
+| `422` | `invalid_parameter` | A query parameter or body field is unknown, repeated or out of range |
 | `429` | — | Over the token's 60 requests a minute, or the sender's IP address is over its own limit. The body is the plain text `Rate limit exceeded`. The `Retry-After` header gives the wait in whole seconds |
 
 Every JSON error body also has `"ok": false` and a `message`.

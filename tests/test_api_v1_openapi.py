@@ -15,6 +15,7 @@ SCHEMA = "/api/v1/openapi.json"
 DATA_ROUTES = {
     "/api/v1/stats", "/api/v1/items", "/api/v1/items/{item_id}",
     "/api/v1/items/{item_id}/cover", "/api/v1/loans", "/api/v1/series", "/api/v1/upcoming",
+    "/api/v1/scan", "/api/v1/locations", "/api/v1/token",
 }
 
 
@@ -102,4 +103,6 @@ def test_operation_ids_are_unique_and_head_is_left_out(client, token):
     doc = client.get(SCHEMA, headers=token).json()
     ids = [op["operationId"] for ops in doc["paths"].values() for op in ops.values()]
     assert len(ids) == len(set(ids))
-    assert all(set(ops) == {"get"} for ops in doc["paths"].values())
+    writes = {"/api/v1/scan"}
+    assert {path: set(ops) for path, ops in doc["paths"].items()} == {
+        path: {"post"} if path in writes else {"get"} for path in DATA_ROUTES}

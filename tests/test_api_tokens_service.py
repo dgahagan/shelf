@@ -38,7 +38,7 @@ def test_stored_row_is_hash_and_prefix_only(db):
     assert row["token_hash"] == at.hash_token(tok["token"])
     assert row["prefix"] == tok["token"][:12]
     assert all(tok["token"] not in str(v) for v in tuple(row))
-    assert set(tok) == {"id", "name", "prefix", "created_at", "token"}
+    assert set(tok) == {"id", "name", "prefix", "created_at", "token", "can_write"}
 
 
 def test_lists_never_expose_hash_or_raw(db):

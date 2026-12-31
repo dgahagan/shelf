@@ -87,7 +87,7 @@ from app.services import release_notes
 from app.services import update_check
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, series_tags, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip, scan_check
+from app.routers import pages, items, items_browse, items_common, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, series_tags, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, api_v1_write, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip, scan_check
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -105,6 +105,9 @@ logging.getLogger("app").addHandler(_db_handler)
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         response = await call_next(request)
+        # No v1 error is worth keeping, whichever stage refused.
+        if response.status_code >= 400 and _is_v1(request.url.path):
+            response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         # Browsers ignore HSTS over http://, and behind a trusted TLS proxy the scheme is already https.
         if request.url.scheme == "https":
@@ -249,6 +252,10 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         if path in _SKIP_AUTH_PATHS or path.startswith(_SKIP_CSRF_PREFIXES):
             return await call_next(request)
+        # A bearer on /api/v1 carries no ambient credential to forge:
+        # AuthMiddleware already decided by it and ignored every cookie.
+        if _is_v1(path) and request.headers.get("authorization") is not None:
+            return await call_next(request)
 
         from app.auth import read_cookie
         cookie_token = read_cookie(request, "csrf_token")
@@ -295,6 +302,15 @@ def _v1_unauthorized(message: str) -> JSONResponse:
     )
 
 
+def _v1_read_only() -> JSONResponse:
+    """A good token that may not write: 403, so an app does not drop it as revoked."""
+    return JSONResponse(
+        {"error": "forbidden", "ok": False,
+         "message": "Tokens are read-only: only GET is accepted with a bearer token"},  # i18n: ok — API error for programs
+        status_code=403,
+    )
+
+
 async def _bearer_dispatch(request: Request, call_next, header: str) -> Response:
     """A request under /api/v1 that carries an Authorization header.
 
@@ -306,20 +322,23 @@ async def _bearer_dispatch(request: Request, call_next, header: str) -> Response
     """
     from app.services import api_tokens
 
-    if request.method not in ("GET", "HEAD"):
-        return _v1_unauthorized("Tokens are read-only: only GET is accepted with a bearer token")
+    writing = request.method not in ("GET", "HEAD")
     raw = api_tokens.parse_bearer(header)
     user = api_tokens.resolve(raw) if raw else None
     if not user:
         return _v1_unauthorized("Invalid or revoked API token")
     if user.get("household_id") is None:
         return _v1_unauthorized("Invalid or revoked API token")
+    if writing and (request.method != "POST" or not user.get("token_can_write")):
+        return _v1_read_only()
     request.state.user = user
     household.current_household.set(user["household_id"])
     household.current_user.set(user["id"])
     # The token's owner is in scope, but a token is viewer-capped: its
     # connections read no private item, whatever the owner's role (row 14d).
-    household.current_public.set(True)
+    # A write is different: it must see private rows, or a scan of one would
+    # try to file a second copy of it.
+    household.current_public.set(not writing)
     return await call_next(request)
 
 
@@ -1461,10 +1480,13 @@ _PATH_RANGE_ERRORS = frozenset({"less_than_equal", "greater_than_equal"})
 @app.exception_handler(RequestValidationError)
 async def row_id_range_handler(request: Request, exc: RequestValidationError):
     errors = exc.errors()
+    path = request.url.path
+    if _is_v1(path) and errors and not all(e["loc"][:1] == ("path",) for e in errors):
+        field = errors[0]["loc"][-1]
+        return api_v1._invalid(field if isinstance(field, str) else "body", "Invalid request body")  # i18n: ok — API error for programs
     if not errors or not all(e["loc"][:1] == ("path",) and e["type"] in _PATH_RANGE_ERRORS
                              for e in errors):
         return await request_validation_exception_handler(request, exc)
-    path = request.url.path
     if _is_v1(path):
         return api_v1._not_found()
     message = i18n.gettext("Not found")
@@ -1959,6 +1981,7 @@ app.include_router(series_tags.router)
 app.include_router(upcoming.router)
 app.include_router(upcoming.page_router)
 app.include_router(api_v1.router)
+app.include_router(api_v1_write.router)
 app.include_router(api_token_routes.router)
 app.include_router(share.router)
 app.include_router(item_copies.router)
