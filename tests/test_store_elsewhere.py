@@ -89,7 +89,7 @@ def test_one_library_user_gets_an_empty_list(admin_client):
 
 def test_key_order(two_libs):
     assert list(_data(two_libs)) == [
-        "generated_at", "household_id", "user_id", "barcodes", "price_links", "count", "items", "elsewhere"]
+        "generated_at", "household_id", "user_id", "barcodes", "price_links", "count", "items", "trashed", "elsewhere"]
 
 
 def test_other_librarys_owned_public_item_is_listed_by_name(two_libs):

@@ -208,8 +208,11 @@ nothing.
    `viewer`, the active library's owner / member / viewer), instance routes
    with `require_server_admin`, and the Settings page with
    `require_settings_access` (either). A role refusal is a `403` with
-   `HX-Redirect` for htmx, a plain `403` under `/api/`, a `303` to `/browse`
-   elsewhere, and the error frame for a stream. Session length is
+   `HX-Redirect` for htmx (the page that opens says why, `next_page.say`), a `303` to `/browse` outside `/api/`, and under
+   `/api/` a `303` to Home for a plain form or a link (it asks for `text/html`, and
+   `Sec-Fetch-Mode`, if sent, is `navigate`) and a plain `403 Forbidden` for every other
+   client. The page after a refused form says why too. A script words the bare `403` with
+   `refusalSentence` (`app.js`), and the error frame for a stream. Session length is
    `SHELF_SESSION_DAYS` (default 7). The session cookie stays
    `SameSite=Strict`, so a browser withholds it on a navigation that starts on
    another site. A cross-site **page** navigation without a session (`GET`,
@@ -381,7 +384,8 @@ whatever its method, with
 would follow a 303 and paste the sign-in page into the page on screen. This
 answer never carries a `next` word, because the path is a fragment's and not
 the page's. A page load and a `fetch()` without that header still get the 303.
-The item edit form is marked `data-keep-signed-out`: for it, `app.js` refuses the
+The item edit form and the tags of an item or a series are marked
+`data-keep-signed-out`: for them, `app.js` refuses the
 401 at `htmx:beforeOnLoad`, so the page stays with what was typed, and says why.
 It does the same with the 403 and `HX-Redirect` of a role gate, when the role was
 taken away while the form was open.
@@ -602,7 +606,9 @@ and a library switch clear the cookie too.
 - **A tab redraws itself after a reading-as switch.** `app.js` compares the
   `shelf-reading-as` tag with the cookie on `pageshow` and `visibilitychange` and
   reloads once when they differ, so a tab left open for the other person redraws before
-  it is used. That does not happen on Scan and Shelf Fill while unsent scans exist only
+  it is used. The new page says why, with the page flash of `app.js`. The item edit
+  form is not reloaded once something was changed in it: the page says so, and the server
+  refuses a save until the person has switched back. Nor does it happen on Scan and Shelf Fill while unsent scans exist only
   in the page's memory (see the scan queue under Frontend).
 - **The page says who.** The template wrapper adds `reading_as` and a lazy
   `readers_nav` (built like `borrow_nav`: one query, only when a template
@@ -3991,11 +3997,13 @@ call it and get back one of the seven *projected* states above. A
 `transport_failed` record answers `offline` (no status) or `unavailable` (a
 status) rather than `no_match`. Routers branch on that projected state, not on
 the raw record. The scan routers pick the connectivity card *before* this function whenever the product or cascade
-lookup was what failed, so what reaches here is an enrichment-leg failure on
-an item that was filed anyway. The `offline` arm therefore lives in the
-**added** card only — every branch that renders the `not_found` card turns a
-status-less transport failure into the connectivity card first, so an arm
-there would be copy nothing can produce. `unavailable` is the deliberate
+lookup was what failed, so what reaches here is mostly an enrichment-leg failure on
+an item that was filed anyway. The `offline` arm therefore belongs to the
+**added** card. Two branches also render it on the `not_found` card, which keeps
+the manual-add form: a music scan whose MusicBrainz lookup failed, and a Board
+Game scan that could not reach GameUPC or BGG. Both set `names_provider`, because
+the state is that of the one provider they name. Every other branch turns a
+status-less transport failure into the connectivity card first. `unavailable` is the deliberate
 exception: the network is fine, so it reaches the `not_found` card, which
 keeps its manual-add form and shows a "may not be a genuine miss" notice with
 a **try again** badge. It also has an arm on the added card, in search
@@ -4611,7 +4619,8 @@ There are four ways in:
 A save that opens another page says so there. The answer, a redirect or `HX-Redirect`,
 carries the message in a cookie of 20 seconds (`app/next_page.py`). `app.js` on the next
 page deletes the cookie and shows the toast, so a reload or Back says nothing. The item
-edit form, the Settings cards, the locations and Delete on the item page use it. Sign-in, sign-out
+edit form, the Settings cards, the locations, Delete on the item page and a refused role use
+it. A sender that keeps its page after a refusal deletes the message unread. Sign-in, sign-out
 and a switch of library or reader delete a message that no page has shown yet.
 
 A modal `<dialog>` makes the rest of the page inert, and a live region there is
@@ -5179,7 +5188,10 @@ an upgrade. A script from before 0.171.0 would also still queue a disc, or have 
 waiting. The flush looks such a barcode up among the items, under the same write
 lock as for an ISBN, and files nothing when none holds it: it names the code in
 `unknown`, beside `results`, and repeats in `trashed` those that an item in Trash
-holds. `store.js` takes them off the queue and names them on the page until the person
+holds. The list itself carries such barcodes in `trashed` too, for whoever may add
+(`trash.lone_barcodes`), so a disc in Trash gets the same answer before and after a
+reload. A scan of one asks for the list again each time, because the item may have been
+restored since; without an answer the stored list decides. `store.js` takes them off the queue and names them on the page until the person
 dismisses the line or scans something new. They are kept in
 `shelf-store-not-saved:<user>`, which a sign-out leaves alone, as it does the queue. An
 older script does not know the key, so it keeps them in its queue, sends no second
@@ -5843,7 +5855,8 @@ the row imports. The row then matches by barcode if its normalizer gave one, and
 otherwise by title and author, against items with no ISBN or with the same text
 (`csv_pairs`). The response lists each row that lost its ISBN in
 `isbn_dropped` (the first 20, with the true count in `isbn_dropped_count`). A
-skipped row, or one whose item already holds the text, is not listed. An ISBN
+skipped row, or one whose item already holds the text, is not listed. A finish date
+that is left out is listed the same way, in `date_dropped`. An ISBN
 that arrives from a provider — an Audiobookshelf record, a Hardcover edition,
 an Open Library title-search hit,
 a row in a portable archive — is pre-cleaned at the call site with

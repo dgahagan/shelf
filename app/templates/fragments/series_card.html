@@ -20,6 +20,9 @@
          data-complete="{{ '1' if s.complete == 1 else '' }}"
          data-hc-total="{{ s.hc_total if s.hc_total is not none else '' }}"
          data-hc-missing="{{ s.hc_missing if s.hc_missing is not none else '' }}"
+         {%- if s.hc_cut %}
+         data-hc-cut="1"
+         {%- endif %}
          data-hc-checked-at="{{ s.hc_checked_at or '' }}"
          data-watched="{{ '1' if s.watched else '' }}"
          data-watch-state="{{ s.watch_state }}"

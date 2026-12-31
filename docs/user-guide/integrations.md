@@ -86,7 +86,8 @@ lacks is added: a finished one as a finished read, the current one as the
 read in progress while the book is Reading or Paused, and any other
 unfinished one as a did-not-finish read with no stop date. Where
 Hardcover knows only the month or the year a read ended, Shelf stores just
-that, and it counts in that month or year in Stats. See
+that, and it counts in that month or year in Stats. A finish date in the
+future is left out: the read comes in without it. See
 [Reading status vs. Hardcover](items.md#reading-status-vs-hardcover).
 
 **Not synced:** a deleted book or read, on either side; your

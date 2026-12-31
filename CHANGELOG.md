@@ -6,6 +6,44 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.180.0] - 2026-12-31
+
+Small faults from earlier test drives. Most of them are places where Shelf left something out, or stopped, without saying
+why.
+
+### Changed
+
+- **If your role was lowered while a page was open, Shelf now says so** when it refuses something you do there. Before,
+  it opened Home without a word, showed a white page with *Forbidden*, or said only *Scan failed* or *Save failed*. A tag
+  typed on an item page and the synopsis of a series stay in their fields. The buttons for several items on Browse say
+  only that Shelf did not allow it.
+- A page that reloads because **Reading as** was changed in another tab says why. If a scan was not sent, or had no
+  answer yet, it says that the list is kept.
+- The item edit form no longer reloads then, once you have changed something in it. Switch back and save.
+- The message after a scan also says which location a bought wish got, and what to do with a wish that is in Trash.
+- Store Mode says when a book was just added to your wishlist, on the card and to a screen reader.
+- Store Mode says **In Trash** for a disc in Trash after a reload and offline too. With a connection, it checks at each
+  scan whether the disc was restored.
+- When GameUPC cannot be reached, the scan card and the message name it, and the card offers the form to add the game by
+  hand. The message also names another source that failed, if the card does.
+- An import from Goodreads, StoryGraph, LibraryThing or Libib says how many finish dates it left out, because the date is
+  in the future or is not a full date. It names the first 20 rows with their titles.
+- On a series, **Fetch synopsis**, **Save synopsis** and **Check completeness** say how long to wait after too many
+  requests.
+- Empty rating stars are outlines, and easy to see in both themes.
+
+### Fixed
+
+- Browse, changes to several items at once: when Shelf refuses one or has an error, the message gives the reason and not
+  a program error.
+- Some buttons, for example in Settings and on a series, said only that the connection or the action failed. They now
+  say when you are signed out, or when your role or account no longer allows it.
+- A finish date in the future from Hardcover or a Shelf archive is left out, as in the other imports. The archive import
+  names the item by its title.
+- A LibraryThing book whose read date is in the future comes in as Read, without the date.
+- A series with more than 1,000 entries at Hardcover no longer gets the **Complete** badge by itself.
+- Dark theme: calendar icons, date pickers, open lists and tick boxes are dark too.
+
 ## [0.179.0] - 2026-12-31
 
 The test with the Orca screen reader was repeated on 0.178.0, and this release does what was left. It also corrects a
@@ -11402,6 +11440,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.180.0]: https://github.com/dgahagan/shelf/releases/tag/v0.180.0
 [0.179.0]: https://github.com/dgahagan/shelf/releases/tag/v0.179.0
 [0.178.0]: https://github.com/dgahagan/shelf/releases/tag/v0.178.0
 [0.177.0]: https://github.com/dgahagan/shelf/releases/tag/v0.177.0

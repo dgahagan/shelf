@@ -33,6 +33,7 @@ from app.services import isbn_holder
 from app.services import lists
 from app.services import price_links
 from app.services import restore_report
+from app.services import trash
 from app.services import upc as upc_svc
 from app.services.item_write import insert_item, update_item_fields
 
@@ -100,6 +101,10 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
     release does not have it, and must not answer "not in library" for a disc.
     `price_links` are the shops' addresses the page fills in (`price_links.for_store`).
 
+    `trashed`: barcodes of discs, games and other products that only an item in
+    Trash holds, so a scan says that and not "not in library". For those who may
+    add, who see the Trash; a viewer gets an empty list.
+
     `elsewhere` lists the user's other libraries that own a coded item, each as
     `{"name", "codes"}` from `cross_library.owned_codes` (no titles), so an
     offline miss can say "Also in <library>"; a failed read of one leaves it out."""
@@ -111,6 +116,7 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
         ).fetchall()
         platforms = get_game_platforms(db)
         shops = price_links.for_store(db)
+        in_trash = trash.lone_barcodes(db) if request.state.user["role"] in ("admin", "editor") else []
 
     items = []
     for r in rows:
@@ -137,6 +143,7 @@ async def store_data(request: Request, _=Depends(require_role("viewer")),
         "price_links": shops,
         "count": len(items),
         "items": items,
+        "trashed": sorted({code for upc in in_trash for code in upc_svc.match_codes(upc)}),
         "elsewhere": elsewhere,
     }
 

@@ -9,7 +9,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.conftest import _wait_held, assert_page_clean, insert_item
 from tests.e2e.test_announce import _RECORD, _heard, _hears, _hears_nothing, _record, _wait_until_heard
 from tests.e2e.test_announce import _spoken as _spoken
 from tests.e2e.test_store_pwa import _login
@@ -263,6 +263,23 @@ def test_store_mode_says_a_new_isbn_once_when_the_answer_comes_at_once(live_serv
     pg.get_by_test_id("check-button").click()
     _wait_until_heard(pg, 1)
     pg.wait_for_timeout(700)  # longer than the card waits for the answer
+    assert _heard(pg) == [("polite", f"ON WISHLIST. ISBN {code}. Just added to your wishlist.")]
+    expect(pg.locator("#verdict-note")).to_have_text("Just added to your wishlist.")
+    # Checked again, it was there before.
+    pg.fill("#isbn-input", code)
+    pg.get_by_test_id("check-button").click()
+    _wait_until_heard(pg, 2)
+    assert _heard(pg)[1] == ("polite", f"ON WISHLIST. ISBN {code}")
+
+
+def test_store_mode_does_not_call_an_older_wish_new(live_server, store):
+    """Somebody else wished for it since this device fetched its list."""
+    pg = store()
+    code = "9781710008487"
+    pg.route("**/api/store/queue", lambda route: route.fulfill(json=_saved(code, status="duplicate")))
+    pg.fill("#isbn-input", code)
+    pg.get_by_test_id("check-button").click()
+    _wait_until_heard(pg, 1)
     assert _heard(pg) == [("polite", f"ON WISHLIST. ISBN {code}")]
 
 
@@ -278,11 +295,11 @@ def test_store_mode_says_a_new_isbn_before_a_late_answer(live_server, store):
     assert text.startswith(f"NOT IN LIBRARY. ISBN {code}.")
     held[0].fulfill(json=_saved(code))
     _wait_until_heard(pg, 2)
-    assert [text for _, text in _heard(pg)][1:] == ["ON WISHLIST"]
+    assert [text for _, text in _heard(pg)][1:] == ["ON WISHLIST. Just added to your wishlist."]
 
 
-def _saved(code):
-    return {"results": [{"code": code, "isbn": code, "status": "added", "owned": False, "title": f"ISBN {code}"}]}
+def _saved(code, status="wishlisted"):
+    return {"results": [{"code": code, "isbn": code, "status": status, "owned": False, "title": f"ISBN {code}"}]}
 
 
 def test_an_older_store_script_still_says_that_nothing_matches(live_server, store):
@@ -291,3 +308,34 @@ def test_an_older_store_script_still_says_that_nothing_matches(live_server, stor
     html = pg.request.get(f"{live_server['url']}/store").text()
     assert re.search(r'id="title-search-note"[^>]*data-announce="status"', html)
     assert pg.get_by_test_id("title-search-note").get_attribute("data-announce") is None
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_store_mode_asks_the_server_before_it_says_in_trash(live_server, store, late):
+    """The item was restored after the page was opened. A late answer is said as well."""
+    pg = store()
+    code = "5010000000059"
+    pg.wait_for_load_state("networkidle")
+    lists, held = [{"items": [], "trashed": [code]}], []
+
+    def answer(route):
+        held.append(route)
+        if not (late and len(held) == 2):
+            route.fulfill(json={"generated_at": "2026-12-31T00:00:00Z", "count": 0, "barcodes": True, **lists[-1]})
+
+    pg.route("**/api/store/data", answer)
+    pg.evaluate("window.dispatchEvent(new Event('online'))")  # asks for the list again
+    _wait_held(pg, held)
+    pg.wait_for_load_state("networkidle")
+    lists.append({"items": [{"title": "Quillback", "authors": None, "owned": True, "kind": "DVD", "codes": [code]}],
+                  "trashed": []})
+    pg.fill("#isbn-input", code)
+    pg.get_by_test_id("check-button").click()
+    _wait_until_heard(pg, 1)
+    if late:
+        assert _heard(pg)[0][1].startswith("IN TRASH.")
+        held[1].fulfill(json={"generated_at": "2026-12-31T00:00:00Z", "count": 1, "barcodes": True, **lists[-1]})
+        _wait_until_heard(pg, 2)
+    pg.wait_for_timeout(700)  # longer than the card waits for the answer
+    assert _heard(pg)[-1] == ("polite", "OWNED. Quillback. DVD")
+    assert len(_heard(pg)) == (2 if late else 1)

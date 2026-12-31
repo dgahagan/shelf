@@ -300,6 +300,16 @@
                                     </ul>
                                 </div>
                             </template>
+                            <template x-if="importResult.date_dropped ? importResult.date_dropped.length > 0 : false">
+                                <div class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-date-dropped">
+                                    <p>{{ _('Imported without the finish date in the file:') }} <span x-text="importResult.date_dropped_count"></span></p>
+                                    <ul class="mt-0.5 space-y-0.5 wrap-anywhere">
+                                        <template x-for="(d, i) in importResult.date_dropped" :key="i">
+                                            <li>{{ _('Row') }} <span x-text="d.row"></span>: <span x-text="d.title"></span> <span x-show="d.reason === 'future_date'">{{ _('(a date in the future)') }}</span><span x-show="d.reason === 'invalid_date'">{{ _('(not a full date Shelf can read)') }}</span></li>
+                                        </template>
+                                    </ul>
+                                </div>
+                            </template>
                             {{ set_aside_list("importResult", _("Rows not imported:"), "csv-import-set-aside", rows=true) }}
                             <template x-if="importResult.dropped ? importResult.dropped.length > 0 : false">
                                 <p class="mt-1 text-xs text-shelf-muted" data-testid="csv-import-dropped">

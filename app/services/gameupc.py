@@ -121,8 +121,9 @@ async def lookup(
     try:
         parsed = parse_lookup(resp.json())
     except Exception:
+        # With its status: GameUPC was reached, and sent nothing Shelf can read.
         logger.debug("GameUPC response did not parse", exc_info=True)
-        return provider_result.transport_failed(PROVIDER)
+        return provider_result.transport_failed(PROVIDER, status=resp.status_code)
     if not parsed["candidates"] and not parsed["name"]:
         return provider_result.no_match(PROVIDER, status=resp.status_code)
     return provider_result.found(PROVIDER, parsed, status=resp.status_code)

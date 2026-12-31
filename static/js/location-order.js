@@ -169,6 +169,8 @@
             if (response.redirected || response.status === 401) {
                 throw new Error(t('You are signed out, so nothing was saved. Sign in in another tab, then try again here.'));
             }
+            const refused = await refusalSentence(response);
+            if (refused) throw new Error(refused);
             let data = null;
             try { data = await response.json(); } catch (_) {}
             // Accepted, but the answer was cut off: the order may be stored.

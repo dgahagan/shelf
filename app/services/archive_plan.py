@@ -17,6 +17,7 @@ from app.services import isbn as isbn_svc
 from app.services import item_write
 from app.services import player_limits
 from app.services import rating as rating_svc
+from app.services import reading
 from app.services import series_defaults
 
 
@@ -181,6 +182,9 @@ def _normalized_item(item: dict, title: str, isbn_pair, asin_val, media: str) ->
     # validation on isbn10 alone.
     item_norm["isbn10"] = isbn10_val
     item_norm["asin"] = asin_val
+    # As in every other import (`reading.in_future`); apply reports it.
+    if reading.in_future(item.get("date_finished")):
+        item_norm["date_finished"] = None
     item_norm["media_type"] = media
     item_norm["source"] = item.get("source") or "manual"
     # owned is NOT NULL DEFAULT 1 on the items table; 0 is a real value

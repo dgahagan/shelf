@@ -3723,3 +3723,21 @@ def test_copy_from_on_a_scan_card_keeps_a_platform_chosen_after_the_pick(copy_fr
     expect(card.locator("select[name=platform]")).to_have_value("snes")
     expect(card.locator("input[name=media_type]")).to_have_value("video_game")
     expect(card.get_by_text(KEPT_NOTE)).to_be_hidden()
+
+
+@pytest.mark.parametrize("status, more, line", [
+    ("promoted", {"series_location": "Loft"},
+     "Owned: Dune — Now owned — was on your wishlist. Location: Loft, the default location of its series"),
+    ("in_trash", {"deleted_at": "2026-12-01 10:00:00", "owned": 0},
+     "In Trash: Dune — In Trash since 2026-12-01. It was not marked owned. Restore it, then scan it "
+     "again if you have it now."),
+    ("not_found", {"enrich_status": "offline", "enrich_provider": "GameUPC", "names_provider": True},
+     "Try again: 025192107801. Could not reach GameUPC — this may not be a genuine miss. "
+     "Check connectivity and try again, or add it below."),
+])
+def test_the_toast_says_the_second_sentence_of_the_card(authed_page, live_server, status, more, line):
+    """The card can be far below the message on a phone."""
+    authed_page.goto(f"{live_server['url']}/scan")
+    html = _render_status_card(status, title="Dune", item_id=7, **more)
+    toast = authed_page.evaluate(_TOAST, html)
+    assert (toast["text"], toast["spoken"]) == (line, line)

@@ -5005,3 +5005,46 @@ class TestArchiveCarriesDepartures:
         assert len(report["errors"]) == 1 and fragment in report["errors"][0]
         for table in ("items", "item_copies", "locations", "tags", "item_tags"):
             assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
+
+
+class TestAFinishInTheFuture:
+    """Left out, as in every other import, and named once for each item."""
+
+    LEFT_OUT = "imported without its finish date, because it is in the future"
+
+    def _library(self, day):
+        return {
+            "items": [{"id": 1, "title": "Dune", "media_type": "book", "reading_status": "read",
+                       "date_finished": day},
+                      {"id": 2, "title": "Emma", "media_type": "book", "reading_status": "read",
+                       "date_finished": "2020-01-01"}],
+            "reads": [{"item_id": 1, "outcome": "finished", "ended_at": day},
+                      {"item_id": 2, "outcome": "finished", "ended_at": "2020-01-01"},
+                      {"item_id": 2, "outcome": "finished", "ended_at": day}],
+        }
+
+    def test_a_new_item_comes_in_without_the_date(self, reader, db, tmp_path):
+        _plan, report = _plan_and_apply(db, _zip_for(tmp_path, self._library("2099-01-01")))
+        db.execute("COMMIT")
+        assert report["imported"] == 2
+        assert report["errors"] == [f"Archive item 1 ('Dune'): {self.LEFT_OUT}",
+                                    "Archive item 2 ('Emma'): one of its reads was " + self.LEFT_OUT]
+        assert [tuple(r) for r in db.execute(
+            "SELECT i.title, r.outcome, r.ended_at FROM user_reads r JOIN items i ON i.id = r.item_id "
+            "ORDER BY i.title, r.id")] == [
+                ("Dune", "finished", None), ("Emma", "finished", "2020-01-01"), ("Emma", "finished", None)]
+        assert [tuple(r) for r in db.execute(
+            "SELECT i.title, s.reading_status FROM user_item_state s JOIN items i ON i.id = s.item_id "
+            "ORDER BY i.title")] == [("Dune", "read"), ("Emma", "read")]
+        assert db.execute("SELECT COUNT(*) FROM user_item_state WHERE date_finished > '2098'").fetchone()[0] == 0
+
+    def test_an_item_you_have_keeps_its_date(self, reader, db, tmp_path):
+        first = _zip_for(tmp_path, self._library("2024-03-01"), name="first.zip")
+        _plan_and_apply(db, first)
+        db.execute("COMMIT")
+        _plan, report = _plan_and_apply(db, _zip_for(tmp_path, self._library("2099-01-01")), mode="update")
+        db.execute("COMMIT")
+        assert report["updated"] == 2 and len(report["errors"]) == 1
+        assert [r[0] for r in db.execute(
+            "SELECT s.date_finished FROM user_item_state s JOIN items i ON i.id = s.item_id "
+            "WHERE i.title = 'Dune'")] == ["2024-03-01"]

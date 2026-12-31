@@ -341,3 +341,23 @@ def test_store_mode_keeps_the_choice_offline(live_server, setup_admin, browser):
         finally:
             conn.close()
         forget_choice(live_server["data_dir"])
+
+
+@pytest.mark.parametrize("choice, device, scheme", [
+    ("dark", "light", "dark"), ("light", "dark", "light"), (None, "light", "light"), (None, "dark", "dark")])
+def test_the_browsers_own_controls_have_the_theme(live_server, authed_page, choice, device, scheme):
+    """The icon of a date field, an open list and a tick box. A printed page is light."""
+    page = authed_page
+    item = insert_item(live_server["data_dir"], title="Scheme Book", isbn=None)
+    page.emulate_media(color_scheme=device)
+    try:
+        if choice:
+            _pick(page, live_server["url"], choice)
+        page.goto(f"{live_server['url']}/item/{item}/edit")
+        field = page.locator("#date_finished")
+        expect(field).to_have_css("color-scheme", scheme)
+        page.emulate_media(media="print", color_scheme=device)
+        expect(field).to_have_css("color-scheme", "light")
+    finally:
+        page.emulate_media(media="screen", color_scheme="dark")
+        forget_choice(live_server["data_dir"])

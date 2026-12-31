@@ -107,6 +107,18 @@ def get_retention_days(db) -> int:
     return days if days >= 0 else DEFAULT_TRASH_RETENTION_DAYS
 
 
+def lone_barcodes(db) -> list[str]:
+    """The barcodes (`items.upc`) that an item in Trash holds and no live item does.
+
+    For someone who may see the whole Trash: the caller checks the role.
+    """
+    return [row["upc"] for row in db.execute(
+        "SELECT DISTINCT i.upc FROM items i WHERE i.upc IS NOT NULL "
+        "AND i.deleted_at IS NOT NULL "
+        "AND i.household_id = (SELECT household_id FROM temp._scope) "
+        "AND NOT EXISTS (SELECT 1 FROM items_live l WHERE l.upc = i.upc)")]
+
+
 def expired_clause(days: int, alias: str) -> tuple[str, list]:
     """The one "expired" predicate, for a table aliased as `alias`.
 

@@ -179,6 +179,8 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
     row_drops: set[tuple[str, str]] = set()
     # (row number, title, text) of each refused ISBN that was lost.
     refused_isbns: list[tuple[int, str, str]] = []
+    # (row number, title, reason) of each finish date that was left out.
+    lost_dates: list[tuple[int, str, str]] = []
     # (row number, title, reason) of each row left out because of another.
     set_aside: list[tuple[int, str, str]] = []
 
@@ -241,6 +243,8 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
                 row_drops.update(outcome.drops)
                 if outcome.refused_isbn is not None:
                     refused_isbns.append((i, *outcome.refused_isbn))
+                if outcome.lost_date is not None and outcome.result != "skipped":
+                    lost_dates.append((i, *outcome.lost_date))
                 if outcome.matched_id is not None:
                     matched_ids.append(outcome.matched_id)
                 if outcome.file_subtitle is not None:
@@ -331,6 +335,13 @@ async def import_csv(request: Request, _=Depends(require_role("admin"))):
             {"row": n, "title": title, "isbn": text[:100]}
             for n, title, text in sorted(refused_isbns)[:20]],
         "isbn_dropped_count": len(refused_isbns),
+        # Rows whose finish date was left out: `future_date` (it has not come yet)
+        # or `invalid_date` (no full date). The rest of the row was imported. In
+        # row order and capped like `errors`; a skipped row is never listed.
+        "date_dropped": [
+            {"row": n, "title": title, "reason": reason}
+            for n, title, reason in sorted(lost_dates)[:20]],
+        "date_dropped_count": len(lost_dates),
         # Rows that wrote nothing because of another row or item, each also
         # counted in `skipped`. The reason is a code: `repeat` (another row of
         # the file is the same item), `unsure` (it could be one of several

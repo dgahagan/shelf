@@ -516,3 +516,27 @@ def test_four_presses_on_a_button_that_fails_leave_one_message(go):
         with page.expect_response("**/api/refused-press*"):
             page.locator("#press").click()
     _expect_toasts(page, [[GENERAL, "bg-shelf-error"]])
+
+
+def test_a_series_card_over_the_request_limit_says_how_long_to_wait(live_server, go):
+    insert_item(live_server["data_dir"], title="Limit Vol 1", isbn=None, series_name="Limit Saga", series_position=1)
+    page = go("/discover")
+    _set_hardcover_token(page, live_server["url"], "e2e-fake-hardcover-token")
+    said = "Too many requests — try again in 13 s"
+    try:
+        limit = {"status": 429, "body": "Rate limit exceeded", "headers": {"Retry-After": "13"}}
+        for path in ("*/fetch-description", "*/description", "check?*"):
+            page.route(f"**/api/series/{path}", lambda route: route.fulfill(**limit))
+        page.goto(f"{live_server['url']}/series/Limit Saga")
+        page.wait_for_load_state("networkidle")
+        page.get_by_test_id("fetch-synopsis").click()
+        _expect_toasts(page, [[said, "bg-shelf-error"]])
+        page.get_by_role("button", name="Check completeness").click()
+        expect(page.locator('p[data-announce="error"]', has_text=said)).to_be_visible()
+        page.get_by_test_id("edit-synopsis").click()
+        page.get_by_test_id("synopsis-input").fill("Typed with care")
+        page.get_by_test_id("save-synopsis").click()
+        expect(page.get_by_text(said, exact=True)).to_have_count(3)
+        expect(page.get_by_test_id("synopsis-input")).to_have_value("Typed with care")
+    finally:
+        _clear_hardcover_token(page, live_server["url"])

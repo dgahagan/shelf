@@ -133,7 +133,7 @@ def _gate_kind(gates):
 
 
 def _passes(gates, user):
-    request = SimpleNamespace(state=SimpleNamespace(user=user), headers={},
+    request = SimpleNamespace(state=SimpleNamespace(user=user), headers={}, method="GET",
                               url=SimpleNamespace(path="/x"))
     try:
         for g in gates:

@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.services import reading_imports
 from app.services.reading_imports import (
     CONSUMED_COLUMNS,
     GENERIC,
@@ -1327,6 +1328,43 @@ def test_a_finish_in_the_future_is_left_out_and_the_row_still_imports(admin_clie
         GOODREADS_HEADER, _gr_row(date_read="2099/01/01"),
         _gr_row(title="Emma", isbn10="", isbn13="9780141439587", date_read="2023/08/15")]))
     assert page.status_code == 200
+    assert (page.json()["date_dropped"], page.json()["date_dropped_count"]) == (
+        [{"row": 2, "title": "Dune", "reason": "future_date"}], 1)
+    assert "date_read" not in [d["column"] for d in page.json()["dropped"]]
     rows = db.execute("SELECT i.title, s.reading_status, s.date_finished FROM items i "
                       "JOIN user_item_state s ON s.item_id = i.id ORDER BY i.title").fetchall()
     assert [tuple(r) for r in rows] == [("Dune", "read", None), ("Emma", "read", "2023-08-15")]
+
+
+def test_the_rows_without_their_finish_date_are_named_and_counted(admin_client, db):
+    """Twenty at most, with the true number. A row that was skipped lost nothing."""
+    rows = [_gr_row(title=f"Late {n}", isbn10="", isbn13="", date_read="2099/01/01" if n % 2 else "2023/02/30")
+            for n in range(25)]
+    first = _post_csv(admin_client, "\n".join([GOODREADS_HEADER, *rows])).json()
+    assert (first["imported"], first["date_dropped_count"], len(first["date_dropped"])) == (25, 25, 20)
+    assert first["date_dropped"][:2] == [{"row": 2, "title": "Late 0", "reason": "invalid_date"},
+                                         {"row": 3, "title": "Late 1", "reason": "future_date"}]
+    again = _post_csv(admin_client, "\n".join([GOODREADS_HEADER, *rows])).json()
+    assert (again["skipped"], again["date_dropped"], again["date_dropped_count"]) == (25, [], 0)
+
+
+@pytest.mark.parametrize("cell, stored, dropped", [
+    ("2023/08/15", "2023-08-15", []),
+    ("", None, []),
+    ("2099/01/01", None, ["future_date"]),
+    ("2023/02/30", None, ["invalid_date"]),
+])
+def test_a_finish_date_that_is_left_out_is_reported(cell, stored, dropped):
+    for normalize, column, more in (
+        (normalize_goodreads, "date_read", {}),
+        (normalize_storygraph, "last_date_read", {}),
+        (reading_imports.normalize_librarything, "date_ended", {}),
+        (reading_imports.normalize_libib, "completed", {"item_type": "book"}),
+    ):
+        n = normalize({"title": "T", column: cell, **more})
+        assert (n["date_finished"], n["dropped"]) == (stored, [(column, reason) for reason in dropped])
+
+
+def test_a_stopped_book_reports_no_finish_date():
+    n = normalize_storygraph({"title": "T", "read_status": "did-not-finish", "last_date_read": "2099/01/01"})
+    assert (n["reading_status"], n["date_finished"], n["dropped"]) == ("dnf", None, [])

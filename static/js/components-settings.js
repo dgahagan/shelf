@@ -9,6 +9,14 @@
 // Jinja-templated initial state is passed via data-* attributes on the
 // component root and read in init() from this.$root.dataset.
 
+// The fields of an answer, or why it was refused (`answerFields`, components-item.js).
+// Settings asks for a role in the library or for a server admin, so the sentence names
+// the account, which is true for both. The import cards read `error`.
+async function settingsFields(response) {
+    const d = await answerFields(response, t('Your account no longer allows this. Nothing was changed.'));
+    return d.ok === false && d.message && !d.error ? { ...d, error: d.message } : d;
+}
+
 // Fetch + parse JSON, but never throw: server responses to CSRF/auth
 // rejections (and unhandled 500s) are plain text/HTML, not JSON. Always
 // resolves to an {ok, message} shape so callers can surface real errors
@@ -21,7 +29,7 @@ async function postJSON(url, opts) {
         return { ok: false, message: t('Network error — check your connection') };
     }
     try {
-        return await r.json();
+        return await settingsFields(r);
     } catch {
         return { ok: false, message: r.ok ? t('Unexpected response from server') : t('Request failed ({status})').replace('{status}', r.status) };
     }
@@ -161,7 +169,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ url: this.$refs.notifyUrl.value, format: this.$refs.notifyFormat.value })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.ntStatus = d; this.ntTesting = false; })
                   .catch(() => { this.ntStatus = { ok: false, message: t('Request failed') }; this.ntTesting = false; });
             }
@@ -217,7 +225,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ url: this.absUrl, token: this.absToken })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.absStatus = d; this.absTesting = false; })
                   .catch(() => { this.absStatus = { ok: false, message: t('Connection failed') }; this.absTesting = false; });
             },
@@ -326,7 +334,7 @@ document.addEventListener('alpine:init', function () {
                 this.libsReq += 1;
                 var req = this.libsReq;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'))
-                    .then(r => r.json())
+                    .then(settingsFields)
                     .then(d => {
                         if (req !== this.libsReq) return;
                         if (d.ok) { this.applyLibs(d) } else { this.libsError = d.message }
@@ -337,7 +345,7 @@ document.addEventListener('alpine:init', function () {
             saveLibs() {
                 this.libsSaving = true;
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
-                    .then(r => r.json())
+                    .then(settingsFields)
                     .then(d => { this.libsSaving = false; if (d.ok) showToast(t('Library selection saved')); else showToast(d.message || t('Save failed'), 'error') })
                     .catch(() => { this.libsSaving = false; showToast(t('Save failed'), 'error') });
             },
@@ -348,13 +356,12 @@ document.addEventListener('alpine:init', function () {
                 // A refused save stops here: cleanup would act on the old stored selection.
                 fetch(shelfUrl('/api/sync/audiobookshelf/libraries'), {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}, body: this.selectionBody()})
                     .then(async r => {
-                        if (r.ok) return r.json();
-                        const refusal = await r.json().catch(() => null);
-                        return { ok: false, message: refusal?.message || t('Cleanup failed') };
+                        const answer = await settingsFields(r).catch(() => ({}));
+                        return r.ok ? answer : { ok: false, message: answer.message || t('Cleanup failed') };
                     })
                     .then(saved => {
                         if (!saved.ok) { this.cleaning = false; showToast(saved.message || t('Save failed'), 'error'); return null; }
-                        return fetch(shelfUrl('/api/sync/audiobookshelf/libraries/cleanup'), {method: 'POST', headers: {'X-CSRF-Token': window.csrfToken()}}).then(r => r.json());
+                        return fetch(shelfUrl('/api/sync/audiobookshelf/libraries/cleanup'), {method: 'POST', headers: {'X-CSRF-Token': window.csrfToken()}}).then(settingsFields);
                     })
                     .then(d => {
                         if (!d) return;
@@ -416,7 +423,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ token: this.hcToken })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.hcStatus = d; this.hcTesting = false; })
                   .catch(() => { this.hcStatus = { ok: false, message: t('Connection failed') }; this.hcTesting = false; });
             },
@@ -501,7 +508,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ key: this.apiKey })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.keyStatus = d; this.testing = false; })
                   .catch(() => { this.keyStatus = { ok: false, message: t('Connection failed') }; this.testing = false; });
             },
@@ -543,7 +550,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ api_key: this.googleBooksKey })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.googleBooksStatus = d; this.googleBooksTesting = false; })
                   .catch(() => { this.googleBooksStatus = { ok: false, message: t('Connection failed') }; this.googleBooksTesting = false; });
             }
@@ -565,7 +572,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ key: this.tmdbKey })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.tmdbStatus = d; this.tmdbTesting = false; })
                   .catch(() => { this.tmdbStatus = { ok: false, message: t('Connection failed') }; this.tmdbTesting = false; });
             }
@@ -587,7 +594,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() },
                     body: JSON.stringify({ client_id: this.igdbId, client_secret: this.igdbSecret })
-                }).then(r => r.json())
+                }).then(settingsFields)
                   .then(d => { this.igdbStatus = d; this.igdbTesting = false; })
                   .catch(() => { this.igdbStatus = { ok: false, message: t('Connection failed') }; this.igdbTesting = false; });
             }
@@ -716,7 +723,7 @@ document.addEventListener('alpine:init', function () {
             doImport(e) {
                 this.importing = true; this.importResult = false;
                 fetch(shelfUrl('/api/import/csv'), { method: 'POST', body: new FormData(e.target), headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() }) })
-                    .then(r => r.json())
+                    .then(settingsFields)
                     .then(d => { this.importResult = d; this.importing = false; })
                     .catch(() => { this.importResult = { error: t('Import failed') }; this.importing = false; });
             }
@@ -773,7 +780,7 @@ document.addEventListener('alpine:init', function () {
                     body: new FormData(e.target),
                     headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() })
                 })
-                    .then(function (r) { return r.json(); })
+                    .then(settingsFields)
                     .then(function (d) {
                         self.planning = false;
                         if (d.error) { self.errorMessage = d.error; return; }
@@ -810,7 +817,7 @@ document.addEventListener('alpine:init', function () {
                     body: body,
                     headers: window.withReadingAs({ 'X-CSRF-Token': window.csrfToken() })
                 })
-                    .then(function (r) { return r.json(); })
+                    .then(settingsFields)
                     .then(function (d) {
                         self.importing = false;
                         self.importResult = d;
@@ -1021,7 +1028,7 @@ document.addEventListener('alpine:init', function () {
                 if (this.restoring || this.restored) return;
                 this.restoring = true; this.restoreResult = false;
                 fetch(shelfUrl('/api/settings/restore'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: new FormData(e.target) })
-                    .then(r => r.json())
+                    .then(settingsFields)
                     .then(d => { this.restoreResult = d; this.restored = d.ok === true; this.restoring = false; })
                     .catch(() => { this.restoreResult = { error: t('Restore failed') }; this.restoring = false; });
             }
@@ -1406,7 +1413,7 @@ document.addEventListener('submit', async function (e) {
         });
         if (!response.ok) {
             // Shelf's own sentence, if it sent one.
-            const refusal = await response.json().catch(() => null);
+            const refusal = await settingsFields(response).catch(() => null);
             throw new Error(refusal?.message || `Request failed (${response.status})`);
         }
         if (!new URL(response.url).pathname.endsWith('/settings')) { // base-path: ok — a suffix compare, true at any prefix

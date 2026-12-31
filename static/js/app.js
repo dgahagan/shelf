@@ -66,6 +66,7 @@ function scanCardOutcome(root, needsPlacement) {
     var coverEl = root.querySelector('[data-scan-cover]');
     var badgeEl = root.querySelector('[data-scan-badge]');
     var detailEl = root.querySelector('[data-scan-detail]');
+    var moreEl = root.querySelector('[data-scan-more]');
     var noticeEl = root.querySelector('[data-search-status]');
     return {
         status: status,
@@ -76,6 +77,8 @@ function scanCardOutcome(root, needsPlacement) {
         title: titleEl ? titleEl.textContent.trim() : null,
         authors: authorsEl ? authorsEl.textContent.trim() : null,
         detail: detailEl ? detailEl.textContent.trim() : null,
+        // A second sentence of the detail: where a bought wish went, or what to do next.
+        more: moreEl ? moreEl.textContent.trim() : null,
         // On a check card: a source that did not answer, or refused.
         notice: noticeEl ? noticeEl.textContent.trim() : null,
         cover: coverEl ? coverEl.getAttribute('src') : null
@@ -90,6 +93,16 @@ function scanReplyCard(html) {
     var tpl = document.createElement('template');
     tpl.innerHTML = html || '';
     return tpl.content.querySelector('.scan-result');
+}
+
+// What the last answer left for the next page to say (app/next_page.py), or undefined.
+// Taken once: the cookie goes with it.
+function takeNextPageMessage() {
+    var NEXT = 'shelf_next_page_says=';
+    var said = document.cookie.split('; ').find(function(c) { return c.startsWith(NEXT); });
+    if (!said) return;
+    document.cookie = NEXT + '; Max-Age=0; Path=' + (shelfUrl('') || '/');
+    return said.slice(NEXT.length);
 }
 
 // Are there unsent scans that a reload of this page would lose? scan-queue.js
@@ -181,6 +194,7 @@ function scanCardToast(root) {
         // The detail line carries the second party the title cannot: the
         // borrower on a lend, the destination on a move, the shelf on a find.
         if (outcome.detail) text += ' — ' + outcome.detail;
+        if (outcome.more) text += '. ' + outcome.more;
     }
     // A card is a failure when its own status says so — not when some element
     // inside it happens to be styled with a warning colour. 'info' is the
@@ -524,11 +538,9 @@ document.body.addEventListener('showToast', function(e) {
         }
     } catch (err) {}
     try {
-        var NEXT = 'shelf_next_page_says=';
-        var said = document.cookie.split('; ').find(function(c) { return c.startsWith(NEXT); });
+        var said = takeNextPageMessage();
         if (said) {
-            document.cookie = NEXT + '; Max-Age=0; Path=' + (shelfUrl('') || '/');
-            said = said.slice(NEXT.length).split('&'); // the text, and `&error` after a refusal
+            said = said.split('&'); // the text, and `&error` after a refusal
             showToast(decodeURIComponent(said[0]), said[1] || 'success');
         }
     } catch (err) {}
@@ -762,6 +774,19 @@ document.body.addEventListener('showToast', function(e) {
     };
 })();
 
+// Why Shelf refused a request of a script, as a sentence, or '' when the answer has its own
+// words or none. Asked before the body is read: a refusal is a page or plain text, no JSON.
+// `forbidden` is the sentence for a role or an account that no longer allows it. The gate
+// (auth.py) answers the bare word; every other 403 words itself.
+async function refusalSentence(response, forbidden) {
+    // fetch follows an expired session's redirect to the sign-in page, which is a 200.
+    if (response.redirected || response.status === 401) return t('You are signed out. Sign in and try again.');
+    var wait = response.status === 429 && parseInt(response.headers.get('Retry-After'), 10);
+    if (wait) return t('Too many requests — try again in {n} s').replace('{n}', wait);
+    if (response.status !== 403 || await response.clone().text() !== 'Forbidden') return '';
+    return forbidden || t('Your role in this library no longer allows this. Nothing was changed.');
+}
+
 // Whether a person's own act sent this htmx request, judged by the event that
 // started it: a click, a submit, or a changed control. On a GET a change counts only
 // when the changed control sent the request itself, as every Browse filter does. The
@@ -881,7 +906,7 @@ document.body.addEventListener('htmx:beforeSend', function(evt) {
 //   follows it, whatever sent the request: after a reload the page belongs to somebody
 //   else, and what was typed or scanned is gone with nothing to explain it. The page
 //   stays and says why. The header is only the mark that tells this 409 from others.
-// - A sender marked data-keep-signed-out (the edit form, the tags of a series, Trash) keeps the page when its session
+// - A sender marked data-keep-signed-out (the edit form, the tags of an item or a series, Trash) keeps the page when its session
 //   has expired, on any page: the 401 with HX-Redirect would lead to the sign-in page,
 //   and what was typed would be lost. The same for the 403 with HX-Redirect of a role
 //   that was taken away. "nothing-typed" as the value leaves out the words about what was
@@ -937,6 +962,7 @@ document.body.addEventListener('htmx:beforeSend', function(evt) {
         if ((xhr.status !== 401 && xhr.status !== 403) || !xhr.getResponseHeader('HX-Redirect')) return;
         if (sender.hasAttribute('data-keep-signed-out')) {
             evt.preventDefault();
+            takeNextPageMessage();  // no page follows, and this one says it below
             var reason = xhr.status === 401 ? t('You are signed out. Sign in and try again.')
                 : sender.getAttribute('data-keep-signed-out') === 'nothing-typed'
                 ? t('Your role in this library no longer allows this. Nothing was changed.')
@@ -1408,9 +1434,17 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
 // could not clear, say) never loops; it is forgotten once tag and cookie
 // agree again. The cookie is read as csrf.js reads csrf_token: the first
 // match, which under SHELF_BASE_PATH is the sub-path's own (G163). A page
-// with no tag (signed out) is left alone.
+// with no tag (signed out) is left alone, and so is the item edit form once something
+// was changed in it: the page says so, and the form can be saved after a switch back.
 (function () {
     var KEY = 'shelf-reading-as-reloaded';
+    var editing = false;  // the item edit form holds changes that a reload would lose
+    var told = '';        // the pair the page has named instead of reloading
+    ['input', 'change'].forEach(function (type) {
+        document.addEventListener(type, function (evt) {
+            if (evt.target.form && evt.target.form.id === 'item-edit-form') editing = true;
+        });
+    });
     function cookieReadingAs() {
         var match = document.cookie.split('; ').find(function (r) { return r.startsWith('shelf_reading_as='); });
         return match ? decodeURIComponent(match.split('=')[1]) : '';
@@ -1422,14 +1456,25 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
         var cookie = cookieReadingAs();
         try {
             if (tag === cookie) {
+                told = '';
                 sessionStorage.removeItem(KEY);
                 return;
             }
             // The server still refuses a wrong write.
             if (scansOnlyInMemory()) return;
             var pair = tag + '|' + cookie;
+            if (editing) {
+                if (told !== pair) showToast(t('“Reading as” was changed in another tab. What you typed is still here. Switch back there to save it, or reload this page to go on without it.'), 'info');
+                told = pair;
+                return;
+            }
             if (sessionStorage.getItem(KEY) === pair) return;
             sessionStorage.setItem(KEY, pair);
+            // The page that comes back says why it changed (`shelf-page-flash`, above).
+            var unsent = document.querySelector('form[data-scan-queue-unanswered]');
+            sessionStorage.setItem('shelf-page-flash', JSON.stringify({type: 'info', message: unsent
+                ? t('“Reading as” was changed in another tab, so this page was loaded again. The scans that were not sent are kept in this tab. You see them again after you switch back.')
+                : t('“Reading as” was changed in another tab, so this page was loaded again.')}));
         } catch (e) {
             // No storage, no once-only guard: leave the tab; the server's
             // reading-as check still refuses a write drawn for the other person.

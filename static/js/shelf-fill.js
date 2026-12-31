@@ -377,6 +377,11 @@ function shelfFillPage() {
                     this.scanResult = {title: t('You are signed out. Sign in and try again.'), label: t('error'), signedOut: true, code: code};
                     return;
                 }
+                var refused = await refusalSentence(resp);
+                if (refused) {
+                    this.scanResult = {title: refused, label: t('error'), code: code};
+                    return;
+                }
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
                 // Parse once. The reply's out-of-band summary is not a card:

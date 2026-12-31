@@ -1749,3 +1749,20 @@ def test_intake_page_loads_without_pageerror(live_server, intake_page):
     expect(page.locator("[data-testid=intake-added-row]")).to_have_count(1)
 
     assert errors == [], f"/intake threw during the confirm round trip: {errors}"
+
+
+@pytest.mark.parametrize("press", ["analyze", "confirm"])
+def test_a_role_that_was_taken_away_is_named(live_server, intake_page, press):
+    page = intake_page
+    held, _ = _hold(page, f"**/api/intake/{press}")
+    if press == "confirm":
+        _read_photo_a(live_server, page)
+        _add_button(page).click()
+    else:
+        page.goto(f"{live_server['url']}/intake")
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-testid=intake-choose-input]").set_input_files(str(FIXTURE_PHOTO))
+        page.locator("button", has_text="Read Photo").click()
+    _wait_held(page, held)
+    held[0].fulfill(status=403, body="Forbidden")
+    expect(_error_line(page)).to_have_text("Your role in this library no longer allows this. Nothing was changed.")

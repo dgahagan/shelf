@@ -17,12 +17,13 @@
 // factory, which runs once per component instance.
 
 // The fields of a JSON answer. `null` or a number has none, and reading one off `null`
-// would throw the error that stands for a lost connection below (G296). The request
-// limit answers in plain text, for programs; here it says how long to wait.
-function answerFields(response) {
-    var wait = response.status === 429 && parseInt(response.headers.get('Retry-After'), 10);
-    if (wait) return {message: t('Too many requests — try again in {n} s').replace('{n}', wait)};
-    return response.json().then(d => (d && typeof d === 'object') ? d : {});
+// would throw the error that stands for a lost connection below (G296). A refusal is no
+// JSON, so its status is looked at first (`refusalSentence`, app.js).
+async function answerFields(response, forbidden) {
+    var refused = await refusalSentence(response, forbidden);
+    if (refused) return {ok: false, message: refused};
+    var d = await response.json();
+    return (d && typeof d === 'object') ? d : {};
 }
 
 // Why a `fetch` brought no result, as a sentence. Without an error Shelf answered and
@@ -86,7 +87,7 @@ document.addEventListener('alpine:init', function () {
             // Completeness (issue #15): manual override, then the stored
             // Hardcover check. Both arrive as data-* attributes; '' means
             // "unknown", which is not the same as 0 or false.
-            complete: false, hcMissing: null, hcCheckedAt: '', markingComplete: false,
+            complete: false, hcMissing: null, hcCut: false, hcCheckedAt: '', markingComplete: false,
             // Release radar: whether this series is watched for new volumes.
             watched: false, watchState: '', watching: false,
             // The single-series page (data-series-host="page") rather than
@@ -123,6 +124,7 @@ document.addEventListener('alpine:init', function () {
                 // own count is the current one; the stored hc_missing is only
                 // as new as the last check (QA Observation 1).
                 if (this.onPage && this.result) this.hcMissing = this.result.missing;
+                this.hcCut = this.$el.dataset.hcCut === '1';
                 this.hcCheckedAt = this.$el.dataset.hcCheckedAt || '';
                 this.watched = this.$el.dataset.watched === '1';
                 this.watchState = this.$el.dataset.watchState || '';
@@ -139,9 +141,10 @@ document.addEventListener('alpine:init', function () {
             },
             // Cheapest truth first: a manual override wins, then a stored
             // Hardcover check. Local gap detection stays server-rendered as the
-            // fallback, and an unknown series claims nothing either way.
+            // fallback, and an unknown series claims nothing either way. Nor does a
+            // list that Hardcover cut off: there may be volumes nobody counted.
             get isComplete() {
-                return this.complete || this.hcMissing === 0;
+                return this.complete || (this.hcMissing === 0 && !this.hcCut);
             },
             get showMissing() {
                 return !this.complete && this.hcMissing > 0;
@@ -250,7 +253,7 @@ document.addEventListener('alpine:init', function () {
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': window.csrfToken() },
                     body: body.toString()
                 })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => {
                         if (!d.ok) {
                             self.renameSaving = false;
@@ -293,7 +296,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'X-CSRF-Token': window.csrfToken() }
                 })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => {
                         if (!d.ok) {
                             self.removing = false;
@@ -334,7 +337,7 @@ document.addEventListener('alpine:init', function () {
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': window.csrfToken() },
                     body: body.toString()
                 })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => {
                         self.saving = false;
                         if (d.ok) {
@@ -354,7 +357,7 @@ document.addEventListener('alpine:init', function () {
                     method: 'POST',
                     headers: { 'X-CSRF-Token': window.csrfToken() }
                 })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => {
                         self.fetching = false;
                         if (d.ok) {
@@ -384,7 +387,7 @@ document.addEventListener('alpine:init', function () {
                 this.checking = true; this.error = '';
                 var self = this;
                 fetch(shelfUrl('/api/series/check?name=' + encodeURIComponent(this.seriesName)))
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => {
                         self.checking = false;
                         if (!d.ok) { self.error = d.message; return; }
@@ -398,8 +401,10 @@ document.addEventListener('alpine:init', function () {
                         // dataset is updated too — the filter chips read the
                         // card elements, not this component's state.
                         self.hcMissing = d.missing;
+                        self.hcCut = d.cut === true;
                         self.hcCheckedAt = '';
                         if (rootEl) {
+                            rootEl.dataset.hcCut = self.hcCut ? '1' : '';
                             rootEl.dataset.hcMissing = String(d.missing);
                             rootEl.dataset.hcTotal = String(d.total);
                         }
@@ -527,7 +532,7 @@ document.addEventListener('alpine:init', function () {
                     // the series is done, and claiming otherwise is the one
                     // thing the three-state model must never do.
                     var complete = card.dataset.complete === '1' ||
-                        (missing !== '' && missing !== undefined && parseInt(missing, 10) === 0);
+                        (missing !== '' && missing !== undefined && parseInt(missing, 10) === 0 && card.dataset.hcCut !== '1');
                     var show = value === 'all' || (value === 'complete' ? complete : !complete);
                     card.style.display = show ? '' : 'none';
                 });
@@ -569,7 +574,7 @@ document.addEventListener('alpine:init', function () {
             push() {
                 this.hcPushing = true; this.hcResult = false;
                 fetch(shelfUrl('/api/hardcover/push/' + this.itemId), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() } })
-                    .then(r => r.json())
+                    .then(answerFields)
                     .then(d => { this.hcResult = d; this.hcPushing = false; if (d.ok) showToast(t('Synced to Hardcover')); })
                     .catch(() => { this.hcResult = { ok: false, message: t('Connection failed') }; this.hcPushing = false; });
             }

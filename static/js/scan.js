@@ -660,6 +660,11 @@ function scanPage() {
                     this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: t('You are signed out. Sign in and try again.'), signedOut: true, isbn: code };
                     return;
                 }
+                var refused = await refusalSentence(resp);
+                if (refused) {
+                    this.scanResult = { ok: false, warn: false, info: false, label: t('error'), title: refused, isbn: code };
+                    return;
+                }
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var html = await resp.text();
 

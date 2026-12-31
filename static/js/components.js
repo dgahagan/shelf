@@ -306,7 +306,7 @@ document.addEventListener('alpine:init', function () {
                 form.append('current_password', this.current);
                 form.append('new_password', this.newPw);
                 const r = await fetch(shelfUrl('/api/account/password'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() }, body: form });
-                this.pwResult = await r.json();
+                this.pwResult = await answerFields(r).catch(err => ({ ok: false, message: failureSentence(err) }));
                 this.pwSaving = false;
                 if (this.pwResult.ok) { this.current = ''; this.newPw = ''; this.confirm = ''; }
             }

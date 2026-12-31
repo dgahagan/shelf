@@ -493,3 +493,34 @@ def test_import_card_reads_an_answer_without_the_newer_lists(live_server, authed
     expect(authed_page.get_by_test_id("csv-import-result")).to_contain_text("Imported: 4")
     expect(authed_page.get_by_test_id("csv-import-set-aside")).to_have_count(0)
     assert_page_quiet(authed_page)
+
+
+def test_import_card_names_the_rows_without_their_finish_date(live_server, authed_page):
+    import sqlite3
+    import uuid
+
+    titles = [f"E2E Finish {uuid.uuid4().hex[:8]}" for _ in range(3)]
+    header = "Title,Author,ISBN,ISBN13,My Rating,Exclusive Shelf,Bookshelves,Date Read,Owned Copies"
+    rows = [f"{title},A,,,0,read,read,{day},1" for title, day in zip(titles, ("2099/01/01", "2023/02/30", "2023/08/15"))]
+    authed_page.goto(f"{live_server['url']}/settings")
+    authed_page.wait_for_load_state("networkidle")
+    authed_page.locator("button:has-text('Data')").click()
+    file_input = authed_page.locator("input[type=file][accept*='.csv']")
+    expect(file_input).to_be_visible()
+    file_input.set_input_files({"name": "g.csv", "mimeType": "text/csv", "buffer": "\n".join([header, *rows]).encode()})
+    try:
+        file_input.locator("xpath=ancestor::form").locator("button[type=submit]").first.click()
+        listed = authed_page.get_by_test_id("csv-import-date-dropped")
+        expect(listed.locator("p")).to_have_text("Imported without the finish date in the file: 2")
+        lines = [" ".join(li.inner_text().split()) for li in listed.locator("li").all()]
+        assert lines == [f"Row 2: {titles[0]} (a date in the future)",
+                         f"Row 3: {titles[1]} (not a full date Shelf can read)"]
+        assert_page_quiet(authed_page)
+    finally:
+        # The session server's DB is shared with later tests (G126).
+        conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+        try:
+            conn.executemany("DELETE FROM items WHERE title = ?", [(title,) for title in titles])
+            conn.commit()
+        finally:
+            conn.close()

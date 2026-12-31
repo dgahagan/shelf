@@ -381,6 +381,11 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "SELECT id, authors FROM items WHERE authors IS NOT NULL": 1,
     },
     "app/services/trash.py": {
+        # lone_barcodes — what Store Mode calls "in Trash". The live half of
+        # the question reads items_live.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT DISTINCT i.upc FROM items i WHERE i.upc IS NOT NULL": 1,
         # expired_count's two halves. It counts exactly the rows the views
         # hide: trashed items, and trashed copies whose item is live (the
         # item join is physical so the copy half can ask that itself).

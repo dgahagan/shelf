@@ -1,3 +1,32 @@
+// Why the server refused a press in the bulk bar, or null when it did not.
+async function bulkRefusal(resp) {
+    // An expired session is a 303 that fetch follows to the sign-in page's 200, so
+    // `redirected` is tested before `ok`.
+    if (resp.redirected || resp.status === 401) {
+        return {stop: 'signed-out', cause: t('You are signed out. Sign in and try again.')};
+    }
+    if (resp.status === 403) return {stop: 'refused', cause: t('Shelf did not allow it.')};
+    if (resp.status === 409) {
+        // This page was drawn for another person or library.
+        var refusal = await resp.json().catch(function () { return null; });
+        return {stop: 'elsewhere', cause: (refusal && refusal.message) || drawnForAnotherText()};
+    }
+    if (resp.status === 429) {
+        return {stop: 'rate', cause: t('Too many requests — try again in {n} s')
+            .replace('{n}', String(Number(resp.headers.get('Retry-After')) || 1))};
+    }
+    return null;
+}
+
+// The answer to a bulk edit: the server's own fields, or a sentence in `message`. A
+// refusal and a server error can be plain text or a page, so the JSON is only tried.
+async function bulkAnswer(resp, failed) {
+    var data = await resp.clone().json().catch(function () { return null; });
+    if (data && (data.ok || data.message)) return data;
+    var refused = await bulkRefusal(resp);
+    return {ok: false, message: refused ? failed + ': ' + refused.cause : failureSentence()};
+}
+
 function browsePage() {
     // The message of a Move to Trash that was refused because the page was drawn for
     // another person or library. A repeat of that refusal renews it. showToast does
@@ -896,16 +925,16 @@ function browsePage() {
                     headers: window.withReadingAs({'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()}),
                     body: JSON.stringify({item_ids: ids, updates: updates})
                 });
-                var data = await resp.json();
+                var data = await bulkAnswer(resp, t('Update failed'));
                 if (data.ok) {
                     this.finishBulkEdit((data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), 'success', ids);
                 } else {
                     this.bulkBusy = false;
-                    showToast(data.message || t('Update failed'), 'error');
+                    showToast(data.message, 'error');
                 }
             } catch (e) {
                 this.bulkBusy = false;
-                showToast(t('Update failed') + ': ' + e.message, 'error');
+                showToast(failureSentence(e), 'error');
             }
         },
 
@@ -928,17 +957,17 @@ function browsePage() {
                         remove: mode === 'remove' ? [name] : []
                     })
                 });
-                var data = await resp.json();
+                var data = await bulkAnswer(resp, t('Tag update failed'));
                 if (data.ok) {
                     this.bulkTagVal = '';
                     this.finishBulkEdit(data.message, data.updated ? 'success' : 'info', ids);
                 } else {
                     this.bulkBusy = false;
-                    showToast(data.message || t('Tag update failed'), 'error');
+                    showToast(data.message, 'error');
                 }
             } catch (e) {
                 this.bulkBusy = false;
-                showToast(t('Tag update failed') + ': ' + e.message, 'error');
+                showToast(failureSentence(e), 'error');
             }
         },
 
@@ -956,17 +985,17 @@ function browsePage() {
                     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()},
                     body: JSON.stringify({item_ids: ids, visibility: visibility})
                 });
-                var data = await resp.json();
+                var data = await bulkAnswer(resp, t('Update failed'));
                 if (data.ok) {
                     this.bulkVisibilityVal = '';
                     this.finishBulkEdit((data.updated === 1 ? t('Updated {count} item') : t('Updated {count} items')).replace('{count}', data.updated), 'success', ids);
                 } else {
                     this.bulkBusy = false;
-                    showToast(data.message || t('Update failed'), 'error');
+                    showToast(data.message, 'error');
                 }
             } catch (e) {
                 this.bulkBusy = false;
-                showToast(t('Update failed') + ': ' + e.message, 'error');
+                showToast(failureSentence(e), 'error');
             }
         },
 
@@ -983,18 +1012,18 @@ function browsePage() {
                     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()},
                     body: JSON.stringify({item_ids: ids, state: state})
                 });
-                var data = await resp.json();
+                var data = await bulkAnswer(resp, t('Update failed'));
                 if (data.ok) {
                     // The message is the server's, which names what was left.
                     this.bulkDigitizationVal = '';
                     this.finishBulkEdit(data.message, 'success', ids);
                 } else {
                     this.bulkBusy = false;
-                    showToast(data.message || t('Update failed'), 'error');
+                    showToast(data.message, 'error');
                 }
             } catch (e) {
                 this.bulkBusy = false;
-                showToast(t('Update failed') + ': ' + e.message, 'error');
+                showToast(failureSentence(e), 'error');
             }
         },
 
@@ -1016,26 +1045,12 @@ function browsePage() {
                 try {
                     resp = await fetch(shelfUrl('/api/items/' + ids[i]), {method: 'DELETE', headers: {'X-CSRF-Token': window.csrfToken()}});
                 } catch (e) {}
-                // An expired session is a 303 that fetch follows to the sign-in
-                // page's 200, so `redirected` is tested before `ok`.
                 if (!resp) {
                     stop = 'no-reply';
                     cause = t('No reply from Shelf. One item may have moved; you can try again.');
-                } else if (resp.redirected || resp.status === 401) {
-                    stop = 'signed-out';
-                    cause = t('You are signed out. Sign in and try again.');
-                } else if (resp.status === 403) {
-                    stop = 'refused';
-                    cause = t('Shelf did not allow it.');
-                } else if (resp.status === 409) {
-                    // This page was drawn for another person or library.
-                    stop = 'elsewhere';
-                    var refusal = await resp.json().catch(function () { return null; });
-                    cause = (refusal && refusal.message) || drawnForAnotherText();
-                } else if (resp.status === 429) {
-                    stop = 'rate';
-                    cause = t('Too many requests — try again in {n} s')
-                        .replace('{n}', String(Number(resp.headers.get('Retry-After')) || 1));
+                } else {
+                    var stopped = await bulkRefusal(resp);
+                    if (stopped) { stop = stopped.stop; cause = stopped.cause; }
                 }
                 if (stop || !resp.ok) unmoved.push(ids[i]);
             }

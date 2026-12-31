@@ -222,8 +222,10 @@ history even while the banner names a reader.
 **How long it lasts.** Reading as lasts until you click **Back to me**, sign
 out, sign in again or switch library, and usually until you close the
 browser. It applies to every tab of that browser. A tab drawn for the other
-person reloads when you come back to it, so it shows the right one. Text you had
-typed there and not saved is lost, so save it before you switch in another tab.
+person reloads when you come back to it, so it shows the right one, and says why.
+Text you had typed there and not saved is lost, so save it before you switch in another tab.
+Only the item edit form stays as it is once you have changed something in it. It says so, and
+you can save it after you switch back.
 
 If you change something on a page drawn for the other person anyway, Shelf saves
 nothing and says so. See [A page left open in another tab](#a-page-left-open-in-another-tab).
@@ -496,11 +498,22 @@ You can go on in two ways:
   switch back to the same library. If you were reading as someone, switch to them
   again too. Then come back and save. You do not need to reload the page.
 
-**If you are signed out**, the item edit form and most forms in Settings keep the
-page and your text as well, and say *You are signed out. Sign in and try again.*
+**If you are signed out**, the item edit form, the tags of an item and most forms in
+Settings keep the page and your text as well, and say *You are signed out. Sign in and try again.*
 Sign in in another tab as the same person, then come back and save. Some other
 controls take you to the sign-in page instead, and text you typed on that page is
 lost.
+
+**If your role was lowered** while the page was open, Shelf changes nothing and says so:
+
+- The item edit form, the tags of an item or a series, and the synopsis of a series
+  keep the page and your text.
+- A camera scan says it on the camera's own card.
+- The buttons for several items on Browse say *Shelf did not allow it.* Your
+  selection stays.
+- Most other buttons, and a typed scan, take you to Home, which says *Your role in this
+  library no longer allows this. Nothing was changed.* or, for a server admin's setting,
+  *Your account no longer allows this.*
 
 A few things work differently:
 

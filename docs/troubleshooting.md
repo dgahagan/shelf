@@ -97,7 +97,8 @@ has a barcode for this).
   not: with CD, Vinyl, Cassette or Digital Music picked, a scan whose
   MusicBrainz lookup also failed shows MusicBrainz's **Not found** card
   instead, with the form to add the item by hand (see the MusicBrainz bullet
-  below).
+  below). A Board Game scan does the same: *"Could not reach GameUPC"* comes with
+  the form to add the game by hand.
 - A card that says **"<provider> returned an error — this may not be a
   genuine miss"**, or a **try again** badge on the camera overlay, is a
   provider outage. Shelf reached the provider and it answered with an HTTP

@@ -134,3 +134,36 @@ def test_a_message_does_not_outlive_its_person(admin_client, path, data):
     admin_client.cookies.set(next_page.COOKIE, "Moved%20to%20Trash%3A%20Diary")
     [gone] = kept(admin_client.post(path, data=data, follow_redirects=False))
     assert "Max-Age=0" in gone and "Path=/;" in gone
+
+
+ROLE = "Your role in this library no longer allows this. Nothing was changed.&error"
+ACCOUNT = "Your account no longer allows this. Nothing was changed.&error"
+
+
+def _refused(client, path, headers, method="POST"):
+    resp = client.request(method, path, headers=headers, follow_redirects=False)
+    return resp.status_code, resp.headers.get("location"), _said(resp)
+
+
+def test_a_refused_role_is_said_on_the_page_that_opens(viewer_client):
+    for path, why in (("/api/locations", ROLE), ("/api/items/1/fetch-synopsis", ROLE), ("/api/platforms", ACCOUNT)):
+        assert _refused(viewer_client, path, HTMX) == (403, None, why)
+        # The browser shows the answer to a plain form as a page. The address is fixed.
+        for more in ({}, {"Sec-Fetch-Mode": "navigate"}, {"Referer": "https://evil.example/"}):
+            assert _refused(viewer_client, path, {**FORM, **more}) == (303, "/login", why)
+    assert _refused(viewer_client, "/api/export/archive", FORM, "GET") == (303, "/login", ROLE)  # a link
+    assert _refused(viewer_client, "/settings/version/updates", FORM) == (303, "/browse", ACCOUNT)
+
+
+@pytest.mark.parametrize("headers", [
+    {}, {"Accept": "*/*"}, {"Accept": "application/json"},
+    {**FORM, "Sec-Fetch-Mode": "cors"}, {**FORM, "Sec-Fetch-Mode": "same-origin"},
+])
+def test_a_script_gets_the_bare_refusal(viewer_client, headers):
+    resp = viewer_client.post("/api/locations", headers=headers, follow_redirects=False)
+    assert (resp.status_code, resp.text, _said(resp)) == (403, "Forbidden", None)
+
+
+def test_opening_a_page_without_the_role_says_nothing(viewer_client):
+    """Nobody pressed anything that could have changed something."""
+    assert _refused(viewer_client, "/settings", FORM, "GET") == (303, "/browse", None)

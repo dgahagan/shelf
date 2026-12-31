@@ -95,6 +95,11 @@
             count: data.count || 0,
             barcodes: !!data.barcodes,
         };
+        // Absent from an older server, and from a list an older release stored.
+        if (data.trashed) {
+            trashed = {};
+            data.trashed.forEach(function (code) { trashed[code] = true; });
+        }
     }
 
     // The other forms of a 13-digit code, which the server sends beside it: an
@@ -142,6 +147,7 @@
             generated_at: stored.generated_at,
             barcodes: stored.barcodes,
             price_links: stored.price_links,
+            trashed: stored.trashed,
             count: stored.rows.length,
             items: stored.rows.map(function (row) {
                 var codes = row.slice(4);
@@ -417,6 +423,9 @@
         return inflight;
     }
 
+    // The answers to a queued scan that put it on the wishlist now.
+    var NEW_WISH = ['wishlisted', 'added_bare'];
+
     // Send one batch and index what the server says about each code. The
     // server echoes the string sent as `code` and the row's real `owned` on
     // every result, so there is no per-status branch here: every answered
@@ -463,6 +472,7 @@
             return r.json();
         }).then(function (data) {
             var handled = {};
+            var wished = {};
             (data.results || []).forEach(function (res) {
                 if (res.status === 'unreadable') totals.unreadable++;
                 if (res.status === 'restored') totals.restored++;
@@ -474,6 +484,7 @@
                     authors: null,
                     owned: !!res.owned,
                 };
+                if (NEW_WISH.indexOf(res.status) !== -1) wished[key] = true;
                 var isbnKey = normalizeCode(res.isbn);
                 // New here, so the title search must find it as well.
                 if (!index[key] && !index[isbnKey]) {
@@ -502,6 +513,8 @@
             if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && (index[currentCode] || unknown[currentCode])) {
                 var titleBefore = $('verdict-title').textContent;
                 renderVerdict(currentCode);
+                // Without this, the card reads as if the wish was there before.
+                if (wished[currentCode]) $('verdict-note').textContent = t('Just added to your wishlist.');
                 sayVerdict(titleBefore);
             }
             return before.length - after.length;
@@ -648,6 +661,7 @@
         clearNotSaved();
         if (renderVerdict(code)) { sayVerdict(); return; }
         if (!joinsQueue(code)) {
+            if (trashed[code] && navigator.onLine) { askAboutTrash(code); return; }
             sayVerdict();
             refreshAfterMiss();
             return;
@@ -671,6 +685,19 @@
         } else {
             sayVerdict();
         }
+    }
+
+    // The item may have been restored since the list came in, so the server is asked each
+    // time. The card says In Trash until the answer corrects it, and is said once: with
+    // the answer, or after ANSWER_MS. An answer that changes it later is said again.
+    function askAboutTrash(code) {
+        clearTimeout(sayLater);
+        sayLater = setTimeout(sayVerdict, ANSWER_MS);
+        var label = $('verdict-label').textContent;
+        refreshData().then(function () {
+            if (currentCode !== code) return;
+            if (sayLater !== null || $('verdict-label').textContent !== label) sayVerdict();
+        });
     }
 
     // The card for a screen reader, without the author. Called for every check, also
