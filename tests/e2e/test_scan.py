@@ -3072,6 +3072,24 @@ def test_the_scan_submit_button_in_lend_mode_needs_a_borrower(
         ctx.close()
 
 
+def test_a_scan_after_a_refused_one_takes_its_place(live_server, authed_page):
+    """The refused barcode stays, and the next one is not added behind it."""
+    pg = authed_page
+    pg.goto(f"{live_server['url']}/scan")
+    pg.wait_for_load_state("networkidle")
+    pg.get_by_role("button", name="Lend", exact=True).click()
+    field = pg.locator("#isbn-input")
+    field.focus()
+    for code in ("9780000194022", "9780441013593"):
+        pg.keyboard.type(code)
+        pg.keyboard.press("Enter")
+        expect(field).to_have_value(code)
+        expect(field).to_be_focused()
+    expect(pg.locator("#toast-container")).to_contain_text("Select a borrower first")
+    pg.evaluate("localStorage.removeItem('shelf_scan_mode')")
+    assert_page_clean(pg)
+
+
 def test_the_scan_submit_button_fits_its_card_on_a_phone(
     browser, live_server, setup_admin
 ):

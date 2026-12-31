@@ -70,7 +70,7 @@
                     {% if user and user.role in ('admin', 'editor') %}
                     <form method="post" action="{{ base_path }}/api/music/add" data-busy-submit class="space-y-2">
                         <input type="hidden" name="release_id" value="{{ release.musicbrainz_release_id }}">
-                        <select name="media_type" required class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
+                        <select name="media_type" aria-label="{{ _('Format') }}" required class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
                             {% if not release.shelf_media_type %}
                             <option value="" selected disabled>{{ _('Choose format') }}</option>
                             {% endif %}
@@ -78,7 +78,7 @@
                             <option value="{{ key }}" {% if key == release.shelf_media_type %}selected{% endif %}>{{ _(label) }}</option>
                             {% endfor %}
                         </select>
-                        <select name="location_id" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
+                        <select name="location_id" aria-label="{{ _('Location') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm">
                             <option value="">{{ _('No location') }}</option>
                             {% for loc in locations %}<option value="{{ loc.id }}">{{ loc.name }}</option>{% endfor %}
                         </select>

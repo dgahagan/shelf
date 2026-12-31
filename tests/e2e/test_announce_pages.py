@@ -100,11 +100,25 @@ def test_tags_are_said_named_and_keep_the_focus(pg, open_item):
         _hears(pg, ("polite", f"Tag removed: {tag}"))
 
 
+def test_enter_in_an_empty_tag_field_does_nothing(pg, open_item):
+    open_item(None, "Pages No Tag Book")
+    asked = []
+    pg.on("request", lambda r: asked.append(r.url) if r.method == "POST" else None)
+    field = pg.get_by_role("combobox", name="Add tag")
+    for typed in ("", "  "):
+        field.fill(typed)
+        field.press("Enter")
+        expect(field).to_have_value("")
+    _hears_nothing(pg)
+    assert asked == []
+
+
 def test_series_tags_are_said_and_keep_the_focus(live_server, pg):
     insert_item(live_server["data_dir"], isbn="9781780041131", title="Pages Series Book",
                 series_name="Pages Series", series_position=1, owned=1)
     pg.goto(f"{live_server['url']}/series/Pages%20Series")
     pg.wait_for_load_state("networkidle")
+    expect(pg.get_by_role("heading", name="Tags for this series", exact=True)).to_be_visible()
     field = pg.locator("#series-tags").get_by_role("combobox", name="Add tag")
     field.focus()
     for tag in ("pages-s1", "pages-s2", "pages-s3"):
@@ -299,6 +313,23 @@ def test_lend_without_a_borrower_says_what_to_do(no_borrowers, pg, open_item):
         _hears_nothing(pg)
 
 
+def test_lending_and_returning_say_so(live_server, pg, open_item):
+    name = f"Pages Friend {datetime.now().timestamp()}"
+    with contextlib.closing(sqlite3.connect(live_server["data_dir"] / "shelf.db")) as db, db:
+        db.execute("INSERT INTO borrowers (name, household_id) VALUES (?, 1)", (name,))
+    open_item(None, "Pages Loan Book")
+    _button(pg, "Lend this item").press("Enter")
+    form = pg.locator("form[action$='/checkout']")
+    form.locator("select[name=borrower_id]").select_option(label=name)
+    with pg.expect_navigation():
+        form.get_by_role("button").press("Enter")
+    expect(pg.locator("#toast-container > *")).to_have_count(1)
+    _hears(pg, ("polite", f"Lent to {name}"))
+    with pg.expect_navigation():
+        _button(pg, "Check In").press("Enter")
+    _hears(pg, ("polite", f"Returned from {name}"))
+
+
 def test_delete_shows_no_raw_answer_and_browse_says_it(live_server, pg, open_item):
     open_item("9781780041056", "Pages Delete Book")
     pg.once("dialog", lambda d: d.accept())
@@ -367,7 +398,7 @@ def test_settings_say_what_was_saved(live_server, pg):
     row = pg.get_by_test_id("borrower-remove").filter(has=pg.locator("button")).and_(
         pg.locator(f'form[data-confirm*="{name}"]'))
     with pg.expect_navigation():
-        row.get_by_role("button").press("Enter")
+        row.get_by_role("button", name=f"Remove: {name}", exact=True).press("Enter")
     _hears(pg, ("polite", "Borrower removed"))
 
     days = pg.locator("#trash_retention_days")
@@ -391,6 +422,33 @@ def test_the_chosen_settings_section_is_pressed(live_server, pg):
         button.press("Enter")
         expect(button).to_have_attribute("aria-pressed", "true")
         expect(pressed).to_have_count(1)
+
+
+def test_a_new_library_says_that_its_link_is_there(live_server, pg):
+    """Answered here, so that no library is left behind."""
+    rows = [{"id": 991, "name": "Pages Library", "members": 0, "owners": 0}]
+
+    def answer(route):
+        if route.request.method == "GET":
+            route.fulfill(json=rows)
+        elif route.request.url.endswith("/delete"):
+            rows.clear()
+            route.fulfill(json={"ok": True})
+        else:
+            route.fulfill(json={"ok": True, "invite": {"token": "t"}, "library": {"id": 991, "name": "Pages Library"}})
+    pg.route(re.compile(r"/api/libraries(/991/.*)?$"), answer)
+    pg.goto(f"{live_server['url']}/settings")
+    pg.get_by_test_id("tab-users").click()
+    link = "Owner invite link for Pages Library. Copy it now: it is not shown again."
+    pg.get_by_test_id("libraries-name").fill("Pages Library")
+    pg.keyboard.press("Enter")
+    _hears(pg, ("polite", link))
+    for _ in range(2):  # a second link for the same library is said again
+        pg.get_by_test_id("libraries-reissue").click()
+        _hears(pg, ("polite", link))
+    pg.once("dialog", lambda d: d.accept())
+    pg.get_by_test_id("libraries-delete").click()
+    _hears(pg, ("polite", "Library deleted"))
 
 
 HELP = {
@@ -555,3 +613,51 @@ def test_a_chart_is_a_named_list_of_its_numbers(live_server, pg):
     expect(pg.get_by_test_id("chart-authors").get_by_role("list", name="Top Authors")).to_be_attached()
     # No picture without a name is left.
     expect(pg.locator("main").get_by_role("img")).to_have_count(0)
+
+
+def test_a_revoked_token_and_a_deleted_user_are_said(live_server, pg):
+    """Answered here, so that nothing is left behind."""
+    pg.once("dialog", lambda d: d.accept())
+    tokens = [{"id": 992, "name": "Pages token", "prefix": "shelf_x", "created_at": None,
+               "last_used_at": None, "household_name": "Home"}]
+    users = [{"id": 993, "username": "pages", "display_name": "Pages Person", "memberships": [],
+              "managed": False, "is_server_admin": False}]
+
+    def answer(rows, listed):
+        def _answer(route):
+            if route.request.method == "DELETE":
+                rows.clear()
+                route.fulfill(json={"ok": True})
+            else:
+                route.fulfill(json=listed(rows))
+        return _answer
+    pg.route(re.compile(r"/api/tokens(/992)?$"), answer(tokens, lambda r: {"ok": True, "tokens": r}))
+    pg.route(re.compile(r"/api/users(/993)?$"), answer(users, lambda r: r))
+    pg.goto(f"{live_server['url']}/account")
+    pg.get_by_test_id("api-token-revoke").click()
+    _hears(pg, ("polite", "Token revoked"))
+    expect(pg.locator("#api-tokens-heading")).to_be_focused()
+
+    pg.goto(f"{live_server['url']}/settings")
+    pg.get_by_test_id("tab-users").click()
+    delete = pg.get_by_test_id("user-delete")
+    expect(delete).to_have_accessible_name("Delete Pages Person")
+    expect(pg.get_by_test_id("user-server-admin")).to_have_accessible_name("Server admin Pages Person")
+    pg.once("dialog", lambda d: d.accept())
+    delete.click()
+    _hears(pg, ("polite", "User deleted"))
+    expect(pg.locator("#users-heading")).to_be_focused()
+
+
+def test_tick_all_boxes_is_said(live_server, pg):
+    """The button of a music release's review form, put on a page that has no form."""
+    pg.goto(f"{live_server['url']}/account")
+    pg.evaluate("""() => {
+        const form = document.createElement('form');
+        form.innerHTML = '<input type="checkbox" name="fields"><input type="checkbox" name="fields">' +
+            '<button type="button" data-check-all="fields">All</button>';
+        document.querySelector('main').prepend(form);
+    }""")
+    pg.locator("[data-check-all]").click()
+    _hears(pg, ("polite", "All boxes ticked"))
+    expect(pg.locator('input[name="fields"]:checked')).to_have_count(2)

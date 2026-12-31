@@ -7,7 +7,7 @@
 {% set can_edit = user and user.role in ('admin', 'editor') %}
 <div id="series-tags" class="mb-6" data-testid="series-tags">
     {% if series_tags.tags or can_edit %}
-    <p class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Tags for this series') }}</p>
+    <h2 class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Tags for this series') }}</h2>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ _('Tags for this series') }}" data-focus-spot>
         <span id="series-tag-list" class="contents">
         {% for tag in series_tags.tags %}
@@ -17,7 +17,7 @@
             <button type="button" id="series-tag-remove-{{ tag.id }}" hx-delete="{{ base_path }}/api/series/{{ series_name|path_segment }}/tags/{{ tag.id }}"
                     hx-target="#series-tag-list" hx-select="#series-tag-list" hx-select-oob="#series-tag-notes" hx-swap="outerHTML" data-keep-signed-out
                     class="inline-flex items-center justify-center w-6 h-6 shrink-0 -my-1 -mr-2 hover:text-shelf-error"
-                    title="{{ _('Remove tag') }}" aria-label="{{ _('Remove tag') }}: {{ tag.name }}">&times;</button>
+                    title="{{ _('Remove tag') }}: {{ tag.name }}" aria-label="{{ _('Remove tag') }}: {{ tag.name }}">&times;</button>
             {% endif %}
         </span>
         {% endfor %}

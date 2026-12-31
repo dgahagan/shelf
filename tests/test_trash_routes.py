@@ -678,3 +678,15 @@ class TestBulkRestore:
         assert resp.status_code == 200
         assert "Restored 1 item." in resp.text
         assert "already restored" not in resp.text
+
+
+def test_each_button_in_trash_names_its_item(admin_client, db):
+    item = _item(db, title="Named Item")
+    holder, copies = _item_with_copies(db, "Named Holder")
+    db.commit()
+    admin_client.delete(f"/api/items/{item}")
+    admin_client.delete(f"/api/items/{holder}/copies/{copies[1]}")
+    html = admin_client.get("/trash").text
+    for name in ("Restore: Named Item", "Delete permanently: Named Item",
+                 "Restore: Named Holder, Copy #2", "Delete permanently: Named Holder, Copy #2"):
+        assert f'aria-label="{name}"' in html

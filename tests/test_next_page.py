@@ -5,7 +5,7 @@ import pytest
 
 import app.config
 from app import next_page
-from tests.conftest import _insert_item
+from tests.conftest import _insert_borrower, _insert_item
 
 HTMX = {"HX-Request": "true"}
 FORM = {"Accept": "text/html,*/*;q=0.8"}  # as a browser sends a plain form
@@ -45,6 +45,17 @@ def test_a_location_says_what_happened_to_it(post, db):
     loc = db.execute("SELECT id FROM locations WHERE name = 'Attic'").fetchone()["id"]
     assert _said(post(f"/api/locations/{loc}/update", {"name": "Loft"})) == "Saved"
     assert _said(post(f"/api/locations/{loc}/delete")) == "Location deleted"
+
+
+def test_lending_and_returning_say_so(post, db):
+    item, borrower = _insert_item(db, title="Said Book"), _insert_borrower(db, name="Zoë")
+    db.commit()
+    path = f"/api/items/{item}/checkout"
+    assert _said(post(path, {"borrower_id": borrower})) == "Lent to Zoë"
+    assert _said(post(path, {"borrower_id": borrower})) is None  # lent already
+    loan = db.execute("SELECT id FROM checkouts WHERE item_id = ?", (item,)).fetchone()["id"]
+    assert _said(post(f"/api/checkouts/{loan}/checkin")) == "Returned from Zoë"
+    assert _said(post(f"/api/checkouts/{loan}/checkin")) is None
 
 
 def test_delete_leaves_a_message_for_a_page_and_a_toast_for_a_script(admin_client, db):

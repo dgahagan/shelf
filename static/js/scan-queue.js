@@ -163,11 +163,12 @@
             var fields = Array.from(data.entries());
             if (submitter && submitter.name) fields.push([submitter.name, submitter.value]);
             // The page may refuse the scan (no borrower, no shelf). The code then
-            // stays in its field.
+            // stays in its field, selected, so that the next scan takes its place and is
+            // not added behind it.
             var allowed = form.dispatchEvent(new CustomEvent('shelf:scan-submit', {
                 cancelable: true, detail: { values: valuesOf(fields) }
             }));
-            if (!allowed) return false;
+            if (!allowed) { from.select(); return false; }
             from.value = '';
             field.focus({ preventScroll: from !== field });
             byCamera = cameraOpen = false;

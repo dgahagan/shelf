@@ -104,14 +104,14 @@
                 <p class="text-xs text-shelf-muted mt-0.5">{{ _('Deleted %(date)s', date=row.deleted_at[:10]) }}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                <button type="button" id="trash-restore-item-{{ row.id }}" data-testid="trash-restore-item-{{ row.id }}"
+                <button type="button" id="trash-restore-item-{{ row.id }}" data-testid="trash-restore-item-{{ row.id }}" aria-label="{{ _('Restore') }}: {{ row.title }}"
                         hx-post="{{ base_path }}/api/trash/items/{{ row.id }}/restore"
                         hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                         class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
                     {{ _('Restore') }}
                 </button>
                 {% if user and user.role == 'admin' %}
-                <button type="button" data-testid="trash-delete-item-{{ row.id }}"
+                <button type="button" data-testid="trash-delete-item-{{ row.id }}" aria-label="{{ _('Delete permanently') }}: {{ row.title }}"
                         hx-delete="{{ base_path }}/api/trash/items/{{ row.id }}"
                         hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                         hx-confirm="{{ _("Delete '%(title)s' permanently? This cannot be undone.", title=row.title) }}"
@@ -152,14 +152,14 @@
                         <p class="text-xs text-shelf-muted mt-0.5">{{ copy.location_name or _('No location') }} · {{ _('Deleted %(date)s', date=copy.deleted_at[:10]) }}</p>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" id="trash-restore-copy-{{ copy.id }}" data-testid="trash-restore-copy-{{ copy.id }}"
+                        <button type="button" id="trash-restore-copy-{{ copy.id }}" data-testid="trash-restore-copy-{{ copy.id }}" aria-label="{{ _('Restore') }}: {{ group.item_title }}, {{ _('Copy #%(n)s', n=copy.copy_number) }}"
                                 hx-post="{{ base_path }}/api/trash/copies/{{ copy.id }}/restore"
                                 hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                                 class="px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">
                             {{ _('Restore') }}
                         </button>
                         {% if user and user.role == 'admin' %}
-                        <button type="button" data-testid="trash-delete-copy-{{ copy.id }}"
+                        <button type="button" data-testid="trash-delete-copy-{{ copy.id }}" aria-label="{{ _('Delete permanently') }}: {{ group.item_title }}, {{ _('Copy #%(n)s', n=copy.copy_number) }}"
                                 hx-delete="{{ base_path }}/api/trash/copies/{{ copy.id }}"
                                 hx-target="#trash-list" hx-swap="outerHTML" data-keep-signed-out="nothing-typed"
                                 hx-confirm="{{ _("Delete copy #%(number)s of '%(title)s' permanently? This cannot be undone.", number=copy.copy_number, title=group.item_title) }}"

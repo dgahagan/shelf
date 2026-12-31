@@ -51,24 +51,28 @@ msgid "Author"
 msgstr "Autore"
 
 #: app/browse_columns.py:68 app/browse_filters.py:401
-#: app/templates/browse.html:55 app/templates/browse.html:563
+#: app/templates/browse.html:55 app/templates/browse.html:61
+#: app/templates/browse.html:563
+#: app/templates/fragments/related_media_search.html:14
 #: app/templates/valuation_report.html:83
 msgid "Type"
 msgstr "Tipo"
 
 #: app/browse_columns.py:69 app/browse_filters.py:405
-#: app/templates/browse.html:47 app/templates/fragments/item_copy_edit.html:46
+#: app/templates/browse.html:47 app/templates/browse.html:53
+#: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
+#: app/templates/fragments/manual_add_form.html:169
 #: app/templates/fragments/manual_add_form.html:171
 #: app/templates/fragments/scan_check.html:34 app/templates/intake.html:245
 #: app/templates/item_edit.html:24 app/templates/item_edit.html:290
-#: app/templates/item_edit.html:295
+#: app/templates/item_edit.html:295 app/templates/music.html:81
 msgid "Location"
 msgstr "Posizione"
 
 #: app/browse_columns.py:70 app/browse_filters.py:410
-#: app/templates/browse.html:64 app/templates/item_detail.html:264
-#: app/templates/item_edit.html:113
+#: app/templates/browse.html:64 app/templates/browse.html:71
+#: app/templates/item_detail.html:264 app/templates/item_edit.html:113
 msgid "Status"
 msgstr "Stato"
 
@@ -82,7 +86,8 @@ msgstr "Valore"
 
 #: app/browse_columns.py:73 app/features.py:190 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:94
-#: app/templates/browse.html:84 app/templates/browse.html:496
+#: app/templates/browse.html:84 app/templates/browse.html:93
+#: app/templates/browse.html:95 app/templates/browse.html:496
 #: app/templates/fragments/manual_add_form.html:166
 #: app/templates/item_edit.html:22 app/templates/item_edit.html:206
 #: app/templates/item_edit.html:210 app/templates/location_order.html:42
@@ -107,7 +112,10 @@ msgstr "Pagine"
 
 #: app/browse_columns.py:77 app/browse_filters.py:419
 #: app/services/duplicates.py:80 app/templates/account.html:32
-#: app/templates/browse.html:99 app/templates/item_edit.html:98
+#: app/templates/browse.html:99 app/templates/browse.html:107
+#: app/templates/browse.html:109
+#: app/templates/fragments/manual_add_form.html:179
+#: app/templates/item_edit.html:98
 msgid "Language"
 msgstr "Lingua"
 
@@ -117,6 +125,7 @@ msgid "Added"
 msgstr "Aggiunto il"
 
 #: app/browse_columns.py:79 app/services/duplicates.py:89
+#: app/templates/fragments/manual_add_form.html:118
 #: app/templates/item_edit.html:357 app/templates/scan.html:166
 msgid "Platform"
 msgstr "Piattaforma"
@@ -191,7 +200,8 @@ msgid "Pieces"
 msgstr ""
 
 #: app/browse_filters.py:424 app/services/duplicates.py:78
-#: app/templates/browse.html:113
+#: app/templates/browse.html:113 app/templates/browse.html:121
+#: app/templates/browse.html:123
 #: app/templates/fragments/disc_format_filter.html:6
 #: app/templates/item_edit.html:368
 msgid "Disc format"
@@ -1088,6 +1098,8 @@ msgstr ""
 
 #: app/nav.py:76 app/templates/duplicates.html:2
 #: app/templates/duplicates.html:7
+#: app/templates/fragments/settings/data.html:207
+#: app/templates/fragments/settings/data.html:454
 msgid "Duplicates"
 msgstr "Duplicati"
 
@@ -1492,7 +1504,7 @@ msgstr "Utente eliminato"
 #: app/routers/items_catalog.py:703 app/routers/items_scan_modes.py:108
 #: app/routers/related_media.py:48 app/routers/related_media.py:86
 #: app/routers/related_media.py:110 app/routers/related_media.py:127
-#: app/routers/scan_copy.py:61 app/routers/tags.py:128 app/routers/tags.py:148
+#: app/routers/scan_copy.py:61 app/routers/tags.py:129 app/routers/tags.py:149
 #: app/services/item_copies.py:347 app/services/item_copies.py:439
 #: app/services/periodical_records.py:97
 msgid "Item not found"
@@ -1527,17 +1539,31 @@ msgstr "La data di scadenza non è valida"
 msgid "Already checked out"
 msgstr "Già in prestito"
 
-#: app/routers/checkouts.py:238 app/routers/items_scan_modes.py:144
+#: app/routers/checkouts.py:239 app/routers/items_scan_modes.py:144
 msgid "Borrower not found"
 msgstr "Persona non trovata"
 
-#: app/routers/checkouts.py:266
+#: app/routers/checkouts.py:253 app/routers/items_scan_modes.py:153
+#, python-format
+msgid "Lent to %(name)s"
+msgstr "In prestito presso %(name)s"
+
+#: app/routers/checkouts.py:271
 msgid "Checkout not found"
 msgstr "Prestito non trovato"
 
-#: app/routers/checkouts.py:270 app/routers/checkouts.py:280
+#: app/routers/checkouts.py:275 app/routers/checkouts.py:285
 msgid "Checkout already checked in"
 msgstr "Prestito già chiuso"
+
+#: app/routers/checkouts.py:287 app/templates/borrowing.html:42
+msgid "Returned"
+msgstr ""
+
+#: app/routers/checkouts.py:289 app/routers/items_scan_modes.py:191
+#, python-format
+msgid "Returned from %(name)s"
+msgstr "Restituito da %(name)s"
 
 #: app/routers/copy_departures.py:46 app/routers/item_copies.py:198
 #: app/routers/item_copies.py:304 app/routers/item_copies.py:378
@@ -1723,8 +1749,9 @@ msgid "Invalid sync interval"
 msgstr "Intervallo di sincronizzazione non valido"
 
 #: app/routers/hardcover.py:306 app/routers/item_edit_answer.py:48
-#: app/routers/locations.py:79 app/routers/settings.py:285
-#: app/routers/sync.py:358 app/routers/tags.py:194
+#: app/routers/locations.py:79 app/routers/music.py:630
+#: app/routers/music.py:701 app/routers/music.py:850 app/routers/music.py:872
+#: app/routers/settings.py:285 app/routers/sync.py:358 app/routers/tags.py:195
 #: app/routers/version_page.py:46
 msgid "Saved"
 msgstr ""
@@ -2368,19 +2395,9 @@ msgstr "Nessuna persona selezionata per il prestito"
 msgid "Already lent to %(name)s"
 msgstr "Già in prestito presso %(name)s"
 
-#: app/routers/items_scan_modes.py:153
-#, python-format
-msgid "Lent to %(name)s"
-msgstr "In prestito presso %(name)s"
-
 #: app/routers/items_scan_modes.py:177
 msgid "Not currently checked out"
 msgstr "Al momento non è in prestito"
-
-#: app/routers/items_scan_modes.py:191
-#, python-format
-msgid "Returned from %(name)s"
-msgstr "Restituito da %(name)s"
 
 #: app/routers/items_scan_modes.py:201
 msgid "No target location selected"
@@ -2636,12 +2653,12 @@ msgstr "Scegli un formato musicale prima di aggiungere quest'uscita"
 msgid "Selected location no longer exists"
 msgstr "La posizione scelta non esiste più"
 
-#: app/routers/music.py:468 app/routers/music.py:739
+#: app/routers/music.py:468 app/routers/music.py:741
 msgid "Editor role required"
 msgstr "Serve il ruolo di editor"
 
-#: app/routers/music.py:471 app/routers/music.py:731 app/routers/music.py:811
-#: app/routers/music.py:840 app/routers/music.py:867
+#: app/routers/music.py:471 app/routers/music.py:733 app/routers/music.py:813
+#: app/routers/music.py:842 app/routers/music.py:870
 msgid "Music release not found"
 msgstr "Uscita musicale non trovata"
 
@@ -2669,31 +2686,31 @@ msgstr "I dati dell’uscita ricevuti da MusicBrainz non sono validi."
 msgid "This review is no longer valid. Review the release again."
 msgstr "Questa anteprima non è più valida. Esamina di nuovo l’uscita."
 
-#: app/routers/music.py:622 app/routers/music.py:688 app/routers/music.py:842
+#: app/routers/music.py:622 app/routers/music.py:689 app/routers/music.py:844
 msgid "The release could not be saved. No changes were made."
 msgstr "Impossibile salvare l’uscita. Non è stata apportata alcuna modifica."
 
-#: app/routers/music.py:662
+#: app/routers/music.py:663
 msgid "This item has no MusicBrainz release to refresh."
 msgstr ""
 
-#: app/routers/music.py:667
+#: app/routers/music.py:668
 msgid "MusicBrainz has no release with this id."
 msgstr ""
 
-#: app/routers/music.py:754
+#: app/routers/music.py:756
 msgid "Discogs is not configured. Add a token in Settings → Integrations."
 msgstr "Discogs non è configurato. Aggiungi un token in Impostazioni → Integrazioni."
 
-#: app/routers/music.py:813
+#: app/routers/music.py:815
 msgid "Discogs is not configured"
 msgstr "Discogs non è configurato"
 
-#: app/routers/music.py:818 app/routers/music.py:820
+#: app/routers/music.py:820 app/routers/music.py:822
 msgid "Invalid Discogs release id"
 msgstr "ID dell'uscita Discogs non valido"
 
-#: app/routers/music.py:829
+#: app/routers/music.py:831
 msgid "Discogs did not return a concrete release"
 msgstr "Discogs non ha restituito un'uscita precisa"
 
@@ -3132,7 +3149,7 @@ msgstr[1] ""
 msgid "Tag name required"
 msgstr "Il nome del tag è obbligatorio"
 
-#: app/routers/series_tags.py:97 app/routers/tags.py:160
+#: app/routers/series_tags.py:97 app/routers/tags.py:161
 #, python-format
 msgid "Tag removed: %(tag)s"
 msgstr ""
@@ -3461,11 +3478,11 @@ msgstr ""
 msgid "This tag is there already: %(tag)s"
 msgstr ""
 
-#: app/routers/tags.py:153
+#: app/routers/tags.py:154
 msgid "Tag not found on item"
 msgstr "Tag non trovato sull'elemento"
 
-#: app/routers/tags.py:204
+#: app/routers/tags.py:205
 msgid "Tag deleted"
 msgstr ""
 
@@ -6192,7 +6209,7 @@ msgstr ""
 #: app/templates/fragments/journal_timeline.html:144
 #: app/templates/fragments/music_match.html:44
 #: app/templates/fragments/reading_goal.html:61
-#: app/templates/fragments/reading_status.html:134
+#: app/templates/fragments/reading_status.html:136
 #: app/templates/fragments/saved_searches.html:94
 #: app/templates/fragments/series_card.html:211
 #: app/templates/fragments/series_tags.html:62
@@ -6288,6 +6305,11 @@ msgstr "Crea"
 msgid "This is the only time the token is shown."
 msgstr "Il token viene mostrato solo questa volta."
 
+#: app/templates/account.html:154
+#: app/templates/fragments/settings/integrations.html:866
+msgid "API token"
+msgstr "Token API"
+
 #: app/templates/account.html:158
 #: app/templates/fragments/settings/integrations.html:599
 msgid "Copy"
@@ -6313,7 +6335,8 @@ msgstr "ultimo uso"
 #: app/templates/account.html:177
 #: app/templates/fragments/settings/data.html:353
 #: app/templates/fragments/settings/users.html:134
-#: app/templates/fragments/sharing_invites.html:71
+#: app/templates/fragments/sharing_invites.html:69
+#: app/templates/fragments/sharing_invites.html:72
 msgid "Revoke"
 msgstr "Revoca"
 
@@ -6388,10 +6411,15 @@ msgstr "Connesso come"
 #: app/templates/account.html:233 app/templates/account.html:298
 #: app/templates/account.html:358
 #: app/templates/fragments/fill_session_panel.html:38
+#: app/templates/fragments/settings/library.html:138
 #: app/templates/fragments/settings/library.html:139
+#: app/templates/fragments/settings/library.html:212
 #: app/templates/fragments/settings/library.html:213
+#: app/templates/fragments/settings/library.html:247
 #: app/templates/fragments/settings/library.html:248
+#: app/templates/fragments/sharing_members.html:56
 #: app/templates/fragments/sharing_members.html:60
+#: app/templates/fragments/sharing_readers.html:73
 #: app/templates/fragments/sharing_readers.html:77
 #: app/templates/fragments/trip_row.html:46
 #: app/templates/fragments/up_next_list.html:56
@@ -6450,6 +6478,7 @@ msgstr "URL di notifica (topic ntfy o webhook)"
 
 #: app/templates/account.html:330
 #: app/templates/fragments/related_media_search.html:15
+#: app/templates/music.html:73
 msgid "Format"
 msgstr "Formato"
 
@@ -6752,10 +6781,6 @@ msgstr ""
 msgid "due %(date)s"
 msgstr ""
 
-#: app/templates/borrowing.html:42
-msgid "Returned"
-msgstr ""
-
 #: app/templates/borrowing.html:52
 msgid "Cancel request"
 msgstr ""
@@ -6785,7 +6810,7 @@ msgstr ""
 #: app/templates/fragments/dvd_search_results.html:72
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/music_scan_choices.html:41
-#: app/templates/fragments/reading_status.html:95
+#: app/templates/fragments/reading_status.html:97
 #: app/templates/fragments/scan_check.html:10
 #: app/templates/fragments/scan_result.html:51
 #: app/templates/fragments/settings/library.html:184
@@ -6803,11 +6828,15 @@ msgstr ""
 msgid "Move to location..."
 msgstr "Sposta in..."
 
-#: app/templates/browse.html:54 app/templates/browse.html:62
-#: app/templates/browse.html:72 app/templates/browse.html:79
-#: app/templates/browse.html:94 app/templates/browse.html:108
-#: app/templates/browse.html:122 app/templates/browse.html:155
-#: app/templates/browse.html:169
+#: app/templates/browse.html:53 app/templates/browse.html:54
+#: app/templates/browse.html:61 app/templates/browse.html:62
+#: app/templates/browse.html:71 app/templates/browse.html:72
+#: app/templates/browse.html:78 app/templates/browse.html:79
+#: app/templates/browse.html:93 app/templates/browse.html:94
+#: app/templates/browse.html:107 app/templates/browse.html:108
+#: app/templates/browse.html:121 app/templates/browse.html:122
+#: app/templates/browse.html:154 app/templates/browse.html:155
+#: app/templates/browse.html:168 app/templates/browse.html:169
 msgid "Apply"
 msgstr "Applica"
 
@@ -6823,7 +6852,8 @@ msgstr "Imposta stato..."
 msgid "Clear Status"
 msgstr "Rimuovi stato"
 
-#: app/templates/browse.html:73 app/templates/browse.html:375
+#: app/templates/browse.html:73 app/templates/browse.html:78
+#: app/templates/browse.html:375
 #: app/templates/fragments/also_available_as.html:24
 #: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:7
@@ -6854,8 +6884,10 @@ msgstr "Rimuovi dalla lista desideri"
 msgid "Type or pick a series..."
 msgstr "Scrivi o scegli una serie..."
 
-#: app/templates/browse.html:96 app/templates/browse.html:110
-#: app/templates/browse.html:124 app/templates/fragments/reading_goal.html:69
+#: app/templates/browse.html:95 app/templates/browse.html:96
+#: app/templates/browse.html:109 app/templates/browse.html:110
+#: app/templates/browse.html:123 app/templates/browse.html:124
+#: app/templates/fragments/reading_goal.html:69
 #: app/templates/fragments/trash_list.html:66 app/templates/logs.html:62
 #: app/templates/music.html:42 app/templates/series.html:26
 msgid "Clear"
@@ -6880,7 +6912,7 @@ msgstr "Aggiungi tag"
 msgid "Remove tag"
 msgstr "Rimuovi tag"
 
-#: app/templates/browse.html:147
+#: app/templates/browse.html:147 app/templates/browse.html:154
 msgid "Visibility"
 msgstr ""
 
@@ -6892,7 +6924,7 @@ msgstr ""
 msgid "Owners and members only"
 msgstr ""
 
-#: app/templates/browse.html:160
+#: app/templates/browse.html:160 app/templates/browse.html:168
 msgid "Digitization (every disc)"
 msgstr ""
 
@@ -7327,7 +7359,9 @@ msgstr "e"
 #: app/templates/duplicates.html:104
 #: app/templates/fragments/scan_result.html:300
 #: app/templates/fragments/settings/data.html:412
+#: app/templates/fragments/trash_list.html:107
 #: app/templates/fragments/trash_list.html:111
+#: app/templates/fragments/trash_list.html:155
 #: app/templates/fragments/trash_list.html:159
 msgid "Restore"
 msgstr "Ripristina"
@@ -8102,13 +8136,16 @@ msgid "Move '%(title)s' to Trash?"
 msgstr ""
 
 #: app/templates/fragments/fill_session_bar.html:33
+#: app/templates/fragments/fill_session_list.html:35
 #: app/templates/fragments/fill_session_list.html:37
 #: app/templates/fragments/journal_timeline.html:116
 #: app/templates/fragments/read_delete_button.html:13
 #: app/templates/fragments/saved_searches.html:75
 #: app/templates/fragments/settings/libraries.html:21
+#: app/templates/fragments/settings/tags.html:23
 #: app/templates/fragments/settings/tags.html:24
 #: app/templates/fragments/settings/users.html:48
+#: app/templates/fragments/sharing_readers.html:93
 #: app/templates/fragments/sharing_readers.html:97
 #: app/templates/item_detail.html:403
 msgid "Delete"
@@ -9585,6 +9622,7 @@ msgstr "Disegno in corso…"
 msgid "Download image"
 msgstr "Scarica l'immagine"
 
+#: app/templates/fragments/settings/data.html:364
 #: app/templates/stats_wrapup.html:59
 msgid "Share"
 msgstr "Condividi"
@@ -9985,13 +10023,13 @@ msgid "Finished books in your Audiobookshelf account"
 msgstr ""
 
 #: app/templates/fragments/abs_finished_preview.html:46
-#: app/templates/fragments/reading_status.html:58
+#: app/templates/fragments/reading_status.html:60
 #, python-format
 msgid "Started: %(date)s"
 msgstr "Iniziato: %(date)s"
 
 #: app/templates/fragments/abs_finished_preview.html:46
-#: app/templates/fragments/reading_status.html:60
+#: app/templates/fragments/reading_status.html:62
 #, python-format
 msgid "Finished: %(date)s"
 msgstr "Finito: %(date)s"
@@ -10544,6 +10582,7 @@ msgid "Public HTTPS image links only. Shelf saves its own local copy."
 msgstr "Solo link HTTPS pubblici. Shelf ne salva una copia locale."
 
 #: app/templates/fragments/cover_search.html:130
+#: app/templates/fragments/cover_search.html:146
 msgid "Upload from this device"
 msgstr "Carica da questo dispositivo"
 
@@ -11089,6 +11128,8 @@ msgstr ""
 
 #: app/templates/fragments/item_copy_edit.html:40
 #: app/templates/fragments/trash_list.html:146
+#: app/templates/fragments/trash_list.html:155
+#: app/templates/fragments/trash_list.html:162
 #, python-format
 msgid "Copy #%(n)s"
 msgstr "Copia n. %(n)s"
@@ -11250,6 +11291,7 @@ msgid "Date"
 msgstr ""
 
 #: app/templates/fragments/journal_timeline.html:61
+#: app/templates/fragments/settings/library.html:286
 msgid "Kind"
 msgstr ""
 
@@ -11377,6 +11419,7 @@ msgid "Language (unknown)"
 msgstr "Lingua (sconosciuta)"
 
 #: app/templates/fragments/manual_add_form.html:187
+#: app/templates/fragments/manual_add_form.html:188
 msgid "Cover image (optional)"
 msgstr "Immagine di copertina (facoltativa)"
 
@@ -11708,36 +11751,36 @@ msgstr ""
 msgid "Count books read together"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:30
+#: app/templates/fragments/reading_status.html:32
 msgid "Clear status"
 msgstr "Rimuovi stato"
 
-#: app/templates/fragments/reading_status.html:88
-#: app/templates/fragments/reading_status.html:122
+#: app/templates/fragments/reading_status.html:90
+#: app/templates/fragments/reading_status.html:124
 msgid "Started"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:92
-#: app/templates/fragments/reading_status.html:129
+#: app/templates/fragments/reading_status.html:94
+#: app/templates/fragments/reading_status.html:131
 msgid "Ended"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:104
+#: app/templates/fragments/reading_status.html:106
 #, python-format
 msgid "%(status)s %(num)s time"
 msgid_plural "%(status)s %(num)s times"
 msgstr[0] "%(status)s %(num)s volta"
 msgstr[1] "%(status)s %(num)s volte"
 
-#: app/templates/fragments/reading_status.html:106
+#: app/templates/fragments/reading_status.html:108
 msgid "History"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:115
+#: app/templates/fragments/reading_status.html:117
 msgid "Together"
 msgstr ""
 
-#: app/templates/fragments/reading_status.html:138
+#: app/templates/fragments/reading_status.html:140
 msgid "This read's journal entries changed since you asked, so nothing was deleted. Check the count and delete again."
 msgstr ""
 
@@ -12599,7 +12642,7 @@ msgstr ""
 msgid "Expires %(when)s"
 msgstr ""
 
-#: app/templates/fragments/sharing_invites.html:76
+#: app/templates/fragments/sharing_invites.html:77
 msgid "No unused invites."
 msgstr ""
 
@@ -12730,6 +12773,7 @@ msgstr ""
 msgid "Stop %(guardian)s being a guardian of %(reader)s?"
 msgstr ""
 
+#: app/templates/fragments/sharing_readers.html:86
 #: app/templates/fragments/sharing_readers.html:90
 msgid "Adopt"
 msgstr ""
@@ -12880,15 +12924,17 @@ msgstr "Scaduto"
 msgid "Deleted %(date)s"
 msgstr "Eliminato il %(date)s"
 
+#: app/templates/fragments/trash_list.html:114
+#: app/templates/fragments/trash_list.html:119
+#: app/templates/fragments/trash_list.html:162
+#: app/templates/fragments/trash_list.html:167
+msgid "Delete permanently"
+msgstr "Elimina definitivamente"
+
 #: app/templates/fragments/trash_list.html:117
 #, python-format
 msgid "Delete '%(title)s' permanently? This cannot be undone."
 msgstr ""
-
-#: app/templates/fragments/trash_list.html:119
-#: app/templates/fragments/trash_list.html:167
-msgid "Delete permanently"
-msgstr "Elimina definitivamente"
 
 #: app/templates/fragments/trash_list.html:165
 #, python-format
@@ -13212,6 +13258,10 @@ msgstr "I numeri nella serie restano come li hai scritti: 44a e 3.10 non cambian
 msgid "<strong class=\"text-shelf-text\">Goodreads</strong>, <strong class=\"text-shelf-text\">StoryGraph</strong>, <strong class=\"text-shelf-text\">LibraryThing</strong> and <strong class=\"text-shelf-text\">Libib</strong> library exports, and <strong class=\"text-shelf-text\">Audible (audible-cli or Libation)</strong> exports, are detected automatically — reading status, dates, and owned/wishlist flags are mapped for you."
 msgstr "Le esportazioni di <strong class=\"text-shelf-text\">Goodreads</strong>, <strong class=\"text-shelf-text\">StoryGraph</strong>, <strong class=\"text-shelf-text\">LibraryThing</strong> e <strong class=\"text-shelf-text\">Libib</strong>, e quelle di <strong class=\"text-shelf-text\">Audible (audible-cli o Libation)</strong>, vengono riconosciute automaticamente: stato di lettura, date e indicatori posseduto/lista desideri vengono convertiti per te."
 
+#: app/templates/fragments/settings/data.html:206
+msgid "File to import"
+msgstr ""
+
 #: app/templates/fragments/settings/data.html:208
 #: app/templates/fragments/settings/data.html:455
 msgid "Skip duplicates"
@@ -13326,6 +13376,7 @@ msgid "Public read-only links to your wishlist (for gift ideas) or collection. A
 msgstr "Link pubblici in sola lettura alla lista desideri (per idee regalo) o alla collezione. Chiunque abbia il link vede titoli, autori e copertine, mai posizioni, prestiti o valutazioni. Puoi revocare un link in qualsiasi momento."
 
 #: app/templates/fragments/settings/data.html:332
+#: app/templates/fragments/settings/data.html:353
 msgid "Untitled link"
 msgstr "Link senza nome"
 
@@ -13399,6 +13450,10 @@ msgstr "Scarica una copia del database SQLite. Con una passphrase il file è cif
 msgid "Without a passphrase the file is your database as-is: items, users’ password hashes, encrypted credentials and the recent application log — but no key material, so stored credentials stay unreadable without <code>encryption.key</code>."
 msgstr "Senza passphrase il file è il database così com'è: elementi, hash delle password degli utenti, credenziali cifrate e il log recente dell'applicazione, ma nessuna chiave, quindi le credenziali salvate restano illeggibili senza <code>encryption.key</code>."
 
+#: app/templates/fragments/settings/data.html:406
+msgid "Backup file"
+msgstr ""
+
 #: app/templates/fragments/settings/data.html:408
 msgid "Passphrase (if encrypted)"
 msgstr "Passphrase (se cifrato)"
@@ -13422,6 +13477,10 @@ msgstr "Esporta l'archivio"
 #: app/templates/fragments/settings/data.html:448
 msgid "Import a portable archive (.zip) exported from another Shelf instance, including covers. Nothing is written until you confirm the preview."
 msgstr "Importa un archivio portabile (.zip) esportato da un'altra istanza di Shelf, copertine comprese. Non viene scritto nulla finché non confermi l'anteprima."
+
+#: app/templates/fragments/settings/data.html:453
+msgid "Archive file"
+msgstr ""
 
 #: app/templates/fragments/settings/data.html:460
 msgid "Preview import"
@@ -14286,10 +14345,6 @@ msgstr "Solo per uso non commerciale, salvo permesso di LibraryThing. Ottieni un
 msgid "LibraryThing Developer Hub"
 msgstr "LibraryThing Developer Hub"
 
-#: app/templates/fragments/settings/integrations.html:866
-msgid "API token"
-msgstr "Token API"
-
 #: app/templates/fragments/settings/integrations.html:868
 msgid "Optional LibraryThing token"
 msgstr ""
@@ -14451,6 +14506,7 @@ msgid "Name"
 msgstr "Nome"
 
 #: app/templates/fragments/settings/library.html:152
+#: app/templates/fragments/settings/library.html:176
 msgid "Parent"
 msgstr "Superiore"
 
@@ -14805,17 +14861,9 @@ msgstr ""
 msgid "Server admin"
 msgstr ""
 
-#: app/templates/fragments/settings/users.html:43
+#: app/templates/fragments/settings/users.html:44
 msgid "Reset password"
 msgstr "Reimposta la password"
-
-#: app/templates/fragments/settings/users.html:44
-msgid "Reset PW"
-msgstr "Reimposta PW"
-
-#: app/templates/fragments/settings/users.html:47
-msgid "Delete user"
-msgstr "Elimina l'utente"
 
 #: app/templates/fragments/settings/users.html:52
 msgid "No users found."

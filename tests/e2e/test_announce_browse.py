@@ -255,17 +255,34 @@ def test_store_mode_says_how_many_titles_match(live_server, store):
     _hears_nothing(pg)
 
 
-def test_store_mode_says_an_unknown_isbn_once(live_server, store):
+def test_store_mode_says_a_new_isbn_once_when_the_answer_comes_at_once(live_server, store):
     pg = store()
     code = "9781710008470"
-    pg.route("**/api/store/queue", lambda route: route.fulfill(json={
-        "results": [{"code": code, "isbn": code, "status": "added", "owned": False, "title": f"ISBN {code}"}]}))
+    pg.route("**/api/store/queue", lambda route: route.fulfill(json=_saved(code)))
     pg.fill("#isbn-input", code)
     pg.get_by_test_id("check-button").click()
+    _wait_until_heard(pg, 1)
+    pg.wait_for_timeout(700)  # longer than the card waits for the answer
+    assert _heard(pg) == [("polite", f"ON WISHLIST. ISBN {code}")]
+
+
+def test_store_mode_says_a_new_isbn_before_a_late_answer(live_server, store):
+    pg = store()
+    code = "9781710008470"
+    held = []
+    pg.route("**/api/store/queue", lambda route: held.append(route))
+    pg.fill("#isbn-input", code)
+    pg.get_by_test_id("check-button").click()
+    _wait_until_heard(pg, 1)
+    [(_, text)] = _heard(pg)
+    assert text.startswith(f"NOT IN LIBRARY. ISBN {code}.")
+    held[0].fulfill(json=_saved(code))
     _wait_until_heard(pg, 2)
-    texts = [text for _, text in _heard(pg)]
-    assert texts[0].startswith(f"NOT IN LIBRARY. ISBN {code}.")
-    assert texts[1:] == ["ON WISHLIST"]
+    assert [text for _, text in _heard(pg)][1:] == ["ON WISHLIST"]
+
+
+def _saved(code):
+    return {"results": [{"code": code, "isbn": code, "status": "added", "owned": False, "title": f"ISBN {code}"}]}
 
 
 def test_an_older_store_script_still_says_that_nothing_matches(live_server, store):

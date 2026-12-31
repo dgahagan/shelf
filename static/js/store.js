@@ -637,6 +637,10 @@
         return MAY_ADD && barcodeClass(code) === 'book';
     }
 
+    // How long the card of a new code waits for the answer to its sync before it is said.
+    var ANSWER_MS = 600;
+    var sayLater = null;   // the timer, while the card is not said yet
+
     function showVerdict(rawCode) {
         var code = normalizeCode(rawCode);
         if (!code) return;
@@ -659,14 +663,23 @@
                 ? t('Added to sync queue — syncing now…')
                 : t('Queued — will be added to your wishlist when back online.');
         }
-        sayVerdict();
-        if (added && navigator.onLine) flushQueue();
+        if (added && navigator.onLine) {
+            // The answer often comes at once, and then it is the only thing to say.
+            clearTimeout(sayLater);
+            sayLater = setTimeout(sayVerdict, ANSWER_MS);
+            flushQueue();
+        } else {
+            sayVerdict();
+        }
     }
 
     // The card for a screen reader, without the author. Called for every check, also
     // of the same barcode again, which leaves the card as it was. The answer to a sync
-    // passes the title the card had, which was said when the code was scanned.
+    // passes the title the card had. It is left out if it was said already.
     function sayVerdict(titleSaid) {
+        if (sayLater !== null) titleSaid = '';
+        clearTimeout(sayLater);
+        sayLater = null;
         if (!window.shelfAnnounce) return;   // a page cached before announce.js
         var words = ['verdict-label', 'verdict-title', 'verdict-kind', 'verdict-also-in', 'verdict-note']
             .map(function (id) { return $(id) ? $(id).textContent : ''; });

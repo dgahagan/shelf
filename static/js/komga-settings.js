@@ -83,6 +83,7 @@
                 checkbox.checked = row.included !== false;
                 checkbox.className = 'rounded-sm border-shelf-border';
                 checkbox.dataset.role = 'included';
+                checkbox.setAttribute('aria-label', row.name);
 
                 const name = document.createElement('span');
                 name.className = 'flex-1 min-w-0 text-sm text-shelf-text';
@@ -91,6 +92,7 @@
                 const select = document.createElement('select');
                 select.className = 'bg-shelf-card border border-shelf-border rounded-lg px-2 py-1 text-xs text-shelf-text';
                 select.dataset.role = 'kind';
+                select.setAttribute('aria-label', t('Kind') + ': ' + row.name);
                 ['comic', 'manga'].forEach(function (kind) {
                     const option = document.createElement('option');
                     option.value = kind;

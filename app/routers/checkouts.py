@@ -231,9 +231,10 @@ async def checkout_item(
             return {"ok": False, "message": i18n.gettext("Already checked out")}
         # A loan has no household column: it belongs to its item's, so the
         # borrower must be this household's too.
-        if db.execute(
-            "SELECT 1 FROM borrowers_live WHERE id = ?", (borrower_id,)
-        ).fetchone() is None:
+        borrower = db.execute(
+            "SELECT name FROM borrowers_live WHERE id = ?", (borrower_id,)
+        ).fetchone()
+        if borrower is None:
             return JSONResponse(
                 {"ok": False, "message": i18n.gettext("Borrower not found")}, status_code=404
             )
@@ -247,11 +248,14 @@ async def checkout_item(
             (item_id, borrower_id, due, notes.strip() or None, request.state.user["id"]),
         )
 
-    return RedirectResponse(url=f"/item/{item_id}", status_code=303)
+    return next_page.say(
+        request, RedirectResponse(url=f"/item/{item_id}", status_code=303),
+        i18n.gettext("Lent to %(name)s") % {"name": borrower["name"]})
 
 
 @router.post("/checkouts/{checkout_id}/checkin")
 async def checkin_item(
+    request: Request,
     checkout_id: RowId,
     _=Depends(require_role("editor")),
     __=Depends(require_feature("lending")),
@@ -259,7 +263,8 @@ async def checkin_item(
     """Check in an active item loan exactly once."""
     with get_db() as db:
         checkout = db.execute(
-            "SELECT item_id, checked_in FROM checkouts_live WHERE id = ?", (checkout_id,)
+            "SELECT c.item_id, c.checked_in, b.name FROM checkouts_live c "
+            "LEFT JOIN borrowers_live b ON b.id = c.borrower_id WHERE c.id = ?", (checkout_id,)
         ).fetchone()
         if not checkout:
             return JSONResponse(
@@ -279,7 +284,11 @@ async def checkin_item(
             return JSONResponse(
                 {"ok": False, "message": i18n.gettext("Checkout already checked in")}, status_code=409
             )
-    return RedirectResponse(url=f"/item/{checkout['item_id']}", status_code=303)
+    message = i18n.gettext("Returned")
+    if checkout["name"]:
+        message = i18n.gettext("Returned from %(name)s") % {"name": checkout["name"]}
+    return next_page.say(
+        request, RedirectResponse(url=f"/item/{checkout['item_id']}", status_code=303), message)
 
 
 @router.get("/checkouts/overdue")

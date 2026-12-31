@@ -20,13 +20,13 @@
                     </span>
                     <form action="{{ base_path }}/api/tags/{{ tag.id }}/delete" method="post" class="inline"
                           data-confirm="{{ _("Delete tag '%(name)s' from every item, including items in Trash?", name=tag.name) }}">
-                        <button type="submit" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
+                        <button type="submit" aria-label="{{ _('Delete') }}: {{ tag.name }}" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
                             {{ _('Delete') }}
                         </button>
                     </form>
                 </div>
                 <details>
-                    <summary class="text-shelf-muted text-sm">{{ _('Edit') }}</summary>
+                    <summary aria-label="{{ _('Edit') }}: {{ tag.name }}" class="text-shelf-muted text-sm">{{ _('Edit') }}</summary>
                     <form action="{{ base_path }}/api/tags/{{ tag.id }}/update" method="post" class="space-y-2">
                         <div>
                             <label for="tag-name-{{ tag.id }}" class="block text-sm font-medium text-shelf-muted mb-2">{{ _('Name') }}</label>

@@ -6,6 +6,38 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.179.0] - 2026-12-31
+
+The test with the Orca screen reader was repeated on 0.178.0, and this release does what was left. It also corrects a
+fault in the CSV import.
+
+### Changed
+
+- **Lending an item and taking it back now say so:** "Lent to Sam", "Returned from Sam". Saves on a music page say
+  "Saved".
+- Enter in an empty tag field does nothing. It showed an error before.
+
+### Fixed
+
+- **CSV import: "Update duplicates" now takes over a changed title too.** It updated the author, publisher and year, but
+  left the title as it was without saying so. This applies to Shelf's own CSV and to other plain CSV files, for rows with
+  an ISBN. Files from Goodreads and the other apps still never change a title. Reported by
+  [@originalnunch](https://github.com/originalnunch) in [#364](https://github.com/dgahagan/shelf/issues/364).
+- **Scan: two barcodes could run together.** When a scan is refused because no borrower or location is chosen, the next
+  scan now replaces it in the field.
+- With a screen reader:
+  - Every field and list box has a name, for example the borrower in Scan's Lend mode, and the location and language in
+    "Add by hand".
+  - Remove, Delete, Restore, Revoke and Clear buttons in Settings, under My Account, in Trash and in the bulk edit bar
+    say what they act on.
+  - A new library's invite link and a new API token are announced when they are ready to copy.
+  - Store Mode no longer reads a new book out twice when the server answers quickly.
+  - "Tags for this series" is a heading, so you can jump to it.
+  - A reading status button is read out once after a change. Before, you heard "not pressed" and then "pressed".
+  - "Tick all boxes" on a music release says that the boxes are ticked.
+  - Deleting a user or revoking a token says so, and the focus stays in that part of the page.
+- My Account: Enter in the token name field creates the token.
+
 ## [0.178.0] - 2026-12-31
 
 Shelf was tested by keyboard with a real screen reader, Orca. This release fixes what that test found, and some of it
@@ -11370,6 +11402,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.179.0]: https://github.com/dgahagan/shelf/releases/tag/v0.179.0
 [0.178.0]: https://github.com/dgahagan/shelf/releases/tag/v0.178.0
 [0.177.0]: https://github.com/dgahagan/shelf/releases/tag/v0.177.0
 [0.176.0]: https://github.com/dgahagan/shelf/releases/tag/v0.176.0

@@ -111,11 +111,12 @@ def added_toast(before, after, typed: str) -> str:
 
 
 @router.post("/items/{item_id}/tags")
-async def add_tag(request: Request, item_id: RowId, name: str = Form(...),
+async def add_tag(request: Request, item_id: RowId, name: str = Form(""),
                   _=Depends(require_role("editor"))):
     tag_name = tags_svc.normalize_tag(name)
     if not tag_name:
-        return HTMLResponse(i18n.gettext("Tag name required"), status_code=400)
+        message = i18n.gettext("Tag name required")
+        return HTMLResponse(message, 400, {"HX-Trigger": items_common._toast_header(message, "error")})
 
     with get_db() as db:
         # The liveness check and the write share the write lock, or an item

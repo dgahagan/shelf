@@ -115,7 +115,7 @@
             {% if manual_host == 'panel' or media_type == 'video_game' %}
             {% set platform_shown = manual_prefill and manual_prefill.media_type == 'video_game' %}
             <div{% if manual_host == 'panel' %} x-show="mediaType === 'video_game'"{% if not platform_shown %} style="display:none"{% endif %}{% endif %}>
-                <select name="platform"{% if manual_host == 'panel' %} :disabled="mediaType !== 'video_game'"{% endif %} class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                <select name="platform" aria-label="{{ _('Platform') }}"{% if manual_host == 'panel' %} :disabled="mediaType !== 'video_game'"{% endif %} class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <option value="">{{ _('Platform (optional)') }}</option>
                     <option value="atari2600"{% if manual_prefill and manual_prefill.platform == 'atari2600' %} selected{% endif %}>Atari 2600</option>
                     <option value="atari5200"{% if manual_prefill and manual_prefill.platform == 'atari5200' %} selected{% endif %}>Atari 5200</option>
@@ -166,7 +166,7 @@
                 <input type="text" name="series_name" placeholder="{{ _('Series') }}"
                        {%- if manual_host == 'panel' %} value="{{ manual_prefill.series_name if manual_prefill else '' }}"{% endif %}
                        class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-                <select name="location_id"
+                <select name="location_id" aria-label="{{ _('Location') }}"
                         class="bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <option value="">{{ _('Location') }}</option>
                     {% for loc in locations or [] %}
@@ -176,7 +176,7 @@
                 </select>
             </div>
             <div>
-                <select name="language" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                <select name="language" aria-label="{{ _('Language') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                     <option value="">{{ _('Language (unknown)') }}</option>
                     {% for code, name in book_lang_options() %}
                     <option value="{{ code }}">{{ name }}</option>
@@ -185,7 +185,7 @@
             </div>
             <div>
                 <label class="text-xs text-shelf-muted">{{ _('Cover image (optional)') }}</label>
-                <input type="file" name="cover" accept="image/*"
+                <input type="file" name="cover" aria-label="{{ _('Cover image (optional)') }}" accept="image/*"
                        class="block w-full text-sm text-shelf-muted file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-shelf-hover file:text-shelf-text hover:file:bg-shelf-border mt-1">
             </div>
             <div class="flex gap-2">

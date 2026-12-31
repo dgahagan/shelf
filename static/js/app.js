@@ -277,6 +277,7 @@ document.addEventListener('click', function(evt) {
     var btn = evt.target && evt.target.closest ? evt.target.closest('[data-check-all]') : null;
     if (!btn || !btn.form) return;
     var name = btn.getAttribute('data-check-all');
+    shelfAnnounce(t('All boxes ticked'));
     Array.prototype.forEach.call(btn.form.querySelectorAll('input[type=checkbox]'), function(box) {
         if (box.name === name && !box.disabled && !box.checked) {
             box.checked = true;
@@ -563,8 +564,7 @@ document.body.addEventListener('showToast', function(e) {
         queue.saved = false;
         function done() {
             queue.busy = false;
-            // An empty tag is refused too, and there is nothing to give back.
-            if (queue.saved || !one.tag.trim()) next(form, queue);
+            if (queue.saved) next(form, queue);
             else giveBack(form, queue, [one].concat(queue.waiting.splice(0)).map(function(o) { return o.tag; }));
         }
         htmx.ajax('POST', form.getAttribute('hx-post'), {
@@ -584,7 +584,8 @@ document.body.addEventListener('showToast', function(e) {
         var field = form.querySelector('input[name="name"]');
         var queue = queues.get(form);
         if (!queue) queues.set(form, queue = {waiting: [], limit: field.getAttribute('maxlength')});
-        var tags = queue.several ? field.value.split(';').filter(function(s) { return s.trim(); }) : [field.value];
+        // Enter in an empty field adds nothing and says nothing.
+        var tags = (queue.several ? field.value.split(';') : [field.value]).filter(function(s) { return s.trim(); });
         tags.forEach(function(tag) { queue.waiting.push({tag: tag, event: evt}); });
         typed(form, '');
         queue.several = false;

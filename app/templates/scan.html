@@ -176,8 +176,8 @@
 
                 <!-- Borrower (lend only) -->
                 <div x-show="mode === 'lend'" x-transition style="display:none">
-                    <label class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Borrower') }}</label>
-                    <select name="borrower_id" x-model="borrowerId" :disabled="mode !== 'lend'"
+                    <label for="scan-borrower" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Borrower') }}</label>
+                    <select id="scan-borrower" name="borrower_id" x-model="borrowerId" :disabled="mode !== 'lend'"
                             class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
                         <option value="">{{ _('Select borrower...') }}</option>
                         {% for b in borrowers %}

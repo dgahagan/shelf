@@ -193,6 +193,8 @@ def test_server_admin_reissues_an_owner_link_then_deletes_the_library(
         delete = row.get_by_test_id("libraries-delete")
         expect(reissue).to_be_visible()
         expect(delete).to_be_visible()
+        expect(reissue).to_have_accessible_name(f"New owner link {REISSUE_NAME}")
+        expect(delete).to_have_accessible_name(f"Delete {REISSUE_NAME}")
         # Library 1 has members and an owner: neither control is on its row.
         first = card.locator('[data-testid=libraries-row][data-library-id="1"]')
         expect(first).to_have_count(1)
@@ -212,6 +214,7 @@ def test_server_admin_reissues_an_owner_link_then_deletes_the_library(
         new_link = link_input.input_value()
         assert new_link.startswith(f"{base}/join/")
         assert new_link != first_link
+        expect(reissue).to_be_focused()
 
         # The revoked link is now indistinguishable from an unknown one. An
         # expected miss is checked without a document load (G168).
@@ -236,6 +239,7 @@ def test_server_admin_reissues_an_owner_link_then_deletes_the_library(
             "option", has_text=REISSUE_NAME)).to_have_count(0)
         # The deleted library's panel went with it.
         expect(page.get_by_test_id("libraries-new-invite")).to_be_hidden()
+        expect(page.locator("#libraries-heading")).to_be_focused()
 
         assert_page_quiet(page)
         assert_page_clean(page)

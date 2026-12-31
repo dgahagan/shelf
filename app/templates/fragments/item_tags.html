@@ -12,7 +12,7 @@
             {% if user and user.role in ('admin', 'editor') %}
             <button type="button" id="item-tag-remove-{{ tag.id }}" hx-delete="{{ base_path }}/api/items/{{ item_id }}/tags/{{ tag.id }}"
                     hx-target="#item-tag-list" hx-select="#item-tag-list" hx-swap="outerHTML"
-                    class="inline-flex items-center justify-center w-6 h-6 -my-1 -mr-2 hover:text-shelf-error" title="{{ _('Remove tag') }}" aria-label="{{ _('Remove tag') }}: {{ tag.name }}">&times;</button>
+                    class="inline-flex items-center justify-center w-6 h-6 -my-1 -mr-2 hover:text-shelf-error" title="{{ _('Remove tag') }}: {{ tag.name }}" aria-label="{{ _('Remove tag') }}: {{ tag.name }}">&times;</button>
             {% endif %}
         </span>
         {% endfor %}

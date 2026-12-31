@@ -217,7 +217,10 @@ not owned, and every other new row arrives owned.
 **Duplicate mode** — what happens to a row that matches something you own:
 
 - **Skip** (the default) — the row is counted as skipped and nothing changes.
-- **Update** — the matched item's metadata is refreshed from the row. Owned
+- **Update** — the matched item's metadata is refreshed from the row. So you can
+  export your library, correct it in a spreadsheet and import it again. A new
+  **title** needs a row with an ISBN: a row without one is matched by its title, so
+  there only the case of the letters A–Z can change. Owned
   and wishlist state change only where the file has a value for them: a
   file without an `owned` or `wishlisted` column leaves that part of every
   matched item as it was. A non-empty `location` **moves the item's primary
@@ -430,7 +433,8 @@ include your file's header row.
 
 In **Update** mode a reading-tracker or catalogue-app file — Goodreads,
 StoryGraph, LibraryThing, Libib or Audible — always sets owned and wishlist
-state on the items it matches.
+state on the items it matches. It never changes a title: these apps often add the
+series or the edition to it.
 
 ### Ratings
 

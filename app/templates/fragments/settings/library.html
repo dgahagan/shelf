@@ -135,13 +135,13 @@
                     <a href="{{ base_path }}/locations/{{ loc.id }}/arrange" class="text-shelf-accent2 hover:underline text-sm">{{ _('Arrange') }}</a>
                     <form action="{{ base_path }}/api/locations/{{ loc.id }}/delete" method="post" class="inline"
                           data-confirm="{{ _("Delete location '%(name)s'?", name=loc.name) }}{% if series|length == 1 %} {{ _("It is the default location of the series '%(name)s'.", name=series[0]) }}{% elif series %} {{ ngettext('It is the default location of %(num)s series.', 'It is the default location of %(num)s series.', series|length) }}{% endif %}">
-                        <button type="submit" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
+                        <button type="submit" aria-label="{{ _('Remove') }}: {{ loc.name }}" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
                             {{ _('Remove') }}
                         </button>
                     </form>
                 </div>
                 <details>
-                    <summary class="text-shelf-muted text-sm">{{ _('Edit') }}</summary>
+                    <summary aria-label="{{ _('Edit') }}: {{ loc.name }}" class="text-shelf-muted text-sm">{{ _('Edit') }}</summary>
                     <form action="{{ base_path }}/api/locations/{{ loc.id }}/update" method="post" class="space-y-2">
                         <div>
                             <label for="location-name-{{ loc.id }}" class="block text-sm font-medium text-shelf-muted mb-2">{{ _('Name') }}</label>
@@ -173,7 +173,7 @@
         <form action="{{ base_path }}/api/locations" method="post" class="space-y-2">
             <input type="text" name="name" placeholder="{{ _('New location name...') }}" required
                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-            <select name="parent_id"
+            <select name="parent_id" aria-label="{{ _('Parent') }}"
                     class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
                 <option value="">{{ _('Top level') }}</option>
                 {% for loc in locations %}
@@ -209,7 +209,7 @@
                 {% if feature_on('lending') %}
                 <form action="{{ base_path }}/api/borrowers/{{ b.id }}/delete" method="post" class="inline" data-testid="borrower-remove"
                       {% if b.returned_loan_count %}data-confirm="{{ _("Remove borrower '%(name)s'? This also permanently deletes their %(n)s past loan record(s).", name=b.name, n=b.returned_loan_count) }}"{% else %}data-confirm="{{ _("Remove borrower '%(name)s'?", name=b.name) }}"{% endif %}>
-                    <button type="submit" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
+                    <button type="submit" aria-label="{{ _('Remove') }}: {{ b.name }}" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
                         {{ _('Remove') }}
                     </button>
                 </form>
@@ -244,7 +244,7 @@
                 <span>{{ p.name }} <span class="text-shelf-muted text-xs">({{ p.slug }})</span></span>
                 <form action="{{ base_path }}/api/platforms/{{ p.id }}/delete" method="post" class="inline"
                       data-confirm="{{ _("Delete platform '%(name)s'? Items using it will have their platform cleared.", name=p.name) }}">
-                    <button type="submit" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
+                    <button type="submit" aria-label="{{ _('Remove') }}: {{ p.name }}" class="text-shelf-muted hover:text-shelf-error text-sm transition-colors">
                         {{ _('Remove') }}
                     </button>
                 </form>
@@ -283,7 +283,7 @@
             <div>
                 <label for="notify-url-input" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Notification URL (ntfy topic or webhook)') }}</label>
                 <div class="flex flex-wrap gap-2">
-                    <select id="notify-format-input" name="notify_format" x-ref="notifyFormat"
+                    <select id="notify-format-input" aria-label="{{ _('Kind') }}" name="notify_format" x-ref="notifyFormat"
                             class="shrink-0 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text">
                         <option value="ntfy" {% if settings.get('notify_format', 'ntfy') == 'ntfy' %}selected{% endif %}>{{ _('ntfy') }}</option>
                         <option value="webhook" {% if settings.get('notify_format') == 'webhook' %}selected{% endif %}>{{ _('Webhook (JSON)') }}</option>

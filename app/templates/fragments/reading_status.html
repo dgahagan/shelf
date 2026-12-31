@@ -2,7 +2,9 @@
     {% set sl = status_labels(item.media_type) %}
     {% set rs = item.reading_status %}
     {#- A press swaps the button it came from, so each status button keeps its id and
-        stays enabled while busy, and htmx puts the focus back on it (G188). The same
+        stays enabled while busy, and htmx puts the focus back on it (G188). No space stands around the word:
+        the busy spinner would make it part of the name, and a changed name is
+        read out again. The same
         status again writes nothing. Clear leaves with its status: the route names the
         next focus. -#}
     <div class="flex flex-wrap items-center gap-2" data-focus-spot>
@@ -10,20 +12,20 @@
                 hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"want_to_read"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'want_to_read' %}bg-shelf-warning/20 text-shelf-warning border-shelf-warning/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-warning/40{% endif %}">
-            {{ _(sl.want) }}
+            {{- _(sl.want) -}}
         </button>
         <button id="status-reading-{{ item.id }}" data-busy-keep-enabled aria-pressed="{{ 'true' if rs == 'reading' else 'false' }}"
                 hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"reading"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'reading' %}bg-shelf-accent/20 text-shelf-accent2 border-shelf-accent/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-accent/40{% endif %}">
             {#- On a finished item this button starts a new read: same post, other word. -#}
-            {{ _(sl.again) if rs == 'read' else _(sl.doing) }}
+            {{- _(sl.again) if rs == 'read' else _(sl.doing) -}}
         </button>
         <button id="status-read-{{ item.id }}" data-busy-keep-enabled aria-pressed="{{ 'true' if rs == 'read' else 'false' }}"
                 hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"read"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'read' %}bg-shelf-success/20 text-shelf-success border-shelf-success/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-success/40{% endif %}">
-            {{ _(sl.done) }}
+            {{- _(sl.done) -}}
         </button>
         {% if rs %}
         <button hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":""}' hx-target="#reading-status-section" hx-swap="outerHTML"
@@ -42,13 +44,13 @@
                 hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"paused"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'paused' %}bg-shelf-muted/20 text-shelf-text border-shelf-muted/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-muted/40{% endif %}">
-            {{ _(sl.paused) }}
+            {{- _(sl.paused) -}}
         </button>
         <button id="status-dnf-{{ item.id }}" data-testid="status-dnf" data-busy-keep-enabled aria-pressed="{{ 'true' if rs == 'dnf' else 'false' }}"
                 hx-post="{{ base_path }}/api/items/{{ item.id }}/reading-status" hx-vals='{"status":"dnf"}' hx-target="#reading-status-section" hx-swap="outerHTML"
                 class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors
                 {% if rs == 'dnf' %}bg-shelf-muted/20 text-shelf-text border-shelf-muted/40{% else %}bg-shelf-card text-shelf-muted border-shelf-border hover:border-shelf-muted/40{% endif %}">
-            {{ _(sl.dnf) }}
+            {{- _(sl.dnf) -}}
         </button>
     </div>
     {% endif %}

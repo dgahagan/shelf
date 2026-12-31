@@ -56,8 +56,10 @@ class TestTagEndpoints:
     def test_add_blank_rejected(self, admin_client, db):
         item_id = _insert_item(db)
         db.execute("COMMIT")
-        resp = _add_tag(admin_client, item_id, "   ")
-        assert resp.status_code == 400
+        for blank in ("   ", ""):
+            resp = _add_tag(admin_client, item_id, blank)
+            assert resp.status_code == 400
+            assert "Tag name required" in resp.headers["HX-Trigger"]
 
     def test_add_missing_item(self, admin_client):
         resp = _add_tag(admin_client, 99999, "signed")

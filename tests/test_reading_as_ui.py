@@ -191,13 +191,13 @@ def _not_managed_branches(src):
 def test_reset_pw_and_server_admin_live_only_in_the_not_managed_branch():
     branches = _not_managed_branches(USERS)
     inside = "".join(branches)
-    assert "resetPassword(" in inside and "Reset PW" in inside
+    assert "resetPassword(" in inside and "Reset password" in inside
     assert "toggleServerAdmin(" in inside
     outside = USERS
     for b in branches:
         outside = outside.replace(b, "")
     assert "resetPassword(" not in outside
-    assert "Reset PW" not in outside
+    assert "Reset password" not in outside
     assert "toggleServerAdmin(" not in outside
     # Delete stays for every row.
     assert "deleteUser(u.id" in outside

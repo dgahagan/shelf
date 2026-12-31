@@ -394,6 +394,7 @@ function intakePage() {
 
         // Called from @change/@input in the review list: the Alpine CSP build
         // cannot evaluate the nested assignment x-model="book.title" would need.
+        includeName(book) { return t('Include') + ': ' + (book.title || ''); },
         toggleInclude(i) {
             this.books[i].include = !this.books[i].include;
         },

@@ -237,14 +237,14 @@ def test_edit_page_tag_island_adds_and_removes_without_reload(live_server, authe
     label = authed_page.locator("#edit-tags [data-tags-label]")
     expect(label).to_have_count(1)
     expect(label).to_be_hidden()
-    remove_box = authed_page.locator("#item-tags button[title='Remove tag']").bounding_box()
+    remove_box = authed_page.locator("#item-tags button[id^='item-tag-remove-']").bounding_box()
     assert remove_box["width"] >= 24 and remove_box["height"] >= 24, remove_box
 
     with authed_page.expect_response(
         lambda r: f"/api/items/{item_id}/tags/" in r.url.split("?")[0]
         and r.request.method == "DELETE"
     ):
-        authed_page.locator("#item-tags button[title='Remove tag']").click()
+        authed_page.locator("#item-tags button[id^='item-tag-remove-']").click()
 
     expect(
         authed_page.locator("#item-tags").get_by_text(tag_name, exact=True)

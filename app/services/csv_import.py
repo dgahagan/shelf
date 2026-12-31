@@ -184,6 +184,10 @@ def update_from_row(db, item_id: int, row: dict, *, generic: bool = False,
             if current is not None and current[key] in (None, ""):
                 updates.setdefault(key, val)
     if generic:
+        # The user's own file, so its title counts too (#364). A tracker writes its
+        # own form of a title, as in "Dune (Dune, #1)", and that never replaces one.
+        if row.get("title"):
+            updates["title"] = row["title"]
         # Already parsed by normalize_generic — never through .strip() above.
         for key in ("language", "manual_value", "platform"):
             if row.get(key) is not None:

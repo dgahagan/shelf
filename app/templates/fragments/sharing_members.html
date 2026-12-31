@@ -44,7 +44,7 @@
             {% endif %}
         </div>
         <div class="flex items-center gap-2">
-            <label class="sr-only" for="role-{{ m.id }}">{{ _('Role') }}</label>
+            <label class="sr-only" for="role-{{ m.id }}">{{ _('Role') }}: {{ m.display_name }}</label>
             <select id="role-{{ m.id }}" name="role" data-testid="sharing-role"
                     hx-post="{{ base_path }}/api/library/members/{{ m.id }}/role" hx-trigger="change"
                     hx-target="#sharing-members" hx-swap="innerHTML"
@@ -53,7 +53,7 @@
                 <option value="{{ r }}" {% if r == m.role %}selected{% endif %}>{{ _(role_labels[r]) }}</option>
                 {% endfor %}
             </select>
-            <button type="button" data-testid="sharing-remove"
+            <button type="button" data-testid="sharing-remove" aria-label="{{ _('Remove') }}: {{ m.display_name }}"
                     hx-post="{{ base_path }}/api/library/members/{{ m.id }}/remove"
                     hx-confirm="{{ _('Remove %(name)s from this library?', name=m.display_name) }}"
                     hx-target="#sharing-members" hx-swap="innerHTML"

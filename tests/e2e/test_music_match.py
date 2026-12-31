@@ -280,14 +280,24 @@ def test_a_discogs_title_has_room_beside_its_button(live_server, setup_admin, br
         context.close()
 
 
-def test_tick_all_then_save(live_server, authed_page):
-    page = authed_page
-    item = insert_item(live_server["data_dir"], title="Local title", authors="Local artist",
-                       media_type="cd", upc="5050505050531")
+@pytest.fixture
+def unmatched_cd(live_server):
+    """Without a barcode and gone afterwards: test_scan_music.py scans this release's
+    barcode on the same server and must find nothing."""
+    item = insert_item(live_server["data_dir"], title="Local title", authors="Local artist", media_type="cd")
+    yield item
+    with closing(sqlite3.connect(live_server["data_dir"] / "shelf.db")) as db, db:
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("DELETE FROM items WHERE id = ?", (item,))
+
+
+def test_tick_all_then_save(live_server, authed_page, unmatched_cd):
+    page, item = authed_page, unmatched_cd
     page.goto(f"{live_server['url']}/music/item/{item}")
     page.get_by_text("Match MusicBrainz release", exact=True).click()
     page.get_by_label("Release title").fill("")
     page.get_by_label("Artist", exact=True).fill("")
+    page.locator('input[name="barcode"]').fill("5050505050531")
     page.get_by_role("button", name="Search MusicBrainz").click()
     results = page.locator("article").filter(has_text="Copper Orchard Hours")
     results.filter(has_text="CD · US").get_by_role("button", name="Review").click()

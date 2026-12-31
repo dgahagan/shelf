@@ -55,6 +55,18 @@ function detailsToggle(open, n) {
     return (n === 1 ? t('Show details ({count} item)') : t('Show details ({count} items)')).replace('{count}', n);
 }
 
+// The button that was pressed is gone or was disabled for the request, and the focus
+// fell to the page: give it to the first of these ids that is there.
+function settingsFocus() {
+    const ids = Array.prototype.slice.call(arguments);
+    window.Alpine.nextTick(function () {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const el = ids.map(function (id) { return document.getElementById(id); })
+            .find(function (one) { return one && one.offsetParent !== null && !one.disabled; });
+        if (el) el.focus({ preventScroll: true });
+    });
+}
+
 document.addEventListener('alpine:init', function () {
 
     // settings.html — tab bar (persists active tab in localStorage)
@@ -1095,8 +1107,10 @@ document.addEventListener('alpine:init', function () {
                 if (!confirm(t('Delete user {name}?').replace('{name}', function () { return name; }))) return;
                 const d = await postJSON(shelfUrl('/api/users/' + id), { method: 'DELETE', headers: { 'X-CSRF-Token': window.csrfToken() } });
                 if (d.reload) { window.location.reload(); return; }
-                if (!d.ok) alert(d.message);
-                else await this.loadUsers();
+                if (!d.ok) { alert(d.message); return; }
+                await this.loadUsers();
+                showToast(t('User deleted'), 'success');
+                settingsFocus('users-heading');
             }
         };
     });
@@ -1141,6 +1155,7 @@ document.addEventListener('alpine:init', function () {
                     this.inviteFor = d.library ? d.library.name : this.newName;
                     this.copied = false;
                     this.newName = '';
+                    window.shelfAnnounce(this.inviteHeading);
                     await this.load();
                     // usersPanel's Add User library list listens for this
                     // (`@shelf-libraries-changed.window` in users.html).
@@ -1160,8 +1175,10 @@ document.addEventListener('alpine:init', function () {
                     this.inviteId = d.library.id;
                     this.inviteFor = d.library.name;
                     this.copied = false;
+                    window.shelfAnnounce(this.inviteHeading);
                 } finally {
                     this.busy = false;
+                    settingsFocus('library-reissue-' + id, 'libraries-heading');
                 }
             },
             async remove(id, name) {
@@ -1175,8 +1192,10 @@ document.addEventListener('alpine:init', function () {
                     if (this.inviteId === id) { this.token = ''; this.inviteId = null; this.inviteFor = ''; }
                     await this.load();
                     window.dispatchEvent(new CustomEvent('shelf-libraries-changed', { detail: { deletedId: id } }));
+                    showToast(t('Library deleted'), 'success');
                 } finally {
                     this.busy = false;
+                    settingsFocus('library-delete-' + id, 'libraries-heading');
                 }
             },
             copy() {
@@ -1222,6 +1241,7 @@ document.addEventListener('alpine:init', function () {
             },
             async create() {
                 const self = this;
+                if (self.creating || !self.newName.trim()) return;
                 self.creating = true; self.result = false; self.created = false; self.copied = false;
                 const form = new FormData();
                 form.append('name', self.newName.trim());
@@ -1240,6 +1260,8 @@ document.addEventListener('alpine:init', function () {
                 if (self.created && self.created.id === id) self.created = false;
                 self.result = false;
                 await self.load();
+                showToast(t('Token revoked'), 'success');
+                settingsFocus('api-tokens-heading');
             },
             selectPlaintext() {
                 if (this.$refs.plaintext) this.$refs.plaintext.select();
@@ -1278,6 +1300,8 @@ document.addEventListener('alpine:init', function () {
                 if (!d.ok) { self.result = d; return; }
                 self.result = false;
                 await self.load();
+                showToast(t('Token revoked'), 'success');
+                settingsFocus('admin-tokens-heading');
             }
         };
     });

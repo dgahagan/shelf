@@ -4,20 +4,20 @@
    once (the raw token is in the create response only). #}
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" x-data="librariesPanel" x-init="load()"
          data-testid="libraries-card">
-        <h2 class="text-lg font-semibold mb-1">{{ _('Libraries') }}</h2>
+        <h2 id="libraries-heading" tabindex="-1" class="text-lg font-semibold mb-1">{{ _('Libraries') }}</h2>
         <p class="text-xs text-shelf-muted mb-4">{{ _('Creating a library gives you an owner invite link. Send it to the person who will run that library. You are not added to it.') }}</p>
 
         <div class="space-y-2 mb-6" data-testid="libraries-list">
             <template x-for="l in libraries" :key="l.id">
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-shelf-bg rounded-lg px-4 py-3" data-testid="libraries-row" :data-library-id="l.id">
-                    <span class="font-medium text-shelf-text truncate" x-text="l.name"></span>
+                    <span class="font-medium text-shelf-text truncate" :id="'library-name-' + l.id" x-text="l.name"></span>
                     <span class="text-shelf-muted text-xs whitespace-nowrap">
                         <span x-text="memberCount(l.members)"></span> · <span x-text="ownerCount(l.owners)"></span>
                     </span>
                     <span class="flex flex-wrap items-center gap-2">
-                        <button type="button" x-show="l.owners === 0" :disabled="busy" @click="reissue(l.id, l.name)" data-testid="libraries-reissue"
+                        <button type="button" x-show="l.owners === 0" :disabled="busy" @click="reissue(l.id, l.name)" :id="'library-reissue-' + l.id" :aria-labelledby="'library-reissue-' + l.id + ' library-name-' + l.id" data-testid="libraries-reissue"
                                 class="px-3 min-h-8 text-xs text-shelf-accent hover:text-shelf-accent2 transition-colors disabled:opacity-50">{{ _('New owner link') }}</button>
-                        <button type="button" x-show="l.members === 0" :disabled="busy" @click="remove(l.id, l.name)" data-testid="libraries-delete"
+                        <button type="button" x-show="l.members === 0" :disabled="busy" @click="remove(l.id, l.name)" :id="'library-delete-' + l.id" :aria-labelledby="'library-delete-' + l.id + ' library-name-' + l.id" data-testid="libraries-delete"
                                 class="px-3 min-h-8 text-xs text-shelf-error hover:underline transition-colors disabled:opacity-50">{{ _('Delete') }}</button>
                     </span>
                 </div>
