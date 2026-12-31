@@ -8,7 +8,7 @@
  * a later write succeeds, and the queue block says so.
  *
  * The cache holds two things: the active library's dataset (titles, authors,
- * owned/wishlist, what each item is) under DATA_KEY, in the short form of
+ * owned/wishlist, what each item is, the shops' addresses) under DATA_KEY, in the short form of
  * `packData`, and — under ELSEWHERE_KEY — the owned codes
  * of the user's other libraries, by library name only (no titles). The second
  * only adds an "Also in <library>" line to a miss; it is written after the
@@ -36,6 +36,9 @@
     // count shelf-store-data* keys as the one dataset.
     var ELSEWHERE_PREFIX = 'shelf-store-elsewhere';
     var QUEUE_KEY = 'shelf-store-queue';
+    // Codes an older queue held that were saved nowhere, by user. Kept at sign-out, as
+    // the queue is: they are written down nowhere else.
+    var NOT_SAVED_PREFIX = 'shelf-store-not-saved';
     var HOUSEHOLD_ID = parseInt(document.body.getAttribute('data-household-id'), 10);
     var USER_ID = parseInt(document.body.getAttribute('data-user-id'), 10);
     if (isNaN(HOUSEHOLD_ID)) HOUSEHOLD_ID = null;
@@ -54,11 +57,13 @@
     var refreshedAt = 0;       // when the list last came in
     var missRefreshAt = 0;     // when an unknown product last asked for it
     var MISS_REFRESH_MS = 5 * 60 * 1000;
+    var priceLinks = [];       // [{name, url}], with {barcode} or {title} in the url
     var scanner = null;
     var lastScan = { code: null, at: 0 };
     var deferredInstall = null;
     var currentCode = null;    // the code the verdict card is showing
     var unsavedQueue = null;   // the queue, while storage lags behind it
+    var trashed = {};          // codes of this library the server said are in Trash
 
     function $(id) { return document.getElementById(id); }
 
@@ -76,6 +81,7 @@
     function buildIndex(data) {
         index = {};
         items = data.items || [];
+        priceLinks = data.price_links || [];   // absent from a list an older release stored
         searchTexts = null;
         items.forEach(function (item) {
             (item.codes || []).forEach(function (code) {
@@ -135,6 +141,7 @@
         return {
             generated_at: stored.generated_at,
             barcodes: stored.barcodes,
+            price_links: stored.price_links,
             count: stored.rows.length,
             items: stored.rows.map(function (row) {
                 var codes = row.slice(4);
@@ -223,6 +230,8 @@
         document.body.setAttribute('data-household-id', String(HOUSEHOLD_ID));
         document.body.setAttribute('data-user-id', String(USER_ID));
         dropForeignDatasets();
+        trashed = {};
+        loadNotSaved();
         return true;
     }
 
@@ -413,7 +422,10 @@
     // every result, so there is no per-status branch here: every answered
     // code is indexed under what was sent and under its ISBN-13, and dropped
     // from the queue by what was sent. A failed round throws before anything
-    // is written (G137), so the index only ever holds answers.
+    // is written (G137), so the index only ever holds answers. `unknown` holds the
+    // codes that are no book's and that the library does not know. An older copy of
+    // this script queued them. They leave the queue too, are saved nowhere, and are
+    // named on screen, since the queue was the only record of them.
     function flushRound(batch, hid, totals, blocked) {
         var isbns = batch.map(function (e) { return e.isbn; });
         return fetch(shelfUrl('/api/store/queue'), {
@@ -471,6 +483,14 @@
                 if (key) index[key] = entry;
                 if (isbnKey) index[isbnKey] = entry;
             });
+            var unknown = {};
+            var inTrash = data.trashed || [];   // absent from an older server
+            (data.unknown || []).forEach(function (code) {
+                unknown[normalizeCode(code)] = handled[normalizeCode(code)] = true;
+                if (hid === HOUSEHOLD_ID && inTrash.indexOf(code) !== -1) trashed[normalizeCode(code)] = true;
+            });
+            // Written down before they leave the queue.
+            if ((data.unknown || []).length) addNotSaved(data.unknown, inTrash);
             var before = getQueue();
             var after = before.filter(function (e) {
                 return !(e.household_id === hid && handled[normalizeCode(e.isbn)]);
@@ -479,7 +499,7 @@
             // The card still showing a code this round answered now shows
             // the server's answer. A card moved on to another code is left
             // alone (G39: prove ownership before writing).
-            if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && index[currentCode]) {
+            if (hid === HOUSEHOLD_ID && currentCode && handled[currentCode] && (index[currentCode] || unknown[currentCode])) {
                 renderVerdict(currentCode);
                 sayVerdict();
             }
@@ -487,7 +507,7 @@
         });
     }
 
-    // A barcode that failed its check digit is still saved, as a titled
+    // An ISBN that failed its check digit is still saved, as a titled
     // wishlist row with no ISBN. Say so: the queue block that would otherwise
     // carry the news hides itself the moment the flush empties it.
     function showSyncResult(unreadable, restored) {
@@ -504,9 +524,69 @@
                 ? t('1 restored from Trash.')
                 : t('{count} restored from Trash.').replace('{count}', restored));
         }
+        if (!$('not-saved')) parts = parts.concat(notSavedLines().join('. ') || []);   // an older copy of the page
         if (!parts.length) { el.classList.add('hidden'); el.textContent = ''; return; }
         el.textContent = parts.join(' ');
         el.classList.remove('hidden');
+    }
+
+    // The codes of an older queue that were saved nowhere. The line stays, also over a
+    // reload, until it is dismissed or something new is scanned.
+    var notSaved = { codes: [], trashed: [] };
+
+    function notSavedKey() { return NOT_SAVED_PREFIX + ':' + (isNaN(USER_ID) ? '' : USER_ID); }
+
+    function loadNotSaved() {
+        var stored = null;
+        try { stored = JSON.parse(localStorage.getItem(notSavedKey())); } catch (e) { /* corrupted or blocked */ }
+        notSaved = {
+            codes: stored && Array.isArray(stored.codes) ? stored.codes : [],
+            trashed: stored && Array.isArray(stored.trashed) ? stored.trashed : [],
+        };
+        renderNotSaved();
+    }
+
+    // If the browser refuses the write, the line lives as long as the page.
+    function setNotSaved(codes, inTrash) {
+        notSaved = { codes: codes, trashed: inTrash };
+        try {
+            if (codes.length) localStorage.setItem(notSavedKey(), JSON.stringify(notSaved));
+            else localStorage.removeItem(notSavedKey());
+        } catch (e) { /* storage full or unavailable */ }
+        renderNotSaved();
+    }
+
+    function addNotSaved(codes, inTrash) {
+        function join(old, more) {
+            return old.concat(more.filter(function (c) { return old.indexOf(c) === -1; }));
+        }
+        setNotSaved(join(notSaved.codes, codes), join(notSaved.trashed, inTrash));
+    }
+
+    function clearNotSaved() {
+        if (notSaved.codes.length) setNotSaved([], []);
+    }
+
+    // True of every code the server did not save: a disc, a misread, a magazine, eight digits.
+    function notSavedLines() {
+        var rest = notSaved.codes.filter(function (c) { return notSaved.trashed.indexOf(c) === -1; });
+        var lines = [];
+        if (rest.length) {
+            lines.push(t('Older scans that were not saved: {codes}').replace('{codes}', rest.join(', ')));
+        }
+        if (notSaved.trashed.length) {
+            lines.push(t('Not saved, because the item is in Trash: {codes}').replace('{codes}', notSaved.trashed.join(', ')));
+        }
+        return lines;
+    }
+
+    function renderNotSaved() {
+        var box = $('not-saved');
+        if (!box) { showSyncResult(0, 0); return; }   // an older copy of the page
+        var text = notSavedLines().join('. ');
+        box.classList.toggle('hidden', !text);
+        // Written only when it changes: written again, it is spoken again.
+        if ($('not-saved-text').textContent !== text) $('not-saved-text').textContent = text;
     }
 
     function renderQueue() {
@@ -527,6 +607,13 @@
 
     // --- Verdict ----------------------------------------------------------
 
+    // The last digit of an EAN-13, from the twelve before it.
+    function checkDigit(ean) {
+        var sum = 0;
+        for (var i = 0; i < 12; i++) sum += Number(ean.charAt(i)) * (i % 2 ? 3 : 1);
+        return String((10 - sum % 10) % 10);
+    }
+
     // What a code is, by its digits alone. 'book' takes everything that is not
     // clearly something else, so an odd code is still kept for the server.
     function barcodeClass(code) {
@@ -536,17 +623,15 @@
         var magazine = /^977\d{10}(\d{2}|\d{5})?$/.test(code);
         if (!magazine && (!/^\d{12,13}$/.test(code) || /^97[89]\d{10}$/.test(code))) return 'book';
         var ean = magazine ? code.slice(0, 13) : (code.length === 12 ? '0' + code : code);
-        var sum = 0;
-        for (var i = 0; i < 13; i++) sum += Number(ean.charAt(i)) * (i % 2 ? 3 : 1);
-        if (sum % 10) return 'misread';
+        if (checkDigit(ean) !== ean.charAt(12)) return 'misread';
         return magazine ? 'magazine' : 'product';
     }
 
     // Whether an unknown code is put on the wishlist by itself. THE place to
     // change that for discs, games and music: add 'product' here, and the card
     // stops saying "Not saved". People scan many discs only to check them. The
-    // server would file one as "Not a book barcode", so change that first
-    // (`store_queue` in app/routers/store.py).
+    // server files none of them, so change that first (`store_queue` in
+    // app/routers/store.py).
     function joinsQueue(code) {
         return MAY_ADD && barcodeClass(code) === 'book';
     }
@@ -555,6 +640,7 @@
         var code = normalizeCode(rawCode);
         if (!code) return;
         currentCode = code;
+        clearNotSaved();
         if (renderVerdict(code)) { sayVerdict(); return; }
         if (!joinsQueue(code)) {
             sayVerdict();
@@ -607,6 +693,7 @@
         label.classList.remove('text-shelf-success', 'text-shelf-warning', 'text-shelf-muted');
         title.textContent = ''; authors.textContent = ''; note.textContent = '';
 
+        renderPriceLinks();
         var hit = index[code];
         if (kind) {
             kind.textContent = (hit && hit.kind) || '';
@@ -647,9 +734,11 @@
                 note.textContent = noBarcodesText();
                 return false;
             }
-            label.textContent = t('NOT IN LIBRARY');
-            if (!joinsQueue(code)) {
-                note.textContent = isQueued(code)   // by an older copy of this script
+            label.textContent = trashed[code] ? t('IN TRASH') : t('NOT IN LIBRARY');
+            if (trashed[code]) {
+                note.textContent = t('Not saved, because the item is in Trash. You can restore it there.');
+            } else if (!joinsQueue(code)) {
+                note.textContent = type === 'book' && isQueued(code)   // before the role changed
                     ? t('Already queued for your wishlist.')
                     : type === 'book' ? t('Not saved, because you can only look in this library.')
                     : t('Not saved. The same title can have another barcode, so search your titles below.');
@@ -759,6 +848,76 @@
         // Written only when it changes: written again, it is spoken again.
         if (note.textContent !== text) note.textContent = text;
         note.classList.toggle('hidden', !text);
+        renderPriceLinks();
+    }
+
+    // --- Price links ------------------------------------------------------
+    // Plain links to a shop: nothing is sent until one is opened, and the phone
+    // then goes there itself, so they work where Shelf cannot be reached.
+
+    // The address with its values in place, or '' when one of them is not known.
+    function filledIn(url, values) {
+        var whole = /^https?:\/\//i.test(url);
+        var filled = String(url).replace(/\{(barcode|title)\}/g, function (match, key) {
+            // Half an emoji, which encodeURIComponent throws on, is left out.
+            var value = (values[key] || '').replace(/[\ud800-\udfff]/gu, '');
+            if (!value) whole = false;
+            return encodeURIComponent(value);
+        });
+        return whole ? filled : '';
+    }
+
+    // The code as a shop lists it: without the 2 or 5 digits printed beside it, an
+    // ISBN-10 as the ISBN-13 of the barcode, a UPC without the zero in front.
+    function shopCode(code) {
+        var parts = /^(\d{12,13})(\d{2}|\d{5})$/.exec(code);
+        if (parts && checkDigit(parts[1].padStart(13, '0')) === parts[1].slice(-1)) code = parts[1];
+        if (code.length === 10) {
+            var isbn = '978' + code.slice(0, 9);
+            isbn += checkDigit(isbn);
+            if (shorterForms(isbn)[0] === code) code = isbn;
+        }
+        return code.replace(/^0(?=\d{12}$)/, '');
+    }
+
+    function renderPriceLinks() {
+        var hit = index[currentCode];
+        var search = $('title-search');
+        // A misread code names nothing.
+        var code = currentCode && (hit || barcodeClass(currentCode) !== 'misread')
+            ? shopCode(currentCode) : '';
+        // "Unknown \u2014 ISBN 978\u2026" is what an item is called until Shelf knows its title.
+        var title = hit && !/\d{10}/.test(hit.title) ? hit.title : '';
+        fillPriceLinks($('price-links'), { barcode: code, title: title });
+        fillPriceLinks($('title-price-links'), { title: search ? search.value.trim() : '' });
+    }
+
+    function fillPriceLinks(box, values) {
+        if (!box) return;   // an older copy of the page
+        var online = navigator.onLine;
+        var links = priceLinks.map(function (link) {
+            return { name: link.name, url: filledIn(link.url, values) };
+        }).filter(function (link) { return link.url; });
+        // Drawn only when it changes, so that a refresh does not take away a
+        // link that is about to be tapped.
+        var state = JSON.stringify([online, links]);
+        if (box.getAttribute('data-state') === state) return;
+        box.setAttribute('data-state', state);
+        box.classList.toggle('hidden', !links.length);
+        box.querySelector('[data-price-label]').classList.toggle('hidden', !online);
+        box.querySelector('[data-price-offline]').classList.toggle('hidden', online);
+        var list = box.querySelector('[data-price-list]');
+        list.textContent = '';
+        if (!online) return;
+        links.forEach(function (link) {
+            var a = document.createElement('a');
+            a.href = link.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.className = 'py-2 text-shelf-accent2 hover:underline wrap-anywhere';
+            a.textContent = link.name;
+            list.appendChild(a);
+        });
     }
 
     // --- Camera -----------------------------------------------------------
@@ -847,6 +1006,7 @@
         }
         parts.push(online ? t('online') : t('offline'));
         $('status-line').textContent = parts.join(' · ');
+        renderPriceLinks();
         renderQueue();
     }
 
@@ -856,6 +1016,7 @@
         dropForeignDatasets();
         adoptLegacyQueue();
         loadLocalData();
+        loadNotSaved();
         updateStatus();
 
         $('manual-form').addEventListener('submit', function (e) {
@@ -881,6 +1042,14 @@
         $('camera-toggle').addEventListener('click', toggleCamera);
         $('sync-now').addEventListener('click', function () { flushQueue(); });
         $('install-app').addEventListener('click', promptInstall);
+        if ($('not-saved-dismiss')) $('not-saved-dismiss').addEventListener('click', function () {
+            clearNotSaved();
+            $('camera-toggle').focus();   // the button is gone; the text field would open the keyboard
+        });
+        // Another tab wrote or dismissed the line: a tab with an old copy would undo it.
+        window.addEventListener('storage', function (e) {
+            if (e.key === notSavedKey()) loadNotSaved();
+        });
 
         window.addEventListener('online', function () { updateStatus(); flushQueue().then(refreshData); });
         window.addEventListener('offline', updateStatus);

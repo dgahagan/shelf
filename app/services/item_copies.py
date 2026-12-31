@@ -838,9 +838,11 @@ def return_copy(db, copy_id: int) -> dict[str, Any] | None:
     result = _settle_after_return(db, copy)
     result["became_owned"] = not copy["owned"]
     if result["became_owned"]:
-        from app.services import item_write
+        from app.services import item_write, series_defaults
 
-        item_write.update_item_fields(db, copy["item_id"], {"owned": 1})
+        # The copy is back as it was, so it gets no default location of its series.
+        item_write.update_item_fields(db, copy["item_id"], {"owned": 1},
+                                      joins=series_defaults.NOT_A_JOIN)
     return result
 
 

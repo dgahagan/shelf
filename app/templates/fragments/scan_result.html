@@ -284,6 +284,9 @@
            class="inline-block mt-2 px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">{{ _('Open Trash') }}</a>
         {% elif status == 'in_trash' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('In Trash since %(date)s', date=(deleted_at or '')[:10]) if mode in ('add', 'wishlist') else _('In Trash since %(date)s &mdash; restore it to lend, move or rate it', date=(deleted_at or '')[:10]) }}</p>
+        {% if mode == 'add' and not owned %}
+        <p class="text-xs text-shelf-muted" data-testid="in-trash-wish">{{ _('It was not marked owned. Restore it, then scan it again if you have it now.') }}</p>
+        {% endif %}
         {# A side-trip to a fixed route, so it does not read scan_action
            (G103): it restores this item whatever mode the scan ran in, and the
            route answers with the `restored` card in this card's place. #}
@@ -303,6 +306,9 @@
         <p class="text-xs text-shelf-muted">{{ _('Added to wishlist') }} &middot; {{ _('%(type)s via manual', type=media_type_label) if source == 'manual' else _('%(type)s via %(source)s', type=media_type_label, source=source) }}</p>
         {% elif status == 'promoted' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Now owned &mdash; was on your wishlist') }}</p>
+        {% if series_location %}
+        <p class="text-xs text-shelf-muted" data-testid="scan-series-location">{{ _('Location: %(place)s, the default location of its series', place=series_location) }}</p>
+        {% endif %}
         {% elif status == 'duplicate' %}
         {# The three labels are exclusive: ownership picks one. "Already in
            collection" is the owned claim, so a wishlist item never shows it.

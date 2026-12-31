@@ -358,21 +358,21 @@ def _scan_mode_in_trash(request, templates, item: dict, raw: str, mode: str, *,
         {"status": "in_trash", "isbn": raw, "mode": mode, "title": item["title"],
          "item_id": item["id"], "cover_path": item.get("cover_path"),
          "media_type": item.get("media_type"),
-         "authors": item.get("authors"), "deleted_at": item.get("deleted_at"),
+         "authors": item.get("authors"), "deleted_at": item.get("deleted_at"), "owned": item.get("owned"),
          "copy_in_trash": item.get("copy_in_trash"), "copy_number": item.get("copy_number")},
     )
 
 
-def unnamed_in_trash(request, templates, raw: str, media_type: str, mode: str):
-    """Add/Wishlist, for a barcode no source knows, picked as a puzzle or a board
-    game: the in-Trash card if an item of another type holds it in Trash, else `None`.
+def unnamed_in_trash(request, templates, raw: str, media_type: str | None, mode: str):
+    """Add/Wishlist, for a barcode no source knows: the in-Trash card if an item
+    holds it in Trash, else `None`. A barcode a source can name is filed.
 
-    The insert restores a trashed item of the picked type alone, and does more than
-    Restore: it makes a wished item owned and gives the default tags. So one of the
-    picked type goes on to the add-by-hand form. A barcode a source can name is filed.
+    `media_type` is set for a picked puzzle or board game. An item of that type goes on
+    to the add-by-hand form, whose insert restores it, makes it owned and tags it. The
+    film path passes `None`, any type: its pick is often Auto, so the form could miss it.
     """
     with get_db() as db:
-        if item_write.trashed_holder(db, {"upc": upc_svc.normalize_upc(raw), "media_type": media_type}):
+        if media_type and item_write.trashed_holder(db, {"upc": upc_svc.normalize_upc(raw), "media_type": media_type}):
             return None
     match = barcode_resolve.resolve(raw)
     if not match or not match.get("deleted_at"):

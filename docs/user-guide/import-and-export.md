@@ -353,7 +353,8 @@ summary names the format it detected.
   kept as a finish date). Goodreads maps only its
   read, currently-reading and to-read shelves. Any other status imports with
   no status — including a StoryGraph `paused`, which no sample export has
-  confirmed yet
+  confirmed yet. A finish date that does not exist or is in the future is
+  left out, and the rest of the row still imports
 - owned copies (Goodreads) / "Owned?" (StoryGraph) → owned or not owned
 - to-read + not owned → wishlist, with the option above on
 - everything else not owned — a book you read or are reading but don't own

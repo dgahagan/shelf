@@ -170,7 +170,9 @@ its home.
   - **Edit a read's dates** in its row and press **Save**. A read in
     progress has a start date only. Dates are `YYYY-MM-DD`, and a start
     date after the end date is refused, with the reason under the row (the
-    item's **Edit** form refuses the same, for the book's own dates). A
+    item's **Edit** form refuses the same, for the book's own dates). So is an
+    end date in the future; tomorrow is allowed, because the server can be in
+    another time zone. A
     date that came from Hardcover as a month or a year (`2019-05`, `2019`)
     shows as typed text and is kept when you save; to change it, give a
     full day.
@@ -208,7 +210,7 @@ its home.
      not count toward your own reading goal unless you want them to, but they
      do count for a reader. See
      [Books read together](stats-and-valuation.md#books-read-together).
-  3. Check **Finished on**. It starts as today and cannot be in the future.
+  3. Check **Finished on**. It starts as today and cannot be later than tomorrow.
   4. Press **Record**.
 
   A message names who was recorded. The history opens to show the new read if
@@ -693,7 +695,7 @@ shows no marks, and says so; it merges by the same rules.
 An ISBN or barcode that another item in your catalogue also holds is left out,
 even if the page marked it, and the rest of the merge goes ahead.
 
-**Every physical copy** comes across too, with tags, loans, lists, reading
+**Every copy on record** comes across too ([how many there will be](#how-many-copies-a-merge-leaves)), with tags, loans, lists, reading
 history and audit history. What stays behind is the merged-away record's title,
 the date it was added, its fetched value estimate and price history, any link
 to RomM or Komga, and any detail the kept record has its own answer for.
@@ -737,6 +739,24 @@ A merge that would copy an invalid ISBN is refused, and so is one that would
 copy an ISBN or barcode held by an item in [Trash](#trash). Every record is left
 in place. The message names the record it stopped on, by title and id, so a merge
 of several records tells you which one to fix.
+
+### How many copies a merge leaves
+
+A merge keeps every copy that is on record. A record you own but never gave a
+location often has [no copy on record](#an-item-with-no-copy-recorded), so Shelf
+cannot tell whether you have a second one or entered the same one twice. It then
+shows a box in the group, **I own both of these** (**I own all of these** in a
+larger group), which starts empty:
+
+- **Leave it empty** if you entered the same one twice. No copy is added.
+- **Tick it** if you have more than one. Each record you own that has no copy
+  gets one, so the merged record has at least one copy for each of them. A new
+  copy has the record's location, or none. Set it with **Edit** on that copy. A
+  new copy without a location is the primary one only if there was no other.
+
+There is no box when each record you own has a copy or a location (one with only a
+location gets a copy there), or when you own only one of them. A record you do not own, an eBook, and an item that came from
+Audiobookshelf, Komga, RomM or an Audible import never get a copy.
 
 Merging two records that were filed in **different** places keeps both physical
 copies, in both places — the kept record then shows a Copies list naming each

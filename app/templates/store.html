@@ -1,3 +1,12 @@
+{# Links store.js fills in. A <p> that starts hidden: right after an upgrade the
+   page can run with the previous store.js, which has no such links. #}
+{% macro price_links(id, about) %}
+<p id="{{ id }}" data-testid="{{ id }}" role="group" aria-labelledby="{{ about }}" class="hidden flex flex-wrap items-center justify-center gap-x-4 text-sm text-shelf-muted">
+                <span data-price-label>{{ _('Look it up:') }}</span>
+                <span data-price-list class="contents"></span>
+                <span data-price-offline class="hidden">{{ _('These links need a connection.') }}</span>
+            </p>
+{%- endmacro %}
 <!DOCTYPE html>
 <html lang="{{ current_locale()|replace('_', '-') }}" class="{{ (user or {}).theme or 'auto' }}">
 <head>
@@ -60,11 +69,13 @@
             <p id="verdict-also-in" data-testid="verdict-also-in" class="text-xs text-shelf-muted wrap-anywhere hidden"></p>
         </div>
 
+        {{ price_links('price-links', 'verdict-title') }}
+
         {# Hidden until store.js shows it: right after an upgrade the page can run
            with the previous store.js, which has no search. #}
         <div id="title-search-block" data-testid="title-search-block" class="hidden space-y-2">
             <form id="title-search-form" role="search">
-                <label for="title-search" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Search your titles') }}</label>
+                <label id="title-search-label" for="title-search" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Search your titles') }}</label>
                 <input id="title-search" data-testid="title-search" type="search" autocomplete="off" enterkeyhint="search"
                        placeholder="{{ _('Title or author') }}"
                        class="w-full bg-shelf-card border border-shelf-border rounded-xl px-3 py-3 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
@@ -72,6 +83,7 @@
             <ul id="title-results" data-testid="title-results"
                 class="hidden bg-shelf-card border border-shelf-border rounded-xl p-4 space-y-2"></ul>
             <p id="title-search-note" data-testid="title-search-note" data-announce="status" class="hidden text-xs text-shelf-muted text-center"></p>
+            {{ price_links('title-price-links', 'title-search-label') }}
         </div>
 
         <!-- Pending queue -->
@@ -93,6 +105,14 @@
            when this line has something to report. #}
         <p id="sync-result" data-announce="status" data-testid="sync-result"
            class="hidden text-xs text-shelf-warning text-center"></p>
+
+        {# Older scans that were saved nowhere. It starts hidden, because an older
+           store.js names them in the line above and does not run this button. #}
+        <div id="not-saved" data-testid="not-saved" class="hidden flex items-start justify-between gap-3 bg-shelf-card border border-shelf-border rounded-xl p-4">
+            <p id="not-saved-text" data-announce="status" data-testid="not-saved-text" class="min-w-0 text-xs text-shelf-warning wrap-anywhere"></p>
+            <button id="not-saved-dismiss" data-testid="not-saved-dismiss" type="button"
+                    class="shrink-0 px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-xs hover:bg-shelf-accent/30 transition-colors">{{ _('Dismiss') }}</button>
+        </div>
 
         <!-- PWA install (revealed only when the browser fires beforeinstallprompt) -->
         <button id="install-app" data-testid="install-app"

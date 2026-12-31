@@ -653,7 +653,8 @@ def _unowned_before(db, fields: Mapping[str, Any], item_ids: Iterable[int]) -> l
         f"SELECT id FROM items_live WHERE id IN ({marks}) AND owned = 0", ids)]
 
 
-def _copy_what_became_owned(db, item_ids: list[int]) -> None:
+def _copy_what_became_owned(db, item_ids: list[int], joins: str, *,
+                            shelf_named: bool) -> None:
     """Give each located item that just became owned its first copy.
 
     `item_ids` is `_unowned_before`'s answer. Runs after the location sync, so
@@ -661,10 +662,8 @@ def _copy_what_became_owned(db, item_ids: list[int]) -> None:
     is the change that counts: `owned = 1` written over an owned item with no
     copies is no evidence of an object.
 
-    A wish that is bought does not get the default location of its series (#342):
-    it joined as a wish. To change that, call
-    `series_defaults.give_location(db, item_ids)` after the check below. Both
-    update funnels, and so every purchase, pass here.
+    An item that still has no location gets the default location of its series,
+    if it has one (`series_defaults.bought`): it could get none as a wish.
     """
     if not item_ids:
         return
@@ -677,6 +676,7 @@ def _copy_what_became_owned(db, item_ids: list[int]) -> None:
     ).fetchall()
     for row in rows:
         item_copies.sync_primary_location(db, row["id"], row["location_id"])
+    series_defaults.bought(db, item_ids, joins, shelf_named=shelf_named)
 
 
 def _apply_membership(db, item_ids: Iterable[int], wishlisted: bool | None,
@@ -848,7 +848,8 @@ def _bought(db, location_id: int | None) -> dict[str, Any]:
 
 def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
                               wishlisted: bool | None, *,
-                              location_id: int | None = None) -> None:
+                              location_id: int | None = None,
+                              joins: str = series_defaults.AUTO) -> None:
     """Carry the caller's ownership intent onto a row just restored.
 
     **Ownership only ever moves toward owned**, which is the rule the existing
@@ -868,7 +869,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
     `location_id` is the shelf a person chose with the add. It is used only
     when the row turns from unowned to owned; an item that was already owned
     keeps its shelf and its copies. An import passes none: a file's location
-    is not a shelf someone just chose.
+    is not a shelf someone just chose. `joins` is as in `update_item_fields`.
     """
     incoming_owned = _coerce_owned(values["owned"]) if "owned" in values else 1
     stored = db.execute(
@@ -879,7 +880,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
 
     if incoming_owned == 1:
         if not stored["owned"]:
-            update_item_fields(db, item_id, _bought(db, location_id))
+            update_item_fields(db, item_id, _bought(db, location_id), joins=joins)
         return
 
     if wishlisted and not stored["owned"]:
@@ -1003,7 +1004,7 @@ def insert_item(db, fields: Mapping[str, Any] | None = None, *,
             # to a restored row, personal state included: each user's row in user_item_state survived the Trash.
             apply_restored_ownership(
                 db, row["id"], values, wishlisted,
-                location_id=values.get("location_id") if shelf_is_chosen else None)
+                location_id=values.get("location_id") if shelf_is_chosen else None, joins=joins)
             if pending_status is not None:
                 _restore_default_status(db, row["id"], pending_status)
             tags.attach_pending(db, row["id"])
@@ -1280,7 +1281,8 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
     Same name and value contract as `insert_item` (managed on update: `id`,
     `created_at`); always stamps `updated_at`. Raises `ItemValueError` on a
     bad value, `ValueError` on a bad name. Turning an unowned item owned gives
-    it a first copy at its location. Writing `visibility = 'private'`
+    it a first copy at its location, or at the default location of its series when
+    it has none and `fields` names none. Writing `visibility = 'private'`
     declines the item's pending borrow requests in the same transaction
     (`borrow_requests.decline_pending_for_items`), here and in the bulk form.
     Writing a `series_name` the item was not in gives it the tags of that
@@ -1304,7 +1306,7 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
         "SELECT 1 FROM items_live WHERE id = ?", (item_id,)
     ).fetchone():
         item_copies.sync_primary_location(db, item_id, values["location_id"])
-    _copy_what_became_owned(db, unowned)
+    _copy_what_became_owned(db, unowned, joins, shelf_named="location_id" in values)
     existing = [
         row["id"] for row in db.execute(
             "SELECT id FROM items_live WHERE id = ?", (item_id,)
@@ -1451,7 +1453,7 @@ def update_items_fields(db, item_ids: Iterable[int],
     if "location_id" in values:
         for item_id in existing_ids:
             item_copies.sync_primary_location(db, item_id, values["location_id"])
-    _copy_what_became_owned(db, unowned)
+    _copy_what_became_owned(db, unowned, joins, shelf_named="location_id" in values)
     _apply_membership(db, existing_ids, wishlisted, fields)
     return affected
 

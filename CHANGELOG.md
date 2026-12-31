@@ -13,6 +13,69 @@ All notable changes to Shelf are documented here. The format follows
   read-only unless you tick **Allow changes**, and existing tokens do not change.
   A token never reads or changes a private item.
 
+## [0.177.0] - 2026-12-30
+
+See what a used disc, game or book really sold for, and say how many you own when you merge duplicates.
+
+### Added
+
+- **Store Mode can link to eBay's sold items.** After a scan there is a link by barcode and, when Shelf knows the title,
+  one by title. The title search has one too. Your phone opens eBay itself, so the links work in a shop where it cannot
+  reach Shelf. They are off until a server admin picks an eBay site under **Settings → Library → Used price links**.
+  Shelf shows no prices itself, eBay may ask you to sign in, and the links earn nothing.
+- **Custom links can use `{barcode}`.** A link that uses only `{barcode}` also shows in Store Mode.
+- **When you merge duplicates and Shelf cannot tell how many you own, the page asks.** Tick **I own both of these**, and
+  the merged record gets a copy for each record you own. Leave it empty if you entered the same one twice.
+
+### Fixed
+
+- The Duplicates page promised two copies after every merge, also when the records had no copy on record. The text now
+  says what really happens.
+
+## [0.176.0] - 2026-12-30
+
+Small points from the test drives of the last five releases.
+
+### Added
+
+- **Deleting a location tells you when it is the default location of a series.**
+- **When you scan a wish that you bought, the card names the location** it got from its series.
+- The completeness check says when a series is so long that Shelf reads only its first 1,000 entries.
+
+### Changed
+
+- **A finish date can no longer be in the future.** In a file import, such a date is left out and the rest of the row
+  is imported.
+
+### Fixed
+
+- **With Auto, DVD or Video Game picked, the unknown barcode of an item in Trash offers Restore** instead of "Not found".
+- **When GameUPC answers with an error, the scan card says so.** Before, it told you to check your connection.
+- **If your role changes while Trash is open, the page stays** and says why the button did not work.
+- **Store Mode keeps the list of older scans that were not saved** until you dismiss it or scan something new. It also
+  says when the item is in Trash.
+- A game platform that Shelf already has, such as Nintendo Switch, can no longer be added a second time.
+
+## [0.175.0] - 2026-12-30
+
+Long series are complete, and a book you bought goes to the shelf of its series.
+
+### Changed
+
+- **A book on your wishlist gets the default location of its series when you buy it,** if it has no location yet.
+  E-books, digital music and synced items still get none.
+- **Error messages stay on the screen for 8 seconds instead of 3,** so there is time to read them. Other messages stay
+  3 seconds. The same error again renews the one on the screen.
+
+### Fixed
+
+- **Check completeness and the release radar see all volumes of a long series.** Before, translations filled up
+  Hardcover's answer, and Discworld stopped at volume 10. Press **Refresh** on the page of a series
+  to update it.
+- **Store Mode:** a disc or game that an older version left waiting on your phone no longer goes on your wishlist as "Not
+  a book barcode". The page shows its barcode and says that it is not in your library. Such entries that are already on
+  your wishlist stay until you delete them.
+
 ## [0.174.0] - 2026-12-30
 
 Ten small faults that turned up while testing the last releases.
@@ -11277,6 +11340,9 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.177.0]: https://github.com/dgahagan/shelf/releases/tag/v0.177.0
+[0.176.0]: https://github.com/dgahagan/shelf/releases/tag/v0.176.0
+[0.175.0]: https://github.com/dgahagan/shelf/releases/tag/v0.175.0
 [0.174.0]: https://github.com/dgahagan/shelf/releases/tag/v0.174.0
 [0.173.0]: https://github.com/dgahagan/shelf/releases/tag/v0.173.0
 [0.172.0]: https://github.com/dgahagan/shelf/releases/tag/v0.172.0

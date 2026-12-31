@@ -358,6 +358,19 @@ class TestStoreData:
         block = re.search(r'<div id="title-search-block"[^>]*class="([^"]*)"', page)
         assert "hidden" in block[1].split()
 
+    @pytest.mark.parametrize("box", ["price-links", "title-price-links"])
+    def test_the_price_links_wait_for_their_script(self, admin_client, box):
+        """The previous store.js fills nothing in, so the row must not show."""
+        page = admin_client.get("/store").text
+        assert "hidden" in re.search(rf'<p id="{box}"[^>]*class="([^"]*)"', page)[1].split()
+
+    def test_each_row_of_price_links_is_named_by_what_it_is_about(self, admin_client):
+        """Both hold a link of one name, so the group must tell them apart."""
+        page = admin_client.get("/store").text
+        names = re.findall(r'<p id="(?:title-)?price-links"[^>]*role="group" aria-labelledby="([^"]*)"', page)
+        assert names == ["verdict-title", "title-search-label"]
+        assert all(page.count(f'id="{name}"') == 1 for name in names)
+
     def test_viewer_can_read(self, client, viewer_user):
         from app.auth import create_token
         token = create_token(viewer_user["id"], viewer_user["username"], viewer_user["role"],
@@ -838,11 +851,25 @@ class TestStoreQueueProducts:
         with household.public_scope():
             assert store_router._existing_product_result(self.UPC) is None
 
-    def test_an_unknown_product_still_gets_its_titled_row(self, admin_client, db):
-        result = self._post(admin_client, self.UPC)
-        assert result["status"] == "unreadable" and result["owned"] is False
-        assert result["title"] == f"Not a book barcode (ISBN) — {self.UPC}"
-        assert self._count(db) == 1
+    @pytest.mark.parametrize("code", [
+        UPC, "085391163725", "0-85391-16372-5", "4005556208167", "40123455",
+        "9771234567003", "977123456700312", "977123456700312345"])
+    def test_an_unknown_one_is_named_and_filed_nowhere(self, admin_client, db, code):
+        """It is no result: an older page reads each result as a wish."""
+        resp = admin_client.post("/api/store/queue", json={"isbns": [code, "xyz"]})
+        assert resp.json()["unknown"] == [code]
+        assert [r["code"] for r in resp.json()["results"]] == ["xyz"]
+        assert [r[0] for r in db.execute("SELECT title FROM items")] == ["Unreadable barcode — xyz"]
+        assert db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0] == 1
+
+    def test_one_in_trash_is_said_to_be_there(self, admin_client, db):
+        """It stays in `unknown`, which takes it off the queue, and is not restored."""
+        _insert_item(db, title="Heat", isbn=None, media_type="dvd", upc=self.UPC,
+                     deleted_at="2026-01-01 00:00:00")
+        db.execute("COMMIT")
+        resp = admin_client.post("/api/store/queue", json={"isbns": [self.UPC, "4005556208166"]}).json()
+        assert (resp["unknown"], resp["trashed"]) == ([self.UPC, "4005556208166"], [self.UPC])
+        assert db.execute("SELECT deleted_at FROM items").fetchone()[0]
 
 
 class TestStoreQueueLibrary:

@@ -150,9 +150,17 @@ def _select_on_browse(page, items):
     expect(page.get_by_text(f"{len(items)} selected", exact=True)).to_be_visible()
 
 
+def _up(page):
+    """The notices on the page now. One that is renewed goes to the end of the list,
+    and the recorder behind `_toasts` counts that as another one."""
+    _toasts(page)  # two frames
+    return page.locator("#toast-container > div").evaluate_all(
+        "els => els.map(el => [el.textContent, [...el.classList].find(c => c.startsWith('bg-shelf-'))])")
+
+
 def _press_again_in_the_fade(page, press, first, second=None):
-    """Press, and once more 2.8 s later, while the message fades out. One message was
-    raised, it is up after its own 3 s, and it goes 3 s after the second press.
+    """Press, and once more 7.8 s later, while the message fades out. One message was
+    raised, it is up after its own 8 s, and it goes 8 s after the second press.
 
     The page's clock is stopped, so the edges are exact (G236). The fade is a CSS
     transition, which runs in real time, so a retrying matcher reads it."""
@@ -161,16 +169,17 @@ def _press_again_in_the_fade(page, press, first, second=None):
     page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 5)
     press()
     expect(toast).to_have_text(first)
-    page.clock.run_for(2800)
+    page.clock.run_for(7800)
     expect(toast).to_have_css("opacity", "0")
     press()
     expect(toast).to_have_css("opacity", "1")
     expect(toast).to_have_text(second or first)
-    page.clock.run_for(2999)
+    page.clock.run_for(7999)
     assert toast.count() == 1
     page.clock.run_for(1)
     assert toast.count() == 0
-    assert page.evaluate("window.__toasts") == [[first, "bg-shelf-error"]]
+    # Only this sentence was ever raised. A renewed one is counted again (see `_up`).
+    assert {tuple(said) for said in page.evaluate("window.__toasts")} == {(first, "bg-shelf-error")}
 
 
 def _seed(live_server, *names):
@@ -191,7 +200,7 @@ def test_a_status_press_is_refused_and_the_page_stays(live_server, go, elsewhere
     for _ in range(2):
         with _refused(page, f"/api/items/{item}/reading-status"):
             _status_button(page, "read").click()
-    assert _toasts(page) == SAID_ONCE
+    assert _up(page) == SAID_ONCE
     expect(_status_button(page, "read")).to_be_enabled()
     _stayed(page, url, refusals=2)
     assert _item_rows(live_server, item) == before
@@ -208,7 +217,7 @@ def test_a_bulk_change_is_refused_and_the_page_stays(live_server, go, elsewhere)
     for _ in range(2):
         with _refused(page, "/api/items/bulk-update"):
             page.locator('button[x-show="bulkStatusVal"]').click()
-    assert _toasts(page) == SAID_ONCE
+    assert _up(page) == SAID_ONCE
     expect(page.get_by_text("2 selected", exact=True)).to_be_visible()
     _stayed(page, url, refusals=2)
     assert _item_rows(live_server, *items) == before

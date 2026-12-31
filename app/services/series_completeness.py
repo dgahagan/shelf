@@ -104,6 +104,7 @@ def build_result(name, books, local, cfg, held=None) -> dict:
     `held` maps a Hardcover id to the item that holds it under any series name.
     A missing row with one carries it as `held_item_id`: adding it would add
     nothing, so the page links to the item. It still counts as missing here.
+    `cut` says that Hardcover may list more than the check asks for.
     """
     out = []
     for b, status in zip(books, classify(books, local)):
@@ -131,7 +132,7 @@ def build_result(name, books, local, cfg, held=None) -> dict:
     } if links else None
 
     return {"ok": True, "series": name, "total": len(out), "missing": missing,
-            "wishlisted": wishlisted,
+            "wishlisted": wishlisted, "cut": any(b.get("list_cut") is True for b in books),
             "books": out, "buy_links_disclosure": disclosure}
 
 

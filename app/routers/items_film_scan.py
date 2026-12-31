@@ -52,7 +52,7 @@ from fastapi import Request
 from app import i18n, numbers
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MEDIA_TYPES, canonical_media_type
 from app.database import get_db, get_setting
-from app.routers import items_common, scan_check
+from app.routers import items_common, items_scan_modes, scan_check
 from app.services import (
     covers, item_write, provider_result, restore_report, scan_outcome, title_lookup, tmdb, upcitemdb,
 )
@@ -161,6 +161,9 @@ async def scan_film(request: Request, templates, *, upc_norm: str, upc_key: str,
                 )
 
     if not queries:
+        in_trash = items_scan_modes.unnamed_in_trash(request, templates, upc_norm, None, mode)
+        if in_trash is not None:
+            return in_trash
         # A 429 on the *product* lookup lands here, not on the ladder below:
         # `upcitemdb.lookup`'s payload is None for any non-200, so there is no
         # title to build a query from and this branch returns before `enrich_status`

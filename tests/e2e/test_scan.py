@@ -1279,7 +1279,7 @@ def _assert_exactly_one_toast(pg, polls: int = 5, gap_ms: int = 100) -> None:
     entirely: the server's `HX-Trigger` toast and the client's
     `htmx:afterRequest` toast land on different ticks, so whichever arrives
     first satisfies a count taken the moment it appears. Toasts start fading
-    at 2700ms and are removed at 3000ms (`app.js` `showToast`), so a ~500ms
+    at 2700ms and are removed at 3000ms, errors 5 s later (`app.js` `showToast`), so a ~500ms
     window is comfortably inside the lifetime of a legitimate single toast.
     """
     for i in range(polls):

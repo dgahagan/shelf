@@ -527,6 +527,38 @@ def test_refresh_after_a_match_keeps_the_fields_the_editor_kept(editor_client, d
     assert music_catalog.get_release(db, item)["media"][0]["tracks"][0]["title"] == "Lantern Song"
 
 
+
+def test_review_offers_tick_all(editor_client, item, provider):
+    page = editor_client.post(_url(item), data={"release_id": RID}).text
+    assert len(re.findall(r'name="fields" value="', page)) > 1
+    assert re.search(r'<button type="button" data-check-all="fields"[^>]*>\s*Tick all boxes</button>', page)
+    assert re.search(r'<form method="post" action="[^"]*/match/save" data-busy-submit>', page)
+
+
+@pytest.fixture
+def artwork(monkeypatch):
+    from app.routers import music
+    calls = []
+
+    async def record(item_id, release_id):
+        calls.append((item_id, release_id))
+    monkeypatch.setattr(music, "_apply_release_artwork", record)
+    return calls
+
+
+def test_save_fetches_the_cover_of_the_release_it_saved(editor_client, db, item, provider, artwork):
+    review = _preview(editor_client, item)
+    assert _save(editor_client, item, review, "authors").status_code == 303
+    assert artwork == [(item, RID)]
+    assert music_catalog.get_release(db, item)["musicbrainz_release_id"] == RID
+
+
+def test_a_refused_save_fetches_no_cover(editor_client, item, provider, artwork):
+    review = _preview(editor_client, item)
+    assert _save(editor_client, item, review + "x", "authors").status_code == 409
+    assert artwork == []
+
+
 # ── A refused match answers on the item's page ──────────────────────────────
 
 STALE = "This review is no longer valid. Review the release again."

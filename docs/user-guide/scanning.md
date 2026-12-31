@@ -207,7 +207,7 @@ device last left in one of them opens in **Add**.
 
 | Mode | What happens on each scan |
 |---|---|
-| **Add** | Look up metadata, download the cover, add the item as owned. To see it before it is added, tick [Check before adding](#check-before-adding). Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. If a barcode belongs to something you own and to a wish, **Auto** answers with the one you own (see [Media types](#media-types)). Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish. Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
+| **Add** | Look up metadata, download the cover, add the item as owned. To see it before it is added, tick [Check before adding](#check-before-adding). Scanning a barcode you already own shows the existing item instead of duplicating it — whatever the media-type dropdown says. If a barcode belongs to something you own and to a wish, **Auto** answers with the one you own (see [Media types](#media-types)). Scanning something on your wishlist marks it owned, takes it off the wishlist (*Now owned*) and puts it on the location you chose; with none chosen, it keeps the location saved with the wish, or gets the [default location of its series](series.md#default-location-for-a-series). Adding it from a [title search](#title-search-no-barcode) does the same. Scanning something you deleted brings it back from Trash (*Restored from Trash*) rather than adding a second record. It comes back as it was, except that an item you did not own becomes owned and goes on the location you chose. A dropdown pick the barcode contradicts is corrected rather than obeyed (see [Media types](#media-types)) |
 | **Wishlist** | Same lookup, but the item is added to your wishlist, not as owned. A [title search](#title-search-no-barcode) result you add goes on the wishlist too. An item already in your library is left as it is |
 | **Lend** | Pick a borrower first; each scan checks that item out to them. Optional due date |
 | **Return** | Each scan checks the item back in, whoever had it |
@@ -227,6 +227,12 @@ no move, no rating, no inventory mark (an open audit lists the scan under
 *Unexpected*). A **Restore** button on the card brings
 the item back, and the card turns into *Restored from Trash*; scan it again to
 lend, move or rate it. Both scans appear in Recent scans.
+
+**Add** and **Wishlist** show the same card when no source knows the barcode and
+something in Trash has it. An item that was not marked owned comes back that way;
+if you have it now, scan it again after **Restore**. For a picked Board Game or
+Jigsaw Puzzle, an item of that same type gets the add-by-hand form instead, which
+brings it back and marks it owned.
 
 ### When a print and a digital edition share an ISBN
 

@@ -5,7 +5,7 @@
 <div class="max-w-5xl mx-auto space-y-6">
     <div>
         <h1 class="text-2xl font-bold">{{ _('Duplicates') }}</h1>
-        <p class="text-sm text-shelf-muted mt-1" data-testid="dup-copies-note">{{ _('Merging keeps every physical copy — two records of one book become one record with two copies. The merged-away record cannot be restored.') }}</p>
+        <p class="text-sm text-shelf-muted mt-1" data-testid="dup-copies-note">{{ _('Merging keeps every copy on record: two records you own, each with one copy or only a location, become one record with two copies. Where Shelf cannot tell how many you own, it asks. The merged-away record cannot be restored.') }}</p>
     </div>
 
     {% for kind, heading, note, groups in lists %}
@@ -58,6 +58,16 @@
                 </div>
                 {% endfor %}
             </div>
+            {% if group.asks_own_each %}
+            {# Empty also after a reload: the browser may not fill it in again. #}
+            <div>
+                <label class="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                    <input type="checkbox" data-dup-own-each autocomplete="off" aria-describedby="own-each-{{ group_index }}" class="rounded-sm border-shelf-border">
+                    {{ _('I own both of these') if group.members|length == 2 else _('I own all of these') }}
+                </label>
+                <p id="own-each-{{ group_index }}" class="text-sm text-shelf-muted">{{ _('Tick this only if you have more than one. The merged record then gets a copy for each record you own. Leave it empty if you entered the same one twice.') }}</p>
+            </div>
+            {% endif %}
             <div class="flex flex-wrap items-center gap-3">
                 <button type="button" data-dup-action="merge"
                         class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Merge') }}</button>

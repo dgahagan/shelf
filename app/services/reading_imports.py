@@ -73,6 +73,7 @@ from app.services import disc_format
 from app.services import isbn as isbn_svc
 from app.services import puzzles
 from app.services import rating as rating_svc
+from app.services import reading
 from app.services import series_number
 from app.services import tags as tags_svc
 from app.services import upc as upc_svc
@@ -184,6 +185,12 @@ def _clean_date(value: str | None) -> str | None:
             return None  # not a calendar date, e.g. 2023/13/45 or 2023/02/30
         return f"{parts[0]}-{d.month:02d}-{d.day:02d}"
     return None
+
+
+def _finish_date(value: str | None) -> str | None:
+    """`_clean_date` for a finish. One that has not come yet is no date either."""
+    day = _clean_date(value)
+    return None if reading.in_future(day) else day
 
 
 _TRUTHY = {"1", "true", "yes"}
@@ -314,7 +321,7 @@ def normalize_goodreads(row: dict) -> dict:
         "series_name": series_name,
         "series_position": series_position,
         "reading_status": status,
-        "date_finished": _clean_date(row.get("date_read")),
+        "date_finished": _finish_date(row.get("date_read")),
         "rating": rating_svc.from_stars(row.get("my_rating")),
         # Goodreads tracks reading, not possession — trust its Owned Copies
         # count instead of assuming everything on a shelf is on a shelf.
@@ -344,7 +351,7 @@ def normalize_storygraph(row: dict) -> dict:
         "reading_status": status,
         # A DNF row's Last Date Read is where the reader stopped, not a finish
         # (design: paused/DNF set no date). Other rows keep it, as before.
-        "date_finished": None if status == "dnf" else _clean_date(row.get("last_date_read")),
+        "date_finished": None if status == "dnf" else _finish_date(row.get("last_date_read")),
         "rating": rating_svc.from_stars(row.get("star_rating")),
         # Only an explicit "No" marks the book as not owned (wishlist)
         "owned": owned_raw != "no",
@@ -724,7 +731,7 @@ def normalize_librarything(row: dict) -> dict:
         if name in collections_lower:
             status = mapped
             break
-    date_finished = _clean_date(row.get("date_read") or row.get("date_ended"))
+    date_finished = _finish_date(row.get("date_read") or row.get("date_ended"))
     if status is None and date_finished:
         status = "read"
 
@@ -841,7 +848,7 @@ def normalize_libib(row: dict) -> dict:
         # Abandoned (dnf) carries no finish date; other rows keep it, as before.
         "date_finished": (
             None if status == "dnf"
-            else _clean_date(row.get("completed") or row.get("completed_date"))
+            else _finish_date(row.get("completed") or row.get("completed_date"))
         ),
         "rating": None,
         "owned": True,

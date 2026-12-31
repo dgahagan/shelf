@@ -215,7 +215,7 @@ def test_a_burst_of_refusals_raises_one_toast_per_refusal(server_factory, browse
     """A repeat of a refusal whose toast is up adds nothing; another adds its own.
 
     The same refusal is the same deadline (within 2 s) for `rate` and the same
-    `limit_bytes` for `body`. A repeat renews its toast, so the window is 3 s
+    `limit_bytes` for `body`. A repeat renews its toast, so the window is 8 s
     from the last repeat. `page.clock` moves the toast's timers and `Date.now`
     together, so the edges are exact. Appends are counted, not the DOM (G82).
     """
@@ -240,11 +240,11 @@ def test_a_burst_of_refusals_raises_one_toast_per_refusal(server_factory, browse
                 "text => window.__toastAppends.filter(t => t.includes(text)).length", text)
 
         rate = "Troppe richieste"
-        fire(0, kind="rate", retry_after=7)       # deadline 7,000
+        fire(0, kind="rate", retry_after=17)      # deadline 17,000
         assert raised(rate) == 1
-        fire(2999, kind="rate", retry_after=4)    # 6,999: the same, inside
+        fire(7999, kind="rate", retry_after=9)    # 16,999: the same, inside
         assert raised(rate) == 1
-        fire(2999, kind="rate", retry_after=1)    # 6,998: inside the renewed life
+        fire(7999, kind="rate", retry_after=1)    # 16,998: inside the renewed life
         assert raised(rate) == 1
         fire(100, kind="rate", retry_after=30)    # another bucket
         assert raised(rate) == 2
@@ -257,7 +257,7 @@ def test_a_burst_of_refusals_raises_one_toast_per_refusal(server_factory, browse
         assert raised("Supera il limite di 20 MB") == 1
         assert raised(rate) == 2
         # Every toast has gone. The same limit is refused again: a new toast.
-        fire(3000, kind="body", limit_bytes=10485760)
+        fire(8000, kind="body", limit_bytes=10485760)
         assert raised("Supera il limite di 10 MB") == 2
         assert_page_clean(page)
     finally:

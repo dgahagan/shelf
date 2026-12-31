@@ -24,6 +24,7 @@ REFUSALS = {
     "invalid_upc": ({}, {"upc": "4006381333932"}, "isn't a valid retail barcode"),
     "date_order": ({}, {"date_started": "2026-02-02", "date_finished": "2026-01-01"},
                    "The start date is after the end date"),
+    "finish_future": ({}, {"date_finished": "2099-01-01"}, "The date cannot be in the future"),
     "players_order": ({"media_type": "board_game"}, {"min_players": "5", "max_players": "2"},
                       "The minimum number of players is above the maximum."),
     "invalid_asin": ({}, {"asin": "short"}, "An ASIN is ten letters or digits"),

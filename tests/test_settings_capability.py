@@ -19,14 +19,14 @@ INSTANCE_KEYS = {
     "current_profile", "price_alert_last_run_display", "price_alert_default_threshold",
     "price_alert_max_threshold", "price_alert_default_cap", "price_alert_max_cap",
     "release_radar_last_run_display", "release_radar_default_cap", "release_radar_max_cap",
-    "buy_links_bookshop_hosts", "buy_links_amazon_hosts",
+    "buy_links_bookshop_hosts", "buy_links_amazon_hosts", "price_links_ebay_hosts",
     "custom_links_rows", "custom_links_max_name", "custom_links_max_url",
 }
 LIBRARY_KEYS = {"locations", "share_links", "borrowers", "tags", "missing_covers", "cover_queue_stats"}
 
 LIBRARY_HEADINGS = ("Locations", "Tags", "Borrowers", "Maintenance", "Import / Export", "Sharing",
                     "Portable archive")
-INSTANCE_HEADINGS = ("Collection", "Navigation", "Game Platforms", "Lending", "Buy links", "Custom links",
+INSTANCE_HEADINGS = ("Collection", "Navigation", "Game Platforms", "Lending", "Buy links", "Used price links", "Custom links",
                      "Copy labels", "Public address", "Audiobookshelf Sync", "Google Books", "Photo Intake (Vision)",
                      "Backup &amp; Restore", "Users", "API tokens", "Features")
 
