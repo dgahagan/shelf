@@ -1,9 +1,12 @@
 """A cross-site page arrival is re-requested once from the same origin (#149).
 
 The session cookie is SameSite=Strict, so a link from another site arrives
-without it. AuthMiddleware answers such a page navigation with an empty 200
+without it. AuthMiddleware answers such a page navigation with a bare HTML page
 carrying `Refresh: 0`, so the browser asks again same-origin, with the cookie.
 """
+
+import ast
+from pathlib import Path
 
 import pytest
 
@@ -33,7 +36,9 @@ def test_cross_site_page_navigation_is_bounced_with_query(client, admin_user):
     assert resp.status_code == 200
     assert resp.headers["refresh"] == "0;url=/browse?q=dune&page=2"
     assert resp.headers["cache-control"] == "no-store"
-    assert resp.content == b""
+    # Without a type an iPad downloads the answer and never follows the Refresh (#366).
+    assert resp.headers["content-type"] == "text/html; charset=utf-8"
+    assert b"<!doctype html>" in resp.content
 
 
 def test_cross_site_root_is_bounced(client, admin_user):
@@ -114,3 +119,15 @@ def test_same_origin_login_page_still_renders(client, admin_user):
     resp = client.get("/login", follow_redirects=False)
     assert resp.status_code == 200
     assert "refresh" not in resp.headers
+
+
+def test_no_answer_with_text_leaves_out_its_type():
+    """`Response("words")` sends no Content-Type, and a browser may then download it (#366)."""
+    bare = []
+    for path in sorted((Path(__file__).resolve().parents[1] / "app").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Response"
+                    and (node.args or any(k.arg == "content" for k in node.keywords))
+                    and not any(k.arg == "media_type" for k in node.keywords)):
+                bare.append(f"{path}:{node.lineno}")
+    assert bare == []

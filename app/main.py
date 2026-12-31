@@ -189,8 +189,10 @@ def _cross_site_bounce(request: Request) -> Response | None:
     query = request.scope.get("query_string", b"")
     if query:
         target += "?" + query.decode("latin-1")
-    return Response(
-        status_code=200,
+    # A page with a type: without one, a browser on an iPad offers it as a
+    # download and never follows the Refresh (#366).
+    return HTMLResponse(
+        "<!doctype html><title>Shelf</title>",
         headers={"Refresh": f"0;url={target}", "Cache-Control": "no-store"},
     )
 
@@ -298,7 +300,7 @@ def _csrf_refused(path: str, message: str) -> Response:
     """The CSRF stage's 403: plain text for a page, the v1 error shape for a program."""
     if _is_v1(path):
         return JSONResponse({"error": "forbidden", "ok": False, "message": message}, status_code=403)
-    return Response(message, status_code=403)
+    return PlainTextResponse(message, status_code=403)
 
 
 def _v1_unauthorized(message: str) -> JSONResponse:
@@ -717,7 +719,7 @@ def _refusal(request: Request, retry_after: int, *, htmx: bool = True) -> Respon
         headers["HX-Trigger"] = json.dumps(
             {"shelfRefused": {"target": "body", "kind": "rate", "retry_after": retry_after}})
         return Response(status_code=429, headers=headers)
-    return Response("Rate limit exceeded", status_code=429, headers=headers)
+    return PlainTextResponse("Rate limit exceeded", status_code=429, headers=headers)
 
 
 def _guard_rate_limited(request: Request, response: Response, retry_after: int) -> Response:
@@ -1971,7 +1973,7 @@ async def health():
             db.execute("SELECT 1")
         return {"status": "ok"}
     except Exception:
-        return Response("Database unavailable", status_code=503)
+        return PlainTextResponse("Database unavailable", status_code=503)
 
 
 # Routers

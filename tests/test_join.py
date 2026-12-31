@@ -325,7 +325,7 @@ def test_a_cookieless_cross_site_navigation_is_bounced_once(client, owner):
     resp = _anon(client).get(f"/join/{token}?x=1", headers=NAVIGATE_CROSS_SITE)
     assert resp.status_code == 200
     assert resp.headers["refresh"] == f"0;url=/join/{token}?x=1"
-    assert resp.content == b""
+    assert resp.headers["content-type"] == "text/html; charset=utf-8"
     # The browser's re-request is same-origin; a signed-in user then sees Accept.
     signed_in(client, owner)
     again = client.get(f"/join/{token}", headers={"Sec-Fetch-Site": "same-origin",

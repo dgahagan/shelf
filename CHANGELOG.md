@@ -4,6 +4,14 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.181.1] - 2026-12-31
+
+### Fixed
+
+- **iPad: a link to Shelf on another website opened a download instead of Shelf.** Reported by
+  [@iotfun6](https://github.com/iotfun6), with the cause and a fix, in
+  [#366](https://github.com/dgahagan/shelf/issues/366).
+
 ## [0.181.0] - 2026-12-31
 
 An app can now change your library, if you let it: it can scan, lend and return with an API token that you made for that.
@@ -11467,6 +11475,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.181.1]: https://github.com/dgahagan/shelf/releases/tag/v0.181.1
 [0.181.0]: https://github.com/dgahagan/shelf/releases/tag/v0.181.0
 [0.180.0]: https://github.com/dgahagan/shelf/releases/tag/v0.180.0
 [0.179.0]: https://github.com/dgahagan/shelf/releases/tag/v0.179.0

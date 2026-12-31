@@ -223,7 +223,7 @@ nothing.
    `SameSite=Strict`, so a browser withholds it on a navigation that starts on
    another site. A cross-site **page** navigation without a session (`GET`,
    `Sec-Fetch-Mode: navigate`, `Sec-Fetch-Site: cross-site`) therefore gets one
-   empty `200` with `Refresh: 0` to the same path, which the browser re-requests
+   bare HTML page (`200`) with `Refresh: 0` to the same path, which the browser re-requests
    same-origin with the cookie; `/login` itself included. Never on `/api/`:
    the GET event streams there (Hardcover export and import, synopsis
    backfill, series lookup, cover bulk retry, Komga / RomM / Audiobookshelf sync, valuation)
