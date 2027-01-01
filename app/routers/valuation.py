@@ -281,7 +281,9 @@ async def valuation_report(request: Request, _=Depends(require_role("viewer")),
     with get_db() as db:
         items = db.execute(
             "SELECT i.*, l.name as location_name, "
-            "COALESCE(i.manual_value, i.estimated_value) AS effective_value "
+            # A text in the column (an older import) is no value, as in `format_money`.
+            "CASE WHEN typeof(COALESCE(i.manual_value, i.estimated_value)) IN ('integer', 'real') "
+            "THEN COALESCE(i.manual_value, i.estimated_value) END AS effective_value "
             "FROM items_live i "
             "LEFT JOIN locations_live l ON i.location_id = l.id "
             "WHERE i.owned = 1 "

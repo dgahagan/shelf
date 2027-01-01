@@ -601,8 +601,11 @@ in the archive. In the preview, **reads** is a part you can uncheck, and
 the import's report counts the reads it left out.
 
 **An item that cannot be imported is named before you import.** The preview counts
-these items and says why each one is refused, for the first 20. The rest of the archive
-is imported without them, and the report names them again.
+these items and says why each one is refused, for the first 20, and then how many more
+there are. The rest of the archive is imported without them, and the report names them again.
+If a field holds something Shelf cannot read, such as a list instead of a page count, the
+reason names the field. A page count or a series number that is not a number does not
+cost the item: it is left out, and the report says so.
 
 **Your journal entries travel inside your reads.** Each read in the archive
 carries your [journal entries](journal.md) on it — yours only, never another

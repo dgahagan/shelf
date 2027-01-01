@@ -138,6 +138,26 @@ def matches(wanted: str | None, found: str | None) -> bool:
     return any(_one_matches(first, normalize(part)) for part in found.split(","))
 
 
+# "鳥山 明 [Akira Toriyama]", "幸村誠 (Makoto Yukimura)"
+_NAME_AND_BRACKET = re.compile(r"\s*([^][()]+?)\s*(?:\[([^][()]+)\]|\(([^][()]+)\))\s*")
+
+
+def in_two_scripts(wanted: str | None, found: str | None) -> bool:
+    """Whether a found author is one name written in two scripts, as Open Library does
+    ("鳥山 明 [Akira Toriyama]"), and the first wanted author is one of them.
+
+    Kept apart from :func:`matches`, because such a record is often of an edition in
+    another language: the caller has to look at that. A bracket in the same script is
+    something else: "Richard Bachman (Stephen King)".
+    """
+    for part in (found or "").split(","):
+        both = _NAME_AND_BRACKET.fullmatch(part)
+        if both and _is_latin(both[1]) != _is_latin(inner := both[2] or both[3]) and wanted \
+                and (matches(wanted, both[1]) or matches(wanted, inner)):
+            return True
+    return False
+
+
 def _is_latin(name: str) -> bool:
     return any(c.isalpha() and unicodedata.name(c, "").startswith("LATIN") for c in name)
 

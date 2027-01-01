@@ -6,7 +6,7 @@ import pytest
 
 from app.database import get_db
 from app.routers import archive as archive_routes
-from app.services import archive_messages, item_copies
+from app.services import archive_messages, archive_values, item_copies
 from app.services.archive import plan_archive, read_archive
 from tests.conftest import _insert_item, in_language
 from tests.test_archive import _plan_and_apply, _write_zip, _zip_for
@@ -31,13 +31,11 @@ def _errors(db, tmp_path, library, locale="de"):
     (lambda m: m.record(4, m.missing_title()), "Archive item 4: missing title"),
     (lambda m: m.record(4, "why", TITLE), f"Archive item 4 ({TITLE!r}): why"),
     (lambda m: m.record(4, m.cover_not_installed("why"), None), "Archive item 4: cover not installed — why"),
-    (lambda m: m.platform_not_a_slug(5), "its game platform 5 is not a platform slug"),
     (lambda m: m.platform_unknown("x%"), "unknown game platform 'x%'"),
     (lambda m: m.platform_needs_admin("x"), "unknown game platform 'x' — a server admin must add this platform"),
-    (lambda m: m.location_not_a_name("[1]"), "its location [1] is not a location name"),
-    (lambda m: m.same_book(m.untitled(), "B"),
-     "'(untitled)' becomes the same book as 'B' once its retired media type is canonicalised, "
-     "and both cannot occupy one identity — importing 'B' only"),
+    (lambda m: archive_values.refused({"location": [1]}), "its location [1] is not a location name"),
+    (lambda m: m.same_book("B"),
+     "its media type does not exist any more, and as a book it is the same as 'B' — only 'B' is imported"),
     (lambda m: m.without_isbn("12"), "imported without its ISBN — '12' is not a valid ISBN"),
     (lambda m: m.without_asin("12"), "imported without its ASIN — '12' is not a valid ASIN"),
     (lambda m: m.copy_without_barcode(2, "B1", 7), "copy 2 imported without barcode 'B1' — already used by item 7"),
@@ -48,9 +46,9 @@ def _errors(db, tmp_path, library, locale="de"):
     (lambda m: m.checkout(4, m.missing_borrower()), "Checkout for archive item 4: missing borrower name"),
     (lambda m: m.checkout(4, m.not_in_this_library()), "Checkout for archive item 4: not in this library"),
     (lambda m: m.reads(4, "why"), "reads for archive item 4: why"),
-    (lambda m: m.valuation_failed("why"), "valuation_history: not merged — why"),
+    (lambda m: m.valuation_failed("why"), "The valuation history was not imported: why"),
     (lambda m: m.valuation_kept(3),
-     "valuation_history: 3 row(s) not merged — local valuation history already exists"),
+     "The valuation history was not imported (3 entries), because this library has one already"),
 ])
 def test_the_english_sentence(built, english):
     assert built(archive_messages) == english
@@ -109,7 +107,7 @@ def test_a_loan_without_a_person_and_a_bad_isbn(db, tmp_path):
     library = {"items": [_item(1, isbn="12")], "checkouts": [{"item_id": 1, "borrower": ""}]}
     _, applied = _errors(db, tmp_path, library)
     assert applied == [f"Archiveintrag 1 ({TITLE!r}): ohne ISBN importiert – '12' ist keine gültige ISBN",
-                       "Ausleihe zu Archiveintrag 1: der Name der Person fehlt"]
+                       f"Ausleihe zu Archiveintrag 1 ({TITLE!r}): der Name der Person fehlt"]
 
 
 # ── The two refusals of the route ─────────────────────────────────────────────

@@ -69,7 +69,7 @@ msgstr ""
 
 #: app/browse_columns.py:68 app/browse_filters.py:430
 #: app/templates/browse.html:55 app/templates/browse.html:61
-#: app/templates/browse.html:586
+#: app/templates/browse.html:583
 #: app/templates/fragments/related_media_search.html:14
 #: app/templates/valuation_report.html:83
 msgid "Type"
@@ -105,7 +105,7 @@ msgstr ""
 #: app/browse_columns.py:73 app/features.py:195 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:95
 #: app/templates/browse.html:84 app/templates/browse.html:93
-#: app/templates/browse.html:95 app/templates/browse.html:519
+#: app/templates/browse.html:95 app/templates/browse.html:356
 #: app/templates/fragments/manual_add_form.html:172
 #: app/templates/item_edit.html:22 app/templates/item_edit.html:206
 #: app/templates/item_edit.html:210 app/templates/location_order.html:42
@@ -168,7 +168,7 @@ msgstr ""
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:429 app/templates/browse.html:582
+#: app/browse_filters.py:429 app/templates/browse.html:579
 #: app/templates/fragments/periodical_scan_result.html:30
 #: app/templates/logs.html:31 app/templates/series.html:25
 #: app/templates/trip.html:86
@@ -192,14 +192,14 @@ msgstr ""
 msgid "Sort"
 msgstr ""
 
-#: app/browse_filters.py:441 app/templates/browse.html:394
+#: app/browse_filters.py:441 app/templates/browse.html:407
 #: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:279 app/templates/home.html:75
 #: app/templates/music_item.html:34 app/templates/stats.html:16
 msgid "Owned"
 msgstr ""
 
-#: app/browse_filters.py:442 app/templates/browse.html:406
+#: app/browse_filters.py:442 app/templates/browse.html:419
 msgid "Lent Out"
 msgstr ""
 
@@ -1079,7 +1079,7 @@ msgstr ""
 #: app/main.py:1576 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
-#: app/routers/item_edit_answer.py:38 app/routers/items.py:857
+#: app/routers/item_edit_answer.py:41 app/routers/items.py:857
 #: app/routers/items.py:1380 app/routers/items_board_games.py:465
 #: app/routers/items_covers.py:321 app/routers/items_covers.py:369
 #: app/routers/items_covers.py:403 app/routers/items_covers.py:435
@@ -1104,7 +1104,7 @@ msgstr ""
 msgid "Tools"
 msgstr ""
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:576
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:573
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:127
 #: app/templates/location.html:29
 msgid "Browse"
@@ -1171,7 +1171,7 @@ msgstr ""
 msgid "Duplicates"
 msgstr ""
 
-#: app/nav.py:80 app/routers/items_common.py:84
+#: app/nav.py:80 app/routers/items_common.py:85
 #: app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
@@ -1891,7 +1891,7 @@ msgstr ""
 msgid "Invalid sync interval"
 msgstr ""
 
-#: app/routers/hardcover.py:306 app/routers/item_edit_answer.py:48
+#: app/routers/hardcover.py:306 app/routers/item_edit_answer.py:55
 #: app/routers/locations.py:79 app/routers/music.py:630
 #: app/routers/music.py:701 app/routers/music.py:850 app/routers/music.py:872
 #: app/routers/settings.py:358 app/routers/sync.py:364 app/routers/tags.py:195
@@ -2053,7 +2053,7 @@ msgstr ""
 msgid "It was saved already, and is now: %(title)s"
 msgstr ""
 
-#: app/routers/item_contents.py:158 app/routers/items_common.py:59
+#: app/routers/item_contents.py:158 app/routers/items_common.py:60
 #: app/routers/periodicals.py:535
 #, python-format
 msgid "Added: %(title)s"
@@ -2155,6 +2155,10 @@ msgstr ""
 msgid "Could not save that copy."
 msgstr ""
 
+#: app/routers/item_edit_answer.py:53
+msgid "Saved, but not as borrowed: the loan that this page showed has ended in the meantime. If you borrowed the item again, tick Borrowed once more."
+msgstr ""
+
 #: app/routers/items.py:195
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr ""
@@ -2189,7 +2193,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr ""
 
 #: app/routers/items.py:601 app/routers/items_board_games.py:318
-#: app/routers/items_common.py:758 app/routers/items_film_scan.py:184
+#: app/routers/items_common.py:762 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr ""
@@ -2386,35 +2390,35 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/routers/items_common.py:58
+#: app/routers/items_common.py:59
 #, python-format
 msgid "Added: %(title)s — cover could not be saved"
 msgstr ""
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:524
+#: app/routers/items_common.py:62 app/routers/periodicals.py:524
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr ""
 
-#: app/routers/items_common.py:63
+#: app/routers/items_common.py:64
 #, python-format
 msgid "Added to wishlist: %(title)s — cover could not be saved"
 msgstr ""
 
-#: app/routers/items_common.py:64 app/routers/periodicals.py:534
+#: app/routers/items_common.py:65 app/routers/periodicals.py:534
 #, python-format
 msgid "Added to wishlist: %(title)s"
 msgstr ""
 
-#: app/routers/items_common.py:582
+#: app/routers/items_common.py:586
 msgid "Metadata lookup failed — check connectivity"
 msgstr ""
 
-#: app/routers/items_common.py:830
+#: app/routers/items_common.py:834
 msgid "Set the disc format on its own, not with another field."
 msgstr ""
 
-#: app/routers/items_common.py:846
+#: app/routers/items_common.py:850
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr ""
 
@@ -2647,7 +2651,7 @@ msgid "No target location selected"
 msgstr ""
 
 #: app/routers/items_scan_modes.py:208 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:364
+#: app/templates/browse.html:377
 #: app/templates/fragments/filter_counts_oob.html:47
 #: app/templates/fragments/item_copies.html:111
 #: app/templates/fragments/item_copies.html:116
@@ -2711,7 +2715,7 @@ msgstr ""
 msgid "Entry deleted"
 msgstr ""
 
-#: app/routers/journal.py:274 app/templates/browse.html:393
+#: app/routers/journal.py:274 app/templates/browse.html:406
 #: app/templates/fragments/filter_counts_oob.html:34
 #: app/templates/series.html:49
 msgid "All"
@@ -3957,316 +3961,382 @@ msgstr ""
 msgid "Valuation failed — check server logs"
 msgstr ""
 
-#: app/services/archive_messages.py:11
+#: app/services/archive_messages.py:34
+msgid "it could not be saved"
+msgstr ""
+
+#: app/services/archive_messages.py:38
+msgid "it has a value that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_messages.py:54
 #, python-format
 msgid "Archive item %(id)s: %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:12
+#: app/services/archive_messages.py:55
 #, python-format
 msgid "Archive item %(id)s (%(title)r): %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:17 app/services/csv_import.py:253
+#: app/services/archive_messages.py:60 app/services/csv_import.py:253
 msgid "missing title"
 msgstr ""
 
-#: app/services/archive_messages.py:21
+#: app/services/archive_messages.py:64
 msgid "(untitled)"
 msgstr ""
 
-#: app/services/archive_messages.py:25
-#, python-format
-msgid "its game platform %(value)r is not a platform slug"
-msgstr ""
-
-#: app/services/archive_messages.py:29
+#: app/services/archive_messages.py:68
 #, python-format
 msgid "unknown game platform %(value)r"
 msgstr ""
 
-#: app/services/archive_messages.py:34
+#: app/services/archive_messages.py:73
 #, python-format
 msgid "unknown game platform %(value)r — a server admin must add this platform"
 msgstr ""
 
-#: app/services/archive_messages.py:38
+#: app/services/archive_messages.py:78
 #, python-format
-msgid "its location %(value)s is not a location name"
+msgid "its media type does not exist any more, and as a book it is the same as %(kept)r — only %(kept)r is imported"
 msgstr ""
 
-#: app/services/archive_messages.py:43
-#, python-format
-msgid "%(title)r becomes the same book as %(kept)r once its retired media type is canonicalised, and both cannot occupy one identity — importing %(kept)r only"
-msgstr ""
-
-#: app/services/archive_messages.py:48
+#: app/services/archive_messages.py:83
 #, python-format
 msgid "cover not installed — %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:52
+#: app/services/archive_messages.py:87
 #, python-format
 msgid "imported without its ISBN — %(value)r is not a valid ISBN"
 msgstr ""
 
-#: app/services/archive_messages.py:56
+#: app/services/archive_messages.py:91
 #, python-format
 msgid "imported without its ASIN — %(value)r is not a valid ASIN"
 msgstr ""
 
-#: app/services/archive_messages.py:60
+#: app/services/archive_messages.py:95
 msgid "imported without its finish date, because it is in the future"
 msgstr ""
 
-#: app/services/archive_messages.py:64
+#: app/services/archive_messages.py:99
 msgid "one of its reads was imported without its finish date, because it is in the future"
 msgstr ""
 
-#: app/services/archive_messages.py:71
+#: app/services/archive_messages.py:106
 #, python-format
 msgid "copy %(number)s imported without barcode %(barcode)r — already used by another library on this server"
 msgstr ""
 
-#: app/services/archive_messages.py:74
+#: app/services/archive_messages.py:109
 #, python-format
 msgid "copy %(number)s imported without barcode %(barcode)r — already used by item %(id)s"
 msgstr ""
 
-#: app/services/archive_messages.py:80
+#: app/services/archive_messages.py:115
 #, python-format
 msgid "moved to Trash as of now — its deletion date %(value)r is not a valid past date"
 msgstr ""
 
-#: app/services/archive_messages.py:85
+#: app/services/archive_messages.py:120
 #, python-format
 msgid "copy %(number)s moved to Trash as of now — its deletion date is not a valid past date"
 msgstr ""
 
-#: app/services/archive_messages.py:90
+#: app/services/archive_messages.py:125
 #, python-format
 msgid "Checkout for archive item %(id)s: %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:94
+#: app/services/archive_messages.py:130
 #, python-format
 msgid "Borrowed item, archive item %(id)s: %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:100
+#: app/services/archive_messages.py:137
 msgid "it has another open loan already"
 msgstr ""
 
-#: app/services/archive_messages.py:102
+#: app/services/archive_messages.py:139
 msgid "the name has more than 100 characters"
 msgstr ""
 
-#: app/services/archive_messages.py:103
+#: app/services/archive_messages.py:140
 msgid "one of its dates is not valid"
 msgstr ""
 
-#: app/services/archive_messages.py:107
+#: app/services/archive_messages.py:144
 msgid "missing borrower name"
 msgstr ""
 
-#: app/services/archive_messages.py:111
+#: app/services/archive_messages.py:148
 msgid "not in this library"
 msgstr ""
 
-#: app/services/archive_messages.py:115
+#: app/services/archive_messages.py:152
 #, python-format
 msgid "reads for archive item %(id)s: %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:119
+#: app/services/archive_messages.py:157
 #, python-format
-msgid "valuation_history: not merged — %(reason)s"
+msgid "The valuation history was not imported: %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:124
+#: app/services/archive_messages.py:162
 #, python-format
-msgid "valuation_history: %(count)s row(s) not merged — local valuation history already exists"
+msgid "The valuation history was not imported (%(count)s entries), because this library has one already"
 msgstr ""
 
-#: app/services/archive_plan.py:91 app/services/item_write.py:417
+#: app/services/archive_plan.py:77 app/services/item_write.py:417
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr ""
 
-#: app/services/archive_reader.py:264
+#: app/services/archive_reader.py:260
 msgid "library.json inside the archive has the wrong shape (a location is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:269
+#: app/services/archive_reader.py:265
 msgid "library.json inside the archive has the wrong shape (a location has no name)."
 msgstr ""
 
-#: app/services/archive_reader.py:278
+#: app/services/archive_reader.py:274
 #, python-format
 msgid "The archive's location \"%(name)s\" has a sort order that is not a whole number."
 msgstr ""
 
-#: app/services/archive_reader.py:282
+#: app/services/archive_reader.py:278
 #, python-format
 msgid "The archive's location \"%(name)s\" has a sort order that is out of range."
 msgstr ""
 
-#: app/services/archive_reader.py:292
+#: app/services/archive_reader.py:288
 #, python-format
 msgid "The archive's location \"%(name)s\" carries only one of label and parent."
 msgstr ""
 
-#: app/services/archive_reader.py:297
+#: app/services/archive_reader.py:293
 #, python-format
 msgid "The archive's location \"%(name)s\" has no label."
 msgstr ""
 
-#: app/services/archive_reader.py:300
+#: app/services/archive_reader.py:296
 #, python-format
 msgid "The archive's location \"%(name)s\" has a parent that is not a name."
 msgstr ""
 
-#: app/services/archive_reader.py:311
+#: app/services/archive_reader.py:307
 #, python-format
 msgid "The archive lists the location \"%(name)s\" twice."
 msgstr ""
 
-#: app/services/archive_reader.py:326
+#: app/services/archive_reader.py:322
 #, python-format
 msgid "The archive's location \"%(name)s\" names a parent the archive does not list."
 msgstr ""
 
-#: app/services/archive_reader.py:342
+#: app/services/archive_reader.py:338
 #, python-format
 msgid "The archive's location \"%(name)s\" is its own ancestor."
 msgstr ""
 
-#: app/services/archive_reader.py:359
+#: app/services/archive_reader.py:355
 #, python-format
 msgid "The archive's location \"%(name)s\" does not match its parent and label."
 msgstr ""
 
-#: app/services/archive_reader.py:383
+#: app/services/archive_reader.py:379
 msgid "library.json inside the archive has the wrong shape (game_platforms is not a list)."
 msgstr ""
 
-#: app/services/archive_reader.py:390
+#: app/services/archive_reader.py:386
 msgid "library.json inside the archive has the wrong shape (a game platform is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:395
+#: app/services/archive_reader.py:391
 msgid "library.json inside the archive has the wrong shape (a game platform has no slug)."
 msgstr ""
 
-#: app/services/archive_reader.py:400
+#: app/services/archive_reader.py:396
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has no name."
 msgstr ""
 
-#: app/services/archive_reader.py:407
+#: app/services/archive_reader.py:403
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has a sort order that is not a whole number."
 msgstr ""
 
-#: app/services/archive_reader.py:411
+#: app/services/archive_reader.py:407
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has a sort order that is out of range."
 msgstr ""
 
-#: app/services/archive_reader.py:415
+#: app/services/archive_reader.py:411
 #, python-format
 msgid "The archive lists the game platform \"%(slug)s\" twice."
 msgstr ""
 
-#: app/services/archive_reader.py:479
+#: app/services/archive_reader.py:475
 msgid "The uploaded file could not be read."
 msgstr ""
 
-#: app/services/archive_reader.py:481
+#: app/services/archive_reader.py:477
 msgid "Archive is too large (max 500 MB)."
 msgstr ""
 
-#: app/services/archive_reader.py:486
+#: app/services/archive_reader.py:482
 msgid "That file is not a zip archive."
 msgstr ""
 
-#: app/services/archive_reader.py:512
+#: app/services/archive_reader.py:508
 #, python-format
 msgid "Archive has too many entries (max %(max)s)."
 msgstr ""
 
-#: app/services/archive_reader.py:525
+#: app/services/archive_reader.py:521
 #, python-format
 msgid "Archive contains an %(reason)s — refusing to read it."
 msgstr ""
 
-#: app/services/archive_reader.py:527
+#: app/services/archive_reader.py:523
 msgid "Archive contains a directory entry — refusing to read it."
 msgstr ""
 
-#: app/services/archive_reader.py:531
+#: app/services/archive_reader.py:527
 msgid "Archive contains a symlink — refusing to read it."
 msgstr ""
 
-#: app/services/archive_reader.py:533
+#: app/services/archive_reader.py:529
 msgid "Archive contains duplicate entries — refusing to read it."
 msgstr ""
 
-#: app/services/archive_reader.py:540 app/services/archive_reader.py:576
+#: app/services/archive_reader.py:536 app/services/archive_reader.py:572
 msgid "Archive is too large when uncompressed."
 msgstr ""
 
-#: app/services/archive_reader.py:549
+#: app/services/archive_reader.py:545
 #, python-brace-format
 msgid "That zip is not a Shelf archive (no {} inside)."
 msgstr ""
 
-#: app/services/archive_reader.py:555
+#: app/services/archive_reader.py:551
 msgid "That zip is not a Shelf portable archive."
 msgstr ""
 
-#: app/services/archive_reader.py:558
+#: app/services/archive_reader.py:554
 msgid "Archive has an unrecognized format version."
 msgstr ""
 
-#: app/services/archive_reader.py:562
+#: app/services/archive_reader.py:558
 #, python-format
 msgid "This archive was made by a newer version of Shelf (format version %(version)s; this instance reads version %(current)s). Upgrade Shelf, then import it again."
 msgstr ""
 
-#: app/services/archive_reader.py:595
+#: app/services/archive_reader.py:591
 #, python-format
 msgid "%(what)s is too large — refusing to read it."
 msgstr ""
 
-#: app/services/archive_reader.py:601
+#: app/services/archive_reader.py:597
 #, python-format
 msgid "%(what)s could not be read — the archive is damaged."
 msgstr ""
 
-#: app/services/archive_reader.py:609
+#: app/services/archive_reader.py:605
 #, python-format
 msgid "%(name)s inside the archive is not valid JSON."
 msgstr ""
 
-#: app/services/archive_reader.py:611
+#: app/services/archive_reader.py:607
 #, python-format
 msgid "%(name)s inside the archive has the wrong shape."
 msgstr ""
 
-#: app/services/archive_reader.py:631
+#: app/services/archive_reader.py:627
 #, python-format
 msgid "library.json inside the archive has the wrong shape (%(key)s is not a list)."
 msgstr ""
 
-#: app/services/archive_reader.py:643
+#: app/services/archive_reader.py:639
 #, python-format
 msgid "library.json inside the archive has the wrong shape (entry %(n)s of %(key)s is not an object)."
 msgstr ""
 
-#: app/services/archive_reader.py:652
+#: app/services/archive_reader.py:648
 #, python-format
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
+msgstr ""
+
+#: app/services/archive_values.py:115
+#, python-format
+msgid "imported without its field “%(field)s” — %(value)r is not a number"
+msgstr ""
+
+#: app/services/archive_values.py:139
+#, python-format
+msgid "its location %(value)s is not a location name"
+msgstr ""
+
+#: app/services/archive_values.py:153
+#, python-format
+msgid "Entry %(n)s of %(key)s in library.json has a value that Shelf cannot read."
+msgstr ""
+
+#: app/services/archive_values.py:185
+#, python-format
+msgid "its field “%(field)s” has a value that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_values.py:190
+#, python-format
+msgid "one of its copies has a value in the field “%(field)s” that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_values.py:194
+#, python-format
+msgid "two of its copies have the number %(number)s"
+msgstr ""
+
+#: app/services/archive_values.py:198
+msgid "one of its copies has a price below zero"
+msgstr ""
+
+#: app/services/archive_values.py:202
+#, python-format
+msgid "copy %(number)s has left the library, but the day is missing"
+msgstr ""
+
+#: app/services/archive_values.py:206
+#, python-format
+msgid "copy %(number)s has left the library, but it is also in Trash"
+msgstr ""
+
+#: app/services/archive_values.py:210
+#, python-format
+msgid "the note on why copy %(number)s left is longer than %(max)s characters"
+msgstr ""
+
+#: app/services/archive_values.py:215
+#, python-format
+msgid "a read has a value in the field “%(field)s” that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_values.py:219
+msgid "a read that is not finished has an end date"
+msgstr ""
+
+#: app/services/archive_values.py:225
+#, python-format
+msgid "journal entry %(number)s has a value that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_values.py:226
+#, python-format
+msgid "journal entry %(number)s: %(reason)s"
 msgstr ""
 
 #: app/services/audiobookshelf.py:274
@@ -7585,7 +7655,7 @@ msgid "Clear Status"
 msgstr ""
 
 #: app/templates/browse.html:73 app/templates/browse.html:78
-#: app/templates/browse.html:395
+#: app/templates/browse.html:408
 #: app/templates/fragments/also_available_as.html:24
 #: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:14
@@ -7700,7 +7770,7 @@ msgstr ""
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr ""
 
-#: app/templates/browse.html:248 app/templates/browse.html:598
+#: app/templates/browse.html:248 app/templates/browse.html:595
 #: app/templates/fragments/saved_searches.html:40
 msgid "Saved searches"
 msgstr ""
@@ -7733,147 +7803,147 @@ msgstr ""
 msgid "Surprise me"
 msgstr ""
 
-#: app/templates/browse.html:308
-msgid "Filters"
-msgstr ""
-
-#: app/templates/browse.html:312 app/templates/browse.html:321
+#: app/templates/browse.html:307
 msgid "Search..."
 msgstr ""
 
-#: app/templates/browse.html:335 app/templates/browse.html:588
+#: app/templates/browse.html:317
+msgid "Filters"
+msgstr ""
+
+#: app/templates/browse.html:327 app/templates/browse.html:585
 #: app/templates/fragments/filter_counts_oob.html:17
 msgid "All Types"
 msgstr ""
 
-#: app/templates/browse.html:350 app/templates/browse.html:592
+#: app/templates/browse.html:346
+msgid "Best Match"
+msgstr ""
+
+#: app/templates/browse.html:347
+msgid "Most Recent"
+msgstr ""
+
+#: app/templates/browse.html:348
+msgid "Oldest First"
+msgstr ""
+
+#: app/templates/browse.html:349
+msgid "Title A–Z"
+msgstr ""
+
+#: app/templates/browse.html:350
+msgid "Title Z–A"
+msgstr ""
+
+#: app/templates/browse.html:353
+msgid "Year (Newest)"
+msgstr ""
+
+#: app/templates/browse.html:354
+msgid "Year (Oldest)"
+msgstr ""
+
+#: app/templates/browse.html:355
+msgid "Your Rating"
+msgstr ""
+
+#: app/templates/browse.html:363 app/templates/browse.html:589
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr ""
 
-#: app/templates/browse.html:352
+#: app/templates/browse.html:365
 msgid "No selection means all types. Multiple types replace the single Type filter."
 msgstr ""
 
-#: app/templates/browse.html:362
+#: app/templates/browse.html:375
 #: app/templates/fragments/filter_counts_oob.html:45
 msgid "All Locations"
 msgstr ""
 
-#: app/templates/browse.html:371
+#: app/templates/browse.html:384
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "Location no longer exists"
 msgstr ""
 
-#: app/templates/browse.html:380
+#: app/templates/browse.html:393
 msgid "Including sublocations"
 msgstr ""
 
-#: app/templates/browse.html:384
+#: app/templates/browse.html:397
 msgid "Include sublocations"
 msgstr ""
 
-#: app/templates/browse.html:396
+#: app/templates/browse.html:409
 #: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
 msgstr ""
 
-#: app/templates/browse.html:405
+#: app/templates/browse.html:418
 #: app/templates/fragments/borrowed_filter.html:10
 msgid "All Items"
 msgstr ""
 
-#: app/templates/browse.html:420
+#: app/templates/browse.html:433
 #: app/templates/fragments/filter_counts_oob.html:103
 msgid "All Statuses"
 msgstr ""
 
-#: app/templates/browse.html:435
+#: app/templates/browse.html:448
 msgid "All Ratings"
 msgstr ""
 
-#: app/templates/browse.html:436
+#: app/templates/browse.html:449
 msgid "5★"
 msgstr ""
 
-#: app/templates/browse.html:437
+#: app/templates/browse.html:450
 msgid "4★ or more"
 msgstr ""
 
-#: app/templates/browse.html:438
+#: app/templates/browse.html:451
 msgid "3★ or more"
 msgstr ""
 
-#: app/templates/browse.html:439
+#: app/templates/browse.html:452
 msgid "2★ or more"
 msgstr ""
 
-#: app/templates/browse.html:440
+#: app/templates/browse.html:453
 msgid "1★ or more"
 msgstr ""
 
-#: app/templates/browse.html:441
+#: app/templates/browse.html:454
 msgid "Unrated"
 msgstr ""
 
-#: app/templates/browse.html:450
+#: app/templates/browse.html:463
 msgid "All Tags"
 msgstr ""
 
-#: app/templates/browse.html:466
+#: app/templates/browse.html:479
 msgid "All Languages"
 msgstr ""
 
-#: app/templates/browse.html:493
+#: app/templates/browse.html:506
 #: app/templates/fragments/filter_counts_oob.html:64
 msgid "All Sources"
 msgstr ""
 
-#: app/templates/browse.html:509
-msgid "Best Match"
-msgstr ""
-
-#: app/templates/browse.html:510
-msgid "Most Recent"
-msgstr ""
-
-#: app/templates/browse.html:511
-msgid "Oldest First"
-msgstr ""
-
-#: app/templates/browse.html:512
-msgid "Title A–Z"
-msgstr ""
-
-#: app/templates/browse.html:513
-msgid "Title Z–A"
-msgstr ""
-
-#: app/templates/browse.html:516
-msgid "Year (Newest)"
-msgstr ""
-
-#: app/templates/browse.html:517
-msgid "Year (Oldest)"
-msgstr ""
-
-#: app/templates/browse.html:518
-msgid "Your Rating"
-msgstr ""
-
-#: app/templates/browse.html:534
+#: app/templates/browse.html:531
 msgid "Search all my libraries"
 msgstr ""
 
-#: app/templates/browse.html:546
+#: app/templates/browse.html:543
 msgid "Clear all"
 msgstr ""
 
-#: app/templates/browse.html:595
+#: app/templates/browse.html:592
 msgid "Apply filters"
 msgstr ""
 
-#: app/templates/browse.html:611
+#: app/templates/browse.html:608
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr ""
@@ -8268,7 +8338,7 @@ msgstr ""
 msgid "Update progress: %(title)s"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:516 app/templates/home.html:181
+#: app/templates/fragments/settings/data.html:517 app/templates/home.html:181
 msgid "Update"
 msgstr ""
 
@@ -11865,7 +11935,7 @@ msgstr ""
 
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/data.html:565
+#: app/templates/fragments/settings/data.html:566
 #: app/templates/fragments/settings/integrations.html:153
 msgid ", Updated:"
 msgstr ""
@@ -11877,7 +11947,7 @@ msgstr ""
 #: app/templates/fragments/hardcover_export.html:41
 #: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:264
-#: app/templates/fragments/settings/data.html:579
+#: app/templates/fragments/settings/data.html:580
 #: app/templates/fragments/settings/integrations.html:158
 msgid "· Errors:"
 msgstr ""
@@ -11896,7 +11966,7 @@ msgstr ""
 
 #: app/templates/fragments/hardcover_import.html:45
 #: app/templates/fragments/settings/data.html:214
-#: app/templates/fragments/settings/data.html:548
+#: app/templates/fragments/settings/data.html:549
 msgid "Importing..."
 msgstr ""
 
@@ -11907,7 +11977,7 @@ msgstr ""
 
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:565
+#: app/templates/fragments/settings/data.html:566
 #: app/templates/fragments/settings/integrations.html:153
 msgid ", Skipped:"
 msgstr ""
@@ -14503,7 +14573,7 @@ msgid "— built from the documented export format — if a row imports wrongly,
 msgstr ""
 
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:565
+#: app/templates/fragments/settings/data.html:566
 msgid "Imported:"
 msgstr ""
 
@@ -14730,53 +14800,53 @@ msgstr ""
 msgid "item(s) can't be imported and will be skipped."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:506
-#: app/templates/fragments/settings/data.html:583
+#: app/templates/fragments/settings/data.html:507
+#: app/templates/fragments/settings/data.html:584
 msgid "Items not imported:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:509
+#: app/templates/fragments/settings/data.html:510
 msgid "Include"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:516
+#: app/templates/fragments/settings/data.html:517
 msgid "matched items"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:520
+#: app/templates/fragments/settings/data.html:521
 msgid "covers (only for items without one)"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:528
+#: app/templates/fragments/settings/data.html:529
 msgid "reads"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:532
+#: app/templates/fragments/settings/data.html:533
 msgid "loans"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:540
+#: app/templates/fragments/settings/data.html:541
 msgid "items in your Trash will be restored — they keep their own details, copies and history."
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:552
-#: app/templates/fragments/settings/data.html:599
+#: app/templates/fragments/settings/data.html:553
+#: app/templates/fragments/settings/data.html:601
 msgid "Start over"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:567
+#: app/templates/fragments/settings/data.html:568
 msgid "· Restored:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:570
+#: app/templates/fragments/settings/data.html:571
 msgid "· To Trash:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:573
+#: app/templates/fragments/settings/data.html:574
 msgid "· Covers installed:"
 msgstr ""
 
-#: app/templates/fragments/settings/data.html:576
+#: app/templates/fragments/settings/data.html:577
 msgid "· Covers replaced:"
 msgstr ""
 

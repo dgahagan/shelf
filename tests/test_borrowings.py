@@ -4,6 +4,7 @@ every road by which an item could become owned while it is borrowed."""
 import json
 from contextlib import contextmanager
 from datetime import date, timedelta
+from urllib.parse import unquote
 
 import pytest
 
@@ -182,6 +183,29 @@ def test_an_old_form_opens_no_new_loan_after_the_return(editor_client, editor_us
         assert db.execute("SELECT COUNT(*) FROM borrowings").fetchone()[0] == 1
         assert db.execute("SELECT notes FROM items").fetchone()[0] == "typed before"
     assert _state(item)[2] is None
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_an_old_form_that_still_says_borrowed_tells_that_the_loan_ended(editor_client, editor_user, again):
+    """A tab that stood open, or a page that Back brought whole out of the browser's
+    memory. What was typed is saved, and no loan is opened or changed."""
+    item = _item()
+    loan = _borrow(item, editor_user)
+    old = _form(item, notes="typed before", lender="Typed before", borrowed_due=SOON)
+    editor_client.post(f"/api/borrowings/{loan}/return")
+    if again:
+        _borrow(item, editor_user, due=LATE)
+    before = _state(item)
+    said = []
+    for form in (old, {**old, "borrowed": "0"}, _form(item)):
+        resp = editor_client.post(f"/api/items/{item}", data=form, headers={"HX-Request": "true"})
+        assert resp.headers["HX-Redirect"] == f"/item/{item}"
+        said.append(unquote(resp.headers["set-cookie"]))
+    assert "the loan that this page showed has ended in the meantime" in said[0] and "&error" in said[0]
+    assert all("=Saved;" in one for one in said[1:]), said  # nothing of theirs was left out
+    assert _state(item) == before
+    with _db() as db:
+        assert db.execute("SELECT notes FROM items").fetchone()[0] == "typed before"
 
 
 def test_an_old_form_neither_ends_nor_buys_a_loan_opened_since(editor_client, editor_user):

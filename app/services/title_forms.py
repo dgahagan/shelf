@@ -21,6 +21,7 @@ format (`_HARMLESS`), and the name that the row gives the volume too.
 import re
 from typing import NamedTuple
 
+from app.services import title_fractions
 from app.services import title_match as tm
 
 # What the word before a number says. In comics "Book 1" is often a thick book that
@@ -41,9 +42,20 @@ _HARMLESS = frozenset(
     "unabridged a an the".split())
 
 
+# "ONE PIECE 1: Das Abenteuer beginnt", with no word before the number.
+_NUMBER_AND_NAME = re.compile(r"(.+?)[\s,]+#?0*([1-9][0-9]{0,2})\s*(?::|\s[-–—])\s+(\S.*)")
+
+
 # What the row may say behind the number instead of a name.
 _SEVERAL = tm._ANOTHER_WORK | tm._DECORATION | frozenset(
     "compendium manual notebook coloring colouring activity".split())
+
+
+# Another way to bind a series. Of a comic it mostly holds several volumes, of a novel one.
+# "Premium", "Gold", "Big" and "Luxury" are not here: some of them are one volume with extras.
+BOUND = re.compile(
+    r"\bdeluxe\b|\bcollector['’]?s?['’]? edition\b"
+    r"|\b(?:library|perfect|master|ultimate|eternal|black|diamond|double|absolute|definitive|complete) edition\b")
 
 
 class Volume(NamedTuple):
@@ -73,26 +85,36 @@ def _brackets(title: str) -> tuple[str, list[str]]:
     return title, contents
 
 
-def volume(title: str) -> Volume | None:
+def place_numbers(content: str, series: str) -> list[str]:
+    """The numbers in a note, without a fraction that `series` has too: 3 for "Ranma ½, #3"."""
+    known = series.split()
+    return tm.key_numbers(" ".join(word for word in tm.title_key(content).split()
+                                   if word not in known or not title_fractions.number(word)))
+
+
+def volume(title: str, *, named: bool = False) -> Volume | None:
     """The volume a title names, or None: no number, several volumes, or a bracket
-    with another number."""
+    with another number. With `named` a name may follow a number without a word for the
+    volume: "One Piece 1: Romance Dawn", but "Catch-22: A Novel" too."""
     bare, contents = _brackets(title)
-    match = _NUMBERED.fullmatch(tm.title_key(bare))
-    if not match:
+    if match := _NUMBERED.fullmatch(tm.title_key(bare)):
+        series, word, number, name = match[1], match[2], match[3] or match[5], match[4] or ""
+    elif named and (match := _NUMBER_AND_NAME.fullmatch(bare)) and tm.title_key(match[1]):
+        series, word, number, name = tm.title_key(match[1]), None, match[2], tm.title_key(match[3])
+    else:
         return None
-    series, number, name = match[1], match[3] or match[5], match[4] or ""
     notes = set()
     for content in contents:
         key = tm.title_key(content)
         if series_noted := tm._series_with_a_place(content):
-            if tm.key_numbers(key) != [number]:
+            if place_numbers(content, series) != [number]:
                 return None  # "Naruto, Vol. 1 (Naruto, #2)"
             key = series_noted
             if tm.fold_title(key).split()[:1] == tm.fold_title(series).split()[:1]:
                 continue
         if tm.fold_title(key) != tm.fold_title(series) and not _harmless(key):
             notes.add(key)
-    return Volume(series, match[2], number, "" if _harmless(name) else name, frozenset(notes))
+    return Volume(series, word, number, "" if _harmless(name) else name, frozenset(notes))
 
 
 def _one_series(a: Volume, b: Volume) -> bool:
@@ -122,23 +144,28 @@ def _latin(text: str) -> bool:
 
 
 def _is_the_volume(ours: Volume, answer: dict, others: list[dict]) -> bool:
-    theirs = volume(_fullest(answer))
+    theirs = volume(_fullest(answer), named=True)
     if not theirs or not _one_series(ours, theirs) or None not in (ours.kind, theirs.kind) \
             and ours.kind != theirs.kind:
         return False
     work_name = answer.get("work_title_with_subtitle") or answer.get("title") or ""
-    work = volume(work_name)
+    work = volume(work_name, named=True)
     if work and (work.number != ours.number or _latin(work.series) and not _one_series(work, ours)):
         return False
     # "(light novel)" may stand in the name of the work alone.
     notes = {tm.title_key(content) for content in _brackets(work_name)[1]} if work is None else work.notes
-    if ours.notes != theirs.notes | {note for note in notes if not _harmless(note) and _latin(note)}:
+    notes = {note for note in notes if not _harmless(note) and _latin(note)}
+    # A plain edition may be filed under another binding: "Ranma ½, Vol. 3" under "Vol. 3
+    # [Deluxe Edition]". `volume_check.refuses` looks at the edition and its pages.
+    if ours.notes not in (theirs.notes | notes,
+                          theirs.notes | {note for note in notes if not BOUND.search(note)}):
         return False
-    same = [found for other in [answer, *others]
-            for found in map(volume, (_fullest(other), other.get("title") or ""))
-            if found and _one_series(ours, found)]
+    def records(answers: list[dict]) -> list[Volume]:
+        return [found for other in answers for name in (_fullest(other), other.get("title") or "")
+                if (found := volume(name, named=True)) and _one_series(ours, found)]
+
     # A number alone is a "Vol." or a "Book". With both there, nothing says which.
-    if None in (ours.kind, theirs.kind) and len({found.kind for found in same} - {None}) > 1:
+    if None in (ours.kind, theirs.kind) and len({found.kind for found in records([answer, *others])} - {None}) > 1:
         return False
     name = theirs.name or (work.name if work and _latin(work.name) else "")
     if not ours.name:
@@ -148,8 +175,7 @@ def _is_the_volume(ours: Volume, answer: dict, others: list[dict]) -> bool:
     # The record does not say the name. There may be two series with this title, so it
     # has to be the only volume of this number. And the row has to hold one volume: not
     # "Vol. 1-3", "Vol. 1, Part 2" or "Vol. 1 Box Set".
-    return not _SEVERAL.intersection(ours.name.split()) and not re.search(r"\d", ours.name) and not any(_one_series(ours, found) for other in others
-                   for found in map(volume, (_fullest(other), other.get("title") or "")) if found)
+    return not (_SEVERAL.intersection(ours.name.split()) or re.search(r"\d", ours.name) or records(others))
 
 
 def _only_adds_the_series(title: str, fullest: str, series: str) -> bool:
@@ -219,12 +245,13 @@ def shorter(title: str) -> str | None:
     Open Library wants every word of the question in one record. Notes in brackets
     are in few of them, and the name of a volume neither. A title that is only a
     series and a volume is asked with the number alone: "Vol. 1" does not find
-    "Volume 1", and "1" finds both.
+    "Volume 1", and "1" finds both. "Band 1" and "Tome 1" find next to nothing, so
+    they become a number behind the name of a volume too.
     """
     bare, _ = _brackets(title)
     main, name = tm.split_subtitle(bare)
-    if name and volume(main):
-        bare = main
+    if name and (found := volume(main)):
+        bare = _VOLUME_WORD.sub(r" \1", main) if found.word in _LANGUAGES else main
     elif bare == title and volume(title):
         bare = _VOLUME_WORD.sub(r" \1", title)
     return bare if tm.title_key(bare) != tm.title_key(title) else None

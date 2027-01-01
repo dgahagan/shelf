@@ -81,7 +81,7 @@ import functools
 import re
 import unicodedata
 
-from app.services import upcitemdb
+from app.services import title_fractions, upcitemdb
 from app.services.authors import STROKED
 
 # A trailing "(...)" or a ": subtitle" tail — series/edition decoration that
@@ -191,7 +191,8 @@ def title_key(title: str) -> str:
     and symbols vanish rather than split a word, so "Philosophers" ==
     "Philosopher's", and any run of whitespace is one space. Between two digits
     a mark is a space, so volume 1.5 is not volume 15. A thousands separator
-    still vanishes.
+    still vanishes. A fraction is one word, however it is written: "½" and "1/2"
+    (`title_fractions`).
 
     An accent goes only where a title may be written without it: on Latin and
     Greek letters, Hebrew points, Arabic vowel marks, and in Cyrillic the
@@ -204,7 +205,7 @@ def title_key(title: str) -> str:
     """
     if not any(unicodedata.category(c)[0] in "LN" for c in title):
         return ""
-    title = _split_numbers(title)
+    title = _split_numbers(title_fractions.as_words(title))
     if title.isascii():
         return " ".join(re.sub(r"[^a-z0-9\s]", "", title.casefold()).split())
 
@@ -344,12 +345,16 @@ def key_numbers(key: str) -> list[str]:
     In Chinese and Japanese, 第一巻 and 巻一 are 1, and so are the marks 上 and
     前; 中 is 2. 下, 後 and 后 give "last": the last volume may be the second or
     the third, so it equals only another last volume.
+
+    A fraction is a number of its own, "1/2".
     """
     numbers: list[str] = []
     words = key.split()
     for at, word in enumerate(words):
         if word in _ROMAN:
             numbers.append(_ROMAN[word])
+        elif fraction := title_fractions.number(word):
+            numbers.append(fraction)
         elif number := _word_number(words, at):
             numbers.append(number)
         else:
@@ -385,10 +390,18 @@ _DIGITS_WITH_COUNTER = re.compile(
 def _volume_numbers(key: str) -> tuple[str, ...]:
     """The numbers in a `title_key` that name a volume, not a year or an edition:
     those that start it (`_starts_with_volume`), those after a volume word, those
-    in words, and those Chinese and Japanese write with a counter or a mark."""
+    in words, and those Chinese and Japanese write with a counter or a mark.
+    A fraction counts only as a part of such a number ("Vol. 7½") or behind a volume
+    word: the one in "Ranma ½" is no volume."""
     numbers: list[str] = []
     words = key.split()
+    counted = -1  # where the last number stands
     for at, word in enumerate(words):
+        if fraction := title_fractions.number(word):
+            if at and (counted == at - 1 or words[at - 1] in _VOLUME_NOUNS):
+                numbers.append(fraction)
+            continue
+        before = len(numbers)
         if number := _word_number(words, at):
             numbers.append(number)
         elif _is_volume_number(words, at) and (at < 2 or words[at - 1] in _VOLUME_NOUNS):
@@ -396,6 +409,8 @@ def _volume_numbers(key: str) -> tuple[str, ...]:
         elif _DIGITS_WITH_COUNTER.search(word) or any(
                 m.lastgroup != "digits" for m in _NUMBER_IN_WORD.finditer(word)):
             numbers.extend(key_numbers(word))
+        if len(numbers) > before:
+            counted = at
     return tuple(numbers)
 
 

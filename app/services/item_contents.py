@@ -24,7 +24,7 @@ import json
 import re
 
 from app import i18n
-from app.services import word_search
+from app.services import archive_values, word_search
 
 #: Articles that can be added to one item. A merge may pass it, so that nothing is lost.
 MAX_ARTICLES = 500
@@ -310,14 +310,14 @@ def from_archive(record: dict) -> list[dict]:
     if raw is None:
         return []
     if not isinstance(raw, list):
-        raise ValueError("`contents` is not a list")
+        raise ValueError(archive_values.field_refused("contents"))
     out = []
     for entry in raw:
         if not isinstance(entry, dict):
-            raise ValueError("`contents` has an entry that is not an object")
+            raise ValueError(archive_values.field_refused("contents"))
         values = [entry.get(k) for k in ("title", "authors", "pages")]
-        if any(v is not None and not isinstance(v, str) for v in values):
-            raise ValueError("`contents` has a value that is not text")
+        if any(v is not None and not (isinstance(v, str) and archive_values.sendable(v)) for v in values):
+            raise ValueError(archive_values.field_refused("contents"))
         out.append(article(*values))
     return out
 

@@ -27,9 +27,12 @@ class Refusal:
 #: The item is gone or in Trash: a 404 in both forms, because no form is left to correct.
 NOT_FOUND = Refusal("not_found")
 
+#: Saved, but not the loan: the one that the form showed has ended since (`borrowings.form_change`).
+LOAN_ENDED = Refusal("loan_ended")
+
 
 def answer(request: Request, item_id: int, from_, refusal: Refusal | None) -> Response:
-    """`from_` is the form's own `from`, and no `refusal` means saved.
+    """`from_` is the form's own `from`, and no `refusal` means saved. So does `LOAN_ENDED`, with a message.
 
     htmx swaps no 4xx and follows a 303 by itself, so it gets a refusal as a
     fragment with a 200 (G145) and a save as `HX-Redirect`, which
@@ -39,12 +42,16 @@ def answer(request: Request, item_id: int, from_, refusal: Refusal | None) -> Re
     htmx = request.headers.get("HX-Request") == "true"
     back_key = nav.back_target(from_)["key"]
     query = [f"from={back_key}"] if back_key else []
-    if refusal is None:
+    if refusal is None or refusal == LOAN_ENDED:
         url = _address(f"/item/{item_id}", query)
         if htmx:
             resp = Response(headers={"HX-Redirect": url})
         else:
             resp = RedirectResponse(url=url, status_code=303)
+        if refusal:
+            return next_page.say(request, resp, i18n.gettext(
+                "Saved, but not as borrowed: the loan that this page showed has ended in the meantime. "
+                "If you borrowed the item again, tick Borrowed once more."), refused=True)
         return next_page.say(request, resp, i18n.gettext("Saved"))
     if htmx:
         return request.app.state.templates.TemplateResponse(

@@ -12,16 +12,17 @@ import json
 import math
 from dataclasses import asdict
 
-from app.services import buy_links, series_number
+from app.services import buy_links, series_number, title_fractions
 
 _TYPOGRAPHIC = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
 
 
 def title_key(title: str) -> str:
     """A title as the completeness check compares it: case-folded, trimmed,
-    and with typographic quotes folded to straight ones, so `Ender’s Game`
-    from one provider meets `Ender's Game` from Hardcover."""
-    return (title or "").translate(_TYPOGRAPHIC).casefold().strip()
+    with typographic quotes folded to straight ones and each fraction written
+    one way, so `Ender’s Game` from one provider meets `Ender's Game` from
+    Hardcover, and `Ranma ½` meets `Ranma 1/2`."""
+    return title_fractions.one_way(title or "").translate(_TYPOGRAPHIC).casefold().strip()
 
 
 def position(value) -> float | None:

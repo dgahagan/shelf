@@ -901,6 +901,12 @@ document.addEventListener('alpine:init', function () {
                                    t('{count} items already in your library are skipped either way.'));
             },
 
+            // The server names the first 20 only; `source` is the preview's summary or the report.
+            moreErrors(source) {
+                var more = source && source.errors ? (source.error_count || 0) - source.errors.length : 0;
+                return more > 0 ? t('and {count} more').replace('{count}', more) : '';
+            },
+
             verdictSentence() {
                 if (!this.plan) { return ''; }
                 var s = this.plan.summary;

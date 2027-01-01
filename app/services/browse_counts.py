@@ -340,8 +340,10 @@ def _player_counts(db, where_params) -> dict[int, int]:
     where, params = where_params
     join = " AND" if where else " WHERE"
     rows = db.execute(
-        f"SELECT i.min_players AS lo, COALESCE(i.max_players, i.min_players) AS hi "
-        f"FROM items_live i {where}{join} i.min_players IS NOT NULL",
+        # An older import could store a text or 1.5, which the column keeps.
+        "SELECT i.min_players AS lo, CASE typeof(i.max_players) WHEN 'integer' "
+        "THEN i.max_players ELSE i.min_players END AS hi "
+        f"FROM items_live i {where}{join} typeof(i.min_players) = 'integer'",
         params,
     ).fetchall()
     top = browse_filters.MAX_PLAYERS_OPTION

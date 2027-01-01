@@ -454,9 +454,9 @@ def test_a_bad_loan_is_one_line_of_the_report(admin_user, tmp_path):
         report = archive.merge_archive(db, reader)
         assert report["imported"] == 1
         assert report["errors"] == [
-            "Borrowed item, archive item 1: the name has more than 100 characters",
-            "Borrowed item, archive item 1: one of its dates is not valid",
-            "Borrowed item, archive item 1: it has another open loan already",
+            "Borrowed item, archive item 1 ('Arrived'): the name has more than 100 characters",
+            "Borrowed item, archive item 1 ('Arrived'): one of its dates is not valid",
+            "Borrowed item, archive item 1 ('Arrived'): it has another open loan already",
         ]
         [(title, lender, since, due, *_rest)] = _rows(db)
         assert (title, lender, since, due) == ("Arrived", "Anna", TODAY, None)

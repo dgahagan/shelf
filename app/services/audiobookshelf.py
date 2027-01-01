@@ -13,7 +13,7 @@ from app import config, household, i18n
 from app.database import get_db
 from app.row_ids import SQLITE_INT_MAX
 from app.services import cover_fill, covers, integration_url, outbound, publish_year, title_match
-from app.services import provider_fields, sendable
+from app.services import provider_fields, sendable, title_fractions
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
 from app.services import isbn as isbn_svc
@@ -793,7 +793,9 @@ def _split_title(title: str) -> tuple[str, str]:
     # It would turn a free-standing Japanese voicing mark into a space and a mark,
     # so that becomes the combining mark before it.
     title = (title or "").replace("\u309b", "\u3099").replace("\u309c", "\u309a")
-    title = unicodedata.normalize("NFKC", title_match.spaced_colon(title)).casefold().strip()
+    # It would also make "81/2" of "8½", so a fraction stands apart first.
+    title = title_fractions.one_way(title_match.spaced_colon(title))
+    title = unicodedata.normalize("NFKC", title).casefold().strip()
     title = re.sub(r"^(the|a|an)\s+", "", title)
     main = re.sub(r"\s*[:—–\-]\s.*$", "", title)
     return main, title[len(main):]

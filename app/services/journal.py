@@ -45,7 +45,7 @@ import re
 from datetime import date, timedelta
 
 from app import household, i18n, live_user
-from app.services import finishes
+from app.services import archive_values, finishes
 
 #: The longest body, after `strip()`. Over it is refused, never cut (R5).
 MAX_BODY = 5000
@@ -389,13 +389,13 @@ def attach_archived(db, read_id: int, entries, guard) -> None:
     for n, entry in enumerate(entries or [], start=1):
         with guard():
             if not isinstance(entry, dict):
-                raise ValueError(f"journal entry {n} is not an object")
+                raise ValueError(archive_values.journal_entry_refused(n))
             fields, error = validate(
                 UNITS, entry.get("entered_on"), entry.get("progress"),
                 entry.get("progress_unit"), entry.get("kind"), entry.get("body"),
                 entry.get("quote_ref"), today=None)
             if error:
-                raise ValueError(f"journal entry {n}: {error}")
+                raise ValueError(archive_values.journal_entry_refused(n, error))
             created = entry.get("created_at")
             if not isinstance(created, str) or not created.strip():
                 created = None

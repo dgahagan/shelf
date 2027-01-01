@@ -4,7 +4,7 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.195.0] - 2027-01-01
 
 ### Changed
 
@@ -13,6 +13,41 @@ All notable changes to Shelf are documented here. The format follows
   above the results, with its ×, while the panel is closed. Browse remembers in this browser whether you left the panel
   open, and `f` opens and closes it on a computer too. Proposed in [#369](https://github.com/dgahagan/shelf/issues/369).
   Contributed by [@GpsM2](https://github.com/GpsM2) in [#370](https://github.com/dgahagan/shelf/pull/370).
+- **Photo Intake** and the search for missing covers also find books whose author Open Library writes in two scripts at once,
+  such as *Dragon Ball Z, Vol. 1* by 鳥山 明 [Akira Toriyama]. The edition has to be in your search language. In a German
+  search, *One Piece, Band 1: Das Abenteuer beginnt* is found too.
+- **Importing an archive:** if more than 20 items cannot be imported, the preview and the report now say how many more there
+  are after the 20 they name.
+
+### Fixed
+
+- **Manga and comics:** a row for one volume no longer gets the ISBN of a thick edition that holds several. *Bleach 1* got the
+  book with volumes 1 to 3, and *Rurouni Kenshin, Vol. 3* the one with volumes 7 to 9. Now **Photo Intake** and the search for
+  missing covers take the single volume, or nothing if Open Library does not have it. This works if the title says what the book
+  is, such as *3-in-1*, *VIZBIG*, *Omnibus* or *Deluxe*, and for manga often also if only the number of pages shows
+  it. If you have the thick edition, write that in the title, such as *Berserk Deluxe 1*.
+- A title with two different numbers for one series, such as *Naruto, Vol. 1 (Naruto, #2)*, gets no ISBN any more.
+- **Fetch synopsis** follows the same rules. It no longer takes the text of *Saga, Vol. 1* for *Saga, Book 1*.
+- **Fractions in titles:** *Ranma ½* and *Ranma 1/2* now count as the same title, for example in Photo Intake, on the
+  **Duplicates** page and in the syncs. Until now Shelf read the ½ as the number 12.
+- **Borrowed books:** if you pressed **Returned** on the page of a book, went back to its edit form with the browser and saved,
+  Shelf recorded a new loan and put the book back on its old shelf. Now the form shows the book as returned. What you typed in
+  other fields stays. If the edit form was open in another tab, your other changes are saved, and Shelf tells you that the loan
+  has ended. You can still tick **Borrowed** again when you borrow the book once more.
+- **Importing an archive:** the reasons why an item cannot be imported are now in plain words, and every line names the title of
+  the item.
+- **Importing an archive:** the preview now counts every item that the import will refuse. Until now it missed items with a list
+  or a far too large number in a field such as the year, the notes or the page count.
+- **Importing an archive:** a text in a number field, such as `x` as the value or the number of players, was imported, and then
+  Browse failed for the whole library. Now such an item is refused. A page count or a series number that is not a number is
+  left out instead, because older versions could store one, and the report says so. An empty text is no value.
+- **Browse, the item page, Statistics and the valuation report** open again if the library already holds such a value.
+- **Importing an archive:** a title with a broken character made the preview fail for the whole file. Now only that item is
+  refused, and the others are imported.
+- **Scan page:** if the database was busy for a long time while Shelf wrote the scan history, the answer took 10 seconds. Now it
+  takes about 5.
+
+Books that already have a wrong ISBN keep it. You can correct it on the edit page of the book.
 
 ## [0.194.0] - 2027-01-01
 
@@ -11838,6 +11873,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.195.0]: https://github.com/dgahagan/shelf/releases/tag/v0.195.0
 [0.194.0]: https://github.com/dgahagan/shelf/releases/tag/v0.194.0
 [0.193.0]: https://github.com/dgahagan/shelf/releases/tag/v0.193.0
 [0.192.0]: https://github.com/dgahagan/shelf/releases/tag/v0.192.0

@@ -23,7 +23,10 @@ The disc format round trips, and an update writes one only on the edition the
 record names: a title match may be the film's other edition. The digitization
 state and its note follow the same rule, as one value.
 """
+import itertools
 import json
+import logging
+import re
 import shutil
 from contextlib import contextmanager
 
@@ -33,6 +36,7 @@ from app.database import get_db, init_db
 from app.services import archive_apply
 from app.services import archive_format
 from app.services import archive_match
+from app.services import archive_messages
 from app.services import archive_plan
 from app.services import archive as archive_svc
 from app.services import digitization
@@ -999,6 +1003,246 @@ def test_error_count_carries_the_total_beside_the_sample(db, tmp_path):
     assert len(report["errors"]) == 20
 
 
+_ODD = (5, 1.5, True, ["x"], {"a": 1}, [5], [[1]], 10 ** 30, "\ud800")
+_PROGRAMMERS = re.compile(
+    r"object|attribute|iterable|binding|codec|SQLite|Python|unhashable|set element|constraint|must be text, not|`|non-|integer|slug|null|[a-z]_[a-z]+ (?!has)")
+
+
+def _odd_items():
+    names = [c for c in archive_format._ITEM_COLUMNS if c != "id"] + [
+        "tags", "cover", "location", "copies", "contents", "deleted_at"]
+    return [{"id": n, "title": f"Odd {n}", "media_type": "book", name: value}
+            for n, (name, value) in enumerate(itertools.product(names, _ODD), 1)]
+
+
+def test_no_reason_is_written_for_programmers(db, tmp_path, monkeypatch):
+    """Every field with every kind of wrong value: each line is a plain sentence and
+    names the title, and the preview refuses what the import refuses."""
+    monkeypatch.setattr(archive_messages, "logger", logging.getLogger("quiet"))
+    items = _odd_items()
+    refused = 0
+    for item in items:
+        path = _library(tmp_path, items=[item])
+        with read_archive(path) as reader:
+            plan = plan_archive(db, reader)
+            report = apply_plan(db, reader, plan)
+        db.commit()
+        shown, final = plan["summary"]["errors"], report["errors"]
+        for line in shown + final:
+            reason = line.split(": ", 1)[1]
+            assert not _PROGRAMMERS.search(reason), (item, line)
+            if isinstance(item["title"], str):
+                assert f"Archive item {item['id']} ({item['title']!r}): " in line, (item, line)
+        assert report["drifted"] == 0, item
+        if report["imported"] or report["trashed"]:
+            assert shown == [], item  # a line of the report says what was left out
+        else:
+            assert shown == final and len(final) == 1, item
+            refused += 1
+        db.execute("DELETE FROM items")
+        db.commit()
+    assert refused > 150
+
+
+_RECORD = {"id": 1, "title": "Emma", "media_type": "book"}
+
+
+@pytest.mark.parametrize("record, reason", [
+    ({"copies": ["x"]}, "its field “copies” has a value that Shelf cannot read"),
+    ({"copies": [{"copy_number": "x"}]},
+     "one of its copies has a value in the field “copy_number” that Shelf cannot read"),
+    ({"copies": [{"copy_number": 1, "acquisition_price": "x"}]},
+     "one of its copies has a value in the field “acquisition_price” that Shelf cannot read"),
+    ({"copies": [{"copy_number": 1, "notes": "\ud800"}]},
+     "one of its copies has a value in the field “notes” that Shelf cannot read"),
+    ({"copies": [{"copy_number": 2, "left_on": "2026-12-20", "left_reason": "sold", "left_note": "x" * 501}]},
+     "the note on why copy 2 left is longer than 500 characters"),
+    ({"contents": [5]}, "its field “contents” has a value that Shelf cannot read"),
+    ({"contents": [{"title": "\ud800"}]}, "its field “contents” has a value that Shelf cannot read"),
+    ({"page_count": float("inf")}, "its field “page_count” has a value that Shelf cannot read"),
+])
+def test_a_list_in_a_record_is_refused_in_plain_words(db, tmp_path, record, reason):
+    path = _library(tmp_path, items=[{**_RECORD, **record}])
+    with read_archive(path) as reader:
+        plan = plan_archive(db, reader)
+        report = apply_plan(db, reader, plan)
+    assert plan["summary"]["errors"] == report["errors"] == [f"Archive item 1 ('Emma'): {reason}"]
+
+
+@pytest.mark.parametrize("read, reason", [
+    ({"outcome": "eaten"}, "a read has a value in the field “outcome” that Shelf cannot read"),
+    ({"outcome": "finished", "ended_at": 5}, "a read has a value in the field “ended_at” that Shelf cannot read"),
+    ({"outcome": None, "ended_at": "2024-01-01"}, "a read that is not finished has an end date"),
+    ({"outcome": "finished", "entries": [5]}, "journal entry 1 has a value that Shelf cannot read"),
+])
+def test_a_read_is_refused_in_plain_words(admin_client, tmp_path, read, reason):
+    path = _library(tmp_path, items=[_RECORD], reads=[{"item_id": 1, **read}])
+    report = _post_zip(admin_client, "/api/import/archive", path).json()
+    assert report["errors"] == [f"reads for archive item 1 ('Emma'): {reason}"]
+
+
+_NUMBER_COLUMNS = ("publish_year", "page_count", "series_position", "duration_mins", "estimated_value", "manual_value",
+                   "min_players", "max_players", "min_age", "bgg_id", "hardcover_book_id", "hardcover_edition_id")
+_TEXT_COSTS_NOTHING = ("publish_year", "page_count", "series_position")
+
+
+def _imported(db, tmp_path, **library):
+    with read_archive(_library(tmp_path, **library)) as reader:
+        plan = plan_archive(db, reader)
+        report = apply_plan(db, reader, plan)
+    db.commit()
+    return plan["summary"]["errors"], report
+
+
+@pytest.mark.parametrize("column", _NUMBER_COLUMNS)
+def test_a_number_column_takes_only_numbers(db, tmp_path, column):
+    refusal = f"Archive item 1 ('Emma'): its field “{column}” has a value that Shelf cannot read"
+    bad = ["x", "1_0"]
+    if not column.endswith("_value") and column not in _TEXT_COSTS_NOTHING:
+        bad += [1.5, "1.5"]
+    if column.endswith("_value"):
+        bad += [-1, "1e999"]
+    for value in bad:
+        shown, report = _imported(db, tmp_path, items=[{**_RECORD, column: value}])
+        if column in _TEXT_COSTS_NOTHING:
+            line = f"Archive item 1 ('Emma'): imported without its field “{column}” — {value!r} is not a number"
+            assert report["imported"] == 1 and shown == [], (value, report)
+            assert report["errors"] == ([] if (column, value) == ("series_position", "1_0") or column == "publish_year"
+                                        else [line])
+        else:
+            assert shown == report["errors"] == [refusal], value
+        db.execute("DELETE FROM items")
+        db.commit()
+    for value, stored in [("", None), (" ", None), (None, None), ("4", 4), ("4.0", 4), (4, 4), (4.0, 4)]:
+        shown, report = _imported(db, tmp_path, items=[{**_RECORD, column: value}])
+        assert shown == report["errors"] == [], value
+        assert db.execute(f"SELECT {column} FROM items").fetchone()[0] == stored, value
+        db.execute("DELETE FROM items")
+        db.commit()
+
+
+def test_a_series_number_an_old_version_kept_as_text_is_read(db, tmp_path):
+    _, report = _imported(db, tmp_path, items=[
+        {**_RECORD, "series_name": "S", "series_position": "1-3"},
+        {**_RECORD, "id": 2, "title": "Two", "series_name": "S", "series_position": "2"}])
+    assert report["errors"] == []
+    assert [tuple(r) for r in db.execute("SELECT series_position, series_label FROM items ORDER BY id")] == [
+        (1.0, "1-3"), (2.0, None)]
+
+
+def test_an_update_with_no_value_keeps_the_stored_number(db, tmp_path):
+    insert_item(db, {"title": "Emma", "media_type": "book", "source": "test", "page_count": 7, "manual_value": 3})
+    db.commit()
+    path = _library(tmp_path, items=[{**_RECORD, "page_count": "x", "manual_value": ""}])
+    with read_archive(path) as reader:
+        assert merge_archive(db, reader, mode="update")["updated"] == 1
+    assert tuple(db.execute("SELECT page_count, manual_value FROM items").fetchone()) == (7, 3)
+
+
+def test_the_numbers_of_a_copy_a_series_and_the_valuation(db, tmp_path):
+    _, report = _imported(
+        db, tmp_path, items=[{**_RECORD, "copies": [
+            {"copy_number": 1, "acquisition_price": "", "position_order": " "},
+            {"copy_number": 2, "acquisition_price": "12.5", "position_order": "3"}]}],
+        series=[{"name": "S", "complete": "x", "hc_total": "5", "hc_missing": [1]}],
+        valuation_history=[{"total_value": "x", "priced_count": 1}])
+    assert report["errors"] == [
+        "The valuation history was not imported: its field “total_value” has a value that Shelf cannot read"]
+    assert [tuple(r) for r in db.execute(
+        "SELECT acquisition_price, position_order FROM item_copies ORDER BY copy_number")] == [(None, None), (12.5, 3)]
+    assert tuple(db.execute("SELECT complete, hc_total, hc_missing FROM series_meta").fetchone()) == (None, 5, None)
+
+
+@pytest.mark.parametrize("value", ["x", "", 1.5])
+@pytest.mark.parametrize("column", ["estimated_value", "manual_value", "min_players", "max_players", "duration_mins"])
+def test_a_bad_number_already_stored_breaks_no_page(admin_client, db, column, value):
+    """An older import wrote such values, and one of them failed Browse for the whole library."""
+    db.execute("INSERT INTO items (title, media_type, source, owned, min_players, max_players) "
+               "VALUES ('Good', 'board_game', 'test', 1, 2, 3)")
+    item_id = db.execute("INSERT INTO items (title, media_type, source, owned) "
+                         "VALUES ('Odd', 'audiobook', 'test', 1) RETURNING id").fetchone()[0]
+    db.execute(f"UPDATE items SET {column} = ? WHERE id = ?", (value, item_id))
+    db.execute("INSERT INTO valuation_history (total_value, priced_count) VALUES ('x', 1)")
+    db.commit()
+    for page in ("/browse", "/browse?view=table", f"/item/{item_id}", f"/item/{item_id}/edit",
+                 "/api/valuation/report", "/stats"):
+        assert admin_client.get(page).status_code == 200, page
+
+
+_HALF = "a\ud800b"  # half a Unicode character: legal in JSON, and no answer can carry it
+
+
+def test_half_a_character_is_one_broken_record_among_the_others(admin_client, tmp_path):
+    bad = [{"title": _HALF}, {"authors": _HALF}, {"notes": _HALF}, {"tags": [_HALF]}, {"location": _HALF},
+           {"platform": _HALF, "media_type": "video_game"}, {"media_type": _HALF}, {"id": _HALF}]
+    items = [{"id": n, "title": f"Bad {n}", "media_type": "book", **b} for n, b in enumerate(bad, 1)]
+    path = _library(tmp_path, items=[*items, {"id": 99, "title": "Good", "media_type": "book"}])
+    resp = _post_zip(admin_client, "/api/import/archive/plan", path)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    summary = body["plan"]["summary"]
+    assert (summary["create"], summary["error_count"]) == (1, len(bad))
+    assert summary["errors"][0] == (
+        r"Archive item 1 ('a\ud800b'): its field “title” has a value that Shelf cannot read")
+    report = admin_client.post("/api/import/archive/apply", data={
+        "mode": "skip", "upload_id": body["upload_id"]}).json()
+    assert (report["imported"], report["errors"], report["drifted"]) == (1, summary["errors"], 0)
+
+
+def test_a_bad_identifier_still_does_not_cost_the_record(db, tmp_path):
+    path = _library(tmp_path, items=[
+        {**_RECORD, "isbn": _HALF, "isbn10": ["x"], "asin": ["x"], "hardcover_user_book_id": ["x"]}])
+    with read_archive(path) as reader:
+        plan = plan_archive(db, reader)
+        report = apply_plan(db, reader, plan)
+    assert plan["summary"]["errors"] == [] and report["imported"] == 1
+
+
+def test_half_a_character_in_a_borrowers_name_costs_the_loan_only(admin_client, tmp_path):
+    path = _library(tmp_path, items=[_RECORD], checkouts=[
+        {"item_id": 1, "borrower": _HALF, "checked_out": "2024-01-01"}])
+    resp = _post_zip(admin_client, "/api/import/archive/plan", path)
+    assert resp.status_code == 200 and resp.json()["plan"]["summary"]["would_create"]["borrowers"] == []
+    report = _post_zip(admin_client, "/api/import/archive", path).json()
+    assert report["imported"] == 1 and report["errors"] == [
+        "Checkout for archive item 1 ('Emma'): its field “borrower” has a value that Shelf cannot read"]
+
+
+@pytest.mark.parametrize("key, entry", [
+    ("tags", {"name": _HALF}), ("borrowers", {"name": _HALF}), ("locations", {"name": _HALF}),
+    ("series", {"name": "S", "description": _HALF}), ("game_platforms", {"slug": "x", "name": _HALF})])
+def test_half_a_character_in_a_list_of_names_refuses_the_file(admin_client, tmp_path, key, entry):
+    """These lists belong to no record, as a name that is not text is refused."""
+    path = _library(tmp_path, items=[_RECORD], **{key: [entry]})
+    resp = _post_zip(admin_client, "/api/import/archive/plan", path)
+    assert resp.json()["error"] == f"Entry 1 of {key} in library.json has a value that Shelf cannot read."
+
+
+@pytest.mark.parametrize("bad, field", [
+    ({"tags": 5}, "tags"), ({"isbn": ["x"]}, "isbn"), ({"authors": ["A"]}, "authors"), ({"title": ["T"]}, "title"),
+    ({"publisher": ["P"]}, "publisher")])
+def test_the_reason_names_the_field_at_fault(db, tmp_path, bad, field, caplog):
+    path = _library(tmp_path, items=[{"id": 1, "title": "Emma", "media_type": "book", **bad}])
+    with read_archive(path) as reader:
+        report = apply_plan(db, reader, plan_archive(db, reader))
+    name = "" if field == "title" else " ('Emma')"
+    assert report["errors"] == [f"Archive item 1{name}: its field “{field}” has a value that Shelf cannot read"]
+    if field in ("title", "isbn"):  # not met by the check, so the programmer's text is kept for a bug report
+        assert "Archive record refused" in caplog.text
+    db.rollback()
+    assert db.execute("SELECT COUNT(*) FROM log_entries").fetchone()[0] == 0
+
+
+def test_a_loan_that_is_refused_names_the_title_and_the_field(db, tmp_path):
+    path = _library(tmp_path, items=[{"id": 1, "title": "Emma", "media_type": "book"}], checkouts=[
+        {"item_id": 1, "borrower": ["Al"], "checked_out": "2024-01-01"}, {"item_id": 1, "borrower": ""}])
+    with read_archive(path) as reader:
+        report = merge_archive(db, reader, mode="skip")
+    assert report["errors"] == [
+        "Checkout for archive item 1 ('Emma'): its field “borrower” has a value that Shelf cannot read",
+        "Checkout for archive item 1 ('Emma'): missing borrower name"]
+
+
 # -- the routes pass the caller's server-admin status (T4) --------------------
 
 _V3_MANIFEST = json.dumps({"format": "shelf-archive", "version": 3,
@@ -1858,9 +2102,7 @@ class TestDigitization:
         ({"digitization": "todo"}, "Unknown digitization state: 'todo'"),
         ({"digitization": 0}, "Unknown digitization state: 0"),
         ({"digitization_note": "x" * 501}, "digitization note is longer than 500 characters"),
-        ({"digitization_note": 5}, "not a digitization note: 5"),
-        ({"digitization_note": ["a"]}, "not a digitization note: ['a']"),
-    ], ids=["state", "todo", "number", "long-note", "number-note", "list-note"])
+    ], ids=["state", "todo", "number", "long-note"])
     def test_a_bad_value_fails_its_own_record_only(
             self, db, tmp_path, monkeypatch, bad, message):
         """A create, and an update on a row that would not take a good value."""

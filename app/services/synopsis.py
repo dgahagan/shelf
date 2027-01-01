@@ -13,7 +13,10 @@ import httpx
 from app import i18n
 from app.database import get_db
 from app.services import authors as authors_svc
-from app.services import googlebooks, hardcover, item_write, openlibrary, provider_result, title_forms, title_match
+from app.services import (
+    googlebooks, hardcover, item_write, openlibrary, provider_result, title_forms, title_fractions,
+    title_match, volume_check,
+)
 from app.services import isbn as isbn_svc
 
 logger = logging.getLogger(__name__)
@@ -55,15 +58,9 @@ def _title_words(title: str) -> str:
     holds three. The split goes by Unicode category. `\\W` would cut a Hindi word
     at its vowel signs.
     """
-    out = []
-    for c in title.translate(_WRITTEN_OUT):
-        written_out = unicodedata.normalize("NFKC", c)
-        if "\u2044" in written_out:  # a fraction: "7\u00bd" holds 7, 1 and 2, not 712
-            out.append(f" {written_out} ")
-        else:
-            out.append(c)
+    title = title_fractions.as_words(title).translate(_WRITTEN_OUT)
     return title_match.title_key("".join(
-        " " if unicodedata.category(c)[0] in "PSZ" else c for c in "".join(out)))
+        " " if unicodedata.category(c)[0] in "PSZ" else c for c in title))
 
 
 def _numbers_agree(query_title: str, found_title: str) -> bool:
@@ -153,6 +150,8 @@ def usable_answers(answers: list[dict], title: str, authors: str | None, *,
     def judge(answer: dict) -> bool | None:
         if isbns & _isbn13s(answer.get("isbns") or []):
             return True
+        if volume_check.refuses(search_title, answer, answers):
+            return False
         bare, whole = plain(answer.get("title") or ""), plain(_fullest_title(answer))
         # Each side with and without its subtitle, and any two may refuse. This
         # comes before the other names, because the text belongs to the work: an
@@ -184,7 +183,7 @@ def usable_answers(answers: list[dict], title: str, authors: str | None, *,
         return title_match.fold_title(main), title_match.place_keys(tail, series_name)
 
     judged = [(answer, judge(answer)) for answer in answers
-              if authors_svc.matches(authors, answer.get("authors"))]
+              if openlibrary._is_by(authors, answer)]
     if sure := [answer for answer, same in judged if same]:
         return sure
     main, keys = place(ours)
@@ -199,10 +198,11 @@ def usable_answers(answers: list[dict], title: str, authors: str | None, *,
 def _in_another_form(answers: list[dict], title: str, authors: str) -> list[dict]:
     """The answers that `openlibrary.find_book` takes for a title in another form.
     Only Open Library's answers say what an edition is called, so no other has any."""
-    by_author = [answer for answer in answers if authors_svc.matches(authors, answer.get("authors"))
+    by_author = [answer for answer in answers if openlibrary._is_by(authors, answer)
                  or authors_svc.in_another_script(authors, answer.get("authors"))]
-    return [answer for answer in by_author if title_forms.is_form_of(
-        title, answer, [other for other in by_author if other is not answer])]
+    return [answer for answer in by_author if not volume_check.refuses(title, answer, by_author)
+            and title_forms.is_form_of(
+                title, answer, [other for other in by_author if other is not answer])]
 
 
 async def fetch_description(isbn: str | None, title: str | None, authors: str | None,
@@ -266,7 +266,7 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
         if refused is not None and authors:
             refused.extend(
                 name for res in answers if res.get("description")
-                and authors_svc.matches(authors, res.get("authors"))
+                and openlibrary._is_by(authors, res)
                 and key(name := _fullest_title(res)) not in own)
         return None
 

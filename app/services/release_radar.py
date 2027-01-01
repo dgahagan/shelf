@@ -21,7 +21,7 @@ from app import i18n
 from app.config import BOOK_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.i18n import N_
-from app.services import hardcover, lists, notify, notify_text, series_names
+from app.services import hardcover, lists, notify, notify_text, series_names, title_fractions
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,7 @@ def select_watches(db, cap: int) -> list:
 
 
 def _title_key(title) -> str:
-    return (title or "").casefold().strip()
+    return title_fractions.one_way(title or "").casefold().strip()
 
 
 def held_keys(db, series_name: str) -> tuple[set, set]:

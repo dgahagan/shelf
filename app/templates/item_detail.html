@@ -154,7 +154,7 @@
                     {% if item.bgg_id %}
                     <div><span class="text-shelf-muted">BGG:</span> <a href="https://boardgamegeek.com/boardgame/{{ item.bgg_id }}" target="_blank" rel="noopener noreferrer" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ _('View on BoardGameGeek') }}</a> <span class="text-xs text-shelf-muted">({{ _('Powered by BGG') }})</span></div>
                     {% endif %}
-                    {% elif item.duration_mins %}
+                    {% elif item.duration_mins and item.duration_mins is number %}
                     <div><span class="text-shelf-muted">{{ _('Duration:') }}</span> {{ (item.duration_mins // 60) }}h {{ item.duration_mins % 60 }}m</div>
                     {% endif %}
                     {% include "fragments/item_copies.html" %}

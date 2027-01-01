@@ -96,7 +96,7 @@ from contextvars import ContextVar
 from datetime import date, timedelta
 
 from app import live_user
-from app.services import journal
+from app.services import archive_values, journal
 
 #: The summary columns a read projects to. A write naming any of them is
 #: reconciled; `item_write.fill_personal_if_unset` refuses them.
@@ -594,17 +594,17 @@ def _archived_read(row: Mapping) -> tuple:
     """
     outcome = row.get("outcome")
     if outcome not in ARCHIVED_OUTCOMES:
-        raise ValueError(f"unknown outcome {outcome!r}")
+        raise ValueError(archive_values.read_refused("outcome"))
     dates = []
     for key in ("started_at", "ended_at"):
         value = row.get(key)
         if value is not None and not isinstance(value, str):
-            raise ValueError(f"{key} is not a date")
+            raise ValueError(archive_values.read_refused(key))
         dates.append(value if value and value.strip() else None)
     if outcome is None and dates[1] is not None:
-        raise ValueError("an open read has no end date")
+        raise ValueError(archive_values.open_read_with_end())
     if row.get("entries") is not None and not isinstance(row.get("entries"), list):
-        raise ValueError("journal entries are not a list")
+        raise ValueError(archive_values.read_refused("entries"))
     created = row.get("created_at")
     if not isinstance(created, str) or not created.strip():
         created = None

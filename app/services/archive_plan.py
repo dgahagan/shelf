@@ -13,6 +13,7 @@ from app.services import archive_match
 from app.services import archive_messages
 from app.services import archive_pairs
 from app.services import archive_reader
+from app.services import archive_values
 from app.services import isbn as isbn_svc
 from app.services import item_contents
 from app.services import item_write
@@ -42,7 +43,7 @@ def _platform_decision(item: dict, known: set[str], archived: dict[str, dict],
     if value is None:
         return "none", None, None
     if not isinstance(value, str):
-        return "refused", None, archive_messages.platform_not_a_slug(value)
+        return "refused", None, archive_values.field_refused("platform")
     slug = value.strip()
     if not slug:
         return "none", None, None
@@ -53,21 +54,6 @@ def _platform_decision(item: dict, known: set[str], archived: dict[str, dict],
             return "create", slug, None
         return "refused", slug, archive_messages.platform_needs_admin(slug)
     return "refused", slug, archive_messages.platform_unknown(slug)
-
-
-def _bad_location(item: dict) -> str | None:
-    """Why the record's own `location` cannot be read as a name, or `None`.
-
-    Checked for every record, in plan and apply alike, before anything is
-    classified or written: a value that is not a string (or null) used to
-    reach `.strip()` in plan only after the record's platform was listed for
-    creation, and apply — finding no plan record for it — counted it as
-    drift with no error. A copy's `location` is `_validated_copies`' job.
-    """
-    value = item.get("location")
-    if value is None or isinstance(value, str):
-        return None
-    return archive_messages.location_not_a_name(archive_reader._echo(repr(value)))
 
 
 def _archive_visibility(item: dict) -> str | None:
@@ -188,6 +174,8 @@ def _normalized_item(item: dict, title: str, isbn_pair, asin_val, media: str) ->
         item_norm["date_finished"] = None
     item_norm["media_type"] = media
     item_norm["source"] = item.get("source") or "manual"
+    numbers, item_norm["left_out"] = archive_values.item_numbers(item)  # the second is for apply's report
+    item_norm.update(numbers)
     # owned is NOT NULL DEFAULT 1 on the items table; 0 is a real value
     # (wishlist), so only fall back when it's truly absent.
     item_norm["owned"] = item.get("owned") if item.get("owned") is not None else 1
@@ -290,7 +278,7 @@ def _paired(db, library: dict, refused_refs: dict, platform, *, mode: str,
         if not isinstance(item, dict) or not isinstance(item.get("title"), str):
             continue  # the record loop reports it
         if (item["title"].strip() and _ref_key(item.get("id")) not in refused_refs
-                and not _bad_location(item)):
+                and not archive_values.refused(item)):
             records.append((pos, partial(read, item)))
     return archive_pairs.pair_records(db, records, mode=mode, max_id=max_id,
                                       platform=platform, preflight=_record_preflight)
@@ -519,8 +507,7 @@ def _aliased_collisions(library: dict) -> dict[int, str]:
             # takes down the whole plan rather than erroring one record. It
             # also folds `1.0` and `1` into one slot, so a refusal meant for
             # the aliased member would land on the keeper too.
-            refused[_ref_key(ref)] = archive_messages.same_book(
-                m.get("title") or archive_messages.untitled(), kept_title)
+            refused[_ref_key(ref)] = archive_messages.same_book(kept_title)
     return refused
 
 
@@ -607,7 +594,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
     def note_name(kind: str, name) -> None:
         """Record a name the import would have to create, first-seen spelling
         wins. Lookup only — the get-or-create insert is apply's job."""
-        if not isinstance(name, str):
+        if not isinstance(name, str) or not archive_values.sendable(name):
             return  # a non-text name (e.g. a checkout's object borrower) is no name; apply reports the row
         name = name.strip()
         if not name:
@@ -702,11 +689,11 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
             # the same value: a bad-ISBN row matches by title in both stages
             # rather than planning `create` and applying `update` (drift).
             if _ref_key(ref) in refused_refs:
-                errors.append(archive_messages.record(ref, refused_refs[_ref_key(ref)]))
+                errors.append(archive_messages.record(ref, refused_refs[_ref_key(ref)], title))
                 continue
-            bad_location = _bad_location(item)
-            if bad_location:
-                errors.append(archive_messages.record(ref, bad_location, title))
+            bad_value = archive_values.refused(item)
+            if bad_value:
+                errors.append(archive_messages.record(ref, bad_value, title))
                 continue
             raw_isbn = (item.get("isbn") or "").strip() or None
             isbn_pair = isbn_svc.canonical_isbn_pair(raw_isbn) if raw_isbn else None
@@ -739,7 +726,7 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
                     # It keeps its verdict, which apply compares, but is counted
                     # as the error apply reports. Its names are not noted: apply
                     # refuses it before it creates any (G85).
-                    errors.append(archive_messages.record(ref, e, title))
+                    errors.append(archive_messages.record(ref, archive_messages.refusal(e, item), title))
                     records.append({"ref": ref, "title": title, "verdict": verdict, "basis": basis,
                                     "cover": "none", "deleted": deleted, "pos": pos,
                                     "twin": row["id"] if row is not None else None,
@@ -794,7 +781,8 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
                 "aside": aside,
             })
         except Exception as e:
-            errors.append(archive_messages.record(ref, e))
+            errors.append(archive_messages.record(
+                ref, archive_messages.refusal(e, item), archive_messages.title_of(item)))
 
     created_refs = set()
     for rec in records:
@@ -849,6 +837,11 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
             },
         },
     }
+
+
+def _titles(library: dict) -> dict:
+    """The title of each item by its ref key, for the report's line of a read or a loan."""
+    return {_ref_key(item.get("id")): archive_messages.title_of(item) for item in library.get("items") or []}
 
 
 def _ref_key(value):

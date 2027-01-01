@@ -69,7 +69,7 @@ msgstr "作者"
 
 #: app/browse_columns.py:68 app/browse_filters.py:430
 #: app/templates/browse.html:55 app/templates/browse.html:61
-#: app/templates/browse.html:586
+#: app/templates/browse.html:583
 #: app/templates/fragments/related_media_search.html:14
 #: app/templates/valuation_report.html:83
 msgid "Type"
@@ -105,7 +105,7 @@ msgstr "价值"
 #: app/browse_columns.py:73 app/features.py:195 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:95
 #: app/templates/browse.html:84 app/templates/browse.html:93
-#: app/templates/browse.html:95 app/templates/browse.html:519
+#: app/templates/browse.html:95 app/templates/browse.html:356
 #: app/templates/fragments/manual_add_form.html:172
 #: app/templates/item_edit.html:22 app/templates/item_edit.html:206
 #: app/templates/item_edit.html:210 app/templates/location_order.html:42
@@ -168,7 +168,7 @@ msgstr "标签"
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr "请选择互不重复的已知媒体类型，且不要同时使用单选和多选类型筛选。"
 
-#: app/browse_filters.py:429 app/templates/browse.html:582
+#: app/browse_filters.py:429 app/templates/browse.html:579
 #: app/templates/fragments/periodical_scan_result.html:30
 #: app/templates/logs.html:31 app/templates/series.html:25
 #: app/templates/trip.html:86
@@ -192,14 +192,14 @@ msgstr "RomM 平台"
 msgid "Sort"
 msgstr "排序"
 
-#: app/browse_filters.py:441 app/templates/browse.html:394
+#: app/browse_filters.py:441 app/templates/browse.html:407
 #: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:279 app/templates/home.html:75
 #: app/templates/music_item.html:34 app/templates/stats.html:16
 msgid "Owned"
 msgstr "已拥有"
 
-#: app/browse_filters.py:442 app/templates/browse.html:406
+#: app/browse_filters.py:442 app/templates/browse.html:419
 msgid "Lent Out"
 msgstr "已借出"
 
@@ -1071,7 +1071,7 @@ msgstr "请求过多——请在 %(n)s 秒后重试"
 #: app/main.py:1576 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
-#: app/routers/item_edit_answer.py:38 app/routers/items.py:857
+#: app/routers/item_edit_answer.py:41 app/routers/items.py:857
 #: app/routers/items.py:1380 app/routers/items_board_games.py:465
 #: app/routers/items_covers.py:321 app/routers/items_covers.py:369
 #: app/routers/items_covers.py:403 app/routers/items_covers.py:435
@@ -1096,7 +1096,7 @@ msgstr "探索"
 msgid "Tools"
 msgstr "工具"
 
-#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:576
+#: app/nav.py:49 app/templates/browse.html:2 app/templates/browse.html:573
 #: app/templates/fragments/up_next_list.html:64 app/templates/home.html:127
 #: app/templates/location.html:29
 msgid "Browse"
@@ -1163,7 +1163,7 @@ msgstr "借阅申请"
 msgid "Duplicates"
 msgstr "重复项"
 
-#: app/nav.py:80 app/routers/items_common.py:84
+#: app/nav.py:80 app/routers/items_common.py:85
 #: app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
@@ -1875,7 +1875,7 @@ msgstr "已在你的书库中"
 msgid "Invalid sync interval"
 msgstr "无效的同步间隔"
 
-#: app/routers/hardcover.py:306 app/routers/item_edit_answer.py:48
+#: app/routers/hardcover.py:306 app/routers/item_edit_answer.py:55
 #: app/routers/locations.py:79 app/routers/music.py:630
 #: app/routers/music.py:701 app/routers/music.py:850 app/routers/music.py:872
 #: app/routers/settings.py:358 app/routers/sync.py:364 app/routers/tags.py:195
@@ -2035,7 +2035,7 @@ msgstr ""
 msgid "It was saved already, and is now: %(title)s"
 msgstr ""
 
-#: app/routers/item_contents.py:158 app/routers/items_common.py:59
+#: app/routers/item_contents.py:158 app/routers/items_common.py:60
 #: app/routers/periodicals.py:535
 #, python-format
 msgid "Added: %(title)s"
@@ -2133,6 +2133,10 @@ msgstr "该册备注不能超过 10,000 个字符。"
 msgid "Could not save that copy."
 msgstr "无法保存这一册。"
 
+#: app/routers/item_edit_answer.py:53
+msgid "Saved, but not as borrowed: the loan that this page showed has ended in the meantime. If you borrowed the item again, tick Borrowed once more."
+msgstr ""
+
 #: app/routers/items.py:195
 msgid "Older book barcode matches more than one book — scan the printed ISBN"
 msgstr "旧版图书条码对应多本书——请扫描印刷的 ISBN"
@@ -2167,7 +2171,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:601 app/routers/items_board_games.py:318
-#: app/routers/items_common.py:758 app/routers/items_film_scan.py:184
+#: app/routers/items_common.py:762 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
@@ -2362,35 +2366,35 @@ msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 
-#: app/routers/items_common.py:58
+#: app/routers/items_common.py:59
 #, python-format
 msgid "Added: %(title)s — cover could not be saved"
 msgstr "已添加：%(title)s——封面无法保存"
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:524
+#: app/routers/items_common.py:62 app/routers/periodicals.py:524
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr "已从回收站恢复：%(title)s"
 
-#: app/routers/items_common.py:63
+#: app/routers/items_common.py:64
 #, python-format
 msgid "Added to wishlist: %(title)s — cover could not be saved"
 msgstr "已添加到心愿单：%(title)s——封面无法保存"
 
-#: app/routers/items_common.py:64 app/routers/periodicals.py:534
+#: app/routers/items_common.py:65 app/routers/periodicals.py:534
 #, python-format
 msgid "Added to wishlist: %(title)s"
 msgstr "已添加到心愿单：%(title)s"
 
-#: app/routers/items_common.py:582
+#: app/routers/items_common.py:586
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
-#: app/routers/items_common.py:830
+#: app/routers/items_common.py:834
 msgid "Set the disc format on its own, not with another field."
 msgstr "请单独设置碟片格式，不要与其他字段一起设置。"
 
-#: app/routers/items_common.py:846
+#: app/routers/items_common.py:850
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "所选条目中没有 DVD 或蓝光，因此未设置碟片格式。"
 
@@ -2619,7 +2623,7 @@ msgid "No target location selected"
 msgstr "未选择目标位置"
 
 #: app/routers/items_scan_modes.py:208 app/routers/scan_inventory.py:211
-#: app/templates/browse.html:364
+#: app/templates/browse.html:377
 #: app/templates/fragments/filter_counts_oob.html:47
 #: app/templates/fragments/item_copies.html:111
 #: app/templates/fragments/item_copies.html:116
@@ -2683,7 +2687,7 @@ msgstr "手记已更新"
 msgid "Entry deleted"
 msgstr "手记已删除"
 
-#: app/routers/journal.py:274 app/templates/browse.html:393
+#: app/routers/journal.py:274 app/templates/browse.html:406
 #: app/templates/fragments/filter_counts_oob.html:34
 #: app/templates/series.html:49
 msgid "All"
@@ -3917,317 +3921,383 @@ msgstr "未找到价格"
 msgid "Valuation failed — check server logs"
 msgstr "估值失败——请查看服务器日志"
 
-#: app/services/archive_messages.py:11
+#: app/services/archive_messages.py:34
+msgid "it could not be saved"
+msgstr ""
+
+#: app/services/archive_messages.py:38
+msgid "it has a value that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_messages.py:54
 #, python-format
 msgid "Archive item %(id)s: %(reason)s"
 msgstr "归档条目 %(id)s：%(reason)s"
 
-#: app/services/archive_messages.py:12
+#: app/services/archive_messages.py:55
 #, python-format
 msgid "Archive item %(id)s (%(title)r): %(reason)s"
 msgstr "归档条目 %(id)s（%(title)r）：%(reason)s"
 
-#: app/services/archive_messages.py:17 app/services/csv_import.py:253
+#: app/services/archive_messages.py:60 app/services/csv_import.py:253
 msgid "missing title"
 msgstr "缺少标题"
 
-#: app/services/archive_messages.py:21
+#: app/services/archive_messages.py:64
 msgid "(untitled)"
 msgstr "（无标题）"
 
-#: app/services/archive_messages.py:25
-#, python-format
-msgid "its game platform %(value)r is not a platform slug"
-msgstr "游戏平台 %(value)r 不是有效的平台标识符"
-
-#: app/services/archive_messages.py:29
+#: app/services/archive_messages.py:68
 #, python-format
 msgid "unknown game platform %(value)r"
 msgstr "未知的游戏平台 %(value)r"
 
-#: app/services/archive_messages.py:34
+#: app/services/archive_messages.py:73
 #, python-format
 msgid "unknown game platform %(value)r — a server admin must add this platform"
 msgstr "未知游戏平台 %(value)r——需要服务器管理员添加该平台"
 
-#: app/services/archive_messages.py:38
+#: app/services/archive_messages.py:78
 #, python-format
-msgid "its location %(value)s is not a location name"
-msgstr "其位置 %(value)s 不是有效的位置名称"
+msgid "its media type does not exist any more, and as a book it is the same as %(kept)r — only %(kept)r is imported"
+msgstr ""
 
-#: app/services/archive_messages.py:43
-#, python-format
-msgid "%(title)r becomes the same book as %(kept)r once its retired media type is canonicalised, and both cannot occupy one identity — importing %(kept)r only"
-msgstr "%(title)r 的旧媒体类型规范化后与 %(kept)r 是同一本书，两者不能共用同一标识——仅导入 %(kept)r"
-
-#: app/services/archive_messages.py:48
+#: app/services/archive_messages.py:83
 #, python-format
 msgid "cover not installed — %(reason)s"
 msgstr "未写入封面——%(reason)s"
 
-#: app/services/archive_messages.py:52
+#: app/services/archive_messages.py:87
 #, python-format
 msgid "imported without its ISBN — %(value)r is not a valid ISBN"
 msgstr "导入时未带 ISBN——%(value)r 不是有效的 ISBN"
 
-#: app/services/archive_messages.py:56
+#: app/services/archive_messages.py:91
 #, python-format
 msgid "imported without its ASIN — %(value)r is not a valid ASIN"
 msgstr "导入时未带 ASIN——%(value)r 不是有效的 ASIN"
 
-#: app/services/archive_messages.py:60
+#: app/services/archive_messages.py:95
 msgid "imported without its finish date, because it is in the future"
 msgstr ""
 
-#: app/services/archive_messages.py:64
+#: app/services/archive_messages.py:99
 msgid "one of its reads was imported without its finish date, because it is in the future"
 msgstr ""
 
-#: app/services/archive_messages.py:71
+#: app/services/archive_messages.py:106
 #, python-format
 msgid "copy %(number)s imported without barcode %(barcode)r — already used by another library on this server"
 msgstr "第 %(number)s 册导入时未带条码 %(barcode)r——该条码已被本服务器上的其他书库使用"
 
-#: app/services/archive_messages.py:74
+#: app/services/archive_messages.py:109
 #, python-format
 msgid "copy %(number)s imported without barcode %(barcode)r — already used by item %(id)s"
 msgstr "第 %(number)s 册导入时未带条码 %(barcode)r——该条码已被条目 %(id)s 使用"
 
-#: app/services/archive_messages.py:80
+#: app/services/archive_messages.py:115
 #, python-format
 msgid "moved to Trash as of now — its deletion date %(value)r is not a valid past date"
 msgstr "已移入回收站，删除时间记为现在——原删除日期 %(value)r 不是有效的过去日期"
 
-#: app/services/archive_messages.py:85
+#: app/services/archive_messages.py:120
 #, python-format
 msgid "copy %(number)s moved to Trash as of now — its deletion date is not a valid past date"
 msgstr "第 %(number)s 册已移入回收站，删除时间记为现在——原删除日期不是有效的过去日期"
 
-#: app/services/archive_messages.py:90
+#: app/services/archive_messages.py:125
 #, python-format
 msgid "Checkout for archive item %(id)s: %(reason)s"
 msgstr "归档条目 %(id)s 的借出记录：%(reason)s"
 
-#: app/services/archive_messages.py:94
+#: app/services/archive_messages.py:130
 #, python-format
 msgid "Borrowed item, archive item %(id)s: %(reason)s"
 msgstr ""
 
-#: app/services/archive_messages.py:100
+#: app/services/archive_messages.py:137
 msgid "it has another open loan already"
 msgstr ""
 
-#: app/services/archive_messages.py:102
+#: app/services/archive_messages.py:139
 msgid "the name has more than 100 characters"
 msgstr ""
 
-#: app/services/archive_messages.py:103
+#: app/services/archive_messages.py:140
 msgid "one of its dates is not valid"
 msgstr ""
 
-#: app/services/archive_messages.py:107
+#: app/services/archive_messages.py:144
 msgid "missing borrower name"
 msgstr "缺少借阅人姓名"
 
-#: app/services/archive_messages.py:111
+#: app/services/archive_messages.py:148
 msgid "not in this library"
 msgstr "不在本书库中"
 
-#: app/services/archive_messages.py:115
+#: app/services/archive_messages.py:152
 #, python-format
 msgid "reads for archive item %(id)s: %(reason)s"
 msgstr "归档条目 %(id)s 的阅读记录：%(reason)s"
 
-#: app/services/archive_messages.py:119
+#: app/services/archive_messages.py:157
 #, python-format
-msgid "valuation_history: not merged — %(reason)s"
-msgstr "valuation_history：未合并——%(reason)s"
+msgid "The valuation history was not imported: %(reason)s"
+msgstr ""
 
-#: app/services/archive_messages.py:124
+#: app/services/archive_messages.py:162
 #, python-format
-msgid "valuation_history: %(count)s row(s) not merged — local valuation history already exists"
-msgstr "valuation_history：%(count)s 行未合并——本地已有估值历史"
+msgid "The valuation history was not imported (%(count)s entries), because this library has one already"
+msgstr ""
 
-#: app/services/archive_plan.py:91 app/services/item_write.py:417
+#: app/services/archive_plan.py:77 app/services/item_write.py:417
 #, python-format
 msgid "Invalid visibility: %(value)r"
 msgstr "无效的可见范围：%(value)r"
 
-#: app/services/archive_reader.py:264
+#: app/services/archive_reader.py:260
 msgid "library.json inside the archive has the wrong shape (a location is not an object)."
 msgstr "归档中的 library.json 结构不正确（某个位置不是对象）。"
 
-#: app/services/archive_reader.py:269
+#: app/services/archive_reader.py:265
 msgid "library.json inside the archive has the wrong shape (a location has no name)."
 msgstr "归档中的 library.json 结构不正确（某个位置没有名称）。"
 
-#: app/services/archive_reader.py:278
+#: app/services/archive_reader.py:274
 #, python-format
 msgid "The archive's location \"%(name)s\" has a sort order that is not a whole number."
 msgstr "归档中位置「%(name)s」的排序值不是整数。"
 
-#: app/services/archive_reader.py:282
+#: app/services/archive_reader.py:278
 #, python-format
 msgid "The archive's location \"%(name)s\" has a sort order that is out of range."
 msgstr "归档中位置「%(name)s」的排序值超出范围。"
 
-#: app/services/archive_reader.py:292
+#: app/services/archive_reader.py:288
 #, python-format
 msgid "The archive's location \"%(name)s\" carries only one of label and parent."
 msgstr "归档中位置「%(name)s」只有 label 和 parent 其中之一。"
 
-#: app/services/archive_reader.py:297
+#: app/services/archive_reader.py:293
 #, python-format
 msgid "The archive's location \"%(name)s\" has no label."
 msgstr "归档中位置「%(name)s」没有 label。"
 
-#: app/services/archive_reader.py:300
+#: app/services/archive_reader.py:296
 #, python-format
 msgid "The archive's location \"%(name)s\" has a parent that is not a name."
 msgstr "归档中位置「%(name)s」的 parent 不是名称。"
 
-#: app/services/archive_reader.py:311
+#: app/services/archive_reader.py:307
 #, python-format
 msgid "The archive lists the location \"%(name)s\" twice."
 msgstr "归档中位置「%(name)s」出现了两次。"
 
-#: app/services/archive_reader.py:326
+#: app/services/archive_reader.py:322
 #, python-format
 msgid "The archive's location \"%(name)s\" names a parent the archive does not list."
 msgstr "归档中位置「%(name)s」指定的上级位置不在归档中。"
 
-#: app/services/archive_reader.py:342
+#: app/services/archive_reader.py:338
 #, python-format
 msgid "The archive's location \"%(name)s\" is its own ancestor."
 msgstr "归档中位置「%(name)s」是它自身的上级位置。"
 
-#: app/services/archive_reader.py:359
+#: app/services/archive_reader.py:355
 #, python-format
 msgid "The archive's location \"%(name)s\" does not match its parent and label."
 msgstr "归档中位置「%(name)s」与其 parent 和 label 不一致。"
 
-#: app/services/archive_reader.py:383
+#: app/services/archive_reader.py:379
 msgid "library.json inside the archive has the wrong shape (game_platforms is not a list)."
 msgstr "归档中的 library.json 结构不正确（game_platforms 不是列表）。"
 
-#: app/services/archive_reader.py:390
+#: app/services/archive_reader.py:386
 msgid "library.json inside the archive has the wrong shape (a game platform is not an object)."
 msgstr "归档中的 library.json 结构不正确（某个游戏平台不是对象）。"
 
-#: app/services/archive_reader.py:395
+#: app/services/archive_reader.py:391
 msgid "library.json inside the archive has the wrong shape (a game platform has no slug)."
 msgstr "归档中的 library.json 结构不正确（某个游戏平台没有 slug）。"
 
-#: app/services/archive_reader.py:400
+#: app/services/archive_reader.py:396
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has no name."
 msgstr "归档中游戏平台「%(slug)s」没有名称。"
 
-#: app/services/archive_reader.py:407
+#: app/services/archive_reader.py:403
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has a sort order that is not a whole number."
 msgstr "归档中游戏平台「%(slug)s」的排序值不是整数。"
 
-#: app/services/archive_reader.py:411
+#: app/services/archive_reader.py:407
 #, python-format
 msgid "The archive's game platform \"%(slug)s\" has a sort order that is out of range."
 msgstr "归档中游戏平台「%(slug)s」的排序值超出范围。"
 
-#: app/services/archive_reader.py:415
+#: app/services/archive_reader.py:411
 #, python-format
 msgid "The archive lists the game platform \"%(slug)s\" twice."
 msgstr "归档中游戏平台「%(slug)s」出现了两次。"
 
-#: app/services/archive_reader.py:479
+#: app/services/archive_reader.py:475
 msgid "The uploaded file could not be read."
 msgstr "无法读取上传的文件。"
 
-#: app/services/archive_reader.py:481
+#: app/services/archive_reader.py:477
 msgid "Archive is too large (max 500 MB)."
 msgstr "归档过大（最大 500 MB）。"
 
-#: app/services/archive_reader.py:486
+#: app/services/archive_reader.py:482
 msgid "That file is not a zip archive."
 msgstr "该文件不是 zip 压缩包。"
 
-#: app/services/archive_reader.py:512
+#: app/services/archive_reader.py:508
 #, python-format
 msgid "Archive has too many entries (max %(max)s)."
 msgstr "归档中的条目过多（最多 %(max)s 个）。"
 
-#: app/services/archive_reader.py:525
+#: app/services/archive_reader.py:521
 #, python-format
 msgid "Archive contains an %(reason)s — refusing to read it."
 msgstr "归档包含 %(reason)s——拒绝读取。"
 
-#: app/services/archive_reader.py:527
+#: app/services/archive_reader.py:523
 msgid "Archive contains a directory entry — refusing to read it."
 msgstr "归档包含目录条目——拒绝读取。"
 
-#: app/services/archive_reader.py:531
+#: app/services/archive_reader.py:527
 msgid "Archive contains a symlink — refusing to read it."
 msgstr "归档包含符号链接——拒绝读取。"
 
-#: app/services/archive_reader.py:533
+#: app/services/archive_reader.py:529
 msgid "Archive contains duplicate entries — refusing to read it."
 msgstr "归档包含重复条目——拒绝读取。"
 
-#: app/services/archive_reader.py:540 app/services/archive_reader.py:576
+#: app/services/archive_reader.py:536 app/services/archive_reader.py:572
 msgid "Archive is too large when uncompressed."
 msgstr "归档解压后过大。"
 
-#: app/services/archive_reader.py:549
+#: app/services/archive_reader.py:545
 #, python-brace-format
 msgid "That zip is not a Shelf archive (no {} inside)."
 msgstr "该 zip 不是 Shelf 归档（其中没有 {}）。"
 
-#: app/services/archive_reader.py:555
+#: app/services/archive_reader.py:551
 msgid "That zip is not a Shelf portable archive."
 msgstr "该 zip 不是 Shelf 便携归档。"
 
-#: app/services/archive_reader.py:558
+#: app/services/archive_reader.py:554
 msgid "Archive has an unrecognized format version."
 msgstr "归档的格式版本无法识别。"
 
-#: app/services/archive_reader.py:562
+#: app/services/archive_reader.py:558
 #, python-format
 msgid "This archive was made by a newer version of Shelf (format version %(version)s; this instance reads version %(current)s). Upgrade Shelf, then import it again."
 msgstr "此归档由更新版本的 Shelf 创建（格式版本 %(version)s；当前实例只能读取版本 %(current)s）。请先升级 Shelf，再重新导入。"
 
-#: app/services/archive_reader.py:595
+#: app/services/archive_reader.py:591
 #, python-format
 msgid "%(what)s is too large — refusing to read it."
 msgstr "%(what)s 过大——拒绝读取。"
 
-#: app/services/archive_reader.py:601
+#: app/services/archive_reader.py:597
 #, python-format
 msgid "%(what)s could not be read — the archive is damaged."
 msgstr "%(what)s 无法读取——归档已损坏。"
 
-#: app/services/archive_reader.py:609
+#: app/services/archive_reader.py:605
 #, python-format
 msgid "%(name)s inside the archive is not valid JSON."
 msgstr "归档中的 %(name)s 不是有效的 JSON。"
 
-#: app/services/archive_reader.py:611
+#: app/services/archive_reader.py:607
 #, python-format
 msgid "%(name)s inside the archive has the wrong shape."
 msgstr "归档中的 %(name)s 结构不正确。"
 
-#: app/services/archive_reader.py:631
+#: app/services/archive_reader.py:627
 #, python-format
 msgid "library.json inside the archive has the wrong shape (%(key)s is not a list)."
 msgstr "归档中的 library.json 结构不正确（%(key)s 不是列表）。"
 
-#: app/services/archive_reader.py:643
+#: app/services/archive_reader.py:639
 #, python-format
 msgid "library.json inside the archive has the wrong shape (entry %(n)s of %(key)s is not an object)."
 msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项不是对象）。"
 
-#: app/services/archive_reader.py:652
+#: app/services/archive_reader.py:648
 #, python-format
 msgid "library.json inside the archive has the wrong shape (the name of entry %(n)s of %(key)s is not text)."
 msgstr "归档中的 library.json 结构不正确（%(key)s 的第 %(n)s 项的名称不是文本）。"
+
+#: app/services/archive_values.py:115
+#, python-format
+msgid "imported without its field “%(field)s” — %(value)r is not a number"
+msgstr ""
+
+#: app/services/archive_values.py:139
+#, python-format
+msgid "its location %(value)s is not a location name"
+msgstr "其位置 %(value)s 不是有效的位置名称"
+
+#: app/services/archive_values.py:153
+#, python-format
+msgid "Entry %(n)s of %(key)s in library.json has a value that Shelf cannot read."
+msgstr ""
+
+#: app/services/archive_values.py:185
+#, python-format
+msgid "its field “%(field)s” has a value that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_values.py:190
+#, python-format
+msgid "one of its copies has a value in the field “%(field)s” that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_values.py:194
+#, python-format
+msgid "two of its copies have the number %(number)s"
+msgstr ""
+
+#: app/services/archive_values.py:198
+msgid "one of its copies has a price below zero"
+msgstr ""
+
+#: app/services/archive_values.py:202
+#, python-format
+msgid "copy %(number)s has left the library, but the day is missing"
+msgstr ""
+
+#: app/services/archive_values.py:206
+#, python-format
+msgid "copy %(number)s has left the library, but it is also in Trash"
+msgstr ""
+
+#: app/services/archive_values.py:210
+#, python-format
+msgid "the note on why copy %(number)s left is longer than %(max)s characters"
+msgstr ""
+
+#: app/services/archive_values.py:215
+#, python-format
+msgid "a read has a value in the field “%(field)s” that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_values.py:219
+msgid "a read that is not finished has an end date"
+msgstr ""
+
+#: app/services/archive_values.py:225
+#, python-format
+msgid "journal entry %(number)s has a value that Shelf cannot read"
+msgstr ""
+
+#: app/services/archive_values.py:226
+#, python-format
+msgid "journal entry %(number)s: %(reason)s"
+msgstr ""
 
 #: app/services/audiobookshelf.py:274
 #, python-format
@@ -7519,7 +7589,7 @@ msgid "Clear Status"
 msgstr "清除状态"
 
 #: app/templates/browse.html:73 app/templates/browse.html:78
-#: app/templates/browse.html:395
+#: app/templates/browse.html:408
 #: app/templates/fragments/also_available_as.html:24
 #: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:14
@@ -7634,7 +7704,7 @@ msgstr "列表视图"
 msgid "Tap items to select them for bulk actions such as moving, type/status/series changes, tagging, or deleting."
 msgstr "点选条目即可批量操作：移动、修改类型/状态/系列、打标签或删除。"
 
-#: app/templates/browse.html:248 app/templates/browse.html:598
+#: app/templates/browse.html:248 app/templates/browse.html:595
 #: app/templates/fragments/saved_searches.html:40
 msgid "Saved searches"
 msgstr "已保存的搜索"
@@ -7667,147 +7737,147 @@ msgstr "从这些结果中随机打开一个条目"
 msgid "Surprise me"
 msgstr "手气不错"
 
-#: app/templates/browse.html:308
-msgid "Filters"
-msgstr "筛选"
-
-#: app/templates/browse.html:312 app/templates/browse.html:321
+#: app/templates/browse.html:307
 msgid "Search..."
 msgstr "搜索…"
 
-#: app/templates/browse.html:335 app/templates/browse.html:588
+#: app/templates/browse.html:317
+msgid "Filters"
+msgstr "筛选"
+
+#: app/templates/browse.html:327 app/templates/browse.html:585
 #: app/templates/fragments/filter_counts_oob.html:17
 msgid "All Types"
 msgstr "全部类型"
 
-#: app/templates/browse.html:350 app/templates/browse.html:592
+#: app/templates/browse.html:346
+msgid "Best Match"
+msgstr "最佳匹配"
+
+#: app/templates/browse.html:347
+msgid "Most Recent"
+msgstr "最新在前"
+
+#: app/templates/browse.html:348
+msgid "Oldest First"
+msgstr "最早在前"
+
+#: app/templates/browse.html:349
+msgid "Title A–Z"
+msgstr "标题 A–Z"
+
+#: app/templates/browse.html:350
+msgid "Title Z–A"
+msgstr "标题 Z–A"
+
+#: app/templates/browse.html:353
+msgid "Year (Newest)"
+msgstr "年份（从新到旧）"
+
+#: app/templates/browse.html:354
+msgid "Year (Oldest)"
+msgstr "年份（从旧到新）"
+
+#: app/templates/browse.html:355
+msgid "Your Rating"
+msgstr "你的评分"
+
+#: app/templates/browse.html:363 app/templates/browse.html:589
 #: app/templates/fragments/multiple_type_filter.html:2
 msgid "Select multiple types"
 msgstr "多选类型"
 
-#: app/templates/browse.html:352
+#: app/templates/browse.html:365
 msgid "No selection means all types. Multiple types replace the single Type filter."
 msgstr "不选即为全部类型。多选类型会取代单选的「类型」筛选。"
 
-#: app/templates/browse.html:362
+#: app/templates/browse.html:375
 #: app/templates/fragments/filter_counts_oob.html:45
 msgid "All Locations"
 msgstr "全部位置"
 
-#: app/templates/browse.html:371
+#: app/templates/browse.html:384
 #: app/templates/fragments/filter_counts_oob.html:54
 msgid "Location no longer exists"
 msgstr "位置已不存在"
 
-#: app/templates/browse.html:380
+#: app/templates/browse.html:393
 msgid "Including sublocations"
 msgstr "包含下级位置"
 
-#: app/templates/browse.html:384
+#: app/templates/browse.html:397
 msgid "Include sublocations"
 msgstr "包含下级位置"
 
-#: app/templates/browse.html:396
+#: app/templates/browse.html:409
 #: app/templates/fragments/filter_counts_oob.html:37
 msgid "Not owned or wishlisted"
 msgstr "未拥有且不在心愿单"
 
-#: app/templates/browse.html:405
+#: app/templates/browse.html:418
 #: app/templates/fragments/borrowed_filter.html:10
 msgid "All Items"
 msgstr "全部条目"
 
-#: app/templates/browse.html:420
+#: app/templates/browse.html:433
 #: app/templates/fragments/filter_counts_oob.html:103
 msgid "All Statuses"
 msgstr "全部状态"
 
-#: app/templates/browse.html:435
+#: app/templates/browse.html:448
 msgid "All Ratings"
 msgstr "全部评分"
 
-#: app/templates/browse.html:436
+#: app/templates/browse.html:449
 msgid "5★"
 msgstr "5★"
 
-#: app/templates/browse.html:437
+#: app/templates/browse.html:450
 msgid "4★ or more"
 msgstr "4★ 及以上"
 
-#: app/templates/browse.html:438
+#: app/templates/browse.html:451
 msgid "3★ or more"
 msgstr "3★ 及以上"
 
-#: app/templates/browse.html:439
+#: app/templates/browse.html:452
 msgid "2★ or more"
 msgstr "2★ 及以上"
 
-#: app/templates/browse.html:440
+#: app/templates/browse.html:453
 msgid "1★ or more"
 msgstr "1★ 及以上"
 
-#: app/templates/browse.html:441
+#: app/templates/browse.html:454
 msgid "Unrated"
 msgstr "未评分"
 
-#: app/templates/browse.html:450
+#: app/templates/browse.html:463
 msgid "All Tags"
 msgstr "全部标签"
 
-#: app/templates/browse.html:466
+#: app/templates/browse.html:479
 msgid "All Languages"
 msgstr "全部语言"
 
-#: app/templates/browse.html:493
+#: app/templates/browse.html:506
 #: app/templates/fragments/filter_counts_oob.html:64
 msgid "All Sources"
 msgstr "全部来源"
 
-#: app/templates/browse.html:509
-msgid "Best Match"
-msgstr "最佳匹配"
-
-#: app/templates/browse.html:510
-msgid "Most Recent"
-msgstr "最新在前"
-
-#: app/templates/browse.html:511
-msgid "Oldest First"
-msgstr "最早在前"
-
-#: app/templates/browse.html:512
-msgid "Title A–Z"
-msgstr "标题 A–Z"
-
-#: app/templates/browse.html:513
-msgid "Title Z–A"
-msgstr "标题 Z–A"
-
-#: app/templates/browse.html:516
-msgid "Year (Newest)"
-msgstr "年份（从新到旧）"
-
-#: app/templates/browse.html:517
-msgid "Year (Oldest)"
-msgstr "年份（从旧到新）"
-
-#: app/templates/browse.html:518
-msgid "Your Rating"
-msgstr "你的评分"
-
-#: app/templates/browse.html:534
+#: app/templates/browse.html:531
 msgid "Search all my libraries"
 msgstr "搜索我的所有书库"
 
-#: app/templates/browse.html:546
+#: app/templates/browse.html:543
 msgid "Clear all"
 msgstr "全部清除"
 
-#: app/templates/browse.html:595
+#: app/templates/browse.html:592
 msgid "Apply filters"
 msgstr "应用筛选"
 
-#: app/templates/browse.html:611
+#: app/templates/browse.html:608
 #, python-format
 msgid "Showing the first %(shown)s of %(total)s items. Use the filters above to narrow the list; loading more items needs JavaScript."
 msgstr "仅显示 %(total)s 个条目中的前 %(shown)s 个。可用上方的筛选缩小范围；加载更多条目需要 JavaScript。"
@@ -8200,7 +8270,7 @@ msgstr "查看全部"
 msgid "Update progress: %(title)s"
 msgstr "更新进度：%(title)s"
 
-#: app/templates/fragments/settings/data.html:516 app/templates/home.html:181
+#: app/templates/fragments/settings/data.html:517 app/templates/home.html:181
 msgid "Update"
 msgstr "更新"
 
@@ -11745,7 +11815,7 @@ msgstr "已推送："
 
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/data.html:565
+#: app/templates/fragments/settings/data.html:566
 #: app/templates/fragments/settings/integrations.html:153
 msgid ", Updated:"
 msgstr "，已更新："
@@ -11757,7 +11827,7 @@ msgstr "，未找到："
 #: app/templates/fragments/hardcover_export.html:41
 #: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:264
-#: app/templates/fragments/settings/data.html:579
+#: app/templates/fragments/settings/data.html:580
 #: app/templates/fragments/settings/integrations.html:158
 msgid "· Errors:"
 msgstr "· 错误："
@@ -11776,7 +11846,7 @@ msgstr "用 Hardcover 数据覆盖已有条目"
 
 #: app/templates/fragments/hardcover_import.html:45
 #: app/templates/fragments/settings/data.html:214
-#: app/templates/fragments/settings/data.html:548
+#: app/templates/fragments/settings/data.html:549
 msgid "Importing..."
 msgstr "正在导入…"
 
@@ -11787,7 +11857,7 @@ msgstr "已添加："
 
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:565
+#: app/templates/fragments/settings/data.html:566
 #: app/templates/fragments/settings/integrations.html:153
 msgid ", Skipped:"
 msgstr "，已跳过："
@@ -14325,7 +14395,7 @@ msgid "— built from the documented export format — if a row imports wrongly,
 msgstr "——依据公开文档中的导出格式实现——如果某行导入有误，请附上文件的表头行<a href=\"https://github.com/dgahagan/shelf/issues/new/choose\" target=\"_blank\" rel=\"noopener\" class=\"text-shelf-accent2 hover:underline\">提交 issue</a>。·"
 
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:565
+#: app/templates/fragments/settings/data.html:566
 msgid "Imported:"
 msgstr "已导入："
 
@@ -14552,53 +14622,53 @@ msgstr "。按标题/作者匹配只是推测。"
 msgid "item(s) can't be imported and will be skipped."
 msgstr "个条目无法导入，将被跳过。"
 
-#: app/templates/fragments/settings/data.html:506
-#: app/templates/fragments/settings/data.html:583
+#: app/templates/fragments/settings/data.html:507
+#: app/templates/fragments/settings/data.html:584
 msgid "Items not imported:"
 msgstr "未导入的条目："
 
-#: app/templates/fragments/settings/data.html:509
+#: app/templates/fragments/settings/data.html:510
 msgid "Include"
 msgstr "包含"
 
-#: app/templates/fragments/settings/data.html:516
+#: app/templates/fragments/settings/data.html:517
 msgid "matched items"
 msgstr "个匹配条目"
 
-#: app/templates/fragments/settings/data.html:520
+#: app/templates/fragments/settings/data.html:521
 msgid "covers (only for items without one)"
 msgstr "个封面（仅限没有封面的条目）"
 
-#: app/templates/fragments/settings/data.html:528
+#: app/templates/fragments/settings/data.html:529
 msgid "reads"
 msgstr "条阅读记录"
 
-#: app/templates/fragments/settings/data.html:532
+#: app/templates/fragments/settings/data.html:533
 msgid "loans"
 msgstr "条借出记录"
 
-#: app/templates/fragments/settings/data.html:540
+#: app/templates/fragments/settings/data.html:541
 msgid "items in your Trash will be restored — they keep their own details, copies and history."
 msgstr "个条目在回收站中，将被恢复——它们会保留各自的详情、实体册和历史记录。"
 
-#: app/templates/fragments/settings/data.html:552
-#: app/templates/fragments/settings/data.html:599
+#: app/templates/fragments/settings/data.html:553
+#: app/templates/fragments/settings/data.html:601
 msgid "Start over"
 msgstr "重新开始"
 
-#: app/templates/fragments/settings/data.html:567
+#: app/templates/fragments/settings/data.html:568
 msgid "· Restored:"
 msgstr "· 已恢复："
 
-#: app/templates/fragments/settings/data.html:570
+#: app/templates/fragments/settings/data.html:571
 msgid "· To Trash:"
 msgstr "· 移入回收站："
 
-#: app/templates/fragments/settings/data.html:573
+#: app/templates/fragments/settings/data.html:574
 msgid "· Covers installed:"
 msgstr "· 已添加封面："
 
-#: app/templates/fragments/settings/data.html:576
+#: app/templates/fragments/settings/data.html:577
 msgid "· Covers replaced:"
 msgstr "· 已替换封面："
 

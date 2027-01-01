@@ -6,12 +6,7 @@ archive import that updates. Each leaves out a limit that would put the minimum
 above the maximum, so the item's own values stay.
 """
 
-import re
-
 LIMITS = ("min_players", "max_players")
-
-# The text an INTEGER column turns into a number. ASCII digits only, as in SQLite.
-_NUMBER = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
 def inverted(low, high) -> bool:
@@ -28,20 +23,8 @@ def drop_inverted(row, fields: dict) -> None:
             fields.pop(key, None)
 
 
-def _as_stored(value):
-    """An archive's value as the column will hold it: the text "4" becomes 4."""
-    return float(value) if isinstance(value, str) and _NUMBER.fullmatch(value) else value
-
-
 def drop_inverted_update(db, item_id: int, updates: dict) -> None:
-    """`drop_inverted` for the values of an archive record, which may be text. What
-    is kept is written as the archive has it."""
-    judged = {k: _as_stored(updates[k]) for k in LIMITS if k in updates}
-    if not judged:
-        return
-    row = db.execute("SELECT min_players, max_players FROM items_live WHERE id = ?",
-                     (item_id,)).fetchone()
-    drop_inverted(row, judged)
-    if not judged:
-        for key in LIMITS:
-            updates.pop(key, None)
+    """`drop_inverted` for the values of an archive record."""
+    if any(key in updates for key in LIMITS):
+        drop_inverted(db.execute("SELECT min_players, max_players FROM items_live WHERE id = ?",
+                                 (item_id,)).fetchone(), updates)

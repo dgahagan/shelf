@@ -16,6 +16,12 @@ _last_prune = 0.0
 _PRUNE_INTERVAL = 3600  # check once per hour
 
 
+#: `extra=` for a line that must not go to `log_entries`: the database has just refused a
+#: write, so a second one would wait as long again and then fail with a traceback, or the
+#: caller holds the write lock itself (G3). The container's log has the line.
+CONTAINER_ONLY = {"container_only": True}
+
+
 class SQLiteHandler(logging.Handler):
     """Logging handler that inserts records into the log_entries table.
 
@@ -27,6 +33,8 @@ class SQLiteHandler(logging.Handler):
     """
 
     def emit(self, record: logging.LogRecord) -> None:
+        if getattr(record, "container_only", False):
+            return
         try:
             from app.database import get_db
             msg = self.format(record)

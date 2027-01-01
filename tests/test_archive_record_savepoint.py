@@ -4,13 +4,20 @@ import pytest
 
 from app import config, database, household
 from app.database import get_db
-from app.services import archive_apply, archive_plan
+from app.services import archive_apply, archive_plan, archive_values
 from app.services.archive_apply import merge_archive
 from app.services.archive_format import ArchiveSavepointError
 from app.services.archive_reader import read_archive
 from app.services.item_write import insert_item
 from tests.test_archive import _JPEG, _zip_for
 from tests.test_archive_fidelity import _PC98, _library, _node
+
+
+@pytest.fixture(autouse=True)
+def no_value_check(monkeypatch):
+    """Off, so that a record with a bad value gets as far as its write and has something
+    to roll back. `test_archive_fidelity` has the check."""
+    monkeypatch.setattr(archive_values, "refused", lambda item: None)
 
 
 def _user():
@@ -196,7 +203,7 @@ def test_b3_a_non_scalar_personal_value_leaves_nothing_and_a_corrected_retry_cre
     report = _admin_merge(db, bad)
     assert report["imported"] == 0 and len(report["errors"]) == 1, report
     # Reached the write, not refused for want of a user (`_personal_user`).
-    assert "binding parameter" in report["errors"][0], report
+    assert "its field “date_started” has a value" in report["errors"][0], report
     assert _physical(db) == before
     good = _library(tmp_path, name="good.zip", locations=_GARAGE, game_platforms=[_PC98],
                     items=[_rec(date_started="2020-01-02")])
@@ -222,7 +229,7 @@ def test_the_record_after_a_rolled_back_one_is_whole(db, tmp_path, monkeypatch, 
              {"id": 2, "title": "Good", **_ONE_CACHE[cache]}]
     path = _library(tmp_path, items=items, locations=_GARAGE, game_platforms=[_PC98])
     report = _admin_merge(db, path)
-    assert report["errors"] == ["Archive item 1 ('Bad'): late failure"], report
+    assert report["errors"] == ["Archive item 1 ('Bad'): it could not be saved"], report
     assert report["imported"] == 1, report
     good = db.execute("SELECT id, location_id, platform FROM items WHERE title = 'Good'").fetchone()
     if cache == "tag":
@@ -257,7 +264,7 @@ def test_the_run_forgets_a_rolled_back_record(reader, db, tmp_path, monkeypatch)
         plan = archive_plan.plan_archive(db, ar)
     with read_archive(path) as ar:
         report = archive_apply.apply_plan(db, ar, plan, {"covers": False})
-    assert report["errors"] == ["Archive item 1 ('Bad'): late failure"]
+    assert report["errors"] == ["Archive item 1 ('Bad'): it could not be saved"]
     assert (report["imported"], report["trashed"], report["restored"],
             report["skipped"], report["drifted"]) == (1, 0, 0, 0, 0)
     assert report["deselected"]["covers"] == 0
@@ -442,7 +449,7 @@ def test_a_bad_read_row_is_one_error_and_the_rest_attach(tmp_path):
     }
     uid, report = _merge_as_user(_zip_for(tmp_path, library))
     assert len(report["errors"]) == 2, report["errors"]
-    assert all(e.startswith("reads for archive item 1: ") for e in report["errors"])
+    assert all(e.startswith("reads for archive item 1 (") for e in report["errors"])
     assert _hist_counts()["items"] == 2
     assert _rows(
         "SELECT i.title, r.ended_at, r.outcome, r.user_id FROM user_reads r "
@@ -497,7 +504,7 @@ def test_a_bad_valuation_row_leaves_the_section_unmerged(db, tmp_path):
                                      {"total_value": 3, "priced_count": 3}]}
     path = _zip_for(tmp_path, library)
     report = _admin_merge(db, path)
-    assert len(report["errors"]) == 1 and report["errors"][0].startswith("valuation_history: not merged")
+    assert len(report["errors"]) == 1 and report["errors"][0].startswith("The valuation history was not imported")
     assert db.execute("SELECT COUNT(*) FROM valuation_history").fetchone()[0] == 0
     assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
 
@@ -510,7 +517,7 @@ def test_a_valuation_only_failure_is_an_error_not_a_raise(db, tmp_path):
     with read_archive(path) as ar:
         report = archive_apply.apply_plan(db, ar, plan, {
             "include_creates": False, "include_updates": False})
-    assert [e for e in report["errors"] if e.startswith("valuation_history: not merged")]
+    assert [e for e in report["errors"] if e.startswith("The valuation history was not imported")]
     assert db.execute("SELECT COUNT(*) FROM valuation_history").fetchone()[0] == 0
 
 

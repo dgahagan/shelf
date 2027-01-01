@@ -1,5 +1,6 @@
 """Tests for scan modes: add, wishlist, lend, return, move, inventory, lookup, quick_rate."""
 
+import logging
 import re
 import sqlite3
 import time
@@ -7,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app import config
 from app.database import get_db
 from app.routers import items_common
 from app.services import provider_result
@@ -201,6 +203,42 @@ class TestHistoryLineRefused:
         assert db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0] == 0
         [line] = self._warnings(caplog)
         assert "simulated failure" in line and "9780000000026" not in line
+
+    def test_a_locked_database_is_waited_for_once(self, admin_client, db, monkeypatch, capsys):
+        """The warning must not go into the database that has just kept the scan
+        waiting: it would wait as long again, and then print a long traceback (G3)."""
+        _insert_item(db, title="Moved Anyway", isbn="9780000000026")
+        hall = _insert_location(db, "Hall")
+        db.commit()
+        rival = sqlite3.connect(config.DATABASE_PATH, isolation_level=None, check_same_thread=False)
+        write = items_common._write_scan_log
+
+        def locked(*args):
+            rival.execute("BEGIN IMMEDIATE")
+            write(*args)
+        monkeypatch.setattr(items_common, "_write_scan_log", locked)
+        stream = logging.StreamHandler()  # the container's log
+        logging.getLogger().addHandler(stream)
+        capsys.readouterr()
+        try:
+            start = time.monotonic()
+            resp = admin_client.post("/api/scan", data={
+                "isbn": "9780000000026", "mode": "move", "location_id": str(hall)})
+            took = time.monotonic() - start
+        finally:
+            logging.getLogger().removeHandler(stream)
+            rival.close()
+        assert "No location → Hall" in resp.text
+        assert db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0] == 0  # it was locked
+        assert 4 < took < 8, f"{took:.1f}s: the 5 s busy timeout was waited out twice"
+        printed = capsys.readouterr().err
+        assert "Logging error" not in printed and "Traceback" not in printed
+
+    def test_a_refusal_that_is_no_lock_is_still_in_settings(self, admin_client, db):
+        self._refuse_history(db)
+        items_common._log_scan("9780000000026", "book", "added")
+        assert db.execute("SELECT COUNT(*) FROM log_entries WHERE message LIKE "
+                          "'Scan history line not written%'").fetchone()[0] == 1
 
     def test_a_change_the_database_refuses_still_fails(self, admin_client, db):
         """Only the history line is forgiven, never the item's own write."""

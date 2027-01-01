@@ -697,7 +697,7 @@ async def stats(request: Request, _=Depends(require_role("viewer")),
         ).fetchall()
         valuation_rows = db.execute(
             "SELECT substr(created_at, 1, 10) as d, total_value FROM valuation_history_live "
-            "ORDER BY created_at"
+            "WHERE typeof(total_value) != 'text' ORDER BY created_at"
         ).fetchall()
         # The valuation concerns what you own (#125) — owned = 1.
         current_value = collection_value.owned_total(db)

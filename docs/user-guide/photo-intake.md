@@ -255,9 +255,10 @@ sparse one at the same resolution. Ollama is free regardless.
   the name of its series (*The Lord of the Rings: The Fellowship of the Ring*). If the
   catalogue adds something that your title does not have, such as the name of the
   volume or *light novel*, the volume is declined. Type the title as it is on the
-  cover. If the book itself has the title
-  of your row, and only the edition adds a subtitle, the row needs an author. Else
-  it gets no ISBN, publisher or year.
+  cover. A row for one volume never gets a book that says it holds several, such as a
+  3-in-1 or a VIZBIG edition. If you have that one, write it in the title. If the book
+  itself has the title of your row, and only the edition adds a subtitle, the row needs
+  an author. Else it gets no ISBN, publisher or year.
 - Some authors have several books with one title that differ only in the subtitle,
   such as *Dune: House Harkonnen* and *Dune: House Corrino* by Brian Herbert. A row
   that says only *Dune* is then declined. Add the subtitle to the row.

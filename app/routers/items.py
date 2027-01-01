@@ -1358,7 +1358,7 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
     if pushed_item is not None:
         items_common.schedule_hardcover_push(pushed_item, rating_changed=changed)
 
-    return None
+    return item_edit_answer.LOAN_ENDED if borrowing and borrowing.action == "ended" else None
 
 
 @router.post("/items/{item_id}/reading-status")

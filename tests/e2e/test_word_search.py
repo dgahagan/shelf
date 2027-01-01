@@ -86,7 +86,7 @@ def test_clear_all_brings_the_ranking_back(browse, device_sort):
 
 @pytest.mark.parametrize("width", [1280, 390])
 def test_the_search_chip_clears_the_results_too(browse, width):
-    """The chip belongs to no search box, and there are two boxes."""
+    """The chip stands outside the search box."""
     browse.set_viewport_size({"width": width, "height": 800})
     media_type = browse.locator("select[name=media_type_filter]")
     if width == 1280:

@@ -216,7 +216,7 @@ def test_non_list_entries_are_that_read_rows_error(me, tmp_path, entries):
     ]}
     report = _import(me, _zip_for(tmp_path, library))
 
-    assert len(report["errors"]) == 1 and "not a list" in report["errors"][0], report
+    assert len(report["errors"]) == 1 and "a read has a value in the field “entries”" in report["errors"][0], report
     assert _physical("SELECT ended_at FROM user_reads") == [("2026-01-01",)]
     assert [row[5] for row in _stored("Archived")] == ["sibling read"]
 
@@ -297,3 +297,21 @@ def test_an_import_that_folds_an_open_read_keeps_it_as_dnf_only_with_entries(
     else:
         assert reads == [finished]
         assert _physical("SELECT COUNT(*) FROM reading_entries") == [(0,)]
+
+
+def test_an_import_adds_a_read_only_for_a_status_that_had_none(me, tmp_path):
+    """Two dateless `read` items: Shelf marked the first, so it has its read and comes back
+    with that one. The second has a status and no read, which only a hand-edited database
+    holds (migration 119 and the write funnel give every one its read); it gets one, once."""
+    marked, raw = _item("Marked"), _item("Raw")
+    _write(me, marked, reading_status="read")
+    with household.household_scope(None), get_db() as db:
+        db.execute("INSERT INTO user_item_state (user_id, item_id, reading_status) VALUES (?, ?, 'read')",
+                   (me, raw))
+    counts = []
+    for n in range(3):
+        archive = tmp_path / f"{n}.zip"
+        counts.append(len(_export(me, archive)["reads"]))
+        _wipe()
+        assert _import(me, archive)["errors"] == []
+    assert counts == [1, 2, 2]

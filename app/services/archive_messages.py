@@ -1,16 +1,59 @@
 """Portable library archive — the sentences of the import report, one function
 each. They are translated when built, for the person who asked for the import.
-Imports nothing of the archive, so every module of it can use them.
+Of the archive it imports only `archive_values`, which has the sentences about a value, so
+every module but the reader can use it (`tests/test_archive_modules.py`).
 """
+import logging
+import sqlite3
+
 from app import i18n
+from app.log_handler import CONTAINER_ONLY
+from app.services import archive_values
+
+logger = logging.getLogger(__name__)
+
+# What a wrong value in the file raises. Anything else is a fault of the disk or of Shelf.
+_BAD_VALUE = (TypeError, AttributeError, LookupError, OverflowError, UnicodeError, sqlite3.Error)
+
+
+def title_of(item) -> str | None:
+    """The record's title for its line, or None when it has none that can be read."""
+    title = item.get("title") if isinstance(item, dict) else None
+    return title.strip() or None if isinstance(title, str) else None
+
+
+def refusal(error: Exception, row: dict | None = None) -> str:
+    """Why `row` was refused, for a person. Shelf's own refusals are `ValueError`s with a
+    sentence. The text of any other error is for programmers, so it goes to the
+    container's log only (the import holds the write lock, G3), and the line names the
+    field instead, when a single one can be at fault."""
+    if isinstance(error, ValueError) and not isinstance(error, UnicodeError):
+        return str(error)
+    logger.warning("Archive record refused: %s: %s", type(error).__name__, error, extra=CONTAINER_ONLY)
+    if isinstance(error, sqlite3.OperationalError) or not isinstance(error, _BAD_VALUE):
+        return i18n.gettext("it could not be saved")
+    bad = [name for name, value in (row or {}).items() if archive_values.unreadable(name, value)]
+    if len(bad) == 1:
+        return archive_values.field_refused(bad[0])
+    return i18n.gettext("it has a value that Shelf cannot read")
+
+
+def _shown(archive_id):
+    """The id as a line can carry it: one that cannot be sent is escaped."""
+    return archive_id if archive_values.sendable(archive_id) else ascii(archive_id)
+
+
+def _named(archive_id, title: str | None):
+    """The id, with the title in the same form as in `record`."""
+    return _shown(archive_id) if title is None else f"{_shown(archive_id)} ({title!r})"
 
 
 def record(archive_id, reason, title: str | None = None) -> str:
-    """A line about one archive record; `reason` is a sentence below, or an exception's text."""
+    """A line about one archive record; `reason` is a sentence below, or a `refusal`."""
     if title is None:
-        return i18n.gettext("Archive item %(id)s: %(reason)s") % {"id": archive_id, "reason": reason}
+        return i18n.gettext("Archive item %(id)s: %(reason)s") % {"id": _shown(archive_id), "reason": reason}
     return i18n.gettext("Archive item %(id)s (%(title)r): %(reason)s") % {
-        "id": archive_id, "title": title, "reason": reason}
+        "id": _shown(archive_id), "title": title, "reason": reason}
 
 
 def missing_title() -> str:
@@ -19,10 +62,6 @@ def missing_title() -> str:
 
 def untitled() -> str:
     return i18n.gettext("(untitled)")
-
-
-def platform_not_a_slug(value) -> str:
-    return i18n.gettext("its game platform %(value)r is not a platform slug") % {"value": value}
 
 
 def platform_unknown(slug: str) -> str:
@@ -34,14 +73,10 @@ def platform_needs_admin(slug: str) -> str:
         "unknown game platform %(value)r — a server admin must add this platform") % {"value": slug}
 
 
-def location_not_a_name(shown: str) -> str:
-    return i18n.gettext("its location %(value)s is not a location name") % {"value": shown}
-
-
-def same_book(title: str, kept: str) -> str:
+def same_book(kept: str) -> str:
     return i18n.gettext(
-        "%(title)r becomes the same book as %(kept)r once its retired media type is canonicalised, "
-        "and both cannot occupy one identity — importing %(kept)r only") % {"title": title, "kept": kept}
+        "its media type does not exist any more, and as a book it is the same as %(kept)r — "
+        "only %(kept)r is imported") % {"kept": kept}
 
 
 def cover_not_installed(reason) -> str:
@@ -86,12 +121,14 @@ def copy_trashed_now(number) -> str:
         "number": number}
 
 
-def checkout(archive_id, reason) -> str:
-    return i18n.gettext("Checkout for archive item %(id)s: %(reason)s") % {"id": archive_id, "reason": reason}
+def checkout(archive_id, reason, title: str | None = None) -> str:
+    return i18n.gettext("Checkout for archive item %(id)s: %(reason)s") % {
+        "id": _named(archive_id, title), "reason": reason}
 
 
-def borrowed(archive_id, reason) -> str:
-    return i18n.gettext("Borrowed item, archive item %(id)s: %(reason)s") % {"id": archive_id, "reason": reason}
+def borrowed(archive_id, reason, title: str | None = None) -> str:
+    return i18n.gettext("Borrowed item, archive item %(id)s: %(reason)s") % {
+        "id": _named(archive_id, title), "reason": reason}
 
 
 def borrowed_refused(code: str) -> str:
@@ -111,15 +148,16 @@ def not_in_this_library() -> str:
     return i18n.gettext("not in this library")
 
 
-def reads(archive_id, reason) -> str:
-    return i18n.gettext("reads for archive item %(id)s: %(reason)s") % {"id": archive_id, "reason": reason}
+def reads(archive_id, reason, title: str | None = None) -> str:
+    return i18n.gettext("reads for archive item %(id)s: %(reason)s") % {
+        "id": _named(archive_id, title), "reason": reason}
 
 
 def valuation_failed(reason) -> str:
-    return i18n.gettext("valuation_history: not merged — %(reason)s") % {"reason": reason}
+    return i18n.gettext("The valuation history was not imported: %(reason)s") % {"reason": reason}
 
 
 def valuation_kept(count: int) -> str:
     return i18n.gettext(
-        "valuation_history: %(count)s row(s) not merged — local valuation history already exists") % {
+        "The valuation history was not imported (%(count)s entries), because this library has one already") % {
         "count": count}

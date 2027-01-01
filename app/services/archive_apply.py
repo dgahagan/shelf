@@ -16,7 +16,7 @@ from app.services import archive_match
 from app.services import archive_messages
 from app.services import archive_plan
 from app.services import archive_reader
-from app.services import archive_tmp
+from app.services import archive_tmp, archive_values
 from app import config
 # Imported by name, not called through `app.database`, so a test can patch the
 # registry read `apply_plan` makes and probe the lock it is taken under (G18).
@@ -320,9 +320,8 @@ def _merge_series(db, series_list: list[dict], get_tag_id, tree: set[str],
                 "hc_total, hc_missing, hc_checked_at, updated_at, household_id) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
-                    name, s.get("description"), s.get("source"), s.get("complete"),
-                    s.get("hc_total"), s.get("hc_missing"), s.get("hc_checked_at"),
-                    s.get("updated_at"), household.scope_id(db),
+                    name, s.get("description"), s.get("source"), *archive_values.series_numbers(s),
+                    s.get("hc_checked_at"), s.get("updated_at"), household.scope_id(db),
                 ),
             )
         series_defaults.import_location(db, s, tree, get_location_id)
@@ -425,7 +424,7 @@ def _land(run: "ImportRun", landed: "_Landed | None", item: dict) -> None:
             setattr(run, step.counter, getattr(run, step.counter) + 1)
     except Exception as e:
         run.errors.append(archive_messages.record(
-            item.get("id"), archive_messages.cover_not_installed(e), item.get("title", "?")))
+            item.get("id"), archive_messages.cover_not_installed(archive_messages.refusal(e)), archive_messages.title_of(item)))
 
 
 
@@ -796,7 +795,7 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
         except archive_format.ArchiveSavepointError:
             raise
         except Exception as e:
-            run.errors.append(archive_messages.record(archive_id, e, item.get("title", "?")))
+            run.errors.append(archive_messages.record(archive_id, archive_messages.refusal(e, item), archive_messages.title_of(item)))
             continue
         # After RELEASE, never inside the savepoint: a record that rolled
         # back leaves no id_map entry and no cover file for the id SQLite
@@ -848,12 +847,12 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     # drift and must not be counted as such.
     if archive_plan._ref_key(archive_id) in run.refused_refs:
         run.errors.append(archive_messages.record(
-            archive_id, run.refused_refs[archive_plan._ref_key(archive_id)]))
+            archive_id, run.refused_refs[archive_plan._ref_key(archive_id)], title))
         return
     # Also above it, for the same reason: plan refused this record.
-    bad_location = archive_plan._bad_location(item)
-    if bad_location:
-        run.errors.append(archive_messages.record(archive_id, bad_location, title))
+    bad_value = archive_values.refused(item)
+    if bad_value:
+        run.errors.append(archive_messages.record(archive_id, bad_value, title))
         return
 
     if run.by_pos is not None:
@@ -957,9 +956,8 @@ def _apply_record(run: ImportRun, pos: int, item: dict) -> _Landed | None:
     if refused and (not existing or (existing["isbn"] or "").strip() != refused):
         run.errors.append(archive_messages.record(
             archive_id, archive_messages.without_isbn(refused), title))
-    if raw_asin and asin_val is None:
-        run.errors.append(archive_messages.record(
-            archive_id, archive_messages.without_asin(raw_asin), title))
+    for line in [archive_messages.without_asin(raw_asin)] * bool(raw_asin and asin_val is None) + item_norm["left_out"]:
+        run.errors.append(archive_messages.record(archive_id, line, title))
     if reading.in_future(item.get("date_finished")):
         run.errors.append(archive_messages.record(
             archive_id, archive_messages.without_finish_date(), title))

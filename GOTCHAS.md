@@ -83,12 +83,16 @@ into subagent prompts).
   `hardcover.py`'s `logger.warning` inside the locked block took two tests from
   ~0.5s to **11.21s** and both still passed. **A `_log_scan` inside the block
   behaves differently** — `items_common._log_scan` writes `scan_log` on its own
-  connection with no `try`, so it raises `sqlite3.OperationalError: database is
-  locked` after ~6.3s and the test does go red (measured the same day, T3's
-  mutation on the game and DVD adds). So when you mutation-check a G3 claim:
+  connection. Until 0.193.0 it had no `try`, so the test went red after ~6.3s
+  (measured the same day, T3's mutation on the game and DVD adds). Since 0.194.0
+  it only logs, so it needs a stopwatch too. So when you mutation-check a G3 claim:
   expect red from a bare second connection, and expect a **stopwatch** from
   anything routed through `logging`. If your only pin is "the test still
   passes", you have not checked G3 at all.
+- **A line about a database that has just refused a write** must not go into that
+  database: it waits a second time, fails, and `handleError` prints a long traceback.
+  Log it with `extra=log_handler.CONTAINER_ONLY`. The same for a line that has to be
+  written while the lock is held (the archive import's refused records).
 - **The lock is released by `rollback()`/`commit()`, not by leaving the
   `with` block** — so on a *refusal* path the rule is **roll back, then log**.
   Moving the log outside the block is the legible form of that and is worth

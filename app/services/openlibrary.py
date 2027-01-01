@@ -5,7 +5,7 @@ import httpx
 
 from app.services import authors as authors_svc
 from app.services import isbn as isbn_svc
-from app.services import outbound, provider_result, title_forms, title_match
+from app.services import outbound, provider_result, title_forms, title_match, volume_check
 from app.services.bib_normalize import to_iso639_1
 from app.services.provider_fields import first_text, first_whole, objects, record, text, texts, whole
 
@@ -324,7 +324,17 @@ async def find_book(title: str, authors: str | None, client: httpx.AsyncClient, 
     When both gave nothing, the answers are read again for another form of the
     title (`_in_another_form`), and then one last search asks for a shorter one
     (`title_forms.shorter`). Its answers are judged by the whole title too.
+
+    An author whose name stands there in two scripts is his (`authors.in_two_scripts`),
+    but then the edition has to be in the search language: such records are often of a
+    translation with the same title ("Vinland Saga (1)" in French).
+
+    For a row that names one volume no answer may be a book with several
+    (`volume_check.refuses`). When the strict rules found only such books, the answers
+    are read again at once, because the right volume is often among them.
     """
+    if volume_check.contradicts_itself(title):
+        return [], []
     first_author = (authors or "").split(",")[0].strip() or None
     seen: list[dict] = []
     found: list[dict] = []
@@ -339,19 +349,30 @@ async def find_book(title: str, authors: str | None, client: httpx.AsyncClient, 
         results = await search_by_title_author(
             question, first_author, client, lang=lang, with_isbn=with_isbn, failed=failed)
         found += results
-        matches = [r for r in results if authors_svc.matches(authors, r.get("authors"))]
+        matches = [r for r in results if _is_by(authors, r)]
         answers = answers_for(title, matches, has_author=bool(first_author),
                               refused_isbn13=refused_isbn13)
         seen += matches
+        accepted = len(answers)
+        answers = [a for a in answers if (authors_svc.matches(authors, a.get("authors")) or _speaks(lang, a))
+                   and not volume_check.refuses(title, a, matches)]
         sure = [a for a in answers if not _one_of_several(title, a, matches)]
         if sure:
             return sure, seen
         # Several books of this title: another question does not make them fewer.
         if answers:
             return [], seen
+        if accepted and (answers := _in_another_form(
+                title, authors, found, lang=lang, refused_isbn13=refused_isbn13)):
+            return answers, seen
         if failed:  # no answer at all: the next question would meet the same
             break
     return _in_another_form(title, authors, found, lang=lang, refused_isbn13=refused_isbn13), seen
+
+
+def _is_by(authors: str | None, result: dict) -> bool:
+    return authors_svc.matches(authors, result.get("authors")) or authors_svc.in_two_scripts(
+        authors, result.get("authors"))
 
 
 def _in_another_form(title: str, authors: str | None, results: list[dict], *, lang: str,
@@ -364,13 +385,14 @@ def _in_another_form(title: str, authors: str | None, results: list[dict], *, la
     """
     if not (authors or "").strip():
         return []
-    by_author = [r for r in results if authors_svc.matches(authors, r.get("authors"))
+    by_author = [r for r in results if _is_by(authors, r)
                  or authors_svc.in_another_script(authors, r.get("authors"))]
     return [r for r in by_author
             if _speaks(lang, r) and _has_not(refused_isbn13, r)
             and (title_forms.is_form_of(title, r, [
                 other for other in by_author if other.get("work_key") != r.get("work_key")])
                  or _agrees_whole(title, r))
+            and not volume_check.refuses(title, r, by_author)
             and not _one_of_several(title, r, by_author)]
 
 

@@ -10,7 +10,7 @@ from itertools import combinations, product
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.conftest import assert_page_clean, attach_page_guard, insert_item
 from tests.e2e.test_up_next import _login
 
 pytestmark = pytest.mark.e2e
@@ -403,6 +403,72 @@ def test_a_place_set_elsewhere_since_returned_survives_back_and_save(live_server
     finally:
         db.execute("DELETE FROM items WHERE id = ?", (item,))
         db.commit()
+
+
+@pytest.mark.parametrize("how", ["back", "other tab", "memory"])
+def test_a_form_from_before_returned_opens_no_new_loan(live_server, authed_page, db, two_places, how):
+    """Returned is pressed on the item's page, and the edit form of before is saved. The
+    other fields keep what was typed, and a person can borrow the item again."""
+    page, base = authed_page, live_server["url"]
+    hall = two_places[0]
+    item = insert_item(live_server["data_dir"], title="E2E Borrowed Stale", owned=0, location_id=hall)
+    _loan(db, item, due=LATER)
+    box = page.get_by_role("checkbox", name="Borrowed", exact=True)
+    place = page.get_by_label("Location", exact=True)
+    publisher = page.get_by_label("Publisher", exact=True)
+
+    def state():
+        return db.execute(
+            "SELECT location_id, publisher, (SELECT COUNT(*) FROM borrowings WHERE item_id = items.id), "
+            "(SELECT lender FROM borrowings WHERE item_id = items.id AND returned_on IS NULL) "
+            "FROM items WHERE id = ?", (item,)).fetchone()
+
+    def save():
+        with page.expect_navigation(url=f"{base}/item/{item}"):
+            page.get_by_test_id("save-btn").click()
+
+    page.goto(f"{base}/item/{item}/edit")
+    publisher.fill("E2E Typed House")
+    other = page if how == "back" else attach_page_guard(page.context.new_page())
+    other.goto(f"{base}/item/{item}")
+    with other.expect_navigation():
+        other.locator("main").get_by_test_id("borrowed-return").click()
+    assert state()[0] is None
+    if how == "back":
+        while not page.url.endswith("/edit"):
+            page.go_back()
+        expect(box).not_to_be_checked()
+        expect(place).to_have_value("")
+        expect(page.get_by_test_id("edit-borrowed-fields")).to_be_hidden()
+    elif how == "memory":
+        page.evaluate("() => dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")
+        expect(box).to_be_checked()  # an old page does not know; the server does
+    expect(publisher).to_have_value("E2E Typed House")
+    save()
+    assert state() == (None, "E2E Typed House", 1, None)
+    told = page.get_by_text("the loan that this page showed has ended in the meantime")
+    expect(told).to_have_count(0 if how == "back" else 1)
+
+    # Somebody who ticks it now means it.
+    page.goto(f"{base}/item/{item}/edit")
+    box.check()
+    page.get_by_label("Borrowed from").fill("Anna")
+    save()
+    assert state() == (None, "E2E Typed House", 2, "Anna")
+    assert_page_clean(page)
+    assert_page_clean(other)
+
+
+def test_a_first_loan_that_was_typed_survives_back(live_server, authed_page, db):
+    """No loan has ended here, so the tick can only be the person's own."""
+    page, base = authed_page, live_server["url"]
+    item = insert_item(live_server["data_dir"], title="E2E Borrowed First", owned=0)
+    page.goto(f"{base}/item/{item}/edit")
+    page.get_by_role("checkbox", name="Borrowed", exact=True).check()
+    page.goto(f"{base}/borrowing")
+    page.go_back()
+    expect(page.get_by_role("checkbox", name="Borrowed", exact=True)).to_be_checked()
+    assert_page_clean(page)
 
 
 def test_returned_asks_before_several_copies_lose_their_place(live_server, authed_page, db):

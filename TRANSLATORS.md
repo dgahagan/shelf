@@ -12,15 +12,18 @@ commits name them. To change how you are listed, open an issue.
 - Samuel Hartenstein
 - Robert J Paisley
 - Total-Confusion
+- GpsM2
 
 ## Français · French
 
 - Lars Vilhuber
+- GpsM2
 
 ## Italiano · Italian
 
 - Andrea Bergamasco
 - Robert J Paisley
+- GpsM2
 
 ## Nederlands · Dutch
 
@@ -34,3 +37,4 @@ No one yet. [Help translate](https://hosted.weblate.org/engage/shelf-library/)
 
 - litong5969
 - Robert J Paisley
+- GpsM2

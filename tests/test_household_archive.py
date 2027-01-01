@@ -509,7 +509,7 @@ def test_a_no_user_import_writes_no_ownerless_read(two, tmp_path):
                 "created_at": "2025-01-01 10:00:00"}],
     ))
     result = _import(2, path, None)
-    assert [e for e in result["errors"] if "reads need a user in scope" in e], result
+    assert result["errors"] == ["reads for archive item 1 ('Logged'): it could not be saved"], result
     with household.household_scope(None), get_db() as conn:
         logged = _item_id(conn, 2, "Logged")
         assert conn.execute(

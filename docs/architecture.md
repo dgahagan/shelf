@@ -2240,7 +2240,10 @@ form decides by what it was drawn with (`borrowing_id`, `newest_borrowing_id`, `
 a stale form neither opens, ends nor buys a loan that somebody changed since.
 The browser's Back fills a fresh form with the old values, and then an old location would
 look like a new choice. So when a save ended the loan, `redrawSavedForm` (`static/js/item_edit.js`)
-keeps the browser from restoring the location.
+keeps the browser from restoring the location. When the loan ended elsewhere (Returned on the
+item's page), a `pageshow` listener there takes back a restored tick, with its name, date and
+location. A page that is older than the end of its loan (another tab, the browser's memory)
+is saved without the loan, and the next page says so (`item_edit_answer.LOAN_ENDED`).
 
 Browse's bulk edit (`POST /api/borrowings/bulk`, editor and up, rules in
 `services/borrowings_bulk.py`) never turns an owned item into a borrowed one without the
@@ -2522,8 +2525,14 @@ can place), `archive_plan` (reads only), `archive_apply` (the item
 writes) and `archive_history` (the reads, checkout and valuation-history
 merges `apply_plan` runs after its item loop; it never imports
 `archive_apply`, and reaches the run's savepoint through the run it is passed).
-Outside that chain, `archive_messages` (imports only `app.i18n`) holds the
+Outside that chain, `archive_messages` holds the
 sentences of the preview's and the import's error list, one function each,
+`archive_values` says which values no record can have (a list in the page count,
+a number beyond 64 bits, half a Unicode character) with the sentences for them,
+and the preview, the pairing and the import ask it about every record first, so
+all three refuse the same ones. It also reads the number columns: text that is a
+number becomes one, a blank becomes NULL, and "x" refuses the record, except where
+an old version stored a provider's text,
 `archive_borrowers` says which borrower an imported name lands on (reads only,
 for the preview and the import alike), and
 `archive_tmp` (imports only `app.config`) creates each
@@ -2532,7 +2541,8 @@ from each other** below.
 The reader takes no database, because it is the trust boundary for an
 untrusted file (`tests/test_archive_modules.py` pins that). It refuses an
 archive whose library lists hold an entry that is not a JSON object, or a tag,
-borrower or series `name` that is not a string, before anything is planned.
+borrower or series `name` that is not a string, or an entry of its lists of
+names with half a Unicode character, before anything is planned.
 `services/archive_export.py` writes `FORMAT_VERSION`
 (`services/archive_format.py`) into the manifest, and
 `services/archive_reader.py` refuses a higher one with its "Upgrade Shelf"
@@ -3142,6 +3152,8 @@ The title is compared by `title_match.title_key`, after a leading English
 article and the subtitle are dropped, and a title that normalises to nothing
 never title-matches. A colon right after a Chinese, Japanese or Korean character
 starts a subtitle without a space after it too (`title_match.spaced_colon`).
+A fraction is one word of the key, however it is written: "½" and "1/2"
+(`app/services/title_fractions.py`). So it is never the number of a volume.
 `title_match.same_book` then compares what follows the main title: the numbers
 first, and then the words.
 
@@ -4494,11 +4506,33 @@ answers of `find_book`, for Photo Intake and the missing covers alike: the first
 search language, or else the first. An author in another
 script counts as the row's (`authors.in_another_script`): Open Library was asked for
 "Masashi Kishimoto" and answers with "岸本斉史", because it knows both names and shows
-one. `authors.matches` can only say no to that.
+one. `authors.matches` can only say no to that, and to both names in one: "幸村誠 (Makoto
+Yukimura)". `authors.in_two_scripts` knows those, and then the strict rules demand the
+search language too. Such a record is often of a translation with the same title.
+
+**A row for one volume never gets a book with several.** The strict rules let an edition
+add something in brackets or as a subtitle, and for a volume that may be "(VIZBIG
+Edition)" or "Vol. 1-3". So `volume_check.refuses` is asked about every answer they
+accept. It refuses a book that says it holds several volumes, and "Book 1" for "Vol. 1".
+Another binding ("Deluxe", "Library Edition") is refused too, unless there is no plain
+edition and it is one volume: a "Book 1" of a novel, or 100 to 299 pages.
+
+Some thick books do not say so: Open Library calls a 528-page VIZBIG book just "Dragon
+Ball Z, Vol. 1". So 500 pages are too many for a volume by an author in Chinese, Japanese
+or Korean script, but not for a "Book" or a "Part" (*1Q84*). A thin record beside it is
+taken only when two records have the pages of one volume, or when its pages are not known:
+page numbers are often wrong, and "the thinner one" took 24 pages instead of a novel. An
+author in Latin letters is never judged by pages.
+
+When only such books were accepted, the same answers are read again for another form of
+the title, before anything more is asked. A row that names the thick edition itself is
+not checked. A row that gives two places in one series ("Naruto, Vol. 1 (Naruto, #2)") is
+not searched at all.
 
 The synopsis lookup asks Open Library the shorter question too. Its own rules judge the
-answers (`usable_answers`), and `is_form_of` is asked when they leave none. The language
-does not matter there, because the text belongs to the work.
+answers (`usable_answers`, which asks `volume_check.refuses` too), and `is_form_of` is
+asked when they leave none. The language does not matter there, because the text
+belongs to the work.
 
 **A refused printed ISBN stays refused.** When the ISBN lookup names another
 book or volume, the row counts as declined whatever the title search finds next,

@@ -98,10 +98,14 @@ def format_money(value, decimals: int | None = None) -> str:
     with a space before the symbol (`1,234.56 kr`). Thousands separators
     always use US-style grouping. `decimals=None` uses the currency's own
     precision (0 for JPY/KRW/HUF); an explicit `decimals=` overrides it.
+    A dash for a text: SQLite keeps one in a number column, and an older import wrote it.
     """
     currency = get_currency()
     dec = currency.decimals if decimals is None else decimals
-    amount = float(value)
+    try:
+        amount = float(value)
+    except ValueError:
+        return "—"
     sign = "-" if amount < 0 else ""
     formatted = f"{abs(amount):,.{dec}f}"
     if currency.suffix:

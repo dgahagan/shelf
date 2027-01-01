@@ -273,7 +273,7 @@ def test_a_record_that_cannot_be_added_does_not_cost_the_other(
     # The bad one is reported, or is the repeat of a book that is here.
     assert len(report["errors"]) + len(report["set_aside"]) == 1
     if bad == 0 and not deleted:
-        assert "`copies` is not a list" in report["errors"][0]
+        assert "its field “copies” has a value that Shelf cannot read" in report["errors"][0]
 
 
 @MODES

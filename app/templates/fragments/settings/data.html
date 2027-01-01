@@ -500,6 +500,7 @@
                             <template x-for="(err, i) in plan.summary.errors" :key="i">
                                 <li x-text="err"></li>
                             </template>
+                            <template x-if="moreErrors(plan.summary)"><li x-text="moreErrors(plan.summary)"></li></template>
                         </ul>
                     </div>
 
@@ -592,6 +593,7 @@
                             <template x-for="(err, i) in importResult.errors" :key="i">
                                 <li x-text="err"></li>
                             </template>
+                            <template x-if="moreErrors(importResult)"><li x-text="moreErrors(importResult)"></li></template>
                         </ul>
                     </template>
                     <button type="button" @click="startOver"

@@ -14,9 +14,13 @@ _ALLOWED_APP_IMPORTS = {
     "app.i18n",
     "app.services",  # `from app.services import archive_format`
     "app.services.archive_format",
+    # Which values can be stored, and their refusals. Pinned below.
+    "app.services.archive_values",
     # The reasons and the parsers of a copy's departure. Imports only app.i18n;
     # `app.services.copy_departures`, which writes, stays off this list.
     "app.services.copy_departure_values",
+    "app.services.copy_departure_values.DepartureRefused",
+    "app.services.copy_departure_values.NOTE_MAX",
     "app.services.copy_departure_values.parse_date",
     "app.services.copy_departure_values.parse_note",
     "app.services.copy_departure_values.parse_reason",
@@ -70,6 +74,15 @@ def test_the_departure_values_import_nothing_from_the_app_but_i18n():
     found = _imported_modules(ast.parse(path.read_text()))
     assert {m for m in found if m.split(".")[0] in {"app", *_FORBIDDEN_STDLIB}} == {
         "app", "app.i18n", "app.i18n.N_"}
+
+
+def test_the_value_check_imports_only_what_the_reader_may():
+    found = _imported_modules(ast.parse(READER.with_name("archive_values.py").read_text()))
+    assert {m for m in found if m.split(".")[0] in {"app", *_FORBIDDEN_STDLIB}} == {
+        "app", "app.i18n", "app.row_ids", "app.row_ids.fits_sqlite_int",
+        "app.services", "app.services.archive_format", "app.services.series_number"}
+    found = _imported_modules(ast.parse(READER.with_name("series_number.py").read_text()))
+    assert not {m for m in found if m.split(".")[0] in {"app", *_FORBIDDEN_STDLIB}}
 
 
 def test_no_reader_function_takes_a_db():

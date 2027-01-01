@@ -312,6 +312,35 @@ document.addEventListener('htmx:afterRequest', function (event) {
     if (boxes) boxes.removeAttribute('data-return-confirm');
 });
 
+// Back draws the page afresh, and the browser then fills in what the form held. A loan that
+// ended since (Returned on the item's page) came back that way: the next save opened a new
+// one on the old shelf. So a tick that the server did not draw goes, with its name, date and
+// location, and "I own this" is as the server has it. Other fields keep what was typed.
+// Only for an item that had a loan before, and never after a plain visit, where a person
+// may tick the box before the page has loaded.
+function dropEndedLoan(event) {
+    var form = document.getElementById('item-edit-form');
+    var box = form && form.querySelector('#edit-borrowed');
+    var visit = performance.getEntriesByType('navigation')[0];
+    if (!box || event.persisted || !visit || visit.type === 'navigate') return;
+    if (form.elements.borrowing_id.value || form.elements.newest_borrowing_id.value === '0'
+        || !box.checked || box.defaultChecked) return;
+    [box, form.querySelector('[type=checkbox][name=owned]')].forEach(function (one) {
+        if (one.checked === one.defaultChecked) return;
+        one.checked = one.defaultChecked;
+        one.dispatchEvent(new Event('change', { bubbles: true }));  // x-model reads it
+    });
+    form.elements.lender.value = form.elements.lender.defaultValue;
+    form.elements.borrowed_due.value = form.elements.borrowed_due.defaultValue;
+    var place = form.elements.location_id;
+    var drawn = Array.from(place.options).findIndex(function (option) { return option.defaultSelected; });
+    place.selectedIndex = Math.max(drawn, 0);
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    window.addEventListener('pageshow', dropEndedLoan);
+});
+
 // The edit form's ownership checkboxes (#125, #368). Owned and wishlisted are
 // independent, except that an owned item cannot be on the wishlist: the
 // wishlist box is disabled while "I own this" is checked, and checking it

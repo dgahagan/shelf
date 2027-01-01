@@ -10,8 +10,8 @@ from pathlib import Path
 
 from app import i18n
 from app.row_ids import fits_sqlite_int
-from app.services import archive_format
-from app.services.copy_departure_values import parse_date, parse_note, parse_reason
+from app.services import archive_format, archive_values
+from app.services.copy_departure_values import NOTE_MAX, DepartureRefused, parse_date, parse_note, parse_reason
 from app.services.covers import MAX_COVER_SIZE, MIN_COVER_SIZE, _looks_like_image
 
 # The reader keeps the logger name it had inside archive.py: app/log_handler.py
@@ -76,16 +76,18 @@ def _valid_departure(entry: dict, trashed: bool) -> dict:
     on, reason, note = (entry.get(f"left_{key}") for key in ("on", "reason", "note"))
     if on is None and reason is None and note is None:
         return {}
-    where = f"copy {entry.get('copy_number')}, departure"
+    number = entry.get("copy_number")
     if on is None:
-        raise ValueError(f"{where}: a reason or note with no date")
+        raise ValueError(archive_values.copy_left_without_date(number))
     if trashed:
-        raise ValueError(f"{where}: the copy is also in Trash")
+        raise ValueError(archive_values.copy_left_and_in_trash(number))
     try:
         return {"left_on": parse_date(on), "left_reason": parse_reason(reason),
                 "left_note": parse_note(note), "position_order": None}
-    except ValueError as e:
-        raise ValueError(f"{where}: {e}") from None
+    except DepartureRefused as e:
+        raise ValueError(
+            archive_values.copy_note_too_long(number, NOTE_MAX) if e.code == "note" and isinstance(note, str)
+            else archive_values.copy_refused(f"left_{'on' if e.code == 'date' else e.code}")) from None
 
 
 def _validated_copies(item: dict) -> list[dict] | None:
@@ -139,47 +141,41 @@ def _validated_copies(item: dict) -> list[dict] | None:
     if raw is None:
         return None
     if not isinstance(raw, list):
-        raise ValueError("`copies` is not a list")
+        raise ValueError(archive_values.field_refused("copies"))
 
     out: list[dict] = []
     seen: set[int] = set()
     for entry in raw:
         if not isinstance(entry, dict):
-            raise ValueError("`copies` contains a non-object entry")
+            raise ValueError(archive_values.field_refused("copies"))
         number = entry.get("copy_number")
-        if isinstance(number, bool) or not isinstance(number, int):
-            raise ValueError(f"copy_number {number!r} is not an integer")
         if not _sqlite_int(number):
-            raise ValueError(f"copy_number {number!r} is out of range")
+            raise ValueError(archive_values.copy_refused("copy_number"))
         if number in seen:
-            raise ValueError(f"duplicate copy_number {number}")
+            raise ValueError(archive_values.copy_number_twice(number))
         seen.add(number)
 
-        price = entry.get("acquisition_price")
-        if price is not None:
-            if isinstance(price, bool) or not isinstance(price, (int, float)):
-                raise ValueError(f"acquisition_price {price!r} is not a number")
-            if price < 0:
-                raise ValueError(f"acquisition_price {price!r} is negative")
-            if type(price) is int and not _sqlite_int(price):
-                raise ValueError(f"acquisition_price {price!r} is out of range")
+        try:
+            price = archive_values.number(entry.get("acquisition_price"), whole=False)
+        except ValueError:
+            raise ValueError(archive_values.copy_refused("acquisition_price")) from None
+        if price is not None and price < 0:
+            raise ValueError(archive_values.copy_price_negative())
 
-        position = entry.get("position_order")
-        if position is not None and (
-            isinstance(position, bool) or not isinstance(position, int)
-        ):
-            raise ValueError(f"position_order {position!r} is not an integer")
-        if position is not None and not _sqlite_int(position):
-            raise ValueError(f"position_order {position!r} is out of range")
+        try:
+            position = archive_values.number(entry.get("position_order"), whole=True)
+        except ValueError:
+            raise ValueError(archive_values.copy_refused("position_order")) from None
 
         for field in archive_format._COPY_TEXT_FIELDS:
             value = entry.get(field)
-            if value is not None and not isinstance(value, str):
-                raise ValueError(f"{field} {value!r} is not a string")
+            if value is not None and not (isinstance(value, str) and archive_values.sendable(value)):
+                raise ValueError(archive_values.copy_refused(field))
 
         copy = {field: entry.get(field) for field in archive_format._COPY_FIELDS}
         copy["copy_number"] = number
         copy["acquisition_price"] = price
+        copy["position_order"] = position
         # Beside the _COPY_FIELDS values, never among them: the copy funnels
         # refuse the key by name. `_import_copies` replays it through
         # `trash_copy` after the row is written.
@@ -653,6 +649,9 @@ class ArchiveReader:
                                 "(the name of entry %(n)s of %(key)s is not text)."
                             ) % {"n": n, "key": key}
                         )
+            unsendable = archive_values.library_refused(data)
+            if unsendable:
+                raise archive_format.ArchiveError(unsendable)
             # After the coercion above, so `locations` is a list here. The
             # tree comes back parents-first; `game_platforms` stays absent
             # (None) when the file has none (G87).

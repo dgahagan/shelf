@@ -1342,7 +1342,7 @@ class TestMergeReportCounts:
             report = merge_archive(db, reader, mode="skip")
 
         assert db.execute("SELECT COUNT(*) c FROM valuation_history").fetchone()["c"] == 1
-        assert any("valuation_history" in e for e in report["errors"])
+        assert any("The valuation history was not imported" in e for e in report["errors"])
 
 
 class TestNoNetworkOnImport:
@@ -1667,7 +1667,7 @@ class TestUpdateKeepsThePlayerLimitsInOrder:
         pytest.param((5, None), {"max_players": "4.0"}, (5, None), id="text 4.0"),
         pytest.param((5, None), {"max_players": "4e0"}, (5, None), id="text 4e0"),
         pytest.param((5, None), {"max_players": "6"}, (5, 6), id="text 6"),
-        pytest.param((5, None), {"max_players": "many"}, (5, "many"), id="not a number"),
+        pytest.param((5, None), {"max_players": " "}, (5, None), id="no value"),
     ])
     def test_a_limit_that_would_invert_the_pair_is_left_out(
             self, db, tmp_path, stored, record, expected):
@@ -3326,9 +3326,9 @@ class TestArchiveCopiesImport:
 
     @pytest.mark.parametrize("bad_copies, fragment", [
         ([{"copy_number": 1, "location": "Shelf A"},
-          {"copy_number": 1, "location": "Shelf B"}], "duplicate copy_number"),
+          {"copy_number": 1, "location": "Shelf B"}], "two of its copies have the number 1"),
         ([{"copy_number": 1, "location": "Shelf A", "acquisition_price": -5}],
-         "negative"),
+         "below zero"),
         # B4: every value that later reaches `.strip()` or a TEXT column. Each
         # of these used to pass validation, so the item, its primary copy and
         # its location were already committed when the resolver raised
@@ -4969,18 +4969,18 @@ class TestArchiveCarriesDepartures:
         assert _copy_rows(db, "Ahead")[0]["left_on"] == tomorrow
 
     @pytest.mark.parametrize("bad, fragment", [
-        ({"left_on": "2026-12-20", "left_reason": "burnt"}, "Choose why it left"),
-        ({"left_on": "2026-12-20"}, "Choose why it left"),
-        ({"left_on": "2026-02-30", "left_reason": "sold"}, "valid date"),
-        ({"left_on": "20261220", "left_reason": "sold"}, "valid date"),
-        ({"left_on": "", "left_reason": "sold"}, "valid date"),
+        ({"left_on": "2026-12-20", "left_reason": "burnt"}, "left_reason"),
+        ({"left_on": "2026-12-20"}, "left_reason"),
+        ({"left_on": "2026-02-30", "left_reason": "sold"}, "left_on"),
+        ({"left_on": "20261220", "left_reason": "sold"}, "left_on"),
+        ({"left_on": "", "left_reason": "sold"}, "left_on"),
         ({"left_on": 20261220, "left_reason": "sold"}, "left_on"),
         ({"left_on": "2026-12-20", "left_reason": ["sold"]}, "left_reason"),
         ({"left_on": "2026-12-20", "left_reason": "sold", "left_note": {}}, "left_note"),
         ({"left_on": "2026-12-20", "left_reason": "sold", "left_note": "x" * 501},
-         "too long"),
-        ({"left_reason": "sold"}, "no date"),
-        ({"left_note": "To Sam"}, "no date"),
+         "longer than 500 characters"),
+        ({"left_reason": "sold"}, "the day is missing"),
+        ({"left_note": "To Sam"}, "the day is missing"),
         ({"left_on": "2026-12-20", "left_reason": "sold",
           "deleted_at": "2026-12-21 00:00:00"}, "also in Trash"),
         ({"left_on": "2026-12-20", "left_reason": "sold", "deleted_at": "nonsense"},

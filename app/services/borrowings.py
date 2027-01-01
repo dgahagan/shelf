@@ -271,7 +271,7 @@ def reparent(db, keep_id: int, other_id: int) -> None:
 class FormChange:
     """What a save of the edit form does to the loan, once the item is written."""
 
-    action: str  # "start", "change" or "return"
+    action: str  # "start", "change", "return", or "ended": a stale form wanted a loan that is over
     loan_id: int | None = None
     values: dict | None = None
     clear_location: bool = True
@@ -281,7 +281,7 @@ class FormChange:
             start(db, item_id, **self.values, user_id=household.actor(db))
         elif self.action == "change":
             change(db, self.loan_id, **self.values)
-        else:
+        elif self.action == "return":
             give_back(db, self.loan_id, clear_location=self.clear_location)
 
 
@@ -302,7 +302,8 @@ def form_change(db, row, item_id: int, fields: dict, form) -> FormChange | None:
     and what it showed (`original_*`):
 
     - That loan has ended since: the form says nothing about loans. It must not
-      open a new one, and it must not take back an "I own this" set meanwhile.
+      open a new one, and it must not take back an "I own this" set meanwhile. If its
+      box is still ticked, the answer is "ended", and the person is told.
     - A loan was opened since: an empty box does not end it, and an unchanged
       "I own this" does not count as buying.
     - A name or a date that the form did not change is not written, so a date
@@ -331,6 +332,8 @@ def form_change(db, row, item_id: int, fields: dict, form) -> FormChange | None:
     same_place = "location_id" not in fields or str(fields["location_id"] or "") == str(place or "")
     if (stale and drawn or ended) and same_place:
         fields.pop("location_id", None)
+    if stale and drawn and wanted == "1":
+        return FormChange("ended")
     if stale and (drawn or wanted == "0"):
         return None
     if wanted == "0":

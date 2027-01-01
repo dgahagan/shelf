@@ -542,10 +542,16 @@ def test_archive_preview_names_refused_platform_and_full_error_count(
     expect(panel).to_contain_text("zz-unknown")
     expect(panel).to_contain_text("21 item(s) can't be imported")
     expect(panel).not_to_contain_text("20 item(s) can't be imported")
-    # Each with its reason, as the result page lists them: the first 20, no more.
+    # Each with its reason, as the result page lists them: the first 20, and how many more.
     reasons = panel.get_by_test_id("archive-plan-errors").locator("li")
-    expect(reasons).to_have_count(20)
+    expect(reasons).to_have_count(21)
+    expect(reasons.last).to_have_text("and 1 more")
     expect(reasons.first).to_have_text("Archive item 1 ('Refused Game 01'): unknown game platform 'zz-unknown'")
+
+    with authed_page.expect_response("**/api/import/archive/apply"):
+        panel.get_by_role("button", name="Import").last.click()
+    expect(panel.locator("ul.text-shelf-error:visible li")).to_have_count(21)
+    expect(panel.locator("ul.text-shelf-error:visible li").last).to_have_text("and 1 more")
 
     assert authed_page.evaluate("window.__cspViolations") == []
     assert console_errors == []
