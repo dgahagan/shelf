@@ -350,6 +350,13 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [visibility: sees-all, gated]
         "JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope)": 1,
     },
+    "app/services/periodical_issues.py": {
+        # A renamed publication: the titles of its trashed issues follow too, or
+        # a restored one would keep the old title. This household's rows only.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope)": 1,
+    },
     "app/routers/cover_files.py": {
         # The /covers/{name} lookup (Households 1a, decision 11): the Trash
         # page renders a trashed item's cover, which items_live hides, so the

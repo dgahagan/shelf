@@ -15,8 +15,10 @@
     </div>
 
     <div class="flex items-center justify-between gap-4 mb-3">
-        <h2 class="text-lg font-semibold">{{ _('Issues') }}</h2>
-        <span class="text-sm text-shelf-muted">{{ issues|length }}</span>
+        <h2 class="text-lg font-semibold">{{ _('Issues') }} <span class="text-sm font-normal text-shelf-muted">{{ issues|length }}</span></h2>
+        {% if user and user.role in ('admin', 'editor') %}
+        <a href="{{ base_path }}/periodicals/add?publication={{ publication.id }}" class="px-3 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Add an issue by hand') }}</a>
+        {% endif %}
     </div>
 
     {% if issues %}
@@ -24,8 +26,9 @@
         {% for issue in issues %}
         <a href="{{ base_path }}/item/{{ issue.item_id }}" class="block bg-shelf-card border border-shelf-border rounded-lg px-4 py-3 hover:bg-shelf-hover">
             <div class="flex items-center justify-between gap-4">
-                <div>
+                <div class="min-w-0 wrap-anywhere">
                     <p class="font-medium">{{ issue.title }}</p>
+                    {% if issue.subtitle %}<p class="text-sm text-shelf-muted">{{ issue.subtitle }}</p>{% endif %}
                     <p class="text-xs text-shelf-muted mt-1">
                         {% if issue.volume %}{{ _('Vol. %(n)s', n=issue.volume) }}{% endif %}
                         {% if issue.issue_number %}{% if issue.volume %} · {% endif %}{{ _('No. %(n)s', n=issue.issue_number) }}{% endif %}

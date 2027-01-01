@@ -322,11 +322,23 @@
                    the panel-only behaviour inside manualAddForm: the same
                    component is mounted by every not_found card, and several
                    can sit on this page at once. #}
-                <div x-data="manualAddForm" data-manual-host="panel"
+                <div x-data="manualAddForm"
                      data-creator-labels='{{ translated_creator_labels() | tojson }}'
                      data-publisher-labels='{{ translated_publisher_labels() | tojson }}'>
+                    <div data-manual-host="panel">
                     {% set manual_host = 'panel' %}
                     {% include "fragments/manual_add_form.html" with context %}
+                    </div>
+                    {% if feature_on('periodicals') %}
+                    {# A magazine or journal gets its publication, volume and number here.
+                       A sibling, because a form cannot hold another; the type menu
+                       stays in the first one, and says which of the two shows. #}
+                    <div x-show="showsIssueForm" class="mt-3" style="display:none" data-issue-panel>
+                        {% set issue_host = 'panel' %}
+                        {% include "fragments/periodical_issue_form.html" %}
+                        <button type="button" @click="plainMagazine = true" class="mt-3 text-left text-sm text-shelf-accent2 hover:text-shelf-accent">{{ _('Add it without a publication, with a barcode or a cover') }}</button>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -345,4 +357,7 @@
 <script src="{{ base_path }}/static/js/scan-queue.js"></script>
 <script src="{{ base_path }}/static/js/scan.js"></script>
 <script src="{{ base_path }}/static/js/tag-suggest.js"></script>
+{% if feature_on('periodicals') %}
+<script src="{{ base_path }}/static/js/periodical-issue.js"></script>
+{% endif %}
 {% endblock %}

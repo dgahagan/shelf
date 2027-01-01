@@ -105,6 +105,15 @@
                     {% if item.media_type == 'puzzle' and item.piece_count %}
                     <div data-testid="piece-count"><span class="text-shelf-muted">{{ _('Pieces:') }}</span> {{ item.piece_count }}</div>
                     {% endif %}
+                    {% if periodical_issue %}
+                    <div class="col-span-2 min-w-0 wrap-anywhere" data-testid="item-publication"><span class="text-shelf-muted">{{ _('Publication:') }}</span>
+                        <a href="{{ base_path }}/periodicals/{{ periodical_issue.publication_id }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ periodical_issue.publication_title }}</a>
+                        {%- if periodical_issue.volume %} · {{ _('Vol. %(n)s', n=periodical_issue.volume) }}{% endif %}
+                        {%- if periodical_issue.issue_number %} · {{ _('No. %(n)s', n=periodical_issue.issue_number) }}{% endif %}
+                        {%- if periodical_issue.issue_date %} · {{ periodical_issue.issue_date }}{% endif %}
+                        {%- if periodical_issue.cover_date_label %} · {{ periodical_issue.cover_date_label }}{% endif %}
+                    </div>
+                    {% endif %}
                     {% if item.publish_year %}
                     <div><span class="text-shelf-muted">{{ _('Year:') }}</span> {{ item.publish_year }}</div>
                     {% endif %}
@@ -391,6 +400,11 @@
                     {% if item.media_type in music_media_types and feature_on('music') %}
                     <a href="{{ base_path }}/music/item/{{ item.id }}" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">
                         {{ _('Music') }}
+                    </a>
+                    {% endif %}
+                    {% if item.media_type == 'magazine' and feature_on('periodicals') %}
+                    <a href="{{ base_path }}/periodicals/issue/{{ item.id }}" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">
+                        {{ _('Publication and issue') }}
                     </a>
                     {% endif %}
                     <a href="{{ base_path }}/scan?add=manual&from={{ item.id }}" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">

@@ -107,7 +107,7 @@ def test_full_977_barcode_plus_supplement_identifies_concrete_issue(db):
     ) == item_id
 
 
-def test_a_scan_without_an_add_on_still_matches_on_number_or_date(db):
+def test_a_scan_without_an_add_on_still_matches_on_number_and_year_or_date(db):
     """Only two full barcodes can disagree; a carrier alone names no issue."""
     publication_id = periodical_records.upsert_publication(db, title="Popular Science")
     item_id = insert_item(db, title="Popular Science issue", media_type="magazine")
@@ -115,9 +115,12 @@ def test_a_scan_without_an_add_on_still_matches_on_number_or_date(db):
         db, item_id=item_id, publication_id=publication_id, issue_number="7",
         issue_date="2025-07-01", barcode_ean=POPULAR_SCIENCE_EAN, barcode_supplement="07")
 
-    for issue in ({"issue_number": "7"}, {"issue_date": "2025-07-01"}):
+    for issue in ({"issue_number": "7", "cover_date_label": "2025"}, {"issue_date": "2025-07-01"}):
         assert periodical_records.find_duplicate_issue(
             db, publication_id, barcode_ean=POPULAR_SCIENCE_EAN, **issue) == item_id
+    # Numbers start again every year.
+    assert periodical_records.find_duplicate_issue(
+        db, publication_id, barcode_ean=POPULAR_SCIENCE_EAN, issue_number="7") is None
 
 
 def test_same_title_different_issn_keeps_separate_publications(db):

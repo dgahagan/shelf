@@ -45,7 +45,7 @@ import json
 
 from app import household
 from app.services import (borrow_requests, covers, fill_sessions, gifts, item_copies, item_write,
-                          lists, player_limits, reading, series_defaults, series_names, trip,
+                          lists, periodical_records, player_limits, reading, series_defaults, series_names, trip,
                           up_next)
 from app.services.isbn import canonical_isbn_pair
 
@@ -446,7 +446,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     when the merged row has no children.
 
     **What is deliberately not moved, and why.** ``romm_records``,
-    ``komga_records``, ``periodical_issues`` and the ``music_*`` tables each
+    ``komga_records`` and the ``music_*`` tables each
     key a single item by design — a row there describes *this* item's
     external record or its track list, not a fact about the work that should
     survive onto another row. They are left to the cascade. So is
@@ -474,6 +474,9 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     The library's packing list follows too, with its packed box
     (``trip.reparent``): the kept item is listed if either was, and packed if
     either was.
+
+    A magazine's publication, volume and number follow a kept item that has
+    none (``periodical_records.reparent``): people type them by hand.
 
     ``borrow_requests`` are moved, pending and decided alike
     (``_reparent_requests``). A pending request is a person waiting on an
@@ -504,6 +507,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     lists.reparent(db, keep_id, other_id)
     gifts.reparent(db, keep_id, other_id)
     trip.reparent(db, keep_id, other_id)
+    periodical_records.reparent(db, keep_id, other_id)
 
 
 def _seed_first_copy(db, item) -> None:

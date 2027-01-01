@@ -4,6 +4,7 @@ from pathlib import Path
 
 from app.config import MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
 from app.routers import periodicals
+from app.services.periodical_issues import Issue, title_of
 
 
 def test_magazine_is_a_first_class_periodical_type():
@@ -19,10 +20,10 @@ def test_periodical_router_exposes_confirmation_and_browse_pages():
 
 
 def test_issue_title_prefers_real_issue_identity():
-    assert periodicals._issue_title("Example", issue_number="12") == "Example — No. 12"
-    assert periodicals._issue_title("Example", cover_date_label="Summer Special") == "Example — Summer Special"
-    assert periodicals._issue_title("Example", issue_date="2026-09-01") == "Example — 2026-09-01"
-    assert periodicals._issue_title("Example") == "Example"
+    assert title_of("Example", Issue(issue_number="12")) == "Example — No. 12"
+    assert title_of("Example", Issue(cover_date_label="Summer Special")) == "Example — Summer Special"
+    assert title_of("Example", Issue(issue_date="2026-09-01")) == "Example — 2026-09-01"
+    assert title_of("Example", Issue()) == "Example"
 
 
 def test_periodical_scan_template_requires_confirmation_not_supplement_guessing():
@@ -31,9 +32,11 @@ def test_periodical_scan_template_requires_confirmation_not_supplement_guessing(
     publication = (root / "periodical_publication.html").read_text()
 
     assert 'hx-post="{{ base_path }}/api/periodicals/confirm?page_owner={{ page_owner|urlencode }}"' in scan
-    assert 'name="issue_number"' in scan
-    assert 'name="issue_date"' in scan
-    assert 'name="cover_date_label"' in scan
+    fields = (root / "fragments" / "periodical_issue_fields.html").read_text()
+    assert '{% include "fragments/periodical_issue_fields.html" %}' in scan
+    assert 'name="issue_number"' in fields
+    assert 'name="issue_date"' in fields
+    assert 'name="cover_date_label"' in fields
     assert "publisher-specific" in scan
     assert "barcode_supplement" in publication
 

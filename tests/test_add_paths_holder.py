@@ -607,6 +607,16 @@ def test_an_issue_stored_without_a_full_barcode_is_still_bought(
     wish = _wished_no_7(db, **barcode)
     db.commit()
 
+    if "issue_date" not in issue:
+        # A number alone starts again each year, so the card asks first and writes nothing.
+        before = _everything(db, wish)
+        asked = editor_client.post("/api/periodicals/confirm", data=_on_shelf(
+            {"raw_barcode": ISSUE_EAN + "08", "publication_title": "Popular Science",
+             "mode": "add", **issue}, shelves.b))
+        assert 'data-scan-status="periodical_confirm' in asked.text
+        assert f'<option value="{wish}"' in asked.text
+        assert _everything(db, wish) == before
+        issue = {**issue, "join": str(wish)}
     assert _confirm_08(editor_client, shelves.b, "promoted", **issue) == wish
 
     assert _state(db, wish) == (1, False, shelves.b, [shelves.b])

@@ -861,6 +861,10 @@ def test_every_top_level_page_is_reachable_from_the_nav():
             "always be reachable (Households 2a, D13). Pinned by "
             "test_library_switch.py::test_the_account_menu_always_links_libraries"
         ),
+        "/periodicals/add": (
+            "a form reached from its button on /periodicals and on the page of a "
+            "publication. Pinned by test_periodical_by_hand.py"
+        ),
         "/borrowing": (
             "reached from the Borrowing link in the account menu "
             "(fragments/account_menu.html, data-testid account-menu-borrowing), "

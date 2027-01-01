@@ -164,6 +164,16 @@ def actor_is_member(db) -> bool:
     return role_of(db, household.scope_id(db), actor_id) is not None
 
 
+def actor_may_edit(db) -> bool:
+    """`actor_is_member`, and the person still is an owner or member there, not a viewer.
+
+    For a write behind `require_role("editor")`: the role can be lowered while
+    the request waits for the write lock.
+    """
+    return actor_is_member(db) and role_of(
+        db, household.scope_id(db), household.actor(db)) in ("owner", "member")
+
+
 def _is_managed(db, user_id: int) -> bool:
     """Is the user a managed reader? Read on `db`, so a caller holding
     `BEGIN IMMEDIATE` reads it under its own lock (G18)."""

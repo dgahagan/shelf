@@ -74,8 +74,9 @@ msgstr "Typ"
 #: app/templates/browse.html:47 app/templates/browse.html:53
 #: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
-#: app/templates/fragments/manual_add_form.html:169
-#: app/templates/fragments/manual_add_form.html:171
+#: app/templates/fragments/manual_add_form.html:175
+#: app/templates/fragments/manual_add_form.html:177
+#: app/templates/fragments/periodical_issue_form.html:44
 #: app/templates/fragments/scan_check.html:34 app/templates/intake.html:245
 #: app/templates/item_edit.html:24 app/templates/item_edit.html:290
 #: app/templates/item_edit.html:295 app/templates/music.html:81
@@ -84,7 +85,7 @@ msgstr "Ort"
 
 #: app/browse_columns.py:70 app/browse_filters.py:410
 #: app/templates/browse.html:64 app/templates/browse.html:71
-#: app/templates/item_detail.html:264 app/templates/item_edit.html:113
+#: app/templates/item_detail.html:273 app/templates/item_edit.html:113
 msgid "Status"
 msgstr "Status"
 
@@ -100,7 +101,7 @@ msgstr "Wert"
 #: app/services/audnexus.py:211 app/services/duplicates.py:94
 #: app/templates/browse.html:84 app/templates/browse.html:93
 #: app/templates/browse.html:95 app/templates/browse.html:496
-#: app/templates/fragments/manual_add_form.html:166
+#: app/templates/fragments/manual_add_form.html:172
 #: app/templates/item_edit.html:22 app/templates/item_edit.html:206
 #: app/templates/item_edit.html:210 app/templates/location_order.html:42
 msgid "Series"
@@ -112,7 +113,7 @@ msgid "Publisher"
 msgstr "Verlag"
 
 #: app/browse_columns.py:75 app/services/audnexus.py:208
-#: app/templates/fragments/manual_add_form.html:101
+#: app/templates/fragments/manual_add_form.html:107
 #: app/templates/fragments/music_match.html:35 app/templates/item_edit.html:94
 msgid "Year"
 msgstr "Jahr"
@@ -126,7 +127,7 @@ msgstr "Seiten"
 #: app/services/duplicates.py:80 app/templates/account.html:32
 #: app/templates/browse.html:99 app/templates/browse.html:107
 #: app/templates/browse.html:109
-#: app/templates/fragments/manual_add_form.html:179
+#: app/templates/fragments/manual_add_form.html:185
 #: app/templates/item_edit.html:98
 msgid "Language"
 msgstr "Sprache"
@@ -137,7 +138,7 @@ msgid "Added"
 msgstr "Hinzugefügt"
 
 #: app/browse_columns.py:79 app/services/duplicates.py:89
-#: app/templates/fragments/manual_add_form.html:118
+#: app/templates/fragments/manual_add_form.html:124
 #: app/templates/item_edit.html:357 app/templates/scan.html:166
 msgid "Platform"
 msgstr "Plattform"
@@ -205,7 +206,7 @@ msgstr "Spieler"
 msgid "Play time"
 msgstr "Spieldauer"
 
-#: app/browse_filters.py:423 app/templates/fragments/manual_add_form.html:157
+#: app/browse_filters.py:423 app/templates/fragments/manual_add_form.html:163
 #: app/templates/fragments/pieces_filter.html:5
 #: app/templates/item_edit.html:394
 msgid "Pieces"
@@ -741,7 +742,7 @@ msgstr[0] "%(count)s Person"
 msgstr[1] "%(count)s Personen"
 
 #: app/features.py:176 app/templates/fragments/settings/library.html:268
-#: app/templates/item_detail.html:290
+#: app/templates/item_detail.html:299
 msgid "Lending"
 msgstr "Verleihen"
 
@@ -832,7 +833,7 @@ msgstr "Links zu Open Library, Bookshop.org und Amazon bei Wunschbüchern und fe
 msgid "Choose which shops to link to. There is nothing to pay."
 msgstr "Wähle, zu welchen Shops verlinkt wird. Es fallen keine Kosten an."
 
-#: app/features.py:285 app/nav.py:52 app/templates/item_detail.html:393
+#: app/features.py:285 app/nav.py:52 app/templates/item_detail.html:402
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
@@ -1546,7 +1547,7 @@ msgstr "Konto gelöscht"
 #: app/routers/related_media.py:110 app/routers/related_media.py:127
 #: app/routers/scan_copy.py:61 app/routers/tags.py:129 app/routers/tags.py:149
 #: app/services/item_copies.py:347 app/services/item_copies.py:439
-#: app/services/periodical_records.py:97
+#: app/services/periodical_records.py:114
 msgid "Item not found"
 msgstr "Eintrag nicht gefunden"
 
@@ -1776,7 +1777,7 @@ msgstr "Du kannst nur deine eigene Reservierung freigeben."
 msgid "Title required"
 msgstr "Titel erforderlich"
 
-#: app/routers/hardcover.py:271 app/templates/fragments/scan_result.html:304
+#: app/routers/hardcover.py:271 app/templates/fragments/scan_result.html:305
 msgid "Added to wishlist"
 msgstr "Zur Wunschliste hinzugefügt"
 
@@ -2189,12 +2190,12 @@ msgstr[1] "%(count)s Felder von Audible ergänzt: %(fields)s."
 msgid "Added: %(title)s — cover could not be saved"
 msgstr "Hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 
-#: app/routers/items_common.py:59
+#: app/routers/items_common.py:59 app/routers/periodicals.py:512
 #, python-format
 msgid "Added: %(title)s"
 msgstr "Hinzugefügt: %(title)s"
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:471
+#: app/routers/items_common.py:61 app/routers/periodicals.py:501
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr "Aus dem Papierkorb wiederhergestellt: %(title)s"
@@ -2204,7 +2205,7 @@ msgstr "Aus dem Papierkorb wiederhergestellt: %(title)s"
 msgid "Added to wishlist: %(title)s — cover could not be saved"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 
-#: app/routers/items_common.py:64
+#: app/routers/items_common.py:64 app/routers/periodicals.py:511
 #, python-format
 msgid "Added to wishlist: %(title)s"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s"
@@ -2450,6 +2451,7 @@ msgstr "Kein Zielort ausgewählt"
 #: app/templates/fragments/item_copies.html:116
 #: app/templates/fragments/item_copies.html:143
 #: app/templates/fragments/item_copy_edit.html:49
+#: app/templates/fragments/periodical_issue_form.html:47
 #: app/templates/fragments/trash_list.html:152
 #: app/templates/fragments/trip_row.html:33 app/templates/intake.html:56
 #: app/templates/intake.html:246 app/templates/music.html:82
@@ -2689,7 +2691,8 @@ msgstr "Diese Veröffentlichung ist auf diesem Server schon in einer anderen Bib
 msgid "Choose a music format before adding this release"
 msgstr "Wähle ein Musikformat, bevor du diese Veröffentlichung hinzufügst"
 
-#: app/routers/music.py:406 app/routers/periodicals.py:358
+#: app/routers/music.py:406 app/routers/periodicals.py:373
+#: app/routers/periodicals.py:657
 msgid "Selected location no longer exists"
 msgstr "Der gewählte Ort existiert nicht mehr"
 
@@ -2758,188 +2761,224 @@ msgstr "Discogs hat keine konkrete Veröffentlichung zurückgegeben"
 msgid "Author no longer exists"
 msgstr "Autor existiert nicht mehr"
 
-#: app/routers/pages.py:587
+#: app/routers/pages.py:593
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr "Jan"
 
-#: app/routers/pages.py:588
+#: app/routers/pages.py:594
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr "Feb"
 
-#: app/routers/pages.py:589
+#: app/routers/pages.py:595
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr "Mär"
 
-#: app/routers/pages.py:590
+#: app/routers/pages.py:596
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr "Apr"
 
-#: app/routers/pages.py:591
+#: app/routers/pages.py:597
 msgctxt "month abbreviation"
 msgid "May"
 msgstr "Mai"
 
-#: app/routers/pages.py:592
+#: app/routers/pages.py:598
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr "Jun"
 
-#: app/routers/pages.py:593
+#: app/routers/pages.py:599
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr "Jul"
 
-#: app/routers/pages.py:594
+#: app/routers/pages.py:600
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr "Aug"
 
-#: app/routers/pages.py:595
+#: app/routers/pages.py:601
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr "Sep"
 
-#: app/routers/pages.py:596
+#: app/routers/pages.py:602
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr "Okt"
 
-#: app/routers/pages.py:597
+#: app/routers/pages.py:603
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr "Nov"
 
-#: app/routers/pages.py:598
+#: app/routers/pages.py:604
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr "Dez"
 
-#: app/routers/pages.py:714
+#: app/routers/pages.py:720
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr "Markiere Bücher als gelesen (mit Enddatum), um dieses Diagramm zu füllen"
 
-#: app/routers/pages.py:715 app/templates/stats.html:48
+#: app/routers/pages.py:721 app/templates/stats.html:48
 msgid "Books Read per Year"
 msgstr "Gelesene Bücher pro Jahr"
 
-#: app/routers/pages.py:720
+#: app/routers/pages.py:726
 msgid "Rate items to build this chart"
 msgstr "Bewerte Einträge, um dieses Diagramm zu füllen"
 
-#: app/routers/pages.py:721 app/templates/stats.html:62
+#: app/routers/pages.py:727 app/templates/stats.html:62
 msgid "Your Ratings"
 msgstr "Deine Bewertungen"
 
-#: app/routers/pages.py:722 app/templates/stats.html:104
+#: app/routers/pages.py:728 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr "Noch keine Einträge"
 
-#: app/routers/pages.py:723 app/templates/stats.html:66
+#: app/routers/pages.py:729 app/templates/stats.html:66
 msgid "Collection Growth"
 msgstr "Wachstum der Sammlung"
 
-#: app/routers/pages.py:724
+#: app/routers/pages.py:730
 msgid "No authors yet"
 msgstr "Noch keine Autoren"
 
-#: app/routers/pages.py:725 app/templates/stats.html:70
+#: app/routers/pages.py:731 app/templates/stats.html:70
 msgid "Top Authors"
 msgstr "Häufigste Autoren"
 
-#: app/routers/pages.py:733
+#: app/routers/pages.py:739
 msgid "Run a batch valuation to start tracking value over time"
 msgstr "Führe eine Sammelbewertung aus, um den Wert im Zeitverlauf zu verfolgen"
 
-#: app/routers/pages.py:734 app/templates/stats.html:75
+#: app/routers/pages.py:740 app/templates/stats.html:75
 msgid "Collection Value Over Time"
 msgstr "Wert der Sammlung im Zeitverlauf"
 
-#: app/routers/pages.py:740
+#: app/routers/pages.py:746
 msgid "No books finished in the last 12 months"
 msgstr "In den letzten 12 Monaten kein Buch abgeschlossen"
 
-#: app/routers/pages.py:741 app/templates/stats.html:53
+#: app/routers/pages.py:747 app/templates/stats.html:53
 msgid "Books Read per Month"
 msgstr "Gelesene Bücher pro Monat"
 
-#: app/routers/pages.py:800 app/templates/fragments/wrapup_closer_look.html:58
+#: app/routers/pages.py:806 app/templates/fragments/wrapup_closer_look.html:58
 msgid "Books per month"
 msgstr "Bücher pro Monat"
 
-#: app/routers/pages.py:871
+#: app/routers/pages.py:877
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr "Diese Person hat noch etwas ausgeliehen – nimm es zurück, bevor du sie entfernst."
 
-#: app/routers/periodicals.py:49 app/routers/periodicals.py:249
-#: app/routers/periodicals.py:284
+#: app/routers/periodicals.py:32 app/routers/periodicals.py:257
+#: app/routers/periodicals.py:292
 msgid "A valid periodical barcode is required"
 msgstr "Ein gültiger Zeitschriften-Barcode ist erforderlich"
 
-#: app/routers/periodicals.py:190
+#: app/routers/periodicals.py:195
 msgid "Not a valid periodical barcode"
 msgstr "Kein gültiger Barcode für Zeitschriften"
 
-#: app/routers/periodicals.py:194
+#: app/routers/periodicals.py:199
 msgid "This periodical issue is already in the collection"
 msgstr "Diese Zeitschriftenausgabe ist schon in der Sammlung"
 
-#: app/routers/periodicals.py:217
+#: app/routers/periodicals.py:222
 msgid "The ISSN metadata source is rate-limiting requests. The barcode was decoded; confirm the publication below."
 msgstr "Die ISSN-Quelle begrenzt gerade die Anfragen. Der Barcode wurde gelesen; bestätige unten die Publikation."
 
-#: app/routers/periodicals.py:218
+#: app/routers/periodicals.py:223
 msgid "The ISSN metadata source could not be reached. The barcode was decoded; confirm the publication below."
 msgstr "Die ISSN-Quelle war nicht erreichbar. Der Barcode wurde gelesen; bestätige unten die Publikation."
 
-#: app/routers/periodicals.py:219
+#: app/routers/periodicals.py:224
 msgid "The ISSN metadata source rejected the lookup. The barcode was decoded; confirm the publication below."
 msgstr "Die ISSN-Quelle hat die Abfrage abgelehnt. Der Barcode wurde gelesen; bestätige unten die Publikation."
 
-#: app/routers/periodicals.py:220
+#: app/routers/periodicals.py:225
 msgid "No publication metadata was returned for this ISSN. Enter the publication title below."
 msgstr "Zu dieser ISSN gibt es keine Angaben. Trage unten den Titel der Publikation ein."
 
-#: app/routers/periodicals.py:221
+#: app/routers/periodicals.py:226
 msgid "Publication metadata was unavailable; confirm the publication below."
 msgstr "Angaben zur Publikation waren nicht verfügbar; bestätige unten die Publikation."
 
-#: app/routers/periodicals.py:230
+#: app/routers/periodicals.py:238
 msgid "Google Books is rate-limiting requests. Try again in a minute, or use the exact-barcode link below."
 msgstr "Google Books begrenzt gerade die Anfragen. Versuche es in einer Minute noch einmal oder nutze unten den Link zum genauen Barcode."
 
-#: app/routers/periodicals.py:231
+#: app/routers/periodicals.py:239
 msgid "Google Books rejected the key. A server admin can check it in Settings. You can also search for the exact barcode below."
 msgstr "Google Books hat den Schlüssel abgelehnt. Ein Server-Admin kann ihn in den Einstellungen prüfen. Du kannst auch unten nach dem genauen Barcode suchen."
 
-#: app/routers/periodicals.py:232
+#: app/routers/periodicals.py:240
 msgid "Google Books could not be reached. Try again, or use the exact-barcode link below."
 msgstr "Google Books war nicht erreichbar. Versuche es noch einmal oder nutze unten den Link zum genauen Barcode."
 
-#: app/routers/periodicals.py:293
+#: app/routers/periodicals.py:301
 msgid "That magazine result is no longer available. Try another result."
 msgstr "Dieser Treffer ist nicht mehr verfügbar. Versuche einen anderen."
 
-#: app/routers/periodicals.py:319
+#: app/routers/periodicals.py:328
 msgid "Google Books result selected. Confirm the concrete issue details before adding it."
 msgstr "Treffer von Google Books übernommen. Prüfe die Angaben zur Ausgabe, bevor du sie hinzufügst."
 
-#: app/routers/periodicals.py:382
+#: app/routers/periodicals.py:401
 msgid "A valid periodical barcode and publication title are required"
 msgstr "Ein gültiger Zeitschriften-Barcode und ein Titel der Zeitschrift sind erforderlich"
 
-#: app/routers/periodicals.py:464
+#: app/routers/periodicals.py:437 app/services/periodicals.py:71
+msgid "ISSN must contain seven digits and a valid check character"
+msgstr "Eine ISSN besteht aus sieben Ziffern und einem gültigen Prüfzeichen"
+
+#: app/routers/periodicals.py:460
+msgid "That issue is no longer a choice. Choose again."
+msgstr ""
+
+#: app/routers/periodicals.py:467
+msgid "This can be an issue you already have. Say below whether it is one of them."
+msgstr ""
+
+#: app/routers/periodicals.py:494
 #, python-format
 msgid "Now owned: %(title)s"
 msgstr ""
 
-#: app/routers/periodicals.py:465
+#: app/routers/periodicals.py:495
 #, python-format
 msgid "Already in Shelf: %(title)s"
+msgstr ""
+
+#: app/routers/periodicals.py:578
+msgid "Enter an ISSN first."
+msgstr ""
+
+#: app/routers/periodicals.py:609
+msgid "The ISSN lookup is limiting requests. Try again in a minute, or type the title."
+msgstr ""
+
+#: app/routers/periodicals.py:610
+msgid "No publication was found for this ISSN. Type the title."
+msgstr ""
+
+#: app/routers/periodicals.py:611
+msgid "The ISSN lookup could not be reached. Try again later, or type the title."
+msgstr ""
+
+#: app/routers/periodicals.py:642 app/routers/periodicals.py:688
+msgid "Enter the title of the publication."
+msgstr ""
+
+#: app/routers/periodicals.py:712
+msgid "This magazine is no longer here."
 msgstr ""
 
 #: app/routers/platforms.py:26
@@ -4033,7 +4072,7 @@ msgstr "Sprecher"
 msgid "Duration"
 msgstr "Dauer"
 
-#: app/services/audnexus.py:210 app/templates/item_detail.html:159
+#: app/services/audnexus.py:210 app/templates/item_detail.html:168
 msgid "Synopsis"
 msgstr "Inhalt"
 
@@ -5284,15 +5323,15 @@ msgstr "Englisches Cover einer anderen Ausgabe"
 msgid "Address too long to print as a code"
 msgstr "Adresse zu lang, um sie als Code zu drucken"
 
-#: app/services/location_order.py:84
+#: app/services/location_order.py:93
 msgid "Copy order must contain every copy in this location exactly once"
 msgstr "Die Reihenfolge der Exemplare muss jedes Exemplar an diesem Ort genau einmal enthalten"
 
-#: app/services/location_order.py:87
+#: app/services/location_order.py:96
 msgid "A copy was added here or taken away since you opened this page, so nothing was saved. Reload the page and set the order again."
 msgstr "Seit du diese Seite geöffnet hast, ist hier ein Exemplar dazugekommen oder weggefallen. Es wurde nichts gespeichert. Lade die Seite neu und lege die Reihenfolge noch einmal fest."
 
-#: app/services/location_order.py:142
+#: app/services/location_order.py:154
 msgid "Unknown sort order"
 msgstr "Unbekannte Sortierung"
 
@@ -5685,21 +5724,38 @@ msgstr ""
 msgid "borrow request declined"
 msgstr ""
 
-#: app/services/periodical_records.py:61
+#: app/services/periodical_issues.py:80
+msgid "Enter a volume, an issue number or a date."
+msgstr ""
+
+#: app/services/periodical_issues.py:86
+msgid "The issue date is not a valid date."
+msgstr ""
+
+#: app/services/periodical_issues.py:101
+#, python-format
+msgid "The ISSN %(issn)s belongs to “%(title)s”. Correct the ISSN or the title."
+msgstr ""
+
+#: app/services/periodical_issues.py:120 app/services/periodical_issues.py:277
+msgid "Several publications have this title. Enter the ISSN of the one you mean."
+msgstr ""
+
+#: app/services/periodical_issues.py:205
+msgid "Another item is already this issue."
+msgstr ""
+
+#: app/services/periodical_records.py:68
 msgid "Periodical title is required"
 msgstr "Titel der Zeitschrift erforderlich"
 
-#: app/services/periodical_records.py:101
+#: app/services/periodical_records.py:118
 msgid "Publication not found"
 msgstr "Zeitschrift nicht gefunden"
 
-#: app/services/periodical_scan.py:82
+#: app/services/periodical_scan.py:88
 msgid "Periodical publication title is required"
 msgstr "Titel der Zeitschrift erforderlich"
-
-#: app/services/periodicals.py:71
-msgid "ISSN must contain seven digits and a valid check character"
-msgstr "Eine ISSN besteht aus sieben Ziffern und einem gültigen Prüfzeichen"
 
 #: app/services/periodicals.py:75
 msgid "ISSN check digit is invalid"
@@ -6256,6 +6312,7 @@ msgstr "Der Laden-Modus ist die einzige Seite, die offline funktioniert. Öffne 
 #: app/templates/fragments/journal_timeline.html:109
 #: app/templates/fragments/journal_timeline.html:144
 #: app/templates/fragments/music_match.html:44
+#: app/templates/fragments/periodical_issue_form.html:68
 #: app/templates/fragments/reading_goal.html:61
 #: app/templates/fragments/reading_status.html:136
 #: app/templates/fragments/saved_searches.html:94
@@ -6616,7 +6673,7 @@ msgstr "begonnen am %(date)s"
 
 #: app/templates/audits.html:21
 #: app/templates/fragments/board_game_search_results.html:30
-#: app/templates/item_detail.html:138
+#: app/templates/item_detail.html:147
 #, python-format
 msgid "%(n)s min"
 msgstr "%(n)s Min."
@@ -6760,23 +6817,23 @@ msgstr "Ausstehend"
 msgid "Asked by %(name)s"
 msgstr "Angefragt von %(name)s"
 
-#: app/templates/borrow_requests.html:43 app/templates/item_detail.html:320
+#: app/templates/borrow_requests.html:43 app/templates/item_detail.html:329
 msgid "Due"
 msgstr "Fällig"
 
-#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:321
+#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:330
 msgid "2 weeks"
 msgstr "2 Wochen"
 
-#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:322
+#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:331
 msgid "1 week"
 msgstr "1 Woche"
 
-#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:323
+#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:332
 msgid "1 month"
 msgstr "1 Monat"
 
-#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:324
+#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:333
 msgid "No due date"
 msgstr "Ohne Rückgabedatum"
 
@@ -6919,6 +6976,7 @@ msgstr "Status entfernen"
 #: app/templates/fragments/filter_counts_oob.html:36
 #: app/templates/fragments/item_card.html:7
 #: app/templates/fragments/item_row.html:57
+#: app/templates/fragments/periodical_issue_form.html:59
 #: app/templates/fragments/series_card.html:138
 #: app/templates/fragments/series_card.html:241
 #: app/templates/fragments/settings/data.html:341
@@ -6956,6 +7014,7 @@ msgstr "Leeren"
 
 #: app/templates/browse.html:102 app/templates/browse.html:116
 #: app/templates/browse.html:150 app/templates/browse.html:163
+#: app/templates/fragments/periodical_scan_result.html:83
 msgid "Choose…"
 msgstr "Auswählen …"
 
@@ -7193,6 +7252,7 @@ msgid "Find this copy"
 msgstr "Dieses Exemplar finden"
 
 #: app/templates/copy_locator.html:5 app/templates/item_edit.html:9
+#: app/templates/periodical_issue.html:8
 msgid "Back to item"
 msgstr "Zurück zum Eintrag"
 
@@ -7333,7 +7393,7 @@ msgstr "hinzugefügt am %(date)s"
 msgid "Cover — will be copied"
 msgstr "Cover – wird übernommen"
 
-#: app/templates/duplicates.html:46 app/templates/item_detail.html:115
+#: app/templates/duplicates.html:46 app/templates/item_detail.html:124
 msgid "ISBN:"
 msgstr "ISBN:"
 
@@ -7418,7 +7478,7 @@ msgid "and"
 msgstr "und"
 
 #: app/templates/duplicates.html:104
-#: app/templates/fragments/scan_result.html:298
+#: app/templates/fragments/scan_result.html:299
 #: app/templates/fragments/settings/data.html:422
 #: app/templates/fragments/trash_list.html:107
 #: app/templates/fragments/trash_list.html:111
@@ -7598,8 +7658,8 @@ msgstr "Minuten"
 
 #: app/templates/fragments/digitization_control.html:59
 #: app/templates/fragments/item_copy_departure.html:54
-#: app/templates/home.html:218 app/templates/item_detail.html:336
-#: app/templates/item_detail.html:337
+#: app/templates/home.html:218 app/templates/item_detail.html:345
+#: app/templates/item_detail.html:346
 msgid "Note (optional)"
 msgstr "Notiz (optional)"
 
@@ -7909,7 +7969,7 @@ msgstr "Privat"
 msgid "List price %(price)s"
 msgstr "Listenpreis %(price)s"
 
-#: app/templates/item_detail.html:70 app/templates/item_detail.html:153
+#: app/templates/item_detail.html:70 app/templates/item_detail.html:162
 #, python-format
 msgid "as of %(date)s"
 msgstr "Stand %(date)s"
@@ -7975,204 +8035,220 @@ msgid "Pieces:"
 msgstr ""
 
 #: app/templates/item_detail.html:109
+msgid "Publication:"
+msgstr ""
+
+#: app/templates/item_detail.html:111
+#: app/templates/periodical_publication.html:33
+#, python-format
+msgid "Vol. %(n)s"
+msgstr "Jg. %(n)s"
+
+#: app/templates/item_detail.html:112
+#: app/templates/periodical_publication.html:34
+#, python-format
+msgid "No. %(n)s"
+msgstr "Nr. %(n)s"
+
+#: app/templates/item_detail.html:118
 msgid "Year:"
 msgstr "Jahr:"
 
-#: app/templates/item_detail.html:112
+#: app/templates/item_detail.html:121
 msgid "Pages:"
 msgstr "Seiten:"
 
-#: app/templates/item_detail.html:118
+#: app/templates/item_detail.html:127
 msgid "Series:"
 msgstr "Reihe:"
 
-#: app/templates/item_detail.html:125
+#: app/templates/item_detail.html:134
 #, python-format
 msgid "you own %(owned)s of 1–%(top)s"
 msgstr "du hast %(owned)s von 1–%(top)s"
 
-#: app/templates/item_detail.html:125
+#: app/templates/item_detail.html:134
 msgid "missing"
 msgstr "fehlt"
 
-#: app/templates/item_detail.html:126
+#: app/templates/item_detail.html:135
 #, python-format
 msgid "%(count)s in series (Hardcover)"
 msgstr "%(count)s in der Reihe (Hardcover)"
 
-#: app/templates/item_detail.html:131
+#: app/templates/item_detail.html:140
 msgid "Narrator:"
 msgstr "Sprecher:"
 
-#: app/templates/item_detail.html:135
+#: app/templates/item_detail.html:144
 msgid "Players:"
 msgstr "Spieler:"
 
-#: app/templates/item_detail.html:138
+#: app/templates/item_detail.html:147
 msgid "Play time:"
 msgstr "Spieldauer:"
 
-#: app/templates/item_detail.html:141
+#: app/templates/item_detail.html:150
 msgid "Age:"
 msgstr "Alter:"
 
-#: app/templates/item_detail.html:144
+#: app/templates/item_detail.html:153
 msgid "View on BoardGameGeek"
 msgstr "Auf BoardGameGeek ansehen"
 
-#: app/templates/item_detail.html:144
+#: app/templates/item_detail.html:153
 msgid "Powered by BGG"
 msgstr "Daten von BGG"
 
-#: app/templates/item_detail.html:147
+#: app/templates/item_detail.html:156
 msgid "Duration:"
 msgstr "Dauer:"
 
-#: app/templates/item_detail.html:151
+#: app/templates/item_detail.html:160
 msgid "Value:"
 msgstr "Wert:"
 
-#: app/templates/item_detail.html:151
+#: app/templates/item_detail.html:160
 msgid "(manual)"
 msgstr "(von Hand)"
 
-#: app/templates/item_detail.html:153
+#: app/templates/item_detail.html:162
 msgid "Est. Value:"
 msgstr "Geschätzter Wert:"
 
-#: app/templates/item_detail.html:166
+#: app/templates/item_detail.html:175
 msgid "Read more"
 msgstr "Weiterlesen"
 
-#: app/templates/item_detail.html:166
+#: app/templates/item_detail.html:175
 msgid "Show less"
 msgstr "Weniger anzeigen"
 
 #: app/templates/fragments/series_card.html:87
-#: app/templates/item_detail.html:175
+#: app/templates/item_detail.html:184
 msgid "Fetch synopsis"
 msgstr "Inhaltsangabe laden"
 
-#: app/templates/item_detail.html:176
+#: app/templates/item_detail.html:185
 msgid "Searching…"
 msgstr "Suche läuft …"
 
-#: app/templates/item_detail.html:189
+#: app/templates/item_detail.html:198
 msgid "Fill details from Audible"
 msgstr "Angaben von Audible ergänzen"
 
-#: app/templates/item_detail.html:207
+#: app/templates/item_detail.html:216
 msgid "Notes:"
 msgstr "Notizen:"
 
-#: app/templates/item_detail.html:216
+#: app/templates/item_detail.html:225
 msgid "Read on Audiobookshelf"
 msgstr "In Audiobookshelf lesen"
 
-#: app/templates/item_detail.html:216
+#: app/templates/item_detail.html:225
 msgid "Listen on Audiobookshelf"
 msgstr "In Audiobookshelf anhören"
 
-#: app/templates/item_detail.html:233
+#: app/templates/item_detail.html:242
 msgid "Synced to Hardcover"
 msgstr "Mit Hardcover abgeglichen"
 
-#: app/templates/item_detail.html:233
+#: app/templates/item_detail.html:242
 msgid "Push to Hardcover"
 msgstr "An Hardcover senden"
 
 #: app/templates/fragments/settings/integrations.html:129
-#: app/templates/item_detail.html:234
+#: app/templates/item_detail.html:243
 msgid "Syncing..."
 msgstr "Wird abgeglichen …"
 
-#: app/templates/item_detail.html:240
+#: app/templates/item_detail.html:249
 msgid "Added to your Hardcover library"
 msgstr "Zu deiner Hardcover-Bibliothek hinzugefügt"
 
-#: app/templates/item_detail.html:259
+#: app/templates/item_detail.html:268
 #, python-format
 msgid "Finished by %(names)s"
 msgstr "Beendet von %(names)s"
 
 #: app/templates/fragments/also_available_as.html:42
-#: app/templates/fragments/trip_row.html:36 app/templates/item_detail.html:293
+#: app/templates/fragments/trip_row.html:36 app/templates/item_detail.html:302
 msgid "Lent to"
 msgstr "Verliehen an"
 
-#: app/templates/item_detail.html:294
+#: app/templates/item_detail.html:303
 #, python-format
 msgid "on %(date)s"
 msgstr "am %(date)s"
 
-#: app/templates/item_detail.html:296
+#: app/templates/item_detail.html:305
 msgid "Due:"
 msgstr "Zurück bis:"
 
-#: app/templates/item_detail.html:302
+#: app/templates/item_detail.html:311
 msgid "Check In"
 msgstr "Zurücknehmen"
 
-#: app/templates/item_detail.html:310
+#: app/templates/item_detail.html:319
 msgid "Lend this item"
 msgstr "Diesen Eintrag verleihen"
 
-#: app/templates/item_detail.html:315 app/templates/scan.html:179
+#: app/templates/item_detail.html:324 app/templates/scan.html:179
 msgid "Borrower"
 msgstr "Ausleihende Person"
 
 #: app/templates/fragments/settings/library.html:208
-#: app/templates/item_detail.html:317 app/templates/scan.html:184
+#: app/templates/item_detail.html:326 app/templates/scan.html:184
 msgid "Shelf account"
 msgstr "Shelf-Konto"
 
-#: app/templates/item_detail.html:326
+#: app/templates/item_detail.html:335
 msgid "Check Out"
 msgstr "Verleihen"
 
-#: app/templates/item_detail.html:331
+#: app/templates/item_detail.html:340
 #, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
 msgstr "Lege zuerst in den <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Einstellungen</a> Personen an."
 
-#: app/templates/item_detail.html:339
+#: app/templates/item_detail.html:348
 msgid "Request to borrow"
 msgstr "Ausleihe anfragen"
 
-#: app/templates/item_detail.html:347
+#: app/templates/item_detail.html:356
 #, python-format
 msgid "You asked to borrow this on %(date)s."
 msgstr "Du hast diesen Eintrag am %(date)s zur Ausleihe angefragt."
 
-#: app/templates/item_detail.html:348
+#: app/templates/item_detail.html:357
 msgid "See your requests"
 msgstr "Deine Anfragen ansehen"
 
-#: app/templates/item_detail.html:355
+#: app/templates/item_detail.html:364
 #, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
 msgstr[0] "%(num)s ausstehende Anfrage"
 msgstr[1] "%(num)s ausstehende Anfragen"
 
-#: app/templates/item_detail.html:359
+#: app/templates/item_detail.html:368
 msgid "Your request was sent."
 msgstr "Deine Anfrage wurde gesendet."
 
-#: app/templates/item_detail.html:361
+#: app/templates/item_detail.html:370
 msgid "This item is not available to borrow right now."
 msgstr "Dieser Eintrag ist gerade nicht zur Ausleihe verfügbar."
 
-#: app/templates/item_detail.html:366
+#: app/templates/item_detail.html:375
 msgid "Checkout history"
 msgstr "Verleihverlauf"
 
-#: app/templates/item_detail.html:373
+#: app/templates/item_detail.html:382
 #, python-format
 msgid "returned %(date)s"
 msgstr "zurück am %(date)s"
 
-#: app/templates/item_detail.html:375
+#: app/templates/item_detail.html:384
 msgid "out"
 msgstr "verliehen"
 
@@ -8183,15 +8259,19 @@ msgstr "verliehen"
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:144
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:389
+#: app/templates/item_detail.html:398
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: app/templates/item_detail.html:397
+#: app/templates/item_detail.html:407 app/templates/periodical_issue.html:2
+msgid "Publication and issue"
+msgstr ""
+
+#: app/templates/item_detail.html:411
 msgid "Add another like this"
 msgstr "Ähnlichen Eintrag hinzufügen"
 
-#: app/templates/item_detail.html:401
+#: app/templates/item_detail.html:415
 #, python-format
 msgid "Move '%(title)s' to Trash?"
 msgstr "„%(title)s“ in den Papierkorb legen?"
@@ -8208,26 +8288,26 @@ msgstr "„%(title)s“ in den Papierkorb legen?"
 #: app/templates/fragments/settings/users.html:48
 #: app/templates/fragments/sharing_readers.html:93
 #: app/templates/fragments/sharing_readers.html:97
-#: app/templates/item_detail.html:403
+#: app/templates/item_detail.html:417
 msgid "Delete"
 msgstr "Löschen"
 
-#: app/templates/item_detail.html:409
+#: app/templates/item_detail.html:423
 #, python-format
 msgid "Added %(date)s"
 msgstr "Hinzugefügt am %(date)s"
 
-#: app/templates/item_detail.html:409
+#: app/templates/item_detail.html:423
 #, python-format
 msgid "Updated %(date)s"
 msgstr "Geändert am %(date)s"
 
-#: app/templates/item_detail.html:409
+#: app/templates/item_detail.html:423
 #, python-format
 msgid "via %(source)s"
 msgstr "Quelle: %(source)s"
 
-#: app/templates/item_detail.html:414
+#: app/templates/item_detail.html:428
 msgid "Integration IDs"
 msgstr "IDs der Dienste"
 
@@ -8966,7 +9046,7 @@ msgstr "%(pos)s von %(total)s"
 msgid "%(n)s shown"
 msgstr "%(n)s angezeigt"
 
-#: app/templates/music.html:132 app/templates/periodical_publication.html:36
+#: app/templates/music.html:132 app/templates/periodical_publication.html:39
 msgid "View"
 msgstr "Ansehen"
 
@@ -9056,10 +9136,27 @@ msgstr "Keine Bibliothek"
 msgid "Sign out"
 msgstr "Abmelden"
 
+#: app/templates/periodical_issue.html:2
+#: app/templates/periodical_publication.html:20
+#: app/templates/periodicals.html:13
+msgid "Add an issue by hand"
+msgstr ""
+
+#: app/templates/periodical_issue.html:10
 #: app/templates/periodical_publication.html:5
 msgid "Back to periodicals"
 msgstr "Zurück zu den Zeitschriften"
 
+#: app/templates/periodical_issue.html:14
+msgid "For a magazine or a journal without a barcode. The publication stays filled in, so you can add the next issue at once."
+msgstr ""
+
+#: app/templates/periodical_issue.html:20
+#, python-format
+msgid "Barcode: %(code)s. It stays with this issue."
+msgstr ""
+
+#: app/templates/fragments/periodical_publication_fields.html:6
 #: app/templates/fragments/periodical_scan_result.html:56
 #: app/templates/periodical_publication.html:8
 msgid "Publication"
@@ -9069,22 +9166,12 @@ msgstr "Zeitschrift"
 msgid "Issues"
 msgstr "Ausgaben"
 
-#: app/templates/periodical_publication.html:30
-#, python-format
-msgid "Vol. %(n)s"
-msgstr "Jg. %(n)s"
-
-#: app/templates/periodical_publication.html:31
-#, python-format
-msgid "No. %(n)s"
-msgstr "Nr. %(n)s"
-
-#: app/templates/periodical_publication.html:33
+#: app/templates/periodical_publication.html:36
 #, python-format
 msgid "add-on %(code)s"
 msgstr "Zusatzcode %(code)s"
 
-#: app/templates/periodical_publication.html:42
+#: app/templates/periodical_publication.html:45
 msgid "No issues are attached to this publication."
 msgstr "Zu dieser Zeitschrift gehören keine Ausgaben."
 
@@ -9092,18 +9179,18 @@ msgstr "Zu dieser Zeitschrift gehören keine Ausgaben."
 msgid "Browse magazines by continuing publication while keeping every concrete issue as its own Shelf item."
 msgstr "Zeitschriften nach Titel ansehen, wobei jede einzelne Ausgabe ein eigener Shelf-Eintrag bleibt."
 
-#: app/templates/periodicals.html:12
+#: app/templates/periodicals.html:14
 msgid "Scan an issue"
 msgstr "Ausgabe scannen"
 
-#: app/templates/periodicals.html:25
+#: app/templates/periodicals.html:28
 #, python-format
 msgid "%(num)s issue"
 msgid_plural "%(num)s issues"
 msgstr[0] "%(num)s Ausgabe"
 msgstr[1] "%(num)s Ausgaben"
 
-#: app/templates/periodicals.html:31
+#: app/templates/periodicals.html:34
 msgid "No periodical publications are catalogued yet. Scan a 977 barcode from the Scan page to begin."
 msgstr "Noch keine Zeitschriften im Katalog. Scanne auf der Scan-Seite einen 977-Barcode, um anzufangen."
 
@@ -9269,6 +9356,10 @@ msgstr "Von Hand hinzufügen"
 msgid "No lookup involved — a title is all you need. Everything else is optional and editable afterwards."
 msgstr "Ohne Suche – ein Titel reicht. Alles andere ist freiwillig und lässt sich später ändern."
 
+#: app/templates/scan.html:339
+msgid "Add it without a publication, with a barcode or a cover"
+msgstr ""
+
 #: app/templates/series.html:8
 msgid "Your library grouped by series. Gaps are inferred from position numbers; use <span class=\"text-shelf-accent2\">Check completeness</span> to compare against Hardcover's full series listing."
 msgstr "Deine Bibliothek nach Reihen gruppiert. Lücken werden aus den Bandnummern abgeleitet; mit <span class=\"text-shelf-accent2\">Vollständigkeit prüfen</span> vergleichst du mit der vollständigen Reihe bei Hardcover."
@@ -9407,8 +9498,8 @@ msgstr "Zeig mir"
 msgid "Your choice is saved"
 msgstr "Deine Auswahl ist gespeichert"
 
-#: app/templates/fragments/periodical_scan_result.html:72
-#: app/templates/fragments/periodical_scan_result.html:76
+#: app/templates/fragments/periodical_issue_fields.html:6
+#: app/templates/fragments/periodical_issue_fields.html:10
 #: app/templates/setup_guide_done.html:12
 msgid "Optional"
 msgstr "Freiwillig"
@@ -10456,7 +10547,7 @@ msgid "not in the collection"
 msgstr "nicht in der Sammlung"
 
 #: app/templates/fragments/audit_report.html:131
-#: app/templates/fragments/scan_result.html:282
+#: app/templates/fragments/scan_result.html:283
 msgid "Open Trash"
 msgstr "Papierkorb öffnen"
 
@@ -10578,7 +10669,7 @@ msgstr "Keine Brettspiele gefunden. Versuch einen anderen Titel."
 #: app/templates/fragments/dvd_search_results.html:135
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:133
-#: app/templates/fragments/scan_result.html:364
+#: app/templates/fragments/scan_result.html:365
 msgid "Add it by hand"
 msgstr "Von Hand hinzufügen"
 
@@ -10627,7 +10718,7 @@ msgid "No cover"
 msgstr "Kein Cover"
 
 #: app/templates/fragments/cover_review_item.html:101
-#: app/templates/fragments/manual_add_form.html:200
+#: app/templates/fragments/manual_add_form.html:206
 msgid "Skip"
 msgstr "Überspringen"
 
@@ -10893,13 +10984,13 @@ msgstr "Erneut suchen"
 
 #: app/templates/fragments/fill_session_panel.html:44
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:455
+#: app/templates/fragments/scan_result.html:460
 msgid "added"
 msgstr "hinzugefügt"
 
 #: app/templates/fragments/fill_session_panel.html:44
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:444
+#: app/templates/fragments/scan_result.html:449
 msgid "moved"
 msgstr "verschoben"
 
@@ -11487,43 +11578,47 @@ msgid "That location only, not the places inside it."
 msgstr "Nur dieser Ort, nicht die Orte darin."
 
 #: app/templates/fragments/manual_add_form.html:52
+msgid "Add it with its publication, volume and number"
+msgstr ""
+
+#: app/templates/fragments/manual_add_form.html:58
 msgid "ISBN or barcode (optional)"
 msgstr "ISBN oder Barcode (freiwillig)"
 
-#: app/templates/fragments/manual_add_form.html:59
+#: app/templates/fragments/manual_add_form.html:65
 msgid "Add this item manually:"
 msgstr "Diesen Eintrag von Hand anlegen:"
 
-#: app/templates/fragments/manual_add_form.html:66
+#: app/templates/fragments/manual_add_form.html:72
 msgid "Copy from an existing item (optional)"
 msgstr "Von vorhandenem Eintrag übernehmen (freiwillig)"
 
-#: app/templates/fragments/manual_add_form.html:80
+#: app/templates/fragments/manual_add_form.html:86
 msgid "Fields you changed while it loaded were kept."
 msgstr "Felder, die du während des Ladens geändert hast, wurden beibehalten."
 
-#: app/templates/fragments/manual_add_form.html:86
+#: app/templates/fragments/manual_add_form.html:92
 msgid "Title *"
 msgstr "Titel *"
 
-#: app/templates/fragments/manual_add_form.html:119
+#: app/templates/fragments/manual_add_form.html:125
 msgid "Platform (optional)"
 msgstr "Plattform (freiwillig)"
 
-#: app/templates/fragments/manual_add_form.html:149
+#: app/templates/fragments/manual_add_form.html:155
 msgid "Other"
 msgstr "Sonstiges"
 
-#: app/templates/fragments/manual_add_form.html:180
+#: app/templates/fragments/manual_add_form.html:186
 msgid "Language (unknown)"
 msgstr "Sprache (unbekannt)"
 
-#: app/templates/fragments/manual_add_form.html:187
-#: app/templates/fragments/manual_add_form.html:188
+#: app/templates/fragments/manual_add_form.html:193
+#: app/templates/fragments/manual_add_form.html:194
 msgid "Cover image (optional)"
 msgstr "Cover-Bild (freiwillig)"
 
-#: app/templates/fragments/manual_add_form.html:193
+#: app/templates/fragments/manual_add_form.html:199
 msgid "Add to Collection"
 msgstr "Zur Sammlung hinzufügen"
 
@@ -11717,6 +11812,71 @@ msgstr "Ergebnis übernehmen"
 msgid "No matching Google Books magazine titles were found. Try a shorter publication title or use the exact-barcode links below."
 msgstr "Bei Google Books wurden keine passenden Zeitschriftentitel gefunden. Versuche einen kürzeren Titel oder nutze die Links zum genauen Barcode unten."
 
+#: app/templates/fragments/periodical_issue_fields.html:5
+msgid "Volume"
+msgstr "Jahrgang"
+
+#: app/templates/fragments/periodical_issue_fields.html:9
+msgid "Issue number"
+msgstr "Ausgabennummer"
+
+#: app/templates/fragments/periodical_issue_fields.html:13
+msgid "Issue date"
+msgstr "Erscheinungsdatum"
+
+#: app/templates/fragments/periodical_issue_fields.html:19
+msgid "Cover date / label"
+msgstr "Datum / Bezeichnung auf dem Cover"
+
+#: app/templates/fragments/periodical_issue_fields.html:20
+msgid "September 2026, Summer Special…"
+msgstr "September 2026, Sommer-Sonderheft …"
+
+#: app/templates/fragments/periodical_issue_form.html:23
+msgid "A corrected title changes the publication for all its issues. If you have a publication with that title already, only this issue moves there."
+msgstr ""
+
+#: app/templates/fragments/periodical_issue_form.html:34
+msgid "A volume, a number or a date is enough. For a month, a year or a season, use the cover date: May 2024, 2024, Spring 2024."
+msgstr ""
+
+#: app/templates/fragments/periodical_issue_form.html:36
+msgid "Title of a themed issue (optional)"
+msgstr ""
+
+#: app/templates/fragments/periodical_issue_form.html:55
+msgid "Add to"
+msgstr ""
+
+#: app/templates/fragments/periodical_issue_form.html:58
+msgid "My collection"
+msgstr ""
+
+#: app/templates/fragments/periodical_issue_form.html:68
+msgid "Add this issue"
+msgstr ""
+
+#: app/templates/fragments/periodical_publication_fields.html:9
+msgid "Choose one you have, or type a new title"
+msgstr ""
+
+#: app/templates/fragments/periodical_publication_fields.html:14
+msgid "ISSN (optional)"
+msgstr ""
+
+#: app/templates/fragments/periodical_publication_fields.html:23
+msgid "Look up title"
+msgstr ""
+
+#: app/templates/fragments/periodical_publication_fields.html:28
+#, python-format
+msgid "Found: %(title)s"
+msgstr ""
+
+#: app/templates/fragments/periodical_publication_fields.html:35
+msgid "Publisher (optional)"
+msgstr ""
+
 #: app/templates/fragments/periodical_scan_result.html:4
 msgid "Confirm the issue below"
 msgstr "Bestätige die Ausgabe unten"
@@ -11765,27 +11925,15 @@ msgstr "ISSN der Zeitschrift"
 msgid "This may differ from the 977-derived hint when a trusted result or the printed masthead proves otherwise."
 msgstr "Das kann vom Hinweis aus dem 977-Code abweichen, wenn ein verlässlicher Treffer oder das gedruckte Impressum etwas anderes belegt."
 
-#: app/templates/fragments/periodical_scan_result.html:71
-msgid "Volume"
-msgstr "Jahrgang"
+#: app/templates/fragments/periodical_scan_result.html:81
+msgid "Is it one of these issues?"
+msgstr ""
 
-#: app/templates/fragments/periodical_scan_result.html:75
-msgid "Issue number"
-msgstr "Ausgabennummer"
+#: app/templates/fragments/periodical_scan_result.html:84
+msgid "No, it is another issue"
+msgstr ""
 
-#: app/templates/fragments/periodical_scan_result.html:79
-msgid "Issue date"
-msgstr "Erscheinungsdatum"
-
-#: app/templates/fragments/periodical_scan_result.html:85
-msgid "Cover date / label"
-msgstr "Datum / Bezeichnung auf dem Cover"
-
-#: app/templates/fragments/periodical_scan_result.html:86
-msgid "September 2026, Summer Special…"
-msgstr "September 2026, Sommer-Sonderheft …"
-
-#: app/templates/fragments/periodical_scan_result.html:90
+#: app/templates/fragments/periodical_scan_result.html:92
 msgid "Add confirmed issue"
 msgstr "Bestätigte Ausgabe hinzufügen"
 
@@ -11890,17 +12038,17 @@ msgid "This read's journal entries changed since you asked, so nothing was delet
 msgstr "Die Tagebucheinträge dieser Lektüre haben sich seit deiner Anfrage geändert, daher wurde nichts gelöscht. Prüfe die Anzahl und lösche erneut."
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:440
+#: app/templates/fragments/scan_result.html:445
 msgid "wishlisted"
 msgstr "auf Wunschliste"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:456
+#: app/templates/fragments/scan_result.html:461
 msgid "duplicate"
 msgstr "doppelt"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:457
+#: app/templates/fragments/scan_result.html:462
 msgid "copy added"
 msgstr "Exemplar dazu"
 
@@ -11909,68 +12057,68 @@ msgid "promoted"
 msgstr "jetzt im Besitz"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:439
+#: app/templates/fragments/scan_result.html:444
 msgid "restored"
 msgstr "wiederhergestellt"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:442
+#: app/templates/fragments/scan_result.html:447
 msgid "lent"
 msgstr "verliehen"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:443
+#: app/templates/fragments/scan_result.html:448
 msgid "returned"
 msgstr "zurückgegeben"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:445
+#: app/templates/fragments/scan_result.html:450
 msgid "confirmed"
 msgstr "bestätigt"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:446
+#: app/templates/fragments/scan_result.html:451
 msgid "relocated"
 msgstr "umgezogen"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:448
+#: app/templates/fragments/scan_result.html:453
 msgid "found"
 msgstr "gefunden"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:447
+#: app/templates/fragments/scan_result.html:452
 msgid "elsewhere"
 msgstr "woanders"
 
 #: app/templates/fragments/recent_scans.html:2
 #: app/templates/fragments/scan_result.html:203
-#: app/templates/fragments/scan_result.html:449
+#: app/templates/fragments/scan_result.html:454
 msgid "not found"
 msgstr "nicht gefunden"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:451
+#: app/templates/fragments/scan_result.html:456
 msgid "already lent"
 msgstr "schon verliehen"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:452
+#: app/templates/fragments/scan_result.html:457
 msgid "not lent"
 msgstr "nicht verliehen"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:453
+#: app/templates/fragments/scan_result.html:458
 msgid "in Trash"
 msgstr "im Papierkorb"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:454
+#: app/templates/fragments/scan_result.html:459
 msgid "no longer here"
 msgstr "nicht mehr hier"
 
 #: app/templates/fragments/recent_scans.html:2
-#: app/templates/fragments/scan_result.html:458
+#: app/templates/fragments/scan_result.html:463
 msgid "error"
 msgstr "Fehler"
 
@@ -12110,7 +12258,7 @@ msgid "Shelf found only the title."
 msgstr ""
 
 #: app/templates/fragments/scan_check.html:48
-#: app/templates/fragments/scan_result.html:386
+#: app/templates/fragments/scan_result.html:391
 #, python-format
 msgid "Also in %(libraries)s"
 msgstr "Auch in %(libraries)s"
@@ -12280,123 +12428,127 @@ msgstr "Trotzdem speichern"
 msgid "as “Unresolved”, to complete later"
 msgstr "als „Ungeklärt“, zum späteren Ergänzen"
 
-#: app/templates/fragments/scan_result.html:272
+#: app/templates/fragments/scan_result.html:273
 msgid "Restored from Trash"
 msgstr "Aus dem Papierkorb wiederhergestellt"
 
-#: app/templates/fragments/scan_result.html:280
+#: app/templates/fragments/scan_result.html:281
 #, python-format
 msgid "Copy %(n)s is in Trash &mdash; restore it from the Trash page"
 msgstr "Exemplar %(n)s liegt im Papierkorb &mdash; stelle es auf der Papierkorb-Seite wieder her"
 
-#: app/templates/fragments/scan_result.html:284
+#: app/templates/fragments/scan_result.html:285
 #, python-format
 msgid "In Trash since %(date)s"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:284
+#: app/templates/fragments/scan_result.html:285
 #, python-format
 msgid "In Trash since %(date)s &mdash; restore it to lend, move or rate it"
 msgstr "Seit %(date)s im Papierkorb &mdash; zum Verleihen, Verschieben oder Bewerten erst wiederherstellen"
 
-#: app/templates/fragments/scan_result.html:286
+#: app/templates/fragments/scan_result.html:287
 msgid "It was not marked owned. Restore it, then scan it again if you have it now."
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:302
-#: app/templates/fragments/scan_result.html:304
+#: app/templates/fragments/scan_result.html:303
+#: app/templates/fragments/scan_result.html:305
 #, python-format
 msgid "%(type)s via manual"
 msgstr "%(type)s, von Hand eingetragen"
 
-#: app/templates/fragments/scan_result.html:302
-#: app/templates/fragments/scan_result.html:304
+#: app/templates/fragments/scan_result.html:303
+#: app/templates/fragments/scan_result.html:305
 #, python-format
 msgid "%(type)s via %(source)s"
 msgstr "%(type)s über %(source)s"
 
-#: app/templates/fragments/scan_result.html:306
+#: app/templates/fragments/scan_result.html:307
 msgid "Now owned &mdash; was on your wishlist"
 msgstr "Jetzt im Besitz &mdash; stand auf deiner Wunschliste"
 
-#: app/templates/fragments/scan_result.html:308
+#: app/templates/fragments/scan_result.html:309
 #, python-format
 msgid "Location: %(place)s, the default location of its series"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:316
-#: app/templates/fragments/scan_result.html:328
+#: app/templates/fragments/scan_result.html:317
+#: app/templates/fragments/scan_result.html:329
 msgid "Already in collection"
 msgstr "Schon in der Sammlung"
 
-#: app/templates/fragments/scan_result.html:322
+#: app/templates/fragments/scan_result.html:323
 msgid "+ Another copy"
 msgstr "+ Weiteres Exemplar"
 
-#: app/templates/fragments/scan_result.html:326
+#: app/templates/fragments/scan_result.html:327
 msgid "On your wishlist"
 msgstr "Auf deiner Wunschliste"
 
-#: app/templates/fragments/scan_result.html:326
+#: app/templates/fragments/scan_result.html:327
 msgid "In your collection, not marked owned"
 msgstr "In deiner Sammlung, aber nicht als im Besitz markiert"
 
-#: app/templates/fragments/scan_result.html:373
+#: app/templates/fragments/scan_result.html:371
+msgid "The barcode is now saved with this issue."
+msgstr ""
+
+#: app/templates/fragments/scan_result.html:378
 #, python-format
 msgid "All issues of %(title)s"
 msgstr ""
 
-#: app/templates/fragments/scan_result.html:379
+#: app/templates/fragments/scan_result.html:384
 #: app/templates/fragments/shelf_fill_result.html:14
 #: app/templates/fragments/shelf_fill_unplaced.html:17
 #, python-format
 msgid "Format: %(format)s"
 msgstr "Format: %(format)s"
 
-#: app/templates/fragments/scan_result.html:405
+#: app/templates/fragments/scan_result.html:410
 msgid "Added with title only &mdash; the title names console hardware, so no film or game lookup was attempted. Change the type on the item if that's wrong."
 msgstr "Nur mit Titel hinzugefügt &mdash; der Titel nennt Konsolen-Hardware, daher wurde nicht nach Film oder Spiel gesucht. Ändere den Typ am Eintrag, wenn das falsch ist."
 
-#: app/templates/fragments/scan_result.html:407
+#: app/templates/fragments/scan_result.html:412
 #, python-format
 msgid "Added with title only. Add an %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
 msgstr "Nur mit Titel hinzugefügt. Hinterlege den API-Schlüssel für %(provider)s unter <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Einstellungen</a> &rarr; Dienste, um Beschreibungen und Cover zu bekommen."
 
-#: app/templates/fragments/scan_result.html:407
+#: app/templates/fragments/scan_result.html:412
 #, python-format
 msgid "Added with title only. Add a %(provider)s API key in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Settings</a> &rarr; Integrations for descriptions and cover art."
 msgstr "Nur mit Titel hinzugefügt. Hinterlege den API-Schlüssel für %(provider)s unter <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Einstellungen</a> &rarr; Dienste, um Beschreibungen und Cover zu bekommen."
 
-#: app/templates/fragments/scan_result.html:409
+#: app/templates/fragments/scan_result.html:414
 #, python-format
 msgid "Added with title only &mdash; %(provider)s rejected the configured key."
 msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s hat den hinterlegten Schlüssel abgelehnt."
 
-#: app/templates/fragments/scan_result.html:411
+#: app/templates/fragments/scan_result.html:416
 #, python-format
 msgid "Added with title only &mdash; a metadata provider is rate-limiting us right now. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "Nur mit Titel hinzugefügt &mdash; ein Metadatendienst begrenzt gerade die Anfragen. Ergänze die Details auf der <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Bearbeitungsseite</a>."
 
-#: app/templates/fragments/scan_result.html:413
+#: app/templates/fragments/scan_result.html:418
 #, python-format
 msgid "Added with title only &mdash; could not reach %(provider)s. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s war nicht erreichbar. Ergänze die Details auf der <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Bearbeitungsseite</a>."
 
-#: app/templates/fragments/scan_result.html:415
+#: app/templates/fragments/scan_result.html:420
 #, python-format
 msgid "Added with title only &mdash; %(provider)s returned an error. Add the details on its <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">edit page</a>."
 msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s hat einen Fehler gemeldet. Ergänze die Details auf der <a href=\"%(edit_url)s\" class=\"text-shelf-accent2 hover:text-shelf-accent underline\">Bearbeitungsseite</a>."
 
-#: app/templates/fragments/scan_result.html:417
+#: app/templates/fragments/scan_result.html:422
 msgid "Added with title only &mdash; Shelf has no metadata source for this format yet."
 msgstr "Nur mit Titel hinzugefügt &mdash; für dieses Format hat Shelf noch keine Datenquelle."
 
-#: app/templates/fragments/scan_result.html:419
+#: app/templates/fragments/scan_result.html:424
 #, python-format
 msgid "Added with title only &mdash; no %(provider)s match for this barcode."
 msgstr "Nur mit Titel hinzugefügt &mdash; %(provider)s kennt diesen Barcode nicht."
 
-#: app/templates/fragments/scan_result.html:441
+#: app/templates/fragments/scan_result.html:446
 msgid "owned"
 msgstr "im Besitz"
 

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set heading = _('Publication and issue') if item else _('Add an issue by hand') %}
+{% block title %}{{ heading }} — Shelf{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-4">
+        {% if item %}
+        <a href="{{ base_path }}/item/{{ item.id }}" class="text-sm text-shelf-muted hover:text-shelf-text">&larr; {{ _('Back to item') }}</a>
+        {% else %}
+        <a href="{{ base_path }}/periodicals" class="text-sm text-shelf-muted hover:text-shelf-text">&larr; {{ _('Back to periodicals') }}</a>
+        {% endif %}
+    </div>
+    <h1 class="text-2xl font-bold mb-1">{{ heading }}</h1>
+    <p class="text-sm text-shelf-muted mb-6 wrap-anywhere">{% if item %}{{ item.title }}{% else %}{{ _('For a magazine or a journal without a barcode. The publication stays filled in, so you can add the next issue at once.') }}{% endif %}</p>
+
+    <div class="bg-shelf-card rounded-xl border border-shelf-border p-6 mb-6">
+        {% set issue_host = 'edit' if item else 'page' %}
+        {% include "fragments/periodical_issue_form.html" %}
+        {% if item and issue.barcode_ean %}
+        <p class="text-xs text-shelf-muted mt-4">{{ _('Barcode: %(code)s. It stays with this issue.', code=issue.barcode_ean ~ (issue.barcode_supplement or '')) }}</p>
+        {% endif %}
+    </div>
+
+    {% if not item %}
+    <div id="scan-results" class="space-y-3"></div>
+    {% endif %}
+</div>
+
+<script src="{{ base_path }}/static/js/periodical-issue.js"></script>
+{% endblock %}

@@ -17,6 +17,8 @@ The other scan modes (lend, return, move, inventory, lookup, quick rate) do not 
 
 Shelf decodes the ISSN from the 977 carrier and asks the ISSN Portal for the publication title and publisher. After a genuine miss it can try Crossref's journal metadata, accepting only an exact, checksum-valid ISSN. This is publication metadata, not proof of a particular issue or print edition; many magazines are not indexed by Crossref. A 2- or 5-digit barcode add-on is preserved separately.
 
+If Shelf has a publication with this ISSN already, the card proposes the title it has in Shelf, not the one from the register. A scan never renames a publication; see [Change an issue later](#change-an-issue-later). A title that does not belong to the ISSN is refused.
+
 The add-on is **not automatically treated as an issue number**. Publishers use serial variants and supplements differently, so Shelf asks you to confirm whichever issue information is actually printed on the copy:
 
 - volume;
@@ -42,6 +44,45 @@ If Shelf cannot add the issue, the card says why and keeps everything you typed.
 
 On **Shelf Fill**, a confirmed issue gets the shelf you are filling but no position on it. To place it, scan it again with its barcode's add-on.
 
+## Add an issue by hand
+
+Many academic journals and older magazines have no 977 barcode. Add their issues by hand:
+
+- **Explore → Periodicals → Add an issue by hand**;
+- the same button on the page of a publication, which fills in that publication;
+- **Scan → Add by hand**, with the media type **Magazine**.
+
+Choose a publication you have, or type a new title. Then give at least one of these:
+
+- a volume;
+- an issue number;
+- an issue date, when you know the full day;
+- a cover date, for anything less: `May 2024`, `2024` or `Spring 2024`.
+
+The ISSN, the publisher, the title of a themed issue and the location are optional. **Look up title** asks the same ISSN sources as a scan for the title and publisher, only when you press it. An ISSN with a wrong check digit is refused, and so is one that belongs to a publication with another title. If two of your publications have the same title, enter the ISSN of the one you mean.
+
+You can type `Vol. 2` or `No. 1`; Shelf keeps the figure. A volume `III` counts as the same as `3`; a single `C`, `D` or `M` is a letter.
+
+After you add an issue, the publication, the location and the choice between collection and wishlist stay, and the other fields are emptied for the next one. When you change the publication to another title, the ISSN and publisher that the form had filled in go, or change to the ISSN of the publication you choose. On **Periodicals → Add an issue by hand** you can type on at once; on Scan the barcode field is ready for the next scan instead.
+
+If Shelf already has the issue, it says so with a link. **+ Another copy** adds a second copy of an issue you own. A wish becomes owned, and an issue in Trash comes back, as with a scan. See [When two issues are the same](#when-two-issues-are-the-same).
+
+The title of a themed issue is saved as the item's subtitle, so search finds it.
+
+### Change an issue later
+
+On the item page of a magazine, press **Publication and issue** to change its publication, volume, number, dates or theme. This works for scanned issues too; the barcode stays. A magazine you added as a plain item gets its publication here.
+
+A corrected title changes the publication for all its issues, those in Trash too, as long as the ISSN stays or there is none. A title or ISSN that you leave alone is not saved, so a form that was open for a while does not undo what somebody else corrected. If you have a publication with the new title already, only this issue moves there. With the ISSN of another publication, type its title too.
+
+Shelf changes the item's title and year with the issue only if you have not written your own. A publication that has no issue left after such a change is removed.
+
+### Scan its barcode later
+
+If an issue you added by hand has a barcode after all, scan it. When you confirm the same volume and number, the same number and year, or the same date, Shelf saves the barcode with your issue and adds no second one. When it cannot tell, the card asks **Is it one of these issues?** and lists them. After you choose one, or **No, it is another issue**, a scan with the add-on finds the issue at once.
+
+Shelf looks among the issues of the same publication, by ISSN or title. If you typed a very different title, correct the title on the card first.
+
 ## Barcode identity
 
 The 13-digit 977 carrier can be shared by many issues. Shelf therefore does not store it in the ordinary UPC field, which must be unique within your library.
@@ -52,7 +93,26 @@ Instead, each periodical issue keeps its own:
 - optional 2/5-digit supplement;
 - confirmed issue metadata.
 
-A full carrier+supplement is the strongest duplicate identity. Without that, Shelf can fall back to publication + volume + issue number or publication + issue date during confirmation. Two issues that both have a full carrier+supplement, and differ in it, are always separate, even with the same number or date.
+### When two issues are the same
+
+A full carrier+supplement is the strongest duplicate identity. Without that, two issues of one publication are the same when one of these agrees and nothing else contradicts it:
+
+- volume and issue number;
+- issue number and year, which can come from the cover date;
+- the full issue date.
+
+A cover date, a volume or a number alone is not enough. Only when you enter the very same thing twice, such as `Spring 2024` and again `Spring 2024`, does Shelf say that it has the issue already. Even then a wish stays a wish, and the issue you add to your collection by hand is a second one. A cover date without a year, such as `Summer Special`, never tells that two issues are the same, and at a scan no cover date alone does.
+
+At a scan the card asks **Is it one of these issues?** when it finds none for sure, but an issue of the publication could be the one:
+
+- an issue you added by hand, without a barcode, if nothing contradicts it;
+- an issue that was scanned before, if at least one of the two scans came without the add-on, nothing contradicts it, and the volume, the number or the cover date is the same.
+
+Choose the issue, and it gets the barcode, add-on, volume, number and dates it lacks. A wish becomes owned. **No, it is another issue** adds a new one.
+
+Shelf does not ask when you add an issue by hand; in doubt it adds a second one. If you have one twice, delete the one you do not need. The [Duplicates page](items.md#duplicates-and-merging) leaves magazines out, so they cannot be merged there.
+
+Two issues with a different year, volume or number are always separate. Two issues that both have a full carrier+supplement, and differ in it, are always separate, even with the same number or date.
 
 When scanning an issue already in Shelf, a full carrier+supplement resolves directly. A carrier-only scan identifies the publication but **never claims to identify one concrete stored issue**, even if there happens to be only one today. That keeps a camera scan which omitted the add-on from turning the next issue into a false duplicate.
 
@@ -64,7 +124,7 @@ An issue you already own is left as it is. An issue in Trash is restored when yo
 
 ## Browse a publication
 
-Open **Explore → Periodicals** from the navigation bar to see continuing publications. Each publication page lists its concrete issues, newest first where dates are known, while retaining issue numbers and barcode supplements separately.
+Open **Explore → Periodicals** from the navigation bar to see continuing publications. Each publication page lists its concrete issues, newest first. Issues sort by their full date if all issues of that year have one, otherwise by year, volume and number. If some issues of a year have a number but no volume, and the numbers run on through the year, the number alone decides. Issue numbers and barcode supplements are kept separately.
 
 ## Physical copies
 

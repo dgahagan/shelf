@@ -1,0 +1,21 @@
+{# The fields that tell one issue from the next: the confirm card of a scan and the
+   form for an issue typed by hand. `issue` holds the values. No ids: a page can hold
+   two cards (G327). `data-per-issue` is what a save by hand empties. #}
+<label class="block">
+    <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Volume') }}</span>
+    <input name="volume" data-per-issue{% if issue_host == 'page' and issue.publication_title %} autofocus{% endif %} value="{{ issue.volume or '' }}" placeholder="{{ _('Optional') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
+</label>
+<label class="block">
+    <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Issue number') }}</span>
+    <input name="issue_number" data-per-issue value="{{ issue.issue_number or '' }}" placeholder="{{ _('Optional') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
+</label>
+<label class="block">
+    <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Issue date') }}</span>
+    <input name="issue_date" data-per-issue type="date"
+           value="{% if issue.issue_date and issue.issue_date|length >= 10 %}{{ issue.issue_date[:10] }}{% endif %}"
+           class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
+</label>
+<label class="block">
+    <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Cover date / label') }}</span>
+    <input name="cover_date_label" data-per-issue value="{{ issue.cover_date_label or '' }}" placeholder="{{ _('September 2026, Summer Special…') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
+</label>

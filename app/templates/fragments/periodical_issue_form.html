@@ -1,0 +1,70 @@
+{# An issue of a magazine or journal, typed by hand (#312). `issue_host` is where:
+   - 'panel': **Add by hand** on Scan, with the type Magazine. Add or Wishlist is the
+     page's own switch, as for the other form of the panel;
+   - 'page': /periodicals/add;
+   - 'edit': /periodicals/issue/<id>, with `item`.
+   A page holds one such form. The answer to an add is a card above the older ones;
+   a refusal goes to the message place, and nothing typed is lost. After a save
+   periodical-issue.js empties the `data-per-issue` fields, so the next issue of the
+   same publication can follow. #}
+<form data-issue-form="{{ issue_host }}"
+      {% if issue_host == 'edit' %}
+      hx-post="{{ base_path }}/api/periodicals/issues/{{ item.id }}" hx-swap="none"
+      {% else %}
+      hx-post="{{ base_path }}/api/periodicals/issues" hx-target="#scan-results" hx-swap="afterbegin"
+      {% if issue_host == 'panel' %}hx-include="#scan-mode, #default-tags, #default-reading-status"{% endif %}
+      {% endif %}
+      class="space-y-3">
+    {% include "fragments/periodical_publication_fields.html" %}
+    {% if issue_host == 'edit' and issue.publication_id %}
+    {# As the form was opened: a title or ISSN left alone is not saved over a newer one. #}
+    <input type="hidden" name="drawn_title" value="{{ issue.publication_title }}">
+    <input type="hidden" name="drawn_issn" value="{{ issue.issn or '' }}">
+    <p class="text-xs text-shelf-muted">{{ _('A corrected title changes the publication for all its issues. If you have a publication with that title already, only this issue moves there.') }}</p>
+    {% endif %}
+    <datalist id="periodical-publications">
+        {% for p in publications %}
+        <option value="{{ p.title }}">{% if p.issn %}ISSN {{ p.issn }}{% endif %}</option>
+        {% endfor %}
+    </datalist>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {% include "fragments/periodical_issue_fields.html" %}
+    </div>
+    <p class="text-xs text-shelf-muted">{{ _('A volume, a number or a date is enough. For a month, a year or a season, use the cover date: May 2024, 2024, Spring 2024.') }}</p>
+    <label class="block">
+        <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Title of a themed issue (optional)') }}</span>
+        <input type="text" name="theme" data-per-issue maxlength="500" value="{{ issue.theme or '' }}"
+               class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+    </label>
+
+    {% if issue_host != 'edit' %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="block">
+            <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Location') }}</span>
+            <select name="location_id"{% if issue_host == 'page' %} id="location"{% endif %}
+                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                <option value="">{{ _('No location') }}</option>
+                {% for loc in locations or [] %}
+                <option value="{{ loc.id }}">{{ loc.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% if issue_host == 'page' %}
+        <label class="block">
+            <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Add to') }}</span>
+            <select name="mode" id="scan-mode"
+                    class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                <option value="add">{{ _('My collection') }}</option>
+                <option value="wishlist">{{ _('Wishlist') }}</option>
+            </select>
+        </label>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div data-issue-message></div>
+    <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+        {% if issue_host == 'edit' %}{{ _('Save') }}{% else %}{{ _('Add this issue') }}{% endif %}
+    </button>
+</form>

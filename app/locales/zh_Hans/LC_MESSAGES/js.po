@@ -342,20 +342,20 @@ msgstr "已同步到 Hardcover"
 msgid "Connection failed"
 msgstr "连接失败"
 
-#: static/js/components-item.js:709 static/js/intake.js:423
+#: static/js/components-item.js:721 static/js/intake.js:423
 msgid "Author(s)"
 msgstr "作者"
 
-#: static/js/components-item.js:712
+#: static/js/components-item.js:724
 msgid "Publisher"
 msgstr ""
 
-#: static/js/components-item.js:719
+#: static/js/components-item.js:731
 #, python-brace-format
 msgid "Copied fields from {title} — edit anything below before adding."
 msgstr "已从 {title} 复制字段——添加前可在下方修改。"
 
-#: static/js/components-item.js:768 static/js/components-item.js:772
+#: static/js/components-item.js:780 static/js/components-item.js:784
 msgid "Could not copy from that item."
 msgstr "无法从该条目复制。"
 

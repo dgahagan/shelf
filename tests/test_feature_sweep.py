@@ -32,7 +32,7 @@ _URL_ATTRS = {"href", "action", "src", "hx-get", "hx-post", "hx-put", "hx-patch"
 # Features with at least one gated URL or client name in the body of a page
 # that stays on (nav tab links excluded), with everything on and the seed
 # below. Why the rest are absent:
-# - store, music, periodicals, shelf_fill, intake: nothing in a page body
+# - store, music, shelf_fill, intake: nothing in a page body
 #   that stays on reaches their gated routes. They appear only as nav tabs,
 #   which nav.visible_tabs filters and the negative half still reads. Photo
 #   Intake's and Discogs' Settings cards are configuration only.
@@ -50,6 +50,7 @@ SWEPT = frozenset({
                   # admin is reading the census book)
     "komga",      # item page komga-item.js (client)
     "lending",    # item page check-in form, Settings borrower forms
+    "periodicals",  # the form for an issue in Scan's Add by hand
     "romm",       # Browse card action, item page romm-item.js (client)
     "series",     # item page /series link, Home's Series card
     "share",      # Settings create/revoke forms, /share/{token} Open link

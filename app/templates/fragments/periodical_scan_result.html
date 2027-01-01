@@ -67,25 +67,27 @@
         </div>
 
         <div class="space-y-3">
-            <label class="block">
-                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Volume') }}</span>
-                <input name="volume" value="{{ typed.volume or '' }}" placeholder="{{ _('Optional') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-            </label>
-            <label class="block">
-                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Issue number') }}</span>
-                <input name="issue_number" value="{{ typed.issue_number or '' }}" placeholder="{{ _('Optional') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-            </label>
-            <label class="block">
-                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Issue date') }}</span>
-                <input name="issue_date" type="date"
-                       value="{% if candidate.issue_date and candidate.issue_date|length >= 10 %}{{ candidate.issue_date[:10] }}{% endif %}"
-                       class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-            </label>
-            <label class="block">
-                <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Cover date / label') }}</span>
-                <input name="cover_date_label" value="{{ typed.cover_date_label or '' }}" placeholder="{{ _('September 2026, Summer Special…') }}" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-            </label>
+            {% with issue = {"volume": typed.volume, "issue_number": typed.issue_number,
+                             "issue_date": candidate.issue_date, "cover_date_label": typed.cover_date_label} %}
+            {% include "fragments/periodical_issue_fields.html" %}
+            {% endwith %}
         </div>
+
+        {# Issues typed by hand have no barcode, and one scanned without its add-on
+           says only which magazine it is. Without an answer the confirm asks, unless
+           what is typed above rules every one of them out or finds it for sure. #}
+        {% if known %}
+        <label class="block">
+            <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Is it one of these issues?') }}</span>
+            <select name="join" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
+                <option value="">{{ _('Choose…') }}</option>
+                <option value="new"{% if typed.join == 'new' %} selected{% endif %}>{{ _('No, it is another issue') }}</option>
+                {% for one in known %}
+                <option value="{{ one.item_id }}"{% if typed.join == one.item_id|string %} selected{% endif %}>{{ one.title }}{% if one.theme %}: {{ one.theme }}{% endif %}{% for more in (one.cover_date_label or one.issue_date, one.location_name) if more and more not in one.title %} · {{ more }}{% endfor %}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
 
         <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Add confirmed issue') }}</button>
     </form>

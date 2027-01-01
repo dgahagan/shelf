@@ -65,7 +65,8 @@ def _publication():
 
 
 def _title(typed):
-    return f"{typed['publication_title']} — No. {typed['issue_number']}"
+    volume = f"Vol. {typed['volume']} " if typed.get("volume") else ""
+    return f"{typed['publication_title']} — {volume}No. {typed['issue_number']}"
 
 
 def _cards(pg, where):
@@ -249,7 +250,7 @@ def test_a_wrong_issn_keeps_what_was_typed(open_page, where, live_server):
 
     corrected = _publication()
     _fill(card, corrected)
-    _answered(pg, card, "added", f"Added: {_title(corrected)[:50]}")
+    _answered(pg, card, "added", f"Added: {_title({**typed, **corrected})[:50]}")
     assert len(_filed(live_server, code)) == 1
     assert_page_quiet(pg)
 

@@ -446,6 +446,9 @@ anywhere else switches you to Add mode so the panel is there when you land.
 - **Media type** is yours to choose — every type Shelf supports, including
   the music formats and magazines. There is no "Auto" here: that means
   "detect it from the barcode", and there is no barcode to detect from.
+- With the type **Magazine** the panel asks for the publication, volume, number and
+  date instead, while Periodicals is on. See
+  [Add an issue by hand](periodicals.md#add-an-issue-by-hand).
 - **ISBN or barcode** is optional. Type one and Shelf files it correctly on
   its own — an ISBN goes in the ISBN column, a UPC in the UPC column.
 - **Wishlist mode** works here too: switch the Scan page to Wishlist and what

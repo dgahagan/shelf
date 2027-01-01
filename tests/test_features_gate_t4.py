@@ -6,9 +6,8 @@ duplicating them. See GOTCHAS G73 (store.js's offline queue), G117
 (anonymous /api/ requests never reach the gate; a session fixture is
 required), G80 (a task that adds tests restamps README.md's badges itself).
 
-Some features here have no gated route beyond their page (`stats`,
-`periodicals`) — for those, only the disabled-page response is exercised;
-there is no API or htmx-fragment route under the flag to test against.
+`stats` has no gated route beyond its page, so only the disabled-page response
+is exercised for it.
 """
 
 from unittest.mock import AsyncMock, patch
@@ -84,9 +83,9 @@ def test_music_enabled_serves_normally(admin_client):
 
 
 # --- periodicals ----------------------------------------------------------
-# Only /periodicals and /periodicals/{id} are gated (both full pages) — no
-# JSON-403 or htmx-toast case exists under this flag; the assist/confirm
-# routes stay ungated by design (core Scan's 977 flow).
+# The pages, and the routes for an issue typed by hand (their htmx answers are in
+# tests/test_periodical_by_hand.py). The assist/confirm routes stay ungated by
+# design (core Scan's 977 flow).
 
 
 def test_periodicals_page_disabled(admin_client):
@@ -238,7 +237,7 @@ def test_periodicals_confirm_unaffected_by_every_feature_off(editor_client, db):
     off(*FEATURES)
     disabled = editor_client.post(
         "/api/periodicals/confirm",
-        data={"raw_barcode": "9770161737015", "publication_title": "Scientific American",
+        data={"raw_barcode": "9770036873008", "publication_title": "Scientific American",
               "issue_number": "2"},
     )
 

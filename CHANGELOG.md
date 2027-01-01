@@ -4,6 +4,31 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.183.0] - 2026-12-31
+
+### Added
+
+- **Add an issue of a magazine or a journal by hand**, without a barcode: from the Periodicals page, from the page of a
+  publication, or in **Add by hand** on Scan with the type Magazine. Enter the publication and a volume, a number or a
+  date, which can be a month, a year or a season such as Spring 2024. The publication stays filled in for the next issue.
+  Asked for by [@morcousw](https://github.com/morcousw) in [#312](https://github.com/dgahagan/shelf/issues/312).
+- **Publication and issue** on the page of a magazine changes its publication, volume, number and dates, also for one you
+  scanned. A corrected title changes the publication for all its issues. A magazine you added as a plain item gets its
+  publication there.
+- If you later scan the barcode of an issue you added by hand, Shelf saves it with that issue, or asks if it cannot tell.
+  It also asks about an issue you scanned before, if at least one of the scans had no add-on, nothing contradicts,
+  and the volume, the number or the cover date is the same.
+  [Periodicals](docs/user-guide/periodicals.md#add-an-issue-by-hand) has the details.
+
+### Changed
+
+- The title of a new issue names its volume too: *Vol. 2 No. 1*. Titles you already have stay until you change the issue.
+- Without a full barcode, Shelf takes two issues for the same one only if volume and number, number and year, or the full
+  date agree and nothing else contradicts it, or if you enter the very same thing twice, such as only *No. 37*.
+- A scan no longer renames a publication. The card proposes the title you have for its ISSN, and refuses another one.
+- Arranging a shelf by issue, and the page of a publication, sort issues with and without a full date together. The year
+  can come from the cover date.
+
 ## [0.182.0] - 2026-12-31
 
 Shelf now tells you more about its own updates: what you would get before you update, and that it was updated after.
@@ -11495,6 +11520,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.183.0]: https://github.com/dgahagan/shelf/releases/tag/v0.183.0
 [0.182.0]: https://github.com/dgahagan/shelf/releases/tag/v0.182.0
 [0.181.1]: https://github.com/dgahagan/shelf/releases/tag/v0.181.1
 [0.181.0]: https://github.com/dgahagan/shelf/releases/tag/v0.181.0

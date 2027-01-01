@@ -2316,8 +2316,11 @@ def test_a_typed_title_walks_manual_add_through_to_the_item_page(
         # No `auto` option on the panel's media type — it is the user's
         # choice to make, not a detection to defer.
         pg.select_option("#manual-media-type", "magazine")
+        # Magazine opens the form for an issue, with the same text as its publication.
+        expect(pg.locator('[name="publication_title"]')).to_have_value(title)
+        pg.get_by_role("button", name="Add it without a publication").click()
 
-        submit_btn = panel.locator('button[type="submit"]')
+        submit_btn = panel.get_by_role("button", name="Add to Collection")
         with pg.expect_response(lambda r: "/api/items/manual" in r.url and r.ok):
             submit_btn.click()
 

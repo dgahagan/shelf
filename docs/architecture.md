@@ -3012,9 +3012,17 @@ not grow a column per family:
   adopt its first ISSN. So same-titled editions — the US and UK *Wired* —
   stay separate publications.
   An issue is recognised by its full barcode (EAN and add-on), else by volume
-  and number, else by date. When the scan and a stored issue both have a full
-  barcode and the two differ, number and date cannot match them: numbers restart
-  every year, and the match may mark a wish as owned.
+  and number, by full date, or by number and year. Anything less matches only the
+  same entry made twice, and then buys no wish and gives no barcode. Two full barcodes that differ, or a year, volume or number that both
+  give and that differs, make two issues: numbers restart every year, and the
+  match may mark a wish as owned (`periodical_records.find_duplicate_issue`).
+  An issue has two dates: `issue_date`, a full day, and `cover_date_label`, the
+  words on the cover ("Spring 2024"), which also gives the year. The title of a
+  themed issue is `items.subtitle`. A merge moves the issue to a kept magazine
+  that has none, and otherwise gives it a barcode it lacks and, if the two do not
+  contradict each other, the parts it lacks (`periodical_records.reparent`).
+  `periodical_records.set_times` gives the time by which the issues of one
+  publication sort, on its page and when a shelf is arranged by issue.
   The family is named rather than hardcoded to `magazine` so journals and
   newspapers can join it without every consumer being rewritten.
 
@@ -3331,6 +3339,30 @@ a retail UPC and neither produces a plain `items` row:
   the same dispatch, so it renders the card. A confirm there files the issue on the
   shelf without a position; Shelf Fill places only an owned issue rescanned with its
   add-on (the `duplicate` card).
+  **An issue without a barcode** (#312) is typed on `/periodicals/add` or in Scan's
+  Add by hand and posted to `/api/periodicals/issues`; `/periodicals/issue/{item_id}`
+  edits one, scanned or not, and gives a plain magazine its publication. These
+  routes belong to the Periodicals feature, while the 977 flow stays on without it.
+  Both ways of adding go through `services/periodical_issues.file_issue`, so a
+  duplicate, a wish and an issue in Trash get one answer. An add fills in what
+  a publication lacks and never renames it, and refuses the ISSN of a publication
+  with another title. In an edit another title with the same ISSN, or with none
+  stored, renames the publication, unless one with that title is here: then the
+  issue moves there (`periodical_issues._publication_after_edit`). Only this form
+  renames: a scan's card proposes the stored title, and its confirm refuses another
+  one. `drawn_title` and `drawn_issn` keep an old form from undoing a rename. Refusals go to the form's own
+  message place. The editor role is read again under the write lock
+  (`membership.actor_may_edit`). **Look up title** uses `periodical_scan.resolve_issn`,
+  the lookup of a scan.
+  A later scan of such an issue joins it: a confirm that matches it saves the
+  barcode there. If nothing matches for sure, but an issue here could be the
+  scanned one, the confirm is refused with a question, and its `join` field carries
+  the answer (`periodical_records.issues_to_ask_about`). That is an issue without a
+  barcode that nothing contradicts, or one scanned before
+  (`could_be_scanned_again`): not two add-ons, nothing contradicts, and the volume,
+  number or label agrees. The question is part of the confirm card, so it reaches
+  every way that ends in that card; the API answers `needs_choice` before it. After `new` only an
+  issue with this very barcode is the same one.
 - **Discogs** (`services/discogs.py`) is optional exact-pressing enrichment on
   an existing Music item. `routers/music.py` searches concrete releases and
   validates a chosen release before `services/discogs_selection.py` stores only
@@ -5441,7 +5473,7 @@ claim is left to the cascade (`UNIQUE (item_id)`, one claim per item).
 Up Next rows move through `up_next.reparent`, after the reading states are
 folded, because it reads the folded status (see *Households → Personal state*).
 The packing-list row moves through `trip.reparent`.
-`romm_records`, `komga_records`, `periodical_issues` and the `music_*` tables
+`romm_records`, `komga_records` and the `music_*` tables
 are deliberately left to the cascade — each keys a single item by design.
 
 Each media family that needed its own page got its own router rather than more

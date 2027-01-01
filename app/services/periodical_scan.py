@@ -33,6 +33,16 @@ def _scan_payload(serial: periodicals.PeriodicalBarcode, metadata: dict | None =
     }
 
 
+async def resolve_issn(issn: str, client: httpx.AsyncClient) -> provider_result.ProviderResult:
+    """The publication of a checksum-valid ISSN: the ISSN Portal, then Crossref."""
+    result = await issn_portal.lookup(issn, client)
+    # Only a real HTTP404 or well-formed200 miss may ask another provider.
+    # Invalid input, refused HTTP responses and provider failures never cascade.
+    if result.outcome == "no_match" and result.status in (200, 404):
+        result = await crossref_journals.lookup(issn, client)
+    return result
+
+
 async def resolve_barcode(
     raw: str,
     client: httpx.AsyncClient,
@@ -49,11 +59,7 @@ async def resolve_barcode(
     if serial is None:
         return provider_result.no_match("periodical_barcode")
 
-    result = await issn_portal.lookup(serial.issn, client)
-    # Only a real HTTP404 or well-formed200 miss may ask another provider.
-    # Invalid input, refused HTTP responses and provider failures never cascade.
-    if result.outcome == "no_match" and result.status in (200, 404):
-        result = await crossref_journals.lookup(serial.issn, client)
+    result = await resolve_issn(serial.issn, client)
     if result.found:
         metadata = result.payload if isinstance(result.payload, dict) else {}
         return result.with_payload(_scan_payload(serial, metadata))

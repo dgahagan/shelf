@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from app import i18n
-from app.services import item_copies, series_number
+from app.services import item_copies, periodical_records, series_number
 
 
 def _table_exists(db, name: str) -> bool:
@@ -28,15 +28,21 @@ def _optional_metadata(db, rows: list[dict]) -> None:
 
     if _table_exists(db, "periodical_issues"):
         issue_rows = db.execute(
-            f"SELECT item_id, issue_date, issue_number FROM periodical_issues "
+            f"SELECT item_id, publication_id, issue_date, cover_date_label, volume, issue_number FROM periodical_issues "
             f"WHERE item_id IN ({marks})",
             ids,
         ).fetchall()
-        by_item = {row["item_id"]: row for row in issue_rows}
+        published = {row["item_id"]: row["publish_year"] for row in rows}
+        by_item = {row["item_id"]: {**dict(row), "publish_year": published[row["item_id"]]}
+                   for row in issue_rows}
+        periodical_records.set_times(list(by_item.values()))
         for row in rows:
             extra = by_item.get(row["item_id"])
             if extra:
                 row["issue_date"] = extra["issue_date"]
+                row["in_time"] = extra["in_time"]
+                row["in_volume"] = extra["in_volume"]
+                row["volume"] = periodical_records.comparable_volume(extra)
                 row["issue_number"] = extra["issue_number"]
 
     if _table_exists(db, "music_releases"):
@@ -65,6 +71,9 @@ def direct_copies(db, location_id: int) -> list[dict]:
     result = [dict(row) for row in rows]
     for row in result:
         row["issue_date"] = None
+        row["in_time"] = None
+        row["in_volume"] = None
+        row["volume"] = None
         row["issue_number"] = None
         row["release_date"] = None
     _optional_metadata(db, result)
@@ -128,8 +137,11 @@ _SORT_KEYS = {
         row["copy_id"],
     ),
     "issue": lambda row: (
-        row.get("issue_date") or _year_key(row),
+        row.get("in_time") or _year_key(row),
+        _issue_number(row.get("in_volume")),
         _issue_number(row.get("issue_number")),
+        row.get("issue_date") or "",
+        _issue_number(row.get("volume")),
         (row.get("title") or "").casefold(),
         row["copy_id"],
     ),

@@ -1,0 +1,40 @@
+{# The publication part of the form for an issue typed by hand. **Look up title**
+   replaces it whole. Edit has no publisher field, because the item page's own
+   form has one; a looked-up publisher still goes to a new publication. #}
+<div data-publication-fields class="space-y-3">
+    <label class="block">
+        <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Publication') }}</span>
+        <input type="text" name="publication_title" required maxlength="500" list="periodical-publications" autocomplete="off"
+               {% if issue_host == 'page' and not issue.publication_title and not lookup_error %}autofocus{% endif %}
+               value="{{ issue.publication_title or '' }}" placeholder="{{ _('Choose one you have, or type a new title') }}"
+               class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+    </label>
+    <div class="flex items-end gap-2">
+        <label class="block flex-1 min-w-0">
+            <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('ISSN (optional)') }}</span>
+            <input type="text" name="publication_issn" maxlength="20" autocomplete="off"
+                   value="{{ issue.issn or '' }}" placeholder="1234-567X"
+                   class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden font-mono">
+        </label>
+        <button type="button" id="issn-look-up"
+                hx-get="{{ base_path }}/api/periodicals/publication?issue_host={{ issue_host }}"
+                hx-include="closest [data-publication-fields]" hx-target="closest [data-publication-fields]"
+                hx-swap="outerHTML" hx-sync="closest form:drop"
+                class="shrink-0 px-3 py-2 bg-shelf-hover text-shelf-text rounded-lg text-sm">{{ _('Look up title') }}</button>
+    </div>
+    {% if lookup_error %}
+    <p role="alert" class="text-sm text-shelf-error">{{ lookup_error }}</p>
+    {% elif lookup_found %}
+    <p role="alert" class="text-sm text-shelf-success wrap-anywhere" data-lookup-found>{{ _('Found: %(title)s', title=issue.publication_title) }}</p>
+    {% endif %}
+    <input type="hidden" name="language" value="{{ issue.language or '' }}">
+    {% if issue_host == 'edit' %}
+    <input type="hidden" name="publisher" value="{{ issue.publisher or '' }}">
+    {% else %}
+    <label class="block">
+        <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Publisher (optional)') }}</span>
+        <input type="text" name="publisher" maxlength="500" value="{{ issue.publisher or '' }}"
+               class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+    </label>
+    {% endif %}
+</div>

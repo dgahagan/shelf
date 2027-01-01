@@ -92,6 +92,7 @@ PAGES = (
     ("up next", "/up-next", None),
     ("trip suggestions", "/trip?plan=1", None),
     ("version", "/settings/version", None),
+    ("issue by hand", "/periodicals/add", None),
     # Five pages that are only worth measuring with a row on them: `walk_rows`
     # seeds the rows and `SHOWN` names the element that proves they are drawn.
     ("labels", "/labels", None),

@@ -660,6 +660,15 @@ document.addEventListener('alpine:init', function () {
             // Only the panel host binds this; the card's media type is fixed
             // by the scan and rendered server-side.
             mediaType: '',
+            // On the panel a magazine gets the form for an issue (scan.html), while
+            // Periodicals is on and nobody asked for the plain one.
+            hasIssueForm: false, plainMagazine: false,
+            get showsIssueForm() {
+                return this.hasIssueForm && this.mediaType === 'magazine' && !this.plainMagazine;
+            },
+            get showsPlainMagazine() {
+                return this.hasIssueForm && this.mediaType === 'magazine' && this.plainMagazine;
+            },
             init() {
                 var self = this;
                 rootEl = this.$el;
@@ -672,8 +681,9 @@ document.addEventListener('alpine:init', function () {
                 // the copy picker on every card; and one window listener per
                 // instance would mean opening the panel mutates every card's
                 // form.
-                isPanel = rootEl.dataset.manualHost === 'panel';
+                isPanel = !!rootEl.querySelector('[data-manual-host="panel"]');
                 if (!isPanel) return;
+                this.hasIssueForm = !!rootEl.querySelector('[data-issue-panel]');
 
                 try {
                     creatorLabels = JSON.parse(rootEl.dataset.creatorLabels || '{}');
@@ -698,6 +708,8 @@ document.addEventListener('alpine:init', function () {
                     var title = rootEl.querySelector('[name="title"]');
                     if (title) title.value = d.title || '';
                     if (d.media_type) self.setMediaType(d.media_type);
+                    var publication = rootEl.querySelector('[name="publication_title"]');
+                    if (publication && d.title) publication.value = d.title;
                     if (title) title.focus();
                 });
             },

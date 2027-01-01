@@ -458,6 +458,9 @@ def test_the_callers_that_are_not_automatic():
         ("services/komga_records.py", "SYNC"),
         ("services/komga_records.py", "SYNC"),
         ("services/komga_records.py", "SYNC"),
+        ("services/periodical_issues.py", "NOT_A_JOIN"),  # an issue's title and dates
+        ("services/periodical_issues.py", "NOT_A_JOIN"),
+        ("services/periodical_issues.py", "NOT_A_JOIN"),
         ("services/romm_records.py", "SYNC"),
         ("services/romm_records.py", "SYNC"),
     ]

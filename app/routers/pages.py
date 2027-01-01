@@ -38,7 +38,7 @@ from app.services import update_check
 from app.services import up_next
 from app.services import user_settings
 from app.services import tags as tags_svc
-from app.services import price_alerts
+from app.services import periodical_records, price_alerts
 from app.services import tiling
 from app.services import buy_links as buy_links_svc
 from app.services import custom_links as custom_links_svc
@@ -49,7 +49,7 @@ from app.services import local_day, wrapups
 from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
 from app.routers import journal as journal_routes
-from app.routers import related_media
+from app.routers import periodicals, related_media
 from app.services import copy_departures, item_copies, item_template, item_write
 from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
@@ -302,6 +302,9 @@ async def scan(
                 or {}
             ).items()
         }
+        # The other form of the panel, for the type Magazine (#312).
+        issue_form = (periodicals.issue_form(db, like=candidate)
+                      if features.feature_enabled("periodicals") else {})
     return request.app.state.templates.TemplateResponse(
         request,
         "scan.html",
@@ -310,7 +313,7 @@ async def scan(
          "manual_open": add == "manual", "manual_prefill": manual_prefill,
          "off_scan_modes": features.disabled_scan_modes(),
          "seed_mode": seed_mode, "seed_code": seed_code, "seed_location": seed_location,
-         "status_label_sets": _status_label_sets()},
+         "status_label_sets": _status_label_sets(), **issue_form},
     )
 
 
@@ -485,6 +488,8 @@ async def item_detail(
         price_line = price_alerts.price_line(db, item_id) if item["wishlisted"] else None
         buy_links = buy_links_svc.for_item(db, item) if item["wishlisted"] else []
         custom_links = custom_links_svc.for_item(db, item, item_authors)
+        periodical_issue = (periodical_records.issue_of(db, item_id)
+                            if features.feature_enabled("periodicals") else None)
 
     return request.app.state.templates.TemplateResponse(
         request,
@@ -526,6 +531,7 @@ async def item_detail(
             "price_line": price_line,
             "buy_links": buy_links,
             "custom_links": custom_links,
+            "periodical_issue": periodical_issue,
         },
     )
 

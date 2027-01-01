@@ -259,7 +259,8 @@
     <div class="flex-1 min-w-0 wrap-anywhere">
         {# Statuses with a title link #}
         {% if status in ('added', 'wishlisted', 'duplicate', 'copy_added', 'checked_out', 'returned', 'moved', 'confirmed', 'relocated', 'found', 'marked_read', 'already_checked_out', 'not_checked_out', 'elsewhere', 'promoted', 'restored', 'in_trash', 'copy_left') %}
-        <p class="font-medium truncate" data-scan-title>
+        {# An issue's number is at the end of its title, where `truncate` would cut it off. #}
+        <p class="font-medium{% if not whole_title %} truncate{% endif %}" data-scan-title>
             {# An item in Trash has no page to link to — /item/<id> bounces to Browse. #}
             {% if item_id and status != 'in_trash' %}<a href="{{ base_path }}/item/{{ item_id }}" class="hover:text-shelf-accent2">{{ title }}</a>
             {% else %}{{ title }}{% endif %}
@@ -364,6 +365,10 @@
             {{ _('Add it by hand') }}
         </button>
         {% endif %}
+        {% endif %}
+
+        {% if barcode_joined %}
+        <p class="text-xs text-shelf-muted mt-1" data-testid="scan-barcode-joined">{{ _('The barcode is now saved with this issue.') }}</p>
         {% endif %}
 
         {# A magazine's own publication. No data-scan-* attribute, so the toast is
