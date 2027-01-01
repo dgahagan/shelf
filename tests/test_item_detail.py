@@ -32,6 +32,20 @@ class TestRecordFooter:
         assert "Updated 20" in html
         assert "via Audiobookshelf" in html
         assert "Source:" not in html
+        assert 'data-testid="item-actions"' not in html  # a viewer gets no empty row
+
+
+class TestItemActions:
+    def test_the_buttons_come_before_the_facts(self, editor_client, db):
+        item_id = _insert_item(db, title="Action Book", isbn="9789000020041")
+        db.commit()
+
+        html = editor_client.get(f"/item/{item_id}").text
+
+        actions = html.index('data-testid="item-actions"')
+        facts = html.index("grid grid-cols-2", actions)
+        for label in ("Edit", "Add another like this", "Delete"):
+            assert re.search(rf">\s*{label}\s*</", html[actions:facts]), label
 
 
 class TestWishlistBadge:

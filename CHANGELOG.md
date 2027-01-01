@@ -4,6 +4,14 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Item page: Edit, Add another like this and Delete stand under the title**, above the details. Before, they came after
+  the synopsis, the reading history and the loans, so you had to scroll down to them. Proposed in
+  [#369](https://github.com/dgahagan/shelf/issues/369).
+
 ## [0.195.0] - 2027-01-01
 
 ### Changed

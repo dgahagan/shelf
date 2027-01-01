@@ -88,6 +88,32 @@
                 </p>
                 {% endif %}
 
+                <!-- Actions -->
+                {% if user and user.role in ('admin', 'editor') %}
+                <div class="flex flex-wrap gap-2 sm:gap-3 mt-4 mb-6" data-testid="item-actions">
+                    <a href="{{ base_path }}/item/{{ item.id }}/edit{% if back.key %}?from={{ back.key }}{% endif %}" class="px-3 sm:px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
+                        {{ _('Edit') }}
+                    </a>
+                    {% if item.media_type in music_media_types and feature_on('music') %}
+                    <a href="{{ base_path }}/music/item/{{ item.id }}" class="px-3 sm:px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">
+                        {{ _('Music') }}
+                    </a>
+                    {% endif %}
+                    {% if item.media_type == 'magazine' and feature_on('periodicals') %}
+                    <a href="{{ base_path }}/periodicals/issue/{{ item.id }}" class="px-3 sm:px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">
+                        {{ _('Publication and issue') }}
+                    </a>
+                    {% endif %}
+                    <a href="{{ base_path }}/scan?add=manual&from={{ item.id }}" class="px-3 sm:px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">
+                        {{ _('Add another like this') }}
+                    </a>
+                    <button hx-delete="{{ base_path }}/api/items/{{ item.id }}" hx-confirm="{{ _("Move '%(title)s' to Trash?", title=item.title) }}" hx-swap="none" data-after-request="goto-browse"
+                            class="px-3 sm:px-4 py-2 bg-shelf-error/20 text-shelf-error rounded-lg text-sm hover:bg-shelf-error/30 transition-colors">
+                        {{ _('Delete') }}
+                    </button>
+                </div>
+                {% endif %}
+
                 <div class="grid grid-cols-2 gap-x-8 gap-y-2 text-sm mb-6">
                     {% if item.media_type %}
                     <div><span class="text-shelf-muted">{{ _('Type:') }}</span> {{ (_(media_types[item.media_type]) if item.media_type in media_types else item.media_type) }}</div>
@@ -443,34 +469,6 @@
                     {% endif %}
                 </div>
                 {% endif %}
-
-                <!-- Actions -->
-                <div class="flex flex-wrap gap-3">
-                    {% if user and user.role in ('admin', 'editor') %}
-                    <a href="{{ base_path }}/item/{{ item.id }}/edit{% if back.key %}?from={{ back.key }}{% endif %}" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
-                        {{ _('Edit') }}
-                    </a>
-                    {% if item.media_type in music_media_types and feature_on('music') %}
-                    <a href="{{ base_path }}/music/item/{{ item.id }}" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">
-                        {{ _('Music') }}
-                    </a>
-                    {% endif %}
-                    {% if item.media_type == 'magazine' and feature_on('periodicals') %}
-                    <a href="{{ base_path }}/periodicals/issue/{{ item.id }}" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">
-                        {{ _('Publication and issue') }}
-                    </a>
-                    {% endif %}
-                    <a href="{{ base_path }}/scan?add=manual&from={{ item.id }}" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">
-                        {{ _('Add another like this') }}
-                    </a>
-                    {% endif %}
-                    {% if user and user.role in ('admin', 'editor') %}
-                    <button hx-delete="{{ base_path }}/api/items/{{ item.id }}" hx-confirm="{{ _("Move '%(title)s' to Trash?", title=item.title) }}" hx-swap="none" data-after-request="goto-browse"
-                            class="px-4 py-2 bg-shelf-error/20 text-shelf-error rounded-lg text-sm hover:bg-shelf-error/30 transition-colors">
-                        {{ _('Delete') }}
-                    </button>
-                    {% endif %}
-                </div>
 
                 <p class="mt-4 pt-4 border-t border-shelf-border text-xs text-shelf-muted" data-testid="record-footer">
                     {{ _('Added %(date)s', date=item.created_at[:10]) }} · {{ _('Updated %(date)s', date=item.updated_at[:10]) }}{% if item.source %} · {{ _('via %(source)s', source=source_label(item.source)) }}{% endif %}

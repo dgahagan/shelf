@@ -8973,7 +8973,7 @@ msgstr ""
 
 #: app/templates/item_detail.html:464
 msgid "Add another like this"
-msgstr "Ähnlichen Eintrag hinzufügen"
+msgstr "Ähnliches hinzufügen"
 
 #: app/templates/item_detail.html:468
 #, python-format
