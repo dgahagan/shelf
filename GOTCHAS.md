@@ -6197,9 +6197,10 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
 
 ## G127 — When an E2E test drives Browse's filter controls, or relies on a filter being restored
 
-- **Rule:** At mobile width the filter `<select>`s (Type, Location, Sort, …)
-  are folded away and not visible, so `select_option` times out. To make
-  Browse run a swap at both widths, use the grid/list toggle
+- **Rule:** The filter `<select>`s are folded behind **Filters** at every
+  width (Type and Sort only at mobile width) and not visible, so
+  `select_option` times out: call `keep_filters_open(page)` before the page
+  loads. To make Browse run a swap without them, use the grid/list toggle
   (`[data-testid='view-list']` / `view-grid`), which stays visible. And a
   filter that arrived **in the URL** — a link from an item page, a bookmark —
   is not written to `sessionStorage` (`shelf-browse-qs`) until some swap runs:

@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.conftest import assert_page_clean, insert_item, keep_filters_open
 
 pytestmark = pytest.mark.e2e
 
@@ -21,10 +21,9 @@ def test_platform_filter_oob_combinations_clear_and_history(live_server, authed_
     finally:
         conn.close()
     page = authed_page
+    keep_filters_open(page)
     page.set_viewport_size({'width': width, 'height': 844})
     page.goto(f"{live_server['url']}/browse?q=Facet")
-    if width < 640:
-        page.get_by_text('Filters', exact=True).click()
     facet = page.get_by_role('combobox', name='RomM platform', exact=True)
     with page.expect_response(lambda r: '/api/search?' in r.url):
         facet.select_option(prefix + '11')
@@ -40,12 +39,8 @@ def test_platform_filter_oob_combinations_clear_and_history(live_server, authed_
     expect(page.locator(f'a[data-item-id="{second}"]')).to_have_count(1)
     assert 'romm_platform=' in page.url
     page.reload()
-    if width < 640:
-        page.get_by_text('Filters', exact=True).click()
     expect(facet).to_have_value(prefix + '22')
     page.goto(f"{live_server['url']}/browse?romm_platform=stale-{prefix}")
-    if width < 640:
-        page.get_by_text('Filters', exact=True).click()
     expect(facet).to_have_value('stale-' + prefix)
     expect(facet.locator('option:checked')).to_contain_text('(0)')
     with page.expect_response(lambda r: '/api/search?' in r.url):

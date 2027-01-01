@@ -373,6 +373,7 @@ def test_the_bell_says_it_in_its_own_panel_only(go):
 
 
 STATUS = "select[name=reading_status]"
+FILTERS = "button[aria-controls=filter-panel]"
 
 
 @FAILURES
@@ -380,6 +381,7 @@ def test_a_browse_filter_that_fails_says_so_and_keeps_its_value(live_server, go,
     insert_item(live_server["data_dir"], title="Filter Failure Book", reading_status="read")
     page = go("/browse")
     page.wait_for_load_state("networkidle")
+    page.locator(FILTERS).click()
     _fail(page, "**/api/search*", failure)
     with _failed(page, "/api/search", failure):
         page.locator(STATUS).first.select_option("read")
@@ -443,6 +445,7 @@ def test_a_filter_changed_again_before_its_answer_stays_quiet(live_server, go):
     insert_item(live_server["data_dir"], title="Quick Filter Book", reading_status="read")
     page = go("/browse")
     page.wait_for_load_state("networkidle")
+    page.locator(FILTERS).click()
     held = []
 
     def hold_the_first(route):

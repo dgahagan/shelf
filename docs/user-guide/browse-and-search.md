@@ -81,7 +81,13 @@ per-browser, it will not follow you back to the desktop.
 
 ## Filters
 
-Filter chips along the top, all combinable:
+Search, **Type** and the sort order are always on the page; on a phone, only
+Search is. Press **Filters**, or the `f` key, for the rest. Browse remembers in this
+browser whether you left the panel open.
+
+A filter that is on always shows as a chip above the results, also while the
+panel is closed: press its **×** to remove it. The number on **Filters** says how
+many are on. All filters combine:
 
 | Filter | Values |
 |---|---|

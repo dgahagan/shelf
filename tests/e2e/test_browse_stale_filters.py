@@ -58,9 +58,11 @@ def _chips(pg):
 
 
 def _open_filter_row(pg):
-    """At 390 px the filter row is folded behind its button (G127)."""
-    if pg.viewport_size["width"] < 640:
-        pg.get_by_role("button", name=re.compile(r"^Filters")).click()
+    """Most filters are folded behind their button (G127) until somebody opens them."""
+    button = pg.locator("button[aria-controls=filter-panel]")
+    expect(button).to_have_attribute("aria-expanded", re.compile("true|false"))
+    if button.get_attribute("aria-expanded") == "false":
+        button.click()
 
 
 def _change_sort(pg, value="title_asc"):

@@ -18,6 +18,7 @@ from tests.e2e.conftest import (
     assert_page_quiet,
     attach_page_guard,
     insert_item,
+    keep_filters_open,
     open_bulk_actions,
     scoped_connect,
 )
@@ -470,6 +471,7 @@ def test_browse_filters_by_digitization_inside_a_place_and_clears(live_server, a
         _put(data, item, bin_)
     _put(data, left, garage)
 
+    keep_filters_open(page)
     page.goto(f"{live_server['url']}/browse?q=Digi+E2E+Filter")
     page.wait_for_load_state("networkidle")
     grid = page.locator("#item-grid")
@@ -595,6 +597,7 @@ def test_feature_off_removes_the_controls_and_keeps_a_bookmarked_filter(server_f
     left = _cd(data, "Off left")
     page.on("dialog", lambda dialog: dialog.accept())
 
+    keep_filters_open(page)
     page.goto(f"{base}/item/{marked}")
     expect(page.get_by_test_id("digitization-section")).to_be_visible()
     page.goto(f"{base}/browse?q=Digi+E2E+Off")

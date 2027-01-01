@@ -7278,8 +7278,8 @@ msgid "Toggle select mode"
 msgstr "开关选择模式"
 
 #: app/templates/base.html:204
-msgid "Toggle filters (mobile)"
-msgstr "显示/隐藏筛选（移动端）"
+msgid "Toggle filters"
+msgstr "显示/隐藏筛选"
 
 #: app/templates/base.html:205 app/templates/fragments/item_grid.html:61
 msgid "Clear all filters"

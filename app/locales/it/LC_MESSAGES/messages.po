@@ -7308,8 +7308,8 @@ msgid "Toggle select mode"
 msgstr "Attiva/disattiva selezione"
 
 #: app/templates/base.html:204
-msgid "Toggle filters (mobile)"
-msgstr "Mostra/nascondi filtri (mobile)"
+msgid "Toggle filters"
+msgstr "Mostra/nascondi filtri"
 
 #: app/templates/base.html:205 app/templates/fragments/item_grid.html:61
 msgid "Clear all filters"

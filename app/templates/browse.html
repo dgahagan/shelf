@@ -196,7 +196,7 @@
     </div>
 
     <!-- Header + Filters -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div class="flex flex-col gap-3 mb-6">
         <!-- flex-wrap: the h1 is whitespace-nowrap and carries the item count,
              so this row's width grows with the number of digits in it -- a
              4-digit collection overflowed a 320px viewport while a 1-digit one
@@ -296,55 +296,68 @@
                     aria-label="{{ _('Surprise me: open a random item from these results') }}"
                     title="{{ _('Open a random item from these results') }}"
                     class="shrink-0 px-3 py-1 rounded-lg text-xs border border-shelf-border bg-shelf-card text-shelf-muted hover:border-shelf-accent/50 transition-colors">{{ _('Surprise me') }}</button>
+            <div x-show="viewMode === 'grid'" class="w-full sm:w-auto sm:ml-auto min-w-0 max-w-full no-print">
+                {% include "fragments/cover_size_control.html" %}
+            </div>
         </div>
-        <div x-show="viewMode === 'grid'" class="min-w-0 max-w-full no-print">
-            {% include "fragments/cover_size_control.html" %}
-        </div>
-        <!-- Filters: shown inline on large screens, collapsible on small -->
-        <div class="flex items-center gap-2 sm:hidden">
-            <button @click="filtersOpen = !filtersOpen"
-                    class="flex items-center gap-1.5 px-3 py-2 bg-shelf-card border border-shelf-border rounded-lg text-sm text-shelf-muted hover:text-shelf-text transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+        {% set f = initial_filters or {} %}
+        <!-- The controls used most. The other filters fold into the panel below; the chips
+             under it name every filter that is on, so a folded panel hides none. -->
+        <div class="flex flex-wrap items-center gap-2">
+            <input type="search" name="q" data-testid="search-input" aria-label="{{ filter_label('q') }}" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
+                   x-model="searchQuery"
+                   @input="followSearch()"
+                   hx-get="{{ base_path }}/api/search" hx-trigger="input delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
+                   hx-include="{{ filter_includes('q') }}"
+                   class="flex-1 min-w-[min(10rem,100%)] bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+            <button type="button" @click="toggleFilters()" :aria-expanded="filtersOpen" aria-controls="filter-panel"
+                    :class="filtersOpen ? 'bg-shelf-accent/20 text-shelf-accent2' : 'bg-shelf-card text-shelf-muted hover:text-shelf-text'"
+                    class="flex items-center gap-1.5 px-3 py-2 border border-shelf-border rounded-lg text-sm transition-colors">
+                <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
                 <span>{{ _('Filters') }}</span>
                 <span x-show="filterPills.length > 0" class="bg-shelf-accent text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center" x-text="filterPills.length"></span>
             </button>
-            <!-- Search always visible on mobile -->
-            <input type="search" name="q" data-testid="search-input" aria-label="{{ filter_label('q') }}" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
-                   x-model="searchQuery"
-                   @input="followSearch()"
-                   hx-get="{{ base_path }}/api/search" hx-trigger="input delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
-                   hx-include="{{ filter_includes('q') }}"
-                   class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden flex-1 min-w-0">
+            <!-- On a phone Type and Sort fold too, so the covers start higher. -->
+            <div :class="filtersOpen ? 'flex' : 'hidden sm:flex'" class="w-full sm:w-auto min-w-0 max-w-full flex-wrap items-center gap-2">
+                <!-- Media Type Filter -->
+                <select id="type-filter" name="media_type_filter" aria-label="{{ filter_label('media_type_filter') }}" data-clears-filter="media_types_filter"
+                        hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
+                        hx-include="{{ filter_includes('media_type_filter') }}"
+                        class="flex-1 sm:flex-initial min-w-32 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                    <option value="" {{ 'selected' if not f.media_type_filter else '' }}>{{ _('All Types') }} ({{ type_total }})</option>
+                    {% for key, label in media_types.items() %}
+                    {% set count = type_counts.get(key, 0) %}
+                    {% if count > 0 or f.media_type_filter == key %}
+                    <option value="{{ key }}" {{ 'selected' if f.media_type_filter == key else '' }}>{{ _(label) }} ({{ count }})</option>
+                    {% endif %}
+                    {% endfor %}
+                    {# A key that is no type any more stays selected. Never through _(): it is a query-string value. #}
+                    {% if f.media_type_filter and f.media_type_filter not in media_types %}
+                    <option value="{{ f.media_type_filter }}" selected>{{ f.media_type_filter }} (0)</option>
+                    {% endif %}
+                </select>
+
+                <!-- Sort -->
+                <select name="sort" aria-label="{{ filter_label('sort') }}"
+                        hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
+                        hx-include="{{ filter_includes('sort') }}"
+                        class="flex-1 sm:flex-initial min-w-32 bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                    {# The order of a search, so there is nothing to choose without one. browse.js moves to it and back. #}
+                    <option value="best" :disabled="!searchQuery" {{ 'selected' if f.sort == 'best' else '' }}>{{ _('Best Match') }}</option>
+                    <option value="newest" {{ 'selected' if f.sort == 'newest' or not f.sort else '' }}>{{ _('Most Recent') }}</option>
+                    <option value="oldest" {{ 'selected' if f.sort == 'oldest' else '' }}>{{ _('Oldest First') }}</option>
+                    <option value="title_asc" {{ 'selected' if f.sort == 'title_asc' else '' }}>{{ _('Title A–Z') }}</option>
+                    <option value="title_desc" {{ 'selected' if f.sort == 'title_desc' else '' }}>{{ _('Title Z–A') }}</option>
+                    {# Re-rendered out of band by every page-1 search (filter_counts_oob.html). #}
+                    <option id="sort-option-author" value="author" {{ 'selected' if f.sort == 'author' else '' }}>{{ _(browse_creator_label(f.media_type_filter)) }}</option>
+                    <option value="year_desc" {{ 'selected' if f.sort == 'year_desc' else '' }}>{{ _('Year (Newest)') }}</option>
+                    <option value="year_asc" {{ 'selected' if f.sort == 'year_asc' else '' }}>{{ _('Year (Oldest)') }}</option>
+                    <option value="rating" {{ 'selected' if f.sort == 'rating' else '' }}>{{ _('Your Rating') }}</option>
+                    <option value="series" {{ 'selected' if f.sort == 'series' else '' }}>{{ _('Series') }}</option>
+                </select>
+            </div>
         </div>
-        <div :class="filtersOpen ? 'flex' : 'hidden sm:flex'" class="min-w-0 max-w-full flex-wrap items-center gap-3">
-            <!-- Search (hidden on mobile since it's shown above) -->
-            <input type="search" name="q" data-testid="search-input" aria-label="{{ filter_label('q') }}" placeholder="{{ _('Search...') }}" value="{{ initial_query or '' }}"
-                   x-model="searchQuery"
-                   @input="followSearch()"
-                   hx-get="{{ base_path }}/api/search" hx-trigger="input delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
-                   hx-include="{{ filter_includes('q') }}"
-                   class="hidden sm:block bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden w-48">
-
-            {% set f = initial_filters or {} %}
-            {% include "fragments/romm_platform_filter.html" %}
-            <!-- Media Type Filter -->
-            <select id="type-filter" name="media_type_filter" aria-label="{{ filter_label('media_type_filter') }}" data-clears-filter="media_types_filter"
-                    hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
-                    hx-include="{{ filter_includes('media_type_filter') }}"
-                    class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-                <option value="" {{ 'selected' if not f.media_type_filter else '' }}>{{ _('All Types') }} ({{ type_total }})</option>
-                {% for key, label in media_types.items() %}
-                {% set count = type_counts.get(key, 0) %}
-                {% if count > 0 or f.media_type_filter == key %}
-                <option value="{{ key }}" {{ 'selected' if f.media_type_filter == key else '' }}>{{ _(label) }} ({{ count }})</option>
-                {% endif %}
-                {% endfor %}
-                {# A key that is no type any more stays selected. Never through _(): it is a query-string value. #}
-                {% if f.media_type_filter and f.media_type_filter not in media_types %}
-                <option value="{{ f.media_type_filter }}" selected>{{ f.media_type_filter }} (0)</option>
-                {% endif %}
-            </select>
-
+        <div id="filter-panel" x-show="filtersOpen" x-cloak class="flex flex-wrap items-center gap-3 p-3 [&_select]:max-w-full bg-shelf-card/50 border border-shelf-border rounded-lg">
             <!-- Multiple media types (an alternative to the single Type control) -->
             <details class="relative">
                 <summary class="cursor-pointer text-sm text-shelf-muted">{{ _('Select multiple types') }}</summary>
@@ -500,31 +513,15 @@
                 {% endif %}
             </select>
 
-            <!-- Sort -->
-            <select name="sort" aria-label="{{ filter_label('sort') }}"
-                    hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
-                    hx-include="{{ filter_includes('sort') }}"
-                    class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
-                {# The order of a search, so there is nothing to choose without one. browse.js moves to it and back. #}
-                <option value="best" :disabled="!searchQuery" {{ 'selected' if f.sort == 'best' else '' }}>{{ _('Best Match') }}</option>
-                <option value="newest" {{ 'selected' if f.sort == 'newest' or not f.sort else '' }}>{{ _('Most Recent') }}</option>
-                <option value="oldest" {{ 'selected' if f.sort == 'oldest' else '' }}>{{ _('Oldest First') }}</option>
-                <option value="title_asc" {{ 'selected' if f.sort == 'title_asc' else '' }}>{{ _('Title A–Z') }}</option>
-                <option value="title_desc" {{ 'selected' if f.sort == 'title_desc' else '' }}>{{ _('Title Z–A') }}</option>
-                {# Re-rendered out of band by every page-1 search (filter_counts_oob.html). #}
-                <option id="sort-option-author" value="author" {{ 'selected' if f.sort == 'author' else '' }}>{{ _(browse_creator_label(f.media_type_filter)) }}</option>
-                <option value="year_desc" {{ 'selected' if f.sort == 'year_desc' else '' }}>{{ _('Year (Newest)') }}</option>
-                <option value="year_asc" {{ 'selected' if f.sort == 'year_asc' else '' }}>{{ _('Year (Oldest)') }}</option>
-                <option value="rating" {{ 'selected' if f.sort == 'rating' else '' }}>{{ _('Your Rating') }}</option>
-                <option value="series" {{ 'selected' if f.sort == 'series' else '' }}>{{ _('Series') }}</option>
-            </select>
+            <!-- RomM platform: last, because its slot is there when empty too -->
+            {% include "fragments/romm_platform_filter.html" %}
         </div>
     </div>
 
     {% if households and households|length > 1 %}
     {# A scope, not a filter (browse_filters.RIDERS): every control's hx-include
        carries it, browse.js reads it by name. Exactly one element, outside the
-       mobile-folded filter row. #}
+       folding filter panel. #}
     <label class="flex items-center gap-2 mb-4 text-sm text-shelf-muted cursor-pointer w-fit">
         <input type="checkbox" name="all_libraries" value="1" data-testid="all-libraries-toggle"
                {{ 'checked' if all_libraries else '' }}

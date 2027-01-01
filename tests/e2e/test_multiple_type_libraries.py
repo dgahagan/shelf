@@ -3,7 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import ADMIN_USERNAME, assert_page_clean, attach_page_guard, scoped_connect
+from tests.e2e.conftest import ADMIN_USERNAME, assert_page_clean, attach_page_guard, scoped_connect, keep_filters_open
 from tests.e2e.test_multiple_type_filter import login, open_types, selected
 from tests.e2e.test_multiple_type_filter import server as server
 
@@ -50,6 +50,7 @@ def test_selected_types_and_oob_counts_follow_real_library_switching(server, sec
     page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
     page.on("response", lambda response: server_errors.append(response.status) if response.status >= 500 else None)
     try:
+        keep_filters_open(page)
         login(page, server)
         for index, (library_id, own, foreign) in enumerate((
             (1, server["ids"], second_multi_library["items"]),
@@ -63,7 +64,7 @@ def test_selected_types_and_oob_counts_follow_real_library_switching(server, sec
             assert {int(value) for value in page.locator('a[data-item-id]').evaluate_all(
                 '(nodes) => nodes.map(node => node.dataset.itemId)',
             )} == {own["book"], own["dvd"]}
-            open_types(page, width)
+            open_types(page)
             assert selected(page) == ["book", "dvd"]
             with page.expect_response(lambda response: "/api/search?" in response.url):
                 page.locator("#multi-type-filter").select_option(["dvd", "cd"])

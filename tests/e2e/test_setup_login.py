@@ -2,7 +2,7 @@
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean, attach_page_guard
+from tests.e2e.conftest import assert_page_clean, attach_page_guard, keep_filters_open
 
 
 pytestmark = pytest.mark.e2e
@@ -99,6 +99,7 @@ def _filter_browse(pg):
 def test_an_expired_htmx_request_lands_on_the_sign_in_page(live_server, authed_page, path, act):
     """An Add on Scan keeps its page instead: test_scan_queue.py."""
     pg = authed_page
+    keep_filters_open(pg)
     pg.goto(live_server["url"] + path)
     pg.wait_for_load_state("networkidle")
     # Records a sign-in form pasted into the old page, however briefly.
