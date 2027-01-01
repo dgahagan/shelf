@@ -10,7 +10,7 @@ before the click, never a networkidle wait after one.
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import insert_item
+from tests.e2e.conftest import insert_item, keep_filters_open
 
 pytestmark = pytest.mark.e2e
 
@@ -23,6 +23,7 @@ def _reset_browse_storage(page, base_url):
 def test_status_filter_words_follow_type_and_chip_reads_watched(live_server, authed_page):
     insert_item(live_server["data_dir"], title="Status Label Disc", media_type="dvd", isbn=None)
     page = authed_page
+    keep_filters_open(page)
     _reset_browse_storage(page, live_server["url"])
     page.goto(f"{live_server['url']}/browse")
     page.wait_for_load_state("networkidle")

@@ -1659,6 +1659,14 @@ def _wait_held(pg, held, n=1):
 # ---------------------------------------------------------------------------
 
 
+def keep_filters_open(pg) -> None:
+    """Load every page as a reader who left Browse's filter panel open.
+
+    It starts folded at every width; browse.js remembers the choice in this key.
+    """
+    pg.add_init_script("localStorage.setItem('shelf-filters-open', '1')")
+
+
 def insert_read(data_dir: Path, item_id: int, count: int = 1, user_id: int | None = None,
                 outcome: str = "finished", started: str = "2026-01-01",
                 ended: str = "2026-01-15") -> None:

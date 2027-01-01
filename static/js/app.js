@@ -1250,8 +1250,7 @@ window.shelfTrapTab = function(container, event) {
             e.preventDefault();
             // Shortcut help is a fixed overlay: keep focus out from under it.
             if (modal && !modal.classList.contains('hidden')) return;
-            // Browse renders two [name="q"] inputs and hides one per breakpoint;
-            // a closed <details> keeps a rect but refuses focus. Take the first
+            // A closed <details> keeps a rect but refuses focus. Take the first
             // candidate that is rendered and actually takes focus.
             var qs = document.querySelectorAll('[name="q"]');
             for (var i = 0; i < qs.length; i++) {

@@ -19,6 +19,7 @@ from tests.e2e.conftest import (
     assert_page_quiet,
     attach_page_guard,
     insert_item,
+    keep_filters_open,
     open_bulk_actions,
 )
 from tests.e2e.test_browse_stale_filters import _chips
@@ -89,6 +90,7 @@ def test_browse_filters_by_disc_format_and_clears(live_server, authed_page, own_
     insert_item(data, title="DiscFmt Plain", media_type="dvd", disc_format="dvd")
     insert_item(data, title="DiscFmt Bluray", media_type="dvd", disc_format="bluray")
 
+    keep_filters_open(page)
     page.goto(f"{live_server['url']}/browse")
     page.wait_for_load_state("networkidle")
     grid = page.locator("#item-grid")
@@ -255,6 +257,7 @@ def test_the_filter_leaves_with_the_last_format_and_returns_with_the_next(server
     insert_item(data, title="DiscFmt Unspecified", media_type="dvd")
 
     # No film has a format; the filter shows only because the address names one.
+    keep_filters_open(page)
     page.goto(f"{base}/browse?disc_format=uhd")
     slot = page.locator("#disc-format-control")
     expect(page.locator("#disc-format-filter")).to_have_value("uhd")

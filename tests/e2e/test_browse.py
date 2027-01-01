@@ -11,6 +11,7 @@ from tests.e2e.conftest import (
     assert_page_clean,
     attach_page_guard,
     insert_item,
+    keep_filters_open,
 )
 
 pytestmark = pytest.mark.e2e
@@ -142,13 +143,10 @@ def test_browse_clear_all_filters_drops_restore(live_server, authed_page):
 
 
 def test_browse_search_survives_other_filter_change_on_narrow_viewport(live_server, authed_page):
-    """Issue #8 defect 3: the mobile and desktop search boxes both use name='q'.
-    A q input's own hx-include omits [name='q'], so typing alone is fine — but
-    every OTHER control's hx-include matches BOTH inputs, sending 'q=typed&q='.
-    Starlette's QueryParams.get() returns the LAST duplicate, so on a narrow
-    viewport (where the user types into the mobile box and the desktop box stays
-    empty) changing any other filter silently wiped the search. Both inputs are
-    now x-model bound to one value, so the duplicates always agree."""
+    """Issue #8 defect 3: Browse had a mobile and a desktop search box, both
+    name='q'. Every OTHER control's hx-include matched both, sending
+    'q=typed&q=', and the last, empty one won: changing any other filter on a
+    narrow viewport silently wiped the search. There is one box now."""
     insert_item(live_server["data_dir"], title="Narrow Foundation", media_type="book", isbn="9780009990052")
     insert_item(live_server["data_dir"], title="Narrow Neuromancer", media_type="book", isbn="9780009990069")
 
@@ -164,7 +162,7 @@ def test_browse_search_survives_other_filter_change_on_narrow_viewport(live_serv
     expect(grid).to_contain_text("Narrow Foundation")
     expect(grid).not_to_contain_text("Narrow Neuromancer")
 
-    # Now change a different filter — its hx-include picks up both q inputs.
+    # Now change a different filter — its hx-include picks up the search box.
     # On a narrow viewport the filter panel is collapsed behind a toggle.
     authed_page.get_by_role("button", name="Filters").click()
     authed_page.locator("select#type-filter").select_option("book")
@@ -709,6 +707,7 @@ def test_browse_language_filter_narrows_and_composes(live_server, authed_page):
                 media_type="dvd", isbn="9780007770021", language="de")
     insert_item(live_server["data_dir"], title="Sprachprobe English",
                 media_type="book", isbn="9780000777003", language="en")
+    keep_filters_open(authed_page)
     authed_page.goto(f"{live_server['url']}/browse")
     authed_page.wait_for_load_state("networkidle")
 
@@ -737,6 +736,7 @@ def test_browse_language_filter_separates_the_chinese_scripts(live_server, authe
     insert_item(live_server["data_dir"], title="Hans Probe Titel",
                 media_type="book", isbn="9780007770045", language="zh-Hans")
     authed_page.set_viewport_size({"width": 1280, "height": 900})
+    keep_filters_open(authed_page)
     authed_page.goto(f"{live_server['url']}/browse")
     authed_page.wait_for_load_state("networkidle")
 
@@ -852,6 +852,57 @@ def test_the_select_tip_takes_no_clicks(authed_page, live_server):
         [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
     )
     assert not hit.strip().startswith("Tap items to select them")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_browse_filter_panel_is_folded_and_remembers_being_opened(live_server, authed_page, width):
+    """Search stays on the page, with Type and Sort beside it from sm up; the
+    rest is one press away. A folded panel still says how many filters are on."""
+    page = authed_page
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(f"{live_server['url']}/browse?owned=1")
+    button = page.locator("button[aria-controls='filter-panel']")
+    owned = page.locator("#owned-filter")
+    expect(button).to_have_attribute("aria-expanded", "false")
+    expect(button).to_contain_text("1")
+    expect(owned).to_be_hidden()
+    expect(page.locator("[data-testid='search-input']")).to_be_visible()
+    chip = page.locator("[data-remove-filter='owned']")
+    expect(chip).to_be_visible()  # a filter that is on shows without the panel
+    beside = page.locator("#type-filter, select[name='sort']")
+    for control in beside.all():
+        expect(control).to_be_visible(visible=width >= 640)
+    button.click()
+    expect(owned).to_be_visible()
+    for control in beside.all():
+        expect(control).to_be_visible()
+    page.reload()
+    expect(button).to_have_attribute("aria-expanded", "true")
+    expect(owned).to_be_visible()
+    button.click()
+    page.reload()
+    expect(button).to_have_attribute("aria-expanded", "false")
+    expect(owned).to_be_hidden()
+    with page.expect_response(lambda r: "/api/search" in r.url):
+        chip.click()
+    expect(chip).to_have_count(0)
+    expect(owned).to_have_value("")
+
+
+def test_the_type_control_keeps_its_width_after_a_filter(live_server, authed_page):
+    """A search re-renders Type out of band: its copy carries the same classes."""
+    insert_item(live_server["data_dir"], title="Steady Type", media_type="book", isbn="9780009991207")
+    page = authed_page
+    page.set_viewport_size({"width": 390, "height": 800})
+    keep_filters_open(page)
+    page.goto(f"{live_server['url']}/browse")
+    types = page.locator("#type-filter")
+    expect(types).to_be_visible()
+    before = types.bounding_box()["width"]
+    with page.expect_response(lambda r: "/api/search" in r.url):
+        types.select_option("book")
+    expect(page.locator("[data-remove-filter='media_type_filter']")).to_be_visible()
+    assert abs(types.bounding_box()["width"] - before) < 1
 
 
 def test_browse_sort_by_series(isolated_sort_session):

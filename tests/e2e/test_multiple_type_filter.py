@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 
 from tests.e2e.conftest import (
     ADMIN_PASSWORD, ADMIN_USERNAME, _boot_server, _run_setup_wizard,
-    assert_page_clean, attach_page_guard, insert_item,
+    assert_page_clean, attach_page_guard, insert_item, keep_filters_open,
 )
 
 pytestmark = pytest.mark.e2e
@@ -34,9 +34,7 @@ def login(page, server):
     page.wait_for_url(server["url"] + "/")
 
 
-def open_types(page, width):
-    if width < 640:
-        page.get_by_text("Filters", exact=True).click()
+def open_types(page):
     page.get_by_text("Select multiple types", exact=True).click()
 
 
@@ -49,9 +47,10 @@ def test_oob_types_chips_view_sort_keyboard_reload_and_restore(server, browser, 
     ctx = browser.new_context(locale="en-US", viewport={"width": width, "height": 844})
     try:
         page = attach_page_guard(ctx.new_page())
+        keep_filters_open(page)
         login(page, server)
         page.goto(server["url"] + "/browse?q=Multi&language=eng")
-        open_types(page, width)
+        open_types(page)
         with page.expect_response(lambda r: "/api/search?" in r.url):
             page.locator('#multi-type-filter').select_option(["book", "dvd"])
         expect(page.locator('a[data-item-id]')).to_have_count(2)
@@ -75,8 +74,6 @@ def test_oob_types_chips_view_sort_keyboard_reload_and_restore(server, browser, 
         expect(page.locator('tr[data-item-id]')).to_have_count(2)
         assert set(selected(page)) == {"dvd", "cd"}
         page.reload()
-        if width < 640:
-            page.get_by_text("Filters", exact=True).click()
         chip = page.locator('[x-text="pill.label"]').filter(has_text="Types:")
         with page.expect_response(lambda r: "/api/search?" in r.url):
             chip.locator('..').get_by_role('button').click()

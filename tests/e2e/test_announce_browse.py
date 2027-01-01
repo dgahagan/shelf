@@ -62,6 +62,7 @@ def test_a_wrong_password_is_the_description_of_the_focused_field(live_server, p
 def test_a_filter_keeps_its_name_after_a_choice(live_server, authed_page, browse):
     _seed(live_server, "Quillnamed", "9781710008210")
     pg = browse()
+    pg.locator("button[aria-controls=filter-panel]").click()
     for name in ("Type", "Location", "Owned", "Lent Out", "Status", "Rating", "Source", "Sort"):
         expect(pg.get_by_role("combobox", name=name, exact=True)).to_be_visible()
     for name, value in (("Type", "book"), ("Owned", "1")):
@@ -101,6 +102,7 @@ def test_a_search_says_how_many_once_the_typing_stops(live_server, authed_page, 
 def test_a_filter_says_how_many_and_a_restored_one_does_not(live_server, authed_page, browse):
     _seed(live_server, "Quillfilter", "9781710008258")
     pg = browse("?q=Quillfilter")
+    pg.locator("button[aria-controls=filter-panel]").click()
     pg.get_by_role("combobox", name="Owned", exact=True).select_option("1")
     _hears(pg, ("polite", "1 item"))
     # A bare Browse sends the last search again by itself.

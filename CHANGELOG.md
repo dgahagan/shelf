@@ -4,6 +4,15 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Browse shows its covers sooner.** Search, Type and the sort order share one line with a **Filters** button, and the
+  other filters fold behind it on every screen, as they already did on a phone. A filter that is on still shows as a chip
+  above the results, with its ×, while the panel is closed. Browse remembers in this browser whether you left the panel
+  open, and `f` opens and closes it on a computer too. Proposed in [#369](https://github.com/dgahagan/shelf/issues/369).
+
 ## [0.189.0] - 2027-01-01
 
 ### Added

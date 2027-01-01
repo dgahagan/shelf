@@ -23,6 +23,7 @@ from tests.e2e.conftest import (
     attach_page_guard,
     insert_item,
     personal_state,
+    keep_filters_open,
 )
 
 pytestmark = pytest.mark.e2e
@@ -200,6 +201,7 @@ def test_rating_end_to_end(browser, live_server, setup_admin, context_kwargs, la
         assert _db_rating(data_dir, item) == 9
 
         # 6. Browse: filter 4★+ and sort by Your Rating; the Rating column.
+        keep_filters_open(page)
         page.goto(f"{base}/browse?q={prefix}")
         page.locator('[data-testid="view-list"]').click()  # G127: stays visible at 390px
         rows = page.locator("tr[data-item-id]")

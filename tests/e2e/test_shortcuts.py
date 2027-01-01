@@ -81,8 +81,8 @@ def _open_browse(page, live_server, query=""):
 def test_browse_f_ignores_modifiers(authed_page, live_server):
     page = authed_page
     _open_browse(page, live_server)
-    types = page.locator("#type-filter")
-    expect(types).to_be_hidden()  # folded at 390px
+    types = page.locator("#owned-filter")
+    expect(types).to_be_hidden()  # folded until asked for
     page.keyboard.press("f")
     expect(types).to_be_visible()
     page.keyboard.press("f")
