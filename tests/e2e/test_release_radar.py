@@ -308,7 +308,41 @@ def test_the_keyboard_goes_on_from_a_wishlist_press_on_upcoming(live_server, aut
             with pg.expect_navigation():
                 pg.keyboard.press("Enter")
             expect(titles).to_have_count(left)
-            expect(pg.locator("h1") if focused is None else titles.nth(focused)).to_be_focused()
+            there = pg.locator("h1") if focused is None else titles.nth(focused)
+            expect(there).to_be_focused()
+            expect(there).not_to_have_css("outline-style", "none")
+    finally:
+        try:
+            _clear_token(pg, base)
+        finally:
+            _cleanup(data_dir, series, base_id, preexisting)
+    assert_page_clean(pg)
+
+
+def test_a_mouse_press_on_upcoming_leaves_no_frame(live_server, authed_page):
+    """The next title still holds the place for a screen reader, without a focus frame."""
+    pg, base, data_dir = authed_page, live_server["url"], live_server["data_dir"]
+    series, base_id = "RR Mouse", 9_500_000
+    preexisting = [r["id"] for r in _query(data_dir, "SELECT id FROM release_watches")]
+    try:
+        _cleanup(data_dir, series, base_id, None)
+        _set_token(pg, base, "e2e-fake-hardcover-token")
+        _write(data_dir, "INSERT INTO release_watches (series_name, household_id) VALUES (?, 1)", (series,))
+        _seed_releases(data_dir, series, base_id)
+        pg.goto(f"{base}/upcoming")
+        rows = pg.get_by_test_id("upcoming-row").filter(has_text=series)
+        title = rows.nth(1).get_by_test_id("upcoming-row-title")
+        name = title.inner_text()
+        with pg.expect_navigation():
+            rows.first.get_by_test_id("upcoming-row-wishlist").click()
+        title = pg.get_by_test_id("upcoming-row-title").filter(has_text=name)
+        expect(title).to_be_focused()
+        expect(title).to_have_css("outline-style", "none")
+        # Only for this once: with the keyboard the frame is back.
+        title.blur()
+        pg.keyboard.press("Tab")
+        title.focus()
+        expect(title).not_to_have_css("outline-style", "none")
     finally:
         try:
             _clear_token(pg, base)

@@ -1,0 +1,5 @@
+{# The question before **Returned** when the item has several copies (`places_lost` in
+   `borrowings`): one press takes the location of each, and there is no undo. #}
+{% macro return_question(copies) -%}
+{{ ngettext('Returned? The copy of this item loses its location.', 'Returned? All %(num)s copies of this item lose their location.', copies) }} {{ _('If you ticked Borrowed by mistake, cancel and press “It was never borrowed” on the page of the item.') }}
+{%- endmacro %}

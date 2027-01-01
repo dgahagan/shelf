@@ -75,15 +75,19 @@
 
         {# Issues typed by hand have no barcode, and one scanned without its add-on
            says only which magazine it is. Without an answer the confirm asks, unless
-           what is typed above rules every one of them out or finds it for sure. #}
+           what is typed above rules every one of them out or finds it for sure.
+           Each line begins with an invisible space: an open list box jumps to the line
+           that begins with what is typed, so a scan would change the answer. The Enter of the
+           scanner still takes the marked line: Chromium gives the page no key of an open list. #}
         {% if known %}
+        <input type="hidden" name="listed" value="{{ known|map(attribute='item_id')|join(',') }}">
         <label class="block">
             <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Is it one of these issues?') }}</span>
             <select name="join" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-                <option value="">{{ _('Choose…') }}</option>
-                <option value="new"{% if typed.join == 'new' %} selected{% endif %}>{{ _('No, it is another issue') }}</option>
+                <option value="">&#8203;{{ _('Choose…') }}</option>
+                <option value="new"{% if typed.join == 'new' %} selected{% endif %}>&#8203;{{ _('No, it is another issue') }}</option>
                 {% for one in known %}
-                <option value="{{ one.item_id }}"{% if typed.join == one.item_id|string %} selected{% endif %}>{{ one.choice }}</option>
+                <option value="{{ one.item_id }}"{% if typed.join == one.item_id|string %} selected{% endif %}>&#8203;{{ one.choice }}</option>
                 {% endfor %}
             </select>
         </label>

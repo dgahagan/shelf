@@ -313,6 +313,7 @@
                 <div class="mb-6" x-data="{ showLendForm: false }">
                     <h2 class="text-sm font-medium text-shelf-muted mb-2">{{ _('Lending') }}</h2>
                     {% if borrowing %}
+                    {% from "fragments/borrowed_return.html" import return_question with context %}
                     <div class="bg-shelf-bg border border-shelf-border rounded-lg p-3 text-sm mb-2" data-testid="borrowed-line">
                         <p class="wrap-anywhere">
                             {%- if borrowing.lender %}{{ _('Borrowed from %(name)s on %(date)s', name=borrowing.lender, date=borrowing.borrowed_on) }}{% else %}{{ _('Borrowed on %(date)s', date=borrowing.borrowed_on) }}{% endif %}
@@ -320,7 +321,8 @@
                         </p>
                         {% if user and user.role in ('admin', 'editor') %}
                         <div class="flex flex-wrap gap-2 items-center mt-2">
-                            <form action="{{ base_path }}/api/borrowings/{{ borrowing.id }}/return" method="post">
+                            <form action="{{ base_path }}/api/borrowings/{{ borrowing.id }}/return" method="post"
+                                  {%- if borrowing.places_lost %} data-confirm="{{ return_question(borrowing.places_lost) }}"{% endif %}>
                                 <button type="submit" data-testid="borrowed-return" class="px-3 py-1 bg-shelf-success/20 text-shelf-success rounded-sm text-xs hover:bg-shelf-success/30 transition-colors">{{ _('Returned') }}</button>
                             </form>
                             {% with due_action='/api/borrowings/%s/due' % borrowing.id, due_now=borrowing.due_date, due_title=item.title, due_back='' %}

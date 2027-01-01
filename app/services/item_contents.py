@@ -148,11 +148,23 @@ def add(db, item_id: int, articles: list[dict]) -> None:
     _insert(db, item_id, articles)
 
 
-def has_since(db, item_id: int, new: dict, seen: int) -> bool:
-    """Whether the very same article came after the one with the id `seen`. An id is
-    never used twice, so an equal one that was there before does not count."""
-    return any(r["id"] > seen and all(r[k] == new[k] for k in ("title", "authors", "pages"))
-               for r in of_item(db, item_id))
+def add_again(db, item_id: int, new: dict, seen: int, tried: list[dict]) -> bool:
+    """Store an article that was sent before without an answer, so it may be here already.
+
+    `tried` are the texts sent then, from `article`, and `new` may be a correction of
+    them. What came after the article with the id `seen` and is equal to one of them is
+    that article: it gets the new text. An id is never used twice, so an equal one that
+    was there before does not count. Returns whether the article was there. Raises
+    `Refused` like `add`."""
+    since = [r for r in of_item(db, item_id) if r["id"] > seen]
+    for text in (new, *tried):
+        for row in since:
+            if all(row[k] == text[k] for k in ("title", "authors", "pages")):
+                if text != new:
+                    change(db, item_id, row["id"], row["stamp"], new)
+                return True
+    add(db, item_id, [new])
+    return False
 
 
 def _checked(db, item_id: int, article_id: int, was: str) -> dict:

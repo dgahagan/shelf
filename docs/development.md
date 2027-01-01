@@ -355,6 +355,10 @@ click or a press is not. **G83** in `GOTCHAS.md` carries the reasoning, includin
 why `wait_for_url` is not the fix for a handler that redirects back to the URL
 it posted from.
 
+**Import only declared packages in a test.** `make check-tests` refuses an import
+that is not in `requirements-dev.txt`: with a package only your machine has, the
+suite passes there, and on GitHub not one test starts.
+
 **Never assert something that is true on every page.** `make check-tests` also
 refuses three assertions in `tests/e2e/`, alone or inside an `or`: `assert True`,
 that `body` is visible, and that the text of `body` is not empty. An error page

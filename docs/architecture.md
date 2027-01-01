@@ -2233,8 +2233,10 @@ no rule of its own. What needs a rule is a write that *makes* it owned:
   the card (`GOTCHAS.md` G339). This holds with Lending off too.
 
 **Returned** also clears the location of an item that is not owned, through
-`update_item_fields`, so the audit stops expecting it. The edit form decides by what it was
-drawn with (`borrowing_id`, `original_owned`, `original_location_id`, `original_lender`, `original_borrowed_due`):
+`update_item_fields`, so the audit stops expecting it. Its copies lose theirs, also one that went
+to Trash or left during the loan (`gone_copies`), which a restore would bring back. Such a
+copy also refuses a merge with an owned record (`item_merge.hides_borrowed_copy`). The edit
+form decides by what it was drawn with (`borrowing_id`, `newest_borrowing_id`, `original_owned`, `original_location_id`, `original_lender`, `original_borrowed_due`):
 a stale form neither opens, ends nor buys a loan that somebody changed since.
 
 **Borrow requests: approval is the loan.** A `borrow_requests` row is one
@@ -2478,11 +2480,23 @@ on one of two keys: an identifier key (`to_isbn13` of `isbn`, else `isbn10`,
 else `upc` — the permissive helper, so a pre-#20 UPC filed in `isbn` meets its
 correctly filed twin) or, only for rows with no identifier, a title + author
 key (`title_match.fold_title` plus the first author's `name_key`). **A group
-never crosses `media_type`; the periodical and music families are excluded;
+never crosses `media_type`; the periodical and music families are in neither list;
 an empty title fold never groups** (a title with no letter or digit, such as
 "???", folds to `""`; titles in every script have a key). A group is
 hidden while every pair in it is in `duplicate_dismissals`, read joined through
-`items_live` on both sides. **A merge moves audit entries onto the kept
+`items_live` on both sides. **Magazine issues have a third list**
+(`duplicates.issue_groups`): `services/periodical_twins.py` finds the pairs, and
+`periodical_records.twin_rank` decides them: full barcode, what is precise at an
+add (`_same_issue`), the number if nothing contradicts it, or a label with more
+than a year. A scan always asks about such a label, so it does not count where the
+later issue came from a scan (`items.source`): the person said "another issue".
+For a number or date that answer is written into `duplicate_dismissals` when it is given
+(`duplicates.keep_apart`). Every two issues of a group match, since a merge makes
+one of them all, an issue is in one group only, and a dismissed pair is never in
+one group. Only issues that meet under a key of `twin_keys` are compared, so the
+time does not grow with the square of a long run. `periodical_twins.taken` works out the
+marks and must follow `periodical_records.reparent`. **A merge moves audit
+entries onto the kept
 record**: `item_merge.reparent_children` re-points `audit_entries` with the
 other child tables, so an audit report keeps the merged-away record's rows;
 `price_history` and `duplicate_dismissals` are left to the cascade. Dismissals
@@ -3050,7 +3064,8 @@ not grow a column per family:
   words on the cover ("Spring 2024"), which also gives the year. The title of a
   themed issue is `items.subtitle`. A merge moves the issue to a kept magazine
   that has none, and otherwise gives it a barcode it lacks and, if the two do not
-  contradict each other, the parts it lacks (`periodical_records.reparent`).
+  contradict each other, the parts it lacks (`periodical_records.reparent`). Two
+  publications that are one (`same_publication`) end as the one with the ISSN.
   `periodical_records.set_times` gives the time by which the issues of one
   publication sort, on its page and when a shelf is arranged by issue.
   **The contents of an issue** (#312) are rows of `item_contents`, keyed on the
@@ -3059,7 +3074,9 @@ not grow a column per family:
   offered for `magazine` alone, whether the Periodicals feature is on or off, and
   an item that has some keeps them when its type changes. A form carries the stamp
   of the text it was drawn from; a write with an old one stores nothing and shows
-  both. `services/contents_text.py` reads a pasted list, in time that grows with
+  both. An article that is sent again because no answer came carries the texts sent
+  before, so a correction takes the place of the stored one (`add_again`).
+  `services/contents_text.py` reads a pasted list, in time that grows with
   the text only, and a person corrects it before anything is stored. `search_text`
   is `word_search.fold` of title and authors, stored because the articles would
   push the items out of `fold`'s cache; a change of `fold` needs a migration that

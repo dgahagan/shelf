@@ -47,56 +47,56 @@ msgstr "数字键盘"
 msgid "Full keyboard"
 msgstr "完整键盘"
 
-#: static/js/app.js:701 static/js/app.js:785 static/js/browse.js:15
+#: static/js/app.js:709 static/js/app.js:793 static/js/browse.js:15
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "请求过多——请在 {n} 秒后重试"
 
-#: static/js/app.js:704
+#: static/js/app.js:712
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "超出 {size} MB 的上限"
 
-#: static/js/app.js:707
+#: static/js/app.js:715
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: static/js/app.js:783 static/js/app.js:966 static/js/app.js:980
-#: static/js/browse.js:6 static/js/csrf.js:135 static/js/item-contents.js:91
+#: static/js/app.js:791 static/js/app.js:974 static/js/app.js:988
+#: static/js/browse.js:6 static/js/csrf.js:135 static/js/item-contents.js:93
 #: static/js/scan.js:660 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "你已退出登录。请登录后重试。"
 
-#: static/js/app.js:787 static/js/app.js:968
+#: static/js/app.js:795 static/js/app.js:976
 msgid "Your role in this library no longer allows this. Nothing was changed."
 msgstr ""
 
-#: static/js/app.js:847 static/js/components-item.js:34
+#: static/js/app.js:855 static/js/components-item.js:34
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr "操作未成功。请重新加载页面查看已保存的内容，然后重试。"
 
-#: static/js/app.js:892 static/js/components-item.js:35
+#: static/js/app.js:900 static/js/components-item.js:35
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Shelf 无响应。如果你做了更改，请重新加载以确认是否已保存。"
 
-#: static/js/app.js:969
+#: static/js/app.js:977
 msgid "Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page."
 msgstr ""
 
-#: static/js/app.js:988 static/js/app.js:1414 static/js/scan-queue.js:197
+#: static/js/app.js:996 static/js/app.js:1422 static/js/scan-queue.js:197
 #: static/js/scan.js:723 static/js/shelf-fill.js:447
 msgid "Scan failed"
 msgstr "扫码失败"
 
-#: static/js/app.js:1473
+#: static/js/app.js:1481
 msgid "“Reading as” was changed in another tab. What you typed is still here. Switch back there to save it, or reload this page to go on without it."
 msgstr ""
 
-#: static/js/app.js:1482
+#: static/js/app.js:1490
 msgid "“Reading as” was changed in another tab, so this page was loaded again. The scans that were not sent are kept in this tab. You see them again after you switch back."
 msgstr ""
 
-#: static/js/app.js:1483
+#: static/js/app.js:1491
 msgid "“Reading as” was changed in another tab, so this page was loaded again."
 msgstr ""
 
@@ -1025,43 +1025,48 @@ msgstr "添加失败：服务器未按预期响应。部分图书可能已添加
 msgid "Add failed"
 msgstr "添加失败"
 
-#: static/js/item-contents.js:58
+#: static/js/item-contents.js:60
 #, python-brace-format
 msgid "Not added yet: {title}"
 msgstr ""
 
-#: static/js/item-contents.js:60
+#: static/js/item-contents.js:62
 #, python-brace-format
 msgid "{count} more article waits behind this one."
 msgstr ""
 
-#: static/js/item-contents.js:61
+#: static/js/item-contents.js:63
 #, python-brace-format
 msgid "{count} more articles wait behind this one."
 msgstr ""
 
-#: static/js/item-contents.js:71
+#: static/js/item-contents.js:73
 msgid "Show it in the form"
 msgstr ""
 
-#: static/js/item-contents.js:77
+#: static/js/item-contents.js:79
 msgid "You had not finished it."
 msgstr ""
 
-#: static/js/item-contents.js:92
+#: static/js/item-contents.js:94
 msgid "Shelf did not accept it."
 msgstr ""
 
-#: static/js/item-contents.js:93
+#: static/js/item-contents.js:95
 msgid "No answer came, so it may be saved already. Add it again: Shelf will not store it twice."
 msgstr ""
 
-#: static/js/item-contents.js:232
+#: static/js/item-contents.js:251
 msgid "What you typed here and did not add will be lost. Close the contents?"
 msgstr ""
 
-#: static/js/item-contents.js:245
+#: static/js/item-contents.js:264
 msgid "Reading the list again replaces what you corrected below. Read it again?"
+msgstr ""
+
+#: static/js/item-contents.js:296
+#, python-brace-format
+msgid "You changed the pages of these articles, so their numbers were not put back: {list}"
 msgstr ""
 
 #: static/js/item_edit.js:41 static/js/item_edit.js:69

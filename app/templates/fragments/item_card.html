@@ -4,7 +4,7 @@
          data-cover-shape="{{ cover_shape(item.media_type) }}"
          :class="selectedIds.includes({{ item.id }}) ? 'ring-2 ring-shelf-accent' : ''">
         {% if item.wishlisted %}
-        <div class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
+        <div class="absolute top-2 right-2 @max-[100px]:right-1 z-10 px-1.5 @max-[100px]:px-1 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
         {% elif item.lent_to and feature_on('lending') %}
         <div x-data="{ show: false }" @click.stop.prevent="show = !show" @mouseleave="show = false"
              data-testid="loan-badge"
@@ -24,7 +24,8 @@
         {#- The right-hand column: the badge or dot above, then Borrowed, then New. At the
             smallest cover size (80 px) Borrowed fills the whole width, so it stays clear of
             the select checkbox and has its row for itself: New goes to the free first row,
-            and Private below. -#}
+            and Private below. Without it, Private and New do not fit beside each other
+            there: Private goes up by half a row, and New below it. -#}
         {% set above = item.wishlisted or (item.lent_to and feature_on('lending')) or item.reading_status %}
         {% set borrowed = item.borrowed and feature_on('lending') %}
         {% set new = item.created_at and item.created_at >= seven_days_ago %}
@@ -33,11 +34,11 @@
         <div class="absolute right-2 {{ 'top-8' if above or new else 'top-2 @max-[100px]:top-8' }} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.borrowed_overdue %}bg-shelf-error{% else %}bg-shelf-text{% endif %} text-shelf-bg shadow-sm" data-testid="borrowed-badge" title="{{ borrowed_words(item) }}">{{ _('Bring back') if item.borrowed_overdue else _('Borrowed') }}</div>
         {% endif %}
         {% if new %}
-        <div class="absolute right-2 {{ 'top-2' if not above else 'top-8' if not borrowed else 'top-20' if item.visibility == 'private' else 'top-14' }} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/90 text-white shadow-sm">{{ _('New') }}</div>
+        <div class="absolute right-2 {{ 'top-2' if not above else ('top-8 @max-[100px]:top-14' if item.visibility == 'private' else 'top-8') if not borrowed else 'top-20' if item.visibility == 'private' else 'top-14' }} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/90 text-white shadow-sm">{{ _('New') }}</div>
         {% endif %}
         {% if item.visibility == 'private' %}
         {#- top-10 left-2: below the select checkbox (top-2, 20px) and the RomM chip, clear of the right-hand badge chain; one row lower where Borrowed is beside it. -#}
-        <div class="absolute {{ 'top-14' if borrowed else 'top-10' }} left-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shadow-sm" data-testid="private-badge">{{ _('Private') }}</div>
+        <div class="absolute {{ 'top-14' if borrowed else 'top-10 @max-[100px]:top-8' }} left-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shadow-sm" data-testid="private-badge">{{ _('Private') }}</div>
         {% endif %}
         <!-- Select checkbox -->
         <div x-show="selectMode" class="absolute top-2 left-2 z-10">

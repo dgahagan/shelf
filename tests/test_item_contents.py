@@ -134,6 +134,35 @@ def test_an_article_sent_again_without_an_answer_is_stored_once(editor_client, i
     assert len(_rows(issue)) == 6
 
 
+def test_a_correction_of_an_article_whose_answer_was_lost_takes_its_place(editor_client, issue):
+    def send(title, seen, *tried):
+        return editor_client.post(_url(issue), data={
+            "title": title, "authors": "Eve", "seen": seen,
+            "tried": json.dumps([{"title": t, "authors": "Eve", "pages": ""} for t in tried])})
+
+    before = max(r["id"] for r in _rows(issue))
+    send("Reveiws", -1)
+    stored = max(r["id"] for r in _rows(issue))
+    resp = send("Reviews", before, "Reveiws")
+    assert resp.headers["HX-Trigger"] == "contents-added"
+    assert "It was saved already, and is now: Reviews" in resp.text
+    # That answer was lost too: whichever of the texts is stored is found.
+    send("Reviews of books", before, "Reviews", "Reveiws")
+    assert [(r["id"], r["title"]) for r in _rows(issue)][-1] == (stored, "Reviews of books")
+    assert len(_rows(issue)) == 4
+    # Nothing came after `seen`, or it was never stored: a new one.
+    assert "Added: Other" in send("Other", stored, "Reviews of books").text
+    send("Third", before, "Never stored")
+    assert [r["title"] for r in _rows(issue)][-3:] == ["Reviews of books", "Other", "Third"]
+
+
+@pytest.mark.parametrize("tried", ["", "{", "[" * 100000, "3", "null", "[1, null, {}, [], \"x\"]",
+                                   '[{"title": "", "authors": "", "pages": ""}]', '[{"title": {"a": 1}}]'])
+def test_a_broken_list_of_earlier_texts_is_ignored(editor_client, issue, tried):
+    resp = editor_client.post(_url(issue), data={"title": "New", "seen": 0, "tried": tried})
+    assert resp.status_code == 200 and _stored(issue)[-1] == ("New", None, None)
+
+
 @pytest.mark.parametrize("fields, words", [
     ({"title": " \t "}, "needs a title"),
     ({"title": "x" * 501}, "The title is longer than 500"),

@@ -261,8 +261,21 @@ def _follow(item, was: Issue, made: set[str], publication: str, issue: Issue) ->
 def add_parts(db, item_id: int, parts: dict) -> None:
     """Give a live issue the volume, number and dates it lacks; its title and year follow."""
     before = periodical_records.issue_of(db, item_id)
-    item = db.execute("SELECT title, publish_year FROM items_live WHERE id = ?", (item_id,)).fetchone()
     periodical_records.fill_blanks(db, item_id, parts)
+    _catch_up(db, item_id, before)
+
+
+def move_to(db, item_id: int, publication_id: int) -> None:
+    """Put a live issue into another publication; its title follows."""
+    before = periodical_records.issue_of(db, item_id)
+    db.execute("UPDATE periodical_issues SET publication_id = ?, updated_at = datetime('now') "
+               "WHERE item_id = ?", (publication_id, item_id))
+    _catch_up(db, item_id, before)
+
+
+def _catch_up(db, item_id: int, before: dict) -> None:
+    """Let the title and year of an item follow its issue, which was `before`."""
+    item = db.execute("SELECT title, publish_year FROM items_live WHERE id = ?", (item_id,)).fetchone()
     after = periodical_records.issue_of(db, item_id)
     changes = _follow(item, _stored(before), _titles_made(before["publication_title"], before),
                       after["publication_title"], _stored(after))

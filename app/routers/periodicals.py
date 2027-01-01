@@ -16,7 +16,7 @@ from app.features import feature_enabled, require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.routers import items_common, scan_check
-from app.services import (cover_queue, item_add, item_write, membership, periodical_google, periodical_issues,
+from app.services import (cover_queue, duplicates, item_add, item_write, membership, periodical_google, periodical_issues,
                           periodical_records, periodical_scan, periodicals,
                           private_guard, provider_result)
 from app.services import restore_report
@@ -353,6 +353,7 @@ async def confirm_periodical_issue(
     location_id: StoredInt | None = Form(None),
     mode: str = Form("add"),
     join: str = Form(""),
+    listed: str = Form(""),
     _=Depends(require_role("editor")),
 ):
     """Create one concrete issue after the user confirms its issue identity.
@@ -360,6 +361,8 @@ async def confirm_periodical_issue(
     `join` answers the card's question about issues that are here already: an item
     id, `new`, or blank when it was not asked or not answered.
     A blank is asked for only while one of them could be the scanned issue.
+    `listed` holds the item ids the card showed with the question, so that `new`
+    says nothing about an issue that only what was typed afterwards brings in.
 
     Every answer is a card for the confirm card's place, with its toast in the
     header. A refusal is the same confirm card with what was typed, at status
@@ -415,18 +418,26 @@ async def confirm_periodical_issue(
         confirmed_issn = periodicals.normalise_issn(publication_issn) or serial.issn
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")  # G18: the lookup and the write see one state
-            joined = None
+            joined, others = None, []
             if not _find_periodical_item(db, raw_barcode):  # this very barcode answers whatever is typed
                 periodical_issues.refuse_other_title(db, title=publication_title, issn=confirmed_issn)
             if join != "new":
                 joined = _joined_issue(
                     db, issue, serial, join, title=publication_title, issn=confirmed_issn,
                     owned=mode != "wishlist")
+            else:
+                seen = {numbers.whole(item_id, 1) for item_id in listed.split(",")}
+                others = [one for one in periodical_records.issues_to_ask_about(
+                    db, title=publication_title, issn=confirmed_issn, entry=issue.as_row(),
+                    supplement=serial.supplement) if one["item_id"] in seen]
             filed = periodical_issues.file_issue(
                 db, issue, title=publication_title, issn=confirmed_issn, publisher=publisher,
-                language=language, owned=mode != "wishlist", location_id=location_id, source="issn",
+                language=language, owned=mode != "wishlist", location_id=location_id,
+                source=periodical_records.SCANNED,
                 barcode_ean=serial.ean13, barcode_supplement=serial.supplement, join=joined,
                 another=join == "new")
+            if others and filed.answer is None:
+                duplicates.keep_apart(db, filed.item_id, others)
             shown = _shown(db, filed.item_id)
     except UnknownLocationError:
         return refuse()

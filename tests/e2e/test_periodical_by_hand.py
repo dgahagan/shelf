@@ -191,6 +191,11 @@ def test_a_lookup_that_finds_nothing_keeps_the_title(live_server, authed_page, j
     expect(pg.locator("#scan-results .scan-result")).to_have_attribute("data-scan-status", "added")
 
 
+def _choose(question, text):
+    """Select by what a person reads: each line begins with an invisible space."""
+    question.select_option(value=question.locator("option").filter(has_text=text).get_attribute("value"))
+
+
 @pytest.mark.parametrize("width", [390, 1280])
 def test_from_add_by_hand_then_scanned_and_joined(live_server, authed_page, journal, width):
     pg = authed_page
@@ -221,7 +226,7 @@ def test_from_add_by_hand_then_scanned_and_joined(live_server, authed_page, jour
     card.get_by_role("button", name="Add confirmed issue").click()
     ask = card.get_by_label("Is it one of these issues?")
     expect(ask).to_be_visible()
-    ask.select_option(label=f"Spring 2024 · On your wishlist · {journal}")
+    _choose(ask, f"Spring 2024 · On your wishlist · {journal}")
     card.get_by_role("button", name="Add confirmed issue").click()
     expect(card).to_have_attribute("data-scan-status", "promoted")
     expect(card.get_by_test_id("scan-barcode-joined")).to_be_visible()
@@ -245,7 +250,7 @@ def test_a_second_scan_without_an_add_on_asks(live_server, authed_page, journal)
         card.get_by_role("button", name="Add confirmed issue").click()
         if label:
             expect(card).to_have_attribute("data-scan-status", "added")
-    card.get_by_label("Is it one of these issues?").select_option(label=f"No. 205 · February 2026 · {journal}")
+    _choose(card.get_by_label("Is it one of these issues?"), f"No. 205 · February 2026 · {journal}")
     _fits(pg)
     card.get_by_role("button", name="Add confirmed issue").click()
     expect(card).to_have_attribute("data-scan-status", "duplicate")
@@ -253,11 +258,11 @@ def test_a_second_scan_without_an_add_on_asks(live_server, authed_page, journal)
 
 
 @pytest.fixture
-def asked(live_server, authed_page, journal):
-    """Scan with an issue of this journal here, up to the question."""
+def asked(live_server, authed_page, journal, request):
+    """Scan with two issues of this journal here, up to the question."""
     pg = authed_page
     pg.goto(f"{live_server['url']}/periodicals/add")
-    for label in ("Spring 2024", "Summer 2024"):
+    for label in getattr(request, "param", ("Spring 2024", "Summer 2024")):
         _fill(pg, publication_title=journal, cover_date_label=label)
         _save(pg)
         expect(_form(pg).locator("[name=cover_date_label]")).to_have_value("")
@@ -309,7 +314,7 @@ def test_a_scan_typed_into_the_question_is_a_scan(live_server, authed_page, jour
     question = asked()
     expect(question).to_be_focused()
     if picked:
-        question.select_option(label=f"Summer 2024 · {journal}")
+        _choose(question, f"Summer 2024 · {journal}")
     chosen = question.input_value()
     code = _code()
     with pg.expect_response(lambda r: r.url.endswith("/api/scan")) as reply:
@@ -320,6 +325,29 @@ def test_a_scan_typed_into_the_question_is_a_scan(live_server, authed_page, jour
     expect(question).to_have_value(chosen)
     assert len(_issues(live_server, journal)) == 2
     assert_page_quiet(pg)
+
+
+@pytest.mark.parametrize("how", ["mouse", "Space", "Alt+ArrowDown"])
+@pytest.mark.parametrize("asked", [("9/2024", "97 Winter 2024")], indirect=True)
+def test_a_scan_while_the_list_is_open_does_not_change_the_answer(live_server, authed_page, journal, asked, how):
+    """The open list box takes every key and jumps to the line that begins with them."""
+    pg = authed_page
+    question = asked()
+    _choose(question, f"9/2024 · {journal}")
+    chosen = question.input_value()
+    question.click() if how == "mouse" else question.press(how)
+    pg.wait_for_timeout(300)  # the list is a window of its own, and nothing tells when it is open
+    pg.keyboard.type(_code())
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(300)
+    expect(question).to_have_value(chosen)
+    assert len(_issues(live_server, journal)) == 2
+    # The arrows still choose, in the open list too.
+    question.press("Alt+ArrowDown")
+    pg.wait_for_timeout(300)
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    expect(question.locator("option:checked")).to_contain_text("97 Winter 2024")
 
 
 @pytest.mark.parametrize("how", ["half a code", "elsewhere", "camera"])

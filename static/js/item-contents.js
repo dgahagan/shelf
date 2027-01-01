@@ -14,7 +14,7 @@
 
     function queueOf(form) {
         if (!queues.has(form)) queues.set(form, {
-            waiting: [],    // [{values, event, why, seen, unsure}], the next one first
+            waiting: [],    // [{values, event, why, seen, unsure, tried}], the next one first
             sending: null,  // the one that is out
             saved: false,   // what its answer said
             stopped: false, // the first one was not saved, and the others wait for it
@@ -48,15 +48,17 @@
         });
     }
 
-    // The one line about what is not saved.
+    // The one line about what is not saved. When the form was emptied by hand, the
+    // article that stood there is given up, and the line offers the next one.
     function tell(form, queue) {
         var place = form.querySelector('[data-contents-held]');
-        var first = queue.shown ? null : queue.waiting[0], words = [];
+        queue.emptied = !!queue.shown && isEmpty(form);
+        var first = queue.shown && !queue.emptied ? null : queue.waiting[0], words = [];
         var behind = queue.waiting.length - (first ? 1 : 0);
         place.replaceChildren();
         if (!queue.stopped || !queue.waiting.length) return;
         if (first) words.push(t('Not added yet: {title}')
-            .replace('{title}', function () { return first.values.title || '…'; }) + '. ' + first.why);
+            .replace('{title}', function () { return first.values.title || '…'; }) + '. ' + (first.why || ''));
         if (behind) words.push((behind === 1 ? t('{count} more article waits behind this one.')
             : t('{count} more articles wait behind this one.')).replace('{count}', behind));
         var text = document.createElement('p');
@@ -115,7 +117,10 @@
                 Array.from(document.querySelectorAll('#contents-list [data-article]'), function (el) {
                     return Number(el.dataset.article);
                 })));
-            if (one.unsure) values.seen = one.seen;
+            if (one.unsure) {
+                values.seen = one.seen;
+                values.tried = JSON.stringify(one.tried);
+            }
             htmx.ajax('POST', form.getAttribute('hx-post'), {
                 source: form, event: one.event, values: values,
             }).catch(function () {});
@@ -151,6 +156,7 @@
         if (queue.shown) {
             one.seen = queue.shown.seen;
             one.unsure = queue.shown.unsure;
+            one.tried = queue.shown.tried;
             queue.waiting.unshift(one);
             queue.shown = null;
             queue.stopped = false;
@@ -162,6 +168,15 @@
         tell(form, queue);
         sendNext();
     }, true);
+
+    document.addEventListener('input', function (evt) {
+        var form = evt.target.form, queue = form && queues.get(form);
+        if (!queue || !queue.shown || isEmpty(form) === queue.emptied) return;
+        // What is typed into an empty form is another article, and no correction of the
+        // one that stood there and may be saved.
+        if (isEmpty(form)) queue.shown.tried = [];
+        tell(form, queue);
+    });
 
     // Leaving would lose them, and the empty form looks as if all were saved. Shelf asks
     // nowhere else, and not here for text that nobody has entered yet.
@@ -203,7 +218,11 @@
             queue.sending = null;
             if (!queue.saved) {
                 one.why = whyNot(form, evt.detail.xhr);
-                one.unsure = one.unsure || !evt.detail.xhr.status || evt.detail.xhr.status >= 500;
+                one.tried = one.tried || [];
+                if (!evt.detail.xhr.status || evt.detail.xhr.status >= 500) {
+                    one.unsure = true;
+                    one.tried = [one.values].concat(one.tried).slice(0, 20); // the newest first
+                }
                 queue.waiting.unshift(one);
                 queue.stopped = true;
                 queue.presses = queue.presses.filter(function (p) { return p.id !== 'contents-done'; });
@@ -258,13 +277,29 @@
             form.elements.title.focus({preventScroll: true});
             form.scrollIntoView({block: 'center'});
         } else if (within(evt.target, '[data-contents-no-pages]')) {
+            var kept = [];
             section.querySelectorAll('#contents-preview fieldset[data-front]').forEach(function (row) {
-                var title = row.querySelector('[name^="title-"]'), pages = row.querySelector('[name^="pages-"]');
-                if (pages.value !== pages.defaultValue) return;
-                title.value = pages.value + ' ' + title.value;
+                var pages = row.querySelector('[name^="pages-"]');
+                if (pages.value !== pages.defaultValue) {
+                    kept.push(Number(pages.name.slice('pages-'.length)) + 1);
+                    return;
+                }
+                // The text it stood in front of, which Swap may have moved.
+                var text = row.querySelector(row.dataset.swapped ? '[name^="authors-"]' : '[name^="title-"]');
+                text.value = pages.value + ' ' + text.value;
                 pages.value = '';
             });
-            within(evt.target, '[data-contents-front]').remove();
+            var place = within(evt.target, '[data-contents-front]');
+            if (kept.length) {
+                var note = document.createElement('p');
+                note.className = 'text-sm wrap-anywhere';
+                note.textContent = t('You changed the pages of these articles, so their numbers were not put back: {list}')
+                    .replace('{list}', kept.join(', '));
+                place.replaceChildren(note);
+                shelfAnnounce(note.textContent);
+            } else {
+                place.remove();
+            }
             document.getElementById('contents-preview-head').focus();
         } else if (within(evt.target, '[data-contents-swap]')) {
             section.querySelectorAll('#contents-preview fieldset').forEach(function (row) {
@@ -273,6 +308,7 @@
                 var text = title.value;
                 title.value = author.value;
                 author.value = text;
+                row.dataset.swapped = row.dataset.swapped ? '' : '1';
             });
         }
     });

@@ -315,7 +315,8 @@
                 <p class="text-xs text-shelf-muted mt-1">{{ _('Viewers, share links and API tokens do not see an item marked owners and members only.') }}</p>
             </div>
 
-            <div x-data="ownershipBoxes" data-owned="{{ '1' if item.owned else '0' }}" data-borrowed="{{ '1' if borrowing else '0' }}"
+            {% from "fragments/borrowed_return.html" import return_question with context %}
+            <div x-data="ownershipBoxes"{% if borrowing and borrowing.places_lost %} data-return-confirm="{{ return_question(borrowing.places_lost) }}"{% endif %} data-owned="{{ '1' if item.owned else '0' }}" data-borrowed="{{ '1' if borrowing else '0' }}"
                  data-wishlisted="{{ '1' if item.wishlisted else '0' }}" class="space-y-2">
                 <label class="flex items-center gap-2 text-sm cursor-pointer">
                     <input type="hidden" name="owned" value="0">
@@ -340,6 +341,7 @@
                 {% if feature_on('lending') %}
                 {# What the form showed: `borrowings.form_change` tells by it what this save changes. #}
                 <input type="hidden" name="borrowing_id" value="{{ borrowing.id if borrowing else '' }}">
+                <input type="hidden" name="newest_borrowing_id" value="{{ newest_borrowing_id }}">
                 <input type="hidden" name="original_owned" value="{{ '1' if item.owned else '0' }}">
                 <input type="hidden" name="original_location_id" value="{{ item.location_id or '' }}">
                 <input type="hidden" name="original_lender" value="{{ borrowing.lender if borrowing else '' }}">

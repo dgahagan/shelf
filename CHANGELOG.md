@@ -4,6 +4,50 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.189.0] - 2027-01-01
+
+### Added
+
+- **Merge a magazine issue you entered twice.** The Duplicates page now has a third list, **Same magazine issue**, for
+  example for an issue that you scanned and later typed by hand. It shows the publication, volume, number, date and
+  barcode of both, and marks what the merge will copy.
+  - Two issues are offered only if the number, the date or the barcode agrees and nothing contradicts it. The same title,
+    volume or year alone is never enough. Press **Not duplicates** for a pair that is two issues after all.
+  - If you answer **No, it is another issue** at a scan, the new issue is not offered with the ones it was asked about.
+  - It also finds an issue that stands under two titles of one magazine, such as "Kosmos" and "Kosmos (London)". The
+    merged issue goes to the publication with the ISSN.
+  - [An issue you have twice](docs/user-guide/periodicals.md#an-issue-you-have-twice) has the details.
+
+### Fixed
+
+- The Duplicates page opens quickly in a library with thousands of items. Before, it took seconds, and every other page
+  waited meanwhile.
+- **Returned** asks first when the item has several copies, because all of them lose their location. Before, one press
+  emptied them all, also for a book of yours that you had ticked as borrowed by mistake. Unticking **Borrowed** in the
+  edit form asks too.
+- A borrowed copy in Trash, or one that was marked as left, no longer turns into one of yours. Shelf now refuses to merge
+  its record with yours until you press **Returned**.
+- A copy that you restore after **Returned** no longer comes back with its old location.
+- An edit form that was open while somebody else recorded and ended a loan no longer makes the book yours again, and no
+  longer puts it back on its old shelf.
+- Contents of an issue: an article that was saved although no answer came is no longer stored a second time when you
+  correct it in the form and add it again. If you empty the whole form first, Shelf takes what you type next for a new
+  article, and both are in the list.
+- Contents of an issue, **Put these numbers back into the titles**: after **Swap title and author** the number no longer
+  lands in front of the author. Articles whose pages you changed yourself get no number back, and Shelf now says which.
+- Contents of an issue: if you empty the form after **Show it in the form**, the articles that wait are offered again.
+  Before, they had no button until you typed another article.
+- A barcode scanned while the list "Is it one of these issues?" is open no longer jumps to another line. But the scanner's
+  Enter still takes the line that is marked. If you moved the mark with the arrow keys or the mouse, check the answer
+  before you confirm. The scan itself is lost: close the list first, or scan again. Typing a letter no longer jumps to a
+  line in this list; use the arrow keys or the mouse.
+- Upcoming: after **+ Wishlist** with the mouse, the next title no longer gets a focus frame.
+- Browse, smallest covers: **Wishlist** no longer touches the select box, and **New** no longer covers **Private**.
+- A pasted list of articles is read better: pages such as `／１４５－１７２頁` no longer become the author, Japanese lines
+  with only wide spaces between title, author and pages are taken apart, and `145～172頁` is read as a range of pages.
+- A pasted table may have the start page and the end page in two columns. Shelf joins them if the first row names them so,
+  or, without such a row, if the numbers of at least three articles fit together as pages.
+
 ## [0.188.0] - 2027-01-01
 
 ### Added
@@ -11628,6 +11672,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.189.0]: https://github.com/dgahagan/shelf/releases/tag/v0.189.0
 [0.188.0]: https://github.com/dgahagan/shelf/releases/tag/v0.188.0
 [0.187.0]: https://github.com/dgahagan/shelf/releases/tag/v0.187.0
 [0.186.0]: https://github.com/dgahagan/shelf/releases/tag/v0.186.0

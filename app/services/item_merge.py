@@ -600,7 +600,8 @@ def hides_borrowed_copy(db, borrowed_id: int, item_ids) -> bool:
 
     The kept item is owned when any record was, so **Returned** leaves its copies
     alone, and no column says which copy is the borrowed one. So a borrowed record
-    with a copy may not join an owned one while its loan is open. Nor may one whose
+    with a copy may not join an owned one while its loan is open, also not with one that
+    went to Trash or left meanwhile and could come back. Nor may one whose
     location would become the merged item's, because no owned record has a copy or a
     location. A borrowed record that is owned already takes part like any other.
     """
@@ -612,8 +613,10 @@ def hides_borrowed_copy(db, borrowed_id: int, item_ids) -> bool:
     ours = [r for r in rows.values() if r["owned"]]
     if borrowed["owned"] or not ours:
         return False
-    return bool(borrowed["has_copy"]) or (borrowed["location_id"] is not None and not any(
-        r["has_copy"] or r["location_id"] is not None for r in ours))
+    if borrowed["has_copy"] or borrowings.gone_copies(db, borrowings.open_loan(db, borrowed_id)):
+        return True
+    return borrowed["location_id"] is not None and not any(
+        r["has_copy"] or r["location_id"] is not None for r in ours)
 
 
 def borrowed_refusal(db, item_ids) -> str | None:

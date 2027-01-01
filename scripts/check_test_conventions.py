@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Tripwire lint: test-suite conventions that a green run cannot enforce.
 
-Each check below graduated from a GOTCHAS.md entry whose Verify line was
-already a grep. Five separate traps, one thing in common: **the suite passes
+Most checks below graduated from a GOTCHAS.md entry whose Verify line was
+already a grep. Separate traps, one thing in common: **the suite passes
 either way**. A test that imports `app.main` at module level poisons other
 tests' isolation; a `wait_for_function` call is refused by the CSP and shows up
 as a timeout somewhere else; an unguarded Playwright page reports nothing at
 all, which is precisely the failure the guard exists to end; a `networkidle`
 wait placed right after a `.click(`/`.press(` races the assertion instead of
 the response it meant to wait for; an assertion that `body` is visible or has
-some text is true on every page, the error page included.
+some text is true on every page, the error page included; a test that imports
+a package only the author's machine has stops every test on GitHub.
 
 Run directly (exit 1 on violations) or via tests/test_test_conventions.py.
 """
@@ -303,12 +304,56 @@ def check_no_empty_assertions():
     ]
 
 
+# Packages whose import name is not their name in requirements-dev.txt.
+_IMPORT_NAMES = {"jwt": "pyjwt", "yaml": "pyyaml"}
+
+
+def declared_packages(lock):
+    """The package names in a hashed lock file, spelled as an import would be."""
+    return {m.group(1).lower().replace("-", "_") for m in re.finditer(r"^([A-Za-z0-9._-]+)==", lock, re.M)}
+
+
+def undeclared_imports(source, declared):
+    """(line, module) for each import that is neither standard library, nor this
+    repository, nor a declared package. Optional ones (`pytest.importorskip`)
+    are calls and do not count."""
+    own = {"app", "scripts", "tests"} | {p.stem for p in ROOT.glob("scripts/*.py")} | {
+        p.stem for p in TESTS.rglob("*.py")}
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            names = [node.module]
+        else:
+            continue
+        for name in names:
+            top = name.split(".")[0]
+            if top not in sys.stdlib_module_names and top not in own \
+                    and _IMPORT_NAMES.get(top, top).lower() not in declared:
+                found.append((node.lineno, top))
+    return found
+
+
+def check_imports_are_declared():
+    """A package that only this machine has lets the suite pass here, and stops
+    the collection of every test on GitHub (Pillow, 0.188.0)."""
+    declared = declared_packages((ROOT / "requirements-dev.txt").read_text())
+    return [
+        f"{path.relative_to(ROOT)}:{num}: `{module}` is not in requirements-dev.txt "
+        "— do without it, or declare it in requirements-dev.in and run `make lock`"
+        for path in _test_files()
+        for num, module in undeclared_imports(path.read_text(), declared)
+    ]
+
+
 CHECKS = (
     ("module-level app.main import (G14)", check_no_module_level_app_import),
     ("wait_for_function under CSP (G21)", check_no_wait_for_function),
     ("unguarded Playwright pages (G44)", check_new_pages_are_guarded),
     ("networkidle wait after a click (G83)", check_no_wait_after_click),
     ("assertions that are always true", check_no_empty_assertions),
+    ("imports of undeclared packages", check_imports_are_declared),
 )
 
 
@@ -331,7 +376,7 @@ def main() -> int:
         return 1
     print(f"Test-convention lint: {len(CHECKS)} checks pass "
           "(G14 app-import isolation, G21 CSP waits, G44 page guards, "
-          "G83 no wait-after-click, no always-true assertions).")
+          "G83 no wait-after-click, no always-true assertions, declared imports).")
     return 0
 
 

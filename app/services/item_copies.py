@@ -33,7 +33,7 @@ row, with ``left_on``, ``left_reason`` and ``left_note`` saying when and why.
 those three columns, and both funnels refuse the names, as they do
 ``deleted_at``. A departed copy keeps its number, barcode, shelf and details,
 so putting it back restores what was there. ``departed_for_item`` and
-``departed_copy`` read them.
+``departed_copy`` read them, and so does ``gone_since``.
 
 Column names are validated against ``PRAGMA table_info(item_copies)``, so an
 unknown column raises instead of being silently dropped, and unset columns are
@@ -52,7 +52,7 @@ stay on the physical table, because each one exists to predict a UNIQUE
 violation and the constraint sees trashed and departed rows: ``backfill_legacy_locations`` (its ``NOT EXISTS`` guard against the
 literal copy number 1), ``sync_primary_location`` (numbering the new primary)
 and ``add_copy``'s numbering read. ``restore_copy``, ``purge_copy``,
-``return_copy`` and the two departed-copy reads use the physical table for a
+``return_copy``, ``gone_since`` and the two departed-copy reads use the physical table for a
 different reason — each must find the row the view is hiding — and are
 allowlisted with that reason stated, because a reader who assumes the
 UNIQUE-prediction rule would draw the wrong conclusion from them.
@@ -881,6 +881,20 @@ def departed_for_item(db, item_id: int):
         "ORDER BY c.copy_number, c.id",
         (item_id,),
     ).fetchall()
+
+
+def gone_since(db, item_id: int, *, day: str, moment: str) -> list[int]:
+    """The ids of the item's copies that were here on `day` and are gone now: moved to
+    Trash at `moment` (UTC) or later, or left on `day` or later.
+
+    Physical, because `copies_live` hides them.
+    """
+    return [row["id"] for row in db.execute(
+        "SELECT c.id FROM item_copies c JOIN items_live i ON i.id = c.item_id "
+        "WHERE c.item_id = ? AND (c.deleted_at >= ? OR (c.deleted_at IS NULL AND c.left_on >= ?)) "
+        "ORDER BY c.copy_number, c.id",
+        (item_id, moment, day),
+    )]
 
 
 def departed_copy(db, item_id: int, copy_id: int):

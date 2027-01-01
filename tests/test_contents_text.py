@@ -52,6 +52,27 @@ def _one(line, order="title"):
     ("１．キリル神学｜山田太郎（１４５－１７２頁）", ("キリル神学", "山田太郎", "145-172")),
     ("キリル神学（上） － 山田太郎（145-172ページ）", ("キリル神学（上）", "山田太郎", "145-172")),
     ("キリル神学／山田太郎／145-172", ("キリル神学", "山田太郎", "145-172")),
+    # The word for pages without brackets, and nothing but wide spaces between the parts.
+    ("キュリロスの神学／山田太郎／１４５－１７２頁", ("キュリロスの神学", "山田太郎", "145-172")),
+    ("キリル神学｜山田太郎｜145ページ", ("キリル神学", "山田太郎", "145")),
+    ("論文　145-172页", ("論文", "", "145-172")),
+    ("キュリロスの神学　山田太郎　１４５－１７２", ("キュリロスの神学", "山田太郎", "145-172")),
+    ("１．キュリロスの神学　山田太郎　１４５－１７２頁", ("キュリロスの神学", "山田太郎", "145-172")),
+    ("キリル神学\t山田太郎\t１４５－１７２頁", ("キリル神学", "山田太郎", "145-172")),
+    # Two pages with the word behind each, and a list of pages.
+    ("キリル神学／山田太郎／145頁～172頁", ("キリル神学", "山田太郎", "145-172")),
+    ("キリル神学／山田太郎／145～150、160頁", ("キリル神学", "山田太郎", "145-150,160")),
+    # A wave dash around a subtitle is no range, and neither are years in a title.
+    ("海～古代から～／山田太郎／172頁", ("海～古代から～", "山田太郎", "172")),
+    ("海～古代から～172頁", ("海～古代から～", "", "172")),
+    ("昭和史 1945～1970／山田太郎", ("昭和史 1945～1970", "山田太郎", "")),
+    ("昭和史（1945～1970）", ("昭和史（1945～1970）", "", "")),
+    ("第2〜3章", ("第2〜3章", "", "")),
+    ("Covid‐19／山田太郎／19頁", ("Covid‐19", "山田太郎", "19")),
+    # Not sure: a subtitle, or a name with a space.
+    ("キリル神学　その起源", ("キリル神学 その起源", "", "")),
+    ("キリル神学　山田　太郎　145-172頁", ("キリル神学 山田 太郎", "", "145-172")),
+    ("世界を変えた100ページ", ("世界を変えた100ページ", "", "")),
     ("歴史－その起源－", ("歴史－その起源－", "", "")),
     # A title keeps its own dash, and its own numbers.
     ("Rome - A history - Mary Beard", ("Rome - A history", "Mary Beard", "")),
@@ -64,6 +85,9 @@ def _one(line, order="title"):
     ("3.", ("3.", "", "")),
     # From a spreadsheet.
     ("1\tThe Theology\tJohn Behr\t145-172", ("The Theology", "John Behr", "145-172")),
+    ("The Theology\tJohn Behr\t145\t172", ("The Theology", "John Behr, 145", "172")),
+    ("The Theology\t145\t172", ("The Theology", "145", "172")),
+    ("The Theology\tJohn Behr\t300\t172", ("The Theology", "John Behr, 300", "172")),
     ("The Theology\t145", ("The Theology", "", "145")),
     ("1\tThe Theology - John Behr (pp. 1-2)", ("The Theology", "John Behr", "1-2")),
 ])
@@ -71,9 +95,55 @@ def test_a_line(line, expected):
     assert _one(line) == expected
 
 
+@pytest.mark.parametrize("sign", "～〜‐‑−―－")
+@pytest.mark.parametrize("first, last", [("145", "172"), ("１４５", "１７２"), ("145 ", " 172")])
+@pytest.mark.parametrize("line", ["海の文化史／山田太郎／{}頁", "海の文化史／山田太郎／{}", "海の文化史／山田太郎（{}頁）",
+                                  "海の文化史　山田太郎　{}頁", "海の文化史　山田太郎　{}", "海の文化史\t山田太郎\t{}頁"])
+def test_every_sign_for_a_range_is_one(line, first, last, sign):
+    title, author, pages = _one(line.format(first + sign + last))
+    assert (title, author, pages.replace(" ", "")) == ("海の文化史", "山田太郎", "145-172")
+
+
+def test_a_range_with_a_wave_dash_can_stand_in_front():
+    rows = contents_text.read("3～8　海\n９～１３　山\n14～20　川")
+    assert [(r["title"], r["pages"]) for r in rows] == [("海", "3-8"), ("山", "9-13"), ("川", "14-20")]
+
+
+def _table(pairs, heading=""):
+    rows = [f"Cyril\tJohn Behr\t{first}\t{last}" for first, last in pairs]
+    return [(r["authors"], r["pages"]) for r in contents_text.read("\n".join([heading] * bool(heading) + rows))]
+
+
+@pytest.mark.parametrize("heading", ["", "Title\tAuthor\tStart page\tEnd page", "Titel\tAutor\tVon\tBis"])
+def test_a_first_and_a_last_page_in_two_columns(heading):
+    pairs = [("003", "011"), ("012", "012"), ("13", "20"), ("20", "45"), ("145", "172")]
+    assert _table(pairs, heading) == [("John Behr", p) for p in ("3-11", "12", "13-20", "20-45", "145-172")]
+
+
+@pytest.mark.parametrize("pairs", [
+    [(45, 2019)], [(45, 2019), (60, 2019), (71, 2020)],  # a page and a year
+    [(5, 45), (5, 60), (5, 71)], [(5, 45), (6, 60), (7, 71)], [(1, 1), (2, 3), (3, 4)],  # a number and a page
+    [(3, 11), (12, 20)], [(12, 12)],  # too few to tell
+    [(3, 11), (12, 9), (13, 20)], [(3, 30), (12, 20), (21, 25)],
+])
+def test_two_columns_of_numbers_that_may_be_something_else(pairs):
+    assert _table(pairs) == [(f"John Behr, {first}", str(last)) for first, last in pairs]
+
+
+def test_the_heading_decides_about_two_columns():
+    assert _table([(3, 11), (12, 12), (13, 20)], "Title\tAuthor\tNo\tPage")[0] == ("John Behr, 3", "11")
+    assert _table([(145, 172), (30, 41)], "Title\tAuthor\tStart page\tEnd page") == [
+        ("John Behr", "145-172"), ("John Behr", "30-41")]
+    assert _table([(300, 172)], "Title\tAuthor\tStart page\tEnd page") == [("John Behr, 300", "172")]
+
+
 def test_the_author_can_come_first():
     assert _one("John Behr - Cyril - a study (pp. 1-2)", "author") == ("Cyril - a study", "John Behr", "1-2")
     assert _one("John Behr\tCyril\t1-2", "author") == ("Cyril", "John Behr", "1-2")
+
+
+def test_the_author_can_come_first_between_wide_spaces():
+    assert _one("山田太郎　キリル神学　145-172", "author") == ("キリル神学", "山田太郎", "145-172")
 
 
 def test_every_line_gives_one_article_and_empty_lines_none():
@@ -130,7 +200,7 @@ def test_the_bars_of_a_table_part_its_columns():
 
 @pytest.mark.parametrize("first, heading", [
     ("No.\tTitle\tAuthor\tPages", True), ("Titel\tAutor(en)\tSeiten", True), ("題名\t著者\tページ", True),
-    ("Title\tJohn Behr", False), ("Title", False), ("Pages\tAuthor", False), ("Title, Author, Pages", False),
+    ("Title\tAuthor\tStart page\tEnd page", True), ("Title\tJohn Behr", False), ("Title", False), ("Pages\tAuthor", False), ("Title, Author, Pages", False),
 ])
 def test_a_row_that_names_the_columns_is_left_out(first, heading):
     text = f"{first}\nCyril\tJohn Behr\t1-2"
@@ -151,7 +221,7 @@ def test_a_text_that_does_not_fit_is_refused_whole(text, room, words):
         contents_text.read(text, room=room)
 
 
-@pytest.mark.parametrize("piece", ["(", "1-", "1,", " - ", ".", ". ", "\t", "i", "pp ", "1 - ", "i-", "(pp. 1", "1. ", " -", "｜", ".｜", "／", ".／", "- ."])
+@pytest.mark.parametrize("piece", ["(", "1-", "1,", " - ", ".", ". ", "\t", "i", "pp ", "1 - ", "i-", "(pp. 1", "1. ", " -", "｜", ".｜", "／", ".／", "- .", "　", "1　", "1頁", "頁", "1～", "1 ～ ", "～", "1頁～", "1、"])
 def test_hostile_text_takes_no_time(piece):
     start = time.perf_counter()
     for end in ("", " p. 7"):

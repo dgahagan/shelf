@@ -12,6 +12,7 @@ is consumed before the maintainer has agreed the final shape.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from app import household, i18n
 from app.services import lists, word_search
@@ -143,6 +144,8 @@ def link_issue(
 
 _YEAR = re.compile(r"(?<!\d)(?:1[5-9]|20)\d\d(?!\d)")
 
+_ONLY_YEARS = re.compile(r"\d{4}(?:\s*[/\u2013-]\s*\d{2,4})?")
+
 _TWO_YEARS = re.compile(r"(?<!\d)((?:1[5-9]|20)\d\d)[/\u2013-](\d\d)(?!\d)")
 
 
@@ -172,7 +175,12 @@ def without_word(field: str, value) -> str:
 
 def _part(issue: dict, field: str) -> str:
     """One part of an issue as it is compared. A volume "III" is 3, but "C" is a letter."""
-    text = _key(without_word(field, issue.get(field)))
+    return _compared(field, issue.get(field))
+
+
+@lru_cache(maxsize=20_000)
+def _compared(field: str, value) -> str:
+    text = _key(without_word(field, value))
     if field != "volume" or text in ("c", "d", "m") or not _ROMAN.fullmatch(text):
         return text
     figures = [dict(i=1, v=5, x=10, l=50, c=100, d=500, m=1000)[c] for c in text]
@@ -183,10 +191,11 @@ def comparable_volume(issue: dict) -> str:
     return _part(issue, "volume")
 
 
-def years(issue_date: str | None, cover_date_label: str | None) -> set[str]:
+@lru_cache(maxsize=20_000)
+def years(issue_date: str | None, cover_date_label: str | None) -> frozenset[str]:
     """The years an issue's date and cover label name. "2023/24" names two."""
     text = f"{issue_date or ''} {cover_date_label or ''}"
-    return set(_YEAR.findall(text)) | {
+    return frozenset(_YEAR.findall(text)) | {
         first[:2] + second for first, second in _TWO_YEARS.findall(cover_date_label or "")}
 
 
@@ -200,6 +209,9 @@ def contradicts(entry: dict, stored: dict) -> bool:
     ours, theirs = (years(i.get("issue_date"), i.get("cover_date_label")) for i in (entry, stored))
     return bool(ours and theirs and not ours & theirs)
 
+
+#: The `items.source` of an issue that a scan added.
+SCANNED = "issn"
 
 #: `_same_issue` for one entry made twice, with nothing precise in it.
 _TWICE = 3
@@ -373,6 +385,85 @@ def could_be_scanned_again(entry: dict, stored: dict, supplement: str | None) ->
                for f in ("volume", "issue_number", "cover_date_label"))
 
 
+def twin_rank(a: dict, b: dict) -> int | None:
+    """How surely two stored issues of one publication are one, entered twice: 0
+    is the best, None is no match. For the Duplicates page, where a person decides.
+
+    One barcode with its add-on, what is precise at an add (`_same_issue`), the
+    number if nothing contradicts it, or, weakest, a label with more than a year.
+    A volume holds many issues, and so does a year, so those say nothing here.
+
+    A weekly has several issues in "May 2023". So a label alone counts only if the
+    later of the two was entered by hand, where Shelf does not ask: a scan asks,
+    and there is a second issue only because a person said that it is another one.
+    """
+    def full(issue):
+        return (issue["barcode_ean"], issue["barcode_supplement"]) if (
+            issue["barcode_ean"] and issue["barcode_supplement"]) else None
+
+    if contradicts(a, b):
+        return None
+    if full(a) and full(b):
+        return 0 if full(a) == full(b) else None
+    rank = _same_issue(a, b)
+    if rank is not None and rank < _TWICE:
+        return rank
+    if len({_part(a, "theme"), _part(b, "theme")} - {""}) > 1:
+        return None
+    number, label = _part(a, "issue_number"), _part(a, "cover_date_label")
+    if number and number == _part(b, "issue_number"):
+        return _TWICE
+    later = max(a, b, key=lambda issue: issue["item_id"])
+    if _names_a_time(label) and label == _part(b, "cover_date_label") and later["source"] != SCANNED:
+        return _TWICE + 1
+    return None
+
+
+def _names_a_time(label: str) -> bool:
+    """Whether a cover label says a year and more: "May 2023", not "2023" or "Summer Special"."""
+    return bool(years(None, label)) and not _ONLY_YEARS.fullmatch(label)
+
+
+def twin_keys(issue: dict) -> tuple[list[tuple], list[tuple]]:
+    """Under which keys an issue is filed, and under which it looks for others.
+
+    Two issues with a `twin_rank` always meet under one, whichever is filed
+    first. One number comes again every year, so it is filed by volume and year,
+    each also under "any"; an issue that lacks one of them looks under "any".
+    """
+    same = []
+    if date := _part(issue, "issue_date"):
+        same.append(("date", date))
+    if _names_a_time(label := _part(issue, "cover_date_label")):
+        same.append(("label", label))
+    if issue["barcode_ean"] and issue["barcode_supplement"]:
+        same.append(("barcode", issue["barcode_ean"], issue["barcode_supplement"]))
+    number, volume = _part(issue, "issue_number"), _part(issue, "volume")
+    if not number:
+        return same, same
+    when = years(issue["issue_date"], issue["cover_date_label"])
+    filed = [("number", number, v, y) for v in (volume, None) for y in (*(when or [""]), None)]
+    wanted = [("number", number, v, y) for v in ((volume, "") if volume else (None,))
+              for y in ((*when, "") if when else (None,))]
+    return same + filed, same + wanted
+
+
+def publication_key(publication_id: int, title: str | None) -> str | int:
+    """What the title of one publication is compared by. The ISSN register adds a
+    place that a person leaves out: "Nature (London)" is "Nature"."""
+    return _title_words(re.sub(r"\s*\([^()]*\)\s*$", "", title or "")) or publication_id
+
+
+def same_publication(a: dict, b: dict) -> bool:
+    """Whether two issues, as `issue_of` gives them, are of one publication. Under
+    one title they are, unless both have an ISSN: *Wired* is two magazines."""
+    if a["publication_id"] == b["publication_id"]:
+        return True
+    return not (a["issn"] and b["issn"]) and (
+        publication_key(a["publication_id"], a["publication_title"])
+        == publication_key(b["publication_id"], b["publication_title"]))
+
+
 def _issues_near(db, *, title: str | None, issn: str | None, trashed: bool = False) -> list[dict]:
     """Every live issue of the publications that `issues_without_barcode` names, or
     every one in Trash, which only a Yes of the person may restore."""
@@ -389,7 +480,7 @@ def _issues_near(db, *, title: str | None, issn: str | None, trashed: bool = Fal
     join = ("JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope) "
             "AND i.deleted_at IS NOT NULL" if trashed else "JOIN items_live i ON i.id = pi.item_id")
     return [{**row, "trashed": trashed} for publication_id in wanted for row in db.execute(
-        f"SELECT pi.*, i.title, i.subtitle AS theme, {lists.WISHLISTED_SQL} AS wished, "
+        f"SELECT pi.*, i.title, i.source, i.subtitle AS theme, {lists.WISHLISTED_SQL} AS wished, "
         f"l.name AS location_name FROM periodical_issues pi {join} "
         "LEFT JOIN locations_live l ON l.id = i.location_id "
         "WHERE pi.publication_id = ? "
@@ -438,7 +529,7 @@ def fill_blanks(db, item_id: int, issue: dict) -> None:
 def issue_of(db, item_id: int) -> dict | None:
     """The publication, issue and theme of a live item, or None when it has no publication."""
     row = db.execute(
-        "SELECT pi.*, p.title AS publication_title, p.issn, p.publisher, p.language, i.subtitle AS theme "
+        "SELECT pi.*, p.title AS publication_title, p.issn, p.publisher, p.language, i.source, i.subtitle AS theme "
         "FROM periodical_issues pi JOIN items_live i ON i.id = pi.item_id "
         "JOIN periodical_publications_live p ON p.id = pi.publication_id WHERE pi.item_id = ?",
         (item_id,)).fetchone()
@@ -461,7 +552,8 @@ def reparent(db, keep_id: int, other_id: int) -> None:
     and nothing can fetch it again. One that has its own takes the parts it
     lacks, unless the two contradict each other, and a barcode it lacks in any
     case, so that the next scan still finds it. A kept item of another type
-    takes nothing.
+    takes nothing. Two publications that are one (`same_publication`) end as the
+    one with the ISSN.
     """
     from app.services import periodical_issues  # it builds on this module
 
@@ -481,6 +573,29 @@ def reparent(db, keep_id: int, other_id: int) -> None:
     if not contradicts(kept, other):
         periodical_issues.add_parts(db, keep_id, {
             f: other[f] or "" for f in ("volume", "issue_number", "issue_date", "cover_date_label")})
+    if kept["publication_id"] != other["publication_id"] and same_publication(kept, other):
+        _join_publications(db, kept, other)
+
+
+def _join_publications(db, kept: dict, other: dict) -> None:
+    """Keep a merged issue in the publication that has the ISSN, or in its own when
+    neither has. The publication left without an issue goes, and gives the other
+    the publisher and language that it lacks."""
+    from app.services import periodical_issues
+
+    into, left = (other, kept) if other["issn"] and not kept["issn"] else (kept, other)
+    if into is other:
+        periodical_issues.move_to(db, kept["item_id"], other["publication_id"])
+    # The merge deletes this row with its item a moment later; here it would count.
+    db.execute("DELETE FROM periodical_issues WHERE item_id = ?", (other["item_id"],))
+    drop_publication_if_empty(db, left["publication_id"])
+    if not db.execute("SELECT 1 FROM periodical_publications_live WHERE id = ?",
+                      (left["publication_id"],)).fetchone():
+        db.execute(
+            "UPDATE periodical_publications SET publisher = COALESCE(NULLIF(publisher, ''), ?), "
+            "language = COALESCE(NULLIF(language, ''), ?), updated_at = datetime('now') WHERE id = ? "
+            "AND household_id = (SELECT household_id FROM temp._scope)",
+            (left["publisher"], left["language"], into["publication_id"]))
 
 
 def set_times(issues: list[dict]) -> None:

@@ -217,8 +217,10 @@ def test_it_fits_and_can_be_read(live_server, authed_page, db, width, scheme):
 
 
 @pytest.mark.parametrize("width", [390, 1280])
-def test_the_marks_keep_apart_on_the_smallest_cover(live_server, authed_page, db, width):
-    """Borrowed is the widest mark, and it may cover neither Private nor the select box."""
+@pytest.mark.parametrize("borrowed", [True, False])
+def test_the_marks_keep_apart_on_the_smallest_cover(live_server, authed_page, db, width, borrowed):
+    """Borrowed is the widest mark, and it may cover neither Private nor the select box.
+    Without it, Wishlist stays clear of the select box, and New of Private."""
     page, base = authed_page, live_server["url"]
     page.set_viewport_size({"width": width, "height": 900})
     for n, (late, wished, new) in enumerate(product([True, False], repeat=3)):
@@ -226,7 +228,9 @@ def test_the_marks_keep_apart_on_the_smallest_cover(live_server, authed_page, db
         (live_server["data_dir"] / "covers" / f"{item}.jpg").write_bytes(_cover())
         db.execute("UPDATE items SET visibility = 'private', cover_path = ?, created_at = datetime('now', ?) "
                    "WHERE id = ?", (f"covers/{item}.jpg", "-1 hour" if new else "-30 days", item))
-        _loan(db, item, due=LATE if late else LATER)
+        db.commit()
+        if borrowed:
+            _loan(db, item, due=LATE if late else LATER)
     page.goto(f"{base}/browse?q=E2E+Borrowed+Mark")
     page.evaluate("() => localStorage.setItem('shelf-view', 'grid')")
     page.reload()
@@ -240,9 +244,9 @@ def test_the_marks_keep_apart_on_the_smallest_cover(live_server, authed_page, db
         boxes = card.evaluate("""(el) => [...el.querySelectorAll('div.absolute.z-10')]
             .filter(s => s.getClientRects().length)
             .map(s => { const b = s.getBoundingClientRect(); return [s.textContent.trim(), b.left, b.top, b.right, b.bottom]; })""")
-        assert len(boxes) >= 3, boxes
+        assert len(boxes) >= 2 + borrowed, boxes
         for a, b in combinations(boxes, 2):
-            if {a[0], b[0]} & {"Borrowed", "Bring back", "Private"}:
+            if {a[0], b[0]} & {"Borrowed", "Bring back", "Private", "Wishlist"}:
                 assert a[3] <= b[1] or b[3] <= a[1] or a[4] <= b[2] or b[4] <= a[2], (a, b)
     assert_page_clean(page)
 
@@ -263,6 +267,68 @@ def test_a_second_save_of_a_page_that_stayed_says_which_place_it_sent(live_serve
         expect(page.locator("[name=original_location_id]")).to_have_value(str(hall))
     finally:
         page.unroute(f"{base}/item/{item}")
+        db.execute("DELETE FROM items WHERE id = ?", (item,))
+        db.execute("DELETE FROM locations WHERE id = ?", (hall,))
+        db.commit()
+
+
+def test_returned_asks_before_several_copies_lose_their_place(live_server, authed_page, db):
+    """A book of ours that was ticked as borrowed by mistake. With one copy nothing asks."""
+    page, base = authed_page, live_server["url"]
+    hall = db.execute("INSERT INTO locations (name, household_id) VALUES ('E2E Borrowed Hall', 1)").lastrowid
+    db.commit()
+    item = insert_item(live_server["data_dir"], title="E2E Borrowed Twice", owned=0, location_id=hall)
+    asked, answer = [], []
+    page.on("dialog", lambda d: (asked.append(d.message), d.accept() if answer.pop() else d.dismiss()))
+
+    def places():
+        return [r[0] for r in db.execute("SELECT location_id FROM item_copies WHERE item_id = ?", (item,))]
+
+    def again(copies):
+        db.execute("DELETE FROM borrowings WHERE item_id = ?", (item,))
+        db.execute("DELETE FROM item_copies WHERE item_id = ?", (item,))
+        db.execute("UPDATE items SET location_id = ? WHERE id = ?", (hall, item))
+        for n in range(1, copies + 1):
+            db.execute("INSERT INTO item_copies (item_id, copy_number, location_id, is_primary) VALUES (?, ?, ?, ?)",
+                       (item, n, hall, n == 1))
+        _loan(db, item)
+        del asked[:]
+
+    def untick():
+        page.get_by_role("checkbox", name="Borrowed", exact=True).uncheck()
+        page.get_by_test_id("save-btn").click()
+
+    def press():
+        page.locator("main").get_by_test_id("borrowed-return").click()  # the only open loan
+
+    try:
+        for path, act in ((f"/item/{item}", press), ("/borrowing", press), (f"/item/{item}/edit", untick)):
+            again(2)
+            page.goto(base + path)
+            answer.append(False)
+            act()
+            page.wait_for_timeout(300)  # a form that went out in spite of Cancel
+            assert len(asked) == 1 and "All 2 copies of this item lose their location." in asked[0], path
+            assert places() == [hall, hall] and page.url == base + path
+            answer.append(True)
+            with page.expect_navigation():
+                act()
+            assert len(asked) == 2, path
+            assert places() == [None, None], path
+        again(1)
+        page.goto(f"{base}/item/{item}")
+        with page.expect_navigation():
+            press()
+        assert asked == [] and places() == [None]
+        # Bought, not returned: the places stay, so nothing asks.
+        again(2)
+        page.goto(f"{base}/item/{item}/edit")
+        page.get_by_role("checkbox", name="I own this item", exact=True).check()
+        with page.expect_navigation():
+            page.get_by_test_id("save-btn").click()
+        assert asked == [] and places() == [hall, hall]
+        assert_page_clean(page)
+    finally:
         db.execute("DELETE FROM items WHERE id = ?", (item,))
         db.execute("DELETE FROM locations WHERE id = ?", (hall,))
         db.commit()

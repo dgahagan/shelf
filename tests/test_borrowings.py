@@ -71,7 +71,7 @@ def _form(item_id, **changes):
     """What the edit page posts, from the stored state, with `changes` on top."""
     with _db() as db:
         row = db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
-        loan = borrowings.open_loan(db, item_id)
+        loan, newest = borrowings.open_loan(db, item_id), borrowings.newest_id(db, item_id)
         wished = lists.is_member(db, lists.WISHLIST, item_id)
     drawn = {"lender": loan["lender"] if loan else "", "borrowed_due": (loan["due_date"] or "") if loan else ""}
     return {
@@ -79,6 +79,7 @@ def _form(item_id, **changes):
         "wishlisted": "1" if wished else "0", "location_id": str(row["location_id"] or ""),
         "original_location_id": str(row["location_id"] or ""),
         "borrowed": "1" if loan else "0", "borrowing_id": str(loan["id"]) if loan else "",
+        "newest_borrowing_id": str(newest),
         "original_lender": drawn["lender"], "original_borrowed_due": drawn["borrowed_due"], **drawn, **changes}
 
 
@@ -547,6 +548,55 @@ def test_a_returned_merged_item_leaves_our_own_place(admin_client, admin_user):
     assert _state(mine)[2] is None and _places(mine) == [hall] and _place(mine) == hall
 
 
+def _remove(item_id, how):
+    """The item's first copy goes to Trash, or leaves."""
+    with _db() as db:
+        copy = item_copies.copies_for_item(db, item_id)[0]["id"]
+        if how == "trash":
+            item_copies.trash_copy(db, copy)
+        else:
+            item_copies.depart_copy(db, copy, on=TODAY, reason="lost", note=None)
+    return copy
+
+
+def _bring_back(copy_id, how):
+    with _db() as db:
+        (item_copies.restore_copy if how == "trash" else item_copies.return_copy)(db, copy_id)
+
+
+@pytest.mark.parametrize("how", ["trash", "left"])
+def test_a_borrowed_copy_that_is_gone_does_not_come_back_as_ours_after_a_merge(admin_client, admin_user, how):
+    a, mine, hall, attic = _item(), _item(title="Mine", isbn="9780000000118", owned=1), _shelf(), _shelf("Attic")
+    _place_in(a, hall)
+    _place_in(mine, attic)
+    loan = _borrow(a, admin_user)
+    copy = _remove(a, how)
+    ask = {"keep_id": mine, "merge_ids": [a]}
+    refused = admin_client.post("/api/items/merge", json=ask).json()
+    assert refused["ok"] is False and "Press Returned first." in refused["message"]
+    admin_client.post(f"/api/borrowings/{loan}/return")
+    assert admin_client.post("/api/items/merge", json=ask).json()["ok"] is True
+    _bring_back(copy, how)
+    assert _places(mine) == [attic, None]
+
+
+@pytest.mark.parametrize("how", ["trash", "left"])
+def test_a_copy_that_was_gone_before_the_loan_keeps_its_place(admin_client, admin_user, how):
+    """It is no borrowed one: our old copy, and later a friend's."""
+    a, mine, hall = _item(), _item(title="Mine", isbn="9780000000118", owned=1), _shelf()
+    _place_in(a, hall)
+    copy = _remove(a, how)
+    with _db() as db:
+        db.execute("UPDATE item_copies SET deleted_at = datetime(deleted_at, '-3 days'), "
+                   "left_on = date(left_on, '-3 days') WHERE id = ?", (copy,))
+    loan = _borrow(a, admin_user)
+    admin_client.post(f"/api/borrowings/{loan}/return")
+    _borrow(a, admin_user)
+    assert admin_client.post("/api/items/merge", json={"keep_id": mine, "merge_ids": [a]}).json()["ok"] is True
+    _bring_back(copy, how)
+    assert _places(mine) == [hall]
+
+
 def test_two_records_that_nobody_owns_merge_while_one_is_borrowed(admin_client, admin_user):
     """Then the whole item goes back, so Returned clears every place."""
     a, b, hall, attic = _item(), _item(title="Twin", isbn="9780000000118"), _shelf(), _shelf("Attic")
@@ -579,6 +629,39 @@ def test_returned_clears_the_place_of_every_copy(editor_client, editor_user):
             assert [r for r in audits.expected_rows(db, place) if r["item_id"] == item] == []
 
 
+@pytest.mark.parametrize("how", ["trash", "left"])
+@pytest.mark.parametrize("by_form", [True, False])
+def test_a_copy_that_comes_back_after_returned_has_no_place(editor_client, editor_user, how, by_form):
+    item, hall = _item(), _shelf()
+    _place_in(item, hall)
+    loan = _borrow(item, editor_user)
+    copy = _remove(item, how)
+    if by_form:
+        _saved(editor_client, item, _form(item, borrowed="0"))
+    else:
+        editor_client.post(f"/api/borrowings/{loan}/return")
+    _bring_back(copy, how)
+    assert _places(item) == [None] and _place(item) is None
+
+
+@pytest.mark.parametrize("copies, owned, lost", [
+    (["Hall", "Attic"], 0, 2), (["Hall", None], 0, 2), ([None, None], 0, 0), (["Hall"], 0, 0), ([], 0, 0),
+    (["Hall", "Attic"], 1, 0),
+])
+def test_returned_asks_before_the_places_of_several_copies_go(editor_client, editor_user, copies, owned, lost):
+    """A book of ours that was ticked by mistake would lose them all at one press."""
+    item, rooms = _item(), {"Hall": _shelf(), "Attic": _shelf("Attic")}
+    for name in copies:
+        _place_in(item, rooms.get(name))
+    _borrow(item, editor_user)
+    with _db() as db:
+        db.execute("UPDATE items SET owned = ? WHERE id = ?", (owned, item))
+    for page, mark in ((f"/item/{item}", "data-confirm"), ("/borrowing", "data-confirm"),
+                       (f"/item/{item}/edit", "data-return-confirm")):
+        text = editor_client.get(page).text
+        assert (f'{mark}="Returned? All 2 copies of this item lose their location.' in text) is bool(lost), page
+
+
 def test_a_form_that_returns_it_keeps_only_a_place_that_was_chosen(editor_client, editor_user):
     item, hall, attic = _item(), _shelf(), _shelf("Attic")
     _place_in(item, hall)
@@ -602,6 +685,34 @@ def test_an_old_form_does_not_put_the_place_back(editor_client, editor_user, aga
     assert _place(item) is None and _places(item) == [None]
     with _db() as db:
         assert db.execute("SELECT title FROM items").fetchone()[0] == "Typed in the old form"
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_a_form_from_before_a_whole_loan_does_not_make_it_ours_again(editor_client, editor_user, again):
+    item, hall = _item(owned=1), _shelf()
+    _place_in(item, hall)
+    old = _form(item, title="Typed in the old form")
+    _saved(editor_client, item, _form(item, owned="0", borrowed="1"))
+    editor_client.post(f"/api/borrowings/{_state(item)[2]['id']}/return")
+    if again:
+        _borrow(item, editor_user)
+    _saved(editor_client, item, old)
+    owned, _, loan = _state(item)
+    assert (owned, bool(loan), _place(item), _places(item)) == (0, again, None, [None])
+    with _db() as db:
+        assert db.execute("SELECT title FROM items WHERE id = ?", (item,)).fetchone()[0] == "Typed in the old form"
+    # A form drawn now makes it ours, and so does a choice in the old one.
+    if not again:
+        _saved(editor_client, item, _form(item, owned="1", location_id=str(hall)))
+        assert _state(item)[0] == 1 and _places(item) == [hall]
+
+
+def test_the_edit_page_names_the_newest_loan(editor_client, editor_user):
+    item = _item()
+    assert 'name="newest_borrowing_id" value="0"' in editor_client.get(f"/item/{item}/edit").text
+    loan = _borrow(item, editor_user)
+    editor_client.post(f"/api/borrowings/{loan}/return")
+    assert f'name="newest_borrowing_id" value="{loan}"' in editor_client.get(f"/item/{item}/edit").text
 
 
 def test_an_old_form_writes_a_place_that_was_chosen_in_it(editor_client, editor_user):

@@ -272,10 +272,23 @@ function redrawSavedForm(form, sent) {
     });
 }
 
+// Unticking Borrowed is the same as Returned, so it asks the same question. Buying the
+// item keeps the locations, and a page that stays after the save does not ask again.
+document.addEventListener('htmx:confirm', function (event) {
+    var form = event.detail.elt;
+    if (form.id !== 'item-edit-form') return;
+    var boxes = form.querySelector('[data-return-confirm]');
+    if (!boxes || boxes.querySelector('[type=checkbox][name=borrowed]').checked
+        || boxes.querySelector('[type=checkbox][name=owned]').checked) return;
+    if (!confirm(boxes.dataset.returnConfirm)) event.preventDefault();
+});
+
 document.addEventListener('htmx:afterRequest', function (event) {
     var form = event.detail.elt, xhr = event.detail.xhr;
     if (form.id !== 'item-edit-form' || xhr.status !== 200 || !xhr.getResponseHeader('HX-Redirect')) return;
     redrawSavedForm(form, event.detail.requestConfig.formData);
+    var boxes = form.querySelector('[data-return-confirm]');
+    if (boxes) boxes.removeAttribute('data-return-confirm');
 });
 
 // The edit form's ownership checkboxes (#125, #368). Owned and wishlisted are

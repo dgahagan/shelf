@@ -321,6 +321,73 @@ def test_an_article_whose_answer_was_lost_is_stored_once(live_server, authed_pag
     assert _titles(live_server, issue) == ["Article 1", "Article 2"]
 
 
+def _lose_answers(pg):
+    """The add form is saved, and the answer never arrives."""
+    def lose(route):
+        route.fetch()
+        route.fulfill(status=502, body="")
+    pg.route("**/contents", lose)
+
+
+def test_a_correction_of_an_article_whose_answer_was_lost_is_no_second_one(live_server, authed_page, issue):
+    pg = authed_page
+    _open(pg, live_server, issue)
+    add = _add_form(pg)
+    title, show = add.get_by_label("Title"), add.get_by_role("button", name="Show it in the form")
+    title.focus()
+    _lose_answers(pg)
+    _type(pg, "Artcile 1", "Eve")
+    for text in ("Artikle 1", "Article 1"):  # the first correction is lost as well
+        show.click()
+        title.fill(text)
+        if text == "Article 1":
+            pg.unroute("**/contents")
+            _saved(pg, lambda: pg.keyboard.press("Enter"))
+        else:
+            pg.keyboard.press("Enter")
+            expect(add.get_by_role("status")).to_contain_text(f"Not added yet: {text}")
+    expect(pg.get_by_test_id("item-contents").get_by_role("listitem")).to_have_count(1)
+    assert _titles(live_server, issue) == ["Article 1"]
+
+    # Emptied first: what is typed then is another article, and both stay.
+    _lose_answers(pg)
+    _type(pg, "Article 2")
+    show.click()
+    pg.unroute("**/contents")
+    title.press("ControlOrMeta+a")
+    title.press("Delete")
+    _saved(pg, lambda: _type(pg, "Article 3"))
+    assert _titles(live_server, issue) == ["Article 1", "Article 2", "Article 3"]
+
+
+def test_a_form_emptied_by_hand_offers_the_next_article(live_server, authed_page, issue):
+    pg = authed_page
+    _open(pg, live_server, issue)
+    section, add = pg.get_by_test_id("item-contents"), _add_form(pg)
+    title, line = add.get_by_label("Title"), add.get_by_role("status")
+    title.focus()
+    pg.route("**/contents", lambda route: route.fulfill(**REFUSED))
+    for n in (1, 2, 3):
+        _type(pg, f"Article {n}")
+    expect(line).to_contain_text("2 more articles wait behind this one.")
+    pg.unroute("**/contents")
+    line.get_by_role("button", name="Show it in the form").click()
+    expect(line.get_by_role("button")).to_have_count(0)
+    title.press("ControlOrMeta+a")
+    title.press("Delete")
+    expect(line).to_contain_text("Not added yet: Article 2. 1 more article waits behind this one.")
+    # Typing again takes the offer back: the article is the one in the form.
+    pg.keyboard.type("A")
+    expect(line.get_by_role("button")).to_have_count(0)
+    title.press("Backspace")
+    line.get_by_role("button", name="Show it in the form").click()
+    expect(title).to_have_value("Article 2")
+    pg.keyboard.press("Enter")
+    expect(section.get_by_role("listitem")).to_have_count(2)
+    expect(line).to_be_empty()
+    assert _titles(live_server, issue) == ["Article 2", "Article 3"]
+
+
 def test_leaving_asks_only_while_articles_are_not_saved(live_server, authed_page, issue):
     pg = authed_page
     asked = []
@@ -558,3 +625,31 @@ def test_numbers_in_front_go_back_into_the_titles(live_server, authed_page, issu
     expect(first.get_by_label("Author")).to_have_value("Eve")
     _saved(pg, lambda: preview.get_by_role("button", name="Add these articles").click())
     assert _titles(live_server, issue) == ["3 Ways to Prune", "10 Best Cameras", "25 Recipes"]
+
+
+@pytest.mark.parametrize("swap_first", [True, False])
+def test_numbers_go_back_to_their_own_text_after_a_swap(live_server, authed_page, issue, swap_first):
+    pg = authed_page
+    _open(pg, live_server, issue)
+    section = pg.get_by_test_id("item-contents")
+    section.get_by_text("Paste a list of articles").click()
+    section.get_by_label("One article on each line").fill("3 Ways to Prune - Eve\n10 Best Cameras\n25 Recipes - Bob")
+    section.get_by_role("button", name="Read the list").click()
+    preview = pg.get_by_test_id("contents-preview")
+
+    def row(n):
+        group = preview.get_by_role("group", name=f"Article {n}", exact=True)
+        return [group.get_by_label(name).input_value() for name in ("Title", "Author", "Pages")]
+
+    preview.get_by_role("group", name="Article 3", exact=True).get_by_label("Pages").fill("25-30")
+    swap = preview.get_by_role("button", name="Swap title and author")
+    back = preview.get_by_role("button", name="Put these numbers back")
+    (swap if swap_first else back).click()
+    (back if swap_first else swap).click()
+    assert row(1) == ["Eve", "3 Ways to Prune", ""]
+    assert row(2) == ["10 Best Cameras", "", ""]  # it has no author, so it is not swapped
+    assert row(3) == ["Bob", "Recipes", "25-30"]
+    expect(preview.get_by_text("so their numbers were not put back: 3")).to_be_visible()
+    expect(back).to_have_count(0)
+    swap.click()
+    assert row(1) == ["3 Ways to Prune", "Eve", ""]

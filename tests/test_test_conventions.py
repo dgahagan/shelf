@@ -111,3 +111,15 @@ def test_an_assertion_that_is_always_true_is_refused(source):
 ])
 def test_an_assertion_that_can_fail_is_left_alone(source):
     assert check_test_conventions.always_true_assertions(source) == []
+
+
+@pytest.mark.parametrize("source, modules", [
+    ("from PIL import Image\n", ["PIL"]),
+    ("def f():\n    import numpy.linalg\n", ["numpy"]),
+    ("import json, httpx, jwt\nfrom app import main\nfrom tests.e2e.conftest import insert_item\n", []),
+    ("import pytest\nbs4 = pytest.importorskip('bs4')\n", []),
+])
+def test_an_import_of_an_undeclared_package_is_refused(source, modules):
+    declared = check_test_conventions.declared_packages("httpx==1.0 \\\n    --hash=sha256:x\npyjwt==2.0\npytest==9.0\n")
+    found = check_test_conventions.undeclared_imports(source, declared)
+    assert [module for _line, module in found] == modules

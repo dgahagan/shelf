@@ -13,8 +13,9 @@ Invariants the page and its tests rest on:
 
 - A group never crosses ``media_type``: a paperback and an ebook of one work
   are Related Media, not duplicates.
-- The periodical and music families take no part — their identity lives on
-  issue and release records, not on the item row.
+- The music family takes no part — its identity lives on release records, not
+  on the item row. Magazines are in neither list for the same reason; they have
+  a third one, ``issue_groups``, which compares the issues (``periodical_twins``).
 - A title group never holds a row that has an identifier: two rows with
   different ISBNs and one title are two editions, the case a
   ``(title, media_type)`` unique index was rejected over.
@@ -42,7 +43,7 @@ from app.i18n import N_
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
 from app.services import (authors, borrowings, covers, digitization, disc_format, item_merge, national,
-                          series_number)
+                          periodical_records, periodical_twins, series_number)
 from app.services.isbn import to_isbn13
 from app.services.title_match import fold_title
 
@@ -132,7 +133,7 @@ class Member:
 
 @dataclass(frozen=True)
 class Group:
-    kind: str  # "identifier" | "title_author"
+    kind: str  # "identifier" | "title_author" | "issue"
     key: str
     media_type: str
     members: tuple[Member, ...]
@@ -212,9 +213,11 @@ def _dismissed(db) -> set[tuple[int, int]]:
     return {
         (row["item_a_id"], row["item_b_id"])
         for row in db.execute(
+            # CROSS JOIN keeps the order as written. Left to itself SQLite pairs
+            # every item with every item first: 4 s for 4,000 of them.
             "SELECT d.item_a_id, d.item_b_id FROM duplicate_dismissals d "
-            "JOIN items_live a ON a.id = d.item_a_id "
-            "JOIN items_live b ON b.id = d.item_b_id"
+            "CROSS JOIN items_live a ON a.id = d.item_a_id "
+            "CROSS JOIN items_live b ON b.id = d.item_b_id"
         )
     }
 
@@ -329,14 +332,51 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
               "title_author": max(0, len(title) - cap)}
     ident, title = ident[:cap], title[:cap]
 
-    ids = {r["id"] for _, rs in ident + title for r in rs}
+    cards = _card_maker(db, {r["id"] for _, rs in ident + title for r in rs})
+    return ([cards("identifier", key[0], rs) for key, rs in ident],
+            [cards("title_author", " / ".join(key[:2]), rs) for key, rs in title], hidden)
+
+
+def issue_groups(db, *, cap: int = 200) -> tuple[list[Group], int]:
+    """Magazine issues that are probably one, and how many groups fell past ``cap``.
+
+    A pair called "not duplicates" is never in one group here, also when a third
+    issue fits both: two issues of one magazine are alike in most ways.
+    """
+    found = periodical_twins.find(db, _dismissed(db))
+    shown = found[:cap]
+    issues = {issue["item_id"]: issue for group in shown for issue in group}
+    rows = {row["id"]: row for row in db.execute(
+        f"SELECT {', '.join(_COLUMNS)} FROM items_live WHERE id IN (SELECT value FROM json_each(?))",
+        (_ids_param(issues),))}
+    cards = _card_maker(db, set(issues), issues)
+    return ([cards("issue", group[0]["publication_title"], [rows[i["item_id"]] for i in group])
+             for group in shown], len(found) - len(shown))
+
+
+def _card_maker(db, ids: set[int], issues: dict[int, dict] | None = None):
+    """A function that builds one ``Group`` of these records: kind, key, rows.
+
+    ``issues`` holds the periodical issue of each record, if they are magazines.
+    """
     copies, rooms, tags, loans, borrowed = _card_facts(db, ids)
     objects = item_merge.owned_objects(db, sorted(ids))
+
+    def plan_for(keep, rs, shown):
+        others = [r for r in rs if r is not keep]
+        plan = _merge_plan(keep, others, shown)
+        if issues:
+            for other_id, fields in periodical_twins.taken(
+                    issues[keep["id"]], [issues[r["id"]] for r in others]):
+                plan.setdefault(other_id, {}).setdefault("copy", []).extend(fields)
+        return plan
 
     def members(rs) -> tuple[Member, ...]:
         # Plain dicts: the plan reads every column once per choice of keeper.
         rs = [dict(r) for r in rs]
         values = {r["id"]: _shown_values(r) for r in rs}
+        if issues:
+            values = {i: periodical_twins.shown_values(issues[i]) + vs for i, vs in values.items()}
         shown = {i: {name for name, _ in vs} for i, vs in values.items()}
         planned = len(rs) <= MAX_PLANNED
         return tuple(
@@ -351,24 +391,17 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
                 on_loan=row["id"] in loans,
                 borrowed=row["id"] in borrowed,
                 values=values[row["id"]],
-                merge_plan=(_merge_plan(row, [r for r in rs if r is not row], shown)
-                            if planned else {}),
+                merge_plan=plan_for(row, rs, shown) if planned else {},
             )
             for row in rs
         )
 
-    def build(kind, found) -> list[Group]:
-        return [
-            Group(kind=kind,
-                  key=key[0] if kind == "identifier" else " / ".join(key[:2]),
-                  media_type=rs[0]["media_type"],
-                  members=members(rs),
-                  asks_own_each=item_merge.asks_own_each(
-                      objects[r["id"]] for r in rs if r["id"] in objects))
-            for key, rs in found
-        ]
+    def build(kind: str, key: str, rs) -> Group:
+        return Group(kind=kind, key=key, media_type=rs[0]["media_type"], members=members(rs),
+                     asks_own_each=item_merge.asks_own_each(
+                         objects[r["id"]] for r in rs if r["id"] in objects))
 
-    return build("identifier", ident), build("title_author", title), hidden
+    return build
 
 
 def dismissed_pairs(db, limit: int = 200) -> list[dict]:
@@ -426,6 +459,20 @@ def dismiss(db, item_ids: list[int]) -> str | None:
         list(combinations(sorted(set(item_ids)), 2)),
     )
     return None
+
+
+def keep_apart(db, item_id: int, others: list[dict]) -> None:
+    """Dismiss a new magazine issue with each of ``others`` that the page would
+    offer with it: a person just said that it is none of them.
+
+    ``others`` are rows of ``periodical_records.issues_to_ask_about``, so some can
+    be in Trash; restored, they stay apart too. Runs in the caller's transaction.
+    """
+    new = periodical_records.issue_of(db, item_id)
+    db.executemany(
+        "INSERT OR IGNORE INTO duplicate_dismissals (item_a_id, item_b_id) VALUES (?, ?)",
+        [(min(item_id, o["item_id"]), max(item_id, o["item_id"])) for o in others
+         if periodical_records.twin_rank(new, o) is not None])
 
 
 def restore(db, a: int, b: int) -> None:

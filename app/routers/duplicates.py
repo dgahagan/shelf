@@ -2,8 +2,8 @@
 
 One page and two API routes over `app/services/duplicates.py`:
 
-- `GET /duplicates` — the two lists (same identifier; same title and author)
-  and the Dismissed section.
+- `GET /duplicates` — the two lists (same identifier; same title and author),
+  a third one while two magazine issues look like one, and the Dismissed section.
 - `POST /api/duplicates/dismiss` — "Not duplicates" for a whole group, every
   pair in one request.
 - `DELETE /api/duplicates/dismiss` — Restore one dismissed pair.
@@ -28,7 +28,7 @@ from app.config import MEDIA_TYPES
 from app.database import get_db
 from app.features import require_feature
 from app.json_body import json_object
-from app.services import duplicates
+from app.services import duplicates, periodical_twins
 
 page_router = APIRouter()
 router = APIRouter(prefix="/api/duplicates")
@@ -42,18 +42,24 @@ async def duplicates_page(
 ):
     with get_db() as db:
         identifier, title_author, hidden = duplicates.groups(db)
+        issues, hidden["issue"] = duplicates.issue_groups(db)
         dismissed = duplicates.dismissed_pairs(db)
+    lists = [
+        ("identifier", i18n.gettext("Same ISBN or barcode"), None, identifier),
+        ("title_author", i18n.gettext("Same title and author"),
+         i18n.gettext("Probably duplicates — check before merging."), title_author),
+    ]
+    if issues:
+        lists.append(("issue", i18n.gettext("Same magazine issue"),
+                      i18n.gettext("Probably one issue, entered twice — check the number and date before merging."),
+                      issues))
     return request.app.state.templates.TemplateResponse(
         request, "duplicates.html", {
-            "lists": (
-                ("identifier", i18n.gettext("Same ISBN or barcode"), None, identifier),
-                ("title_author", i18n.gettext("Same title and author"),
-                 i18n.gettext("Probably duplicates — check before merging."), title_author),
-            ),
+            "lists": lists,
             "hidden": hidden,
             "dismissed": dismissed,
             "media_types": MEDIA_TYPES,
-            "field_labels": duplicates.FIELD_LABELS,
+            "field_labels": {**duplicates.FIELD_LABELS, **periodical_twins.FIELD_LABELS},
             "max_ids": duplicates.MAX_IDS,
             "max_planned": duplicates.MAX_PLANNED,
         })

@@ -658,7 +658,7 @@ manual add before a scan — and the **Duplicates** page (account menu →
 Library) finds them. It is for owners, and part of
 [Collector tools](../configuration.md#features).
 
-The page has two lists:
+The page has two lists, and a third one if you have a magazine issue twice:
 
 - **Same ISBN or barcode** — records of one media type whose ISBN or barcode
   is the same number once both are written as 13 digits. These are certain.
@@ -667,10 +667,13 @@ The page has two lists:
   are ignored, and whose first author is the same. This works for titles in
   every script. These are only probable, so check before merging. Two editions
   with different ISBNs are never offered: owning both is not a duplicate.
+- **Same magazine issue** — issues of one publication whose number, date or
+  barcode agrees, with nothing that contradicts it. These are probable too. See
+  [An issue you have twice](periodicals.md#an-issue-you-have-twice).
 
 A group never mixes media types — a paperback and its ebook are formats of one
-work, which [Related Media](../related-media.md) links. Magazines and music are
-left out; their identity lives on the issue or release.
+work, which [Related Media](../related-media.md) links. Music is left out; its
+identity lives on the release.
 
 In each group, pick the record to **keep** (the oldest is picked for you) and
 press **Merge**. What the kept record already says stands, and the others fill
@@ -739,8 +742,9 @@ too, so a merge never shows viewers what was hidden from them. Shelf asks first,
 because **a merged-away record cannot be restored** — Trash does not undo a
 merge.
 
-**Not duplicates** hides a group. It comes back only if a new record joins it,
-and **Restore** under **Dismissed** at the foot of the page brings back one
+**Not duplicates** hides a group. It comes back only if a new record joins it
+(two magazine issues stay apart even then), and **Restore** under **Dismissed**
+at the foot of the page brings back one
 dismissed pair. A *Not duplicates* decision travels with a database backup, not
 with a portable archive. **Link instead** opens the first record, where Related
 Media can tie the others to it instead of merging them.

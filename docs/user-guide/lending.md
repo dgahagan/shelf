@@ -67,7 +67,8 @@ page, for example after a renewal. An empty date means no due date.
 **Bring it back.** Press **Returned**, or untick **Borrowed** in the edit form. The
 item stays in your catalogue with its reading history. It loses its location,
 because it is no longer on your shelf, so an [audit](audits.md) does not look for
-it there. If it has several copies, all of them lose their location. The page keeps
+it there. If it has several copies, all of them lose their location, and Shelf asks
+first. A copy that went to Trash or left during the loan loses it too. The page keeps
 the old loan under **Borrowed before**. If you ticked the box by mistake, press **It was never borrowed** instead: the loan is deleted and
 the location stays.
 
@@ -86,8 +87,14 @@ collection, and Store Mode does not call it yours.
 
 Two records that are both borrowed cannot be merged: return one first. Merging a
 borrowed record with one you own keeps the loan open, because the copy still has to
-go back. Shelf refuses that if the borrowed record has a copy of its own: later it
-could not tell that copy from yours. Press **Returned** first. The merged item then
+go back. Shelf refuses that in two cases, because later it could not tell the borrowed
+copy from yours:
+
+- The borrowed record has a copy of its own, also one that went to Trash or left during
+  the loan.
+- The borrowed record has only a location, and yours has neither a copy nor a location.
+
+Press **Returned** first. The merged item then
 still lists the returned copy, without a location; you can remove it there.
 
 The portable archive and the CSV export do not carry these loans. A database backup

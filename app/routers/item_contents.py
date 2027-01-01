@@ -10,6 +10,8 @@ the reason stands beside the form: htmx swaps no 4xx. An item that is gone is a 
 with a toast (G145).
 """
 
+import json
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from markupsafe import Markup, escape
@@ -23,6 +25,9 @@ from app.routers import items_common
 from app.services import contents_text, item_contents, membership
 
 router = APIRouter(prefix="/api/items/{item_id}/contents")
+
+#: Texts of one article that were sent without an answer (`add`).
+_MAX_TRIED = 20
 
 
 def _gone() -> HTMLResponse:
@@ -111,16 +116,36 @@ async def edit_form(request: Request, item_id: RowId, article_id: RowId, _=Depen
         "contents-title")
 
 
+def _tried(raw: str) -> list[dict]:
+    """The articles in the JSON of item-contents.js. What is none is left out: it
+    cannot be stored."""
+    try:
+        texts = json.loads(raw or "[]")
+    except (ValueError, RecursionError):
+        return []
+    found = []
+    for text in texts[:_MAX_TRIED] if isinstance(texts, list) else []:
+        try:
+            found.append(item_contents.article(*(text[k] for k in ("title", "authors", "pages"))))
+        except (item_contents.Refused, KeyError, TypeError):
+            continue
+    return found
+
+
 @router.post("")
 async def add(request: Request, item_id: RowId, title: str = Form(""), authors: str = Form(""),
-              pages: str = Form(""), seen: FormInt = -1, _=Depends(require_role("editor"))):
+              pages: str = Form(""), seen: FormInt = -1, tried: str = Form(""),
+              _=Depends(require_role("editor"))):
     """One article at the end. `contents-added` says that it is stored (item-contents.js).
 
     `seen` comes with an article that is sent again because no answer came the first
-    time: the id of the newest article the page showed then."""
+    time: the id of the newest article the page showed then. `tried` holds the texts
+    that were sent and may be stored, as JSON, when this one is a correction."""
     def write(db):
-        if seen < 0 or not item_contents.has_since(db, item_id, new, seen):
+        if seen < 0:
             item_contents.add(db, item_id, [new])
+            return False
+        return item_contents.add_again(db, item_id, new, seen, _tried(tried))
 
     try:
         new = item_contents.article(title, authors, pages)
@@ -129,7 +154,9 @@ async def add(request: Request, item_id: RowId, title: str = Form(""), authors: 
         return _refusal(str(exc), exc.field)
     if done is None:
         return _gone()
-    resp = _draw(request, item_id, done[0], said=i18n.gettext("Added: %(title)s") % {"title": new["title"]})
+    said = (i18n.gettext("It was saved already, and is now: %(title)s") if done[2]
+            else i18n.gettext("Added: %(title)s"))
+    resp = _draw(request, item_id, done[0], said=said % {"title": new["title"]})
     resp.headers["HX-Trigger"] = "contents-added"
     return resp
 

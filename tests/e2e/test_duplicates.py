@@ -373,3 +373,48 @@ def test_long_unbroken_title_stays_inside_the_viewport(live_server, authed_page,
         assert_page_clean(pg)
     finally:
         _cleanup(data_dir, item_ids=(first, second))
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_an_issue_typed_and_scanned_is_merged(live_server, authed_page, width):
+    data_dir = live_server["data_dir"]
+    journal = f"Journal {uuid.uuid4().hex[:8]}"
+    typed, scanned, other = (
+        insert_item(data_dir, title=f"{journal} — No. {n}", media_type="magazine", isbn=None) for n in "556")
+    conn = _db(data_dir)
+    try:
+        publication = conn.execute(
+            "INSERT INTO periodical_publications (title) VALUES (?)", (journal,)).lastrowid
+        conn.executemany(
+            "INSERT INTO periodical_issues (item_id, publication_id, issue_number, cover_date_label, barcode_ean) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [(typed, publication, "5", "May 2024", None), (scanned, publication, "5", None, "9772280147904"),
+             (other, publication, "6", "May 2024", None)])
+        conn.commit()
+    finally:
+        conn.close()
+    pg = authed_page
+    pg.set_viewport_size({"width": width, "height": 800})
+    try:
+        pg.goto(f"{live_server['url']}/duplicates")
+        group = _group(pg, typed, scanned)
+        expect(group).to_have_count(1)
+        expect(pg.locator(f'[data-dup-member="{other}"]')).to_have_count(0)
+        barcode = group.locator('dd[data-field="issue_barcode"]')
+        expect(barcode).to_contain_text("9772280147904 — will be copied")
+        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        group.locator(f'[data-dup-member="{scanned}"] input[data-dup-keep]').check()
+        expect(group.locator('dd[data-field="cover_date_label"]')).to_contain_text("May 2024 — will be copied")
+        expect(barcode.locator("[data-fill-marker]")).to_be_hidden()
+        _accepting(pg)
+        group.get_by_role("button", name="Merge").click()
+        expect(group).to_have_count(0)
+        pg.goto(f"{live_server['url']}/item/{scanned}")
+        expect(pg.locator("main")).to_contain_text("May 2024")
+        assert_page_clean(pg)
+    finally:
+        _cleanup(data_dir, item_ids=(typed, scanned, other))
+        conn = _db(data_dir)
+        conn.execute("DELETE FROM periodical_publications WHERE id = ?", (publication,))
+        conn.commit()
+        conn.close()

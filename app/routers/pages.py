@@ -583,6 +583,7 @@ async def item_edit(
         item_tags = tags_svc.get_item_tags(db, item_id)
         all_tags = tags_svc.get_all_tags(db, media_type=item["media_type"])
         borrowing = borrowings.open_loan(db, item_id)
+        newest_borrowing_id = borrowings.newest_id(db, item_id)
         lenders = borrowings.lenders(db)
     # #87 T2: the edit funnel now saves a legacy checksum-invalid isbn/upc
     # unchanged rather than bouncing every save on that row (T1). Surface
@@ -594,6 +595,7 @@ async def item_edit(
         "item_edit.html",
         {"item": item, "back": back, "media_types": MEDIA_TYPES, "game_platforms": game_platforms,
          "locations": locations, "error": error, "borrowing": borrowing, "lenders": lenders,
+         "newest_borrowing_id": newest_borrowing_id,
          "trashed_title": trashed_title,
          "item_id": item_id, "item_tags": item_tags, "all_tags": all_tags,
          "isbn_invalid": isbn_invalid, "upc_invalid": upc_invalid},

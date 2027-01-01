@@ -870,6 +870,12 @@ COPIES_ALLOWLIST: dict[str, dict[str, int]] = {
         # [visibility: sees-all, gated]
         "SELECT c.* FROM item_copies c JOIN items_live i ON i.id = c.item_id "
         "WHERE c.id = ? AND c.item_id = ? AND c.left_on IS NOT NULL": 1,
+        # gone_since — which copies went to Trash or left during a loan.
+        # Returned clears their place, and a merge asks for them.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, gated]
+        "SELECT c.id FROM item_copies c JOIN items_live i ON i.id = c.item_id "
+        "WHERE c.item_id = ? AND (c.deleted_at >= ?": 1,
     },
     "app/services/item_merge.py": {
         # _reparent_copies — numbers the losing item's copies above the

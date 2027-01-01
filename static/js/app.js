@@ -458,7 +458,9 @@ document.body.addEventListener('showToast', function(e) {
 // `focus` may name one element by its id: the reload drops the keyboard focus,
 // and the control that had it is often gone. It belongs to the reload alone. If
 // that was stopped, the next visit to a page shows the toast and moves nothing.
-// A control that has the focus by then keeps it.
+// A control that has the focus by then keeps it. After a press with the mouse an element
+// that only holds the place shows no frame: the browser would draw one, because the new
+// page knows of no press.
 //
 // A reply that swaps in new controls without a reload names the one that takes
 // the focus as `shelfFocus` (items_common.with_focus), since the pressed control
@@ -474,6 +476,7 @@ document.body.addEventListener('showToast', function(e) {
 (function() {
     var byKey = true; // the last press: a key gives a click without a count
     document.addEventListener('click', function(e) { byKey = e.detail === 0; }, true);
+    window.shelfPressedByKey = function() { return byKey; };
     window.shelfGiveFocus = function(el, keyed) {
         var spot = (keyed === undefined ? byKey : keyed) ? null : el.closest('[data-focus-spot]');
         if (spot && !spot.hasAttribute('tabindex')) spot.tabIndex = -1;
@@ -506,17 +509,22 @@ document.body.addEventListener('showToast', function(e) {
     document.body.addEventListener('shelfReloadWithToast', function(e) {
         var d = e.detail || {};
         try {
-            sessionStorage.setItem(KEY, JSON.stringify({message: d.message, type: d.type, focus: d.focus}));
+            sessionStorage.setItem(KEY, JSON.stringify({message: d.message, type: d.type, focus: d.focus,
+                                                         keyed: shelfPressedByKey()}));
         } catch (err) {}
         location.reload();
     });
-    function giveFocus(id) {
+    function giveFocus(id, keyed) {
         if (typeof id !== 'string' || !id) return;
         var nav = performance.getEntriesByType('navigation')[0];
         if (!nav || nav.type !== 'reload') return;
         function give() {
             var el = takeFocus(id);
             if (!el) return;
+            if (keyed === false && el.tabIndex < 0) {
+                el.style.outline = 'none';
+                el.addEventListener('blur', function() { el.style.outline = ''; }, {once: true});
+            }
             // A reload puts the old scroll position back after this, which can
             // leave the element outside the window or under the sticky bar.
             window.addEventListener('pageshow', function() {
@@ -534,7 +542,7 @@ document.body.addEventListener('showToast', function(e) {
             sessionStorage.removeItem(KEY);
             flash = JSON.parse(flash);
             showToast(flash.message, flash.type);
-            giveFocus(flash.focus);
+            giveFocus(flash.focus, flash.keyed);
         }
     } catch (err) {}
     try {

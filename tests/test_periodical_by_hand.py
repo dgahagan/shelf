@@ -626,7 +626,7 @@ def test_a_second_scan_with_something_in_common_asks(editor_client, db, first, a
 
     asked = _confirm(editor_client, raw_barcode=again[0], **again[1])
     assert _status(asked) == "periodical_confirm" and "Say below whether" in asked.text
-    option = re.search(rf'<option value="{old["id"]}">([^<]*)</option>', asked.text)[1]
+    option = re.search(rf'<option value="{old["id"]}">&#8203;([^<]*)</option>', asked.text)[1]
     parts = first[1]
     name = " ".join(filter(None, (
         f"Vol. {parts['volume']}" if "volume" in parts else "",
@@ -798,7 +798,7 @@ def test_the_list_says_which_issue_is_a_wish(editor_client, db):
     _add(editor_client, issue_number="5", cover_date_label="May 2024", theme="Chairs", mode="wishlist")
     _add(editor_client, issue_number="6")
     text = _confirm(editor_client, raw_barcode=CARRIER, volume="1").text
-    assert re.findall(r'<option value="\d+">([^<]*)</option>', text) == [
+    assert re.findall(r'<option value="\d+">&#8203;([^<]*)</option>', text) == [
         f"No. 5 · May 2024 · On your wishlist · {JOURNAL}: Chairs", f"No. 6 · {JOURNAL}"]
 
 
@@ -818,7 +818,7 @@ def test_an_issue_in_trash_is_asked_about(editor_client, db, by_hand, answer):
 
     asked = _confirm(editor_client, raw_barcode=CARRIER, issue_number="5")
     assert "Say below whether" in asked.text and _issues(db) == []
-    assert f'<option value="{old["id"]}">No. 5 · May 2024 · in Trash · Rack 7 · {JOURNAL}</option>' in asked.text
+    assert f'<option value="{old["id"]}">&#8203;No. 5 · May 2024 · in Trash · Rack 7 · {JOURNAL}</option>' in asked.text
 
     resp = _confirm(editor_client, raw_barcode=CARRIER, issue_number="5",
                     join=str(old["id"]) if answer == "yes" else "new")

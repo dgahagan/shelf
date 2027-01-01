@@ -19,6 +19,7 @@
     {% endif %}
 
     {% if borrowed %}
+    {% from "fragments/borrowed_return.html" import return_question with context %}
     {% set decides = user and user.role in ('admin', 'editor') %}
     <section class="mb-8" data-testid="borrowed-by-library">
         <h2 class="text-lg font-semibold mb-3">{{ _('Borrowed by this library') }}</h2>
@@ -34,7 +35,8 @@
                 </div>
                 {% if decides %}
                 <div class="flex flex-wrap gap-2 items-center mt-2">
-                    <form action="{{ base_path }}/api/borrowings/{{ b.id }}/return" method="post">
+                    <form action="{{ base_path }}/api/borrowings/{{ b.id }}/return" method="post"
+                          {%- if b.places_lost %} data-confirm="{{ return_question(b.places_lost) }}"{% endif %}>
                         <input type="hidden" name="back" value="borrowing">
                         <button type="submit" data-testid="borrowed-return" aria-label="{{ _('Returned: %(title)s', title=b.title) }}"
                                 class="px-3 py-1 bg-shelf-success/20 text-shelf-success rounded-sm text-xs hover:bg-shelf-success/30 transition-colors">{{ _('Returned') }}</button>

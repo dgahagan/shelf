@@ -73,11 +73,19 @@ def parse_due(value) -> str | None:
 
 # --- Reading ---
 
+#: SQL: how many copies lose their place when the loan `b` ends with Returned
+#: (`give_back`). 0 when there is nothing to ask a person about: a single copy, no
+#: place at all, or an item that the library owns too.
+_PLACES_LOST = (
+    "(SELECT CASE WHEN COUNT(*) > 1 THEN COUNT(*) * (COUNT(c.location_id) > 0) ELSE 0 END "
+    "FROM copies_live c JOIN items_live o ON o.id = c.item_id "
+    "WHERE c.item_id = b.item_id AND o.owned = 0)")
+
 
 def open_loan(db, item_id: int) -> dict | None:
-    """The item's open loan, with `overdue`, or None."""
+    """The item's open loan, with `overdue` and `places_lost`, or None."""
     row = db.execute(
-        f"SELECT b.*, {OVERDUE_CONDITION} AS overdue FROM borrowings_live b "
+        f"SELECT b.*, {OVERDUE_CONDITION} AS overdue, {_PLACES_LOST} AS places_lost FROM borrowings_live b "
         "WHERE b.item_id = ? AND b.returned_on IS NULL", (item_id,)).fetchone()
     return dict(row) if row else None
 
@@ -97,6 +105,20 @@ def history(db, item_id: int) -> list[dict]:
         "ORDER BY returned_on DESC, id DESC LIMIT ?", (item_id, HISTORY_SHOWN))]
 
 
+def newest_id(db, item_id: int) -> int:
+    """The id of the item's newest loan, open or ended; 0 when it has none."""
+    return db.execute(
+        "SELECT COALESCE(MAX(id), 0) FROM borrowings_live WHERE item_id = ?", (item_id,)).fetchone()[0]
+
+
+def gone_copies(db, loan: dict) -> list[int]:
+    """The item's copies that went to Trash, or left, while `loan` was open. Such a copy
+    may be the borrowed one. One that was gone before the loan is not."""
+    from app.services import item_copies
+
+    return item_copies.gone_since(db, loan["item_id"], day=loan["borrowed_on"], moment=loan["created_at"])
+
+
 def lenders(db) -> list[str]:
     """The names used before, for the edit form to suggest."""
     return [r["lender"] for r in db.execute(
@@ -107,7 +129,7 @@ def lenders(db) -> list[str]:
 def open_loans(db) -> list[dict]:
     """Every open loan of the library with its item: by due date, then those without one."""
     return [dict(r) for r in db.execute(
-        f"SELECT b.*, i.title, i.authors, {OVERDUE_CONDITION} AS overdue "
+        f"SELECT b.*, i.title, i.authors, {OVERDUE_CONDITION} AS overdue, {_PLACES_LOST} AS places_lost "
         "FROM borrowings_live b JOIN items_live i ON i.id = b.item_id "
         "WHERE b.returned_on IS NULL "
         "ORDER BY b.due_date IS NULL, b.due_date, i.title COLLATE NOCASE, b.id")]
@@ -156,7 +178,9 @@ def give_back(db, loan_id: int, *, clear_location: bool = True) -> bool:
     """End an open loan today; False when it is not open.
 
     The whole item is no longer in the house, so its location and the one of every
-    live copy are cleared, or the next audit would call them missing. Not when the
+    live copy are cleared, or the next audit would call them missing. So is the one of
+    a copy that went to Trash or left during the loan, or it would be back on the shelf
+    when somebody restores it. Not when the
     library owns the item too: then the copies are its own (`item_merge.hides_borrowed_copy`
     refuses a merge that would mix them). `clear_location=False` keeps the item's
     location, which its first copy shares, for a person who chose one in the same save.
@@ -174,6 +198,8 @@ def give_back(db, loan_id: int, *, clear_location: bool = True) -> bool:
         for copy in item_copies.copies_for_item(db, row["item_id"]):
             if not copy["is_primary"] and copy["location_id"] is not None:
                 item_copies.update_copy(db, copy["id"], {"location_id": None})
+        for copy_id in gone_copies(db, row):
+            item_copies.update_copy(db, copy_id, {"location_id": None})
     return True
 
 
@@ -224,11 +250,21 @@ class FormChange:
             give_back(db, self.loan_id, clear_location=self.clear_location)
 
 
+def _one_ended_since(db, item_id: int, newest) -> bool:
+    """Whether a loan that is newer than `newest`, the newest one a form knew, has ended."""
+    if not re.fullmatch("[0-9]{1,18}", str(newest or "")):
+        return False  # a page drawn by an older release
+    return bool(db.execute(
+        "SELECT EXISTS (SELECT 1 FROM borrowings_live WHERE item_id = ? AND returned_on IS NOT NULL "
+        "AND id > ?)", (item_id, int(newest))).fetchone()[0])
+
+
 def form_change(db, row, item_id: int, fields: dict, form) -> FormChange | None:
     """What the edit form says about the loan; brings `owned` in `fields` in line with it.
 
     The form can be older than the row. It carries the id of the open loan it was
-    drawn with (`borrowing_id`), and what it showed (`original_*`):
+    drawn with (`borrowing_id`), the id of the newest loan then (`newest_borrowing_id`),
+    and what it showed (`original_*`):
 
     - That loan has ended since: the form says nothing about loans. It must not
       open a new one, and it must not take back an "I own this" set meanwhile.
@@ -237,8 +273,9 @@ def form_change(db, row, item_id: int, fields: dict, form) -> FormChange | None:
     - A name or a date that the form did not change is not written, so a date
       that was moved in another tab stays.
     - A location that the form did not change is not written once the loan it was
-      drawn with has ended: **Returned** cleared it. With no loan drawn, the
-      location is written as in any other edit.
+      drawn with has ended: **Returned** cleared it. The same when a whole loan began
+      and ended since, and then an unchanged "I own this" is not written either. With
+      no such loan, the location is written as in any other edit.
 
     Raises `Refused`. The caller holds the write lock and writes the item before it
     calls `apply`.
@@ -247,7 +284,8 @@ def form_change(db, row, item_id: int, fields: dict, form) -> FormChange | None:
     if wanted not in ("0", "1"):
         return None  # Lending was off when the form was drawn
     now, drawn = open_loan(db, item_id), str(form.get("borrowing_id") or "")
-    stale = str(now["id"]) != drawn if now else bool(drawn)
+    ended = _one_ended_since(db, item_id, form.get("newest_borrowing_id"))
+    stale = str(now["id"]) != drawn if now else bool(drawn) or ended
     if stale and form.get("original_owned") == str(fields.get("owned")):
         del fields["owned"]
         if row["owned"]:
@@ -256,7 +294,7 @@ def form_change(db, row, item_id: int, fields: dict, form) -> FormChange | None:
     if place is None:  # a page drawn by an older release
         place = row["location_id"]
     same_place = "location_id" not in fields or str(fields["location_id"] or "") == str(place or "")
-    if stale and drawn and same_place:
+    if (stale and drawn or ended) and same_place:
         fields.pop("location_id", None)
     if stale and (drawn or wanted == "0"):
         return None

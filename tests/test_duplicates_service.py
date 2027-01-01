@@ -58,7 +58,7 @@ class TestIdentifierGroups:
         _insert_item(db, title="Dune", isbn="9780441013593", media_type="ebook")
         assert duplicates.groups(db)[0] == []
 
-    def test_periodical_and_music_families_never_appear(self, db):
+    def test_periodical_and_music_families_are_in_neither_list(self, db):
         _insert_item(db, title="LP", isbn=None, upc="0012345678905", media_type="vinyl")
         _insert_item(db, title="LP", isbn="012345678905", media_type="vinyl")
         _insert_item(db, title="Mag", isbn=None, upc="0098765432109", media_type="magazine")
@@ -481,3 +481,18 @@ def test_statement_count_does_not_grow_with_groups(db):
         return len(statements)
 
     assert count(2) == count(20)
+
+
+def test_the_dismissals_are_read_before_the_items(db):
+    """Else every item is paired with every item, which took 4 s for 4,000 of them."""
+    a, b = _book(db, "Twin"), _book(db, "Twin")
+    duplicates.dismiss(db, [a, b])
+    statements = []
+    db.set_trace_callback(statements.append)
+    try:
+        assert duplicates._dismissed(db) == {(a, b)}
+    finally:
+        db.set_trace_callback(None)
+    plan = [r["detail"] for r in db.execute("EXPLAIN QUERY PLAN " + statements[0])
+            if "_scope" not in r["detail"] and "SUBQUERY" not in r["detail"]]
+    assert plan[0].startswith("SCAN d"), plan
