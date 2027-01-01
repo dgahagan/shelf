@@ -309,7 +309,7 @@
                    @input="followSearch()"
                    hx-get="{{ base_path }}/api/search" hx-trigger="input delay:300ms" hx-target="#item-grid" hx-sync="#item-grid:replace"
                    hx-include="{{ filter_includes('q') }}"
-                   class="flex-1 min-w-40 bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
+                   class="flex-1 min-w-[min(10rem,100%)] bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden">
             <button type="button" @click="toggleFilters()" :aria-expanded="filtersOpen" aria-controls="filter-panel"
                     :class="filtersOpen ? 'bg-shelf-accent/20 text-shelf-accent2' : 'bg-shelf-card text-shelf-muted hover:text-shelf-text'"
                     class="flex items-center gap-1.5 px-3 py-2 border border-shelf-border rounded-lg text-sm transition-colors">
@@ -318,7 +318,7 @@
                 <span x-show="filterPills.length > 0" class="bg-shelf-accent text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center" x-text="filterPills.length"></span>
             </button>
             <!-- On a phone Type and Sort fold too, so the covers start higher. -->
-            <div :class="filtersOpen ? 'flex' : 'hidden sm:flex'" class="w-full sm:w-auto min-w-0 max-w-full items-center gap-2">
+            <div :class="filtersOpen ? 'flex' : 'hidden sm:flex'" class="w-full sm:w-auto min-w-0 max-w-full flex-wrap items-center gap-2">
                 <!-- Media Type Filter -->
                 <select id="type-filter" name="media_type_filter" aria-label="{{ filter_label('media_type_filter') }}" data-clears-filter="media_types_filter"
                         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"

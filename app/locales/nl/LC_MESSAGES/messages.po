@@ -7311,7 +7311,7 @@ msgid "Toggle select mode"
 msgstr ""
 
 #: app/templates/base.html:204
-msgid "Toggle filters (mobile)"
+msgid "Toggle filters"
 msgstr ""
 
 #: app/templates/base.html:205 app/templates/fragments/item_grid.html:61

@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import assert_page_clean, assert_page_quiet, insert_item, open_bulk_actions
+from tests.e2e.test_browse_stale_filters import _open_filter_row
 from tests.e2e.test_digitization import _pick_rows
 from tests.e2e.test_disc_formats import _grid_swap
 
@@ -46,8 +47,7 @@ def test_the_filter_narrows_the_list_and_can_be_cleared(live_server, authed_page
     db.execute("INSERT INTO borrowings (item_id, lender, borrowed_on) VALUES (?, 'Anna', date('now'))", (here,))
     db.commit()
     _open(page, live_server["url"], width, height, "q=E2E+Bulkloan")
-    if width < 640:
-        page.get_by_role("button", name="Filters").first.click()
+    _open_filter_row(page)
     select = page.get_by_role("combobox", name="Borrowed", exact=True)
     expect(select.locator("option")).to_have_text(["All Items", "Borrowed (1)"])
     with _grid_swap(page):
