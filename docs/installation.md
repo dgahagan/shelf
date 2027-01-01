@@ -86,6 +86,16 @@ docker run -d \
 Pin to `x.y.z` if you want upgrades to be deliberate; see
 [Upgrading & backups](upgrading-and-backups.md).
 
+## Checking that the image is ours
+
+The image is built and published from this repository by GitHub Actions. Every
+release from 0.78.0 on carries a signed build provenance attestation, which you
+can check with the GitHub CLI:
+
+```bash
+gh attestation verify oci://index.docker.io/dangahagan/shelf:X.Y.Z --repo dgahagan/shelf
+```
+
 ## The data directory
 
 Everything Shelf persists lives in the one volume mounted at `/data`:

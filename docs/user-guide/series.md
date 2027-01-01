@@ -7,6 +7,8 @@ your wishlist, or are missing. It is the fastest way to answer
 "which Discworld am I missing?" Once you have started a series, it also says
 [which volume is next for you](#your-next-volume).
 
+![The Series page: each series with its volumes and your next one](../../screenshots/series.png)
+
 Series names match when they differ only in the case of the letters A–Z or
 in spaces at either end. So `Dune Saga` and ` dune saga ` are one series.
 Names that differ in the case of an accented or non-English letter, such as

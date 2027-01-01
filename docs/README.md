@@ -21,6 +21,7 @@ New here? Start with **[Installation](installation.md)**, then
 
 | Doc | What it covers |
 |---|---|
+| [All features](features.md) | Everything Shelf can do, in one place, and where its data comes from |
 | [Getting started](user-guide/getting-started.md) | Setup wizard, your first scan, the main screens |
 | [Go to page](user-guide/page-launcher.md) | The page launcher: the Go to page button and Ctrl/Cmd+K |
 | [Home](user-guide/home.md) | The collection overview Shelf opens on, and how it differs from Browse |

@@ -3,6 +3,8 @@
 **Browse** is your catalog. It remembers your view, filters and sort between
 visits.
 
+![Browse: covers of books, games, films, music and puzzles side by side](../../screenshots/browse.png)
+
 A long list loads in batches as you scroll. Open an item and go back, or reload
 the page, and you return to the same place in the list.
 
@@ -317,6 +319,8 @@ Pick the order from the sort list:
   number come last in their series, and items without a series come at the end.
 
 ## Tags
+
+![Browse filtered by one tag: books, films and a game together](../../screenshots/browse-tag-filter.png)
 
 Tags are free-form labels you invent: `signed`, `first-edition`, `book-club`,
 `to-sell`. Add them as chips on the item page or its edit page, to many items

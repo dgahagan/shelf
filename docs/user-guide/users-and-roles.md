@@ -540,6 +540,8 @@ A few things work differently:
 
 ## The log viewer
 
+![The log viewer, with filters for level and module](../../screenshots/logs.png)
+
 **Logs** — in the account menu under your name, beside Settings (server
 admin) — tails Shelf's application log in the browser:
 auth events (logins, failures, role changes, people joining a library), sync

@@ -2,6 +2,8 @@
 
 Shelf opens on **Home**, a collection overview. It is deliberately separate from **Browse**: Home answers “what is happening in my library?”, while Browse remains the place for searching, filtering, sorting and bulk editing.
 
+![Home: totals, the collection mix and links to useful places](../../screenshots/home.png)
+
 Home shows:
 
 - a card that says **a newer version of Shelf** is available, for a server admin while the optional [update check](settings.md#updates) is on. **What is new** opens its notes, **How to update** the upgrade steps, and **Dismiss** hides the card for you until a still newer version comes out. It is away while you are [reading as](users-and-roles.md#reading-as) someone;

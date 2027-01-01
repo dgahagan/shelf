@@ -2,6 +2,8 @@
 
 Shelf can catalogue exact music releases rather than treating a title as one undifferentiated record.
 
+![A CD in Shelf, with its label, location and cover](../../screenshots/detail-music.png)
+
 Supported music formats are **Vinyl**, **Cassette**, **CD** and **Digital Music**. CD reuses Shelf's existing CD media type. There is deliberately no catch-all "other" format: when MusicBrainz reports a medium Shelf does not recognise, the add screen asks you to choose the format rather than guessing.
 
 **Your music** shows up to 250 releases per page, with **Previous** and **Next** to move between pages. The search above the list looks on MusicBrainz, not in your collection.

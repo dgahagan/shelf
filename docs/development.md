@@ -90,6 +90,12 @@ and `make check-badges` refuse, also on a pull request
 ([README test-count badges](#readme-test-count-badges)). `make verify` runs both
 suites and counts nothing itself.
 
+`make qa` runs every test and check, then writes three review reports with a
+Claude agent (code, security and test coverage; `make reports` writes only
+those). They land in `reports/`, which is gitignored. `MODEL=` picks the model.
+`make fix` opens an interactive session that works through them, and
+`make install-hooks` adds a pre-push hook that runs `make test-all`.
+
 `make check-ruff` runs ruff with the rule set in `ruff.toml`, and
 `python -m ruff check --fix app tests scripts` repairs most findings.
 

@@ -1,5 +1,7 @@
 # Stats & valuation
 
+![Statistics: totals, a reading goal, and books read per year and month](../../screenshots/stats.png)
+
 ## Stats
 
 The **Stats** page (under **Explore** in the nav) renders server-side SVG charts (no JavaScript, print-
@@ -244,6 +246,8 @@ for insurance replacement cost and the wrong number for "what could I sell
 this for".
 
 ## The insurance report
+
+![The valuation report: a summary, then the items of each location with their values](../../screenshots/valuation-report.png)
 
 **Stats → Valuation report** (or `/valuation/report`) is a print-ready page
 grouping every owned item by location with per-location subtotals and a grand

@@ -87,10 +87,12 @@ it; Escape, a click elsewhere, or tabbing out of it closes it. A menu with only 
 — Tools without a vision provider, for instance — shows that page as a plain
 tab instead, and a menu with none does not appear. On a phone the bar folds
 into the ☰ menu, where the same groups appear as headings over their pages.
-With everything on:
-
 Shelf opens on **Home** — a read-only overview of your collection. Click
 **Shelf** in the menu bar to come back to it from anywhere.
+
+![Home: totals, the collection mix and links to useful places](../../screenshots/home.png)
+
+With everything on, these are the screens:
 
 | Tab | What it is |
 |---|---|
@@ -122,6 +124,8 @@ Simplified Chinese, else English. **Account → Language** overrides that for yo
 English.
 
 ## 3. Add your first book
+
+![The Scan page in Add mode: eight modes, and Auto picks the media type](../../screenshots/scan.png)
 
 On a phone: open **Scan**, leave the mode on **Add**, tap the camera button,
 point it at the barcode. On a desktop with a USB scanner: open

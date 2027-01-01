@@ -4,6 +4,8 @@ The **Scan** tab is where items enter Shelf and where most day-to-day actions
 happen. One barcode field, one mode selector, and a strip of recent scans —
 plus title search and **Add by hand** for the things a barcode cannot reach.
 
+![Scan in Lookup mode: three scanned books, each with its location](../../screenshots/scan-lookup.png)
+
 ## Input methods
 
 **Phone or tablet camera.** Tap the camera button. Shelf picks the decoder

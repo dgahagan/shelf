@@ -5,6 +5,8 @@ also notes [what you borrowed](#what-you-borrowed) from somebody else.
 A viewer of your library can also ask to borrow an item, and you approve or
 decline the request.
 
+![Scan in Lend mode: two books lent to one borrower](../../screenshots/scan-lend.png)
+
 Lending can be turned off in Settings → **Features**. While it is off, your
 loans, borrowers and borrow requests are kept and overdue reminders pause. The
 item page's Lending panel and its **Request to borrow** control, the

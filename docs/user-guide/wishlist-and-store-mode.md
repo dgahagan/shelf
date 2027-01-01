@@ -216,6 +216,8 @@ Settings → Features turns the feature off entirely.
 
 ## Store Mode (offline)
 
+<img src="../../screenshots/phone-store.png" width="300" alt="Store Mode on a phone: a scanned book is shown as Owned">
+
 Standing in a shop with no signal and a stack of second-hand books, films or
 games, you want one answer per barcode: *do I already have this?* Store Mode
 gives it instantly, offline.

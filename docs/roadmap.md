@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.195.0](https://github.com/dgahagan/shelf/releases/tag/v0.195.0) | **Calmer Browse, right volumes.** The filters fold behind one button, and a manga volume no longer gets the ISBN of a thick edition. |
 | [0.194.0](https://github.com/dgahagan/shelf/releases/tag/v0.194.0) | **Small faults fixed.** Marks on small covers keep clear of each other, and the archive preview says why an item cannot be imported. |
 | [0.193.0](https://github.com/dgahagan/shelf/releases/tag/v0.193.0) | **Photo Intake finds more books.** Titles with a series, a volume or a note in brackets now lead to the right book. |
 | [0.192.0](https://github.com/dgahagan/shelf/releases/tag/v0.192.0) | **Title search shows one edition.** ISBN, publisher, year and cover of a hit now belong together. |
 | [0.191.0](https://github.com/dgahagan/shelf/releases/tag/v0.191.0) | **Borrowed books everywhere.** A Borrowed filter in Browse, and lender and due date for a whole stack at once. |
-| [0.190.0](https://github.com/dgahagan/shelf/releases/tag/v0.190.0) | **Safer scanning.** A barcode scanned into a text field no longer changes or saves anything, and CDs and records show their cover before you add them. |
 ---
 
 ## Suggesting something

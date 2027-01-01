@@ -9,6 +9,8 @@ author; rows you typed **DVD** or **Video Game** on TMDb or IGDB by title. The
 Done panel tells you which rows found no metadata and, separately, which ones
 were declined because the lookup only found another title.
 
+![Photo Intake: eleven books read from a photo of a stack, ready to approve](../../screenshots/photo-intake.png)
+
 ## Setup
 
 Settings → Integrations → **Photo Intake (Vision)**. Choose a provider:

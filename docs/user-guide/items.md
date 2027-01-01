@@ -3,6 +3,8 @@
 Every book, disc and game is an **item**. The item page (`/item/<id>`) is
 its home.
 
+![An item page with cover, details, location, value, synopsis and tags](../../screenshots/detail.png)
+
 ## What's on the page
 
 - **Cover**, with **Find cover** (search by ISBN and title, or type your own query,
