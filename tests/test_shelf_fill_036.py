@@ -66,13 +66,11 @@ def test_place_item_promotes_wishlist_to_owned(db):
 
 def test_place_exact_copy_promotes_wishlist_and_removes_membership(db):
     """`_place_exact_copy`'s secondary-copy branch (app/routers/shelf_fill.py)
-    has no pin today. The wishlist item here carries only a
-    secondary (non-primary) copy — no primary copy row at all — which is the
-    G96-shaped danger: if the promotion's `owned = 1` write ever grew a
-    `location_id` key, it would re-enter `item_copies.sync_primary_location`,
-    which *creates* a primary copy when none exists. Asserting the copy count
-    and its `is_primary` flag stay put, not just that `owned` flipped, is what
-    would catch that.
+    on an item with only a secondary copy, no primary copy row at all. That is the
+    G96-shaped danger: the promotion writes `location_id` too, which re-enters
+    `item_copies.sync_primary_location`, and that *creates* a primary copy when
+    none exists. `lead_with_copy_at` makes the shelved copy the primary first, so
+    the count stays one.
     """
     first = location_svc.create_location(db, "Shelf A")
     target = location_svc.create_location(db, "Shelf B")
@@ -96,7 +94,7 @@ def test_place_exact_copy_promotes_wishlist_and_removes_membership(db):
         (item_id,),
     ).fetchall()
     assert [row["id"] for row in copies] == [secondary_id]
-    assert copies[0]["is_primary"] == 0
+    assert copies[0]["is_primary"] == 1
     assert copies[0]["location_id"] == target
     _assert_ownership_partition(db)
 

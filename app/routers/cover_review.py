@@ -1,6 +1,6 @@
 """The cover review queue: walk cover-less items one at a time and decide each.
 
-Retry Missing Covers (`items_covers.bulk_retry_covers`) is the unattended half
+Retry Missing Covers (`items_covers_bulk.bulk_retry_covers`) is the unattended half
 of cover repair. It is admin-invoked, book-filtered, and it re-runs the
 *automatic* chain — which means it cannot see a DVD, a game or a CD, and it has
 no memory, so the same unfindable paperback surfaces on every run and the tool

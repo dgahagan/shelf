@@ -171,7 +171,8 @@ def _place_exact_copy(
     ).fetchone()
     was_wishlist = bool(item and not item["owned"])
     if was_wishlist:
-        update_item_fields(db, item["id"], {"owned": 1})
+        # With the shelf, so this copy becomes the first one and the other stays.
+        update_item_fields(db, item["id"], {"owned": 1, "location_id": location_id})
     return {
         "item_id": item["id"],
         "title": item["title"],

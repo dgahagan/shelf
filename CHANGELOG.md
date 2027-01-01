@@ -4,6 +4,41 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.186.0] - 2026-12-31
+
+Small faults from earlier test drives, mostly in Photo Intake, series, wishes and magazines.
+
+### Changed
+
+- When Google Books knows only books with another ISBN than the scanned one, Shelf no longer uses them. It takes a Google Books entry without an ISBN if there is one, and otherwise says that nothing was found.
+- Photo Intake: when the photo shows an edition that is in Trash and you have the book in another edition, nothing is restored. The row says "already in library; this edition is in Trash", with a link to Trash.
+- A magazine's card that asks **Is it one of these issues?** names the number and date of each issue first, then **in Trash** or **On your wishlist**, the location and the title. On a phone the part that differs is no longer cut off.
+- When the card needs that answer after you press **Add confirmed issue**, the question has the keyboard focus. A barcode scanned at that moment still goes to the barcode field and does not change the answer. After a scan with the camera the focus stays where it is.
+
+### Fixed
+
+- **Retry ISBN** on the item page now says whether it found a cover, and why not. The page reloads only when there is a new cover.
+- An ISBN lookup on Google Books uses the book that names the scanned ISBN, not just the first one in the answer.
+- Photo Intake: a misread ISBN no longer brings a different book back from Trash. When no catalogue knows the ISBN, the row stays in the list and names the title in Trash.
+- The CSV import finds a book whose ISBN is stored in an older form, for example with hyphens, and no longer adds it a second time.
+- The Komga sync, the link from an audiobook to its book, and "Also in" on the card after a scan find a book whose ISBN is stored in an older form.
+- Photo Intake: after a second **Add**, the Done list still shows what the first one added.
+- Photo Intake: the rows look locked while an Add is running.
+- On the Series pages, **+ Wishlist** no longer leaves the old line with "possibly missing" on the card. The line goes away until the page loads again.
+- A slow **Check completeness** or **Refresh** no longer shows a book as missing when you put it on the wishlist in the meantime.
+- After **+ Wishlist** on a series and after **Fetch synopsis**, the keyboard focus stays in its place. After **+ Wishlist** on the Upcoming page it goes to the next book. A synopsis that was found on the item page is now also announced.
+- Trip list: the line about books that were not added no longer names a book that can be packed again when you load the page, and it cuts each title after two lines.
+- A tag you typed on the page of an item or a series and did not save yet is no longer lost when **Reading as** is changed in another tab. The page stays and says why.
+- Photo Intake settings: a wrong image size in the hidden fields of a provider you did not choose no longer stops you from saving. The size saved for that provider stays.
+- One odd entry in the answer from Google Books no longer ends the whole magazine search.
+- A wish with two copies that you buy at the shelf of the second one no longer moves the first copy there. The copy on that shelf becomes the primary one, and the first copy stays where it is. The same goes for a CSV row that says you own it now.
+- Photo Intake: a book with another name in brackets, such as *Dune (House Atreides)*, no longer buys your wish *Dune*. The row comes back and you decide. A common edition or format in brackets, such as *(Paperback)* or *(Large Print)*, still counts as the wish.
+- An issue in Trash with the same number, volume or cover date as the scanned one, and nothing that contradicts it, is offered in that question. Before, Shelf added a second issue without a word. It is restored only if you choose it, or if it is surely the same issue, as before.
+- The card no longer offers issues that it then refuses, when the ISSN belongs to a publication with another title. The guide now says what to do: first change the publication of the issue you added by hand, on its own page.
+- If the issue you chose no longer fits what you typed, and there is no other to choose, the card says so and how to go on. Before, it said "Choose again" without a list.
+- The browser tab shows Shelf's icon. Before, no page named one, so the browser asked the server for `/favicon.ico`, which with `SHELF_BASE_PATH` is an address outside Shelf.
+- In Firefox, the frame around the selected line in the bell's list is no longer cut off.
+
 ## [0.185.0] - 2026-12-31
 
 ### Added
@@ -11554,6 +11589,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.186.0]: https://github.com/dgahagan/shelf/releases/tag/v0.186.0
 [0.185.0]: https://github.com/dgahagan/shelf/releases/tag/v0.185.0
 [0.184.0]: https://github.com/dgahagan/shelf/releases/tag/v0.184.0
 [0.183.0]: https://github.com/dgahagan/shelf/releases/tag/v0.183.0

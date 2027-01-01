@@ -278,6 +278,45 @@ def test_a_wishlist_press_on_upcoming_is_told_after_the_reload(live_server, auth
     assert_page_clean(pg)
 
 
+def test_the_keyboard_goes_on_from_a_wishlist_press_on_upcoming(live_server, authed_page):
+    """To the title of the row that takes its place, and to the heading after the last.
+    After a failure it stays on the button."""
+    pg, base, data_dir = authed_page, live_server["url"], live_server["data_dir"]
+    series, base_id = "RR Keyboard", 9_400_000
+    preexisting = [r["id"] for r in _query(data_dir, "SELECT id FROM release_watches")]
+    try:
+        _cleanup(data_dir, series, base_id, None)
+        _set_token(pg, base, "e2e-fake-hardcover-token")
+        _write(data_dir, "INSERT INTO release_watches (series_name, household_id) VALUES (?, 1)", (series,))
+        _seed_releases(data_dir, series, base_id)
+        _write(data_dir, "DELETE FROM upcoming_releases WHERE hc_book_id NOT BETWEEN ? AND ?",
+               (base_id + 1, base_id + 3))
+        pg.goto(f"{base}/upcoming")
+        titles = pg.get_by_test_id("upcoming-row-title")
+        buttons = pg.get_by_test_id("upcoming-row-wishlist")
+        expect(titles).to_have_count(3)
+
+        pg.route("**/api/hardcover/add-to-shelf", lambda route: route.fulfill(status=500, body=""), times=1)
+        buttons.first.focus()
+        pg.keyboard.press("Enter")
+        expect(pg.locator("#toast-container > div")).to_have_count(1)
+        expect(buttons.first).to_be_focused()
+
+        # The first row: the second one moves up. Then the last row: the one before it.
+        for pressed, left, focused in ((0, 2, 0), (1, 1, 0), (0, 0, None)):
+            buttons.nth(pressed).focus()
+            with pg.expect_navigation():
+                pg.keyboard.press("Enter")
+            expect(titles).to_have_count(left)
+            expect(pg.locator("h1") if focused is None else titles.nth(focused)).to_be_focused()
+    finally:
+        try:
+            _clear_token(pg, base)
+        finally:
+            _cleanup(data_dir, series, base_id, preexisting)
+    assert_page_clean(pg)
+
+
 @pytest.mark.parametrize("answer, said", [
     (lambda route: route.fulfill(status=500, body="Internal Server Error"),
      "That did not work. Reload the page to see what is saved, then try again."),

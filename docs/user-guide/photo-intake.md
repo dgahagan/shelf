@@ -119,7 +119,9 @@ again.
    already open hands over a new photo, that photo keeps its own preview and
    rows, and the result of the first add appears as a short notice. After every
    add that notice says how many rows were added and how many were skipped, and
-   it names the rows that need a check.
+   it names the rows that need a check. When rows are left and you press **Add**
+   again, the Done panel keeps what the earlier adds did. It starts anew when you
+   read a photo.
 
    If the add ends with **the server did not answer as expected**, some books
    may already be in your library. Look there before you press **Add** again.
@@ -149,7 +151,9 @@ again.
 
    A row also comes back when its title is longer than that of the wish, such as
    *Dune: House Atreides* for your wish *Dune*, and one of these is true: the authors
-   differ, or the wish is named like its series. An edition ("Deluxe Edition"), "A Novel"
+   differ, or the wish is named like its series. With the longer name in brackets, as in
+   *Dune (House Atreides)*, the row always comes back. A common edition or
+   format ("Deluxe Edition", "Paperback", "Large Print"), "A Novel"
    or the place in the series does not make a title longer. *Outliers: The Story of
    Success* by the same author still counts as your wish *Outliers*.
 
@@ -167,7 +171,15 @@ again.
    The same care applies to Trash. A row with neither a printed ISBN nor an
    author never brings an item back from Trash, and neither does a lookup that
    finds a book with another title. If the ISBN it finds belongs to a book in
-   Trash, the row is skipped and the reason says so.
+   Trash, the row is skipped and the reason says so. When no catalogue knows the
+   printed ISBN, Shelf compares the title in the photo with the one in Trash. If they
+   seem to be two books, the row comes back under **Not added yet** without its ISBN,
+   with the title in Trash and a link to Trash. If it is the same book after all,
+   untick the row and restore the item there.
+
+   When you have the book in one edition and the photo shows another one that is in
+   Trash, nothing is restored. The row is skipped as *already in library; this
+   edition is in Trash*, with a link to Trash.
 
 Nothing is imported until you confirm, and the photo itself is never stored.
 

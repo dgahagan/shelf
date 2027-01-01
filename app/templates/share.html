@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title>{{ link.label or (_('Wishlist') if scope == 'wishlist' else _('Library')) }} - Shelf</title>
+    {% include "fragments/tab_icon.html" %}
     <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
 </head>
 {% macro pager() %}

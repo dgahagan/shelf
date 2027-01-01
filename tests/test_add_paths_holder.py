@@ -1161,6 +1161,38 @@ def test_a_printed_isbn_still_buys_a_wish_that_may_be_the_book(
     assert _state(db, wish) == (1, False, shelves.b, [shelves.b])
 
 
+BRACKETED = "Dune (House Atreides)"
+
+
+@pytest.mark.parametrize("read,authors,series", [
+    (BRACKETED, None, "Dune"), (BRACKETED, SON, None), ("Dune [House Atreides]", SON, None),
+    (f"{BRACKETED} (Hardcover)", SON, None),
+    (BRACKETED, None, None), (BRACKETED, HERBERT, None)],
+    ids=["named-like-the-series", "another-author", "square", "with-a-format",
+         "no-author-read", "same-author"])
+def test_a_book_named_in_brackets_leaves_the_wish(read, authors, series, editor_client, db, shelves):
+    wish = _volume_two(db, **DUNE, series_name=series)
+    db.commit()
+    before = _everything(db, wish)
+
+    data = _photo(title=read, authors=authors, isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert [row["wish"] for row in data["to_check"]] == [{"id": wish, "title": "Dune"}]
+    assert _everything(db, wish) == before
+
+
+@pytest.mark.parametrize("words", ["Hardcover", "Paperback", "Deluxe Edition", "2nd ed.", "Illustrated",
+                                   "Taschenbuch", "2. Auflage"])
+def test_a_bracket_that_only_names_an_edition_buys_the_wish(words, editor_client, db, shelves):
+    wish = _volume_two(db, **IN_CHRONICLES)
+    db.commit()
+
+    data = _photo(title=f"Dune ({words})", authors=SON, isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert ([s["reason"] for s in data["skipped"]], data["to_check"]) == ([BOUGHT], [])
+    assert _state(db, wish) == (1, False, shelves.b, [shelves.b])
+
+
 def test_an_owned_book_with_the_longer_title_answers_before_the_wish(
         editor_client, db, monkeypatch, shelves):
     wish = _volume_two(db, location_id=shelves.a, **DUNE, series_name="Dune")
@@ -1750,6 +1782,90 @@ def test_a_wished_item_is_bought_onto_the_chosen_shelf(
 
 
 @every_path
+def test_a_wish_with_two_copies_is_bought_at_the_shelf_of_the_second(
+        path, editor_client, db, monkeypatch, shelves):
+    """The first copy stays where it is, and the one on the chosen shelf leads."""
+    item_id = _seed(db, path, owned=0, wishlisted=True, location_id=shelves.a)
+    _two_copies(db, item_id, shelves)
+
+    _add(editor_client, db, monkeypatch, path, shelves.b)
+
+    assert _state(db, item_id) == (1, False, shelves.b, [shelves.a, shelves.b])
+    assert _copies(db, item_id) == [(1, 0, 3), (2, 1, 7)]
+
+
+def _two_copies(db, item_id, shelves):
+    """The first on shelf A, the second on shelf B, each with its place in the order."""
+    for number, (shelf, place) in enumerate([(shelves.a, 3), (shelves.b, 7)], 1):
+        db.execute("INSERT INTO item_copies (item_id, copy_number, is_primary, location_id, "
+                   "position_order) VALUES (?, ?, ?, ?, ?)", (item_id, number, number == 1, shelf, place))
+    db.commit()
+
+
+def _copies(db, item_id):
+    return [tuple(row) for row in db.execute(
+        "SELECT copy_number, is_primary, position_order FROM item_copies WHERE item_id = ? "
+        "ORDER BY copy_number", (item_id,))]
+
+
+def _buy_on_the_edit_form(client, db, item_id, shelf):
+    client.post(f"/api/items/{item_id}", data={"title": "Held", "owned": "1", "location_id": shelf})
+
+
+def _buy_in_bulk(client, db, item_id, shelf):
+    client.post("/api/items/bulk-update",
+                json={"item_ids": [item_id], "updates": {"owned": 1, "location_id": shelf}})
+
+
+def _buy_from_trash(client, db, item_id, shelf):
+    item_write.trash_item(db, item_id)
+    db.commit()
+    _scan(ISBN, "book")(client, shelf, "add")
+
+
+def _buy_in_shelf_fill(client, db, item_id, shelf):
+    client.post("/api/shelf-fill/place", data={"item_id": item_id, "location_id": shelf})
+
+
+def _buy_by_the_copy_label(client, db, item_id, shelf):
+    copy = db.execute("SELECT id FROM item_copies WHERE item_id = ? AND copy_number = 2",
+                      (item_id,)).fetchone()["id"]
+    client.post("/api/shelf-fill/place", data={"item_id": item_id, "copy_id": copy, "location_id": shelf})
+
+
+@pytest.mark.parametrize("buy", [_buy_on_the_edit_form, _buy_in_bulk, _buy_from_trash,
+                                 _buy_in_shelf_fill, _buy_by_the_copy_label])
+def test_every_other_way_to_buy_leaves_the_first_copy_too(buy, admin_client, db, shelves):
+    item_id = _insert_item(db, title="Held", isbn=ISBN, owned=0, wishlisted=True, location_id=shelves.a)
+    _two_copies(db, item_id, shelves)
+
+    buy(admin_client, db, item_id, shelves.b)
+
+    assert _state(db, item_id) == (1, False, shelves.b, [shelves.a, shelves.b])
+    assert [copy[:2] for copy in _copies(db, item_id)] == [(1, 0), (2, 1)]
+
+
+def test_a_missing_copy_is_not_on_the_shelf_of_the_purchase(db, shelves):
+    item_id = _insert_item(db, title="Held", owned=0, wishlisted=True, location_id=shelves.a)
+    _two_copies(db, item_id, shelves)
+    db.execute("UPDATE item_copies SET missing_since = '2026-01-01' WHERE copy_number = 2")
+
+    assert item_write.promote_wishlisted(db, item_id, location_id=shelves.b)
+
+    assert _state(db, item_id) == (1, False, shelves.b, [shelves.b, shelves.b])
+    assert [copy[:2] for copy in _copies(db, item_id)] == [(1, 1), (2, 0)]
+
+
+def test_an_owned_item_that_moves_still_moves_its_first_copy(db, shelves):
+    item_id = _insert_item(db, title="Held", location_id=shelves.a)
+    _two_copies(db, item_id, shelves)
+
+    item_write.update_item_fields(db, item_id, {"owned": 1, "location_id": shelves.b})
+
+    assert _state(db, item_id) == (1, False, shelves.b, [shelves.b, shelves.b])
+
+
+@every_path
 @pytest.mark.parametrize("noted", [False, True], ids=["no-shelf-noted", "shelf-noted"])
 def test_with_no_shelf_chosen_the_noted_shelf_stands(
         path, noted, editor_client, db, monkeypatch, shelves):
@@ -1794,3 +1910,119 @@ def test_a_wishlist_mode_add_buys_nothing(path, editor_client, db, monkeypatch, 
     _add(editor_client, db, monkeypatch, path, shelves.b, mode="wishlist")
 
     assert _everything(db, item_id) == before
+
+
+# --- a printed ISBN that only an item in Trash holds ---------------------------
+
+MESSIAH = {"title": "Dune Messiah", "authors": HERBERT, "isbn": ISBN}
+
+
+def _gone(db, **columns):
+    item_id = _insert_item(db, **{**MESSIAH, **columns})
+    item_write.trash_item(db, item_id)
+    db.commit()
+    return item_id
+
+
+@pytest.mark.parametrize("mode", ["add", "wishlist"])
+@pytest.mark.parametrize("read, stored, named", [
+    ("House Atreides", {}, "Dune Messiah"),
+    ("House Atreides", {"isbn": isbn_svc.isbn13_to_isbn10(ISBN)}, "Dune Messiah"),
+    (VOLUME_ONE, {"title": "Saga", "subtitle": "Volume Two"}, VOLUME_TWO),
+    (ATREIDES, DUNE, "Dune"),
+], ids=["another-title", "stored-as-isbn-10", "another-volume", "another-author"])
+def test_a_misread_isbn_brings_no_other_book_back_from_trash(
+        read, stored, named, mode, editor_client, db, monkeypatch, shelves, photo_covers):
+    gone = _gone(db, **stored)
+    before = _everything(db, gone)
+    _photo_lookup_misses(monkeypatch)
+
+    data = _photo(title=read, authors=SON, isbn=ISBN)(editor_client, shelves.b, mode).json()
+
+    assert data == {"ok": True, "added": [], "skipped": [], "to_check": [
+        {"row": 0, "title": read, "trashed": {"id": gone, "title": named}}]}
+    assert _everything(db, gone) == before
+    assert _count(db) == 1
+    assert photo_covers == []
+
+
+@pytest.mark.parametrize("read, authors, stored", [
+    ("Dune Messiah", HERBERT, {}),
+    ("dune messiah", None, {}),
+    ("Dune Messiah: A Novel", "F. Herbert", {}),
+    ("Something else", None, {"title": "A Film", "media_type": "dvd"}),
+], ids=["same-title", "no-author", "a-novel", "not-a-book"])
+def test_the_book_on_the_photo_still_comes_back_from_trash(
+        read, authors, stored, editor_client, db, monkeypatch, shelves):
+    gone = _gone(db, **stored)
+    _photo_lookup_misses(monkeypatch)
+
+    data = _photo(title=read, authors=authors, isbn=ISBN, media_type=stored.get("media_type", "book"))(
+        editor_client, shelves.b, "add").json()
+
+    assert [(a["id"], a["restored"]) for a in data["added"]] == [(gone, True)]
+    assert data["to_check"] == []
+
+
+def test_a_live_book_with_the_title_answers_before_the_other_one_in_trash(
+        editor_client, db, monkeypatch, shelves):
+    """The row has no author, so only without the printed ISBN does the title find it."""
+    gone = _gone(db)
+    before = _everything(db, gone)
+    _insert_item(db, title="House Atreides", authors=SON, isbn=OTHER_ISBN)
+    db.commit()
+    _photo_lookup_misses(monkeypatch)
+
+    data = _photo(title="House Atreides", isbn=ISBN)(editor_client, shelves.b, "add").json()
+
+    assert data == {"ok": True, "added": [], "to_check": [], "skipped": [
+        {"title": "House Atreides", "reason": "already in library"}]}
+    assert _everything(db, gone) == before
+
+
+@pytest.mark.parametrize("authors, live", [
+    (HERBERT, {}), (HERBERT, {"isbn": None}), (HERBERT, {"owned": 0, "wishlisted": True}),
+    ("F. Herbert", {}), (None, {"authors": None, "isbn": None}), (None, {}),
+], ids=["same-author", "no-isbn-stored", "a-wish", "initial", "no-author",
+        "author-known-from-trash"])
+def test_an_edition_in_trash_beside_a_live_one_stays_there_and_is_named(
+        authors, live, editor_client, db, monkeypatch, shelves):
+    gone = _gone(db)
+    held = _insert_item(db, **{**MESSIAH, "isbn": OTHER_ISBN, **live})
+    db.commit()
+    before = _everything(db, gone), _everything(db, held)
+    lookups = _count_lookups(monkeypatch)
+
+    data = _photo(title="Dune Messiah", authors=authors, isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data == {"ok": True, "added": [], "to_check": [], "skipped": [
+        {"title": "Dune Messiah", "reason": "already in library; this edition is in Trash",
+         "in_trash": True}]}
+    assert (_everything(db, gone), _everything(db, held)) == before
+    assert lookups == []
+
+
+def test_a_wish_that_the_photo_buys_says_only_that(editor_client, db, monkeypatch, shelves):
+    gone = _gone(db)
+    wish = _insert_item(db, **{**MESSIAH, "isbn": None}, owned=0, wishlisted=True)
+    db.commit()
+    before = _everything(db, gone)
+
+    data = _photo(title="Dune Messiah", authors=HERBERT, isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [{"title": "Dune Messiah", "reason": BOUGHT}]
+    assert _state(db, wish)[0] == 1
+    assert _everything(db, gone) == before
+
+
+def test_another_book_in_trash_under_a_misread_isbn_is_not_named(editor_client, db, shelves):
+    _gone(db, title="Children of Dune")
+    _insert_item(db, **{**MESSIAH, "isbn": OTHER_ISBN})
+    db.commit()
+
+    data = _photo(title="Dune Messiah", authors=HERBERT, isbn=ISBN)(
+        editor_client, shelves.b, "add").json()
+
+    assert data["skipped"] == [{"title": "Dune Messiah", "reason": "already in library"}]

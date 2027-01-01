@@ -16,7 +16,7 @@ import sqlite3
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_clean
+from tests.e2e.conftest import assert_page_clean, scoped_connect
 
 pytestmark = pytest.mark.e2e
 
@@ -85,8 +85,19 @@ def test_an_auto_scan_of_an_unknown_barcode_files_the_musicbrainz_release_as_a_c
     assert_page_clean(authed_page)
 
 
+@pytest.fixture
+def no_pressings(live_server, setup_admin):
+    """Other files of a serial run add a record with the same barcode (G253)."""
+    conn = scoped_connect(live_server["data_dir"] / "shelf.db")
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("DELETE FROM scan_log WHERE item_id IN (SELECT id FROM items WHERE upc = ?)", (PRESSINGS_BARCODE,))
+    conn.execute("DELETE FROM items WHERE upc = ?", (PRESSINGS_BARCODE,))
+    conn.commit()
+    conn.close()
+
+
 def test_several_pressings_offer_a_choice_and_the_vinyl_pick_keeps_the_barcode(
-    live_server, authed_page, upc_stub
+    live_server, authed_page, upc_stub, no_pressings
 ):
     _collect(authed_page)
     card = _scan(authed_page, live_server, "auto", PRESSINGS_BARCODE)

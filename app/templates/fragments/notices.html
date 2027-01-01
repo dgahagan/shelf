@@ -5,8 +5,8 @@
     as seen, so the dot may go; `data-bell-message` is the status line.
 
     The panel scrolls, so it cuts whatever stands outside a line: the focus frame
-    is drawn inside it (-outline-offset-2). -#}
-{%- set line = 'flex items-start justify-between gap-3 px-4 py-2.5 text-sm text-shelf-text hover:bg-shelf-hover focus-visible:-outline-offset-2 transition-colors' -%}
+    is drawn inside it (-outline-offset-3: Firefox draws it 3 pixels wide). -#}
+{%- set line = 'flex items-start justify-between gap-3 px-4 py-2.5 text-sm text-shelf-text hover:bg-shelf-hover focus-visible:-outline-offset-3 transition-colors' -%}
 {%- macro mark(e) %}{% if e.new %}<span data-testid="notice-new" class="shrink-0 text-xs font-medium text-shelf-accent2">{{ _('New') }}</span>{% endif %}{% endmacro -%}
 {#- A price drop, named in the list or inside "and N more". -#}
 {%- macro price(e) %}

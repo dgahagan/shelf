@@ -229,7 +229,9 @@ not owned, and every other new row arrives owned.
   matched item as it was. A non-empty `location` **moves the item's primary
   copy** there; any other copies stay where they are. If the item has no copy,
   it gets one there only when you own it. The row's own `owned` value is applied
-  first. `estimated_value` is
+  first. When that value turns an item you did not own into one you own, and one of
+  its copies is at that location already, that copy becomes the primary one and no
+  copy moves. `estimated_value` is
   **never** overwritten on an existing item — the valuation report owns it —
   so it is restored only on items the import creates.
 

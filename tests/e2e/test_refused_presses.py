@@ -540,3 +540,35 @@ def test_a_series_card_over_the_request_limit_says_how_long_to_wait(live_server,
         expect(page.get_by_test_id("synopsis-input")).to_have_value("Typed with care")
     finally:
         _clear_hardcover_token(page, live_server["url"])
+
+
+# --- Retry ISBN: the page reloads for a cover, and only for a cover ------------
+
+def _retry(page, trigger):
+    """Press Retry ISBN and answer with the header the server would send."""
+    page.route("**/retry-cover", lambda route: route.fulfill(
+        json={"ok": True}, headers={"HX-Trigger": json.dumps(trigger)}))
+    page.evaluate("window.__same = true")
+    page.get_by_role("button", name="Retry ISBN").click()
+
+
+# One server serves the whole file, and it takes an ISBN once.
+@pytest.mark.parametrize("width, isbn", [(390, "9781987000108"), (1280, "9781987000122")])
+def test_retry_isbn_without_a_cover_says_so_and_keeps_the_page(live_server, go, width, isbn):
+    item = insert_item(live_server["data_dir"], title="Coverless", isbn=isbn)
+    page = go(f"/item/{item}", viewport={"width": width, "height": 844})
+    _retry(page, {"showToast": {"message": "No cover found", "type": "warning"}})
+
+    _expect_toasts(page, [["No cover found", "bg-shelf-warning"]])
+    assert page.evaluate("window.__same") is True, "the page was loaded again"
+    expect(page.get_by_role("button", name="Retry ISBN")).to_be_visible()
+
+
+def test_retry_isbn_with_a_cover_loads_the_page_again_and_says_so(live_server, go):
+    item = insert_item(live_server["data_dir"], title="Covered now", isbn="9781987000115")
+    page = go(f"/item/{item}")
+    with page.expect_navigation():
+        _retry(page, {"shelfReloadWithToast": {
+            "target": "body", "message": "Cover updated", "type": "success"}})
+
+    _expect_toasts(page, [["Cover updated", "bg-shelf-success"]])

@@ -45,7 +45,8 @@ A ticked book that cannot go in the bag any more, for example because somebody l
 out, is left out. **Search** and **Show all suggestions** name such books, also those
 that somebody else put on the list first, and count ticked books that are no longer in
 the library. **Add to packing list** adds the others. The lines above the list then say
-which books were not added, until you press **Refresh**.
+which books were not added, until you press **Refresh**. When you load the page again,
+they leave out a book that can go in the bag by then. A very long title is cut after two lines.
 
 ## Pack
 

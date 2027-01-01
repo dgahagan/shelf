@@ -88,15 +88,15 @@ msgstr ""
 msgid "Scan failed"
 msgstr "扫码失败"
 
-#: static/js/app.js:1467
+#: static/js/app.js:1473
 msgid "“Reading as” was changed in another tab. What you typed is still here. Switch back there to save it, or reload this page to go on without it."
 msgstr ""
 
-#: static/js/app.js:1476
+#: static/js/app.js:1482
 msgid "“Reading as” was changed in another tab, so this page was loaded again. The scans that were not sent are kept in this tab. You see them again after you switch back."
 msgstr ""
 
-#: static/js/app.js:1477
+#: static/js/app.js:1483
 msgid "“Reading as” was changed in another tab, so this page was loaded again."
 msgstr ""
 
@@ -197,105 +197,105 @@ msgstr "没有条目被移入回收站。"
 msgid "This page did not load fully — reload it."
 msgstr "此页面未完全加载——请重新加载。"
 
-#: static/js/components-item.js:153
+#: static/js/components-item.js:178
 msgid "1 missing"
 msgstr "缺少 1 卷"
 
-#: static/js/components-item.js:153
+#: static/js/components-item.js:178
 #, python-brace-format
 msgid "{count} missing"
 msgstr "缺少 {count} 卷"
 
-#: static/js/components-item.js:156
+#: static/js/components-item.js:181
 #, python-brace-format
 msgid "checked {date}"
 msgstr "检查于 {date}"
 
-#: static/js/components-item.js:159 static/js/components-item.js:163
-#: static/js/components-item.js:242 static/js/components-settings.js:1410
+#: static/js/components-item.js:184 static/js/components-item.js:188
+#: static/js/components-item.js:267 static/js/components-settings.js:1410
 #: static/js/kavita-settings.js:35 static/js/komga-settings.js:4
 #: static/js/location-order.js:198 static/js/romm-settings.js:41
 msgid "Saving…"
 msgstr "正在保存…"
 
-#: static/js/components-item.js:160
+#: static/js/components-item.js:185
 msgid "Unmark complete"
 msgstr "取消已集齐标记"
 
-#: static/js/components-item.js:160
+#: static/js/components-item.js:185
 msgid "Mark complete"
 msgstr "标记为已集齐"
 
-#: static/js/components-item.js:164
+#: static/js/components-item.js:189
 msgid "Watching"
 msgstr "已关注"
 
-#: static/js/components-item.js:164
+#: static/js/components-item.js:189
 msgid "Watch for new volumes"
 msgstr "关注新卷"
 
-#: static/js/components-item.js:184
+#: static/js/components-item.js:209
 msgid "Watching for new volumes"
 msgstr "已关注新卷"
 
-#: static/js/components-item.js:184
+#: static/js/components-item.js:209
 msgid "Stopped watching"
 msgstr "已取消关注"
 
-#: static/js/components-item.js:206
+#: static/js/components-item.js:231
 msgid "Marked complete"
 msgstr "已标记为集齐"
 
-#: static/js/components-item.js:206
+#: static/js/components-item.js:231
 msgid "Completeness cleared"
 msgstr "已清除集齐标记"
 
-#: static/js/components-item.js:243
+#: static/js/components-item.js:268
 #, python-brace-format
 msgid "Merge into {name}"
 msgstr "合并到 {name}"
 
-#: static/js/components-item.js:243
+#: static/js/components-item.js:268
 msgid "Rename"
 msgstr "重命名"
 
-#: static/js/components-item.js:260 static/js/components-item.js:276
+#: static/js/components-item.js:285 static/js/components-item.js:301
 msgid "Rename failed"
 msgstr "重命名失败"
 
-#: static/js/components-item.js:264
+#: static/js/components-item.js:289
 #, python-brace-format
 msgid "Merged {books} into {name}"
 msgstr "已将 {books} 合并到 {name}"
 
-#: static/js/components-item.js:265
+#: static/js/components-item.js:290
 #, python-brace-format
 msgid "Series renamed to {name}"
 msgstr "系列已重命名为 {name}"
 
-#: static/js/components-item.js:303 static/js/components-item.js:314
+#: static/js/components-item.js:328 static/js/components-item.js:339
 msgid "Remove failed"
 msgstr "移除失败"
 
-#: static/js/components-item.js:306
+#: static/js/components-item.js:331
 #, python-brace-format
 msgid "Removed {books} from the series"
 msgstr "已将 {books} 移出该系列"
 
-#: static/js/components-item.js:317
+#: static/js/components-item.js:342
 msgid "1 book"
 msgstr "1 本书"
 
-#: static/js/components-item.js:317
+#: static/js/components-item.js:342
 #, python-brace-format
 msgid "{count} books"
 msgstr "{count} 本书"
 
-#: static/js/components-item.js:346
+#: static/js/components-item.js:371 static/js/components-item.js:612
 msgid "Synopsis saved"
 msgstr "简介已保存"
 
-#: static/js/components-item.js:348 static/js/components-item.js:351
+#: static/js/components-item.js:373 static/js/components-item.js:376
 #: static/js/components-settings.js:350 static/js/components-settings.js:351
 #: static/js/components-settings.js:364 static/js/romm-settings.js:46
 #: static/js/romm-settings.js:94 static/js/server-card.js:77
@@ -303,37 +303,37 @@ msgstr "简介已保存"
 msgid "Save failed"
 msgstr "保存失败"
 
-#: static/js/components-item.js:365
+#: static/js/components-item.js:391
 msgid "Synopsis fetched from Hardcover"
 msgstr "已从 Hardcover 获取简介"
 
-#: static/js/components-item.js:373
+#: static/js/components-item.js:399
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: static/js/components-item.js:376
+#: static/js/components-item.js:402
 msgid "Fetch failed"
 msgstr "获取失败"
 
-#: static/js/components-item.js:412
+#: static/js/components-item.js:441
 msgid "Check failed"
 msgstr "检查失败"
 
-#: static/js/components-item.js:462 static/js/components-item.js:501
-#: static/js/components-item.js:602
+#: static/js/components-item.js:502 static/js/components-item.js:544
+#: static/js/components-item.js:654
 msgid "Restored from Trash"
 msgstr "已从回收站恢复"
 
-#: static/js/components-item.js:462 static/js/components-item.js:501
-#: static/js/components-item.js:602
+#: static/js/components-item.js:502 static/js/components-item.js:544
+#: static/js/components-item.js:654
 msgid "Added to wishlist"
 msgstr "已加入心愿单"
 
-#: static/js/components-item.js:578
+#: static/js/components-item.js:630
 msgid "Synced to Hardcover"
 msgstr "已同步到 Hardcover"
 
-#: static/js/components-item.js:579 static/js/components-settings.js:231
+#: static/js/components-item.js:631 static/js/components-settings.js:231
 #: static/js/components-settings.js:429 static/js/components-settings.js:514
 #: static/js/components-settings.js:556 static/js/components-settings.js:578
 #: static/js/components-settings.js:600 static/js/components.js:386
@@ -342,20 +342,20 @@ msgstr "已同步到 Hardcover"
 msgid "Connection failed"
 msgstr "连接失败"
 
-#: static/js/components-item.js:721 static/js/intake.js:423
+#: static/js/components-item.js:773 static/js/intake.js:423
 msgid "Author(s)"
 msgstr "作者"
 
-#: static/js/components-item.js:724
+#: static/js/components-item.js:776
 msgid "Publisher"
 msgstr ""
 
-#: static/js/components-item.js:731
+#: static/js/components-item.js:783
 #, python-brace-format
 msgid "Copied fields from {title} — edit anything below before adding."
 msgstr "已从 {title} 复制字段——添加前可在下方修改。"
 
-#: static/js/components-item.js:780 static/js/components-item.js:784
+#: static/js/components-item.js:832 static/js/components-item.js:836
 msgid "Could not copy from that item."
 msgstr "无法从该条目复制。"
 
@@ -987,41 +987,41 @@ msgstr "分析失败"
 msgid "Include"
 msgstr ""
 
-#: static/js/intake.js:455
+#: static/js/intake.js:467
 #, python-brace-format
 msgid "Added {added} item, skipped {skipped}"
 msgstr "已添加 {added} 个条目，跳过 {skipped} 个"
 
-#: static/js/intake.js:455
+#: static/js/intake.js:467
 #, python-brace-format
 msgid "Added {added} items, skipped {skipped}"
 msgstr "已添加 {added} 个条目，跳过 {skipped} 个"
 
-#: static/js/intake.js:457
+#: static/js/intake.js:469
 #, python-brace-format
 msgid "Added {count} item"
 msgstr "已添加 {count} 个条目"
 
-#: static/js/intake.js:457
+#: static/js/intake.js:469
 #, python-brace-format
 msgid "Added {count} items"
 msgstr "已添加 {count} 个条目"
 
-#: static/js/intake.js:464
+#: static/js/intake.js:476
 #, python-brace-format
 msgid "Not added, needs a check: {titles} and {count} more"
 msgstr "未添加，需要检查：{titles}，以及另外 {count} 本"
 
-#: static/js/intake.js:465
+#: static/js/intake.js:477
 #, python-brace-format
 msgid "Not added, needs a check: {titles}"
 msgstr "未添加，需要检查：{titles}"
 
-#: static/js/intake.js:509
+#: static/js/intake.js:521
 msgid "Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again."
 msgstr "添加失败：服务器未按预期响应。部分图书可能已添加，重试前请先检查你的书库。"
 
-#: static/js/intake.js:519 static/js/intake.js:521 static/js/intake.js:524
+#: static/js/intake.js:531 static/js/intake.js:533 static/js/intake.js:536
 msgid "Add failed"
 msgstr "添加失败"
 

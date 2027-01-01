@@ -269,6 +269,25 @@ async def test_an_unreadable_search_answer_is_a_failure(body):
     assert (result.outcome, result.status) == ("transport_failed", 200)
 
 
+@pytest.mark.parametrize("odd", [
+    "x", {"id": "mag-2"}, {"id": "mag-2", "volumeInfo": []},
+    {"id": "mag-2", "volumeInfo": {"printType": "MAGAZINE", "title": ["Popular Science"]}},
+])
+async def test_an_unreadable_entry_does_not_take_the_good_one_away(odd):
+    good = {"id": "mag-1", "volumeInfo": {"printType": "MAGAZINE", "title": "Popular Science"}}
+    for items in ([odd, good], [good, odd]):
+        with _google_answers({"items": items}):
+            result = await periodical_google.search_issues("Popular Science", None)
+        assert result.outcome == "found"
+        assert [i["google_volume_id"] for i in result.payload] == ["mag-1"]
+
+
+@pytest.mark.parametrize("odd", [["x"], "x", 7, None, {"thumbnail": ["x"]}, [{"type": "ISSN"}]])
+def test_google_periodical_parser_keeps_an_entry_with_odd_links_or_numbers(odd):
+    issue = _magazine(imageLinks=odd, industryIdentifiers=odd)
+    assert (issue["title"], issue["cover_url"], issue["issn"]) == ("Popular Science", None, None)
+
+
 @pytest.mark.parametrize("body", [
     "<html>not json", [], {}, {"id": "mag-1"}, {"id": "mag-1", "volumeInfo": "x"},
 ])

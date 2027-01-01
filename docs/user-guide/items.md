@@ -378,6 +378,10 @@ its home.
   catalogue with no location. A restored copy comes back as a secondary copy
   unless the item has no primary left.
 
+  An item on your wishlist can still have copies, for example after you unticked
+  **I own this item**. When you get it again on the shelf of one of them, that
+  copy becomes the primary one and the others stay where they are.
+
   A copy an [audit](audits.md) marked missing shows **missing since** the date
   on its row. **Found** beside it clears the mark; so does scanning that
   copy's label in Inventory, Move or Shelf Fill — see

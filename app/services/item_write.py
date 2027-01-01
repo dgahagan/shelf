@@ -1104,7 +1104,7 @@ def trashed_record(db, item_id: int) -> dict | None:
     or None. A restore leaves every stored field alone, so the card shows the
     stored ones and not the provider's."""
     row = db.execute(
-        "SELECT id, title, subtitle, authors, publisher, publish_year, cover_path, media_type "
+        "SELECT id, title, subtitle, authors, series_name, publisher, publish_year, cover_path, media_type "
         "FROM items WHERE id = ? AND deleted_at IS NOT NULL "
         "AND household_id = (SELECT household_id FROM temp._scope)",
         (item_id,),
@@ -1282,7 +1282,9 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
     `created_at`); always stamps `updated_at`. Raises `ItemValueError` on a
     bad value, `ValueError` on a bad name. Turning an unowned item owned gives
     it a first copy at its location, or at the default location of its series when
-    it has none and `fields` names none. Writing `visibility = 'private'`
+    it has none and `fields` names none. When it has copies already and `fields`
+    names the shelf of one, that copy becomes the primary
+    (`item_copies.lead_with_copy_at`). Writing `visibility = 'private'`
     declines the item's pending borrow requests in the same transaction
     (`borrow_requests.decline_pending_for_items`), here and in the bulk form.
     Writing a `series_name` the item was not in gives it the tags of that
@@ -1305,6 +1307,8 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
     if "location_id" in values and db.execute(
         "SELECT 1 FROM items_live WHERE id = ?", (item_id,)
     ).fetchone():
+        if unowned:
+            item_copies.lead_with_copy_at(db, item_id, values["location_id"])
         item_copies.sync_primary_location(db, item_id, values["location_id"])
     _copy_what_became_owned(db, unowned, joins, shelf_named="location_id" in values)
     existing = [
@@ -1452,6 +1456,8 @@ def update_items_fields(db, item_ids: Iterable[int],
     ]
     if "location_id" in values:
         for item_id in existing_ids:
+            if item_id in unowned:
+                item_copies.lead_with_copy_at(db, item_id, values["location_id"])
             item_copies.sync_primary_location(db, item_id, values["location_id"])
     _copy_what_became_owned(db, unowned, joins, shelf_named="location_id" in values)
     _apply_membership(db, existing_ids, wishlisted, fields)

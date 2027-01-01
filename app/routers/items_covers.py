@@ -1,10 +1,9 @@
-"""Cover routes — status polling, retry, manual search and selection, bulk sweeps.
+"""Cover routes — status polling, retry, manual search and selection.
 
 Split out of `app/routers/items.py` (Lever 5). Shared helpers live in
 `items_common`; import the module and call through it so tests can patch.
 """
 
-import asyncio
 import json
 import logging
 import sqlite3
@@ -13,7 +12,6 @@ import httpx
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
-from starlette.responses import StreamingResponse
 
 from app.row_ids import QueryInt, RowId
 from app import auth, features, i18n
@@ -22,7 +20,7 @@ from app.auth import require_role
 from app.config import BOOK_MEDIA_TYPES, HTTP_TIMEOUT, MUSIC_MEDIA_TYPES
 from app.database import get_db, get_setting
 from app.routers import items_common
-from app.services import audnexus, cover_fill, covers, cover_queue, manual_cover, music_cover_picker, scan_outcome
+from app.services import audnexus, cover_fill, covers, manual_cover, music_cover_picker, scan_outcome
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +57,10 @@ async def cover_status(request: Request, item_id: RowId, attempt: QueryInt = 0, 
     )
 
 @router.post("/items/{item_id}/retry-cover")
-async def retry_cover(item_id: RowId, _=Depends(require_role("editor"))):
-    """Re-attempt cover download for an item.
+async def retry_cover(response: Response, item_id: RowId, _=Depends(require_role("editor"))):
+    """Re-attempt cover download for an item, and say what came of it.
+
+    The page reloads only for a cover: a reload drops what is typed on it.
 
     G29: only a book-family item goes through `resolve_missing_cover`. Its
     title-search fallback has no media-type guard, and a DVD keeps its UPC in
@@ -74,19 +74,24 @@ async def retry_cover(item_id: RowId, _=Depends(require_role("editor"))):
         ).fetchone()
     # An ISBN-less audiobook with an ASIN is retryable: the resolver's Audnexus
     # leg keys on it. The button in item_detail.html mirrors this condition.
-    if not item or not (item["isbn"] or (item["asin"] and item["media_type"] == "audiobook")):
-        return {"ok": False, "message": i18n.gettext("No ISBN")}
+    if not item:
+        return _no_cover(response, i18n.gettext("Item not found"), "error")
+    if not (item["isbn"] or (item["asin"] and item["media_type"] == "audiobook")):
+        return _no_cover(response, i18n.gettext("No ISBN"), "error")
     if item["cover_path"]:
-        return {"ok": True, "cover_path": item["cover_path"]}
+        return _cover_there(response, item["cover_path"])
     cover_path = None
+    dropped: list = []  # filled when the item changed during the search
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             if item["media_type"] in BOOK_MEDIA_TYPES:
-                cover_path = await items_common.resolve_missing_cover(item_id, client)
+                cover_path = await items_common.resolve_missing_cover(item_id, client, dropped=dropped)
             elif (seen := cover_fill.read(item_id)) and not seen["cover_path"]:
                 staged = covers.Staged()
                 if await covers.download_cover(item_id, seen["isbn"], None, None, client, into=staged):
                     cover_path = cover_fill.attach(seen, staged.content, same=cover_fill.BY_EDITION, touch=True)
+                    if not cover_path:
+                        dropped.append(item_id)
     except OSError:
         logger.warning("Could not store the cover of item %s", item_id, exc_info=True)
     if not cover_path:  # one saved during the retry is the answer too
@@ -94,8 +99,23 @@ async def retry_cover(item_id: RowId, _=Depends(require_role("editor"))):
             now = db.execute("SELECT cover_path FROM items_live WHERE id = ?", (item_id,)).fetchone()
         cover_path = now["cover_path"] if now else None
     if cover_path:
-        return {"ok": True, "cover_path": cover_path}
-    return {"ok": False, "message": i18n.gettext("No cover found")}
+        return _cover_there(response, cover_path)
+    if dropped:
+        return _no_cover(response, i18n.gettext(
+            "The item was changed during the search, so no cover was saved. Reload the page and try again."))
+    return _no_cover(response, i18n.gettext("No cover found"))
+
+
+def _cover_there(response: Response, cover_path: str) -> dict:
+    # On `body`, as every reload with a message.
+    response.headers["HX-Trigger"] = json.dumps({"shelfReloadWithToast": {
+        "target": "body", "message": i18n.gettext("Cover updated"), "type": "success"}})
+    return {"ok": True, "cover_path": cover_path}
+
+
+def _no_cover(response: Response, message: str, toast_type: str = "warning") -> dict:
+    response.headers["HX-Trigger"] = items_common._toast_header(message, toast_type)
+    return {"ok": False, "message": message}
 
 # The picker's empty state must not report "nothing found" when the provider
 # was never configured. Keyed by provider, and the key list the gate checks is
@@ -472,123 +492,3 @@ async def cover_remove(item_id: RowId, _=Depends(require_role("editor"))):
     resp.headers["HX-Trigger"] = items_common._toast_header(i18n.gettext("Cover removed"))
     resp.headers["HX-Redirect"] = f"/item/{item_id}"
     return resp
-
-# These two sweeps are deliberately NOT filtered on `cover_review_dismissed`.
-# Both are admin-only and media-type-gated, so G29's defect cannot fire and no
-# wrong data is written; the worst case is an admin who asked for a sweep
-# getting one on a row they earlier dismissed. The deciding factor is the other
-# direction: there is no un-dismiss path in the UI (the Remove control renders
-# only when a cover exists, and a dismissed item is cover-less), so this sweep
-# is the only way an accidental dismissal comes back on its own. Adding the
-# clause would make "Not available" permanent short of a database edit.
-# Pinned by test_cover_review.py::TestRetryMissingCoversStaysDismissalBlind.
-# Revisit when un-dismissing from the UI ships.
-#
-# Bulk cover retry is restricted to book media types for the same reason the
-# startup requeue is (GOTCHAS G29): items_common.resolve_missing_cover's fallback is a
-# book-catalogue title search that accepts the first Open Library hit when the
-# item has no authors, then writes that book's ISBN onto the row. Sweeping a
-# cover-less DVD or video game through it attaches a novel's cover and ISBN to
-# the disc. Non-book cover misses are re-fetched from the item page instead.
-# The type is checked again at the item's turn (`expected`): one retyped while the
-# sweep runs may keep its book's ISBN, which is tried before any type check.
-_COVER_RETRY_PLACEHOLDERS = ", ".join(
-    "?" for _ in cover_queue.COVER_REQUEUE_MEDIA_TYPES
-)
-
-@router.post("/covers/bulk-retry")
-async def bulk_retry_covers(request: Request, _=Depends(require_role("admin"))):
-    """Retry downloading covers for all book items missing them."""
-    with get_db() as db:
-        items = db.execute(
-            f"SELECT id, media_type FROM items_live WHERE cover_path IS NULL "
-            f"AND media_type IN ({_COVER_RETRY_PLACEHOLDERS})",
-            cover_queue.COVER_REQUEUE_MEDIA_TYPES,
-        ).fetchall()
-
-    results = {"success": 0, "failed": 0, "total": len(items)}
-
-    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        for item in items:
-            try:
-                if await items_common.resolve_missing_cover(
-                        item["id"], client, expected={"media_type": item["media_type"]}):
-                    results["success"] += 1
-                else:
-                    results["failed"] += 1
-            except Exception:
-                # One slow or broken item must not abort the sweep and throw
-                # away the covers already fetched in this run. Open Library's
-                # search endpoint is slow and is not routed through
-                # outbound.fetch, so a ReadTimeout here is routine.
-                logger.exception("Cover retry failed for item %d", item["id"])
-                results["failed"] += 1
-
-    return results
-
-@router.get("/covers/bulk-retry/stream")
-async def bulk_retry_covers_stream(request: Request, _=Depends(require_role("admin"))):
-    """SSE endpoint for bulk cover retry with progress updates."""
-    with get_db() as db:
-        items = db.execute(
-            f"SELECT id, isbn, title, media_type FROM items_live WHERE cover_path IS NULL "
-            f"AND media_type IN ({_COVER_RETRY_PLACEHOLDERS})",
-            cover_queue.COVER_REQUEUE_MEDIA_TYPES,
-        ).fetchall()
-
-    if not items:
-        async def empty_stream():
-            yield f"data: {json.dumps({'type': 'done', 'success': 0, 'failed': 0, 'total': 0})}\n\n"
-        return StreamingResponse(empty_stream(), media_type="text/event-stream")
-
-    queue: asyncio.Queue = asyncio.Queue()
-
-    async def run_retry():
-        results = {"success": 0, "failed": 0, "total": len(items)}
-        try:
-            # The idle connection keeps the WAL open between the items (G264).
-            with get_db():
-                async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-                    for i, item in enumerate(items, 1):
-                        dropped: list = []  # filled when the find could not be stored
-                        try:
-                            if await items_common.resolve_missing_cover(
-                                    item["id"], client, dropped=dropped,
-                                    expected={"media_type": item["media_type"]}):
-                                results["success"] += 1
-                                status = "found"
-                            else:
-                                results["failed"] += 1
-                                status = "skipped" if dropped else "not found"
-                        except Exception:
-                            # Per-item guard: without it one Open Library search
-                            # timeout ends the whole run at "error" and the user
-                            # loses the progress already made.
-                            logger.exception(
-                                "Cover retry failed for item %d", item["id"])
-                            results["failed"] += 1
-                            status = "not found"
-
-                        await queue.put({
-                            "type": "progress", "current": i, "total": len(items),
-                            "title": item["title"] or item["isbn"], "status": status,
-                        })
-
-            await queue.put({"type": "done", **results})
-        except Exception:
-            logger.exception("Bulk cover retry failed")
-            await queue.put({"type": "error", "message": i18n.gettext("Cover retry failed — check server logs")})
-
-    async def event_stream():
-        task = asyncio.create_task(run_retry())
-        try:
-            while True:
-                msg = await queue.get()
-                yield f"data: {json.dumps(msg)}\n\n"
-                if msg["type"] in ("done", "error"):
-                    break
-        finally:
-            if not task.done():
-                task.cancel()
-
-    return StreamingResponse(event_stream(), media_type="text/event-stream")

@@ -82,6 +82,7 @@ def test_after_a_mode_button(scan_at, mode, sent, code):
     assert held.values("mode") == [sent]
 
 
+@pytest.mark.firefox
 def test_after_a_click_on_the_bare_page(scan_at, where):
     pg = scan_at(where)
     held = Held(pg, where)
@@ -207,6 +208,7 @@ def test_after_use_result(open_page, where):
     _type_scan(pg, held, B)
 
 
+@pytest.mark.firefox
 def test_the_page_does_not_scroll(scan_at, where):
     """Read right after a keydown sent by hand: at a real one the browser itself then
     scrolls the field into view, to put the character in."""
@@ -251,6 +253,7 @@ def test_after_a_choice_with_the_pointer(scan_at, other_shelf, borrower, which, 
     expect(picker).to_have_value(choice)
 
 
+@pytest.mark.firefox
 def test_a_choice_with_the_keyboard_keeps_the_focus(scan_at, other_shelf, where):
     """The last press before it was a pointer's, which must not count any more."""
     pg = scan_at(where)

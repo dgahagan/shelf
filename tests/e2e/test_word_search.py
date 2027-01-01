@@ -34,6 +34,7 @@ def _search(page, text):
     return reply.value.url
 
 
+@pytest.mark.firefox
 def test_a_search_is_ranked_and_clearing_it_goes_back(browse):
     sort = browse.locator("select[name=sort]")
     expect(sort).to_have_value("newest")
@@ -139,6 +140,7 @@ def test_a_cleared_sort_is_no_chosen_one_after_leaving_the_page(browse, way):
 
 @pytest.mark.parametrize("width", [1280, 390])
 @pytest.mark.parametrize("clear", ["chip", "clear all"])
+@pytest.mark.firefox
 def test_the_same_word_pasted_after_a_clear_searches_again(browse, width, clear):
     """`keyup changed` still knew the word, and a paste with the mouse has no key."""
     browse.set_viewport_size({"width": width, "height": 800})

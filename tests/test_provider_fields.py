@@ -339,6 +339,36 @@ async def test_google_books_without_a_usable_volume_is_no_match(items):
         assert await googlebooks.search_by_title_author("x", None, c) == []
 
 
+def _named(title, *identifiers):
+    return {"volumeInfo": {"title": title, "industryIdentifiers": [
+        {"type": kind, "identifier": number} for kind, number in identifiers]}}
+
+
+OTHER = ("ISBN_13", "9780441172719")
+
+
+@pytest.mark.parametrize("asked", ["9780306406157", "0306406152"])
+@pytest.mark.parametrize("volumes, title", [
+    ([_named("Another", OTHER), _named("Ours", ("ISBN_13", "9780306406157"))], "Ours"),
+    ([_named("Another", OTHER), _named("Ours", ("ISBN_10", "0306406152"))], "Ours"),
+    ([_named("Another", OTHER), _named("Ours", OTHER, ("ISBN_10", "0-306-40615-2"))], "Ours"),
+    ([_named("No number"), _named("Ours", ("ISBN_13", "9780306406157"))], "Ours"),
+    # A library's own number is no ISBN, and a volume without a title is no answer.
+    ([_named("Another", OTHER), _named("Third", ("OTHER", "9780306406157"))], "Third"),
+    ([_named("Another", OTHER), _named(" ", ("ISBN_13", "9780306406157"))], None),
+    # Nobody names it: one without an ISBN, and never one of another ISBN.
+    ([_named("Another", OTHER), _named(" "), _named("Bare"), _named("Barer")], "Bare"),
+    ([_named("Another", OTHER), _named("Third", OTHER)], None),
+    ([_named("Unreadable", ("ISBN_13", "978030640615"))], None),
+], ids=["isbn13", "isbn10", "hyphens", "after-none", "other-number", "no-title", "none-named",
+        "all-others", "unreadable"])
+async def test_google_books_takes_the_volume_that_names_the_isbn(volumes, title, asked):
+    async with _client({"items": volumes}) as c:
+        result = await googlebooks.lookup(asked, c)
+    assert result.outcome == ("found" if title else "no_match")
+    assert (result.payload or {}).get("title") == title
+
+
 async def test_one_odd_google_books_result_does_not_remove_the_others():
     items = [None, {"volumeInfo": 5}, {"volumeInfo": {"title": 5}},
              {"volumeInfo": {"title": "Odd", "authors": "A String", "description": []}},

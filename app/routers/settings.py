@@ -229,17 +229,18 @@ async def update_vision_settings(
     """
     if vision_provider not in ("", "anthropic", "openai", "ollama"):
         return {"ok": False, "message": i18n.gettext("Unknown vision provider")}
-    # Both sizes are checked before anything is written. The address names the
-    # tab and the provider field, so the page opens at the message above it.
-    ollama_long_edge = tiling.submitted_long_edge(ollama_ingest_long_edge)
-    if ollama_long_edge is None:
+    # Checked before anything is written. The address names the tab and the
+    # provider field, so the page opens at the message above it. Only the chosen
+    # provider's size can refuse the save: the form posts the other one from a
+    # field that is hidden, and a bad one there leaves the stored size as it is.
+    long_edges = {
+        "ollama": tiling.submitted_long_edge(ollama_ingest_long_edge),
+        "openai": tiling.submitted_long_edge(openai_ingest_long_edge),
+    }
+    if vision_provider in long_edges and long_edges[vision_provider] is None:
         return _vision_refused(
-            request, "ollama", "/settings?tab=integrations&vision_size_error=ollama#vision_provider"
-        )
-    openai_long_edge = tiling.submitted_long_edge(openai_ingest_long_edge)
-    if openai_long_edge is None:
-        return _vision_refused(
-            request, "openai", "/settings?tab=integrations&vision_size_error=openai#vision_provider"
+            request, vision_provider,
+            f"/settings?tab=integrations&vision_size_error={vision_provider}#vision_provider",
         )
     # Each API key clears independently via its own checkbox.
     clears = {"anthropic_api_key": clear_anthropic_api_key == "on",
@@ -263,11 +264,13 @@ async def update_vision_settings(
             ("openai_base_url", openai_url),
             ("openai_api_key", openai_key),
             ("openai_vision_model", openai_vision_model.strip()),
-            ("openai_ingest_long_edge", openai_long_edge),
+            ("openai_ingest_long_edge", long_edges["openai"]),
             ("ollama_url", ollama_url.strip().rstrip("/")),
             ("ollama_model", ollama_model.strip()),
-            ("ollama_ingest_long_edge", ollama_long_edge),
+            ("ollama_ingest_long_edge", long_edges["ollama"]),
         ]:
+            if value is None:
+                continue
             _upsert_setting(db, key, value, cleared=clears.get(key, False))
     invalidate_nav_cache()  # the vision provider and its key gate the Intake tab
     return _saved(request)  # a new page, so the key boxes are empty again

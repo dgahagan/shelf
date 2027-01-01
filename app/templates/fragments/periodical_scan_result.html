@@ -83,7 +83,7 @@
                 <option value="">{{ _('Choose…') }}</option>
                 <option value="new"{% if typed.join == 'new' %} selected{% endif %}>{{ _('No, it is another issue') }}</option>
                 {% for one in known %}
-                <option value="{{ one.item_id }}"{% if typed.join == one.item_id|string %} selected{% endif %}>{{ one.title }}{% if one.theme %}: {{ one.theme }}{% endif %}{% for more in (one.cover_date_label or one.issue_date, one.location_name) if more and more not in one.title %} · {{ more }}{% endfor %}</option>
+                <option value="{{ one.item_id }}"{% if typed.join == one.item_id|string %} selected{% endif %}>{{ one.choice }}</option>
                 {% endfor %}
             </select>
         </label>

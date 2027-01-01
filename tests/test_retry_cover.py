@@ -5,6 +5,7 @@ media type through `resolve_missing_cover`, whose title-search fallback has
 no media-type guard. A DVD keeps its UPC in `isbn`, so Retry ISBN on a
 cover-less DVD installed a novel's cover. These tests pin the route's guard.
 """
+import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -113,3 +114,51 @@ def test_without_an_isbn_or_an_audiobook_asin_the_route_says_no_isbn(
 
     assert r.json() == {"ok": False, "message": "No ISBN"}
     resolve.assert_not_awaited()
+
+
+# --- what the page is told -----------------------------------------------------
+
+CHANGED = "The item was changed during the search, so no cover was saved. Reload the page and try again."
+FOUND = {"shelfReloadWithToast": {"target": "body", "message": "Cover updated", "type": "success"}}
+
+
+def _told(response):
+    return json.loads(response.headers["HX-Trigger"])
+
+
+@pytest.mark.parametrize("answer, dropped, told", [
+    ("covers/found.jpg", False, FOUND),
+    (None, False, {"showToast": {"message": "No cover found", "type": "warning"}}),
+    (None, True, {"showToast": {"message": CHANGED, "type": "warning"}}),
+], ids=["found", "none", "dropped"])
+def test_the_answer_says_what_happened(editor_client, db, monkeypatch, answer, dropped, told):
+    """Only a cover reloads the page: a reload would drop what is typed on it."""
+    from app.routers import items_common
+
+    item_id = _insert_item(db, title="Dune", isbn="9780441172719", cover_path=None)
+    db.commit()
+
+    async def resolve(asked, client, **kwargs):
+        if dropped:
+            kwargs["dropped"].append(asked)
+        return answer
+
+    monkeypatch.setattr(items_common, "resolve_missing_cover", resolve)
+
+    assert _told(editor_client.post(f"/api/items/{item_id}/retry-cover")) == told
+
+
+def test_a_cover_that_was_there_already_reloads_the_page(editor_client, db):
+    item_id = _insert_item(db, title="Dune", isbn="9780441172719", cover_path="covers/mine.jpg")
+    db.commit()
+
+    assert _told(editor_client.post(f"/api/items/{item_id}/retry-cover")) == FOUND
+
+
+@pytest.mark.parametrize("there, message", [(True, "No ISBN"), (False, "Item not found")])
+def test_an_item_that_cannot_be_looked_up_is_an_error(editor_client, db, there, message):
+    item_id = _insert_item(db, title="Dune", isbn=None) if there else 999
+    db.commit()
+
+    assert _told(editor_client.post(f"/api/items/{item_id}/retry-cover")) == {
+        "showToast": {"message": message, "type": "error"}}

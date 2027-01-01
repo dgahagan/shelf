@@ -49,6 +49,7 @@ from app import household
 from app.browse_filters import item_search
 from app.database import get_db
 from app.services import isbn as isbn_svc
+from app.services import isbn_holder
 from app.services import periodicals
 from app.services import upc as upc_svc
 from app.services import word_search
@@ -196,13 +197,11 @@ def _unwrap(fn):
 
 
 def _owner_key(isbn, media_type, upc, barcode):
-    """The `WHERE` fragment and params for one lookup key, or None."""
+    """One lookup key as `(column, value, media type or None)`, or None."""
     if isbn:
-        if media_type:
-            return "isbn = ? AND media_type = ?", [isbn, media_type]
-        return "isbn = ?", [isbn]
+        return "isbn", isbn, media_type
     if upc:
-        return "upc = ?", [upc]
+        return "upc", upc, None
     if barcode:
         # A periodical carrier never identifies an issue (`find_periodical_item`'s
         # rule), so a 977 code is no key even if one was filed by hand.
@@ -212,9 +211,9 @@ def _owner_key(isbn, media_type, upc, barcode):
         # copy barcode is never a key: a copy label does not cross libraries.
         if upc_svc.detect_barcode_type(barcode) == "upc":
             norm = upc_svc.normalize_upc(barcode)
-            return ("upc = ?", [norm]) if norm else None
+            return ("upc", norm, None) if norm else None
         isbn13 = isbn_svc.to_isbn13(barcode)
-        return ("isbn = ?", [isbn13]) if isbn13 else None
+        return ("isbn", isbn13, None) if isbn13 else None
     return None
 
 
@@ -229,7 +228,8 @@ def owners(
     """Names of the other libraries that own the key, in library id order.
 
     Keys: `isbn` (with `media_type` when given), `upc`, or a raw scanned
-    `barcode`. No usable key returns `[]` and opens no connection.
+    `barcode`. No usable key returns `[]` and opens no connection. An ISBN is
+    found in whichever form each library stored it (`isbn_holder`).
 
     **Best-effort by contract.** This answers a question asked *after* the
     caller's own result is settled, so a failed read of another library must
@@ -242,9 +242,14 @@ def owners(
     key = _owner_key(isbn, media_type, upc, barcode)
     if key is None:
         return []
-    cond, params = key
+    column, value, only_type = key
 
     def fn(db):
+        values = isbn_holder.stored_forms(db, value) if column == "isbn" else [value]
+        cond, params = f"{column} IN ({', '.join('?' for _ in values)})", list(values)
+        if only_type:
+            cond += " AND media_type = ?"
+            params.append(only_type)
         return db.execute(
             f"SELECT 1 FROM items_live WHERE {cond} AND owned = 1 LIMIT 1", params
         ).fetchall()

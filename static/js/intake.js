@@ -377,8 +377,8 @@ function intakePage() {
                         title: b.title, authors: b.authors || '', isbn: b.isbn || '',
                         source: b.source || 'read', media_type: 'book', include: true,
                         // Set when an add sends the row back: the wish that
-                        // holds its ISBN.
-                        wishId: null, wishTitle: '',
+                        // holds its ISBN, or the item in Trash.
+                        wishId: null, wishTitle: '', trashTitle: '',
                     }));
                 } else {
                     this.error = data.message || t('Analysis failed');
@@ -436,11 +436,23 @@ function intakePage() {
         rowsToCheck(sent, entries) {
             return entries.map(entry => Object.assign({}, sent[entry.row], {
                 isbn: '', include: true,
-                wishId: entry.wish.id, wishTitle: entry.wish.title,
+                wishId: entry.wish ? entry.wish.id : null,
+                wishTitle: entry.wish ? entry.wish.title : '',
+                trashTitle: entry.trashed ? entry.trashed.title : '',
             }));
         },
 
-        // An add that only sent rows back has nothing to call done.
+        // What every add of this photo did, so that the next one takes no title
+        // off the page. Reading a photo starts anew.
+        withEarlier(data) {
+            if (!this.result) return data;
+            return Object.assign({}, data, {
+                added: this.result.added.concat(data.added),
+                skipped: this.result.skipped.concat(data.skipped),
+            });
+        },
+
+        // Adds that only sent rows back have nothing to call done.
         showsResult() {
             if (!this.result) return false;
             return !this.books.length || this.result.added.length + this.result.skipped.length > 0;
@@ -511,7 +523,7 @@ function intakePage() {
                     else showToast(unanswered, 'error');
                 } else if (data.ok) {
                     if (current) {
-                        this.result = data;
+                        this.result = this.withEarlier(data);
                         this.books = this.rowsToCheck(sent, data.to_check);
                     }
                     showToast(this.addNotice(data), data.to_check.length ? 'warning' : undefined);

@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.services import item_merge, item_write, periodical_records, provider_result
-from app.services.periodical_issues import Issue, title_of
+from app.services.periodical_issues import Issue, file_issue, title_of
 from tests.conftest import _insert_item, _insert_location
 from tests.test_features_gate import off
 
@@ -627,8 +627,12 @@ def test_a_second_scan_with_something_in_common_asks(editor_client, db, first, a
     asked = _confirm(editor_client, raw_barcode=again[0], **again[1])
     assert _status(asked) == "periodical_confirm" and "Say below whether" in asked.text
     option = re.search(rf'<option value="{old["id"]}">([^<]*)</option>', asked.text)[1]
-    assert old["title"] in option and "Rack 7" in option
-    assert (old["cover_date_label"] or old["issue_date"] or "") in option
+    parts = first[1]
+    name = " ".join(filter(None, (
+        f"Vol. {parts['volume']}" if "volume" in parts else "",
+        f"No. {parts['issue_number']}" if "issue_number" in parts else "")))
+    day = parts.get("cover_date_label") or parts.get("issue_date")
+    assert option == " · ".join(filter(None, (name, day, "Rack 7", JOURNAL)))
     assert _issues(db) == [old]
 
     resp = _confirm(editor_client, raw_barcode=again[0], **again[1], join=str(old["id"]) if answer == "yes" else "new")
@@ -749,8 +753,103 @@ def test_a_pick_that_is_no_choice_is_refused(editor_client, db):
     db.commit()
     for join in (str(other), "999", "x"):
         resp = _confirm(editor_client, issue_number="1", join=join)
-        assert "That issue is no longer a choice" in resp.text
+        assert "The issue you chose does not fit" in resp.text and 'name="join"' not in resp.text
     assert _issues(db) == []
+
+    _add(editor_client, volume="2")
+    before = _issues(db)
+    resp = _confirm(editor_client, issue_number="1", join=str(other))
+    assert "That issue is no longer a choice. Choose again." in resp.text and 'name="join"' in resp.text
+    assert _issues(db) == before
+
+
+def test_a_pick_that_no_longer_fits_is_said_once(editor_client, db):
+    _confirm(editor_client, raw_barcode=CARRIER, issue_number="205")
+    [old] = _issues(db)
+    resp = _confirm(editor_client, raw_barcode=CARRIER, issue_number="206", join=str(old["id"]))
+    assert "Press the button again" in resp.text and "Choose again" not in resp.text
+    assert _issues(db) == [old]
+    assert _status(_confirm(editor_client, raw_barcode=CARRIER, issue_number="206")) == "added"
+
+
+def test_no_issue_is_offered_while_the_issn_is_anothers(editor_client, db):
+    _confirm(editor_client, publication_title="Der Spiegel", issue_number="1")
+    _add(editor_client, issue_number="3")
+    before = _issues(db)
+    typed = {"raw_barcode": CARRIER, "issue_number": "3"}
+
+    for issn in (ISSN, ""):
+        resp = _confirm(editor_client, publication_issn=issn, **typed)
+        assert "belongs to “Der Spiegel”" in resp.text
+        assert 'name="join"' not in resp.text and "Rack" not in resp.text
+        assert f'value="{JOURNAL}"' in resp.text
+    assert _issues(db) == before
+
+    # The way out of the guide: the issue gets the publication on its own page first.
+    _edit(editor_client, before[1]["id"], publication_title="Der Spiegel", issue_number="3")
+    asked = _confirm(editor_client, publication_title="Der Spiegel", **typed)
+    assert f'<option value="{before[1]["id"]}">' in asked.text
+    joined = _confirm(editor_client, publication_title="Der Spiegel", join=str(before[1]["id"]), **typed)
+    assert _status(joined) == "duplicate"
+    assert _issues(db)[1]["barcode_ean"] == CARRIER and len(_issues(db)) == 2
+
+
+def test_the_list_says_which_issue_is_a_wish(editor_client, db):
+    _add(editor_client, issue_number="5", cover_date_label="May 2024", theme="Chairs", mode="wishlist")
+    _add(editor_client, issue_number="6")
+    text = _confirm(editor_client, raw_barcode=CARRIER, volume="1").text
+    assert re.findall(r'<option value="\d+">([^<]*)</option>', text) == [
+        f"No. 5 · May 2024 · On your wishlist · {JOURNAL}: Chairs", f"No. 6 · {JOURNAL}"]
+
+
+@pytest.mark.parametrize("by_hand", [True, False])
+@pytest.mark.parametrize("answer", ["yes", "no"])
+def test_an_issue_in_trash_is_asked_about(editor_client, db, by_hand, answer):
+    shelf = _insert_location(db, "Rack 7")
+    db.commit()
+    typed = {"issue_number": "5", "cover_date_label": "May 2024", "location_id": str(shelf)}
+    if by_hand:
+        _add(editor_client, **typed)
+    else:
+        _confirm(editor_client, raw_barcode=CARRIER, **typed)
+    [old] = _issues(db)
+    item_write.trash_item(db, old["id"])
+    db.commit()
+
+    asked = _confirm(editor_client, raw_barcode=CARRIER, issue_number="5")
+    assert "Say below whether" in asked.text and _issues(db) == []
+    assert f'<option value="{old["id"]}">No. 5 · May 2024 · in Trash · Rack 7 · {JOURNAL}</option>' in asked.text
+
+    resp = _confirm(editor_client, raw_barcode=CARRIER, issue_number="5",
+                    join=str(old["id"]) if answer == "yes" else "new")
+    [issue] = _issues(db)
+    if answer == "yes":
+        assert _status(resp) == "restored"
+        assert issue == {**old, "barcode_ean": CARRIER}
+        assert db.execute("SELECT location_id FROM copies_live WHERE item_id = ?", (old["id"],)).fetchone()[0] == shelf
+    else:
+        assert _status(resp) == "added" and issue["id"] != old["id"]
+
+
+@pytest.mark.parametrize("again", [{"issue_number": "6"}, {"volume": "1"}, {}])
+def test_an_issue_in_trash_with_nothing_in_common_is_not_asked_about(editor_client, db, again):
+    _add(editor_client, issue_number="5", cover_date_label="May 2024")
+    item_write.trash_item(db, _issues(db)[0]["id"])
+    db.commit()
+    assert _status(_confirm(editor_client, raw_barcode=CARRIER, **again)) == "added"
+
+
+def test_an_issue_in_the_trash_of_another_library_is_not_asked_about(two_households, db):
+    from app import household
+    from app.database import get_db
+
+    client = two_households["client"]  # library 2
+    with household.household_scope(1), get_db() as theirs:
+        theirs.execute("BEGIN IMMEDIATE")
+        filed = file_issue(theirs, Issue(issue_number="5", cover_date_label="May 2024"), title=JOURNAL, issn=None,
+                           publisher=None, language=None, owned=True, location_id=None, source="manual")
+        item_write.trash_item(theirs, filed.item_id)
+    assert _status(_confirm(client, raw_barcode=CARRIER, issue_number="5")) == "added"
 
 
 def test_a_scan_buys_a_wish_that_was_typed(editor_client, db):

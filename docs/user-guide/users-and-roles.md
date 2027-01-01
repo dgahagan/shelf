@@ -223,9 +223,10 @@ history even while the banner names a reader.
 out, sign in again or switch library, and usually until you close the
 browser. It applies to every tab of that browser. A tab drawn for the other
 person reloads when you come back to it, so it shows the right one, and says why.
-Text you had typed there and not saved is lost, so save it before you switch in another tab.
-Only the item edit form stays as it is once you have changed something in it. It says so, and
-you can save it after you switch back.
+Two pages stay as they are, say so, and let you save after you switch back: the item edit
+form once you have changed something in it, and the page of an item or a series while there
+is text in its tag field. Other text you had typed and not saved is lost, so save it before
+you switch in another tab.
 
 If you change something on a page drawn for the other person anyway, Shelf saves
 nothing and says so. See [A page left open in another tab](#a-page-left-open-in-another-tab).

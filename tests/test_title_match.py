@@ -1204,10 +1204,14 @@ def test_a_volume_in_both_fields_of_a_record_is_one_volume():
     ("Dune (Unabridged): A Novel", None, "Dune: A Novel"), ("三体：黒暗森林（新装版）", None, "三体: 黒暗森林"),
     ("Dune (Dune Chronicles, #1)", "Dune Chronicles", "Dune: (Dune Chronicles, #1)"),
     ("Dune (Dune Chronicles: Book 1): A Novel", "Dune Chronicles", "Dune: A Novel (Dune Chronicles: Book 1)"),
+    *((f"Dune ({text})", None, "Dune") for text in (
+        "Mass Market Paperback", "Mass-Market Paperback", "Large Print", "Large Print Edition",
+        "Trade Paperback", "Movie Tie-In", "TV Tie In Edition", "Signed", "Signed Copy")),
     # These stay: a volume, a number alone, other words, another series, nothing before it.
     *((title, "Dune Chronicles", title) for title in (
         "Dune (Volume 2)", "Dune (2)", "Dune (Novel 2)", "Dune (1965)", "Dune (The Graphic Novel)",
-        "Dune (Edited)", "Dune (The)", "Dune ()", "Dune (Dune Chronicles)", "Dune (Foundation, #1)",
+        "Dune (Edited)", "Dune (The)", "Dune (Mass)", "Dune (Print)", "Dune (Movie)", "Dune ()",
+        "Dune (Dune Chronicles)", "Dune (Foundation, #1)",
         "Dune (Edition 2, Volume 3)", "(Unabridged)", "(Unabridged) Dune", "???")),
 ])
 def test_what_a_bracket_at_the_end_adds(title, series, plain):
@@ -1292,6 +1296,13 @@ class TestOnlyTheFirstTitleGoesOn:
         ("Dune: House Atreides", "Dune: Second Edition", CHRONICLES),
         ("Dune: Book the First, House Atreides", "Dune", CHRONICLES),
         ("Dune: The Second Foundation", "Dune", CHRONICLES),
+        ("Dune (House Atreides)", "Dune", None),
+        ("Dune (House Atreides)", "Dune", CHRONICLES),
+        ("Dune [House Atreides]", "Dune", None),
+        ("Dune (House Atreides) (Deluxe Edition)", "Dune", None),
+        ("Dune (House Atreides)", "Dune: A Novel", None),
+        ("Dune (House Atreides)", "Dune (Hardcover)", None),
+        ("三体（黒暗森林）", JAPANESE, JAPANESE),
     ])
     def test_a_book_is_named_behind_it(self, a, b, series):
         assert only_first_goes_on(a, b, series) is True
@@ -1320,6 +1331,20 @@ class TestOnlyTheFirstTitleGoesOn:
         ("Dune: Tenth Anniversary Edition", "Dune", None),
         ("Dune: Dune Chronicles, Book the First", "Dune", CHRONICLES),
         ("Dune: Book the First of the Dune Chronicles", "Dune", CHRONICLES),
+        ("Dune (Hardcover)", "Dune", CHRONICLES),
+        ("Dune (Paperback)", "Dune", CHRONICLES),
+        ("Dune (Deluxe Edition)", "Dune", CHRONICLES),
+        ("Dune (2nd ed.)", "Dune", CHRONICLES),
+        ("Dune (2. Aufl.)", "Dune", CHRONICLES),
+        ("Dune (Second Edition)", "Dune", CHRONICLES),
+        ("Dune (Illustrated)", "Dune", CHRONICLES),
+        ("Dune (Taschenbuch)", "Dune", CHRONICLES),
+        ("Dune (2. Auflage)", "Dune", CHRONICLES),
+        ("Dune (édition intégrale)", "Dune", CHRONICLES),
+        ("三体（新装版）", JAPANESE, JAPANESE),
+        ("Dune (Dune Chronicles, Book 1)", "Dune", CHRONICLES),
+        ("Dune (Book 1)", "Dune", CHRONICLES),
+        ("Dune (House Atreides)", "Dune: House Atreides", None),
     ])
     def test_no_book_is_named_behind_it(self, a, b, series):
         assert only_first_goes_on(a, b, series) is False

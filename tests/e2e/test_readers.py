@@ -325,6 +325,46 @@ def test_a_changed_edit_form_is_not_loaded_again_and_saves_after_the_switch_back
         ctx.close()
 
 
+def test_a_typed_tag_is_not_lost_when_the_person_changes_in_another_tab(live_server, browser, world):
+    base = live_server["url"]
+    ctx, page_b = _login(browser, base, world["creds"])
+    page_a = attach_page_guard(ctx.new_page())
+    shown = "() => document.dispatchEvent(new Event('visibilitychange'))"
+    try:
+        reader_id = _create_reader(page_b, base, world, f"Tilda {world['tag']}")
+        page_a.goto(f"{base}/item/{world['item_id']}")
+        page_a.wait_for_load_state("networkidle")
+        field = page_a.locator("#item-tag-name")
+        field.fill("Half a tag")
+        _switch_to(page_b, base, reader_id)
+        page_a.evaluate("window.__samePage = true")
+        page_a.evaluate(shown)
+        page_a.evaluate(shown)  # said once
+        expect(page_a.locator("#toast-container > *")).to_have_text([
+            "“Reading as” was changed in another tab. What you typed is still here. Switch back there "
+            "to save it, or reload this page to go on without it."])
+        expect(field).to_have_value("Half a tag")
+        assert page_a.evaluate("window.__samePage") is True
+
+        # Switched back, the tag is saved as typed.
+        _back_to_me(page_b, base)
+        page_a.evaluate(shown)
+        field.press("Enter")
+        expect(page_a.locator("#item-tag-list")).to_contain_text("Half a tag")
+        expect(field).to_have_value("")
+
+        # Nothing typed: the page is loaded again, as any other.
+        _switch_to(page_b, base, reader_id)
+        with page_a.expect_navigation():
+            page_a.evaluate(shown)
+        expect(page_a.get_by_test_id("reading-as-banner")).to_be_visible()
+        _back_to_me(page_b, base)
+        assert_page_quiet(page_a)
+        assert_page_quiet(page_b)
+    finally:
+        ctx.close()
+
+
 def test_an_edit_form_left_open_across_a_switch_saves_nothing(live_server, browser, world):
     base = live_server["url"]
     name = f"Ines {world['tag']}"

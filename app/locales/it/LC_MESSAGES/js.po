@@ -85,15 +85,15 @@ msgstr ""
 msgid "Scan failed"
 msgstr "Scansione non riuscita"
 
-#: static/js/app.js:1467
+#: static/js/app.js:1473
 msgid "“Reading as” was changed in another tab. What you typed is still here. Switch back there to save it, or reload this page to go on without it."
 msgstr ""
 
-#: static/js/app.js:1476
+#: static/js/app.js:1482
 msgid "“Reading as” was changed in another tab, so this page was loaded again. The scans that were not sent are kept in this tab. You see them again after you switch back."
 msgstr ""
 
-#: static/js/app.js:1477
+#: static/js/app.js:1483
 msgid "“Reading as” was changed in another tab, so this page was loaded again."
 msgstr ""
 
@@ -194,105 +194,105 @@ msgstr ""
 msgid "This page did not load fully — reload it."
 msgstr ""
 
-#: static/js/components-item.js:153
+#: static/js/components-item.js:178
 msgid "1 missing"
 msgstr "1 mancante"
 
-#: static/js/components-item.js:153
+#: static/js/components-item.js:178
 #, python-brace-format
 msgid "{count} missing"
 msgstr "{count} mancanti"
 
-#: static/js/components-item.js:156
+#: static/js/components-item.js:181
 #, python-brace-format
 msgid "checked {date}"
 msgstr "verificata il {date}"
 
-#: static/js/components-item.js:159 static/js/components-item.js:163
-#: static/js/components-item.js:242 static/js/components-settings.js:1410
+#: static/js/components-item.js:184 static/js/components-item.js:188
+#: static/js/components-item.js:267 static/js/components-settings.js:1410
 #: static/js/kavita-settings.js:35 static/js/komga-settings.js:4
 #: static/js/location-order.js:198 static/js/romm-settings.js:41
 msgid "Saving…"
 msgstr "Salvataggio…"
 
-#: static/js/components-item.js:160
+#: static/js/components-item.js:185
 msgid "Unmark complete"
 msgstr "Segna come incompleta"
 
-#: static/js/components-item.js:160
+#: static/js/components-item.js:185
 msgid "Mark complete"
 msgstr "Segna come completa"
 
-#: static/js/components-item.js:164
+#: static/js/components-item.js:189
 msgid "Watching"
 msgstr "Seguita"
 
-#: static/js/components-item.js:164
+#: static/js/components-item.js:189
 msgid "Watch for new volumes"
 msgstr "Segui i nuovi volumi"
 
-#: static/js/components-item.js:184
+#: static/js/components-item.js:209
 msgid "Watching for new volumes"
 msgstr "Segui i nuovi volumi"
 
-#: static/js/components-item.js:184
+#: static/js/components-item.js:209
 msgid "Stopped watching"
 msgstr "Non la segui più"
 
-#: static/js/components-item.js:206
+#: static/js/components-item.js:231
 msgid "Marked complete"
 msgstr "Segnata come completata"
 
-#: static/js/components-item.js:206
+#: static/js/components-item.js:231
 msgid "Completeness cleared"
 msgstr "Completamento rimosso"
 
-#: static/js/components-item.js:243
+#: static/js/components-item.js:268
 #, python-brace-format
 msgid "Merge into {name}"
 msgstr "Unisci a {name}"
 
-#: static/js/components-item.js:243
+#: static/js/components-item.js:268
 msgid "Rename"
 msgstr "Rinomina"
 
-#: static/js/components-item.js:260 static/js/components-item.js:276
+#: static/js/components-item.js:285 static/js/components-item.js:301
 msgid "Rename failed"
 msgstr "La rinomina non è riuscita"
 
-#: static/js/components-item.js:264
+#: static/js/components-item.js:289
 #, python-brace-format
 msgid "Merged {books} into {name}"
 msgstr "{books} uniti a {name}"
 
-#: static/js/components-item.js:265
+#: static/js/components-item.js:290
 #, python-brace-format
 msgid "Series renamed to {name}"
 msgstr "Serie rinominata in {name}"
 
-#: static/js/components-item.js:303 static/js/components-item.js:314
+#: static/js/components-item.js:328 static/js/components-item.js:339
 msgid "Remove failed"
 msgstr "Rimozione non riuscita"
 
-#: static/js/components-item.js:306
+#: static/js/components-item.js:331
 #, python-brace-format
 msgid "Removed {books} from the series"
 msgstr "{books} rimossi dalla serie"
 
-#: static/js/components-item.js:317
+#: static/js/components-item.js:342
 msgid "1 book"
 msgstr "1 libro"
 
-#: static/js/components-item.js:317
+#: static/js/components-item.js:342
 #, python-brace-format
 msgid "{count} books"
 msgstr "{count} libri"
 
-#: static/js/components-item.js:346
+#: static/js/components-item.js:371 static/js/components-item.js:612
 msgid "Synopsis saved"
 msgstr "Sinossi salvata"
 
-#: static/js/components-item.js:348 static/js/components-item.js:351
+#: static/js/components-item.js:373 static/js/components-item.js:376
 #: static/js/components-settings.js:350 static/js/components-settings.js:351
 #: static/js/components-settings.js:364 static/js/romm-settings.js:46
 #: static/js/romm-settings.js:94 static/js/server-card.js:77
@@ -300,37 +300,37 @@ msgstr "Sinossi salvata"
 msgid "Save failed"
 msgstr "Salvataggio non riuscito"
 
-#: static/js/components-item.js:365
+#: static/js/components-item.js:391
 msgid "Synopsis fetched from Hardcover"
 msgstr "Sinossi recuperata da Hardcover"
 
-#: static/js/components-item.js:373
+#: static/js/components-item.js:399
 msgid "No synopsis found"
 msgstr "Nessuna sinossi trovata"
 
-#: static/js/components-item.js:376
+#: static/js/components-item.js:402
 msgid "Fetch failed"
 msgstr "Recupero non riuscito"
 
-#: static/js/components-item.js:412
+#: static/js/components-item.js:441
 msgid "Check failed"
 msgstr "Verifica non riuscita"
 
-#: static/js/components-item.js:462 static/js/components-item.js:501
-#: static/js/components-item.js:602
+#: static/js/components-item.js:502 static/js/components-item.js:544
+#: static/js/components-item.js:654
 msgid "Restored from Trash"
 msgstr "Recuperato dal cestino"
 
-#: static/js/components-item.js:462 static/js/components-item.js:501
-#: static/js/components-item.js:602
+#: static/js/components-item.js:502 static/js/components-item.js:544
+#: static/js/components-item.js:654
 msgid "Added to wishlist"
 msgstr "Aggiunto alla lista desideri"
 
-#: static/js/components-item.js:578
+#: static/js/components-item.js:630
 msgid "Synced to Hardcover"
 msgstr "Sincronizzato con Hardcover"
 
-#: static/js/components-item.js:579 static/js/components-settings.js:231
+#: static/js/components-item.js:631 static/js/components-settings.js:231
 #: static/js/components-settings.js:429 static/js/components-settings.js:514
 #: static/js/components-settings.js:556 static/js/components-settings.js:578
 #: static/js/components-settings.js:600 static/js/components.js:386
@@ -339,20 +339,20 @@ msgstr "Sincronizzato con Hardcover"
 msgid "Connection failed"
 msgstr "Connessione non riuscita"
 
-#: static/js/components-item.js:721 static/js/intake.js:423
+#: static/js/components-item.js:773 static/js/intake.js:423
 msgid "Author(s)"
 msgstr "Autore/i"
 
-#: static/js/components-item.js:724
+#: static/js/components-item.js:776
 msgid "Publisher"
 msgstr ""
 
-#: static/js/components-item.js:731
+#: static/js/components-item.js:783
 #, python-brace-format
 msgid "Copied fields from {title} — edit anything below before adding."
 msgstr ""
 
-#: static/js/components-item.js:780 static/js/components-item.js:784
+#: static/js/components-item.js:832 static/js/components-item.js:836
 msgid "Could not copy from that item."
 msgstr "Impossibile copiare da questo elemento."
 
@@ -984,41 +984,41 @@ msgstr "Analisi non riuscita"
 msgid "Include"
 msgstr ""
 
-#: static/js/intake.js:455
+#: static/js/intake.js:467
 #, python-brace-format
 msgid "Added {added} item, skipped {skipped}"
 msgstr ""
 
-#: static/js/intake.js:455
+#: static/js/intake.js:467
 #, python-brace-format
 msgid "Added {added} items, skipped {skipped}"
 msgstr ""
 
-#: static/js/intake.js:457
+#: static/js/intake.js:469
 #, python-brace-format
 msgid "Added {count} item"
 msgstr "Elementi aggiunti: {count}"
 
-#: static/js/intake.js:457
+#: static/js/intake.js:469
 #, python-brace-format
 msgid "Added {count} items"
 msgstr "Elementi aggiunti: {count}"
 
-#: static/js/intake.js:464
+#: static/js/intake.js:476
 #, python-brace-format
 msgid "Not added, needs a check: {titles} and {count} more"
 msgstr ""
 
-#: static/js/intake.js:465
+#: static/js/intake.js:477
 #, python-brace-format
 msgid "Not added, needs a check: {titles}"
 msgstr ""
 
-#: static/js/intake.js:509
+#: static/js/intake.js:521
 msgid "Add failed: the server did not answer as expected. Some books may have been added, so check your library before you try again."
 msgstr ""
 
-#: static/js/intake.js:519 static/js/intake.js:521 static/js/intake.js:524
+#: static/js/intake.js:531 static/js/intake.js:533 static/js/intake.js:536
 msgid "Add failed"
 msgstr "Aggiunta non riuscita"
 

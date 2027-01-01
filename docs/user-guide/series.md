@@ -111,7 +111,8 @@ left out. When you have read everything up to the last volume in your library,
 nothing is shown.
 
 When you press **+ Wishlist** and the new volume may change the line, the line goes
-away. The right volume shows the next time the page loads.
+away. The right volume shows the next time the page loads. The line with the numbers of
+owned and possibly missing volumes goes away after every such add, for the same reason.
 
 ## With Hardcover connected
 

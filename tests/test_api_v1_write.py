@@ -648,6 +648,17 @@ def test_a_wish_is_bought_beside_a_private_item_stored_under_the_isbn10(client, 
     assert (body["status"], body["item_id"]) == ("promoted", mine)
 
 
+def test_a_wish_with_two_copies_is_bought_at_the_shelf_of_the_second(client, db, writer):
+    first, second = _insert_location(db, name="Attic"), _insert_location(db, name="Hall")
+    wish = _insert_item(db, title="Dune", isbn=ISBN, owned=0, wishlisted=True, location_id=first)
+    db.executemany("INSERT INTO item_copies (item_id, copy_number, is_primary, location_id) "
+                   "VALUES (?, ?, ?, ?)", [(wish, 1, 1, first), (wish, 2, 0, second)])
+    db.commit()
+    assert _scan(client, writer, "add", location_id=second).json()["status"] == "promoted"
+    assert [tuple(row) for row in db.execute(
+        "SELECT is_primary, location_id FROM item_copies ORDER BY copy_number")] == [(0, first), (1, second)]
+
+
 @pytest.mark.parametrize("mode", ALL_MODES)
 def test_your_item_wins_over_the_label_of_a_private_copy(client, db, writer, mode):
     secret = _insert_item(db, title="Secret Diary", isbn=None)

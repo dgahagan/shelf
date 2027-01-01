@@ -42,6 +42,26 @@ function showFailure(text) {
     failureToast = {text: text, toast: showToast(text, 'error')};
 }
 
+// Call it at the press, before anything disables or hides `button`: that drops the
+// keyboard focus. The function it returns gives the focus to the button again, or to
+// what `find` returns, once Alpine has drawn the answer. Only when the button had it,
+// and never when the person has moved on since. `x-show` shows an element a moment
+// after $nextTick, so `find` is asked again for a few frames.
+function focusKeeper(button) {
+    var had = document.activeElement === button;
+    return function (find) {
+        if (!had) return;
+        function give(tries) {
+            var active = document.activeElement;
+            if (active && active !== document.body && active !== button) return;
+            var el = find ? find() : button;
+            if (el) el.focus({preventScroll: true});
+            else if (tries > 0) requestAnimationFrame(function () { give(tries - 1); });
+        }
+        Alpine.nextTick(function () { give(10); });
+    };
+}
+
 // A series name as the server compares it (mergeTarget says how).
 function foldSeriesName(s) {
     return s.trim().replace(/[A-Z]/g, c => c.toLowerCase());
@@ -100,6 +120,11 @@ document.addEventListener('alpine:init', function () {
             // line, null for "You are on"; nextOther is true when the line
             // names a film or a game.
             nextPosition: null, nextOther: false, nextStale: false,
+            // The counts and gaps below the name are server-rendered too, and any
+            // add makes them old. They go in the same way.
+            countsStale: false,
+            // What an add answered while a check was out: its list may be older.
+            addedMeanwhile: [],
             init() {
                 rootEl = this.$el;
                 var next = rootEl.dataset.nextPosition;
@@ -351,6 +376,7 @@ document.addEventListener('alpine:init', function () {
                     .catch(() => { self.saving = false; self.descError = t('Save failed'); });
             },
             fetchDescription() {
+                var giveFocus = focusKeeper(this.$el);
                 this.fetching = true;
                 var self = this;
                 fetch(shelfUrl('/api/series/' + encodeURIComponent(this.seriesName) + '/fetch-description'), {
@@ -373,7 +399,8 @@ document.addEventListener('alpine:init', function () {
                             showToast(d.message || t('No synopsis found'), 'error');
                         }
                     })
-                    .catch(() => { self.fetching = false; showToast(t('Fetch failed'), 'error'); });
+                    .catch(() => { self.fetching = false; showToast(t('Fetch failed'), 'error'); })
+                    .then(() => giveFocus());
             },
             get missingBooks() {
                 return this.result ? this.result.books.filter(x => x.status === 'missing') : [];
@@ -385,6 +412,7 @@ document.addEventListener('alpine:init', function () {
             },
             check() {
                 this.checking = true; this.error = '';
+                this.addedMeanwhile = [];
                 var self = this;
                 fetch(shelfUrl('/api/series/check?name=' + encodeURIComponent(this.seriesName)))
                     .then(answerFields)
@@ -408,11 +436,41 @@ document.addEventListener('alpine:init', function () {
                             rootEl.dataset.hcMissing = String(d.missing);
                             rootEl.dataset.hcTotal = String(d.total);
                         }
+                        self.addedMeanwhile.forEach(a => self.markAdded(a.id, a.answer));
                     })
                     .catch(() => { self.checking = false; self.error = t('Check failed'); });
             },
+            // Shows what an add answered on the book's row. The page shows every
+            // row's status and the summary counts, so there the row moves from
+            // missing to wishlist (diff triage codex-m1), or to owned when the book
+            // came back from Trash as one you own. A list card shows missing rows
+            // only and keeps the row until reload, marked Wishlisted, or with the
+            // link to the book you own. The row is looked up in the list of now,
+            // because a refresh may have brought a new one, and a row that is not
+            // missing there is counted already.
+            markAdded(id, d) {
+                if (!d.ok || d.owned) {
+                    this.held[id] = shelfUrl('/item/' + d.item_id);
+                } else {
+                    this.added[id] = true;
+                }
+                // Held already, perhaps under another series name: nothing was
+                // added, so the row and the counts stay.
+                if (!d.ok) return;
+                var row = this.onPage && this.result &&
+                    this.result.books.find(x => x.hardcover_book_id === id);
+                if (row && row.status === 'missing') {
+                    row.status = d.owned ? 'owned' : 'wishlist';
+                    this.result.missing = Math.max(0, this.result.missing - 1);
+                    if (!d.owned) this.result.wishlisted = (this.result.wishlisted || 0) + 1;
+                    this.hcMissing = this.result.missing;
+                }
+            },
             addToWishlist(b) {
+                // `b`, `self`, the button and its row are captured before the await (G2).
                 var self = this;
+                var giveFocus = focusKeeper(this.$el);
+                var rowEl = this.$el.closest('[data-series-book]');
                 fetch(shelfUrl('/api/hardcover/add-to-shelf'), {
                     method: 'POST',
                     headers: window.withReadingAs({ 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken() }),
@@ -420,35 +478,17 @@ document.addEventListener('alpine:init', function () {
                 })
                     .then(answerFields)
                     .then(d => {
+                        if (d.ok || d.item_id) {
+                            self.markAdded(b.hardcover_book_id, d);
+                            if (self.checking) self.addedMeanwhile.push({ id: b.hardcover_book_id, answer: d });
+                            // The pressed button goes, so what it became takes the focus.
+                            giveFocus(() => Array.from(rowEl.querySelectorAll('[data-book-state]'))
+                                .find(el => el.getClientRects().length));
+                        }
                         if (!d.ok && d.item_id) {
-                            // Held already, perhaps under another series name.
-                            // Nothing was added, so the row and the counts stay.
-                            self.held[b.hardcover_book_id] = shelfUrl('/item/' + d.item_id);
                             showToast(d.message, 'info');
                         } else if (d.ok) {
-                            // The page shows every row's status and the summary
-                            // counts, so move this row from missing to wishlist
-                            // there (diff triage codex-m1), or to owned when the
-                            // book came back from Trash as one you own. A list
-                            // card shows missing rows only and keeps the row until
-                            // reload, marked Wishlisted, or with the link to the
-                            // book you own. `b` and `self` were captured before
-                            // the await (G2). A refresh may have brought a new list
-                            // meanwhile, so the row is looked up in the list of now,
-                            // and one that is not missing there is counted already.
-                            if (d.owned) {
-                                self.held[b.hardcover_book_id] = shelfUrl('/item/' + d.item_id);
-                            } else {
-                                self.added[b.hardcover_book_id] = true;
-                            }
-                            var row = self.onPage && self.result &&
-                                self.result.books.find(x => x.hardcover_book_id === b.hardcover_book_id);
-                            if (row && row.status === 'missing') {
-                                row.status = d.owned ? 'owned' : 'wishlist';
-                                self.result.missing = Math.max(0, self.result.missing - 1);
-                                if (!d.owned) self.result.wishlisted = (self.result.wishlisted || 0) + 1;
-                                self.hcMissing = self.result.missing;
-                            }
+                            self.countsStale = true;
                             // Only a new row answers restored: false. Any other
                             // row has a number and a status of its own. A new
                             // one is a book, and books come before films and
@@ -471,7 +511,8 @@ document.addEventListener('alpine:init', function () {
 
     // upcoming.html — one announced volume. + Wishlist sends exactly the
     // payload seriesCard.addToWishlist does, read off this row's own data-*
-    // (G91), then reloads so the now-held row drops off the page.
+    // (G91), then reloads so the now-held row drops off the page. The row that takes
+    // its place gets the keyboard focus, or the heading when none is left.
     Alpine.data('upcomingRow', function () {
         var rootEl = null;
         return {
@@ -484,6 +525,8 @@ document.addEventListener('alpine:init', function () {
                 if (!rootEl) return;
                 var d = rootEl.dataset;
                 var pos = d.seriesPosition === '' ? null : Number(d.seriesPosition);
+                var button = this.$el;
+                var giveFocus = focusKeeper(button);
                 self.busy = true;
                 fetch(shelfUrl('/api/hardcover/add-to-shelf'), {
                     method: 'POST',
@@ -500,12 +543,20 @@ document.addEventListener('alpine:init', function () {
                             var detail = res.ok
                                 ? { message: res.restored ? t('Restored from Trash') : t('Added to wishlist'), type: 'success' }
                                 : { message: res.message, type: 'info' };
+                            var active = document.activeElement;
+                            if (!active || active === document.body || active === button) {
+                                var beside = rootEl.nextElementSibling || rootEl.previousElementSibling;
+                                detail.focus = beside
+                                    ? beside.querySelector('[data-testid="upcoming-row-title"]').id
+                                    : 'upcoming-heading';
+                            }
                             document.body.dispatchEvent(new CustomEvent('shelfReloadWithToast', { detail: detail }));
                         } else {
                             showFailure(res.message || failureSentence());
                         }
+                        giveFocus(); // after a refusal, or when the reload is stopped
                     })
-                    .catch(err => { self.busy = false; showFailure(failureSentence(err)); });
+                    .catch(err => { self.busy = false; showFailure(failureSentence(err)); giveFocus(); });
             }
         };
     });
@@ -554,11 +605,12 @@ document.addEventListener('alpine:init', function () {
                 this.itemId = this.$el.dataset.itemId || '';
             },
             fetchSynopsis() {
+                var giveFocus = focusKeeper(this.$el);
                 this.fetching = true; this.failure = ''; this.closest = '';
                 fetch(shelfUrl('/api/items/' + this.itemId + '/fetch-synopsis'), { method: 'POST', headers: { 'X-CSRF-Token': window.csrfToken() } })
                     .then(answerFields)
-                    .then(d => { this.fetching = false; if (d.ok) { location.reload(); } else { this.failure = d.message || failureSentence(); this.closest = d.closest || ''; } })
-                    .catch(err => { this.failure = failureSentence(err); this.fetching = false; });
+                    .then(d => { this.fetching = false; if (d.ok) { document.body.dispatchEvent(new CustomEvent('shelfReloadWithToast', { detail: { message: t('Synopsis saved'), type: 'success', focus: 'item-synopsis' } })); } else { this.failure = d.message || failureSentence(); this.closest = d.closest || ''; giveFocus(); } })
+                    .catch(err => { this.failure = failureSentence(err); this.fetching = false; giveFocus(); });
             }
         };
     });

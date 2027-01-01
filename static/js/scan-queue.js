@@ -413,7 +413,31 @@
                 digits.focus({ preventScroll: true });
                 digits.select();
             }, { once: true });
+            // A magazine's card that comes back with an open question gets the focus
+            // there, and into view, or it is many Tabs away. A scan made meanwhile wins.
+            asked = { xhr: xhr, before: before };
         }, true);
+
+        var QUESTION = 'select[name="join"]';
+        var asked = null;
+        document.addEventListener('htmx:afterSwap', function (evt) {
+            if (!asked || !evt.detail || evt.detail.xhr !== asked.xhr) return;
+            var before = asked.before;
+            var question = evt.target.querySelector && evt.target.querySelector(QUESTION);
+            if (!question) return;
+            asked = null;
+            if (question.value || !evt.target.querySelector('[data-scan-error]')) return;
+            if (taken !== before || document.activeElement !== field || field.value) return; // they moved on
+            question.focus();
+        });
+        // A scanner's code would jump through the answers there. Its first character
+        // goes on to the barcode field, as from a button. Arrows, Space and Enter stay.
+        document.addEventListener('keydown', function (evt) {
+            if (evt.defaultPrevented || evt.isComposing || evt.ctrlKey || evt.metaKey || evt.altKey) return;
+            if (!/^[0-9A-Za-z]$/.test(evt.key) || !evt.target.matches || !evt.target.matches(QUESTION)) return;
+            field.focus({ preventScroll: true });
+            field.select();
+        });
 
         // --- A scan made after any other button ---
         // A scanner types into whatever has the focus. Where that takes no text, the

@@ -518,6 +518,7 @@ def _file_on_shelf(db, item_id: int, location_id: int | None) -> None:
     if row is not None and row["location_id"] != location_id:
         # Deferred: item_write imports half the services; this module is small.
         from app.services.item_write import update_item_fields
+        item_copies.lead_with_copy_at(db, item_id, location_id)
         update_item_fields(db, item_id, {"location_id": location_id})
 
 

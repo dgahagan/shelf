@@ -6,7 +6,7 @@ import httpx
 from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.services import authors as authors_svc
-from app.services import outbound, provider_result, title_match
+from app.services import isbn as isbn_svc, outbound, provider_result, title_match
 from app.services.provider_fields import number, objects, record, text, texts, whole
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,28 @@ def _position(value) -> int | float | None:
     return number(value)
 
 
+def _volume_of(isbn: str, items: list[dict]) -> dict | None:
+    """The first volume with a title that names this ISBN, in any written form,
+    else the first that names no ISBN at all.
+
+    None when the others all name another ISBN: Google answers with other books
+    too, and a wrong book is worse than none."""
+    def same(number: str):
+        return isbn_svc.canonical_isbn_pair(number) or isbn_svc.normalize_isbn(number)
+
+    without = None
+    for info in (record(item.get("volumeInfo")) for item in items):
+        if not text(info.get("title")):
+            continue
+        named = texts([ident.get("identifier") for ident in objects(info.get("industryIdentifiers"))
+                       if ident.get("type") in ("ISBN_10", "ISBN_13")])
+        if same(isbn) in map(same, named):
+            return info
+        if not named and without is None:
+            without = info
+    return without
+
+
 async def lookup(
     isbn: str, client: httpx.AsyncClient,
     *, api_key: str | None = None,
@@ -52,7 +74,8 @@ async def lookup(
     Returns a `ProviderResult`: `found("google", metadata)` on a real hit;
     `rejected` for 400/401/403 when `api_key` was sent (G64); `rate_limited`
     for a 429; `transport_failed` for a dead socket or a 5xx (carrying its status);
-    `no_match` for anything else, including a 200 with no usable title.
+    `no_match` for anything else, including a 200 with no usable title, or with
+    only volumes of another ISBN (`_volume_of`).
     """
     try:
         resp = await outbound.fetch(
@@ -77,10 +100,10 @@ async def lookup(
         if not items:
             return provider_result.no_match("google", status=resp.status_code)
 
-        info = record(items[0].get("volumeInfo"))
-        title = text(info.get("title"))
-        if not title:
+        info = _volume_of(isbn, items)
+        if info is None:
             return provider_result.no_match("google", status=resp.status_code)
+        title = text(info.get("title"))
 
         result = {
             "title": title,

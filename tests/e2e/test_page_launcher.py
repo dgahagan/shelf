@@ -6,7 +6,7 @@ from tests.e2e.conftest import assert_page_clean, attach_page_guard
 pytestmark = pytest.mark.e2e
 
 
-@pytest.mark.parametrize('width', [390, 1280])
+@pytest.mark.parametrize('width', [390, pytest.param(1280, marks=pytest.mark.firefox)])
 def test_launcher_keyboard_empty_focus_and_local_only(live_server, authed_page, width):
     page = authed_page
     page.set_viewport_size({'width': width, 'height': 844})

@@ -1269,7 +1269,7 @@ def test_a_row_with_another_wishs_isbn_stays_to_be_checked(
         _add_button(page).click()
     sent = resp.value.request.post_data_json["books"]
     assert [(b["title"], b["isbn"]) for b in sent] == [(photographed, None)]
-    expect(page.locator("[data-testid=intake-added-row] a")).to_have_text([photographed])
+    expect(page.locator("[data-testid=intake-added-row] a")).to_have_text([first, third, photographed])
     expect(rows).to_have_count(0)
     expect(page.get_by_role("heading", name="Not added yet")).to_be_hidden()
     assert _wish_state(live_server["data_dir"], wish_id) == (0, 1)
@@ -1349,6 +1349,106 @@ def test_the_rows_are_locked_during_an_add(live_server, intake_page):
     assert [(b["title"], b["isbn"]) for b in sent] == [(title, "9781987000047")]
     held[1].fulfill(json=_reply(added=[title]))
     expect(_done_panel(page)).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_a_row_with_the_isbn_of_an_item_in_trash_says_so(live_server, intake_page, width):
+    page = intake_page
+    page.set_viewport_size({"width": width, "height": 844})
+    title, trashed = "House Atreides", "Dune Messiah " + "and a long name " * 6
+    page.route("**/api/intake/confirm", lambda route: route.fulfill(json=_reply(
+        to_check=[{"row": 0, "title": title, "trashed": {"id": 7, "title": trashed}}])))
+    _read_rows(live_server, page, [{"title": title, "isbn": "9781987000054"}])
+    _add_button(page).click()
+
+    reason = page.locator("[data-testid=intake-trash-reason]")
+    expect(reason).to_contain_text(
+        f"Not added. The ISBN is that of another title in Trash: {trashed.strip()}")
+    expect(page.locator("[data-testid=intake-wish-reason]")).to_have_count(0)
+    expect(page.locator("[data-testid=intake-isbn]")).to_have_value("")
+    link = reason.get_by_role("link", name="Open Trash")
+    assert link.get_attribute("href").endswith("/trash")
+    expect(link).to_have_attribute("target", "_blank")
+    assert page.evaluate(
+        "document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    assert_page_quiet(page)
+
+
+def test_a_skipped_row_whose_edition_is_in_trash_links_to_trash(live_server, intake_page):
+    page = intake_page
+    said = "already in library; this edition is in Trash"
+    page.route("**/api/intake/confirm", lambda route: route.fulfill(json={**_reply(), "skipped": [
+        {"title": "Dune Messiah", "reason": said, "in_trash": True},
+        {"title": "Dune", "reason": "already in library"}]}))
+    _read_rows(live_server, page, [{"title": "Dune Messiah"}, {"title": "Dune"}])
+    _add_button(page).click()
+
+    panel = page.locator("[data-testid=intake-result]")
+    expect(panel).to_contain_text(f"Dune Messiah ({said})")
+    link = panel.get_by_role("link", name="Open Trash")
+    expect(link).to_have_count(1)  # not on the other row
+    assert link.get_attribute("href").endswith("/trash")
+    expect(link).to_have_attribute("target", "_blank")
+    assert_page_quiet(page)
+
+
+def test_a_second_add_keeps_what_the_first_one_did(live_server, intake_page):
+    page = intake_page
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_rows(live_server, page, [{"title": "Tidewrack First"}, {"title": "Gloamreach Owned"},
+                                   {"title": "Shardfall Back"}])
+    _add_button(page).click()
+    _wait_held(page, held)
+    held[0].fulfill(json={**_reply(added=["Tidewrack First"], to_check=[_came_back(2, "Shardfall Back")]),
+                          "skipped": [{"title": "Gloamreach Owned", "reason": "already in library"}]})
+    expect(page.locator("[data-testid=intake-wish-reason]")).to_be_visible()
+
+    # The row comes back once more: the first add stays on the page.
+    added = page.locator("[data-testid=intake-added-row] a")
+    _add_button(page).click()
+    _wait_held(page, held, 2)
+    held[1].fulfill(json=_reply(to_check=[_came_back(0, "Shardfall Back")]))
+    expect(_add_button(page)).to_be_enabled()
+    expect(added).to_have_text(["Tidewrack First"])
+
+    # The same id again, as after a trip through Trash, is a line of its own.
+    _add_button(page).click()
+    _wait_held(page, held, 3)
+    held[2].fulfill(json=_reply(added=["Shardfall Back"]))
+    expect(added).to_have_text(["Tidewrack First", "Shardfall Back"])
+    panel = page.locator("[data-testid=intake-result]")
+    expect(panel).to_contain_text("Gloamreach Owned (already in library)")
+    expect(panel.locator("p").first).to_contain_text("Added 2")
+
+    # Another photo starts a new list.
+    _deliver_photo_b(page)
+    expect(panel).to_be_hidden()
+    assert_page_quiet(page)
+
+
+@pytest.mark.parametrize("scheme", ["dark", "light"])
+def test_locked_rows_look_locked(live_server, intake_page, scheme):
+    page = intake_page
+    page.emulate_media(color_scheme=scheme)
+    held, _ = _hold(page, "**/api/intake/confirm")
+    _read_rows(live_server, page, [{"title": "Shardfall Muted", "authors": "Nadia Quist"}])
+    row = page.locator("[data-testid=intake-row]")
+    fields = [row.locator(s) for s in (
+        "input[placeholder=Title]", "[data-testid=intake-authors]",
+        "[data-testid=intake-isbn]", "[data-testid=intake-media-type]")]
+
+    def look():
+        return [f.evaluate("e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]")
+                for f in fields]
+
+    open_ = look()
+    _add_button(page).click()
+    _wait_held(page, held)
+    locked = look()
+    assert all(a[0] != b[0] and a[1] != b[1] for a, b in zip(open_, locked)), (open_, locked)
+    held[0].fulfill(json=_reply(to_check=[_came_back(0, "Shardfall Muted")]))
+    expect(fields[0]).to_be_enabled()
+    assert look() == open_
 
 
 def test_the_toast_names_three_rows_to_check_and_counts_the_rest(live_server, intake_page):

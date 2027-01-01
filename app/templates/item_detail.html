@@ -30,13 +30,12 @@
                     <span>{{ _('No Cover') }}</span>
                     {# …and it keys on the route's own precondition (an ISBN, or an ASIN on
                        an audiobook): retry-cover answers "No ISBN" without
-                       one, and the reload would hide that. #}
+                       one. #}
                     {% if item.isbn or (item.asin and item.media_type == 'audiobook') %}
                     {% if user and user.role in ('admin', 'editor') %}
                     {# Retry ISBN re-runs the automatic download chain, so it means
                        nothing once a cover exists — it alone stays missing-only. #}
                     <button hx-post="{{ base_path }}/api/items/{{ item.id }}/retry-cover" hx-swap="none"
-                            data-after-request="reload"
                             class="text-xs px-3 py-1 bg-shelf-accent/20 text-shelf-accent2 rounded-sm hover:bg-shelf-accent/30 transition-colors">
                         {{ _('Retry ISBN') if item.isbn else _('Retry ASIN') }}
                     </button>
@@ -168,7 +167,7 @@
 
                 {% if item.description %}
                 <div class="mb-6" x-data="{ expanded: false }">
-                    <h2 class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Synopsis') }}</h2>
+                    <h2 id="item-synopsis" tabindex="-1" class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Synopsis') }}</h2>
                     {% set clean_desc = item.description|strip_html %}
                     <div class="text-sm text-shelf-text leading-relaxed whitespace-pre-line"
                          :class="expanded ? '' : 'line-clamp-5'">{{ clean_desc }}</div>

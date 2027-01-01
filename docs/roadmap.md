@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.185.0](https://github.com/dgahagan/shelf/releases/tag/v0.185.0) | **Kavita.** The ebooks of a Kavita server appear in Shelf by themselves, each with a button that opens it there. |
 | [0.184.0](https://github.com/dgahagan/shelf/releases/tag/v0.184.0) | **Contents of an issue.** List the articles of a magazine or journal; the search finds the issue by them. |
 | [0.183.0](https://github.com/dgahagan/shelf/releases/tag/v0.183.0) | **Magazine and journal issues by hand.** Add an issue without a barcode, and correct its publication, volume, number and dates. |
 | [0.182.0](https://github.com/dgahagan/shelf/releases/tag/v0.182.0) | **Know what an update brings.** Before an update, Shelf shows the notes of every version you would get. After it, the bell says so. |
 | [0.181.1](https://github.com/dgahagan/shelf/releases/tag/v0.181.1) | **Links on an iPad.** A link to Shelf on another website opens Shelf again, instead of a download. |
-| [0.181.0](https://github.com/dgahagan/shelf/releases/tag/v0.181.0) | **Apps can help.** An API token can be allowed to scan, lend and return. All your old tokens stay read-only. |
 ---
 
 ## Suggesting something

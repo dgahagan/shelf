@@ -903,6 +903,150 @@ def test_a_refresh_during_a_restore_counts_the_book_once(server_factory, browser
     ctx.close()
 
 
+_ROWS = "[data-testid=series-book-row], [data-testid=series-missing-row]"
+
+
+def _press_add(page, row, key=False):
+    """Press + Wishlist and wait for the answer; with `key` from the keyboard."""
+    button = row.get_by_role("button", name="+ Wishlist")
+    with page.expect_response(lambda r: r.url.endswith("/api/hardcover/add-to-shelf")):
+        if key:
+            button.focus()
+            page.keyboard.press("Enter")
+        else:
+            button.click()
+
+
+def _missing_two(server_factory, browser, name, host):
+    """#1 and #3 are owned and #2 is missing; `check()` answers what `listed` says."""
+    base, data_dir, ctx, page = _own_page(server_factory, browser)
+    for n in (1, 3):
+        insert_item(data_dir, title=f"Vol {n}", series_name=name, series_position=n, owned=1, hardcover_book_id=HC + n)
+    books = [{"hardcover_book_id": HC + n, "title": f"Vol {n}", "authors": "A. Writer", "cover_url": None,
+              "year": 2010 + n, "series_position": n, "_missing": n == 2} for n in (1, 2, 3)]
+    _store_books(data_dir, name, books)
+    _set_token(page, base, "e2e-fake-hardcover-token")
+    labelled = [{**{k: v for k, v in b.items() if k != "_missing"}, "series_name": name, "buy_links": [],
+                 "status": "missing" if b["_missing"] else "owned"} for b in books]
+    answer = {"ok": True, "series": name, "total": 3, "missing": 1, "wishlisted": 0, "books": labelled,
+              "buy_links_disclosure": None}
+    page.goto(f"{base}/series/{quote(name)}" if host == "page" else f"{base}/series")
+    return data_dir, ctx, page, page.get_by_test_id("series-card"), answer
+
+
+@pytest.mark.parametrize("host", ["page", "list"])
+def test_an_add_takes_the_old_counts_and_gaps_away(server_factory, browser, host):
+    """The server drew "possibly missing #2", and #2 is on the wishlist now."""
+    _, ctx, page, card, answer = _missing_two(server_factory, browser, "Gap Saga", host)
+    counts = card.locator("p").filter(has_text="2 owned")
+    expect(counts).to_have_text(re.compile(r"2 owned\s+· possibly missing #2"))
+    if host == "list":
+        page.route("**/api/series/check?*", lambda route: route.fulfill(json=answer))
+        card.get_by_test_id("check-series").click()
+    expect(counts).to_be_visible()
+    _press_add(page, card.get_by_test_id("series-missing-row"))
+    expect(counts).to_be_hidden()
+    page.reload()
+    expect(counts).to_have_text(re.compile(r"2 owned · 1 wishlisted"))
+    expect(counts).not_to_contain_text("possibly missing")
+    assert_page_clean(page)
+    ctx.close()
+
+
+@pytest.mark.parametrize("host", ["page", "list"])
+def test_a_slow_check_does_not_undo_an_add(server_factory, browser, host):
+    """The check read the library before the add, and its answer comes after it."""
+    _, ctx, page, card, answer = _missing_two(server_factory, browser, "Slow Saga", host)
+    held = []
+    page.route("**/api/series/check?*", lambda route: held.append(route))
+    check = card.get_by_test_id("check-series")
+    if host == "list":  # its rows show only after a first check
+        check.click()
+        expect(check).to_be_disabled()
+        page.wait_for_timeout(200)
+        held.pop().fulfill(json=answer)
+        expect(check).to_be_enabled()
+    with page.expect_request("**/api/series/check?*"):
+        check.click()
+    _press_add(page, card.get_by_test_id("series-missing-row"))
+    state = card.get_by_test_id("series-book-wishlist") if host == "page" else card.get_by_text("Wishlisted", exact=True)
+    expect(state.filter(visible=True)).to_have_count(1)
+    held[0].fulfill(json=answer)
+    expect(check).to_be_enabled()
+    expect(state.filter(visible=True)).to_have_count(1)
+    expect(card.get_by_role("button", name="+ Wishlist")).to_have_count(0)
+    if host == "page":
+        expect(card.get_by_test_id("series-missing-row")).to_have_count(0)
+        expect(card.get_by_test_id("series-missing-badge")).to_be_hidden()
+        expect(_summary(card)).to_have_text(
+            "Hardcover lists 3 volumes — none missing; 1 on your wishlist.", use_inner_text=True)
+
+    # A later check is believed again: the book can be in Trash by then.
+    held.clear()
+    check.click()
+    expect(check).to_be_disabled()
+    page.wait_for_timeout(200)
+    held[0].fulfill(json=answer)
+    expect(card.get_by_role("button", name="+ Wishlist")).to_have_count(1)
+    assert_page_clean(page)
+    ctx.close()
+
+
+@pytest.mark.parametrize("host, held", [("page", False), ("page", True), ("list", False), ("list", True)])
+def test_the_keyboard_stays_on_the_row_after_an_add(server_factory, browser, host, held):
+    data_dir, ctx, page, card, answer = _missing_two(server_factory, browser, "Focus Saga", host)
+    if host == "list":
+        page.route("**/api/series/check?*", lambda route: route.fulfill(json=answer))
+        card.get_by_test_id("check-series").click()
+    row = card.locator(_ROWS).filter(has_text="Vol 2")
+    expect(row).to_be_visible()
+    if held:
+        insert_item(data_dir, title="Other", series_name="Other Cycle", series_position=7, owned=1,
+                    hardcover_book_id=HC + 2)
+    _press_add(page, row, key=True)
+    state = (row.get_by_test_id("series-book-held") if held else row.get_by_test_id("series-book-wishlist")
+             if host == "page" else row.get_by_text("Wishlisted", exact=True))
+    expect(state).to_be_focused()
+    page.wait_for_timeout(200)
+    expect(state).to_be_focused()
+    assert_page_clean(page)
+    ctx.close()
+
+
+def test_the_focus_goes_where_the_person_went_during_an_add(server_factory, browser):
+    _, ctx, page, card, _ = _missing_two(server_factory, browser, "Moved Saga", "page")
+    waiting = []
+    page.route("**/api/hardcover/add-to-shelf", lambda route: waiting.append(route))
+    row = card.locator(_ROWS).filter(has_text="Vol 2")
+    row.get_by_role("button", name="+ Wishlist").focus()
+    with page.expect_request("**/api/hardcover/add-to-shelf"):
+        page.keyboard.press("Enter")
+    page.get_by_test_id("series-back").focus()
+    page.wait_for_timeout(200)
+    waiting[0].continue_()
+    expect(row.get_by_test_id("series-book-wishlist")).to_be_visible()
+    page.wait_for_timeout(200)
+    expect(page.get_by_test_id("series-back")).to_be_focused()
+    assert_page_clean(page)
+    ctx.close()
+
+
+@pytest.mark.parametrize("answer", [
+    {"ok": True, "description": "A story."}, {"ok": False, "message": "No synopsis found"},
+    {"ok": False, "empty": True, "message": "Hardcover has none"}, None], ids=["found", "none", "empty", "lost"])
+def test_the_keyboard_stays_on_fetch_synopsis_of_a_series(server_factory, browser, answer):
+    _, ctx, page, card, _ = _missing_two(server_factory, browser, "Synopsis Saga", "page")
+    page.route("**/api/series/*/fetch-description",
+               lambda route: route.fulfill(json=answer) if answer else route.abort("failed"))
+    button = card.get_by_test_id("fetch-synopsis")
+    button.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#toast-container > *")).to_have_count(1)
+    expect(button).to_be_focused()
+    assert_page_clean(page)
+    ctx.close()
+
+
 @pytest.mark.parametrize("owned", [1, 0], ids=["owned", "wished"])
 def test_a_book_back_from_trash_shows_what_it_is_on_the_series_list(server_factory, browser, owned):
     name = "Restored List Saga"

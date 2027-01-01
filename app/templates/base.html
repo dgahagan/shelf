@@ -16,6 +16,7 @@
        wrapper in main.py. csrf.js sends it on writes, and the server refuses one
        from a page drawn for somebody else. In the head, which no swap replaces. #}
     {% if user %}<meta name="shelf-page-owner" content="{{ page_drawn_for }}">{% endif %}
+    {% include "fragments/tab_icon.html" %}
     <link rel="apple-touch-icon" href="{{ base_path }}/static/icons/icon-192.png">
     <link rel="stylesheet" href="{{ base_path }}/static/live/css/app.css">
     <script src="{{ base_path }}/static/vendor/htmx-2.0.4.min.js"></script>

@@ -29,7 +29,7 @@ LIMITS = {
     "app/routers/items_common.py": (900, "move domain logic to app/services/"),
     "app/routers/items_book_scan.py": (200, "it files one book; a lookup belongs in items.py"),
     "app/routers/items_game_scan.py": (200, "it files one game; the IGDB lookup belongs in items_common.py"),
-    "app/routers/items_covers.py": (600, "split the bulk-sweep routes out"),
+    "app/routers/items_covers.py": (600, "split the cover search and selection out"),
     "app/routers/cover_review.py": (400, "split the queue's actions from its page"),
     "app/routers/cover_review_actions.py": (300, "one verb per module if it grows again"),
     "app/routers/items_csv.py": (400, "move the row-mapping logic to app/services/csv_import.py"),

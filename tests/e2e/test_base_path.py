@@ -18,6 +18,7 @@ from tests.e2e.conftest import (
     assert_page_clean, assert_page_quiet, attach_page_guard, insert_item, insert_read,
     open_bulk_actions,
 )
+from tests.e2e.test_browse import _scroll_to_bottom
 from tests.e2e.test_location_labels import ADDRESS, decode, set_address
 from tests.e2e.test_music_match import assert_reload_is_a_get, bind_release, refuse_an_add
 from tests.e2e.test_sign_out import (
@@ -71,6 +72,7 @@ def _login(ctx, server):
     return pg
 
 
+@pytest.mark.firefox
 def test_login_scopes_cookies_and_logout_clears_both_paths(server, browser):
     ctx = browser.new_context()
     pg = _login(ctx, server)
@@ -164,6 +166,7 @@ def test_browse_add_clears_mobile_results_and_opens_add_mode(server, browser):
         ctx.close()
 
 
+@pytest.mark.firefox
 def test_browse_filter_and_second_page(server, browser):
     for i in range(65):
         insert_item(server["data_dir"], title=f"Prefix Book {i:02d}", isbn=f"97800000{i:05d}")
@@ -172,9 +175,7 @@ def test_browse_filter_and_second_page(server, browser):
     pg.goto(f"{server['url']}/browse?q=Prefix+Book")
     cards = pg.locator("[data-item-id]")
     expect(cards.first).to_be_visible(timeout=10_000)
-    pg.mouse.wheel(0, 100_000)
-    pg.wait_for_timeout(500)
-    pg.mouse.wheel(0, 100_000)
+    _scroll_to_bottom(pg)  # in steps: Firefox scrolls one screen for one turn of the wheel
     expect(cards).to_have_count(65, timeout=10_000)
     search = pg.locator("input[name=q]:visible").first
     with pg.expect_response(lambda r: f"{PREFIX}/api/search" in r.url):
@@ -203,6 +204,7 @@ def _seed_cover(data_dir, item):
         conn.close()
 
 
+@pytest.mark.firefox
 def test_item_detail_edit_and_save(server, browser):
     item = insert_item(server["data_dir"], title="Edit Me Under A Prefix", isbn="9780000099999")
     _seed_cover(server["data_dir"], item)
@@ -250,6 +252,7 @@ def test_the_contents_of_an_issue_under_the_prefix(server, browser):
     ctx.close()
 
 
+@pytest.mark.firefox
 def test_scan_reaches_the_scan_route(server, browser):
     ctx = browser.new_context()
     pg = _login(ctx, server)
@@ -261,6 +264,7 @@ def test_scan_reaches_the_scan_route(server, browser):
     ctx.close()
 
 
+@pytest.mark.firefox
 def test_settings_event_stream(server, browser):
     ctx = browser.new_context()
     pg = _login(ctx, server)
@@ -614,10 +618,11 @@ def test_a_vision_save_loads_settings_under_the_prefix(server, browser):
     pg.goto(f"{server['url']}/settings")
     pg.get_by_test_id("tab-integrations").click()
     form = pg.locator('form[action$="/api/settings/vision"]')
-    form.locator("#ollama_ingest_long_edge").evaluate("el => { el.value = '7'; }")
+    form.locator("#vision_provider").select_option("ollama")
+    form.locator("#ollama_ingest_long_edge").fill("7")
     form.get_by_role("button", name="Save").click()
     expect(form.get_by_test_id("vision-size-error")).to_be_visible()
-    form.locator("#ollama_ingest_long_edge").evaluate("el => { el.value = '896'; }")
+    form.locator("#ollama_ingest_long_edge").fill("896")
     with pg.expect_navigation(url=f"{server['url']}/settings"):
         form.get_by_role("button", name="Save").click()
     expect(form.locator("#ollama_ingest_long_edge")).to_have_value("896")

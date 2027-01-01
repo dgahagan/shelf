@@ -8,7 +8,7 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.conftest import assert_page_quiet
+from tests.e2e.conftest import _wait_held, assert_page_quiet
 from tests.e2e.test_scan_magazine import _code, _fits, _publication, _rows
 
 pytestmark = pytest.mark.e2e
@@ -221,7 +221,7 @@ def test_from_add_by_hand_then_scanned_and_joined(live_server, authed_page, jour
     card.get_by_role("button", name="Add confirmed issue").click()
     ask = card.get_by_label("Is it one of these issues?")
     expect(ask).to_be_visible()
-    ask.select_option(label=f"{journal} — Spring 2024")
+    ask.select_option(label=f"Spring 2024 · On your wishlist · {journal}")
     card.get_by_role("button", name="Add confirmed issue").click()
     expect(card).to_have_attribute("data-scan-status", "promoted")
     expect(card.get_by_test_id("scan-barcode-joined")).to_be_visible()
@@ -245,11 +245,101 @@ def test_a_second_scan_without_an_add_on_asks(live_server, authed_page, journal)
         card.get_by_role("button", name="Add confirmed issue").click()
         if label:
             expect(card).to_have_attribute("data-scan-status", "added")
-    card.get_by_label("Is it one of these issues?").select_option(label=f"{journal} — No. 205 · February 2026")
+    card.get_by_label("Is it one of these issues?").select_option(label=f"No. 205 · February 2026 · {journal}")
     _fits(pg)
     card.get_by_role("button", name="Add confirmed issue").click()
     expect(card).to_have_attribute("data-scan-status", "duplicate")
     assert len(_issues(live_server, journal)) == 1
+
+
+@pytest.fixture
+def asked(live_server, authed_page, journal):
+    """Scan with an issue of this journal here, up to the question."""
+    pg = authed_page
+    pg.goto(f"{live_server['url']}/periodicals/add")
+    for label in ("Spring 2024", "Summer 2024"):
+        _fill(pg, publication_title=journal, cover_date_label=label)
+        _save(pg)
+        expect(_form(pg).locator("[name=cover_date_label]")).to_have_value("")
+    pg.goto(f"{live_server['url']}/scan")
+
+    def ask(before_answer=lambda: None):
+        pg.fill("#isbn-input", _code())
+        pg.press("#isbn-input", "Enter")
+        card = pg.locator("#scan-results .scan-result").first
+        expect(card).to_have_attribute("data-scan-status", "periodical_confirm")
+        expect(pg.locator(".htmx-added")).to_have_count(0)
+        card.locator("[name=publication_title]").fill(journal)
+        card.locator("[name=publication_issn]").fill(_publication()["publication_issn"])
+        held = []
+        pg.route("**/api/periodicals/confirm**", lambda route: held.append(route))
+        card.locator("[name=issue_number]").press("5")
+        card.locator("[name=issue_number]").press("Enter")
+        _wait_held(pg, held)
+        before_answer()
+        pg.unroute("**/api/periodicals/confirm**")
+        held[0].continue_()
+        expect(pg.locator("[data-scan-error]")).to_contain_text("Say below whether")
+        expect(pg.locator(".htmx-added")).to_have_count(0)
+        return pg.get_by_label("Is it one of these issues?")
+
+    return ask
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_question_has_the_focus(live_server, authed_page, journal, asked, width):
+    pg = authed_page
+    pg.set_viewport_size({"width": width, "height": 700})
+    question = asked()
+    expect(question).to_be_focused()
+    expect(question).to_be_in_viewport()
+    pg.keyboard.press("ArrowDown")  # "No, it is another issue"
+    pg.keyboard.press("ArrowDown")
+    expect(question.locator("option:checked")).to_have_text(f"Spring 2024 · {journal}")
+    pg.keyboard.press("Tab")
+    pg.keyboard.press("Enter")
+    expect(pg.locator("#scan-results .scan-result").first).to_have_attribute("data-scan-status", "duplicate")
+    assert len(_issues(live_server, journal)) == 2
+    assert_page_quiet(pg)
+
+
+@pytest.mark.parametrize("picked", [False, True])
+def test_a_scan_typed_into_the_question_is_a_scan(live_server, authed_page, journal, asked, picked):
+    pg = authed_page
+    question = asked()
+    expect(question).to_be_focused()
+    if picked:
+        question.select_option(label=f"Summer 2024 · {journal}")
+    chosen = question.input_value()
+    code = _code()
+    with pg.expect_response(lambda r: r.url.endswith("/api/scan")) as reply:
+        pg.keyboard.type(code)
+        pg.keyboard.press("Enter")
+    assert code in reply.value.request.post_data
+    expect(pg.locator("#scan-results [data-scan-status=periodical_confirm]")).to_have_count(2)
+    expect(question).to_have_value(chosen)
+    assert len(_issues(live_server, journal)) == 2
+    assert_page_quiet(pg)
+
+
+@pytest.mark.parametrize("how", ["half a code", "elsewhere", "camera"])
+def test_the_question_takes_no_focus_from_who_went_on(authed_page, asked, how):
+    pg = authed_page
+
+    def go_on():
+        if how == "half a code":
+            pg.keyboard.type("978")
+        elif how == "elsewhere":
+            pg.get_by_test_id("account-menu-button").focus()
+        else:
+            pg.evaluate("document.activeElement.blur()")
+            pg.evaluate("document.dispatchEvent(new CustomEvent('shelf:camera-scan'))")
+
+    question = asked(go_on)
+    expect(question).not_to_be_focused()
+    if how == "half a code":
+        expect(pg.locator("#isbn-input")).to_be_focused()
+        expect(pg.locator("#isbn-input")).to_have_value("978")
 
 
 def test_on_scan_the_form_never_takes_the_focus_back(live_server, authed_page, journal):

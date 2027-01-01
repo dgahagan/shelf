@@ -4,7 +4,7 @@
 {% set can_edit = user and user.role in ('admin', 'editor') %}
 <div class="mb-6">
     {% if feature_on('series') %}<a href="{{ base_path }}/series" data-testid="upcoming-series-link" class="text-sm text-shelf-muted hover:text-shelf-text">&larr; {{ pgettext('page', 'Series') }}</a>{% endif %}
-    <h1 class="text-2xl font-bold mt-1">{{ _('Upcoming releases') }}</h1>
+    <h1 id="upcoming-heading" tabindex="-1" class="text-2xl font-bold mt-1">{{ _('Upcoming releases') }}</h1>
     <p class="text-sm text-shelf-muted mt-1">{{ _('Announced volumes in the series you watch, checked once a day.') }}</p>
 </div>
 
@@ -33,7 +33,7 @@
         <div class="w-12 h-16 rounded-sm bg-shelf-bg shrink-0" data-cover-shape="{{ cover_shape('book') }}"></div>
         {% endif %}
         <div class="min-w-0 flex-1">
-            <div class="font-medium break-words" data-testid="upcoming-row-title">{{ r.title }}</div>
+            <div id="upcoming-{{ r.id }}" tabindex="-1" class="font-medium break-words" data-testid="upcoming-row-title">{{ r.title }}</div>
             {% if r.authors %}<div class="text-sm break-words">{{ r.authors }}</div>{% endif %}
             <div class="text-sm text-shelf-muted break-words">{{ r.series_name }}{% if r|series_number %} #{{ r|series_number }}{% endif %}</div>
             <div class="text-sm mt-1" data-testid="upcoming-row-date">{% if r.release_date %}{{ r.release_date }}{% else %}{{ _('announced — date TBA') }}{% endif %}</div>

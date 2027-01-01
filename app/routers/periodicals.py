@@ -84,10 +84,17 @@ def _confirm_card(
 
 def _known_issues(title: str | None, issn: str | None, *, supplement: str | None = None,
                   entry: dict | None = None) -> list[dict]:
-    """The issues that the confirm card asks about. Opens its own connection (G112)."""
+    """The issues that the confirm card asks about, each with its `choice` text.
+    Opens its own connection (G112).
+
+    None while the title is not that of the ISSN: the confirm refuses any of them then.
+    """
     with get_db() as db:
-        return periodical_records.issues_to_ask_about(
+        if periodical_issues.is_other_title(periodical_issues.title_with_issn(db, issn), title or ""):
+            return []
+        known = periodical_records.issues_to_ask_about(
             db, title=title, issn=issn, entry=entry or {}, supplement=supplement)
+    return [{**row, "choice": periodical_issues.choice_of(row)} for row in known]
 
 
 def _with_known_title(candidate: dict) -> dict:
@@ -456,6 +463,10 @@ def _joined_issue(db, issue, serial, join: str, *, title: str, issn: str, owned:
         db, title=title, issn=issn, entry=entry, supplement=serial.supplement)
     if join:
         picked = numbers.whole(join, 1)
+        if not known:  # the card comes back without the list
+            raise ValueError(i18n.gettext(
+                "The issue you chose does not fit what is typed now, or it is gone. "
+                "Press the button again to add a new issue."))
         if picked not in {row["item_id"] for row in known}:
             raise ValueError(i18n.gettext("That issue is no longer a choice. Choose again."))
         return picked

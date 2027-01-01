@@ -54,6 +54,7 @@ def _tag_row_exists(data_dir, name: str) -> bool:
         conn.close()
 
 
+@pytest.mark.firefox
 def test_bulk_move_apply_moves_selected_list_item(live_server, authed_page):
     """Selecting a list row, choosing a location and pressing Apply must move it.
 
@@ -94,6 +95,7 @@ def test_bulk_move_apply_moves_selected_list_item(live_server, authed_page):
     assert _location_id(live_server["data_dir"], item_id) == location_id
 
 
+@pytest.mark.firefox
 def test_bulk_tag_add_then_remove_on_selected_items(live_server, authed_page):
     """Adding a tag to a Browse selection tags exactly the selected items,
     and removing it again clears them and garbage-collects the orphaned

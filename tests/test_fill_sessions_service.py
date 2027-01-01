@@ -462,6 +462,19 @@ class TestClaim:
         assert where == shelf
         assert [(e[1], e[2], e[3]) for e in _entries()] == [("added", item, copy)]
 
+    def test_the_copy_on_the_sessions_shelf_leads_and_the_first_stays(self, db, shelf):
+        noted = _insert_location(db, "Noted Shelf")
+        item = _insert_item(db, isbn=ISBN, owned=0, wishlisted=True, location_id=noted)
+        db.executemany("INSERT INTO item_copies (item_id, copy_number, is_primary, location_id) "
+                       "VALUES (?, ?, ?, ?)", [(item, 1, 1, noted), (item, 2, 0, shelf)])
+        db.commit()
+        sid = _start(shelf_id=shelf)
+        with fs.claiming(_fill(sid), barcode="123", location_id=shelf), _conn() as c:
+            assert promote_wishlisted(c, item, location_id=None)
+        first, second = _raw("SELECT id, is_primary, location_id FROM item_copies ORDER BY copy_number")
+        assert (first[1:], second[1:]) == ((0, noted), (1, shelf))
+        assert [(e[1], e[2], e[3]) for e in _entries()] == [("added", item, second[0])]
+
     def test_an_owned_item_is_no_promotion_and_records_nothing(self, db, shelf):
         item = _insert_item(db, isbn=ISBN)
         db.commit()

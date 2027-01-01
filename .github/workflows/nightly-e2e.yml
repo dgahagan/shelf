@@ -1,7 +1,7 @@
 name: Nightly serial E2E
 
-# Runs the whole browser suite serially once a night and reports the result in
-# an issue. It blocks nothing.
+# Runs the whole browser suite serially in Chromium, and the tests marked `firefox`
+# in Firefox, once a night. One issue reports both. It blocks nothing.
 #
 # This is not a `schedule` on test.yml: those runs would be named `Tests`, so a
 # red night on the release commit would look like a red gate, and test.yml's
@@ -30,12 +30,12 @@ jobs:
   # them. tests/test_nightly_workflow.py fails if they differ.
   e2e:
     # A manual run can start from any branch, and a green branch must not close
-    # an issue about `main`. `report` repeats this condition: when this job is
+    # an issue about `main`. The other jobs repeat this condition: when this one is
     # skipped, always() would still run `report`, and it would open an issue.
     if: ${{ github.repository == 'dgahagan/shelf' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
-    # The full serial suite takes about 52 minutes (December 2026).
-    timeout-minutes: 150
+    # The full serial suite takes 110 to 135 minutes (December 2026).
+    timeout-minutes: 210
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,9 +71,49 @@ jobs:
       - name: Run E2E tests
         run: make test-e2e
 
+  # The tests marked `firefox`, with the setup steps of `e2e` and one other browser.
+  # A job of its own: a red or slow Chromium suite must not hide this result.
+  firefox:
+    if: ${{ github.repository == 'dgahagan/shelf' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    # The tests should take under ten minutes. The rest is setup and a slow machine.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Install Firefox
+        run: playwright install --with-deps firefox
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install Tailwind
+        run: npm ci
+
+      - name: Rebuild the stylesheet the tests will be served
+        run: make css
+
+      - name: Compile the UI catalogs the tests will read
+        run: python scripts/i18n.py compile
+
+      - name: Run the Firefox tests
+        run: make test-e2e-firefox
+
   report:
-    needs: e2e
-    # always(): a red or timed-out suite is the result this job exists to report.
+    needs: [e2e, firefox]
+    # always(): a red or timed-out suite is a result this job exists to report.
     if: ${{ always() && github.repository == 'dgahagan/shelf' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -86,5 +126,6 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/nightly_report.py
         env:
-          RESULT: ${{ needs.e2e.result }}
+          CHROMIUM_RESULT: ${{ needs.e2e.result }}
+          FIREFOX_RESULT: ${{ needs.firefox.result }}
           GH_TOKEN: ${{ github.token }}

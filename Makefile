@@ -14,7 +14,7 @@ PYTEST_FLAGS ?= -q --tb=short --no-header
 # split. Never add -p no:cacheprovider here — test-fast's --lf needs the cache.
 PYTEST_PAR   ?= -n auto --dist loadfile
 
-.PHONY: setup css test test-verbose test-fast test-cov test-e2e test-e2e-par test-contract test-all test-sqlite \
+.PHONY: setup css test test-verbose test-fast test-cov test-e2e test-e2e-par test-e2e-firefox test-contract test-all test-sqlite \
         check-deps check-licenses check-secrets check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-colours check-i18n i18n translators check-workflows check-actions check-dockerhub \
         badges check-badges check-roadmap lock lock-upgrade check-lock check-lock-selftest \
         pin-base check-base-image \
@@ -107,6 +107,12 @@ test-e2e:
 E2E_WORKERS ?= 8
 test-e2e-par:
 	python -m pytest tests/e2e/ $(PYTEST_FLAGS) -m "e2e and not live" -n $(E2E_WORKERS) --dist loadfile
+
+# The tests marked `firefox`, in Firefox, serially. The nightly run on GitHub does
+# this too. The browser is not part of `make setup`: `python -m playwright install
+# firefox`. E2E_BROWSER=firefox runs any other browser test in it.
+test-e2e-firefox:
+	E2E_BROWSER=firefox python -m pytest tests/e2e/ $(PYTEST_FLAGS) -m "e2e and firefox and not live"
 
 # The live contract check for the UPC Item DB stub's recording. Spends one
 # trial-tier lookup per run (100/day); run at release, never on a gate

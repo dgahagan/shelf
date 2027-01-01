@@ -551,11 +551,17 @@ def test_a_tick_that_cannot_be_added_any_more_is_not_kept(client, db, two_librar
 
 def _dropped(html):
     """The two sentences about ticks that went: the names, and the count's text."""
-    names = re.search(r'data-testid="trip-dropped">([^<]*)<', html)
+    names = _line(html, "trip-dropped")
     gone = re.search(r'data-testid="trip-gone">([^<]*)<', html)
     start = "No longer ticked, because they are on the list already or cannot be packed now: "
-    assert names is None or names[1].startswith(start)
-    return names and unescape(names[1][len(start):]), gone and gone[1]
+    assert names is None or names.startswith(start)
+    return names and names[len(start):], gone and gone[1]
+
+
+def _line(html, name):
+    """The whole text of one line, as a person reads it, or None."""
+    found = re.search(rf'<p data-testid="{name}">(.*?)</p>', html, re.S)
+    return found and unescape(re.sub(r"<[^>]+>", "", found[1]))
 
 
 def test_ticked_books_that_fell_out_are_named_or_counted(editor_client, db):
@@ -585,8 +591,7 @@ def test_more_dropped_ticks_than_one_add_takes(editor_client, db):
 
 def _left_out(html):
     """The whole lines above the list, as a person reads them, or None each."""
-    return tuple(found and unescape(found[1]) for found in (
-        re.search(rf'data-testid="{name}">([^<]*)<', html) for name in ("trip-left-out", "trip-gone")))
+    return tuple(_line(html, name) for name in ("trip-left-out", "trip-gone"))
 
 
 NOT_ADDED = "Not added – cannot be packed now: "
@@ -642,9 +647,31 @@ def test_a_book_that_is_listed_by_now_is_not_named_as_left_out(editor_client, db
     book, other = _item(db, "Alpha"), _item(db, "Beta")
     db.commit()
     _add(book)
+    _lend(db, other)
+    db.commit()
     assert _left_out(editor_client.get(f"/trip?left_out={book}").text) == (None, None)
     page = editor_client.get(f"/trip?left_out={book},{other}").text
     assert _left_out(page) == (NOT_ADDED + "Beta", None)
+
+
+def test_a_book_that_can_be_packed_again_is_not_named_as_left_out(editor_client, db):
+    """The address stays in the browser, so a reload asks again."""
+    back, lent, binned = (_item(db, t) for t in ("Back", "Lent", "Binned"))
+    db.commit()
+    _lend(db, back)
+    _lend(db, lent, "Kim")
+    db.commit()
+    _trash(binned)
+    address = f"/trip?left_out={back},{lent},{binned}"
+    assert _left_out(editor_client.get(address).text) == (
+        NOT_ADDED + "Back, Lent", "1 ticked book is no longer in the library.")
+    db.execute("UPDATE checkouts SET checked_in = '2026-12-31' WHERE item_id = ?", (back,))
+    db.commit()
+    _trash(binned, restore=True)
+    assert _left_out(editor_client.get(address).text) == (NOT_ADDED + "Lent", None)
+    db.execute("UPDATE checkouts SET checked_in = '2026-12-31'")
+    db.commit()
+    assert _left_out(editor_client.get(address).text) == (None, None)
 
 
 @pytest.mark.parametrize("value, gone", [

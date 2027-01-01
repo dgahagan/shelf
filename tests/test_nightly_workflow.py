@@ -122,8 +122,32 @@ def test_nightly_runs_the_whole_suite():
     assert "E2E_SHARD" not in "\n".join(_lines("nightly-e2e.yml"))
 
 
+def test_the_firefox_job_is_e2e_with_the_other_browser():
+    def swap(line):
+        return line.replace("Chromium", "Firefox").replace("chromium", "firefox")
+
+    push = _steps("test.yml", "e2e")[1:-1]
+    assert _steps("nightly-e2e.yml", "firefox")[1:-1] == [[swap(line) for line in step] for step in push]
+    calls = _calls(_steps("nightly-e2e.yml", "firefox"))
+    assert "playwright install --with-deps firefox" in calls
+    assert calls[-1] == "make test-e2e-firefox"
+
+
+def test_only_the_nightly_run_uses_firefox():
+    for path in WORKFLOWS.glob("*.yml"):
+        if path.name != "nightly-e2e.yml":
+            assert "firefox" not in "\n".join(_lines(path.name)), path.name
+
+
+def test_the_make_target_runs_the_marked_tests_in_firefox():
+    lines = (ROOT / "Makefile").read_text().splitlines()
+    recipe = lines[lines.index("test-e2e-firefox:") + 1]
+    assert recipe.startswith("\tE2E_BROWSER=firefox python -m pytest tests/e2e/ ")
+    assert recipe.endswith('-m "e2e and firefox and not live"')
+
+
 def test_checkouts_keep_no_token_and_name_no_ref():
-    for job in ("e2e", "report"):
+    for job in ("e2e", "firefox", "report"):
         checkout = _steps("nightly-e2e.yml", job)[0]
         assert "actions/checkout@" in checkout[0]
         assert [line.strip() for line in checkout[1:]] == ["with:", "persist-credentials: false"]
@@ -140,17 +164,19 @@ def test_only_the_report_job_can_write():
     assert [line.strip() for line in top] == ["contents: read"]
 
 
-def test_both_jobs_carry_the_same_guard():
+def test_every_job_carries_the_same_guard():
     assert _condition("e2e") == GUARD
+    assert _condition("firefox") == GUARD
     assert _condition("report") == f"always() && {GUARD}"
 
 
-def test_report_passes_the_suite_result_to_the_script():
+def test_report_passes_both_results_to_the_script():
     report = _job("nightly-e2e.yml", "report")
-    assert _value(report, "needs", 4) == "e2e"
+    assert _value(report, "needs", 4) == "[e2e, firefox]"
     assert _calls(_steps("nightly-e2e.yml", "report"))[1:] == ["python3 scripts/nightly_report.py"]
     env = [line.strip() for line in report]
-    assert "RESULT: ${{ needs.e2e.result }}" in env
+    assert "CHROMIUM_RESULT: ${{ needs.e2e.result }}" in env
+    assert "FIREFOX_RESULT: ${{ needs.firefox.result }}" in env
     assert "GH_TOKEN: ${{ github.token }}" in env
 
 

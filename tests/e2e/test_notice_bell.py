@@ -138,6 +138,7 @@ def _inside(inner, outer):
             and outer["top"] <= inner["top"] < inner["bottom"] <= outer["bottom"])
 
 
+@pytest.mark.firefox
 def test_the_keyboard_alone(visit):
     pg = visit()
     pg.locator("nav[data-top-bar] a").first.focus()
@@ -260,6 +261,7 @@ def test_browse_keeps_its_address_and_its_saved_filters(visit):
     assert_page_quiet(pg)
 
 
+@pytest.mark.firefox
 def test_escape_closes_the_bell_and_nothing_under_it(visit):
     pg = visit("/browse")
     pg.locator("button:has(span[x-text='selectModeLabel'])").click()
@@ -361,7 +363,7 @@ def _assert_framed(target, where):
     assert _inside(seen["frame"], seen["panel"]), (where, seen)
 
 
-@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("width", [390, pytest.param(1280, marks=pytest.mark.firefox)])
 def test_the_rest_of_the_price_drops_open_in_the_panel(seven, browser, width):
     _sql(seven, ("DELETE FROM user_settings WHERE key LIKE 'bell_seen%'", ()))
     ctx = browser.new_context(locale="en-US", viewport={"width": width, "height": 800})

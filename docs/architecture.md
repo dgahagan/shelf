@@ -3176,7 +3176,10 @@ Photo Intake's confirm step.
 Books by ISBN, in order until one answers: national bibliography → Open
 Library (ISBN → work → one request per author, up to five, each paced) →
 Hardcover → Google Books. Hardcover additionally enriches series and
-description when a token is present.
+description when a token is present. A Google Books answer can list several
+volumes: the first that names the ISBN, in any written form, is used, else the first
+that names no ISBN at all. A volume of another ISBN is never used, so the answer can be
+"not found".
 
 **A book's language and the search language are separate lists.**
 `national.BOOK_LANGS` is every language an item can be recorded in, the two
@@ -3382,7 +3385,8 @@ a retail UPC and neither produces a plain `items` row:
   the answer (`periodical_records.issues_to_ask_about`). That is an issue without a
   barcode that nothing contradicts, or one scanned before
   (`could_be_scanned_again`): not two add-ons, nothing contradicts, and the volume,
-  number or label agrees. The question is part of the confirm card, so it reaches
+  number or label agrees. One in Trash is asked about by that same rule, and only
+  the answer restores it. The question is part of the confirm card, so it reaches
   every way that ends in that card; the API answers `needs_choice` before it. After `new` only an
   issue with this very barcode is the same one.
 - **Discogs** (`services/discogs.py`) is optional exact-pressing enrichment on
@@ -4260,11 +4264,15 @@ inserts are touched, never surfaced as a foreign-key failure), then runs each
 row through the metadata pipeline. Photos are never stored.
 
 **The confirm reply has three lists**: `added`, `skipped` and `to_check`. A row is
-in `to_check` when its printed ISBN belongs to a wish that seems to be for another book. The entry
-names the row by its place in the request, and the wish by id and full title;
+in `to_check` when its printed ISBN belongs to a wish that seems to be for another book, or
+to an item in Trash that does (`_other_book_in_trash`, asked only when no lookup knew the ISBN). The
+entry names the row by its place in the request, and the wish (`wish`) or the item in Trash
+(`trashed`) by id and full title;
 the sentence for the user is in the template. The page keeps those rows in the review
 list, without their ISBN, and drops all others. When a new photo has replaced the
-list meanwhile, the notice names them instead.
+list meanwhile, the notice names them instead. A row whose title finds a live item, while
+its printed ISBN is that of the same book in Trash, is `skipped` with `in_trash: true`,
+and nothing is restored.
 
 **Every model answer becomes rows or a `VisionError`.** An empty list is a
 valid result: the model found nothing. Each adapter first checks its own
@@ -4297,7 +4305,9 @@ model is also asked to merge duplicates, before this rule runs.
 that cannot work (not a plain whole number, or under 256) as the default, and
 one over 100000 as 100000. The planner and the Settings form both use it, so
 the form never posts such a value back; the save route
-(`tiling.submitted_long_edge`) refuses anything outside the range.
+(`tiling.submitted_long_edge`) refuses a size of the chosen provider that is outside
+the range. The card posts the hidden provider's size too: a bad one there is not
+stored, and the stored size stays.
 
 **The page drops late results by photo generation.** Each new photo bumps a
 counter, and both a read and an add compare it after waiting, so an older
@@ -5470,9 +5480,10 @@ number is checked before the handler uses it:
 
 ### Item routers
 
-The item routes are four modules sharing the `/api` prefix: `items.py` (scan,
+The item routes are five modules sharing the `/api` prefix: `items.py` (scan,
 CRUD, search, bulk operations), `items_covers.py` (status polling, retry,
-manual search and selection, upload, removal, bulk sweeps), `items_csv.py`
+manual search and selection, upload, removal), `items_covers_bulk.py` (the
+bulk cover retry), `items_csv.py`
 (export, and the import's request: the upload, the row loop and the summary;
 each row's work — `import_row`, its savepoint `row_savepoint` and the
 per-import location cache `RowLocations` — lives in
@@ -5913,8 +5924,8 @@ nothing. Photo intake answers a match on a printed ISBN, or the item that
 `intake._title_holder` finds. A printed ISBN buys a book wish only when the row's title fits it
 (`titles_agree`, and neither `record_names_another_volume` nor
 `another_of_the_series`): a misread digit can give the valid ISBN of another volume. These pass a
-title without a subtitle, so when only the row's title goes on ("Dune: House Atreides" for the
-wish "Dune", `title_match.only_first_goes_on`), the wish is not bought if the authors differ. Nor
+title without a subtitle, so when only the row's title goes on ("Dune: House Atreides" or
+"Dune (House Atreides)" for the wish "Dune", `title_match.only_first_goes_on`), the wish is not bought if the authors differ. Nor
 is it if the wish is named like its series, unless both name the same volume.
 `intake._isbn_holder` compares all of this, so every look by ISBN gets the same answer. It reads
 the row's own authors, never a looked-up one: that lookup used the doubted ISBN and would name

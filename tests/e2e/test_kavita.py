@@ -93,6 +93,7 @@ def _set_up(page, shelf, kavita):
         assert answer.json()["ok"] is True
 
 
+@pytest.mark.firefox
 def test_the_card_from_the_first_key_to_the_first_sync(page, shelf, kavita):
     card = _open_card(page, shelf)
     status = page.locator("#kavita-status")

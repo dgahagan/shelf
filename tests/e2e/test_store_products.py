@@ -72,6 +72,7 @@ def _results(pg):
     return pg.locator("#title-results li")
 
 
+@pytest.mark.firefox
 def test_products_and_titles_with_no_connection(shop, browser, setup_admin):
     with _cuttable(shop) as (server, cut):
         ctx = browser.new_context(locale="en-US", viewport={"width": 390, "height": 844})

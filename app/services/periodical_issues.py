@@ -61,8 +61,8 @@ class Filed(NamedTuple):
     joined: bool = False
 
 
-def title_of(publication: str, issue: Issue) -> str:
-    """The item title: "Journal — Vol. 2 No. 1", else the date, else the publication."""
+def name_of(issue: Issue) -> str:
+    """What tells an issue from the others: "Vol. 2 No. 1", else the date, else nothing."""
     if issue.issue_number:
         name = f"No. {issue.issue_number}"
         if issue.volume:
@@ -71,6 +71,12 @@ def title_of(publication: str, issue: Issue) -> str:
         name = ", ".join(filter(None, (
             f"Vol. {issue.volume}" if issue.volume else "",
             issue.cover_date_label or issue.issue_date)))
+    return name
+
+
+def title_of(publication: str, issue: Issue) -> str:
+    """The item title: "Journal — Vol. 2 No. 1", else the date, else the publication."""
+    name = name_of(issue)
     return f"{publication.strip()} — {name}" if name else publication.strip()
 
 
@@ -86,6 +92,19 @@ def check_typed(issue: Issue) -> None:
             raise ValueError(i18n.gettext("The issue date is not a valid date.")) from None
 
 
+def choice_of(row: dict) -> str:
+    """One of `issues_to_ask_about` in the card's list. What tells the issues apart
+    comes first: a closed list on a phone cuts the end off."""
+    name = name_of(_stored(row))
+    day = row["cover_date_label"] or row["issue_date"]
+    title = row["title"].removesuffix(f" — {name}")
+    return " · ".join(filter(None, (
+        name, None if day and day in name else day,
+        i18n.gettext("in Trash") if row["trashed"] else None,
+        i18n.gettext("On your wishlist") if row["wished"] else None,
+        row["location_name"], f"{title}: {row['theme']}" if row["theme"] else title)))
+
+
 def title_with_issn(db, issn: str | None) -> str | None:
     """The title of the publication here that has this ISSN."""
     row = issn and db.execute(
@@ -93,10 +112,15 @@ def title_with_issn(db, issn: str | None) -> str | None:
     return row["title"] if row else None
 
 
+def is_other_title(known: str | None, title: str) -> bool:
+    """Whether `title` is not that of the publication here with the typed ISSN (`title_with_issn`)."""
+    return bool(known) and word_search.fold(known) != word_search.fold(title)
+
+
 def refuse_other_title(db, *, title: str, issn: str | None) -> None:
     """Refuse (`ValueError`) the ISSN of a publication here with a title that is not its own."""
     known = title_with_issn(db, issn)
-    if known and word_search.fold(known) != word_search.fold(title):
+    if is_other_title(known, title):
         raise ValueError(i18n.gettext(
             "The ISSN %(issn)s belongs to “%(title)s”. Correct the ISSN or the title.")
             % {"issn": issn, "title": known})

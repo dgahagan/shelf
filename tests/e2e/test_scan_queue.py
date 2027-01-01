@@ -145,6 +145,7 @@ EventTarget.prototype.dispatchEvent = function (evt) {
 
 
 @pytest.mark.parametrize("by", ["enter", "button"])
+@pytest.mark.firefox
 def test_a_scan_does_not_go_out_inside_the_submit_event(scan_at, where, by):
     pg = scan_at(where)
     pg.evaluate("() => {" + _NO_NESTED_SUBMIT + "}")
@@ -169,6 +170,7 @@ def test_a_scan_does_not_go_out_inside_the_submit_event(scan_at, where, by):
 
 
 @pytest.mark.parametrize("typed_before_reply", [13, 6])
+@pytest.mark.firefox
 def test_a_second_hardware_scan_is_sent(scan_at, where, typed_before_reply):
     """The field is focused once: a scanner never clicks back into it."""
     pg = scan_at(where)
@@ -201,6 +203,7 @@ def test_control_two_slow_scans_are_both_sent(scan_at, where):
     assert held.sent() == [A, B]
 
 
+@pytest.mark.firefox
 def test_scans_go_out_one_at_a_time_in_scan_order(scan_at, where):
     pg = scan_at(where)
     held = Held(pg, where)
@@ -338,6 +341,7 @@ def test_an_empty_submit_sends_nothing(scan_at, where):
     (SCAN, "Move", "Select a location first"),
     (FILL, None, "Choose a shelf location first"),
 ], ids=["lend", "move", "shelf_fill"])
+@pytest.mark.firefox
 def test_a_refused_scan_stays_in_the_field(scan_at, where, mode, words):
     pg = scan_at(where)
     held = Held(pg, where)
@@ -544,6 +548,7 @@ def test_an_error_card_is_an_answer(scan_at, where):
     _status(pg, "")
 
 
+@pytest.mark.firefox
 def test_send_again_keeps_the_order_and_the_settings(scan_at, where, shelf_id, other_shelf):
     pg = scan_at(where)
     held = Held(pg, where)
@@ -2179,6 +2184,7 @@ def test_the_other_block_comes_into_view_after_a_refused_add(
     _assert_in_view(pg, _elsewhere(pg))
 
 
+@pytest.mark.firefox
 def test_a_refused_camera_scan_does_not_scroll_the_page(scan_at, live_server, second_user):
     """The overlay covers the page, and says why."""
     pg = scan_at(SCAN)
@@ -2192,8 +2198,10 @@ def test_a_refused_camera_scan_does_not_scroll_the_page(scan_at, live_server, se
     _on_scan(pg, SCAN)
     expect(_overlay(pg).get_by_text(OTHER, exact=True)).to_be_visible()
     expect(_elsewhere(pg)).to_be_visible()
-    # The block above makes the page longer, and the browser keeps what is on screen.
-    assert _box(search) == before
+    # The block above makes the page longer by some 80 pixels, and the browser keeps
+    # what is on screen: Chromium to the pixel, Firefox 2 pixels lower. Nobody sees
+    # that, and here the camera covers the page.
+    assert _box(search) == pytest.approx(before, abs=3)
 
 
 def _far_below(pg, where, card):

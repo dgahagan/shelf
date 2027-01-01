@@ -52,6 +52,7 @@ def _open_users_tab(page, live_server):
     page.get_by_role("button", name="Users").click()
 
 
+@pytest.mark.firefox
 def test_add_user_succeeds(live_server, authed_page):
     """Filling in the Add User form creates the user and lists it."""
     _open_users_tab(authed_page, live_server)
@@ -270,6 +271,7 @@ def test_borrower_delete_confirm_dismiss_keeps_the_borrower(live_server, authed_
     )
 
 
+@pytest.mark.firefox
 def test_borrower_delete_confirm_accept_removes_the_borrower(live_server, authed_page):
     """Accepting the confirm must actually delete the borrower."""
     name = "E2E Accept Borrower"
@@ -464,10 +466,10 @@ def test_openai_address_refusal_shows_while_another_provider_is_chosen(server_fa
 
 @pytest.mark.parametrize("faulty", ["ollama", "openai"])
 def test_image_size_refusal_comes_into_view_while_its_provider_is_hidden(server_factory, browser, faulty):
-    """A hidden provider's size still posts (G90), so its refusal must show
-    outside that provider's fields. The card is far down a tab that is not the
-    remembered one, so the page must also open there. Own server: it stores
-    vision settings."""
+    """The page that opens after a plain save shows the stored provider again, so
+    the refusal must show outside the fields of the refused one. The card is far
+    down a tab that is not the remembered one, so the page must also open there.
+    Own server: it stores vision settings."""
     server = server_factory()
     base_url = server["url"]
     credentials = _run_setup_wizard(browser, base_url)
@@ -500,8 +502,6 @@ def test_image_size_refusal_comes_into_view_while_its_provider_is_hidden(server_
     before = stored()
     provider.select_option(faulty)
     size.fill("2")
-    provider.select_option("anthropic")
-    expect(size).to_be_hidden()
     expect(refusal).to_have_count(0)
     # Another window can leave a different tab remembered.
     page.evaluate("localStorage.setItem('shelf_settings_tab', 'library')")
@@ -596,9 +596,9 @@ def _edit_vision(form, values):
     form.locator("#vision_provider").select_option(values["vision_provider"])
 
 
-def _press_save_by_keyboard(page, form):
-    """Tab from the last Ollama field, the control before Save."""
-    last = form.locator("#ollama_ingest_long_edge")
+def _press_save_by_keyboard(page, form, provider="ollama"):
+    """Tab from the last field of the chosen provider, the control before Save."""
+    last = form.locator(f"#{provider}_ingest_long_edge")
     # Its fields show a moment after the provider is chosen, and `focus` on a
     # hidden field does nothing.
     expect(last).to_be_visible()
@@ -635,7 +635,7 @@ def test_a_refused_vision_save_keeps_every_edit(vision_card, case):
     server, page, form = vision_card
     before = _vision_rows(server)
     values = {
-        "vision_provider": "ollama", "anthropic_vision_model": "claude-new",
+        "vision_provider": "openai" if case == "openai" else "ollama", "anthropic_vision_model": "claude-new",
         "openai_base_url": "https://other.example/v1", "openai_vision_model": "gpt-new",
         "openai_ingest_long_edge": "1536", "ollama_url": "http://new.example:11434",
         "ollama_model": "gemma-new", "ollama_ingest_long_edge": "896",
@@ -655,7 +655,7 @@ def test_a_refused_vision_save_keeps_every_edit(vision_card, case):
     _edit_vision(form, values)
 
     with page.expect_response("**/api/settings/vision") as answer:
-        save = _press_save_by_keyboard(page, form)
+        save = _press_save_by_keyboard(page, form, values["vision_provider"])
     body = answer.value.text()
     for key in ("sk-ant", "sk-oai"):
         assert key not in body
@@ -676,7 +676,7 @@ def test_a_refused_vision_save_keeps_every_edit(vision_card, case):
     assert edges["bar"] <= edges["top"] < edges["bottom"] <= edges["height"], edges
     assert 0 <= edges["save"] - edges["bottom"] < 30, edges
 
-    expect(form.locator("#vision_provider")).to_have_value("ollama")
+    expect(form.locator("#vision_provider")).to_have_value(values["vision_provider"])
     for name in VISION_TEXT_FIELDS:
         expect(form.locator(f"#{name}")).to_have_value(values[name])
     expect(form.locator(typed_in)).to_have_value(typed)
@@ -690,12 +690,10 @@ def test_a_refused_vision_save_keeps_every_edit(vision_card, case):
         form.locator("[name=clear_openai_api_key]").check()
         form.locator("#vision_provider").select_option("ollama")
     else:
-        form.locator("#vision_provider").select_option(case)
         form.locator(f"#{case}_ingest_long_edge").fill(good)
-        form.locator("#vision_provider").select_option("ollama")
         values[f"{case}_ingest_long_edge"] = good
     with page.expect_navigation():
-        _press_save_by_keyboard(page, form)
+        _press_save_by_keyboard(page, form, values["vision_provider"])
     expect(form.locator("#ollama_model")).to_have_value("gemma-new")
     after = _vision_rows(server)
     for name in ("vision_provider", *VISION_TEXT_FIELDS):
@@ -707,6 +705,20 @@ def test_a_refused_vision_save_keeps_every_edit(vision_card, case):
     expect(form.get_by_role("alert")).to_have_count(0)
     for name in ("anthropic_api_key", "openai_api_key"):
         expect(form.locator(f"#{name}")).to_have_value("")
+
+
+def test_a_bad_image_size_of_a_provider_you_left_does_not_stop_the_save(vision_card):
+    server, page, form = vision_card
+    before = _vision_rows(server)
+    _edit_vision(form, {"vision_provider": "ollama", "ollama_model": "gemma-new", "openai_ingest_long_edge": "2"})
+    expect(form.locator("#openai_ingest_long_edge")).to_be_hidden()
+    with page.expect_navigation():
+        form.get_by_role("button", name="Save").click()
+    expect(form.locator("#vision_provider")).to_have_value("ollama")
+    expect(form.get_by_role("alert")).to_have_count(0)
+    after = _vision_rows(server)
+    assert (after["vision_provider"], after["ollama_model"]) == ("ollama", "gemma-new")
+    assert after["openai_ingest_long_edge"] == before["openai_ingest_long_edge"]
 
 
 def _refusal_at_the_edge(page, card, edge):
@@ -1153,7 +1165,8 @@ def _fill_card(page, values):
             field.fill(value)
 
 
-@pytest.mark.parametrize("card", SENTENCE_CARDS)
+@pytest.mark.parametrize("card", [
+    pytest.param(card, marks=pytest.mark.firefox if card == "lending" else ()) for card in SENTENCE_CARDS])
 def test_a_refused_card_keeps_its_edits_and_shows_why_above_save(own_settings, card):
     server, page = own_settings
     tab, bad, others, good, says = SENTENCE_CARDS[card]

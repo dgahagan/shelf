@@ -527,8 +527,8 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
             "AND household_id = (SELECT household_id FROM temp._scope) ORDER BY deleted_at IS NOT NULL, id LIMIT 1",
             (media, isbn13, isbn10),
         ).fetchone()
-        # An old item can hold the ISBN with white space around it, which only
-        # the pairing's read finds. A live one still goes before Trash.
+        # An old item can hold the ISBN with hyphens or spaces, which only the
+        # pairing's read finds. A live one still goes before Trash.
         if answer is not None and (existing is None or (
                 existing["deleted_at"] is not None and not answer.item.trashed)):
             existing = _paired_item(db, answer)
@@ -629,11 +629,16 @@ def import_row(db, row: dict, *, normalize: Callable[[dict], dict], mode: str,
             state_fields["reading_status"] = norm["reading_status"]
         if norm["date_finished"] is not None:
             state_fields["date_finished"] = norm["date_finished"]
+        loc_id = locs.ensure(norm["location"]) if norm.get("location") else None
+        # A row that makes the item owned names the shelf in the same write, so
+        # that a copy already there leads and the first copy stays where it is
+        # (`item_copies.lead_with_copy_at`).
+        if generic and loc_id is not None and state_fields.get("owned"):
+            state_fields["location_id"] = loc_id
         if state_fields:
             item_write.update_item_fields(db, existing["id"], state_fields)
         # After the state above: a location makes a first copy only for an
         # owned item, so the row's own ownership has to be settled by now.
-        loc_id = locs.ensure(norm["location"]) if norm.get("location") else None
         update_from_row(
             db, existing["id"], norm,
             generic=generic, location_id=loc_id, twins=twins, keep_year=keep_year,

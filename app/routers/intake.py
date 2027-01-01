@@ -30,7 +30,8 @@ from app.services import national
 from app.services import item_add, item_write, lists
 from app.services import tags as tags_svc
 from app.services.title_match import (
-    another_of_the_series, has_subtitle, key_numbers, name_one_volume, named_like_its_series,
+    another_of_the_series, ends_in_a_name, has_subtitle, key_numbers, name_one_volume,
+    named_like_its_series,
     names, only_first_goes_on, record_names_another_volume, title_key, titles_agree,
     titles_match_exactly)
 from app.services.item_write import ItemValueError, insert_item
@@ -165,19 +166,42 @@ class IntakeConfirm(BaseModel):
     tags: list[str] = []
 
 
-class _OtherWish(NamedTuple):
-    """A wish that holds a row's printed ISBN but seems to be for another book."""
+class _OtherBook(NamedTuple):
+    """A wish, or an item in Trash, that holds a row's printed ISBN but seems to
+    be another book."""
     id: int
     title: str  # with its separate subtitle
+    in_trash: bool = False
+
+
+def _seems_another_book(held, *, printed_beside: str, authors: str) -> bool:
+    """Whether `held`, the item that holds a printed ISBN, is not the book that the
+    row's title names. `_isbn_holder` says how the two are compared."""
+    title, subtitle, series = held["title"], held["subtitle"], held["series_name"]
+    full_title = names(title, subtitle)[-1]
+    if (not titles_agree(printed_beside, title)
+            or record_names_another_volume(printed_beside, title, subtitle)
+            or another_of_the_series(printed_beside, full_title)):
+        return True
+    if only_first_goes_on(printed_beside, full_title, series):
+        if ends_in_a_name(printed_beside, series) or (
+                named_like_its_series(full_title, series)
+                and not name_one_volume(printed_beside, full_title, series)):
+            return True
+        ours, theirs = ([a.name for a in authors_svc.parse(text)]
+                        for text in (authors, held["authors"]))
+        if ours and theirs and not any(authors_svc.matches(o, t) for o in ours for t in theirs):
+            return True
+    return False
 
 
 def _isbn_holder(db, isbn13: str, media_type: str, *,
-                 printed_beside: str | None, authors: str) -> int | _OtherWish | None:
+                 printed_beside: str | None, authors: str) -> int | _OtherBook | None:
     """The live item of this type stored under any form of the ISBN, if any.
 
     `printed_beside` is the row's title when the ISBN was printed on the book,
     and None when a lookup supplied it. Printed digits can be misread, so a
-    wished book that the title does not name comes back as an `_OtherWish`,
+    wished book that the title does not name comes back as an `_OtherBook`,
     which must not be bought. The titles are compared as a catalogue record's
     are after the lookup, but more strictly, because a wish bought by mistake is
     worse than a question. Two different subtitles are two books. When only the
@@ -194,24 +218,34 @@ def _isbn_holder(db, isbn13: str, media_type: str, *,
     if (printed_beside is None or media_type not in BOOK_SEARCH_MEDIA_TYPES
             or not lists.is_member(db, lists.WISHLIST, row["id"])):
         return row["id"]
-    title, subtitle, wish_authors, series = db.execute(
+    wish = db.execute(
         "SELECT title, subtitle, authors, series_name FROM items_live WHERE id = ?",
         (row["id"],)).fetchone()
-    full_title = names(title, subtitle)[-1]
-    other_wish = _OtherWish(row["id"], full_title)
-    if (not titles_agree(printed_beside, title)
-            or record_names_another_volume(printed_beside, title, subtitle)
-            or another_of_the_series(printed_beside, full_title)):
-        return other_wish
-    if only_first_goes_on(printed_beside, full_title, series):
-        if (named_like_its_series(full_title, series)
-                and not name_one_volume(printed_beside, full_title, series)):
-            return other_wish
-        ours, theirs = ([a.name for a in authors_svc.parse(text)]
-                        for text in (authors, wish_authors))
-        if ours and theirs and not any(authors_svc.matches(o, t) for o in ours for t in theirs):
-            return other_wish
+    if _seems_another_book(wish, printed_beside=printed_beside, authors=authors):
+        return _OtherBook(row["id"], names(wish["title"], wish["subtitle"])[-1])
     return row["id"]
+
+
+def _other_book_in_trash(db, isbn13: str, media_type: str, *,
+                         printed_beside: str, authors: str) -> _OtherBook | None:
+    """The item in Trash that an add with this printed ISBN would bring back, when
+    it seems to be another book than the one in the photo.
+
+    Asked only when no lookup knew the ISBN: a catalogue that names the row's
+    title for it is better evidence than the stored title, which may be edited.
+    """
+    if media_type not in BOOK_SEARCH_MEDIA_TYPES:
+        return None
+    held = item_write.trashed_holder(db, {"isbn": isbn13, "media_type": media_type})
+    if held is None or not _seems_another_book(held, printed_beside=printed_beside, authors=authors):
+        return None
+    return _OtherBook(held["id"], names(held["title"], held["subtitle"])[-1], in_trash=True)
+
+
+class _EditionInTrash(NamedTuple):
+    """A skip because the library holds the book, while the edition in the photo is
+    in Trash and stays there."""
+    reason: str
 
 
 class _TitleHolder(NamedTuple):
@@ -301,25 +335,27 @@ def _skip_reason(db, item_id: int, reason: str, *, firm: bool, owned: bool,
     return reason
 
 
-def _answer_other_wish(db, wish: _OtherWish, title: str, authors: str, media_type: str, *,
+def _answer_other_book(db, other: _OtherBook, title: str, authors: str, media_type: str, *,
                        lookup_authors: str | None, owned: bool,
-                       location_id: int | None) -> str | _OtherWish:
-    """Answer a row whose printed ISBN is that of `wish`, as if none had been
+                       location_id: int | None) -> str | _OtherBook:
+    """Answer a row whose printed ISBN is that of `other`, as if none had been
     printed: the reason to skip it when its title and authors find an item, else
-    `wish`, and the person checks the row."""
+    `other`, and the person checks the row."""
     holder = _title_holder(db, title, authors, media_type, None, lookup_authors=lookup_authors)
     if holder is None:
-        return wish
+        return other
     return _skip_reason(db, holder.id, i18n.gettext("already in library"), firm=holder.may_buy,
                         owned=owned, location_id=location_id)
 
 
 def _answer_held(db, title: str, authors: str, media_type: str, printed_isbn13: str | None,
                  *, owned: bool, location_id: int | None,
-                 lookup_authors: str | None = None) -> str | _OtherWish | None:
+                 lookup_authors: str | None = None) -> str | _EditionInTrash | _OtherBook | None:
     """Answer a row the library already holds, by printed ISBN or by title and
     authors, and return why it is skipped; None when neither finds an item. An
-    `_OtherWish` when only the ISBN finds one, and it is a wish for another book.
+    `_OtherBook` when only the ISBN finds one, and it is a wish for another book. An
+    `_EditionInTrash` when the title finds a live item and the printed ISBN one in
+    Trash, unless that one seems to be another book.
 
     Asked before the lookups and again before each insert, and declared once so
     the two cannot drift. The second time, `lookup_authors` is what the lookup
@@ -331,10 +367,17 @@ def _answer_held(db, title: str, authors: str, media_type: str, printed_isbn13: 
     """
     by_isbn = (_isbn_holder(db, printed_isbn13, media_type, printed_beside=title, authors=authors)
                if printed_isbn13 else None)
-    if isinstance(by_isbn, _OtherWish):
-        return _answer_other_wish(db, by_isbn, title, authors, media_type,
+    if isinstance(by_isbn, _OtherBook):
+        return _answer_other_book(db, by_isbn, title, authors, media_type,
                                   lookup_authors=lookup_authors, owned=owned,
                                   location_id=location_id)
+    in_trash = (item_write.trashed_holder(db, {"isbn": printed_isbn13, "media_type": media_type})
+                if printed_isbn13 and by_isbn is None else None)
+    if (in_trash and media_type in BOOK_SEARCH_MEDIA_TYPES
+            and _seems_another_book(in_trash, printed_beside=title, authors=authors)):
+        in_trash = None
+    if in_trash:  # it knows the author of its title when the photo and the lookup do not
+        lookup_authors = lookup_authors or in_trash["authors"]
     by_title = _title_holder(db, title, authors, media_type, printed_isbn13,
                              lookup_authors=lookup_authors)
     if by_isbn is None and by_title is None:
@@ -342,7 +385,10 @@ def _answer_held(db, title: str, authors: str, media_type: str, printed_isbn13: 
     reason = (i18n.gettext("already in library") if by_title is not None
               else i18n.gettext("ISBN already in library"))
     holder, firm = by_title if by_isbn is None else (by_isbn, True)
-    return _skip_reason(db, holder, reason, firm=firm, owned=owned, location_id=location_id)
+    answer = _skip_reason(db, holder, reason, firm=firm, owned=owned, location_id=location_id)
+    if in_trash and answer == reason:
+        return _EditionInTrash(i18n.gettext("already in library; this edition is in Trash"))
+    return answer
 
 
 def _answer_held_as_catalogued(
@@ -371,9 +417,9 @@ def _answer_held_as_catalogued(
 
 def _answer_lost_race(isbn13: str | None, title: str, authors: str, media_type: str, *,
                       printed: bool, lookup_authors: str | None, firm: bool, owned: bool,
-                      location_id: int | None) -> str | _OtherWish | None:
+                      location_id: int | None) -> str | _OtherBook | None:
     """Why an insert that raised `IntegrityError` is a skip, or None when no
-    other item holds its ISBN and the error must propagate. An `_OtherWish` as
+    other item holds its ISBN and the error must propagate. An `_OtherBook` as
     in `_answer_held`, when the ISBN was `printed` on the book.
 
     Call it after the insert's own block has closed: that block's rollback
@@ -388,18 +434,23 @@ def _answer_lost_race(isbn13: str | None, title: str, authors: str, media_type: 
                               authors=authors)
         if holder is None:
             return None
-        if isinstance(holder, _OtherWish):
-            return _answer_other_wish(db, holder, title, authors, media_type,
+        if isinstance(holder, _OtherBook):
+            return _answer_other_book(db, holder, title, authors, media_type,
                                       lookup_authors=lookup_authors, owned=owned,
                                       location_id=location_id)
         return _skip_reason(db, holder, i18n.gettext("ISBN already in library"),
                             firm=firm, owned=owned, location_id=location_id)
 
 
-def _not_added(title: str, answer: str | _OtherWish) -> tuple[str, dict, None]:
+def _not_added(title: str, answer: str | _EditionInTrash | _OtherBook) -> tuple[str, dict, None]:
     """What `_confirm_one` returns for a row that a held item answered."""
-    if isinstance(answer, _OtherWish):
-        return "to_check", {"title": title, "wish": answer._asdict()}, None
+    if isinstance(answer, _OtherBook):
+        return "to_check", {
+            "title": title,
+            "trashed" if answer.in_trash else "wish": {"id": answer.id, "title": answer.title},
+        }, None
+    if isinstance(answer, _EditionInTrash):
+        return "skipped", {"title": title, "reason": answer.reason, "in_trash": True}, None
     return "skipped", {"title": title, "reason": answer}, None
 
 
@@ -412,8 +463,8 @@ async def _confirm_one(
 
     Returns (status, entry, item_id) where status is "added", "skipped" or
     "to_check" and item_id is the new row's id (None unless added). "to_check"
-    is a row whose printed ISBN is that of a wish for another book: nothing is
-    written, and the person decides. Numbered steps below match the plan; step 2
+    is a row whose printed ISBN is that of a wish for another book, or of another
+    book in Trash: nothing is written, and the person decides. Numbered steps below match the plan; step 2
     is deliberately left empty for T6's ISBN-first cascade.
     """
     title = book.title.strip()
@@ -681,14 +732,25 @@ async def _confirm_one(
                     db, isbn13, media_type,
                     printed_beside=book.title.strip() if printed_isbn13 else None,
                     authors=book.authors or "")
-                if isinstance(holder, _OtherWish):
-                    return _not_added(title, _answer_other_wish(
+                if isinstance(holder, _OtherBook):
+                    return _not_added(title, _answer_other_book(
                         db, holder, book.title.strip(), book.authors or "", media_type,
                         lookup_authors=meta.get("authors"), owned=owned, location_id=location_id))
                 if holder is not None:
                     return _not_added(title, _skip_reason(
                         db, holder, i18n.gettext("ISBN already in library"),
                         firm=isbn_is_firm, owned=owned, location_id=location_id))
+
+            # 4b. No live item holds the ISBN, so the insert would bring back one
+            # from Trash. Nothing but the printed digits speaks for it here.
+            if printed_isbn13:
+                other = _other_book_in_trash(
+                    db, printed_isbn13, media_type,
+                    printed_beside=book.title.strip(), authors=book.authors or "")
+                if other is not None:
+                    return _not_added(title, _answer_other_book(
+                        db, other, book.title.strip(), book.authors or "", media_type,
+                        lookup_authors=meta.get("authors"), owned=owned, location_id=location_id))
 
             # 5. Insert.
             item_id = insert_item(

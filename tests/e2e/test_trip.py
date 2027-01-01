@@ -378,6 +378,27 @@ def test_a_book_lent_out_meanwhile_is_named_above_the_list(shelf, width):
     assert_page_clean(page)
 
 
+@pytest.mark.parametrize("width", [390, 1280])
+def test_a_very_long_title_does_not_fill_the_line_above_the_list(shelf, width):
+    """Two lines for each name, and short names still share a line."""
+    ids = shelf.books("W" * 1000, "Emma", "Dune", listed=False)
+    shelf.run("INSERT INTO borrowers (name) VALUES ('Sam')")
+    for item in ids:
+        shelf.run("INSERT INTO checkouts (item_id, borrower_id) SELECT ?, MAX(id) FROM borrowers", item)
+    left = ",".join(map(str, ids))
+    page = shelf.page(f"/trip?left_out={left}", viewport={"width": width, "height": 844})
+    for path, line in ((f"/trip?left_out={left}", "trip-left-out"),
+                       (f"/trip?plan=1&item_ids={ids[0]}&item_ids={ids[1]}&item_ids={ids[2]}", "trip-dropped")):
+        page.goto(shelf.url + path)
+        names = page.get_by_test_id(line).locator("span")
+        expect(names).to_have_count(3)
+        heights = [n.bounding_box()["height"] for n in names.all()]
+        assert heights[1] == heights[2] and heights[0] <= 2 * heights[1] + 1, heights
+        assert names.nth(1).bounding_box()["y"] == names.nth(2).bounding_box()["y"]
+        assert page.evaluate(OVERFLOW) <= 0
+    assert_page_clean(page)
+
+
 def test_a_search_keeps_the_ticks_and_add_takes_them_all(shelf):
     first, second, third, other = shelf.books("Alpha", "Beta", "Gamma", "Delta", listed=False)
     page = shelf.page("/trip?plan=1", **PHONE)

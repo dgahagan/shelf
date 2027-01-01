@@ -789,6 +789,14 @@ class TestRetryCover:
         _assert_found_cover(item_id)
 
     @pytest.mark.parametrize("kind", [{"isbn": OLD}, DISC], ids=["book", "dvd"])
+    def test_a_cover_dropped_because_the_item_changed_is_told(self, editor_client, db, monkeypatch, kind):
+        item_id = _item(db, **kind)
+        _fetches(monkeypatch, item_id, _set(NO_COVER))
+        r = editor_client.post(f"/api/items/{item_id}/retry-cover")
+        assert r.json()["message"].startswith("The item was changed during the search")
+        _assert_no_cover(item_id)
+
+    @pytest.mark.parametrize("kind", [{"isbn": OLD}, DISC], ids=["book", "dvd"])
     def test_a_full_disk_is_no_cover(self, editor_client, db, monkeypatch, kind):
         item_id = _item(db, **kind)
         _fetches(monkeypatch, item_id)

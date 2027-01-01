@@ -19,7 +19,7 @@ from typing import Any
 
 from app import household, i18n
 from app.config import MEDIA_TYPES
-from app.services import isbn as isbn_svc, series_defaults
+from app.services import isbn as isbn_svc, isbn_holder, series_defaults
 from app.services.item_write import IdentifierInTrash, insert_item, update_item_fields
 
 KOMGA_KINDS = frozenset({"comic", "manga"})
@@ -84,12 +84,8 @@ def _existing_record(db, komga_id: str):
 
 
 def _isbn_match(db, isbn: str | None, media_type: str):
-    if not isbn:
-        return None
-    return db.execute(
-        "SELECT * FROM items_live WHERE isbn = ? AND media_type = ? ORDER BY id LIMIT 1",
-        (isbn, media_type),
-    ).fetchone()
+    """The live item that holds the ISBN, in whichever form it was stored."""
+    return isbn_holder.live_item(db, isbn, media_type) if isbn else None
 
 
 def _provider_fields(candidate: dict[str, Any], media_type: str) -> dict[str, Any]:

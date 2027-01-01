@@ -65,7 +65,8 @@ async def trip_page(request: Request, plan: str = "", q: str = "", show_all: str
     same form and drops the search words.
 
     `left_out` is what an add could not put on the list (`_to_the_list`). The page
-    names those above the list, except one that is listed by now."""
+    names those above the list, except one that is listed or can be packed by now:
+    the address stays, and a reload must not repeat what is no longer true."""
     q = "" if show_all else q.strip()[:_QUERY_MAX]
     lending, series = feature_enabled("lending"), feature_enabled("series")
     ticked = [i for i in map(_id, request.query_params.getlist("item_ids")) if i]
@@ -81,6 +82,8 @@ async def trip_page(request: Request, plan: str = "", q: str = "", show_all: str
             rows = trip.listing(db, lending=lending)
             listed = {r["id"] for r in rows}
             left = [i for i in map(_id, left_out.split(",")) if i and i not in listed]
+            packable = {r["id"] for r in trip.chosen(db, left, lending=lending)}
+            left = [i for i in left if i not in packable]
             context["dropped"], context["gone"] = trip.dropped(db, left)
             context.update(rows=rows, counts=trip.counts(db), in_trash=0 if rows else trip.in_trash(db))
     return _render(request, "trip.html", **context)

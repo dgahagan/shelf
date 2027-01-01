@@ -798,19 +798,47 @@ def dark_by_default(browser):
     return browser
 
 
-@pytest.fixture(scope="session")
-def browser(playwright_instance):
-    """Headless Chromium browser, shared across session. Its device is dark."""
-    b = playwright_instance.chromium.launch(
-        headless=True,
-        # Grant getUserMedia without a prompt and back it with Chromium's
-        # synthetic video device, so the camera-path tests can actually start
-        # a stream. Inert for every test that never calls getUserMedia.
-        args=[
+# The engine the suite runs in: E2E_BROWSER=firefox, or Chromium when it is not set.
+# Firefox runs the tests marked `firefox` (`make test-e2e-firefox`). Both engines get
+# a camera that needs no permission and shows a made-up picture, so the camera-path
+# tests can start a stream. Inert for every test that never calls getUserMedia.
+# Headless Firefox also reports no mouse, and Shelf asks which pointer a device has:
+# 6 is a fine pointer that can hover, as on a desktop and in headless Chromium. It
+# loads no tab icon, as headless Chromium: Playwright leaves that request out of its
+# idle count only when the address ends in /favicon.ico, and with any other name a
+# wait for `networkidle` sometimes never ended.
+_ENGINES = {
+    "chromium": {
+        "args": [
             "--use-fake-ui-for-media-stream",
             "--use-fake-device-for-media-stream",
         ],
-    )
+    },
+    "firefox": {
+        "firefox_user_prefs": {
+            "media.navigator.permission.disabled": True,
+            "media.navigator.streams.fake": True,
+            "browser.chrome.site_icons": False,
+            "ui.primaryPointerCapabilities": 6,
+            "ui.allPointerCapabilities": 6,
+        },
+    },
+}
+
+
+def engine_name(env=os.environ) -> str:
+    """The engine E2E_BROWSER names. A misspelt name stops the run: it must not pass in Chromium."""
+    name = env.get("E2E_BROWSER") or "chromium"
+    if name not in _ENGINES:
+        raise pytest.UsageError(f"E2E_BROWSER must be one of {', '.join(_ENGINES)}, not {name!r}")
+    return name
+
+
+@pytest.fixture(scope="session")
+def browser(playwright_instance):
+    """One headless browser, shared across the session. Its device is dark."""
+    name = engine_name()
+    b = getattr(playwright_instance, name).launch(headless=True, **_ENGINES[name])
     yield dark_by_default(b)
     b.close()
 
@@ -1455,6 +1483,7 @@ _STILL_RUNNING_AFTER = 300
 
 
 def pytest_configure(config):
+    engine_name()  # a wrong E2E_BROWSER stops the run here, before any test
     _CONFIG[:] = [config]
     config.stash[_ENV_RETRY_LINES_KEY] = []
     still_running.register(config, _STILL_RUNNING_AFTER, lambda: _TEST_PAGES)

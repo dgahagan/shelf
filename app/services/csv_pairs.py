@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 
 from app.services import csv_import, digitization, import_pairs, reading_imports, title_pairs
+from app.services import isbn as isbn_svc
 from app.services.import_pairs import FilePairs, FileRow, Settled
 from app.services.title_pairs import MATCH, Answer, Item, Row
 
@@ -46,6 +47,13 @@ def pair_file(db, rows: Sequence[tuple[int, dict]], *, fmt: str,
     its item to it."""
     generic = fmt == reading_imports.GENERIC
     library = import_pairs.read_library(db)
+    # By the canonical ISBN: an old item can store it as ISBN-10, or with
+    # hyphens or spaces. Built once, so a row costs no read of its own.
+    by_number: dict[tuple, list[Item]] = {}
+    for item in library.items.values():
+        if item.isbn:
+            number = isbn_svc.canonical_isbn_pair(item.isbn)
+            by_number.setdefault((number, library.keys[item.id][2]), []).append(item)
     paired: list[FileRow] = []
     settled: list[Settled] = []
     first: dict[tuple, int] = {}
@@ -60,9 +68,8 @@ def pair_file(db, rows: Sequence[tuple[int, dict]], *, fmt: str,
             continue  # import_row raises it again, and the route reports it
         if isbn_pair:
             # No title match reaches an item with a valid ISBN. `import_row`
-            # finds it, and needs this where the stored text has white space.
-            held = [i for form in isbn_pair if form
-                    and (i := library.holding("isbn", form, media)) is not None]
+            # finds it, and needs this where the stored text has other signs in it.
+            held = by_number.get((isbn_pair, media))
             if held:
                 by_isbn[place] = Answer(MATCH, min(held, key=lambda i: (i.trashed, i.id)))
             continue

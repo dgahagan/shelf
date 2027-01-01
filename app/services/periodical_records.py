@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 
 from app import household, i18n
-from app.services import word_search
+from app.services import lists, word_search
 
 
 def normalise_issn(value: str | None) -> str | None:
@@ -344,6 +344,7 @@ def issues_to_ask_about(db, *, title: str | None, issn: str | None, entry: dict,
 
     Those without a barcode, and scanned ones that `could_be_scanned_again`. Each
     has `asks`: whether it can be this issue, so that the confirm needs an answer.
+    Last come those in Trash (`trashed`), by the narrow rule for both kinds.
     """
     asked = []
     for row in _issues_near(db, title=title, issn=issn):
@@ -354,7 +355,9 @@ def issues_to_ask_about(db, *, title: str | None, issn: str | None, entry: dict,
         else:
             row["asks"] = not contradicts(entry, row)
         asked.append(row)
-    return asked
+    return asked + [
+        {**row, "asks": True} for row in _issues_near(db, title=title, issn=issn, trashed=True)
+        if could_be_scanned_again(entry, row, supplement)]
 
 
 def could_be_scanned_again(entry: dict, stored: dict, supplement: str | None) -> bool:
@@ -370,8 +373,9 @@ def could_be_scanned_again(entry: dict, stored: dict, supplement: str | None) ->
                for f in ("volume", "issue_number", "cover_date_label"))
 
 
-def _issues_near(db, *, title: str | None, issn: str | None) -> list[dict]:
-    """Every live issue of the publications that `issues_without_barcode` names."""
+def _issues_near(db, *, title: str | None, issn: str | None, trashed: bool = False) -> list[dict]:
+    """Every live issue of the publications that `issues_without_barcode` names, or
+    every one in Trash, which only a Yes of the person may restore."""
     known = find_publication(db, title=title or "", issn=issn)
     words = _title_words(title)
 
@@ -382,9 +386,12 @@ def _issues_near(db, *, title: str | None, issn: str | None) -> list[dict]:
     wanted = [row["id"] for row in db.execute(
                   "SELECT id, title, issn FROM periodical_publications_live ORDER BY id")
               if row["id"] == known or (not row["issn"] and close(row["title"]))]
-    return [dict(row) for publication_id in wanted for row in db.execute(
-        "SELECT pi.*, i.title, i.subtitle AS theme, l.name AS location_name FROM periodical_issues pi "
-        "JOIN items_live i ON i.id = pi.item_id LEFT JOIN locations_live l ON l.id = i.location_id "
+    join = ("JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope) "
+            "AND i.deleted_at IS NOT NULL" if trashed else "JOIN items_live i ON i.id = pi.item_id")
+    return [{**row, "trashed": trashed} for publication_id in wanted for row in db.execute(
+        f"SELECT pi.*, i.title, i.subtitle AS theme, {lists.WISHLISTED_SQL} AS wished, "
+        f"l.name AS location_name FROM periodical_issues pi {join} "
+        "LEFT JOIN locations_live l ON l.id = i.location_id "
         "WHERE pi.publication_id = ? "
         "ORDER BY i.title COLLATE NOCASE, i.id",
         (publication_id,))]

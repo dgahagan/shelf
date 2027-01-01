@@ -61,6 +61,7 @@ before you go back to `main`.
 | `make test-cov` | Unit suite with line coverage of `app/`, missing lines per file (reports only; not on any gate) |
 | `make test-e2e` | Playwright E2E, serial; starts its own server. `E2E_SHARD=2/6` runs the second of six slices, as CI does |
 | `make test-e2e-par` | The same suite on 8 workers, each with its own server |
+| `make test-e2e-firefox` | The browser tests marked `firefox`, serially, in Firefox. See [Firefox](#firefox) |
 | `make test-sqlite` | The query-plan tests on SQLite 3.45.1, the version on GitHub's runners. Run it before you push a change to SQL, an index or a query-plan test. The first run downloads and builds that version, so it needs `gcc` and the network |
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
@@ -121,9 +122,11 @@ that finds a test that breaks on rows left by a file in another slice. A slice
 on a push or a pull request finds such a clash only between its own files, and
 `make test-e2e-par` only between the files one worker happened to run. A red
 night opens an issue, **Nightly serial E2E run is failing**, or comments on it
-if it is already open; the next green night closes it. It never blocks a
+if it is already open. It never blocks a
 release, so a clash between slices may be found after a tag. Such a fault is
 usually in a test, not in Shelf.
+A second job of that workflow runs a small set of tests in
+[Firefox](#firefox). The issue closes on a night that is green in both.
 
 **Every action in every workflow is pinned by commit SHA**, with its exact
 release (`vX.Y.Z`) in a comment beside it, because a tag can be moved to
@@ -185,6 +188,26 @@ CI does **not** run `make test-contract`, and neither does any gate target.
 The release gate makes no live third-party call — that is a stated invariant
 (`architecture.md`, Testing), and the contract test is the deliberate exception
 that lives outside it.
+
+### Firefox
+
+**A small set of browser tests also runs in Firefox.** Every other run uses
+Chromium. The nightly workflow, `nightly-e2e.yml`, has a second job, `firefox`, that runs
+`make test-e2e-firefox`: the tests marked `@pytest.mark.firefox`. Both jobs report
+to the one issue, which names each engine's result and closes on a night that is
+green in both. A test that is red in Firefox only may be a fault in Shelf.
+
+- To run it here, install the browser once: `python -m playwright install firefox`.
+- `E2E_BROWSER=firefox` chooses the engine for any browser test, marked or not:
+  `E2E_BROWSER=firefox python -m pytest tests/e2e/test_browse.py -q -m e2e`.
+  Not set, it is Chromium. Any other name stops the run.
+- Mark a test when it covers something people do every day, or when it would have
+  caught a fault that only Firefox has. Keep the whole set under ten minutes on
+  GitHub.
+- A test that starts Chromium by itself or uses a Chromium-only feature cannot be
+  marked: one that uses `is_mobile`, the clipboard permission, or the browser's
+  `online` event after `set_offline(False)`, and the ones in `test_copy_buttons.py`.
+- Safari's engine, WebKit, is not run anywhere.
 
 ### Service worker versioning
 
@@ -472,8 +495,9 @@ passes all three. Assert on the heading, row or control the test is named for.
   the block closes (G3). A pre-check placed *before* an outbound lookup is
   allowed to read unlocked, because it only saves a paced request — it must
   decide nothing.
-- **Item routes live in four modules** — `items.py` (scan, CRUD, search,
-  bulk ops), `items_covers.py`, `items_csv.py` and `items_catalog.py` —
+- **Item routes live in five modules** — `items.py` (scan, CRUD, search,
+  bulk ops), `items_covers.py`, `items_covers_bulk.py`, `items_csv.py` and
+  `items_catalog.py` —
   sharing helpers from `items_common.py`. Import that as a *module* and call
   through it; a from-import binds a copy that tests cannot patch. Settings is
   likewise one template per tab under `templates/fragments/settings/`.

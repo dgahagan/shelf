@@ -1434,8 +1434,10 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
 // could not clear, say) never loops; it is forgotten once tag and cookie
 // agree again. The cookie is read as csrf.js reads csrf_token: the first
 // match, which under SHELF_BASE_PATH is the sub-path's own (G163). A page
-// with no tag (signed out) is left alone, and so is the item edit form once something
-// was changed in it: the page says so, and the form can be saved after a switch back.
+// with no tag (signed out) is left alone, and so is a page with typed
+// text that a reload would lose: the item edit form once something was changed in it,
+// and a tag in the field of an item or a series. The page says so, and the text can be
+// saved after a switch back.
 (function () {
     var KEY = 'shelf-reading-as-reloaded';
     var editing = false;  // the item edit form holds changes that a reload would lose
@@ -1445,6 +1447,10 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
             if (evt.target.form && evt.target.form.id === 'item-edit-form') editing = true;
         });
     });
+    function tagTyped() {
+        return Array.from(document.querySelectorAll('form[data-tag-add] input[name=name]'))
+            .some(function (field) { return field.value.trim(); });
+    }
     function cookieReadingAs() {
         var match = document.cookie.split('; ').find(function (r) { return r.startsWith('shelf_reading_as='); });
         return match ? decodeURIComponent(match.split('=')[1]) : '';
@@ -1463,7 +1469,7 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
             // The server still refuses a wrong write.
             if (scansOnlyInMemory()) return;
             var pair = tag + '|' + cookie;
-            if (editing) {
+            if (editing || tagTyped()) {
                 if (told !== pair) showToast(t('“Reading as” was changed in another tab. What you typed is still here. Switch back there to save it, or reload this page to go on without it.'), 'info');
                 told = pair;
                 return;

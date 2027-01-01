@@ -8,6 +8,7 @@ from tests.e2e.conftest import assert_page_clean, attach_page_guard
 pytestmark = pytest.mark.e2e
 
 
+@pytest.mark.firefox
 def test_login_success(live_server, browser, setup_admin):
     """Valid credentials redirect to Home."""
     ctx = browser.new_context()
@@ -25,6 +26,7 @@ def test_login_success(live_server, browser, setup_admin):
         ctx.close()
 
 
+@pytest.mark.firefox
 def test_login_invalid_credentials(live_server, browser, setup_admin):
     """Wrong password shows error, stays on /login."""
     ctx = browser.new_context()
@@ -42,6 +44,7 @@ def test_login_invalid_credentials(live_server, browser, setup_admin):
         ctx.close()
 
 
+@pytest.mark.firefox
 def test_unauthenticated_redirect_to_login(live_server, browser, setup_admin):
     """Unauthenticated request to /browse redirects to /login."""
     ctx = browser.new_context()
@@ -55,6 +58,7 @@ def test_unauthenticated_redirect_to_login(live_server, browser, setup_admin):
         ctx.close()
 
 
+@pytest.mark.firefox
 def test_logout(live_server, authed_page):
     """Logout clears session and redirects to /login."""
     authed_page.goto(f"{live_server['url']}/browse")

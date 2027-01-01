@@ -360,6 +360,28 @@ def sync_primary_location(db, item_id: int, location_id: int | None) -> int | No
     })
 
 
+def lead_with_copy_at(db, item_id: int, location_id: int | None) -> None:
+    """Make the copy at `location_id` the primary one, for an item just bought there.
+
+    Call it before the item's location is written. That write moves the primary copy,
+    and a wish may have kept two: the one on the shelf of the purchase is then the
+    copy meant, and the other stays where it is. Nothing changes when the primary is
+    there already, or no copy is. A missing copy is on no shelf. The lowest number wins.
+    """
+    copies = db.execute(
+        "SELECT id, is_primary FROM copies_live WHERE item_id = ? AND location_id = ? "
+        "AND missing_since IS NULL ORDER BY is_primary DESC, copy_number, id",
+        (item_id, location_id),
+    ).fetchall()
+    if not copies or copies[0]["is_primary"]:
+        return
+    # The old one first: the index allows one primary copy for each item.
+    for primary in db.execute(
+            "SELECT id FROM copies_live WHERE item_id = ? AND is_primary = 1", (item_id,)).fetchall():
+        update_copy(db, primary["id"], {"is_primary": 0})
+    update_copy(db, copies[0]["id"], {"is_primary": 1})
+
+
 def delete_copies_for_item(db, item_id: int) -> int:
     """Remove every copy row for one item, returning how many went.
 

@@ -81,7 +81,7 @@ Shelf changes the item's title and year with the issue only if you have not writ
 
 If an issue you added by hand has a barcode after all, scan it. When you confirm the same volume and number, the same number and year, or the same date, Shelf saves the barcode with your issue and adds no second one. When it cannot tell, the card asks **Is it one of these issues?** and lists them. After you choose one, or **No, it is another issue**, a scan with the add-on finds the issue at once.
 
-Shelf looks among the issues of the same publication, by ISSN or title. If you typed a very different title, correct the title on the card first.
+Shelf looks among the issues of the same publication, by ISSN or title. If you typed a very different title, change it first with **Publication and issue** on the issue's page: type the title that the card shows. The issue moves to that publication if you have it already.
 
 ## Contents of an issue
 
@@ -126,9 +126,10 @@ A cover date, a volume or a number alone is not enough. Only when you enter the 
 At a scan the card asks **Is it one of these issues?** when it finds none for sure, but an issue of the publication could be the one:
 
 - an issue you added by hand, without a barcode, if nothing contradicts it;
-- an issue that was scanned before, if at least one of the two scans came without the add-on, nothing contradicts it, and the volume, the number or the cover date is the same.
+- an issue that was scanned before, if at least one of the two scans came without the add-on, nothing contradicts it, and the volume, the number or the cover date is the same;
+- an issue in Trash, by the same rule as a scanned one, even if you added it by hand.
 
-Choose the issue, and it gets the barcode, add-on, volume, number and dates it lacks. A wish becomes owned. **No, it is another issue** adds a new one.
+The list shows the number and date first, then **in Trash** or **On your wishlist** where that is so, the location and the title. Choose the issue, and it gets the barcode, add-on, volume, number and dates it lacks. In **Add** mode a wish becomes owned. An issue in Trash is restored. **No, it is another issue** adds a new one.
 
 Shelf does not ask when you add an issue by hand; in doubt it adds a second one. If you have one twice, delete the one you do not need. The [Duplicates page](items.md#duplicates-and-merging) leaves magazines out, so they cannot be merged there.
 
@@ -140,7 +141,7 @@ When scanning an issue already in Shelf, a full carrier+supplement resolves dire
 
 In **Add** mode, an issue on your wishlist becomes owned and comes off the wishlist. It goes on the location you chose; with none chosen, it keeps the one saved with the wish. This happens as soon as you scan a barcode with its add-on, and the card says *Now owned — was on your wishlist*. If the scan could not tell which issue it is, it happens when you press **Add confirmed issue**, and the card says so.
 
-An issue you already own is left as it is. An issue in Trash is restored when you press **Add confirmed issue**. In **Add** mode, one you did not own also becomes owned, on the location you chose.
+An issue you already own is left as it is. An issue in Trash is restored when you press **Add confirmed issue** and it is surely the same one; if it only could be, the card asks first. In **Add** mode, one you did not own also becomes owned, on the location you chose.
 
 ## Browse a publication
 

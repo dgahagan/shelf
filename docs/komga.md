@@ -27,7 +27,7 @@ Shelf suggests Manga only when the library name clearly contains “manga”; th
 
 Komga is treated as a digital holding, not as a physical location.
 
-Shelf uses the stable Komga book ID as the integration identity. On first import it may attach the Komga holding to an existing item only when there is an exact canonical ISBN match of the same content type. It never adopts an existing item from title/series similarity alone.
+Shelf uses the stable Komga book ID as the integration identity. On first import it may attach the Komga holding to an existing item only when an item of the same content type has the same ISBN, in whichever form Shelf stored it (ISBN-13, ISBN-10, with hyphens). It never adopts an existing item from title/series similarity alone.
 
 Consequently:
 

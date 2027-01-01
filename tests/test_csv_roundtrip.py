@@ -842,6 +842,35 @@ class TestRoundTripUpdateMode:
         assert copies[second] == (0, other)
         assert [loc for primary, loc in copies.values() if primary] == [new]
 
+    @pytest.mark.parametrize("cells,location,copies", [
+        ({"owned": "1", "location": "Second"}, "Second", [(0, "First"), (1, "Second")]),
+        ({"owned": "1"}, "First", [(1, "First"), (0, "Second")]),
+        ({"location": "Second"}, "Second", [(1, "Second"), (0, "Second")]),
+        ({"owned": "0", "location": "Second"}, "Second", [(1, "Second"), (0, "Second")]),
+        ({"owned": "1", "location": "Third"}, "Third", [(1, "Third"), (0, "Second")]),
+    ], ids=["both", "only-owned", "only-a-location", "not-owned", "a-shelf-with-no-copy"])
+    @pytest.mark.parametrize("trashed", [False, True], ids=["live", "trashed"])
+    def test_a_wish_with_two_copies(self, trashed, cells, location, copies, admin_client, db):
+        """Bought at the shelf of the second copy, the first stays. Every other row as before."""
+        from app.services import item_write, locations
+        shelves = [locations.create_location(db, name) for name in ("First", "Second", "Third")]
+        item_id = _insert_item(db, title="Wish", isbn=None, authors="X", owned=0, wishlisted=True,
+                               location_id=shelves[0])
+        db.executemany("INSERT INTO item_copies (item_id, copy_number, is_primary, location_id) "
+                       "VALUES (?, ?, ?, ?)", [(item_id, 1, 1, shelves[0]), (item_id, 2, 0, shelves[1])])
+        if trashed:
+            item_write.trash_item(db, item_id)
+        db.commit()
+
+        result = _import(admin_client, _csv({"title": "Wish", "authors": "X", **cells}), mode="update")
+
+        assert (result["errors"], result["restored"]) == ([], int(trashed))
+        row = _item(db, "Wish")
+        assert (row["owned"], row["location_name"]) == (int(cells.get("owned", 0)), location)
+        assert [tuple(r) for r in db.execute(
+            "SELECT c.is_primary, l.name FROM item_copies c JOIN locations l ON l.id = c.location_id "
+            "WHERE c.item_id = ? ORDER BY c.copy_number", (item_id,))] == copies
+
     def test_update_fills_an_unlocated_item(self, admin_client, db):
         from app.services import locations
         loc = locations.create_location(db, "Hall")

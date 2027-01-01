@@ -116,8 +116,10 @@ def test_offline_verdicts_and_queue_flush(live_server, browser, setup_admin):
         ctx.close()
 
 
+@pytest.mark.firefox
 def test_sync_now_sends_a_scan_whose_own_sync_failed(live_server, browser, setup_admin):
     """The button is for this case: online, but the automatic sync did not work."""
+    insert_item(live_server["data_dir"], title="Store Sync Now Shelf Mate")  # the list is not empty
     ctx = browser.new_context()
     try:
         pg = _login(live_server, ctx, setup_admin)

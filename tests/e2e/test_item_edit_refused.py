@@ -91,6 +91,7 @@ def _hold(page, address):
     return held
 
 
+@pytest.mark.firefox
 def test_a_refused_save_keeps_the_text_and_the_cover_until_one_goes_through(live_server, edit):
     page = edit()
     good, bad = _isbns()

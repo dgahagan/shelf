@@ -28,6 +28,12 @@ the item has a location and no live copy, the funnel creates the primary copy
 there. Only the change counts: writing `owned = 1` over an owned item with no
 copies creates none.
 
+**A wish that kept two copies may be bought at the shelf of the second.** The same
+change, with a location where another live copy stands that is not missing, makes that copy
+the primary one (`lead_with_copy_at`). The first copy stays where it is. Without this the
+write would move the first copy onto a shelf that holds the second. Shelf Fill does the same
+when it files a bought item on the shelf of its session.
+
 Two callers do not follow the plain rule:
 
 - **The edit form** posts the location back on every save. It drops an

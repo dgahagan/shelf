@@ -1,4 +1,4 @@
-"""scripts/nightly_report.py: the nightly run becomes one issue."""
+"""scripts/nightly_report.py: both nightly runs become one issue."""
 
 import importlib.util
 import json
@@ -45,8 +45,10 @@ class Gh:
         return [c for c in self.calls if "GET" not in c]
 
 
-def _env(result, **extra):
-    return {"RESULT": result, "GITHUB_SHA": "abc123", "GITHUB_RUN_ID": "99", **extra}
+def _env(chromium, firefox=None):
+    """Both engines ended alike unless a test names Firefox's own result."""
+    return {"CHROMIUM_RESULT": chromium, "FIREFOX_RESULT": chromium if firefox is None else firefox,
+            "GITHUB_SHA": "abc123", "GITHUB_RUN_ID": "99"}
 
 
 def _kinds(gh):
@@ -88,14 +90,34 @@ def test_a_second_red_comments_and_opens_nothing(script):
     gh = Gh([_issue(7)])
     assert script.main(_env("failure"), gh) == 0
     assert _kinds(gh) == [("comment", "7")]
-    assert "Still failing: failure at abc123." in " ".join(gh.writes[0])
+    assert "Still failing at abc123. Chromium: failure, Firefox: failure." in " ".join(gh.writes[0])
+
+
+@pytest.mark.parametrize("chromium, firefox, hint, other", [
+    ("success", "failure", "G330", "G253"),
+    ("failure", "success", "G253", "G330"),
+    ("success", "cancelled", "G330", "G253"),
+    ("skipped", "success", "G253", "G330"),
+])
+def test_one_red_engine_is_named_and_keeps_the_issue_open(script, chromium, firefox, hint, other):
+    named = f"Chromium: {chromium}, Firefox: {firefox}"
+    gh = Gh()
+    assert script.main(_env(chromium, firefox), gh) == 0
+    assert _kinds(gh) == [("open", None)]
+    text = " ".join(gh.writes[0])
+    assert named in text and hint in text and other not in text
+
+    gh = Gh([_issue(7)])
+    assert script.main(_env(chromium, firefox), gh) == 0
+    assert _kinds(gh) == [("comment", "7")]
+    assert named in " ".join(gh.writes[0])
 
 
 def test_green_comments_then_closes(script):
     gh = Gh([_issue(7)])
     assert script.main(_env("success"), gh) == 0
     assert _kinds(gh) == [("comment", "7"), ("close", "7")]
-    assert "Passed at abc123." in " ".join(gh.writes[0])
+    assert "Passed in Chromium and Firefox at abc123." in " ".join(gh.writes[0])
     assert "state=closed" in gh.writes[1]
 
 
@@ -157,11 +179,14 @@ def test_a_gh_failure_exits_non_zero(script, capsys, fail, rows, result):
 
 
 @pytest.mark.parametrize("env", [
-    {"RESULT": "", "GITHUB_SHA": "a", "GITHUB_RUN_ID": "1"},
-    {"GITHUB_SHA": "a", "GITHUB_RUN_ID": "1"},
+    _env(""),
+    _env("success", ""),
+    _env("", "success"),
     _env("passed"),
-    {"RESULT": "failure", "GITHUB_RUN_ID": "1"},
-    {"RESULT": "failure", "GITHUB_SHA": "a"},
+    _env("success", "passed"),
+    {**_env("failure"), "GITHUB_SHA": ""},
+    {**_env("failure"), "GITHUB_RUN_ID": ""},
+    {"CHROMIUM_RESULT": "success", "GITHUB_SHA": "a", "GITHUB_RUN_ID": "1"},
 ])
 def test_a_bad_environment_exits_non_zero_without_a_call(script, env):
     gh = Gh()

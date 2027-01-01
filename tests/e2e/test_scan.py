@@ -322,6 +322,7 @@ def test_scan_camera_uses_zxing_on_ios(live_server, browser, setup_admin):
         ctx.close()
 
 
+@pytest.mark.firefox
 def test_scan_camera_uses_zxing_on_desktop(live_server, browser, setup_admin):
     """Mouse as the primary pointer -> ZXing: html5-qrcode's default webcam
     resolution and small qrbox miss an EAN-13 a desktop webcam shows soft."""
@@ -797,6 +798,7 @@ def test_auto_does_not_claim_a_book_title_search(live_server, browser, setup_adm
         ctx.close()
 
 
+@pytest.mark.firefox
 def test_auto_survives_the_camera_formdata_round_trip(live_server, browser, setup_admin):
     """`G8` — media_type must appear exactly once, carrying `auto`.
 
@@ -1360,6 +1362,7 @@ def test_a_typed_lend_scan_raises_exactly_one_toast_naming_the_borrower(
     assert_page_clean(authed_page)
 
 
+@pytest.mark.firefox
 def test_a_typed_duplicate_scan_raises_exactly_one_warning_toast(
     live_server, authed_page
 ):
@@ -2249,7 +2252,7 @@ def test_the_panel_and_the_cards_do_not_reach_into_each_other(
     "context_kwargs,label",
     [
         pytest.param(
-            {"viewport": {"width": 1280, "height": 800}}, "desktop", id="desktop"
+            {"viewport": {"width": 1280, "height": 800}}, "desktop", id="desktop", marks=pytest.mark.firefox
         ),
         pytest.param(
             {
@@ -2836,7 +2839,7 @@ def test_shelf_fill_enter_submits_with_default_tags(live_server, authed_page):
 
 _SUBMIT_CONTEXTS = [
     pytest.param(
-        {"viewport": {"width": 1280, "height": 800}}, "desktop", id="desktop"
+        {"viewport": {"width": 1280, "height": 800}}, "desktop", id="desktop", marks=pytest.mark.firefox
     ),
     pytest.param(
         {
@@ -3124,6 +3127,7 @@ def test_the_scan_submit_button_fits_its_card_on_a_phone(
         ctx.close()
 
 
+@pytest.mark.firefox
 def test_a_title_result_is_added_with_the_pickers_as_they_are_now(browser, upc_stub):
     """The shelf and platform can change after the results are on screen.
 

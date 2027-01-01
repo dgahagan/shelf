@@ -48,6 +48,7 @@ def test_browse_shows_items(live_server, authed_page):
     assert grid.count() > 0, "Item grid not rendered — possible JS framework error"
 
 
+@pytest.mark.firefox
 def test_browse_search(live_server, authed_page):
     """A search keeps the matching book and drops the other one."""
     insert_item(live_server["data_dir"], title="Searchprobe Lantern", media_type="book", isbn="9780009995024")
@@ -92,6 +93,7 @@ def test_browse_grid_list_toggle(live_server, authed_page):
     expect(table).to_have_count(0)
 
 
+@pytest.mark.firefox
 def test_browse_filters_restored_on_return(live_server, authed_page):
     """Issue #8: leaving Browse and coming back via a bare /browse link must
     repopulate the filter controls AND re-apply them to the results."""
@@ -185,6 +187,7 @@ def _scroll_to_bottom(page):
         page.wait_for_timeout(400)
 
 
+@pytest.mark.firefox
 def test_infinite_scroll_appends_rows_in_list_view(live_server, authed_page):
     """Issue #7: list view must append ROWS, never cover cards.
 
@@ -591,6 +594,7 @@ def isolated_sort_session(server_factory, browser):
         context.close()
 
 
+@pytest.mark.firefox
 def test_browse_sort_restored_in_new_session(isolated_sort_session):
     """Issue #13: the sort-only restore path (no stored filter querystring —
     e.g. a brand new tab, since sessionStorage is per-tab) set the select's
@@ -695,6 +699,7 @@ def test_browse_view_toggle_not_clipped(live_server, authed_page, width):
     )
 
 
+@pytest.mark.firefox
 def test_browse_language_filter_narrows_and_composes(live_server, authed_page):
     """T10: the language filter narrows the row set and composes with the
     media-type filter — including after the OOB swap replaces the selects."""

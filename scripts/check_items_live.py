@@ -288,7 +288,7 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # Trash that Add would restore. The view hides exactly that row.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "SELECT id, title, subtitle, authors, publisher, publish_year, cover_path, media_type "
+        "SELECT id, title, subtitle, authors, series_name, publisher, publish_year, cover_path, media_type "
         "FROM items WHERE id = ? AND deleted_at IS NOT NULL": 1,
         # _write_personal — the funnel's user_item_state upsert (Households
         # 2b). It selects the item ids with the item statement's own WHERE,
@@ -345,10 +345,11 @@ ALLOWLIST: dict[str, dict[str, int]] = {
     },
     "app/services/periodical_records.py": {
         # find_duplicate_issue's fallback pass: a trashed issue the caller may
-        # restore, found only within this household (T14).
+        # restore, found only within this household (T14). And _issues_near: the
+        # trashed issues that a scan's card asks about before one is restored.
         # [class 1: this household's row the view hides]
         # [visibility: sees-all, gated]
-        "JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope)": 1,
+        "JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope)": 2,
     },
     "app/services/periodical_issues.py": {
         # A renamed publication: the titles of its trashed issues follow too, or

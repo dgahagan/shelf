@@ -7,11 +7,15 @@ check before an add has to look for all of them (`services/isbn_holder.py`).
 
 import pytest
 
+from app import household
+from app.auth import resolve_memberships
 from app.database import get_db
 from app.routers import hardcover, items_common
-from app.services import barcode_resolve, isbn_holder, item_write, lists, provider_result
+from app.services import (audiobookshelf, barcode_resolve, cross_library, isbn_holder, item_write,
+                          komga_records, lists, provider_result)
 from app.services import isbn as isbn_svc
-from tests.conftest import _insert_borrower, _insert_item, _insert_location, hardcover_bound
+from tests.conftest import (_add_member, _create_user, _insert_borrower, _insert_item, _insert_location,
+                            hardcover_bound)
 
 I13, I10 = "9780306406157", "0306406152"
 X13, X10 = "9780804429573", "080442957X"
@@ -336,3 +340,93 @@ def test_hardcover_and_a_book_in_trash(stored, reader, editor_client, db):
     answer = _add_to_shelf(editor_client, I13)
     assert (answer["item_id"], answer["restored"]) == (item_id, True)
     assert db.execute("SELECT COUNT(*), MAX(deleted_at) FROM items").fetchone()[:] == (1, None)
+
+
+# --- the readers that match an item without adding one by hand ----------------
+
+@each_form
+def test_a_komga_book_joins_the_item_that_holds_its_isbn(db, stored, isbn13):
+    held = _insert_item(db, title="Held", isbn=stored, media_type="comic")
+
+    result = komga_records.persist_candidate(db, {
+        "komga_id": "book-1", "komga_library_id": "library-1", "library_kind": "comic",
+        "title": "Another title", "isbn": isbn13})
+
+    assert result == {"item_id": held, "action": "adopted", "adopted": True}
+    assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
+
+@each_form
+@pytest.mark.parametrize("origin", ["book", "audiobook"])
+def test_a_book_and_its_audiobook_are_linked_by_the_isbn(db, stored, isbn13, origin):
+    held = {"book": _insert_item(db, title="Held", isbn=stored, authors="A. Author"),
+            "audiobook": _insert_item(db, title="Another title", isbn=isbn13,
+                                      media_type="audiobook", authors="N. Body")}
+    db.commit()
+
+    assert audiobookshelf.auto_link([held[origin]]) == 1
+
+
+@each_form
+@pytest.mark.parametrize("key", ["isbn", "barcode"])
+def test_also_in_names_a_library_whatever_form_it_stores(stored, isbn13, key):
+    user = _create_user("dana", "password123", "Dana", "admin")["id"]
+    with household.household_scope(None), get_db() as conn:
+        conn.execute("INSERT INTO households (id, name) VALUES (2, 'Lib2')")
+        _add_member(conn, user, household_id=2, role="member")
+        _insert_item(conn, household_id=2, title="Held", isbn=stored)
+    with household.household_scope(None), get_db() as conn:
+        reader = {"id": user, **resolve_memberships(conn, user, 1)}
+
+    assert cross_library.owners(reader, **{key: isbn13}) == ["Lib2"]
+    if key == "isbn":
+        assert cross_library.owners(reader, isbn=isbn13, media_type="book") == ["Lib2"]
+        assert cross_library.owners(reader, isbn=isbn13, media_type="ebook") == []
+
+
+@each_form
+@pytest.mark.parametrize("mode, count", [("skip", "skipped"), ("update", "imported")])
+def test_a_csv_row_finds_the_item_that_holds_its_isbn(admin_client, db, stored, isbn13, mode, count):
+    held = _insert_item(db, title="Held", isbn=stored, publisher=None)
+    db.commit()
+
+    result = _import_csv(admin_client, isbn13, mode)
+
+    assert {name: result[name] for name in COUNTS} == {**dict.fromkeys(COUNTS, 0), count: 1}
+    row = db.execute("SELECT id, isbn, publisher FROM items").fetchall()
+    assert [tuple(r) for r in row] == [(held, stored, "Ace" if mode == "update" else None)]
+
+
+@each_form
+@pytest.mark.parametrize("live_first", [True, False])
+def test_a_csv_row_takes_the_live_item_before_one_in_trash(admin_client, db, stored, isbn13, live_first):
+    other = "978-0-30640615-7" if isbn13 == I13 else "978-0-80442957-3"
+    ids = [_insert_item(db, title="Held", isbn=text)
+           for text in ((stored, other) if live_first else (other, stored))]
+    gone = ids[1 if live_first else 0]
+    item_write.trash_item(db, gone)
+    db.commit()
+
+    assert _import_csv(admin_client, isbn13, "skip")["skipped"] == 1
+
+    assert [r[0] for r in db.execute("SELECT id FROM items WHERE deleted_at IS NOT NULL")] == [gone]
+
+
+@each_form
+def test_a_csv_row_brings_the_item_back_from_trash(admin_client, db, stored, isbn13):
+    held = _insert_item(db, title="Held", isbn=stored)
+    item_write.trash_item(db, held)
+    db.commit()
+
+    assert _import_csv(admin_client, isbn13, "skip")["restored"] == 1
+
+    assert [tuple(r) for r in db.execute("SELECT id, deleted_at FROM items")] == [(held, None)]
+
+
+COUNTS = ("imported", "skipped", "restored", "trashed", "error_count")
+
+
+def _import_csv(client, isbn, mode):
+    text = f"title,isbn,media_type,publisher\nAnother title,{isbn},book,Ace\n"
+    return client.post("/api/import/csv", data={"mode": mode},
+                       files={"file": ("books.csv", text, "text/csv")}).json()

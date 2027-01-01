@@ -873,11 +873,13 @@ def auto_link(origin_ids, file_subtitles: Mapping[int, str] | None = None) -> in
         for origin in origins:
             norm_title = key_of(origin["title"])
 
-            # Match by ISBN
+            # Match by ISBN, in whichever form either item stores it
             if origin["isbn"]:
+                forms = isbn_holder.stored_forms(db, origin["isbn"])
                 matches = db.execute(
-                    "SELECT id FROM items_live WHERE isbn = ? AND id != ? AND media_type != ?",
-                    (origin["isbn"], origin["id"], origin["media_type"]),
+                    f"SELECT id FROM items_live WHERE isbn IN ({', '.join('?' for _ in forms)}) "
+                    "AND id != ? AND media_type != ?",
+                    (*forms, origin["id"], origin["media_type"]),
                 ).fetchall()
             else:
                 matches = []

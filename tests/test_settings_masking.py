@@ -488,7 +488,7 @@ class TestVisionImageSizeSaved:
         assert set(before) == set(card)
 
         changed = {
-            "vision_provider": "ollama",
+            "vision_provider": provider,
             "anthropic_api_key": "sk-ant-new", "anthropic_vision_model": "claude-new",
             "openai_base_url": "https://new.example/v1", "openai_api_key": "sk-new",
             "openai_vision_model": "gpt-new", "openai_ingest_long_edge": "2048",
@@ -509,14 +509,32 @@ class TestVisionImageSizeSaved:
         assert html.index(message) < html.index('id="vision_provider"')
 
 
-def test_both_sizes_refused_names_ollama(admin_client, db):
+@pytest.mark.parametrize("provider", ["openai", "ollama"])
+def test_two_bad_sizes_name_the_chosen_provider(admin_client, db, provider):
     resp = admin_client.post(
         "/api/settings/vision",
-        data={"openai_ingest_long_edge": "0", "ollama_ingest_long_edge": "0"},
+        data={"vision_provider": provider, "openai_ingest_long_edge": "0", "ollama_ingest_long_edge": "0"},
         follow_redirects=False,
     )
-    assert resp.headers["location"] == _refused_at("ollama")
+    assert resp.headers["location"] == _refused_at(provider)
     assert _vision_rows(db) == {}
+
+
+@pytest.mark.parametrize("chosen, hidden", [
+    ("ollama", ["openai"]), ("openai", ["ollama"]),
+    ("anthropic", ["openai", "ollama"]), ("", ["openai", "ollama"])])
+def test_a_bad_size_in_a_hidden_field_does_not_refuse_the_save(admin_client, db, chosen, hidden):
+    """The card posts the fields of every provider, and only the chosen one's show."""
+    for provider in hidden:
+        _store_size(db, provider, "1536")
+    data = {"vision_provider": chosen, "ollama_model": "gemma-new",
+            "openai_ingest_long_edge": "896", "ollama_ingest_long_edge": "896",
+            **{f"{provider}_ingest_long_edge": "2" for provider in hidden}}
+    resp = admin_client.post("/api/settings/vision", data=data, follow_redirects=False)
+    assert resp.headers["location"] == "/settings"
+    assert (get_setting(db, "vision_provider"), get_setting(db, "ollama_model")) == (chosen, "gemma-new")
+    for provider in ("openai", "ollama"):
+        assert get_setting(db, f"{provider}_ingest_long_edge") == ("1536" if provider in hidden else "896")
 
 
 @pytest.mark.parametrize("query", [
@@ -551,7 +569,7 @@ def test_an_htmx_save_gets_the_size_refusal_alone(admin_client, db, provider, na
                       data={"anthropic_api_key": "sk-ant-stored", "openai_api_key": "sk-oai-stored"})
     before = _vision_rows(db)
     typed = {
-        "vision_provider": "anthropic", "anthropic_api_key": "sk-ant-typed",
+        "vision_provider": provider, "anthropic_api_key": "sk-ant-typed",
         "anthropic_vision_model": "model-typed", "openai_base_url": "https://typed.example/v1",
         "openai_api_key": "sk-oai-typed", "ollama_url": "http://typed.example:11434",
         f"{provider}_ingest_long_edge": "7",

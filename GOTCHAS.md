@@ -10195,17 +10195,17 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
   the browser is still sending that form's own `submit` event. Do it in a new task:
   `setTimeout(send, 0)`. A microtask is still too early.
 - **Why:** Firefox drops the second event without an error. Chromium delivers it. The
-  browser suite runs in Chromium only, so it stays green.
+  browser suite ran in Chromium only then, so it stayed green.
 - **Evidence:** the scan queue (`b02970dc`) did this. From 0.148.0 on, no typed or
   scanned code went out in Firefox, and only a test drive with Firefox found it
   (2026-12-27, plan `scan-page-other-buttons`).
-- **To check in Firefox:** `python -m playwright install firefox` into a folder of its own
-  (`PLAYWRIGHT_BROWSERS_PATH`), then run the scan tests with a pytest plugin that makes
-  `Playwright.chromium` return `self.firefox` and drops the Chromium-only launch
-  arguments.
+- **To check in Firefox:** `python -m playwright install firefox` once, then
+  `make test-e2e-firefox` for the tests marked `firefox`, or
+  `E2E_BROWSER=firefox python -m pytest <file> -q -m e2e` for any other.
 - **Verify:** `python -m pytest tests/e2e/test_scan_queue.py -q -m e2e -k inside_the_submit`
 - **Status:** pinned for the scan queue, by a page script that drops a nested submit
-  as Firefox does.
+  as Firefox does, and by the scan tests that run in Firefox itself every night
+  (`nightly-e2e.yml`, job `firefox`).
 
 ## G331 — When a test is red on GitHub only
 

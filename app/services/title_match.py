@@ -509,8 +509,14 @@ _DECORATION_ENDINGS = ("ausgabe", "auflage")  # "Jubiläumsausgabe"
 # only an edition or a format (`plain_title`).
 _END_BRACKET = re.compile(r"\s*(?:\(([^()]*)\)|\[([^][]*)\]|（([^（）]*)）)\s*$")
 _BRACKET_BEFORE_COLON = re.compile(r"([^(]*\([^()]*\)):\s+(.+)$")
-_FORMATS = frozenset("audiobook ebook epub pdf kindle hardback softcover horbuch".split())
-_EDITION_NOUNS = frozenset("edition ausgabe auflage edizione editie uitgave wydanie издание".split())
+_FORMATS = frozenset("audiobook ebook epub pdf kindle hardback softcover horbuch ed aufl".split())
+# The same in several words, as they stand in a `title_key`. One of them alone may be a
+# name ("Mass", "Print"), so only the whole phrase counts.
+_FORMAT_PHRASES = re.compile(
+    r"(?<!\S)(?:mass ?market|trade paperback|large print|(?:movie|film|tv|media) tie ?in"
+    r"|signed(?: copy)?)(?!\S)")
+_EDITION_NOUNS = frozenset(
+    "edition ed ausgabe auflage aufl edizione editie uitgave wydanie издание".split())
 _ORDINAL = re.compile("[0-9]+(?:st|nd|rd|th|e|er|ste|de)?|first|second|third|fourth|fifth|sixth"
                       "|seventh|eighth|ninth|tenth")
 # An edition in Chinese or Japanese. The name of the book may stand before it with no
@@ -692,7 +698,7 @@ def _end_bracket(text: str) -> tuple[str, str]:
 def _names_an_edition(text: str) -> bool:
     """Whether `text` holds only the name of an edition or a format. A number counts
     as one only beside a word like "edition": "2nd Edition", but not "Novel 2"."""
-    words = title_key(text).split()
+    words = _FORMAT_PHRASES.sub("paperback", title_key(text)).split()
     numbered = any(word in _EDITION_NOUNS or word.endswith(_DECORATION_ENDINGS) for word in words)
     rest = [word for word in words if not (numbered and _ORDINAL.fullmatch(word))
             and word not in _DECORATION | _FORMATS and not word.endswith(_DECORATION_ENDINGS)
@@ -804,14 +810,38 @@ def _names_a_book(keys: tuple[str, str]) -> bool:
     return bool(subtitle_text((dropped, stored)))
 
 
+def _bracket_as_subtitle(title: str, series: str | None) -> str:
+    """`plain_title`, with a bracket that is left behind the main title written as a
+    subtitle: "Dune (House Atreides)" is "Dune: House Atreides"."""
+    main, subtitle = split_subtitle(plain_title(title, series))
+    before, content = _end_bracket(main)
+    if not content or not title_key(before):
+        return f"{main}: {subtitle}" if subtitle else main
+    return f"{before}: {' '.join(filter(None, (content, subtitle)))}"
+
+
+def ends_in_a_name(title: str, series: str | None = None) -> bool:
+    """Whether a bracket behind the main title names a book: "Dune (House Atreides)".
+    An edition, a format, a volume and the place in `series` name none."""
+    before, content = _end_bracket(split_subtitle(plain_title(title, series))[0])
+    return bool(content and title_key(before)) and _names_a_book(
+        _subtitle_place_keys(f"{before}: {content}", series))
+
+
 def only_first_goes_on(a: str, b: str, series: str | None = None) -> bool:
     """Whether `a` has words after the main title that name a book, and `b` has none.
 
     The caller has already found that the main titles agree. A number, an edition, a
-    kind of book and the place in `series` are no such words (`place_keys`).
+    kind of book and the place in `series` are no such words (`place_keys`). A bracket
+    behind the main title counts as a subtitle ("Dune (House Atreides)"), unless it
+    only names an edition or a format (`plain_title`). One of `b` does not hide what
+    `a` says, except when it says the same.
     """
-    ours, theirs = (_subtitle_place_keys(title, series) for title in (a, b))
-    return _names_a_book(ours) and not _names_a_book(theirs)
+    ours, theirs, bracketed = (
+        _subtitle_place_keys(title, series)
+        for title in (_bracket_as_subtitle(a, series), b, _bracket_as_subtitle(b, series)))
+    return (_names_a_book(ours) and not _names_a_book(theirs)
+            and subtitle_text(ours) != subtitle_text(bracketed))
 
 
 def name_one_volume(a: str, b: str, series: str | None = None) -> bool:

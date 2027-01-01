@@ -24,7 +24,7 @@ def _issue_from_item(item: dict) -> dict | None:
         return None
 
     issn = None
-    for ident in info.get("industryIdentifiers", []):
+    for ident in provider_fields.objects(info.get("industryIdentifiers")):
         if str(ident.get("type", "")).upper() == "ISSN":
             issn = provider_fields.text(ident.get("identifier"))
             break
@@ -38,7 +38,7 @@ def _issue_from_item(item: dict) -> dict | None:
 
     cover_url = None
     for key in ("large", "medium", "thumbnail", "smallThumbnail"):
-        value = provider_fields.text((info.get("imageLinks") or {}).get(key))
+        value = provider_fields.text(provider_fields.record(info.get("imageLinks")).get(key))
         if value:
             cover_url = value.replace("http://", "https://")
             break
@@ -118,11 +118,18 @@ async def search_issues(
             items = []
         if not isinstance(items, list):
             raise ValueError("No list of volumes in the Google Books answer")
-        results = [
-            issue
-            for issue in (_issue_from_item(item) for item in items)
-            if issue is not None
-        ]
+        results, broken = [], None
+        for item in items:
+            try:
+                issue = _issue_from_item(item)
+            except Exception as exc:
+                # One odd entry does not take the readable ones away.
+                broken = exc
+                continue
+            if issue is not None:
+                results.append(issue)
+        if broken and not results:
+            raise broken
     except Exception:
         logger.debug("Malformed Google Books periodical search response", exc_info=True)
         return provider_result.transport_failed("google", status=response.status_code)

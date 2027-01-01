@@ -57,7 +57,8 @@
                           x-text="missingLabel"
                           class="ml-1 align-middle inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-shelf-warning/20 text-shelf-warning"></span>
                 </h2>
-                <p class="text-xs text-shelf-muted mt-0.5">
+                {# seriesCard hides the line once an add has made it old. #}
+                <p x-show="!countsStale" class="text-xs text-shelf-muted mt-0.5" data-testid="series-counts">
                     {{ _('%(n)s owned', n=s.owned_count) }}{% if s.wishlist_count %} · {{ _('%(n)s wishlisted', n=s.wishlist_count) }}{% endif %}
                     {% if s.gaps %}
                     · <span class="text-shelf-warning">{{ _('possibly missing') }}
@@ -265,8 +266,9 @@
                              12rem, so the store links and + Wishlist drop to a second
                              line instead of squeezing the title to one letter.
                              The list shows missing rows only; the page shows every
-                             book, so only a missing row keeps the list's testid. -->
-                        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+                             book, so only a missing row keeps the list's testid.
+                             After + Wishlist the data-book-state on show gets the focus. -->
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-series-book
                              :data-testid="b.status === 'missing' ? 'series-missing-row' : 'series-book-row'">
                             <span class="text-shelf-muted w-10 shrink-0 text-right" x-text="b.series_position !== null ? '#' + b.series_position : ''"></span>
                             <div class="flex min-w-0 flex-1 basis-48 items-center gap-2">
@@ -274,8 +276,8 @@
                                 <span class="text-shelf-muted text-xs truncate" x-text="b.authors || ''"></span>
                             </div>
                             {% if on_page %}
-                            <span x-show="b.status === 'owned'" class="text-xs text-shelf-muted shrink-0" data-testid="series-book-owned">{{ _('Owned') }}</span>
-                            <span x-show="b.status === 'wishlist'" class="text-xs text-shelf-warning shrink-0" data-testid="series-book-wishlist">{{ _('On wishlist') }}</span>
+                            <span x-show="b.status === 'owned'" data-book-state tabindex="-1" class="text-xs text-shelf-muted shrink-0" data-testid="series-book-owned">{{ _('Owned') }}</span>
+                            <span x-show="b.status === 'wishlist'" data-book-state tabindex="-1" class="text-xs text-shelf-warning shrink-0" data-testid="series-book-wishlist">{{ _('On wishlist') }}</span>
                             <span x-show="b.status === 'missing'" class="text-xs text-shelf-error shrink-0" data-testid="series-book-missing">{{ _('Missing') }}</span>
                             {% endif %}
                             <div x-show="b.status === 'missing'" class="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
@@ -285,7 +287,7 @@
                                    class="text-xs text-shelf-accent2 hover:underline shrink-0"></a>
                             </template>
                             {% if can_edit %}
-                            <a x-show="held[b.hardcover_book_id]" style="display:none" :href="held[b.hardcover_book_id]"
+                            <a x-show="held[b.hardcover_book_id]" data-book-state style="display:none" :href="held[b.hardcover_book_id]"
                                data-testid="series-book-held"
                                class="ml-auto min-w-0 wrap-anywhere text-xs text-shelf-accent2 hover:underline">{{ _('Already in your library') }}</a>
                             <button x-show="!added[b.hardcover_book_id] && !held[b.hardcover_book_id]"
@@ -293,7 +295,7 @@
                                     class="ml-auto px-2 py-0.5 bg-shelf-accent/20 text-shelf-accent2 rounded-sm text-xs hover:bg-shelf-accent/30 transition-colors shrink-0">
                                 {{ _('+ Wishlist') }}
                             </button>
-                            <span x-show="added[b.hardcover_book_id]" style="display:none" class="ml-auto text-xs text-shelf-success shrink-0">{{ _('Wishlisted') }}</span>
+                            <span x-show="added[b.hardcover_book_id]" data-book-state tabindex="-1" style="display:none" class="ml-auto text-xs text-shelf-success shrink-0">{{ _('Wishlisted') }}</span>
                             {% endif %}
                             </div>
                         </div>

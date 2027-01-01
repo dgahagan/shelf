@@ -184,6 +184,7 @@ def test_item_edit_page_loads(live_server, authed_page):
     expect(title_input).to_have_value("1984")
 
 
+@pytest.mark.firefox
 def test_item_edit_save(live_server, authed_page):
     """Editing title and saving redirects back to detail with updated data."""
     item_id = insert_item(
@@ -203,6 +204,7 @@ def test_item_edit_save(live_server, authed_page):
     expect(authed_page.locator("body")).to_contain_text("Updated Title")
 
 
+@pytest.mark.firefox
 def test_edit_page_tag_island_adds_and_removes_without_reload(live_server, authed_page):
     """The edit-page tag island (#item-tags) adds and removes a tag purely
     via HTMX — no navigation — and adds no field of its own to the Save
@@ -555,6 +557,33 @@ def test_the_closest_answer_is_named_and_goes_before_the_next_try(live_server, a
     expect(label).to_have_text("Fetch synopsis")
     page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
     expect(closest).to_be_hidden()
+
+
+def test_the_keyboard_keeps_its_place_after_fetch_synopsis(live_server, authed_page):
+    """On the button after a miss, and on the synopsis after a find."""
+    page = authed_page
+    item_id = insert_item(live_server["data_dir"], title="Place Book", authors="A. Kumar")
+    page.goto(f"{live_server['url']}/item/{item_id}")
+    button = page.get_by_test_id("fetch-synopsis")
+    button.focus()
+    page.route("**/fetch-synopsis", lambda route: route.fulfill(json={"ok": False, "message": "No synopsis found"}))
+    page.keyboard.press("Enter")
+    expect(page.get_by_test_id("synopsis-failure")).to_be_visible()
+    expect(button).to_be_focused()
+
+    def found(route):
+        conn = sqlite3.connect(str(live_server["data_dir"] / "shelf.db"))
+        conn.execute("UPDATE items SET description = 'A story.' WHERE id = ?", (item_id,))
+        conn.commit()
+        conn.close()
+        route.fulfill(json={"ok": True})
+
+    page.route("**/fetch-synopsis", found)
+    with page.expect_navigation():
+        page.keyboard.press("Enter")
+    expect(page.get_by_text("A story.")).to_be_visible()
+    expect(page.locator("#toast-container")).to_have_text("Synopsis saved")
+    expect(page.locator("#item-synopsis")).to_be_focused()
 
 
 def test_a_synopsis_that_did_not_come_says_why(live_server, authed_page):
