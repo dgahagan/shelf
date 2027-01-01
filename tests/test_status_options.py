@@ -3,7 +3,8 @@ verb set for its media type, so the five values and their order live in one
 place (`READING_STATUSES`).
 
 Four sites render them: the edit form, the Browse bulk bar, the Browse filter
-and its OOB twin in `fragments/filter_counts_oob.html`.
+and its OOB twin in `fragments/filter_counts_oob.html`. The filter and its twin
+have Unread before them (`filter_options()`).
 """
 
 import re
@@ -65,7 +66,8 @@ def test_filter_and_oob_options_in_order(viewer_client, media_type):
         select = _select(html, r'<select id="reading-status-filter".*?</select>')
         options = _options(select)
         assert options[0][0] == ""
-        assert _statuses(options) == _expected(media_type), url
+        # The filter alone has Unread, which is no stored status (#367).
+        assert _statuses(options) == [("unread", status_labels(media_type).unread), *_expected(media_type)], url
 
 
 @pytest.mark.parametrize("status", ("paused", "dnf"))

@@ -102,6 +102,8 @@ QUERYSTRINGS = [
     "reading_status=read",
     "reading_status=paused",
     "reading_status=dnf",
+    "reading_status=unread",
+    "reading_status=unread&owned=1&media_type_filter=book",
     "owned=1&media_type_filter=book",
     # `language`, `tag` and `lent_out` narrow the where-clause exactly as the
     # four dropdown filters do, so they move the counts too. `sort` and `view`

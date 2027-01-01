@@ -6,9 +6,10 @@ filters themselves are declared in `app/browse_filters.py`.
 """
 
 from app import browse_filters, i18n
+from app.config import UNREAD
 from app.i18n import N_
 from app.features import feature_enabled
-from app.services import digitization, disc_format, lists, puzzles
+from app.services import digitization, disc_format, lists, puzzles, reading
 from app.services.locations import SUBTREE_SQL, UNDER_CTE
 
 # Display names for `items.source` in the Browse Source filter. The dropdown is
@@ -116,17 +117,16 @@ def filter_counts(db, values: dict, total: int) -> dict:
         loc_params,
     ).fetchone()["c"]
 
+    # `unread` depends on the group's own key, so it is one answer per group. The
+    # number beside Unread takes in Want to read, which also has its own.
     rs_where, rs_params = _count_where("reading_status")
-    _rs_join = " AND" if rs_where else " WHERE"
-    reading_status_counts = {
-        row["reading_status"]: row["c"]
-        for row in db.execute(
-            f"SELECT reading_status, COUNT(*) as c FROM items_live i {rs_where}"
-            f"{_rs_join} reading_status IS NOT NULL AND reading_status != '' "
-            "GROUP BY reading_status",
-            rs_params,
-        ).fetchall()
-    }
+    status_groups = db.execute(
+        f"SELECT i.reading_status, COUNT(*) AS c, SUM({browse_filters.HAS_STATUS_SQL}) AS with_status, "
+        f"{reading.UNREAD_SQL} AS unread FROM items_live i {rs_where} GROUP BY i.reading_status",
+        rs_params,
+    ).fetchall()
+    reading_status_counts = {row["reading_status"]: row["c"] for row in status_groups if row["reading_status"]}
+    reading_status_counts[UNREAD] = sum(row["with_status"] for row in status_groups if row["unread"])
 
     src_where, src_params = _count_where("source_filter")
     _src_join = " AND" if src_where else " WHERE"

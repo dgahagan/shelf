@@ -107,6 +107,12 @@ LATEST_ORDER = (
     "(outcome IS NULL) DESC, substr(COALESCE(ended_at, created_at), 1, 10) DESC, id DESC"
 )
 
+#: Not started, for an `items_live` row `i`: no status, or Want to Read. The
+#: Status filter and the trip list share it. It says nothing of the item's type:
+#: a CD has no status either, so each caller names the types it means.
+#: COALESCE, not `IS NULL OR =`: the view looks the status up on every mention.
+UNREAD_SQL = "COALESCE(NULLIF(i.reading_status, ''), 'want_to_read') = 'want_to_read'"
+
 #: Statuses whose summary's read is open.
 OPEN_STATUSES = ("reading", "paused")
 

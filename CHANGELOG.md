@@ -4,6 +4,19 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.187.0] - 2026-12-31
+
+### Added
+
+- **Find what you have not read yet.** The **Status** filter in Browse has a new first choice, **Unread**. It finds the items
+  without a status and the ones you marked Want to read. The word follows the type: **Unwatched** for DVDs, **Unplayed** for
+  video and board games, and **Not started** for jigsaw puzzles and when no single type is chosen. It works with the other
+  filters, saved searches and **Surprise me**. Asked for by [@GpsM2](https://github.com/GpsM2) in
+  [#367](https://github.com/dgahagan/shelf/issues/367).
+  - Its number includes the Want to read items, so one book can be counted under both choices.
+  - Music and magazines are left out, also if you gave one a status.
+  - In the API it is `reading_status=unread`.
+
 ## [0.186.0] - 2026-12-31
 
 Small faults from earlier test drives, mostly in Photo Intake, series, wishes and magazines.
@@ -11589,6 +11602,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.187.0]: https://github.com/dgahagan/shelf/releases/tag/v0.187.0
 [0.186.0]: https://github.com/dgahagan/shelf/releases/tag/v0.186.0
 [0.185.0]: https://github.com/dgahagan/shelf/releases/tag/v0.185.0
 [0.184.0]: https://github.com/dgahagan/shelf/releases/tag/v0.184.0

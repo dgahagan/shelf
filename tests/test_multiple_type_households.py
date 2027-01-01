@@ -104,9 +104,10 @@ def test_multi_type_rows_and_every_facet_are_scoped_and_read_only(scoped_catalog
         assert db.total_changes == before
     if active is None:
         assert page.total == 0 and page.rows == [] and page.tags_by_item == {}
-        for key in ("type_counts", "source_counts", "location_counts", "reading_status_counts",
+        for key in ("type_counts", "source_counts", "location_counts",
                     "romm_platform_counts", "romm_platform_labels"):
             assert counts[key] == {}
+        assert counts["reading_status_counts"] == {"unread": 0}
         assert counts["locations"] == [] and counts["type_total"] == 0
         return
 
@@ -119,7 +120,7 @@ def test_multi_type_rows_and_every_facet_are_scoped_and_read_only(scoped_catalog
     assert counts["source_counts"] == {f"library_{active}": 3}
     assert counts["location_counts"] == {own["location"]: 3}
     assert [row["id"] for row in counts["locations"]] == [own["location"]]
-    assert counts["reading_status_counts"] == {"read": 3}
+    assert counts["reading_status_counts"] == {"read": 3, "unread": 0}
     assert counts["romm_platform_counts"] == {own["platform"]: 1}
     assert set(counts["romm_platform_labels"]) == {own["platform"]}
     assert counts["owned_count"] == 3 and counts["wishlist_count"] == counts["neither_count"] == 0

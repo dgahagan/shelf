@@ -90,7 +90,7 @@ Filter chips along the top, all combinable:
 | **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
 | **Include sublocations** | A checkbox beside Location. Ticked, the chosen location also matches everything below it: Garage then finds a book in Garage / Rack / Bin 014. Off by default. It appears once a location has another inside it, and it changes nothing with no location chosen or with "no location" |
-| **Status** | Follows the Type filter: Want to read / Reading / Paused / Did not finish / Read for books, Want to watch / Watching / Paused / Stopped watching / Watched for DVDs, Want to play / Playing / Paused / Dropped / Played for video and board games, Want to Do / In progress / Paused / Did not finish / Completed for jigsaw puzzles. With no type chosen it shows Want to / In progress / Paused / Did not finish / Finished, and each choice spans every type — one Did not finish choice finds stopped films and dropped games too |
+| **Status** | Follows the Type filter: Want to read / Reading / Paused / Did not finish / Read for books, Want to watch / Watching / Paused / Stopped watching / Watched for DVDs, Want to play / Playing / Paused / Dropped / Played for video and board games, Want to Do / In progress / Paused / Did not finish / Completed for jigsaw puzzles. With no type chosen it shows Want to / In progress / Paused / Did not finish / Finished, and each choice spans every type — one Did not finish choice finds stopped films and dropped games too. The first choice, **Unread**, finds what you have not started: see [What have I not read yet?](#what-have-i-not-read-yet) |
 | **Rating** | Your own rating: 5★, 4★ or more, 3★ or more, 2★ or more, 1★ or more, or Unrated. "4★ or more" includes 4½ |
 | **Owned** | All / Owned / Wishlist / Not owned or wishlisted |
 | **Lent out** | Items currently checked out |
@@ -174,6 +174,26 @@ language, still shows the value it was given. The filter stays on while you
 change the others, until you clear it. The exception is a hand-edited
 **Rating**, **Owned** or **Lent out** value that Shelf does not know: it is
 ignored.
+
+## What have I not read yet?
+
+Choose **Unread** in the **Status** filter. It finds the items that have no
+status and those you marked Want to read. The word follows the Type filter:
+**Unwatched** for DVDs, **Unplayed** for video and board games, and **Not
+started** for jigsaw puzzles, for several types and with no type chosen.
+
+- Its number includes the Want to read items. They have their own number too, so
+  one book can be counted under both choices.
+- Music and magazines are never listed here, also if you gave one a status.
+- It goes by **your** status, like the other choices. A book somebody else in the
+  library has read is still unread for you.
+- It goes by the status alone. If you finished a book before and set it back to
+  Want to read, it is listed.
+
+It works together with the other filters. For your next book, set Type to Book,
+Owned to Owned and Location to the living room, choose **Unread**, and press
+[Surprise me](#surprise-me). Save the filters as a [saved
+search](#saved-searches) to use them again.
 
 ## Surprise me
 

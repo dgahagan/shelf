@@ -59,7 +59,7 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
-#: app/browse_columns.py:67 app/browse_filters.py:427 app/config.py:224
+#: app/browse_columns.py:67 app/browse_filters.py:440 app/config.py:235
 #: app/templates/fragments/item_contents.html:24
 #: app/templates/fragments/item_contents_list.html:18
 #: app/templates/fragments/item_contents_preview.html:30
@@ -67,7 +67,7 @@ msgstr ""
 msgid "Author"
 msgstr ""
 
-#: app/browse_columns.py:68 app/browse_filters.py:410
+#: app/browse_columns.py:68 app/browse_filters.py:423
 #: app/templates/browse.html:55 app/templates/browse.html:61
 #: app/templates/browse.html:563
 #: app/templates/fragments/related_media_search.html:14
@@ -75,7 +75,7 @@ msgstr ""
 msgid "Type"
 msgstr ""
 
-#: app/browse_columns.py:69 app/browse_filters.py:414
+#: app/browse_columns.py:69 app/browse_filters.py:427
 #: app/templates/browse.html:47 app/templates/browse.html:53
 #: app/templates/fragments/item_copy_edit.html:46
 #: app/templates/fragments/labels_scope.html:12
@@ -88,13 +88,13 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
-#: app/browse_columns.py:70 app/browse_filters.py:419
+#: app/browse_columns.py:70 app/browse_filters.py:432
 #: app/templates/browse.html:64 app/templates/browse.html:71
 #: app/templates/item_detail.html:288 app/templates/item_edit.html:113
 msgid "Status"
 msgstr ""
 
-#: app/browse_columns.py:71 app/browse_filters.py:420
+#: app/browse_columns.py:71 app/browse_filters.py:433
 msgid "Rating"
 msgstr ""
 
@@ -112,7 +112,7 @@ msgstr ""
 msgid "Series"
 msgstr ""
 
-#: app/browse_columns.py:74 app/config.py:198 app/services/audnexus.py:207
+#: app/browse_columns.py:74 app/config.py:209 app/services/audnexus.py:207
 #: app/services/duplicates.py:91
 msgid "Publisher"
 msgstr ""
@@ -132,7 +132,7 @@ msgstr ""
 msgid "Pages"
 msgstr ""
 
-#: app/browse_columns.py:77 app/browse_filters.py:428
+#: app/browse_columns.py:77 app/browse_filters.py:441
 #: app/services/duplicates.py:80 app/templates/account.html:32
 #: app/templates/browse.html:99 app/templates/browse.html:107
 #: app/templates/browse.html:109
@@ -168,60 +168,60 @@ msgstr ""
 msgid "Choose distinct known media types, without combining single and multiple type filters."
 msgstr ""
 
-#: app/browse_filters.py:409 app/templates/browse.html:559
+#: app/browse_filters.py:422 app/templates/browse.html:559
 #: app/templates/fragments/periodical_scan_result.html:30
 #: app/templates/logs.html:31 app/templates/series.html:25
 #: app/templates/trip.html:86
 msgid "Search"
 msgstr ""
 
-#: app/browse_filters.py:411
+#: app/browse_filters.py:424
 msgid "Types"
 msgstr ""
 
-#: app/browse_filters.py:412 app/templates/fragments/item_copy_edit.html:76
+#: app/browse_filters.py:425 app/templates/fragments/item_copy_edit.html:76
 msgid "Source"
 msgstr ""
 
-#: app/browse_filters.py:413
+#: app/browse_filters.py:426
 #: app/templates/fragments/romm_platform_filter.html:3
 msgid "RomM platform"
 msgstr ""
 
-#: app/browse_filters.py:418
+#: app/browse_filters.py:431
 msgid "Sort"
 msgstr ""
 
-#: app/browse_filters.py:421 app/templates/browse.html:374
+#: app/browse_filters.py:434 app/templates/browse.html:374
 #: app/templates/fragments/filter_counts_oob.html:35
 #: app/templates/fragments/series_card.html:279 app/templates/home.html:75
 #: app/templates/music_item.html:34 app/templates/stats.html:16
 msgid "Owned"
 msgstr ""
 
-#: app/browse_filters.py:422 app/templates/browse.html:386
+#: app/browse_filters.py:435 app/templates/browse.html:386
 msgid "Lent Out"
 msgstr ""
 
-#: app/browse_filters.py:423 app/templates/browse.html:131
+#: app/browse_filters.py:436 app/templates/browse.html:131
 msgid "Tag"
 msgstr ""
 
-#: app/browse_filters.py:430
+#: app/browse_filters.py:443
 msgid "Players"
 msgstr ""
 
-#: app/browse_filters.py:431
+#: app/browse_filters.py:444
 msgid "Play time"
 msgstr ""
 
-#: app/browse_filters.py:432 app/templates/fragments/manual_add_form.html:163
+#: app/browse_filters.py:445 app/templates/fragments/manual_add_form.html:163
 #: app/templates/fragments/pieces_filter.html:5
 #: app/templates/item_edit.html:394
 msgid "Pieces"
 msgstr ""
 
-#: app/browse_filters.py:433 app/services/duplicates.py:78
+#: app/browse_filters.py:446 app/services/duplicates.py:78
 #: app/templates/browse.html:113 app/templates/browse.html:121
 #: app/templates/browse.html:123
 #: app/templates/fragments/disc_format_filter.html:6
@@ -229,7 +229,7 @@ msgstr ""
 msgid "Disc format"
 msgstr ""
 
-#: app/browse_filters.py:434 app/features.py:445 app/services/duplicates.py:95
+#: app/browse_filters.py:447 app/features.py:445 app/services/duplicates.py:95
 #: app/templates/fragments/digitization_filter.html:6
 #: app/templates/fragments/digitization_root.html:12
 msgid "Digitization"
@@ -292,159 +292,175 @@ msgstr ""
 msgid "Jigsaw Puzzle"
 msgstr ""
 
-#: app/config.py:82 app/templates/fragments/hardcover_import.html:13
+#: app/config.py:93 app/templates/fragments/hardcover_import.html:13
 #: app/templates/trip.html:111
 msgid "Want to Read"
 msgstr ""
 
-#: app/config.py:82 app/templates/fragments/hardcover_import.html:17
+#: app/config.py:93 app/templates/fragments/hardcover_import.html:17
 msgid "Reading"
 msgstr ""
 
-#: app/config.py:82 app/templates/fragments/hardcover_import.html:21
+#: app/config.py:93 app/templates/fragments/hardcover_import.html:21
 msgid "Read"
 msgstr ""
 
-#: app/config.py:82
+#: app/config.py:93
 msgid "read"
 msgstr ""
 
-#: app/config.py:83 app/config.py:88 app/config.py:93 app/config.py:99
-#: app/config.py:105 app/templates/fragments/hardcover_import.html:25
+#: app/config.py:94 app/config.py:99 app/config.py:104 app/config.py:110
+#: app/config.py:116 app/templates/fragments/hardcover_import.html:25
 msgid "Paused"
 msgstr ""
 
-#: app/config.py:83 app/config.py:99 app/config.py:105
+#: app/config.py:94 app/config.py:110 app/config.py:116
 #: app/templates/fragments/wrapup_closer_look.html:32
 msgid "Did not finish"
 msgstr ""
 
-#: app/config.py:83
+#: app/config.py:94
 msgid "Read again"
 msgstr ""
 
-#: app/config.py:84
+#: app/config.py:95
 msgid "Add a past read"
 msgstr ""
 
-#: app/config.py:87
+#: app/config.py:95
+msgid "Unread"
+msgstr ""
+
+#: app/config.py:98
 msgid "Want to Watch"
 msgstr ""
 
-#: app/config.py:87
+#: app/config.py:98
 msgid "Watching"
 msgstr ""
 
-#: app/config.py:87
+#: app/config.py:98
 msgid "Watched"
 msgstr ""
 
-#: app/config.py:87
+#: app/config.py:98
 msgid "watched"
 msgstr ""
 
-#: app/config.py:88
+#: app/config.py:99
 msgid "Stopped watching"
 msgstr ""
 
-#: app/config.py:88
+#: app/config.py:99
 msgid "Watch again"
 msgstr ""
 
-#: app/config.py:89
+#: app/config.py:100
 msgid "Add a past viewing"
 msgstr ""
 
-#: app/config.py:92
+#: app/config.py:100
+msgid "Unwatched"
+msgstr ""
+
+#: app/config.py:103
 msgid "Want to Play"
 msgstr ""
 
-#: app/config.py:92
+#: app/config.py:103
 msgid "Playing"
 msgstr ""
 
-#: app/config.py:92
+#: app/config.py:103
 msgid "Played"
 msgstr ""
 
-#: app/config.py:92
+#: app/config.py:103
 msgid "played"
 msgstr ""
 
-#: app/config.py:93
+#: app/config.py:104
 msgid "Dropped"
 msgstr ""
 
-#: app/config.py:93
+#: app/config.py:104
 msgid "Play again"
 msgstr ""
 
-#: app/config.py:94
+#: app/config.py:105
 msgid "Add a past play"
 msgstr ""
 
-#: app/config.py:98
+#: app/config.py:105
+msgid "Unplayed"
+msgstr ""
+
+#: app/config.py:109
 msgid "Want to Do"
 msgstr ""
 
-#: app/config.py:98 app/config.py:104 app/templates/home.html:168
+#: app/config.py:109 app/config.py:115 app/templates/home.html:168
 msgid "In progress"
 msgstr ""
 
-#: app/config.py:98
+#: app/config.py:109
 msgid "Completed"
 msgstr ""
 
-#: app/config.py:98
+#: app/config.py:109
 msgid "completed"
 msgstr ""
 
-#: app/config.py:99
+#: app/config.py:110
 msgid "Do again"
 msgstr ""
 
-#: app/config.py:100
+#: app/config.py:111
 msgid "Add a past completion"
 msgstr ""
 
-#: app/config.py:104
+#: app/config.py:111 app/config.py:117
+msgid "Not started"
+msgstr ""
+
+#: app/config.py:115
 msgid "Want to"
 msgstr ""
 
-#: app/config.py:104 app/templates/stats_wrapup.html:37
+#: app/config.py:115 app/templates/stats_wrapup.html:37
 msgid "Finished"
 msgstr ""
 
-#: app/config.py:104 app/templates/fragments/fill_session_bar.html:18
+#: app/config.py:115 app/templates/fragments/fill_session_bar.html:18
 #: app/templates/fragments/fill_session_list.html:17
 msgid "finished"
 msgstr ""
 
-#: app/config.py:105
+#: app/config.py:116
 msgid "Start again"
 msgstr ""
 
-#: app/config.py:106
+#: app/config.py:117
 msgid "Add a past finish"
 msgstr ""
 
-#: app/config.py:178
+#: app/config.py:189
 msgid "Author(s)"
 msgstr ""
 
-#: app/config.py:181
+#: app/config.py:192
 msgid "Developer"
 msgstr ""
 
-#: app/config.py:182
+#: app/config.py:193
 msgid "Designer"
 msgstr ""
 
-#: app/config.py:183
+#: app/config.py:194
 msgid "Director"
 msgstr ""
 
-#: app/config.py:184 app/config.py:187
+#: app/config.py:195 app/config.py:198
 #: app/templates/fragments/music_discogs.html:74
 #: app/templates/fragments/music_match.html:35
 #: app/templates/fragments/music_match.html:52 app/templates/music.html:28
@@ -452,192 +468,192 @@ msgstr ""
 msgid "Artist"
 msgstr ""
 
-#: app/config.py:200
+#: app/config.py:211
 msgid "Brand"
 msgstr ""
 
-#: app/config.py:235
+#: app/config.py:246
 msgctxt "tag"
 msgid "Rock"
 msgstr ""
 
-#: app/config.py:235
+#: app/config.py:246
 msgctxt "tag"
 msgid "Pop"
 msgstr ""
 
-#: app/config.py:235
+#: app/config.py:246
 msgctxt "tag"
 msgid "Jazz"
 msgstr ""
 
-#: app/config.py:235
+#: app/config.py:246
 msgctxt "tag"
 msgid "Classical"
 msgstr ""
 
-#: app/config.py:235
+#: app/config.py:246
 msgctxt "tag"
 msgid "Hip-hop"
 msgstr ""
 
-#: app/config.py:235
+#: app/config.py:246
 msgctxt "tag"
 msgid "Country"
 msgstr ""
 
-#: app/config.py:236
+#: app/config.py:247
 msgctxt "tag"
 msgid "Electronic"
 msgstr ""
 
-#: app/config.py:236
+#: app/config.py:247
 msgctxt "tag"
 msgid "Folk"
 msgstr ""
 
-#: app/config.py:236
+#: app/config.py:247
 msgctxt "tag"
 msgid "Soundtrack"
 msgstr ""
 
-#: app/config.py:236 app/config.py:239 app/config.py:241 app/config.py:242
-#: app/config.py:247
+#: app/config.py:247 app/config.py:250 app/config.py:252 app/config.py:253
+#: app/config.py:258
 msgctxt "tag"
 msgid "Kids"
 msgstr ""
 
-#: app/config.py:239
+#: app/config.py:250
 msgctxt "tag"
 msgid "Fiction"
 msgstr ""
 
-#: app/config.py:239
+#: app/config.py:250
 msgctxt "tag"
 msgid "Non-fiction"
 msgstr ""
 
-#: app/config.py:239
+#: app/config.py:250
 msgctxt "tag"
 msgid "Cookbook"
 msgstr ""
 
-#: app/config.py:239
+#: app/config.py:250
 msgctxt "tag"
 msgid "Reference"
 msgstr ""
 
-#: app/config.py:240
+#: app/config.py:251
 msgctxt "tag"
 msgid "Signed"
 msgstr ""
 
-#: app/config.py:240
+#: app/config.py:251
 msgctxt "tag"
 msgid "First edition"
 msgstr ""
 
-#: app/config.py:240
+#: app/config.py:251
 msgctxt "tag"
 msgid "Book club"
 msgstr ""
 
-#: app/config.py:241
+#: app/config.py:252
 msgctxt "tag"
 msgid "Movie"
 msgstr ""
 
-#: app/config.py:241
+#: app/config.py:252
 msgctxt "tag"
 msgid "TV series"
 msgstr ""
 
-#: app/config.py:241
+#: app/config.py:252
 msgctxt "tag"
 msgid "Documentary"
 msgstr ""
 
-#: app/config.py:241
+#: app/config.py:252
 msgctxt "tag"
 msgid "Blu-ray"
 msgstr ""
 
-#: app/config.py:241
+#: app/config.py:252
 msgctxt "tag"
 msgid "4K"
 msgstr ""
 
-#: app/config.py:242
+#: app/config.py:253
 msgctxt "tag"
 msgid "Multiplayer"
 msgstr ""
 
-#: app/config.py:242
+#: app/config.py:253
 msgctxt "tag"
 msgid "Co-op"
 msgstr ""
 
-#: app/config.py:242
+#: app/config.py:253
 msgctxt "tag"
 msgid "Collector's edition"
 msgstr ""
 
-#: app/config.py:242
+#: app/config.py:253
 msgctxt "tag"
 msgid "Sealed"
 msgstr ""
 
-#: app/config.py:243
+#: app/config.py:254
 msgctxt "tag"
 msgid "Family"
 msgstr ""
 
-#: app/config.py:243
+#: app/config.py:254
 msgctxt "tag"
 msgid "Strategy"
 msgstr ""
 
-#: app/config.py:243
+#: app/config.py:254
 msgctxt "tag"
 msgid "Party Game"
 msgstr ""
 
-#: app/config.py:243
+#: app/config.py:254
 msgctxt "tag"
 msgid "Puzzle"
 msgstr ""
 
-#: app/config.py:244
+#: app/config.py:255
 msgctxt "tag"
 msgid "Cooperative"
 msgstr ""
 
-#: app/config.py:244
+#: app/config.py:255
 msgctxt "tag"
 msgid "Children's Game"
 msgstr ""
 
-#: app/config.py:245
+#: app/config.py:256
 msgctxt "tag"
 msgid "Two-player"
 msgstr ""
 
-#: app/config.py:245
+#: app/config.py:256
 msgctxt "tag"
 msgid "Expansion"
 msgstr ""
 
-#: app/config.py:247
+#: app/config.py:258
 msgctxt "tag"
 msgid "3D"
 msgstr ""
 
-#: app/config.py:247
+#: app/config.py:258
 msgctxt "tag"
 msgid "Panorama"
 msgstr ""
 
-#: app/config.py:247
+#: app/config.py:258
 msgctxt "tag"
 msgid "Missing pieces"
 msgstr ""
@@ -875,7 +891,7 @@ msgstr ""
 msgid "Place items on shelves and see how full each location is."
 msgstr ""
 
-#: app/features.py:319 app/services/browse_counts.py:36
+#: app/features.py:319 app/services/browse_counts.py:37
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
@@ -1051,9 +1067,9 @@ msgstr ""
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:856
 #: app/routers/items.py:1362 app/routers/items_board_games.py:465
-#: app/routers/items_covers.py:323 app/routers/items_covers.py:371
-#: app/routers/items_covers.py:405 app/routers/items_covers.py:437
-#: app/routers/items_covers.py:486 app/routers/items_rating.py:60
+#: app/routers/items_covers.py:321 app/routers/items_covers.py:369
+#: app/routers/items_covers.py:403 app/routers/items_covers.py:435
+#: app/routers/items_covers.py:484 app/routers/items_rating.py:60
 #: app/routers/items_rating.py:73 app/routers/items_reads.py:96
 #: app/routers/items_reads.py:144 app/routers/items_reads.py:175
 #: app/routers/items_reads.py:190 app/routers/items_reads.py:195
@@ -1567,7 +1583,7 @@ msgstr ""
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:337 app/routers/item_copies.py:183
 #: app/routers/item_copies.py:240 app/routers/items.py:1422
-#: app/routers/items_catalog.py:703 app/routers/items_covers.py:80
+#: app/routers/items_catalog.py:703 app/routers/items_covers.py:78
 #: app/routers/items_scan_modes.py:108 app/routers/related_media.py:48
 #: app/routers/related_media.py:86 app/routers/related_media.py:110
 #: app/routers/related_media.py:127 app/routers/scan_copy.py:61
@@ -1665,22 +1681,22 @@ msgstr ""
 
 #: app/routers/cover_review_actions.py:105
 #: app/routers/cover_review_actions.py:166
-#: app/routers/cover_review_actions.py:209 app/routers/items_covers.py:114
-#: app/routers/items_covers.py:299 app/routers/items_covers.py:387
-#: app/routers/items_covers.py:419 app/routers/items_covers.py:461
+#: app/routers/cover_review_actions.py:209 app/routers/items_covers.py:112
+#: app/routers/items_covers.py:297 app/routers/items_covers.py:385
+#: app/routers/items_covers.py:417 app/routers/items_covers.py:459
 msgid "Cover updated"
 msgstr ""
 
-#: app/routers/cover_review_actions.py:119 app/routers/items_covers.py:252
-#: app/routers/items_covers.py:297 app/routers/items_covers.py:350
+#: app/routers/cover_review_actions.py:119 app/routers/items_covers.py:250
+#: app/routers/items_covers.py:295 app/routers/items_covers.py:348
 msgid "Failed to download cover"
 msgstr ""
 
-#: app/routers/cover_review_actions.py:158 app/routers/items_covers.py:455
+#: app/routers/cover_review_actions.py:158 app/routers/items_covers.py:453
 msgid "Cover upload failed — needs a JPEG, PNG, GIF or WebP under 10 MB"
 msgstr ""
 
-#: app/routers/cover_review_actions.py:201 app/routers/items_covers.py:411
+#: app/routers/cover_review_actions.py:201 app/routers/items_covers.py:409
 msgid "Could not use that cover URL — use a public HTTPS JPEG, PNG, GIF or WebP under 10 MB"
 msgstr ""
 
@@ -2342,60 +2358,60 @@ msgstr ""
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr ""
 
-#: app/routers/items_covers.py:82 app/routers/valuation.py:111
+#: app/routers/items_covers.py:80 app/routers/valuation.py:111
 #: app/templates/fragments/book_search_results.html:35
 msgid "No ISBN"
 msgstr ""
 
-#: app/routers/items_covers.py:107
+#: app/routers/items_covers.py:105
 msgid "The item was changed during the search, so no cover was saved. Reload the page and try again."
 msgstr ""
 
-#: app/routers/items_covers.py:108
+#: app/routers/items_covers.py:106
 msgid "No cover found"
 msgstr ""
 
-#: app/routers/items_covers.py:131
+#: app/routers/items_covers.py:129
 msgid "DVD cover search needs a TMDb API key — add one in Settings → Integrations."
 msgstr ""
 
-#: app/routers/items_covers.py:133
+#: app/routers/items_covers.py:131
 msgid "Video game cover search needs a Twitch Client ID and Client Secret — add both in Settings → Integrations."
 msgstr ""
 
-#: app/routers/items_covers.py:136
+#: app/routers/items_covers.py:134
 msgid "Board game cover search needs a BoardGameGeek token — add one in Settings → Integrations."
 msgstr ""
 
-#: app/routers/items_covers.py:154
+#: app/routers/items_covers.py:152
 msgid "Use Find cover on the item page to see artwork for the saved release."
 msgstr ""
 
-#: app/routers/items_covers.py:156
+#: app/routers/items_covers.py:154
 msgid "Shelf has no cover source for this type. Upload a picture, or paste its address on the edit page."
 msgstr ""
 
-#: app/routers/items_covers.py:223
+#: app/routers/items_covers.py:221
 msgid "This artwork choice has expired or the item has changed. Open Find cover again."
 msgstr ""
 
-#: app/routers/items_covers.py:234
+#: app/routers/items_covers.py:232
 msgid "No valid MusicBrainz release is saved for this item."
 msgstr ""
 
-#: app/routers/items_covers.py:242
+#: app/routers/items_covers.py:240
 msgid "No artwork found for this release."
 msgstr ""
 
-#: app/routers/items_covers.py:244
+#: app/routers/items_covers.py:242
 msgid "The Cover Art Archive is unavailable. Try again later."
 msgstr ""
 
-#: app/routers/items_covers.py:494
+#: app/routers/items_covers.py:492
 msgid "Cover removed"
 msgstr ""
 
-#: app/routers/items_covers.py:602
+#: app/routers/items_covers_bulk.py:131
 msgid "Cover retry failed — check server logs"
 msgstr ""
 
@@ -4751,75 +4767,75 @@ msgstr ""
 msgid "Open Library · ISBN match"
 msgstr ""
 
-#: app/services/browse_counts.py:18
+#: app/services/browse_counts.py:19
 msgid "Manual"
 msgstr ""
 
-#: app/services/browse_counts.py:35
+#: app/services/browse_counts.py:36
 msgid "Audible import"
 msgstr ""
 
-#: app/services/browse_counts.py:37
+#: app/services/browse_counts.py:38
 msgid "Store Queue"
 msgstr ""
 
-#: app/services/browse_counts.py:38
+#: app/services/browse_counts.py:39
 msgid "CSV Import"
 msgstr ""
 
-#: app/services/browse_counts.py:45
+#: app/services/browse_counts.py:46
 msgid "Solo"
 msgstr ""
 
-#: app/services/browse_counts.py:46
+#: app/services/browse_counts.py:47
 msgid "2 players"
 msgstr ""
 
-#: app/services/browse_counts.py:47
+#: app/services/browse_counts.py:48
 msgid "3 players"
 msgstr ""
 
-#: app/services/browse_counts.py:48
+#: app/services/browse_counts.py:49
 msgid "4 players"
 msgstr ""
 
-#: app/services/browse_counts.py:49
+#: app/services/browse_counts.py:50
 msgid "5 players"
 msgstr ""
 
-#: app/services/browse_counts.py:50
+#: app/services/browse_counts.py:51
 msgid "6 players"
 msgstr ""
 
-#: app/services/browse_counts.py:51
+#: app/services/browse_counts.py:52
 msgid "7 players"
 msgstr ""
 
-#: app/services/browse_counts.py:52
+#: app/services/browse_counts.py:53
 msgid "8 players"
 msgstr ""
 
-#: app/services/browse_counts.py:53
+#: app/services/browse_counts.py:54
 msgid "9 players"
 msgstr ""
 
-#: app/services/browse_counts.py:54
+#: app/services/browse_counts.py:55
 msgid "10 or more players"
 msgstr ""
 
-#: app/services/browse_counts.py:60
+#: app/services/browse_counts.py:61
 msgid "Up to 30 min"
 msgstr ""
 
-#: app/services/browse_counts.py:61
+#: app/services/browse_counts.py:62
 msgid "31–60 min"
 msgstr ""
 
-#: app/services/browse_counts.py:62
+#: app/services/browse_counts.py:63
 msgid "61–120 min"
 msgstr ""
 
-#: app/services/browse_counts.py:63
+#: app/services/browse_counts.py:64
 msgid "Over 2 hours"
 msgstr ""
 

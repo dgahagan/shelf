@@ -289,6 +289,8 @@ _CONTROL_PARAMS = ("sort", "page", "per_page")
 _PARAM_DESCRIPTIONS = {
     "media_types_filter": "Strict comma-separated canonical media IDs; do not combine with media_type_filter.",
     "digitization": "One of todo, done, verified or skipped: owned DVDs, CDs, vinyl and cassettes in that state.",
+    "reading_status": "One of want_to_read, reading, paused, dnf or read, or unread: no status or "
+                      "want_to_read, on the types that have a status. The token owner's own.",
     "include_sublocations": "1 also matches the places below location_filter. Any other value is ignored.",
 }
 

@@ -20,7 +20,7 @@ reading one opens a connection of its own (G112): the caller reads them first.
 
 import json
 
-from app.services import lists, series_list, series_names, series_number
+from app.services import lists, reading, series_list, series_names, series_number
 
 #: What goes in a bag: the book family without its digital types.
 MEDIA_TYPES = ("book", "comic", "manga")
@@ -226,7 +226,7 @@ def suggestions(db, q: str = "", *, lending: bool, series: bool, skip: list[int]
         sections = {"next": [], "want": [], "other": []} if series else {"want": [], "other": []}
         for r in db.execute(
                 f"SELECT {_COLUMNS} {fits}"
-                "AND (i.reading_status IS NULL OR i.reading_status = 'want_to_read') "
+                f"AND {reading.UNREAD_SQL} "
                 "ORDER BY i.created_at DESC, i.id DESC", asked):
             if r["id"] in ahead:
                 sections["next"].append({**dict(r), "missing": ahead[r["id"]]})

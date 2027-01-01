@@ -5219,6 +5219,15 @@ key for it; one column with several names is a labelling fact, not a schema
 one, which is why it lives in config beside the media types rather than in the
 write funnel.
 
+The Status filter has one value that is not a stored status: `unread`
+(`config.UNREAD`), no status or `want_to_read`. Its rule is `reading.UNREAD_SQL`,
+which the trip list's suggestions use too. The filter adds
+`browse_filters.HAS_STATUS_SQL`, the types that carry a status; the trip list
+has its own, narrower list of types. Its word is `StatusLabels.unread`, which only
+`filter_options()` yields: a form reads `options()`, so none can offer it. Its
+count comes from the same grouped query as the other choices and overlaps the
+one of `want_to_read`.
+
 Every dropdown's counts are **cross-filtered** — a dropdown's count group is
 the where-clause with its own filter removed, via
 `build_where(values, exclude=...)`, so the number beside an option says what

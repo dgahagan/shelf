@@ -43,6 +43,10 @@ BOOK_MEDIA_TYPES = frozenset({"book", "audiobook", "ebook", "comic", "manga"})
 # validates against it, re-exports it.
 READING_STATUSES = ("want_to_read", "reading", "paused", "dnf", "read")
 
+# The Status filter's one value that is not a stored status: nothing set, or
+# Want to read. `services.reading.UNREAD_SQL` is its rule.
+UNREAD = "unread"
+
 
 # The words a stored reading_status value is shown as. The stored values in
 # READING_STATUSES are the same for every type; only the words change. `again`
@@ -64,6 +68,9 @@ class StatusLabels:
     again: str
     # The heading of the form that adds an earlier finish with its dates.
     add_past: str
+    # The word for UNREAD. It names no stored value, so options() and label()
+    # leave it out: no form may offer it.
+    unread: str
 
     def options(self):
         """[(stored value, word)] for every reading status, in READING_STATUSES order."""
@@ -73,6 +80,10 @@ class StatusLabels:
         }
         return [(value, words[value]) for value in READING_STATUSES]
 
+    def filter_options(self):
+        """options() with UNREAD first: what the Status filter offers."""
+        return [(UNREAD, self.unread), *self.options()]
+
     def label(self, value):
         """The word for a stored reading_status value; "" for None or unknown."""
         return dict(self.options()).get(value, "")
@@ -81,29 +92,29 @@ class StatusLabels:
 READ_LABELS = StatusLabels(
     "read", N_("Want to Read"), N_("Reading"), N_("Read"), N_("read"),
     N_("Paused"), N_("Did not finish"), N_("Read again"),
-    N_("Add a past read"),
+    N_("Add a past read"), N_("Unread"),
 )
 WATCH_LABELS = StatusLabels(
     "watch", N_("Want to Watch"), N_("Watching"), N_("Watched"), N_("watched"),
     N_("Paused"), N_("Stopped watching"), N_("Watch again"),
-    N_("Add a past viewing"),
+    N_("Add a past viewing"), N_("Unwatched"),
 )
 PLAY_LABELS = StatusLabels(
     "play", N_("Want to Play"), N_("Playing"), N_("Played"), N_("played"),
     N_("Paused"), N_("Dropped"), N_("Play again"),
-    N_("Add a past play"),
+    N_("Add a past play"), N_("Unplayed"),
 )
 # A jigsaw puzzle is done, not played.
 PUZZLE_LABELS = StatusLabels(
     "puzzle", N_("Want to Do"), N_("In progress"), N_("Completed"), N_("completed"),
     N_("Paused"), N_("Did not finish"), N_("Do again"),
-    N_("Add a past completion"),
+    N_("Add a past completion"), N_("Not started"),
 )
 # For places that show several types at once.
 NEUTRAL_LABELS = StatusLabels(
     "neutral", N_("Want to"), N_("In progress"), N_("Finished"), N_("finished"),
     N_("Paused"), N_("Did not finish"), N_("Start again"),
-    N_("Add a past finish"),
+    N_("Add a past finish"), N_("Not started"),
 )
 
 # Overrides only, as CREATOR_LABELS does; every other type reads.

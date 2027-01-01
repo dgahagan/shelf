@@ -27,9 +27,9 @@ from typing import Callable, Mapping, Sequence
 
 from app import i18n
 from app.i18n import N_
-from app.config import MEDIA_TYPES
+from app.config import MEDIA_TYPES, STATUS_MEDIA_TYPES, UNREAD
 from app.row_ids import fits_sqlite_int
-from app.services import digitization, disc_format, item_contents, lists, national, puzzles, word_search
+from app.services import digitization, disc_format, item_contents, lists, national, puzzles, reading, word_search
 from app.services.locations import SUBTREE_SQL
 from urllib.parse import quote
 
@@ -324,6 +324,19 @@ def _digitization(value):
     return digitization.condition(value) or _NEVER
 
 
+#: The types that carry a status. `unread` needs it, or every CD would be unread.
+HAS_STATUS_SQL = "i.media_type IN ({})".format(
+    ", ".join(f"'{t}'" for t in MEDIA_TYPES if t in STATUS_MEDIA_TYPES))
+
+
+def _reading_status(value):
+    """One stored status, or `unread`. Another value matches nothing, as in a
+    Shelf without `unread` that opens an address or a saved search naming it."""
+    if value == UNREAD:
+        return f"({HAS_STATUS_SQL} AND {reading.UNREAD_SQL})", []
+    return "i.reading_status = ?", [value]
+
+
 def _rating(value):
     """Your rating: `1`-`5` means "at least N stars" (half-stars are stored
     doubled, so N stars is `2 * N`), `none` means unrated. `i.rating` is the
@@ -416,7 +429,7 @@ FILTERS: tuple[BrowseFilter, ...] = (
     # A checkbox: its only active value is "1" (see `values_from`).
     BrowseFilter("include_sublocations", widens="location_filter"),
     BrowseFilter("sort", prefix=N_("Sort"), default="newest", clear_to="newest"),
-    BrowseFilter("reading_status", prefix=N_("Status"), condition=_column("i.reading_status")),
+    BrowseFilter("reading_status", prefix=N_("Status"), condition=_reading_status),
     BrowseFilter("rating", prefix=N_("Rating"), condition=_rating),
     BrowseFilter("owned", label=N_("Owned"), condition=_owned),
     BrowseFilter("lent_out", label=N_("Lent Out"), condition=_lent_out),

@@ -91,13 +91,13 @@
 {% if reading_status_counts is defined %}
 {% set rsc = reading_status_counts or {} %}
 {% set sl = status_labels(active_type or none) %}
-{% set status_keys = sl.options()|map(attribute=0)|list %}
+{% set status_keys = sl.filter_options()|map(attribute=0)|list %}
 <select id="reading-status-filter" name="reading_status" aria-label="{{ filter_label('reading_status') }}" hx-swap-oob="true"
         hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
         hx-include="{{ filter_includes('reading_status') }}"
         class="min-w-0 max-w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
     <option value="" {{ 'selected' if not active_reading_status else '' }}>{{ _('All Statuses') }}</option>
-    {% for value, word in sl.options() %}
+    {% for value, word in sl.filter_options() %}
     <option value="{{ value }}" {{ 'selected' if active_reading_status == value else '' }}>{{ _(word) }}{% if rsc.get(value) %} ({{ rsc[value] }}){% endif %}</option>
     {% endfor %}
     {% if active_reading_status and active_reading_status not in status_keys %}
