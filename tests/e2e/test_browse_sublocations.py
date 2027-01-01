@@ -19,6 +19,7 @@ from tests.e2e.conftest import (
     assert_page_quiet,
     attach_page_guard,
     insert_item,
+    keep_filters_open,
 )
 from tests.e2e.test_browse_stale_filters import _change_sort, _chips, _open_filter_row
 from tests.e2e.test_saved_searches import _link, _open_panel, _save
@@ -81,6 +82,7 @@ def _boot(server_factory, browser, viewport, *, flat=False, bin_books=0):
 
     ctx = browser.new_context(viewport=viewport)
     pg = attach_page_guard(ctx.new_page())
+    keep_filters_open(pg)
     pg.goto(f"{base}/login")
     pg.fill("input[name=username]", credentials["username"])
     pg.fill("input[name=password]", credentials["password"])
