@@ -3,6 +3,7 @@
    coverage. Included by settings.html inside its `settingsTabs` x-data,
    so `tab` and `setTab()` resolve from the parent scope. #}
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
+{% import "fragments/settings/key_form.html" as key_form with context %}
 {# Each card follows the gate of the routes its controls call (decision D11).
    Hardcover's import and export open editor-gated streams, so the library's
    owner gets them without the server-admin flag; its token, schedule and
@@ -286,7 +287,7 @@
             </div>
         </dialog>
 
-        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
+        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3" {{ key_form.attrs('hardcover') }}>
             <div>
                 <label for="hardcover_token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Metadata token') }}</label>
                 <p class="text-xs text-shelf-muted mb-2">{{ _("Serves book lookups, series, synopses, Discover and the release radar. Reading-status sync, push, import and export use each reader's own token, saved on their Account page.") }}</p>
@@ -322,9 +323,7 @@
                 <input type="checkbox" name="clear_hardcover_token" class="rounded-sm border-shelf-border"> {{ _('Remove saved token') }}
             </label>
             {% endif %}
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
-                {{ _('Save') }}
-            </button>
+            {{ key_form.save('hardcover') }}
         </form>
         {% endif %}
 
@@ -390,7 +389,7 @@
             </div>
         </dialog>
 
-        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4">
+        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mb-4" {{ key_form.attrs('isbndb') }}>
             <div>
                 <label for="isbndb_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('ISBNdb API Key') }}</label>
                 <div class="flex flex-wrap gap-2">
@@ -427,9 +426,7 @@
                 <input type="checkbox" name="clear_isbndb_api_key" class="rounded-sm border-shelf-border"> {{ _('Remove saved key') }}
             </label>
             {% endif %}
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
-                {{ _('Save') }}
-            </button>
+            {{ key_form.save('isbndb') }}
         </form>
         {% include "fragments/settings/price_alerts.html" %}
         {% endif %}
@@ -534,7 +531,7 @@
         <p class="text-sm text-shelf-muted mb-4">
             {{ _('Optional. Google Books continues to work anonymously without a key. When configured, the key is used only for Google Books API requests.') }}
         </p>
-        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
+        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3" {{ key_form.attrs('google-books') }}>
             <div>
                 <label for="google_books_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('API Key') }}</label>
                 <div class="flex flex-wrap gap-2">
@@ -573,9 +570,7 @@
                 <input type="checkbox" name="clear_google_books_api_key" class="rounded-sm border-shelf-border"> {{ _('Remove saved key') }}
             </label>
             {% endif %}
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
-                {{ _('Save') }}
-            </button>
+            {{ key_form.save('google-books') }}
         </form>
     </div>
 
@@ -607,7 +602,7 @@
             </div>
         </dialog>
 
-        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
+        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3" {{ key_form.attrs('tmdb') }}>
             <div>
                 <label for="tmdb_api_key" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('TMDb credential (API Key or Read Access Token)') }}</label>
                 <div class="flex flex-wrap gap-2">
@@ -642,9 +637,7 @@
                 <input type="checkbox" name="clear_tmdb_api_key" class="rounded-sm border-shelf-border"> {{ _('Remove saved key') }}
             </label>
             {% endif %}
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
-                {{ _('Save') }}
-            </button>
+            {{ key_form.save('tmdb') }}
         </form>
     </div>
 
@@ -790,7 +783,7 @@
             </div>
         </dialog>
 
-        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
+        <form action="{{ base_path }}/api/settings" method="post" class="space-y-3" {{ key_form.attrs('igdb') }}>
             <div>
                 <label for="igdb_client_id" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Twitch Client ID') }}</label>
                 <input type="text" id="igdb_client_id" name="igdb_client_id" x-model="igdbId" autocomplete="off"
@@ -828,13 +821,10 @@
             </div>
             {% if secrets_saved['igdb_client_id'] or secrets_saved['igdb_client_secret'] %}
             <label class="flex items-center gap-2 text-xs text-shelf-muted">
-                <input type="checkbox" name="clear_igdb_client_id" @change="$el.form.clear_igdb_client_secret.checked = $el.checked" class="rounded-sm border-shelf-border">
-                <input type="checkbox" name="clear_igdb_client_secret" class="hidden"> {{ _('Remove saved credentials') }}
+                <input type="checkbox" name="clear_igdb_client_id" class="rounded-sm border-shelf-border"> {{ _('Remove saved credentials') }}
             </label>
             {% endif %}
-            <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">
-                {{ _('Save') }}
-            </button>
+            {{ key_form.save('igdb') }}
         </form>
     </div>
 
@@ -843,7 +833,7 @@
     <h2 class="text-lg font-semibold">{{ _('BoardGameGeek (Board Games)') }}</h2>
     <p class="text-sm text-shelf-muted mt-2">{{ _('Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC.') }}</p>
     <p class="text-xs text-shelf-muted mt-2">{{ _("Register a free application at <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-shelf-accent\">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service.", url='https://boardgamegeek.com/applications') }}</p>
-    <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3">
+    <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3" {{ key_form.attrs('bgg') }}>
         <label for="bgg_api_token" class="block text-sm font-medium">{{ _('BGG API token') }}</label>
         <input type="password" id="bgg_api_token" name="bgg_api_token" autocomplete="new-password"
                placeholder="{% if secrets_saved['bgg_api_token'] %}{{ _('Saved – leave blank to keep') }}{% elif secrets_present['bgg_api_token'] %}{{ _('Set by BGG_API_TOKEN') }}{% else %}{{ _('Your BGG application token') }}{% endif %}"
@@ -854,7 +844,7 @@
                placeholder="{% if secrets_saved['gameupc_api_key'] %}{{ _('Saved – leave blank to keep') }}{% elif secrets_present['gameupc_api_key'] %}{{ _('Set by GAMEUPC_API_KEY') }}{% else %}{{ _('Optional GameUPC key') }}{% endif %}"
                class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2">
         {% if secrets_saved['gameupc_api_key'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_gameupc_api_key"> {{ _('Remove saved key') }}</label>{% endif %}
-        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Save') }}</button>
+        {{ key_form.save('bgg') }}
     </form>
 </div>
 
@@ -862,13 +852,13 @@
     <h2 class="text-lg font-semibold">LibraryThing</h2>
     <p class="text-sm text-shelf-muted mt-2">{{ _("Find English covers from related editions when existing cover sources fail. Your book's ISBN and metadata stay unchanged.") }}</p>
     <p class="text-xs text-shelf-muted mt-2">{{ _('Non-commercial use only unless LibraryThing grants permission. Get a token from') }} <a href="https://www.librarything.com/developer" target="_blank" rel="noopener noreferrer" class="text-shelf-accent">{{ _('LibraryThing Developer Hub') }}</a>.</p>
-    <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3">
+    <form action="{{ base_path }}/api/settings" method="post" class="space-y-3 mt-3" {{ key_form.attrs('librarything') }}>
         <label for="librarything_token" class="block text-sm font-medium">{{ _('API token') }}</label>
         <input type="password" id="librarything_token" name="librarything_token" autocomplete="new-password"
                placeholder="{% if secrets_saved['librarything_token'] %}{{ _('Saved – leave blank to keep') }}{% else %}{{ _('Optional LibraryThing token') }}{% endif %}"
                class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2">
         {% if secrets_saved['librarything_token'] %}<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="clear_librarything_token"> {{ _('Remove saved token') }}</label>{% endif %}
-        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Save') }}</button>
+        {{ key_form.save('librarything') }}
     </form>
 </div>
     {% endif %}{# /instance cards #}

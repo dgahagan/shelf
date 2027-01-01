@@ -64,7 +64,7 @@ from app.row_ids import RowId
 from app.services import audiobookshelf
 from app.services import hardcover as hc_svc
 from app.services import membership
-from app.services import notify
+from app.services import notify, sendable
 from app.services import user_settings
 
 page_router = APIRouter()
@@ -86,12 +86,6 @@ def _notify_state(db, user_id: int) -> dict:
     }
 
 
-def _malformed_token(token: str) -> bool:
-    """A token with a line break or other control character inside it (a
-    paste across two lines): no header can carry it (diff review M4)."""
-    return any(ord(c) < 32 or ord(c) == 127 for c in token)
-
-
 def abs_key(user_id: int) -> tuple[str, str, str]:
     """`user_settings.abs_key_for` in one read transaction, closed on return,
     so nothing is held open while Audiobookshelf answers."""
@@ -106,10 +100,10 @@ def _abs_state(user_id: int) -> dict:
     return {"saved": state in ("ready", "address_changed"), "usable": state == "ready"}
 
 
-def _abs_key_is_sendable(key: str) -> bool:
-    """Printable ASCII without spaces. Nothing else can go in a header, and the
-    transport's error would quote the key."""
-    return all(33 <= ord(c) <= 126 for c in key)
+def _abs_key_problem(key: str) -> str | None:
+    """Why `key` is no Audiobookshelf key, or None. One never has a space, so a
+    stored one is judged like a typed one."""
+    return sendable.typed_problem(key)
 
 
 def abs_no_server() -> str:
@@ -181,8 +175,8 @@ async def save_hardcover_token(
 ):
     """Save or clear the caller's own Hardcover token. A blank token keeps it."""
     token = hardcover_token.strip()
-    if clear != "on" and _malformed_token(token):
-        return {"ok": False, "message": i18n.gettext("Invalid token")}
+    if clear != "on" and (why := sendable.typed_problem(token, bearer=True)):
+        return {"ok": False, "message": why}
     with get_db() as db:
         if clear == "on":
             user_settings.clear(db, user["id"], "hardcover_token")
@@ -254,8 +248,8 @@ async def test_hardcover_token(request: Request, user=Depends(require_role("view
             token = user_settings.effective_hardcover_token(db, user["id"])
     if not token:
         return {"ok": False, "message": i18n.gettext("No token provided")}
-    if _malformed_token(token):
-        return {"ok": False, "message": i18n.gettext("Invalid token")}
+    if why := sendable.problem(token):
+        return {"ok": False, "message": why}
     result = await hc_svc.test_connection(token)
     # Only the fields the page reads: never echo anything token-shaped.
     return {k: result[k] for k in ("ok", "username", "message") if k in result}
@@ -269,8 +263,8 @@ async def save_abs_key(
 ):
     """Save or clear the caller's own Audiobookshelf key. A blank key keeps it."""
     key = abs_token.strip()
-    if clear != "on" and not _abs_key_is_sendable(key):
-        return {"ok": False, "message": i18n.gettext("Invalid key")}
+    if clear != "on" and (why := _abs_key_problem(key)):
+        return {"ok": False, "message": why}
     with get_db() as db:
         if clear == "on":
             user_settings.clear(db, user["id"], "abs_token")
@@ -313,8 +307,8 @@ async def test_abs_key(request: Request, user=Depends(require_role("viewer")),
         key = saved_key
     if not key:
         return {"ok": False, "message": i18n.gettext("No key provided")}
-    if not _abs_key_is_sendable(key):
-        return {"ok": False, "message": i18n.gettext("Invalid key")}
+    if why := _abs_key_problem(key):
+        return {"ok": False, "message": why}
     if url_err := audiobookshelf.validate_url(url):
         return {"ok": False, "message": url_err}
     result = await audiobookshelf.finished_listens(url, key)

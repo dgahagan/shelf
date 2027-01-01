@@ -628,17 +628,19 @@ def get_client_ip(request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _env_value(key: str) -> str:
+    """The setting's environment variable, "" when it has none or only white
+    space. A file or a shell easily leaves a line break after a key, and no
+    HTTP header can hold one (`services/sendable.py`)."""
+    env_name = SECRET_ENV_VARS.get(key)
+    return os.environ.get(env_name, "").strip() if env_name else ""
+
+
 def get_setting_value(key: str, db_value: str | None = None) -> str:
     """Get a setting value with env var override. Env var takes priority."""
-    env_name = SECRET_ENV_VARS.get(key)
-    if env_name:
-        env_val = os.environ.get(env_name, "")
-        if env_val:
-            return env_val
-    return db_value or ""
+    return _env_value(key) or db_value or ""
 
 
 def is_env_override(key: str) -> bool:
     """Check if a setting is being overridden by an env var."""
-    env_name = SECRET_ENV_VARS.get(key)
-    return bool(env_name and os.environ.get(env_name))
+    return bool(_env_value(key))

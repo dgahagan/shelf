@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.services import item_merge, item_write, periodical_records, provider_result
+from app.services import item_merge, item_write, periodical_records, provider_result, upc
 from app.services.periodical_issues import Issue, file_issue, title_of
 from tests.conftest import _insert_item, _insert_location
 from tests.test_features_gate import off
@@ -121,6 +121,9 @@ def test_a_wish_is_not_bought_when_nothing_precise_agrees(editor_client, db, fie
     ({"volume": "2", "publication_issn": "2280-1473"}, "ISSN check digit is invalid"),
     ({"issue_date": "Spring 2024"}, "The issue date is not a valid date."),
     ({"issue_date": "2024-02-31"}, "The issue date is not a valid date."),
+    ({"issue_date": "275760-06-15"}, "The issue date is not a valid date."),
+    ({"issue_date": "2757-06-15"}, "The year of the issue date cannot be right: 2757."),
+    ({"issue_date": "0202-06-15"}, "The year of the issue date cannot be right: 202."),
     ({"volume": "2", "location_id": "9999"}, "Selected location no longer exists"),
 ])
 def test_a_refusal_files_nothing(editor_client, db, fields, reason):
@@ -556,6 +559,22 @@ def test_a_scan_with_the_same_number_joins_and_is_found_next_time(editor_client,
     assert "scan-barcode-joined" not in _confirm(editor_client, volume="2", issue_number="1").text
 
 
+def _choices(card):
+    """The answers under "Is it one of these issues?": value -> text, in order."""
+    return dict(re.findall(r'<input type="radio" name="join" value="(\w+)"[^>]*>\s*<span[^>]*>([^<]*)</span>', card))
+
+
+def test_the_answer_survives_a_refusal(editor_client, db):
+    """The card comes back with what was chosen, and nothing else is."""
+    _add(editor_client, issue_number="5")
+    [old] = _issues(db)
+    for answer in ("new", str(old["id"])):
+        card = _confirm(editor_client, raw_barcode=CARRIER, issue_number="5", publication_issn="1", join=answer)
+        assert _status(card) == "periodical_confirm"
+        assert list(_choices(card.text)) == ["new", str(old["id"])]
+        assert re.findall(r'value="(\w+)"[^>]* checked', card.text) == [answer]
+
+
 def test_a_scan_that_could_be_a_typed_issue_asks(editor_client, db, lookup):
     lookup.return_value = provider_result.found("issn_portal", {"title": f"{JOURNAL} (Online)"})
     _add(editor_client, cover_date_label="Spring 2024")
@@ -563,7 +582,7 @@ def test_a_scan_that_could_be_a_typed_issue_asks(editor_client, db, lookup):
 
     # The register's title is longer, and the question is on the first card already.
     card = editor_client.post("/api/scan", data={"isbn": CODE, "mode": "add", "media_type": "auto"}).text
-    assert f'<option value="{issue["id"]}">' in card and 'name="join"' in card
+    assert list(_choices(card)) == ["new", str(issue["id"])] and " checked" not in card
 
     asked = _confirm(editor_client, issue_number="1")
     assert _status(asked) == "periodical_confirm" and "Say below whether" in asked.text
@@ -626,7 +645,7 @@ def test_a_second_scan_with_something_in_common_asks(editor_client, db, first, a
 
     asked = _confirm(editor_client, raw_barcode=again[0], **again[1])
     assert _status(asked) == "periodical_confirm" and "Say below whether" in asked.text
-    option = re.search(rf'<option value="{old["id"]}">&#8203;([^<]*)</option>', asked.text)[1]
+    option = _choices(asked.text)[str(old["id"])]
     parts = first[1]
     name = " ".join(filter(None, (
         f"Vol. {parts['volume']}" if "volume" in parts else "",
@@ -788,7 +807,7 @@ def test_no_issue_is_offered_while_the_issn_is_anothers(editor_client, db):
     # The way out of the guide: the issue gets the publication on its own page first.
     _edit(editor_client, before[1]["id"], publication_title="Der Spiegel", issue_number="3")
     asked = _confirm(editor_client, publication_title="Der Spiegel", **typed)
-    assert f'<option value="{before[1]["id"]}">' in asked.text
+    assert str(before[1]["id"]) in _choices(asked.text)
     joined = _confirm(editor_client, publication_title="Der Spiegel", join=str(before[1]["id"]), **typed)
     assert _status(joined) == "duplicate"
     assert _issues(db)[1]["barcode_ean"] == CARRIER and len(_issues(db)) == 2
@@ -798,8 +817,8 @@ def test_the_list_says_which_issue_is_a_wish(editor_client, db):
     _add(editor_client, issue_number="5", cover_date_label="May 2024", theme="Chairs", mode="wishlist")
     _add(editor_client, issue_number="6")
     text = _confirm(editor_client, raw_barcode=CARRIER, volume="1").text
-    assert re.findall(r'<option value="\d+">&#8203;([^<]*)</option>', text) == [
-        f"No. 5 · May 2024 · On your wishlist · {JOURNAL}: Chairs", f"No. 6 · {JOURNAL}"]
+    assert list(_choices(text).values()) == [
+        "No, it is another issue", f"No. 5 · May 2024 · On your wishlist · {JOURNAL}: Chairs", f"No. 6 · {JOURNAL}"]
 
 
 @pytest.mark.parametrize("by_hand", [True, False])
@@ -818,7 +837,7 @@ def test_an_issue_in_trash_is_asked_about(editor_client, db, by_hand, answer):
 
     asked = _confirm(editor_client, raw_barcode=CARRIER, issue_number="5")
     assert "Say below whether" in asked.text and _issues(db) == []
-    assert f'<option value="{old["id"]}">&#8203;No. 5 · May 2024 · in Trash · Rack 7 · {JOURNAL}</option>' in asked.text
+    assert _choices(asked.text)[str(old["id"])] == f"No. 5 · May 2024 · in Trash · Rack 7 · {JOURNAL}"
 
     resp = _confirm(editor_client, raw_barcode=CARRIER, issue_number="5",
                     join=str(old["id"]) if answer == "yes" else "new")
@@ -966,3 +985,70 @@ def test_a_shelf_is_arranged_by_volume_then_number(editor_client, db):
     location_order.auto_order_copies(db, shelf, "issue")
     assert [r["title"] for r in location_order.direct_copies(db, shelf)] == [
         title_of(JOURNAL, Issue(v, n)) for v, n in (("1", "3"), ("1", "4"), ("2", "1"))]
+
+
+# --- a barcode in a part of the issue (a scanner types where the cursor is) -----
+
+def _not_a_part(code):
+    return (f"{code} is a barcode or an ISBN, not a part of this issue. Remove it, and scan it in the barcode field. "
+            "If it is the real number of this issue, put a hyphen in it.")
+
+
+def test_a_hyphen_gets_a_real_number_through():
+    """As the message says: 2023001234 is an ISBN-10 by chance."""
+    assert upc.code_at_the_end("2023001234") == "2023001234"
+    assert upc.code_at_the_end("2023-001234") is None
+
+
+@pytest.mark.parametrize("part, value, code", [
+    ("volume", "9780306406157", "9780306406157"),
+    ("volume", "129780306406157", "9780306406157"),
+    ("issue_number", "No. 5 078073003501", "078073003501"),
+    ("issue_number", CODE, CODE),
+    ("cover_date_label", "May 2024 0306406152", "0306406152"),
+    ("issue_date", "9780306406157", "9780306406157"),
+])
+def test_a_barcode_is_no_part_of_an_issue(editor_client, db, part, value, code):
+    assert _refusal(_add(editor_client, **{part: value})) == _not_a_part(code)
+    card = _confirm(editor_client, **{part: value})
+    assert _status(card) == "periodical_confirm" and _not_a_part(code) in card.text
+    assert _issues(db) == [] and _publications(db) == []
+
+
+def test_a_scanned_issue_has_a_possible_date(editor_client, db):
+    for day, reason in (("275760-06-15", "The issue date is not a valid date."),
+                        ("2757-06-15", "The year of the issue date cannot be right: 2757.")):
+        card = _confirm(editor_client, issue_date=day)
+        assert _status(card) == "periodical_confirm" and reason in card.text
+    assert _issues(db) == []
+
+
+@pytest.mark.parametrize("value", [
+    "20270101", "2027010112", "202701010001", "2023-2024", "100001-100010", "15230", "1234567890",
+    "9780306406158", "S0140-6736(23)01234-5", "e2401.01234", "2024/1-2", "No. 1 (5230)", "XLII"])
+def test_a_long_issue_number_is_a_number(editor_client, db, value):
+    assert _status(_add(editor_client, issue_number=value)) == "added"
+    assert _status(_confirm(editor_client, volume="1", cover_date_label=value, join="new")) == "added"
+
+
+def test_an_edit_keeps_what_was_stored_before(editor_client, db):
+    """An issue from before this rule can be corrected, and its other parts saved."""
+    _add(editor_client, volume="1")
+    [issue] = _issues(db)
+    db.execute("UPDATE periodical_issues SET volume = '129780306406157' WHERE item_id = ?", (issue["id"],))
+    db.commit()
+    _edit(editor_client, issue["id"], volume="129780306406157", issue_number="4")
+    assert _issues(db)[0]["issue_number"] == "4"
+    assert _refusal(_edit(editor_client, issue["id"], volume="99780306406157", issue_number="4")) == _not_a_part(
+        "9780306406157")
+    _edit(editor_client, issue["id"], volume="12", issue_number="4")
+    assert _issues(db)[0]["volume"] == "12"
+
+
+def test_the_issues_to_choose_from_are_newest_first(editor_client, db):
+    for number in ("1", "10", "11", "2"):
+        _add(editor_client, issue_number=number, publication_issn=ISSN)
+    _add(editor_client, issue_number="3", cover_date_label="2025", publication_issn=ISSN)
+    _add(editor_client, issue_number="12", cover_date_label="2024", publication_issn=ISSN)
+    names = [text.split(" · ")[0] for text in _choices(_confirm(editor_client).text).values()]
+    assert names == ["No, it is another issue", "No. 3", "No. 12", "No. 11", "No. 10", "No. 2", "No. 1"]

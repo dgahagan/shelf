@@ -6,7 +6,7 @@ from collections.abc import Callable
 import httpx
 
 from app import config, i18n
-from app.services import outbound, provider_result
+from app.services import outbound, provider_result, sendable
 
 TMDB_SEARCH_URL = f"{config.TMDB_URL_DEFAULT}/search/movie"
 TMDB_IMAGE_ROOT = "https://image.tmdb.org/t/p"
@@ -563,6 +563,8 @@ async def test_key(api_key: str, client: httpx.AsyncClient) -> dict:
     success for keys every lookup rejected. Returns the `{ok, message}` shape
     `static/js/components-settings.js` reads.
     """
+    if why := sendable.problem(api_key):
+        return {"ok": False, "message": why}
     extra_params, headers = _auth(api_key)
     try:
         resp = await outbound.fetch(

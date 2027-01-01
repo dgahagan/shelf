@@ -407,7 +407,8 @@ for each library you belong to.
 - **API tokens** — with the API tokens feature on. See below.
 - **Hardcover** — your own Hardcover API token, with **Test**, **Save** and
   **Remove**. Reading-status sync, **Push to Hardcover**, and Hardcover import
-  and export run on this account. A token with a line break in it is refused.
+  and export run on this account. A token with a space or a line break in it is refused, apart from the
+  space after `Bearer` at its beginning.
   While the Hardcover feature is off, the section says so and has no **Test**;
   you can still save a token for later. You can switch to another Hardcover
   account by saving its token. The first time you push, import or export, or

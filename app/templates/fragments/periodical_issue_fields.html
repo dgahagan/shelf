@@ -11,7 +11,7 @@
 </label>
 <label class="block">
     <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Issue date') }}</span>
-    <input name="issue_date" data-per-issue type="date"
+    <input name="issue_date" data-per-issue type="date" max="9999-12-31"
            value="{% if issue.issue_date and issue.issue_date|length >= 10 %}{{ issue.issue_date[:10] }}{% endif %}"
            class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
 </label>

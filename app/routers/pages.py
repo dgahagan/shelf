@@ -51,7 +51,7 @@ from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
 from app.routers import journal as journal_routes
 from app.routers import periodicals, related_media
-from app.services import copy_departures, item_contents, item_copies, item_template, item_write
+from app.services import copy_departures, copy_labels, item_contents, item_copies, item_template, item_write
 from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
 
@@ -308,10 +308,12 @@ async def scan(
         # The other form of the panel, for the type Magazine (#312).
         issue_form = (periodicals.issue_form(db, like=candidate)
                       if features.feature_enabled("periodicals") else {})
+        copy_prefix = copy_labels.prefix(db)
     return request.app.state.templates.TemplateResponse(
         request,
         "scan.html",
-        {"media_types": MEDIA_TYPES, "game_platforms": game_platforms,
+        {"copy_prefix": copy_prefix,
+         "media_types": MEDIA_TYPES, "game_platforms": game_platforms,
          "locations": locations, "borrowers": borrowers,
          "manual_open": add == "manual", "manual_prefill": manual_prefill,
          "off_scan_modes": features.disabled_scan_modes(),

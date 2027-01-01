@@ -25,12 +25,17 @@ before that is not part of it.
 
 Click into the barcode field before you scan in these cases:
 
-- You are in a text field, such as **Default tags** or the title search. The code
-  would be typed there.
+- You are in the title search. The code would be typed there.
 - A list still has the focus, because you chose with the keyboard or left the
   choice as it was.
 - The code starts with a small `s` or `b`, as a copy barcode of your own might.
   Outside a field those two keys open Scan and Browse.
+
+In **Default tags** or a field of a card or form, an ISBN, EAN, UPC or Shelf's own
+copy label is taken as a new scan, and the field keeps its text. Shelf knows such a code by
+its check digit or form. Any other code, such as an eight-digit one or a copy barcode
+of your own, stays in the field as text. The barcode field of **Add by hand** keeps what you
+scan there.
 
 You do not have to wait for a result before the next scan: see
 [Scanning faster than Shelf answers](#scanning-faster-than-shelf-answers).
@@ -137,8 +142,9 @@ publisher, year, type and code, and the location, tags and status it would get.
 (In **Wishlist** mode it names no location, as the page has no location field there.)
 If Shelf filed it as another type than you picked, the card says so. If TMDb, IGDB,
 MusicBrainz or BoardGameGeek did not answer, the card names it, so you can cancel and
-scan again later. **Nothing is
-added until you press Add.** Shelf does not look the item up a second time, so you
+scan again later. A CD, record or cassette has a picture when MusicBrainz says that
+there is a front cover. If there is none, or it does not load, the card shows a **?**.
+**Nothing is added until you press Add.** Shelf does not look the item up a second time, so you
 get what the card shows. The card does not list what a book gets because it joins a
 series: the [tags of the series](series.md#tags-for-a-whole-series) and its
 [default location](series.md#default-location-for-a-series).

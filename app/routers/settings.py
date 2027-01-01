@@ -15,7 +15,7 @@ from app.database import get_db, get_setting, set_setting
 from app.file_response import SelfRemovingFileResponse
 from app.nav import HIDEABLE_KEYS, invalidate_cache as invalidate_nav_cache, parse_hidden
 from app.routers import checkouts
-from app.services import audiobookshelf, audnexus, backup_tmp, db_restore, stored_credential, tiling, vision
+from app.services import audiobookshelf, audnexus, backup_tmp, db_restore, sendable, stored_credential, tiling, vision
 from app.services.national import SEARCH_LANGS
 
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(require_server_admin())])
@@ -42,6 +42,62 @@ _INTEGRATION_KEYS = (
     "gameupc_api_key",
     "discogs_token",
 )
+
+
+#: Each key a form here can store, with the card and the label its field has on the
+#: page. A label that names its service needs no card.
+_KEY_FIELDS = {
+    "abs_token": ("Audiobookshelf", N_("API Token")),
+    "isbndb_api_key": ("", N_("ISBNdb API Key")),
+    "tmdb_api_key": ("", N_("TMDb credential (API Key or Read Access Token)")),
+    "hardcover_token": ("Hardcover", N_("Metadata token")),
+    "google_books_api_key": ("Google Books", N_("API Key")),
+    "librarything_token": ("LibraryThing", N_("API token")),
+    "igdb_client_id": ("", N_("Twitch Client ID")),
+    "igdb_client_secret": ("", N_("Twitch Client Secret")),
+    "bgg_api_token": ("", N_("BGG API token")),
+    "gameupc_api_key": ("", N_("GameUPC API key (optional)")),
+    "discogs_token": ("Discogs", N_("Personal access token")),
+    "anthropic_api_key": ("", N_("Anthropic API Key")),
+    "openai_api_key": ("OpenAI", N_("API Key")),
+}
+
+
+#: One box removes both: Twitch needs the two together.
+_IGDB_KEYS = frozenset({"igdb_client_id", "igdb_client_secret"})
+
+
+def _ticked(form) -> set[str]:
+    """The keys whose "Remove" box is ticked in this form."""
+    keys = {key for key in _KEY_FIELDS if form.get(f"clear_{key}") == "on"}
+    return keys | _IGDB_KEYS if keys & _IGDB_KEYS else keys
+
+
+def _refused_keys(form) -> dict[str, tuple[str, str]]:
+    """Each typed key that is refused, with its field's name and the reason. A blank
+    field keeps the stored key, and a ticked box removes it, so neither is judged."""
+    found = {}
+    cleared = _ticked(form)
+    for key, (card, label) in _KEY_FIELDS.items():
+        typed = (form.get(key) or "").strip()
+        if not typed or key in cleared:
+            continue
+        field = " ".join(filter(None, (card, i18n.gettext(label))))
+        # Hardcover's own page shows its token with "Bearer " in front.
+        if why := sendable.typed_problem(typed, bearer=key == "hardcover_token"):
+            found[key] = (field, why)
+    return found
+
+
+def _key_refused(request: Request, refusal: str):
+    """The answer to a save with a key that cannot be sent. htmx gets the message
+    alone, with a 200 because it swaps no 4xx, and the card keeps its edits. After
+    a plain form the next page says it. `refusal` never holds the key."""
+    if request.headers.get("HX-Request") == "true":
+        return request.app.state.templates.TemplateResponse(
+            request, "fragments/settings/form_refusal.html", {"refusal": refusal})
+    resp = RedirectResponse(url="/settings?tab=integrations", status_code=303)
+    return next_page.say(request, resp, refusal, refused=True)
 
 
 def _upsert_setting(db, key: str, value: str, cleared: bool = False):
@@ -138,6 +194,9 @@ async def update_settings(request: Request):
         if abs_url and not from_env and audiobookshelf.validate_url(abs_url.rstrip("/")):
             return _abs_refused(
                 request, "invalid", "/settings?tab=integrations&abs_url_error=invalid#abs_url")
+    if bad := _refused_keys(form):
+        return _key_refused(request, sendable.refused(*next(iter(bad.values()))))
+    cleared = _ticked(form)
     keep_abs_url = False
     with get_db() as db:
         if "abs_url" in form:
@@ -155,12 +214,13 @@ async def update_settings(request: Request):
                     db.rollback()
                     return _abs_refused(request, "token_needed", "/settings?abs_url_error=token_needed")
         for key in _INTEGRATION_KEYS:
-            if key not in form or (key == "abs_url" and keep_abs_url):
+            if (key not in form and not (key in _IGDB_KEYS and key in cleared)) or (
+                    key == "abs_url" and keep_abs_url):
                 continue
             value = (form.get(key) or "").strip()
             if key in ("abs_url", "abs_public_url"):
                 value = value.rstrip("/")
-            _upsert_setting(db, key, value, cleared=form.get(f"clear_{key}") == "on")
+            _upsert_setting(db, key, value, cleared=key in cleared)
     if "librarything_token" in form:
         from app.services.librarything import reset_cache
         reset_cache()
@@ -242,11 +302,17 @@ async def update_vision_settings(
             request, vision_provider,
             f"/settings?tab=integrations&vision_size_error={vision_provider}#vision_provider",
         )
+    # Only the chosen provider's key can refuse the save, as with the sizes: the
+    # other field is hidden. A bad key in it is not saved, and the next page says so.
+    bad_keys = _refused_keys(await request.form())
+    if shown := bad_keys.get(f"{vision_provider}_api_key"):
+        return _key_refused(request, sendable.refused(*shown))
     # Each API key clears independently via its own checkbox.
     clears = {"anthropic_api_key": clear_anthropic_api_key == "on",
               "openai_api_key": clear_openai_api_key == "on"}
     openai_url = openai_base_url.strip().rstrip("/")
-    openai_key = openai_api_key.strip()
+    anthropic_key = "" if "anthropic_api_key" in bad_keys else anthropic_api_key.strip()
+    openai_key = "" if "openai_api_key" in bad_keys else openai_api_key.strip()
     with get_db() as db:
         # Checked under the lock the writes use, so a rival save cannot store a
         # key in between (G18). Nothing in this block may log (G3).
@@ -259,7 +325,7 @@ async def update_vision_settings(
             return _vision_refused(request, "key_needed", "/settings?openai_url_error=key_needed")
         for key, value in [
             ("vision_provider", vision_provider),
-            ("anthropic_api_key", anthropic_api_key.strip()),
+            ("anthropic_api_key", anthropic_key),
             ("anthropic_vision_model", anthropic_vision_model.strip()),
             ("openai_base_url", openai_url),
             ("openai_api_key", openai_key),
@@ -273,19 +339,23 @@ async def update_vision_settings(
                 continue
             _upsert_setting(db, key, value, cleared=clears.get(key, False))
     invalidate_nav_cache()  # the vision provider and its key gate the Intake tab
-    return _saved(request)  # a new page, so the key boxes are empty again
+    # A new page, so the key boxes are empty again.
+    return _saved(request, left_out=" ".join(
+        i18n.gettext("Saved, but without the %(field)s. %(reason)s") % {"field": field, "reason": why}
+        for field, why in bad_keys.values()))
 
 
-def _saved(request: Request, events: str | None = None):
+def _saved(request: Request, events: str | None = None, left_out: str = ""):
     """The answer of a save: Settings loads again and says so. `events` is an
-    `HX-Trigger` for the card on screen, which stays if that load is stopped."""
+    `HX-Trigger` for the card on screen, which stays if that load is stopped.
+    `left_out` is said instead of "Saved", as an error: what was not stored."""
     if request.headers.get("HX-Request") == "true":
         resp = Response(headers={"HX-Redirect": "/settings"})
         if events:
             resp.headers["HX-Trigger"] = events
     else:
         resp = RedirectResponse(url="/settings", status_code=303)
-    return next_page.say(request, resp, i18n.gettext("Saved"))
+    return next_page.say(request, resp, left_out or i18n.gettext("Saved"), refused=bool(left_out))
 
 
 def _card_answer(request: Request, refusal: str | None = None):

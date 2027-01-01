@@ -17,7 +17,8 @@ import httpx
 from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.database import get_db
-from app.services import cover_fill, covers, outbound, romm_client, romm_records, stored_credential, url_origin
+from app.services import (cover_fill, covers, outbound, romm_client, romm_records, sendable,
+                          stored_credential, url_origin)
 from app.services.server_settings import (clean_url as _clean_url, read as _read,
                                           read_secret as _read_secret, write as _write, write_secret as _write_secret)
 
@@ -63,6 +64,8 @@ def save_configuration(
     clean_server = clean_url(url)
     clean_public = clean_url(public_url) if public_url else ""
     typed = token.strip()
+    if not clear_token and (why := sendable.refusal(i18n.gettext("Client API token"), typed)):
+        raise romm_client.RomMError(why)
     with get_db() as db:
         # The check and the writes share one lock, so a rival save cannot put a
         # credential in between them (G18). The raw row answers "is one

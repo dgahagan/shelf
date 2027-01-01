@@ -17,7 +17,7 @@ from app.config import BOOK_MEDIA_TYPES
 from app.i18n import N_
 from app.row_ids import SQLITE_INT_MAX, SQLITE_INT_MIN
 from app.services import authors as authors_svc
-from app.services import item_write, outbound, provider_result, reading, title_match, user_settings
+from app.services import item_write, outbound, provider_result, reading, sendable, title_match, user_settings
 from app.services.provider_fields import first_text, number, objects, record, text, texts, whole
 from app.services.isbn import canonical_isbn_pair, isbn13_to_isbn10, validate_isbn10
 from app.services import rating as rating_svc
@@ -72,6 +72,8 @@ async def _graphql_outcome(
     """
     if not token:
         return provider_result.no_credential("hardcover")
+    if sendable.problem(token):
+        return provider_result.rejected("hardcover", status=None)
 
     await _rate_limit()
     headers = {"Content-Type": "application/json"}
@@ -142,6 +144,8 @@ async def _graphql(
 
 async def test_connection(token: str) -> dict:
     """Test a Hardcover API token. Returns {ok, username} or {ok, message}."""
+    if why := sendable.problem(token):
+        return {"ok": False, "message": why}
     data = await _graphql("query { me { id username } }", token=token)
     if data and data.get("me"):
         me = data["me"]
@@ -1011,6 +1015,8 @@ async def sync_reading_statuses(token: str) -> dict:
         uid = household.scope_user(db)
     if uid is None:
         return {"updated": 0, "unchanged": 0, "total": 0, "error": "No reader in scope"}  # i18n: ok — the nightly pull logs it
+    if why := sendable.problem(token):
+        return {"updated": 0, "unchanged": 0, "total": 0, "error": why}
 
     hc_id = await bind_account(token, uid)
     if not hc_id:

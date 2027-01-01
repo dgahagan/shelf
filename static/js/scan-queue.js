@@ -52,6 +52,31 @@
         return el.matches('textarea, select') || el.isContentEditable;
     }
 
+    // The fields of the cards and forms on these pages that have a meaning of their own, so
+    // a code scanned there is lost, or saved as a title. Not the fields that take a code.
+    var OTHER_FIELDS = ['.scan-result input', 'form[data-issue-form] input', '#default-tags',
+        'form[hx-post$="api/items/manual"] input', 'form[hx-post*="api/shelf-fill/sessions"] input'].join();
+
+    function checks(digits) { // an EAN-13, or a UPC-A with a 0 before it
+        return digits.split('').reduce(function (sum, d, i) { return sum + d * (i % 2 ? 3 : 1); }, 0) % 10 === 0;
+    }
+    // A whole code as a scanner sends it: EAN-13 or UPC-A with or without an add-on, ISBN-10,
+    // or a copy label with this library's own prefix, in capitals as it is printed: a title
+    // may be "Apollo-123456". The check digit must be right, and a number that begins with
+    // a day, like 2027010112, is no code. The server has the same rule for the numbers
+    // (code_at_the_end in upc.py).
+    var copyPrefix = '';
+    function isWholeCode(text) {
+        if (copyPrefix && text.indexOf(copyPrefix + '-') === 0) return /^\d{6,}$/.test(text.slice(copyPrefix.length + 1));
+        if (text.length <= 12 && /^(1[6-9]|20)\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/.test(text)) return false;
+        if (/^\d{9}[\dx]$/i.test(text)) {
+            return text.split('').reduce(function (sum, d, i) { return sum + (10 - i) * (/x/i.test(d) ? 10 : d); }, 0) % 11 === 0;
+        }
+        if (!/^\d+$/.test(text)) return false;
+        if ([13, 15, 18].indexOf(text.length) >= 0) return checks(text.slice(0, 13));
+        return [12, 14, 17].indexOf(text.length) >= 0 && checks('0' + text.slice(0, 12));
+    }
+
     // The stored text is not trusted: whatever is not a scan is dropped. Refused
     // or missing storage means the list lives in memory only.
     function load(key) {
@@ -68,6 +93,7 @@
 
     function startQueue(form) {
         var field = form.querySelector('input[name="isbn"]');
+        copyPrefix = form.getAttribute('data-copy-prefix') || '';
         var status = form.querySelector('[data-scan-queue-status]');
         var failedBox = form.querySelector('[data-scan-queue-failed]');
         var codeList = form.querySelector('[data-scan-queue-codes]');
@@ -150,9 +176,61 @@
             else if (take(digits)) showToast(t('Taken as a new scan. The older book is still waiting for its five digits.'), 'info');
         }
 
+        // --- A scan made in another field of a card or form ---
+        // The code is told by what it is, not by how fast it came. `typed` holds each key
+        // since the field got the focus or the text was edited otherwise, and what the
+        // field held before that key. So the field gets its own text back, also where the
+        // scan replaced a selection, and a date too, which takes only some of the digits.
+        // A code that is only the end of what was typed needs a pause before it: a number of
+        // one's own, typed or scanned in one go, can end in a code by chance. And "10" and
+        // then a code can be a longer code by chance: then the pause must be a clear one.
+        var typed = [];
+        ['focusin', 'pointerdown', 'paste'].forEach(function (name) {
+            document.addEventListener(name, function () { typed = []; }, true);
+        });
+        function scanIn(keys) {
+            var found = null;
+            keys.forEach(function (key, i) {
+                var rest = keys.slice(i), slowest = 20;
+                if (!isWholeCode(rest.map(function (k) { return k.key; }).join(''))) return;
+                rest.slice(1).forEach(function (k, n) { slowest = Math.max(slowest, k.at - rest[n].at); });
+                if (!i || key.at - keys[i - 1].at > (found ? 5 : 3) * slowest) found = rest;
+            });
+            return found && { code: found.map(function (k) { return k.key; }).join(''), before: found[0].before };
+        }
+        document.addEventListener('keydown', function (evt) {
+            var at = evt.target;
+            if (evt.isComposing || !at.matches || !at.matches('input')) return;
+            if (evt.key !== 'Enter') {
+                if (evt.key.length === 1 && !evt.ctrlKey && !evt.metaKey && !evt.altKey) {
+                    typed.push({ key: evt.key, at: evt.timeStamp, before: at.value });
+                } else if (evt.key !== 'Shift' && evt.key !== 'CapsLock') typed = [];
+                return;
+            }
+            var scan = takesText(at) && at.name !== 'isbn' && at.matches(OTHER_FIELDS) && scanIn(typed);
+            typed = [];
+            // Enter never confirms a magazine's card, in a radio button neither: a scanner
+            // sends one too. Space and the arrows choose, and the button adds.
+            var confirms = at.matches('form[hx-post*="api/periodicals/confirm"] input');
+            if (!scan && !confirms) return;
+            evt.preventDefault();
+            if (!scan) {
+                if (takesText(at)) showToast(t('Not added yet. Press Add confirmed issue when the card is right.'), 'info');
+                return;
+            }
+            at.value = scan.before;
+            at.dispatchEvent(new Event('input', { bubbles: true }));
+            field.value = scan.code;
+            // Refused by the page, the code stays in the barcode field, where it can be seen.
+            if (!take(field, null, true)) { field.focus(); return; }
+            showToast(at.name === 'legacy_supplement'
+                ? t('Taken as a new scan. The older book is still waiting for its five digits.')
+                : t('Taken as a new scan. The field you were in is unchanged.'), 'info');
+        }, true);
+
         // Put the code in `from` into the queue, with the settings the page has now.
         // False when there is none or the page refuses it.
-        function take(from, submitter) {
+        function take(from, submitter, inCard) {
             from.value = from.value.trim();
             // Many scanners send CR and LF, so a second Enter finds this field empty.
             if (!from.value) return false;
@@ -170,10 +248,10 @@
             }));
             if (!allowed) { from.select(); return false; }
             from.value = '';
-            field.focus({ preventScroll: from !== field });
+            field.focus({ preventScroll: inCard || from !== field });
             byCamera = cameraOpen = false;
             taken++;
-            waiting.push({ fields: fields, headers: headersFor(fields), started: false, fromCard: from !== field });
+            waiting.push({ fields: fields, headers: headersFor(fields), started: false, fromCard: inCard || from !== field });
             save();
             // Not at once: this runs inside the user's own submit event, and Firefox
             // drops a submit that is triggered on the form before that one has ended.
@@ -418,25 +496,21 @@
             asked = { xhr: xhr, before: before };
         }, true);
 
-        var QUESTION = 'select[name="join"]';
+        var QUESTION = 'input[type="radio"][name="join"]';
         var asked = null;
         document.addEventListener('htmx:afterSwap', function (evt) {
+            // The chosen answer of a card that came back is in view in its long list.
+            var chosen = evt.target.querySelector && evt.target.querySelector(QUESTION + ':checked');
+            var list = chosen && chosen.closest('[data-issue-choices]');
+            if (list) list.scrollTop = chosen.closest('label').offsetTop - list.clientHeight / 2;
             if (!asked || !evt.detail || evt.detail.xhr !== asked.xhr) return;
             var before = asked.before;
             var question = evt.target.querySelector && evt.target.querySelector(QUESTION);
             if (!question) return;
             asked = null;
-            if (question.value || !evt.target.querySelector('[data-scan-error]')) return;
+            if (chosen || !evt.target.querySelector('[data-scan-error]')) return;
             if (taken !== before || document.activeElement !== field || field.value) return; // they moved on
             question.focus();
-        });
-        // A scanner's code would jump through the answers there. Its first character
-        // goes on to the barcode field, as from a button. Arrows, Space and Enter stay.
-        document.addEventListener('keydown', function (evt) {
-            if (evt.defaultPrevented || evt.isComposing || evt.ctrlKey || evt.metaKey || evt.altKey) return;
-            if (!/^[0-9A-Za-z]$/.test(evt.key) || !evt.target.matches || !evt.target.matches(QUESTION)) return;
-            field.focus({ preventScroll: true });
-            field.select();
         });
 
         // --- A scan made after any other button ---
@@ -448,8 +522,9 @@
         document.addEventListener('keydown', function (evt) {
             if (evt.defaultPrevented || evt.isComposing || evt.ctrlKey || evt.metaKey || evt.altKey) return;
             if (!/^[0-9A-Za-z]$/.test(evt.key)) return;
-            // The shortcuts for Scan and Browse in app.js. A copy label's SHF-… comes in capitals.
-            if (evt.key === 's' || evt.key === 'b') return;
+            // The shortcuts for Scan and Browse in app.js, which leaves every input alone, a
+            // radio button too. A copy label's SHF-… comes in capitals.
+            if ((evt.key === 's' || evt.key === 'b') && !evt.target.matches('input')) return;
             if (takesText(document.activeElement)) return;
             var help = document.getElementById('shortcut-modal'); // no <dialog>
             if (document.querySelector('dialog[open]') || (help && !help.classList.contains('hidden'))) return;

@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 
 from app import i18n
+from app.services import sendable
 
 
 LIBRARY_KINDS = frozenset({"comic", "manga"})
@@ -29,6 +30,8 @@ class KomgaError(Exception):
 
 
 def _headers(api_key: str) -> dict[str, str]:
+    if why := sendable.problem(api_key):
+        raise KomgaError(why)
     return {"X-API-Key": api_key, "Accept": "application/json"}
 
 

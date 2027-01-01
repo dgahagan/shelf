@@ -54,6 +54,10 @@ it weren't:
   URL at all: the HTTP client's per-request line is silenced, and a failed
   notification names only the target's scheme and host. Any URL that does reach
   a log has its userinfo stripped and its credential-named query values blanked
+- A key that is sent in an HTTP header is refused before a request is made if it
+  has a line break, or another character that no header can hold. Before 0.190.0 the error of such a request
+  could write an Audiobookshelf token into the log, which the **Logs** page shows
+  and a database backup contains. A token that was logged should be replaced
 - The optional daily update check is off by default. While it is on, Shelf sends
   one request a day to GitHub. A server admin who presses **Check now** sends one
   request, whether the daily check is on or off. Each request names Shelf, but

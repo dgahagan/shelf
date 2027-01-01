@@ -196,8 +196,9 @@ def _isolated_db(tmp_path, monkeypatch):
         # The backoff of the scheduled syncs is module state; a failure in one test
         # must not make the next test's poll wait. Never import app.main here (G14).
         main = sys.modules["app.main"]
-        monkeypatch.setattr(main, "_abs_backoff", main._Backoff())
-        monkeypatch.setattr(main, "_kavita_backoff", main._Backoff())
+        monkeypatch.setattr(main, "_server_backoffs", main.Backoffs())
+        monkeypatch.setattr(main, "_hardcover_backoffs", main.Backoffs())
+        monkeypatch.setattr(main, "_loan_backoffs", main.Backoffs())
 
     # Modules already imported that did `from app.config import COVERS_DIR`
     # bound the real /data path at import time and never see the line above

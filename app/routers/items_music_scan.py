@@ -295,7 +295,8 @@ async def file_scan(request: Request, templates, *, release: dict | None, title:
                   "detect_overrode": detect_overrode},
             shown={"title": record.get("title") or title, "authors": record.get("artist_credit"),
                    "publisher": record.get("label"), "publish_year": year[:4],
-                   "media_type": media_type, "code": upc_norm},
+                   "media_type": media_type, "code": upc_norm,
+                   "cover_url": scan_check.cover_address(musicbrainz.front_cover_url(release))},
             find=lambda db: _guard(db, upc_key, media_type, release_id)[0],
             slot={"upc": upc_key, "media_type": media_type}, key={"upc": upc_key}, provider=PROVIDER,
             too_large=None if release is None else lambda: _choice_card(

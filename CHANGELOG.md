@@ -4,6 +4,63 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.190.0] - 2027-01-01
+
+### Added
+
+- **Check before adding** now shows the cover of a CD, record or cassette. It appears when MusicBrainz says that there is a
+  front cover. Without one, the card shows a **?** as before. The card does not wait for the picture.
+
+### Changed
+
+- A magazine's card that asks **Is it one of these issues?** shows the answers as a list of round buttons instead of a
+  list that opens. You can change the answer until you press **Add confirmed issue**.
+
+### Fixed
+
+- You can scan the next barcode while a magazine's card is open, wherever the cursor is on that card. The scan is no
+  longer lost or added to what stands in a field, and the scanner's Enter no longer adds the issue. Enter in a field of
+  that card does not add it either: press **Add confirmed issue**.
+- On the Scan and Shelf Fill pages, a barcode scanned while the cursor is in a title, a tag or another field of a card or
+  form is now a new scan. Before, it became part of that text. An eight-digit barcode or a copy barcode of your own still
+  becomes part of the text, because Shelf cannot tell it from something typed.
+- A volume, issue number, date or cover date that is a barcode or an ISBN is refused, and so is a date with an impossible
+  year. To correct an issue that got one, open the magazine and edit it. A real number of 10 or 12 digits can look like a
+  barcode by chance: put a hyphen in it.
+- **Is it one of these issues?** lists the issues newest first, and No. 2 no longer comes after No. 11.
+- **Check before adding**: a picture that cannot be loaded leaves a **?** in its place. In the camera view, **Add** and
+  **Cancel** no longer move down when the picture appears.
+- **A key with a line break in it could end up in the log.** This needed an Audiobookshelf token with a line break inside
+  it, or one at its end when the token came from the environment variable `ABS_TOKEN`. Each failed sync then wrote the
+  whole token, readable, into the server's log and into **Logs** in the account menu. A backup holds those entries too.
+  The same happened with part of the password in an address of an HTTP proxy, if the address was not written correctly,
+  and **Test** for IGDB could show a client ID with a line break on the page.
+  - Shelf no longer sends such a key. It says that the key has a line break, or a character that cannot be sent, and the
+    key is in no log and no message. LibraryThing is the one exception: its token is part of an address, where such a
+    character is sent in coded form. That does no harm, and the token is in no log either.
+  - **If your Audiobookshelf sync ever failed for this reason**, open **Logs** and filter for `Illegal header value`, and
+    look for the same words in the log of the container. If your token is there, make a new one in Audiobookshelf, delete
+    the old one there, and enter the new one in Shelf. Do the same with a proxy password after `Invalid port`. Shelf does
+    not remove old entries at the update. It deletes entries after 30 days, but not those in older backups.
+  - Settings refuses such a key when you save it, names the field and keeps what you typed. Before, it was stored, and
+    only the next test or sync failed.
+  - Settings and your **Account** page also refuse a key with a space inside it. If you paste a key that was copied across
+    two lines, the browser makes a space of the line break, and you see only dots. A Hardcover token may still begin with
+    `Bearer `, and a key with a space that is saved already stays in use.
+  - In **Photo Intake**, such a key of a provider that you did not choose does not stop the save. Shelf leaves it out and
+    says so.
+- White space or a line break around a key or an address from an environment variable no longer matters. Before, the
+  service refused the key, or the sync failed.
+- A Hardcover token that Hardcover refuses is no longer tried every five minutes without end. The scheduled sync of the
+  reading status now waits longer after each failure, up to an hour, for each person alone. A new token is tried within
+  five minutes.
+- A loan reminder that cannot be delivered is no longer sent again every five minutes. Shelf waits longer after each
+  failure, up to an hour, for each address alone. A new address, or another format, is tried within five minutes.
+- After failed syncs with Audiobookshelf or Kavita, a corrected address or key is tried within five minutes. Before,
+  the scheduled sync could wait up to an hour more.
+- **Remove saved credentials** on the IGDB card now removes the client secret too. Before, only the client ID went, and
+  the secret stayed in the database, encrypted. If you removed them in an older version, tick the box once more.
+
 ## [0.189.0] - 2027-01-01
 
 ### Added
@@ -11672,6 +11729,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.190.0]: https://github.com/dgahagan/shelf/releases/tag/v0.190.0
 [0.189.0]: https://github.com/dgahagan/shelf/releases/tag/v0.189.0
 [0.188.0]: https://github.com/dgahagan/shelf/releases/tag/v0.188.0
 [0.187.0]: https://github.com/dgahagan/shelf/releases/tag/v0.187.0

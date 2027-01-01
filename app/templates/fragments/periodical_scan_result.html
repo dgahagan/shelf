@@ -76,23 +76,25 @@
         {# Issues typed by hand have no barcode, and one scanned without its add-on
            says only which magazine it is. Without an answer the confirm asks, unless
            what is typed above rules every one of them out or finds it for sure.
-           Each line begins with an invisible space: an open list box jumps to the line
-           that begins with what is typed, so a scan would change the answer. The Enter of the
-           scanner still takes the marked line: Chromium gives the page no key of an open list. #}
+           Radio buttons, not a list box: an open list box keeps every key to itself, so a
+           scan made there is lost. They are one Tab stop, and a letter or digit typed there
+           goes on to the barcode field (static/js/scan-queue.js, which also holds back
+           Enter). A long list scrolls in itself. #}
         {% if known %}
         <input type="hidden" name="listed" value="{{ known|map(attribute='item_id')|join(',') }}">
-        <label class="block">
-            <span class="block text-xs font-medium text-shelf-muted mb-1">{{ _('Is it one of these issues?') }}</span>
-            <select name="join" class="w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text outline-hidden">
-                <option value="">&#8203;{{ _('Choose…') }}</option>
-                <option value="new"{% if typed.join == 'new' %} selected{% endif %}>&#8203;{{ _('No, it is another issue') }}</option>
-                {% for one in known %}
-                <option value="{{ one.item_id }}"{% if typed.join == one.item_id|string %} selected{% endif %}>&#8203;{{ one.choice }}</option>
+        <fieldset class="min-w-0">
+            <legend class="text-xs font-medium text-shelf-muted mb-1">{{ _('Is it one of these issues?') }}</legend>
+            <div class="relative max-h-76 overflow-y-auto overscroll-contain bg-shelf-bg border border-shelf-border rounded-lg p-1" data-issue-choices>
+                {% for one in [{'item_id': 'new', 'choice': _('No, it is another issue')}] + known %}
+                <label class="flex items-center gap-3 min-h-11 px-3 py-2 rounded-md border border-transparent text-sm text-shelf-text cursor-pointer has-checked:border-shelf-accent has-checked:bg-shelf-hover">
+                    <input type="radio" name="join" value="{{ one.item_id }}" class="w-5 h-5 shrink-0 accent-shelf-accent"{% if typed.join == one.item_id|string %} checked{% endif %}>
+                    <span class="min-w-0 wrap-anywhere">{{ one.choice }}</span>
+                </label>
                 {% endfor %}
-            </select>
-        </label>
+            </div>
+        </fieldset>
         {% endif %}
 
-        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Add confirmed issue') }}</button>
+        <button type="submit" class="min-h-11 px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm">{{ _('Add confirmed issue') }}</button>
     </form>
 </div>

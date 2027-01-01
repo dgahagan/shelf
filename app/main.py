@@ -34,7 +34,9 @@ from app.log_handler import (
     RedactQueryFilter,
     SQLiteHandler,
     TokenPathAccessFilter,
+    quiet_http_errors,
 )
+quiet_http_errors()
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpx").addFilter(RedactQueryFilter())
 
@@ -84,6 +86,7 @@ from app.services import backup_tmp
 from app.services import borrow_notify
 from app.services import rating
 from app.services import release_notes
+from app.services.retry_wait import Backoffs
 from app.services import update_check
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
@@ -900,45 +903,17 @@ def _household_ids() -> list[int]:
         return household.all_household_ids(db)
 
 
-class _Backoff:
-    """The wait after a failed scheduled sync: `WAITS`, by failures in a row (the
-    first retries at the next poll). In memory on purpose: a restart is often the
-    fix, so it tries again at once. Monotonic, so a wall clock set back cannot
-    stretch the wait.
-    """
-
-    WAITS = (0, 900, 1800, 3600)
-
-    def __init__(self) -> None:
-        self.succeeded()
-
-    def succeeded(self) -> None:
-        self.failures = 0
-        self.retry_at = 0.0
-
-    def failed(self) -> None:
-        """Count one failed pass and set when the next try may start.
-
-        Call it after the sync has returned, so a slow failure does not shorten
-        the wait.
-        """
-        self.failures += 1
-        self.retry_at = time.monotonic() + self.WAITS[min(self.failures, len(self.WAITS)) - 1]
-
-    def waiting(self) -> bool:
-        return bool(self.failures) and time.monotonic() < self.retry_at
-
-
-_abs_backoff = _Backoff()
-_kavita_backoff = _Backoff()
+_server_backoffs = Backoffs()  # "abs" and "kavita", while address and key stay
+_hardcover_backoffs = Backoffs()  # by user id
+_loan_backoffs = Backoffs()  # by user id, and None for the server-wide address
 
 
 async def _abs_sync_pass() -> bool:
     """One ABS-sync check-and-maybe-run. Returns True when it synced.
 
     After a failed run (`sync()` raised, or returned an `error`) the next try
-    waits per `_Backoff`; a poll inside the wait returns False and logs
-    nothing. A success clears the count.
+    waits per `Backoff`; a poll inside the wait returns False and logs
+    nothing. A success clears the count, and so does another address or token.
     """
     from app.services import audiobookshelf
 
@@ -966,22 +941,23 @@ async def _abs_sync_pass() -> bool:
         abs_token_val = get_setting(db, "abs_token")
 
     if abs_url_val and abs_token_val:
-        if _abs_backoff.waiting():
+        wait = _server_backoffs.of("abs", abs_url_val, abs_token_val)
+        if wait.waiting():
             return False
         # One call: sync() scopes each library to its mapped household itself.
         try:
             result = await audiobookshelf.sync(abs_url_val, abs_token_val)
         except Exception:
             logger.exception("Periodic Audiobookshelf sync failed")
-            _abs_backoff.failed()
+            wait.failed()
             return False
         if isinstance(result, dict) and result.get("error"):
             # Could not reach ABS: leave the stamp alone; the next try follows
             # the backoff.
             logger.warning("Periodic Audiobookshelf sync did not complete: %s", result["error"])
-            _abs_backoff.failed()
+            wait.failed()
             return False
-        _abs_backoff.succeeded()
+        wait.succeeded()
         with get_db() as db:
             db.execute(
                 "INSERT INTO settings (key, value) VALUES ('abs_last_sync', ?) "
@@ -1008,20 +984,24 @@ async def _kavita_sync_pass() -> bool:
     waits as the Audiobookshelf one does; its stamp stays, so it is due again."""
     from app.services import kavita_sync
 
-    if not feature_enabled("kavita") or _kavita_backoff.waiting():
+    if not feature_enabled("kavita"):
+        return False
+    server = kavita_sync.configuration()
+    wait = _server_backoffs.of("kavita", server["url"], server["api_key"])
+    if wait.waiting():
         return False
     try:
         synced = await kavita_sync.scheduled_sync()
     except kavita_sync.KavitaError as exc:
         logger.warning("Periodic Kavita sync did not complete: %s", exc)
-        _kavita_backoff.failed()
+        wait.failed()
         return False
     except Exception:
         logger.exception("Periodic Kavita sync failed")
-        _kavita_backoff.failed()
+        wait.failed()
         return False
     if synced:
-        _kavita_backoff.succeeded()
+        wait.succeeded()
     return synced
 
 
@@ -1045,6 +1025,9 @@ async def _hardcover_sync_pass() -> bool:
     that user's rows. A user's stamp is written after one household succeeds,
     unless their Hardcover account changed during the pass: every household
     then waits for the next poll, which reads the new token.
+
+    A user for whom every household failed waits per `Backoff`, each on their
+    own, and a changed token ends that wait.
     """
     from app.services import hardcover as hc_svc
     from app.services import user_settings
@@ -1066,11 +1049,14 @@ async def _hardcover_sync_pass() -> bool:
             last = user_settings.get(db, uid, "hc_last_sync")
             if last and now - float(last) < intervals.get(interval, 86400):
                 continue
-            due.append((uid, token, user_settings.user_household_ids(db, uid)))
+            wait = _hardcover_backoffs.of(uid, token)
+            if wait.waiting():
+                continue
+            due.append((uid, token, user_settings.user_household_ids(db, uid), wait))
 
     synced = []
-    for uid, token, hids in due:
-        succeeded = 0
+    for uid, token, hids, wait in due:
+        succeeded = failed = 0
         for hid in hids:
             try:
                 with household.household_scope(hid), household.user_scope(uid):
@@ -1084,15 +1070,21 @@ async def _hardcover_sync_pass() -> bool:
                     if result.get("account_changed"):
                         # `token` is the old account's. Going on would bind
                         # it again, and a stamp would hold the new account
-                        # back for a whole interval.
-                        succeeded = 0
+                        # back for a whole interval. No failure either: the
+                        # new token has not been tried.
+                        succeeded = failed = 0
                         break
+                    failed += 1
                     continue
                 succeeded += 1
             except Exception:
+                failed += 1
                 logger.exception("Periodic Hardcover sync failed for user %d in household %d", uid, hid)
         if not succeeded:
-            continue  # retried on the next poll; see the ABS pass
+            if failed:
+                wait.failed()
+            continue  # no stamp, so still due; the next try follows the backoff
+        wait.succeeded()
         with get_db() as db:
             user_settings.put(db, uid, "hc_last_sync", str(now))
         synced.append(uid)
@@ -1128,14 +1120,15 @@ async def check_loan_reminders() -> bool:
     server-wide digest. The server-wide stamp throttles only the server-wide
     send. A lender's digest is in the lender's language, the server-wide one
     in the server's (`i18n.library_locale`). A loan due soon is marked as
-    announced only after its digest went out. Returns True when at least one
-    digest was sent."""
+    announced only after its digest went out. An address that did not take its
+    digest waits per `Backoff`, each on its own; another address or format ends
+    that wait. Returns True when at least one digest was sent."""
     from app.services import loan_reminders
 
     if not feature_enabled("lending") or loan_reminders.too_early():
         return False
 
-    from app.database import get_setting
+    from app.database import get_setting, set_setting
     from app.services import notify, notify_text, user_settings
     from app.services.notify import send_notification
 
@@ -1216,36 +1209,42 @@ async def check_loan_reminders() -> bool:
     # The size of each digest that went out; stamped after the
     # read connections above are closed, logged after the stamp (G3).
     sent = []
+
+    async def _deliver(uid, url, fmt, locale, loans, stamp) -> None:
+        # `uid` is None for the server-wide address.
+        wait = _loan_backoffs.of(uid, url, fmt)
+        if wait.waiting():
+            return
+        # One address's failure — a URL the client cannot parse, or a stamp
+        # for a user deleted mid-send — must not stop the ones after it
+        # (diff review B1). Logged outside the stamp's connection (G3).
+        try:
+            title, body = notify_text.loan_digest(locale, [loan for _, loan in loans])
+            if not await send_notification(url, title, body, fmt):
+                wait.failed()  # `notify` has logged why
+                return
+            with get_db() as db:
+                stamp(db)
+            wait.succeeded()
+            sent.append(len(loans))
+            _announced(loans)
+        except Exception as exc:
+            wait.failed()
+            # Type name only (G76): an httpx error's text can carry the URL.
+            logger.warning("Loan reminder for %s failed: %s",
+                           "the server-wide address" if uid is None else f"lender {uid}",
+                           type(exc).__name__)
+
     for uid in sorted(routes):
         r = routes[uid]
-        if not r["loans"] or not r["due"]:
-            continue
-        # One lender's failure — a URL the client cannot parse, or a stamp
-        # for a user deleted mid-send — must not stop the lenders after them
-        # or the server-wide digest (diff review B1). Logged outside the
-        # stamp's connection (G3).
-        try:
-            title, body = notify_text.loan_digest(r["locale"], [loan for _, loan in r["loans"]])
-            if await send_notification(r["url"], title, body, r["fmt"]):
-                with get_db() as db:
-                    user_settings.put(db, uid, "loan_reminder_last_sent", str(now))
-                sent.append(len(r["loans"]))
-                _announced(r["loans"])
-        except Exception as exc:
-            # Type name only (G76): an httpx error's text can carry the URL.
-            logger.warning("Loan reminder for lender %d failed: %s", uid, type(exc).__name__)
+        if r["loans"] and r["due"]:
+            await _deliver(uid, r["url"], r["fmt"], r["locale"], r["loans"],
+                           lambda db, uid=uid: user_settings.put(
+                               db, uid, "loan_reminder_last_sent", str(now)))
 
     if server_loans and url and server_due:
-        title, body = notify_text.loan_digest(i18n.library_locale(), [loan for _, loan in server_loans])
-        if await send_notification(url, title, body, fmt):
-            with get_db() as db:
-                db.execute(
-                    "INSERT INTO settings (key, value) VALUES ('loan_reminder_last_sent', ?) "
-                    "ON CONFLICT(key) DO UPDATE SET value = ?",
-                    (str(now), str(now)),
-                )
-            sent.append(len(server_loans))
-            _announced(server_loans)
+        await _deliver(None, url, fmt, i18n.library_locale(), server_loans,
+                       lambda db: set_setting(db, "loan_reminder_last_sent", str(now)))
 
     for count in sent:
         logger.info("Loan reminder digest sent (%d loans)", count)

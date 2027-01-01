@@ -142,13 +142,14 @@ def test_the_key_input_has_no_name(abs_url, viewer_client):
     assert not re.search(r"\sname=", field)
 
 
-@pytest.mark.parametrize("key", [
-    "first-half\nsecond-half", "with space", "bell\x07key", "kéy", "del\x7fkey"])
+@pytest.mark.parametrize("key,why", [
+    ("first-half\nsecond-half", "a line break in it"), ("with space", "a space in it"),
+    ("bell\x07key", "a character in it"), ("kéy", "a character in it"), ("del\x7fkey", "a character in it")])
 def test_a_key_no_header_can_carry_is_refused_before_any_call(
-        abs_url, viewer_client, viewer_user, abs_server, key):
+        abs_url, viewer_client, viewer_user, abs_server, key, why):
     for resp in (viewer_client.post(SAVE, data={"abs_token": key}),
                  viewer_client.post(TEST, json={"token": key})):
-        assert resp.json() == {"ok": False, "message": "Invalid key"}
+        assert resp.json()["ok"] is False and why in resp.json()["message"]
     assert not abs_server.calls
     assert _row(viewer_user["id"], "abs_token") == ""
 

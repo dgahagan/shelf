@@ -13,7 +13,7 @@ from app.features import require_feature
 from app.config import HTTP_TIMEOUT, MEDIA_TYPES
 from app.currency import format_money
 from app.database import get_db, get_setting
-from app.services import isbndb, tmdb
+from app.services import isbndb, sendable, tmdb
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,8 @@ async def test_isbndb_key(request: Request, _=Depends(require_server_admin())):
 
     if not api_key:
         return {"ok": False, "message": i18n.gettext("No key configured")}
+    if why := sendable.problem(api_key):
+        return {"ok": False, "message": why}
 
     # Use a well-known ISBN (The Odyssey, Penguin Classics) as the test probe
     test_isbn = "9780140449136"
@@ -112,6 +114,8 @@ async def valuate_item(item_id: RowId, _=Depends(require_role("admin")),
 
     if not api_key:
         return {"ok": False, "message": i18n.gettext("ISBNdb API key not configured")}
+    if why := sendable.problem(api_key):
+        return {"ok": False, "message": why}
 
     cache = isbndb._load_cache()
     async with httpx.AsyncClient() as client:
@@ -163,6 +167,8 @@ async def valuate_all(_=Depends(require_role("admin")),
 
     if not api_key:
         return {"ok": False, "message": i18n.gettext("ISBNdb API key not configured")}
+    if why := sendable.problem(api_key):
+        return {"ok": False, "message": why}
 
     cache = isbndb._load_cache()
     results = {"priced": 0, "not_found": 0, "total": len(items), "total_value": 0.0}
@@ -201,9 +207,10 @@ async def valuate_all_stream(request: Request, _=Depends(require_role("admin")),
         ).fetchall()
         api_key = get_setting(db, "isbndb_api_key")
 
-    if not api_key:
+    refusal = sendable.problem(api_key) if api_key else i18n.gettext("ISBNdb API key not configured")
+    if refusal:
         async def error_stream():
-            yield f"data: {json.dumps({'type': 'error', 'message': i18n.gettext('ISBNdb API key not configured')})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': refusal})}\n\n"
         return StreamingResponse(error_stream(), media_type="text/event-stream")
 
     queue: asyncio.Queue = asyncio.Queue()

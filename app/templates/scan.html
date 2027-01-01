@@ -71,7 +71,10 @@
                 </div>
                 <template x-if="scanResult">
                     <div>
-                        <img x-show="scanResult.cover" :src="scanResult.cover || null" class="w-16 object-cover rounded-sm mx-auto mb-3" alt="">{# base-path: ok — the src of the card's own picture, so it has the prefix already, or is a provider's address #}
+                        {# The box has its size before the picture comes, so the buttons below stay where they are. #}
+                        <div x-show="scanResult.cover" data-testid="overlay-cover" :data-cover-shape="scanResult.coverShape" class="relative w-16 h-24 mx-auto mb-3 bg-shelf-hover rounded-sm overflow-hidden flex items-center justify-center text-shelf-muted text-lg" aria-hidden="true">?
+                            <img :src="scanResult.cover || null" class="absolute inset-0 w-full h-full object-contain" alt="" data-scan-picture>{# base-path: ok — the src of the card's own picture, so it has the prefix already, or is a provider's address #}
+                        </div>
                         <p data-testid="overlay-title" class="text-shelf-strong font-medium text-lg mb-1" x-text="scanResult.title || scanResult.isbn"></p>
                         <p x-show="scanResult.authors" class="text-shelf-muted text-sm mb-2" x-text="scanResult.authors"></p>
                         <p x-show="scanResult.type" data-testid="overlay-type" class="text-shelf-warning text-sm mb-2" x-text="scanResult.type"></p>
@@ -105,7 +108,7 @@
     </div>
 
     <!-- Scan Form -->
-    <form hx-post="{{ base_path }}/api/scan" hx-target="#scan-results" hx-swap="afterbegin" data-after-request="clear-scan-input" data-scan-queue data-scan-owner="{{ page_drawn_for }}">
+    <form hx-post="{{ base_path }}/api/scan" hx-target="#scan-results" hx-swap="afterbegin" data-after-request="clear-scan-input" data-scan-queue data-copy-prefix="{{ copy_prefix }}" data-scan-owner="{{ page_drawn_for }}">
         {# The id is what the manual panel's form pulls in with hx-include:
            the panel lives in its own x-data scope, and a cross-scope Alpine
            read under the CSP build fails silently. #}

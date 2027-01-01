@@ -421,4 +421,4 @@ def test_the_card_names_the_issues_it_lists(admin_client, db):
         "raw_barcode": EAN, "publication_title": "Kosmos", "publication_issn": ISSN}).text
     listed = re.search(r'name="listed" value="([\d,]+)"', text)[1]
     assert sorted(map(int, listed.split(","))) == [a, b]
-    assert set(re.findall(r'<option value="(\d+)"', text)) >= {str(a), str(b)}
+    assert set(re.findall(r'name="join" value="(\d+)"', text)) == {str(a), str(b)}

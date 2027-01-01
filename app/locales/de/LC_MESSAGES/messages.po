@@ -149,7 +149,7 @@ msgstr "Hinzugefügt"
 
 #: app/browse_columns.py:79 app/services/duplicates.py:90
 #: app/templates/fragments/manual_add_form.html:124
-#: app/templates/item_edit.html:390 app/templates/scan.html:166
+#: app/templates/item_edit.html:390 app/templates/scan.html:169
 msgid "Platform"
 msgstr "Plattform"
 
@@ -1038,28 +1038,28 @@ msgstr "%(profile)s trotzdem anwenden?"
 msgid "%(feature)s is turned off on this Shelf."
 msgstr "%(feature)s ist in diesem Shelf ausgeschaltet."
 
-#: app/main.py:389 app/templates/no_library.html:16
+#: app/main.py:392 app/templates/no_library.html:16
 msgid "You are not in any library yet. Ask an owner for an invite."
 msgstr "Du bist noch in keiner Bibliothek. Bitte die Verwaltung um eine Einladung."
 
-#: app/main.py:538
+#: app/main.py:541
 msgid "You are signed out, so nothing was started. Sign in in another tab, then try again here."
 msgstr ""
 
-#: app/main.py:572
+#: app/main.py:575
 msgid "This page is open for another person or library. Nothing was saved. Reload the page to go on as you are now."
 msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gespeichert. Lade die Seite neu, um mit der jetzigen Person und Bibliothek weiterzumachen."
 
-#: app/main.py:590
+#: app/main.py:593
 msgid "This page is open for another person or library. Nothing was started. Reload the page to go on as you are now."
 msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gestartet. Lade die Seite neu, um mit der jetzigen Person und Bibliothek weiterzumachen."
 
-#: app/main.py:713
+#: app/main.py:716
 #, python-format
 msgid "Too many requests — try again in %(n)s s"
 msgstr "Zu viele Anfragen – in %(n)s s erneut versuchen"
 
-#: app/main.py:1577 app/routers/cover_review.py:279
+#: app/main.py:1576 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:857
@@ -1093,8 +1093,8 @@ msgstr "Werkzeuge"
 msgid "Browse"
 msgstr "Sammlung"
 
-#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:125
-#: app/templates/scan.html:202 app/templates/shelf_fill.html:102
+#: app/nav.py:50 app/templates/scan.html:2 app/templates/scan.html:128
+#: app/templates/scan.html:205 app/templates/shelf_fill.html:102
 #: app/templates/shelf_fill.html:110
 msgid "Scan"
 msgstr "Scannen"
@@ -1165,7 +1165,7 @@ msgstr "Einstellungen"
 msgid "Administration"
 msgstr "Verwaltung"
 
-#: app/nav.py:82 app/templates/fragments/settings/integrations.html:165
+#: app/nav.py:82 app/templates/fragments/settings/integrations.html:166
 #: app/templates/logs.html:2 app/templates/logs.html:16
 msgid "Logs"
 msgstr "Protokolle"
@@ -1194,133 +1194,125 @@ msgstr "Zurück zur Sammlung"
 msgid "Home"
 msgstr "Start"
 
-#: app/routers/account.py:116
+#: app/routers/account.py:110
 msgid "Ask a server administrator to connect Audiobookshelf first"
 msgstr "Ein Server-Admin muss zuerst Audiobookshelf anbinden."
 
-#: app/routers/account.py:121 app/templates/account.html:272
+#: app/routers/account.py:115 app/templates/account.html:272
 msgid "The Audiobookshelf server address has changed since you saved your key. Enter your key again."
 msgstr "Die Adresse des Audiobookshelf-Servers hat sich seit dem Speichern deines Schlüssels geändert. Gib deinen Schlüssel erneut ein."
 
-#: app/routers/account.py:128
+#: app/routers/account.py:122
 msgid "Audiobookshelf refused this key. Use an API key: the token that the Audiobookshelf web app uses stops working after an hour."
 msgstr "Audiobookshelf hat diesen Schlüssel abgelehnt. Verwende einen API-Schlüssel: Das Token der Audiobookshelf-Weboberfläche funktioniert nach einer Stunde nicht mehr."
 
-#: app/routers/account.py:132
+#: app/routers/account.py:126
 msgid "Could not reach Audiobookshelf"
 msgstr "Audiobookshelf war nicht erreichbar"
 
-#: app/routers/account.py:133
+#: app/routers/account.py:127
 msgid "Audiobookshelf sent an unexpected reply"
 msgstr "Audiobookshelf hat unerwartet geantwortet"
 
-#: app/routers/account.py:138
+#: app/routers/account.py:132
 msgid "Only an owner or member of a library can set a notification URL"
 msgstr "Nur Personen aus der Verwaltung und Mitglieder einer Bibliothek können eine Benachrichtigungs-URL festlegen"
 
-#: app/routers/account.py:185 app/routers/account.py:258
-msgid "Invalid token"
-msgstr "Ungültiges Token"
-
-#: app/routers/account.py:189
+#: app/routers/account.py:183
 msgid "Hardcover token removed"
 msgstr "Hardcover-Token entfernt"
 
-#: app/routers/account.py:195
+#: app/routers/account.py:189
 msgid "Hardcover token saved"
 msgstr "Hardcover-Token gespeichert"
 
-#: app/routers/account.py:197
+#: app/routers/account.py:191
 msgid "No change — your saved token is kept"
 msgstr "Keine Änderung – dein gespeichertes Token bleibt erhalten"
 
-#: app/routers/account.py:211
+#: app/routers/account.py:205
 msgid "That page is not available"
 msgstr "Diese Seite ist nicht verfügbar"
 
-#: app/routers/account.py:215
+#: app/routers/account.py:209
 msgid "Start page saved"
 msgstr "Startseite gespeichert"
 
-#: app/routers/account.py:221
+#: app/routers/account.py:215
 msgid "Unknown theme"
 msgstr "Unbekanntes Design"
 
-#: app/routers/account.py:239
+#: app/routers/account.py:233
 msgid "You are not in that library"
 msgstr "Du gehörst nicht zu dieser Bibliothek"
 
-#: app/routers/account.py:241
+#: app/routers/account.py:235
 #, python-format
 msgid "Owners and members of %(library)s can now see what you have finished."
 msgstr "Verwaltung und Mitglieder von %(library)s sehen jetzt, was du beendet hast."
 
-#: app/routers/account.py:242
+#: app/routers/account.py:236
 #, python-format
 msgid "Your name no longer shows in %(library)s."
 msgstr "Dein Name erscheint in %(library)s nicht mehr."
 
-#: app/routers/account.py:256 app/routers/hardcover.py:63
+#: app/routers/account.py:250 app/routers/hardcover.py:63
 msgid "No token provided"
 msgstr "Kein Token angegeben"
 
-#: app/routers/account.py:273 app/routers/account.py:317
-msgid "Invalid key"
-msgstr "Ungültiger Schlüssel"
-
-#: app/routers/account.py:278
+#: app/routers/account.py:272
 msgid "Audiobookshelf key removed"
 msgstr "Audiobookshelf-Schlüssel entfernt"
 
-#: app/routers/account.py:287
+#: app/routers/account.py:281
 msgid "Audiobookshelf key saved"
 msgstr "Audiobookshelf-Schlüssel gespeichert"
 
-#: app/routers/account.py:289
+#: app/routers/account.py:283
 msgid "No change — your saved key is kept"
 msgstr "Keine Änderung – dein gespeicherter Schlüssel bleibt erhalten"
 
-#: app/routers/account.py:305 app/routers/account.py:370
-#: app/routers/account.py:375 app/routers/duplicates.py:71
+#: app/routers/account.py:299 app/routers/account.py:364
+#: app/routers/account.py:369 app/routers/duplicates.py:71
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
 #: app/routers/items.py:943 app/routers/items.py:1048 app/routers/items.py:1581
 #: app/routers/journal.py:161 app/routers/kavita.py:37 app/routers/komga.py:51
 #: app/routers/komga.py:53 app/routers/komga.py:72 app/routers/komga.py:74
 #: app/routers/komga.py:98 app/routers/romm.py:51 app/routers/romm.py:53
 #: app/routers/romm.py:72 app/routers/romm.py:74 app/routers/romm.py:98
-#: app/routers/settings.py:180 app/routers/settings.py:182
-#: app/routers/settings.py:186 app/routers/settings.py:669
-#: app/routers/settings.py:671 app/routers/settings.py:679
+#: app/routers/settings.py:240 app/routers/settings.py:242
+#: app/routers/settings.py:246 app/routers/settings.py:739
+#: app/routers/settings.py:741 app/routers/settings.py:749
 #: app/services/duplicates.py:433 app/services/duplicates.py:438
 msgid "Invalid request"
 msgstr "Ungültige Anfrage"
 
-#: app/routers/account.py:315
+#: app/routers/account.py:309
 msgid "No key provided"
 msgstr "Kein Schlüssel angegeben"
 
-#: app/routers/account.py:340 app/routers/account.py:385
-#: app/routers/settings.py:337
+#: app/routers/account.py:334 app/routers/account.py:379
+#: app/routers/settings.py:407
 msgid "Unknown notification format"
 msgstr "Unbekanntes Benachrichtigungsformat"
 
-#: app/routers/account.py:347
+#: app/routers/account.py:341
 msgid "Notification URL removed"
 msgstr "Benachrichtigungs-URL entfernt"
 
-#: app/routers/account.py:353
+#: app/routers/account.py:347
 msgid "Notification settings saved"
 msgstr "Benachrichtigungseinstellungen gespeichert"
 
-#: app/routers/account.py:383 app/routers/settings.py:688
+#: app/routers/account.py:377 app/routers/settings.py:758
 msgid "No URL provided"
 msgstr "Keine URL angegeben"
 
-#: app/routers/account.py:392 app/routers/settings.py:694
+#: app/routers/account.py:386 app/routers/settings.py:764
 msgid "Test notification sent"
 msgstr "Testbenachrichtigung gesendet"
 
-#: app/routers/account.py:393 app/routers/settings.py:694
+#: app/routers/account.py:387 app/routers/settings.py:764
 msgid "Send failed — check the URL and server logs"
 msgstr "Senden fehlgeschlagen – prüfe die URL und die Server-Protokolle"
 
@@ -1401,7 +1393,7 @@ msgid "Invalid import mode"
 msgstr "Ungültiger Importmodus"
 
 #: app/routers/archive.py:125 app/routers/archive.py:164
-#: app/routers/items_csv.py:122 app/routers/settings.py:759
+#: app/routers/items_csv.py:122 app/routers/settings.py:829
 msgid "No file uploaded"
 msgstr "Keine Datei hochgeladen"
 
@@ -1862,15 +1854,15 @@ msgstr "Zur Wunschliste hinzugefügt"
 msgid "Already in your library"
 msgstr "Schon in deiner Bibliothek"
 
-#: app/routers/hardcover.py:298 app/routers/sync.py:350
-#: app/services/kavita_sync.py:137
+#: app/routers/hardcover.py:298 app/routers/sync.py:356
+#: app/services/kavita_sync.py:139
 msgid "Invalid sync interval"
 msgstr "Ungültiges Abgleichintervall"
 
 #: app/routers/hardcover.py:306 app/routers/item_edit_answer.py:48
 #: app/routers/locations.py:79 app/routers/music.py:630
 #: app/routers/music.py:701 app/routers/music.py:850 app/routers/music.py:872
-#: app/routers/settings.py:288 app/routers/sync.py:358 app/routers/tags.py:195
+#: app/routers/settings.py:358 app/routers/sync.py:364 app/routers/tags.py:195
 #: app/routers/version_page.py:71
 msgid "Saved"
 msgstr ""
@@ -1919,7 +1911,7 @@ msgid "A series lookup is already running in this library."
 msgstr "In dieser Bibliothek läuft schon eine Reihensuche."
 
 #: app/routers/hardcover.py:547 app/routers/hardcover.py:702
-#: app/services/hardcover.py:927
+#: app/services/hardcover.py:931
 msgid "Could not read your Hardcover library"
 msgstr "Deine Hardcover-Bibliothek konnte nicht gelesen werden"
 
@@ -2029,7 +2021,7 @@ msgid "It was saved already, and is now: %(title)s"
 msgstr ""
 
 #: app/routers/item_contents.py:158 app/routers/items_common.py:59
-#: app/routers/periodicals.py:534
+#: app/routers/periodicals.py:535
 #, python-format
 msgid "Added: %(title)s"
 msgstr "Hinzugefügt: %(title)s"
@@ -2304,7 +2296,7 @@ msgstr "IGDB ist nicht eingerichtet."
 msgid "Failed to fetch game details from IGDB"
 msgstr "Spieldaten konnten nicht von IGDB geladen werden"
 
-#: app/routers/items_catalog.py:251 app/templates/scan.html:287
+#: app/routers/items_catalog.py:251 app/templates/scan.html:290
 msgid "Shelf has no title search for jigsaw puzzles. Use Add by hand below."
 msgstr ""
 
@@ -2363,7 +2355,7 @@ msgstr[1] "%(count)s Felder von Audible ergänzt: %(fields)s."
 msgid "Added: %(title)s — cover could not be saved"
 msgstr "Hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:523
+#: app/routers/items_common.py:61 app/routers/periodicals.py:524
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr "Aus dem Papierkorb wiederhergestellt: %(title)s"
@@ -2373,7 +2365,7 @@ msgstr "Aus dem Papierkorb wiederhergestellt: %(title)s"
 msgid "Added to wishlist: %(title)s — cover could not be saved"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 
-#: app/routers/items_common.py:64 app/routers/periodicals.py:533
+#: app/routers/items_common.py:64 app/routers/periodicals.py:534
 #, python-format
 msgid "Added to wishlist: %(title)s"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s"
@@ -2390,7 +2382,7 @@ msgstr "Setze das Disc-Format allein, nicht zusammen mit einem anderen Feld."
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "Keiner der gewählten Einträge ist eine DVD oder Blu-ray, daher wurde kein Disc-Format gesetzt."
 
-#: app/routers/items_covers.py:80 app/routers/valuation.py:111
+#: app/routers/items_covers.py:80 app/routers/valuation.py:113
 #: app/templates/fragments/book_search_results.html:35
 msgid "No ISBN"
 msgstr "Keine ISBN"
@@ -2469,7 +2461,7 @@ msgstr "Die Datei ist kein UTF-8-Text. Exportiere sie als UTF-8 neu (in einer Ta
 msgid "Row %(row)s: %(reason)s"
 msgstr "Zeile %(row)s: %(reason)s"
 
-#: app/routers/items_music_scan.py:416 app/routers/items_music_scan.py:420
+#: app/routers/items_music_scan.py:417 app/routers/items_music_scan.py:421
 #: app/routers/music.py:540
 msgid "Could not fetch this release from MusicBrainz"
 msgstr "Diese Veröffentlichung konnte nicht von MusicBrainz abgerufen werden"
@@ -2721,11 +2713,11 @@ msgstr ""
 msgid "Komga settings saved"
 msgstr "Komga-Einstellungen gespeichert"
 
-#: app/routers/komga.py:80 app/services/komga_libraries.py:102
+#: app/routers/komga.py:80 app/services/komga_libraries.py:105
 msgid "Could not connect to Komga"
 msgstr "Verbindung zu Komga nicht möglich"
 
-#: app/routers/komga.py:81 app/routers/sync.py:85
+#: app/routers/komga.py:81 app/routers/sync.py:87
 #, python-format
 msgid "Connected — %(n)s library(ies) found"
 msgstr "Verbunden – %(n)s Bibliothek(en) gefunden"
@@ -2883,7 +2875,7 @@ msgid "Choose a music format before adding this release"
 msgstr "Wähle ein Musikformat, bevor du diese Veröffentlichung hinzufügst"
 
 #: app/routers/music.py:406 app/routers/periodicals.py:383
-#: app/routers/periodicals.py:679
+#: app/routers/periodicals.py:680
 msgid "Selected location no longer exists"
 msgstr "Der gewählte Ort existiert nicht mehr"
 
@@ -2952,120 +2944,120 @@ msgstr "Discogs hat keine konkrete Veröffentlichung zurückgegeben"
 msgid "Author no longer exists"
 msgstr "Autor existiert nicht mehr"
 
-#: app/routers/pages.py:613
+#: app/routers/pages.py:615
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr "Jan"
 
-#: app/routers/pages.py:614
+#: app/routers/pages.py:616
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr "Feb"
 
-#: app/routers/pages.py:615
+#: app/routers/pages.py:617
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr "Mär"
 
-#: app/routers/pages.py:616
+#: app/routers/pages.py:618
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr "Apr"
 
-#: app/routers/pages.py:617
+#: app/routers/pages.py:619
 msgctxt "month abbreviation"
 msgid "May"
 msgstr "Mai"
 
-#: app/routers/pages.py:618
+#: app/routers/pages.py:620
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr "Jun"
 
-#: app/routers/pages.py:619
+#: app/routers/pages.py:621
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr "Jul"
 
-#: app/routers/pages.py:620
+#: app/routers/pages.py:622
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr "Aug"
 
-#: app/routers/pages.py:621
+#: app/routers/pages.py:623
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr "Sep"
 
-#: app/routers/pages.py:622
+#: app/routers/pages.py:624
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr "Okt"
 
-#: app/routers/pages.py:623
+#: app/routers/pages.py:625
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr "Nov"
 
-#: app/routers/pages.py:624
+#: app/routers/pages.py:626
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr "Dez"
 
-#: app/routers/pages.py:740
+#: app/routers/pages.py:742
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr "Markiere Bücher als gelesen (mit Enddatum), um dieses Diagramm zu füllen"
 
-#: app/routers/pages.py:741 app/templates/stats.html:48
+#: app/routers/pages.py:743 app/templates/stats.html:48
 msgid "Books Read per Year"
 msgstr "Gelesene Bücher pro Jahr"
 
-#: app/routers/pages.py:746
+#: app/routers/pages.py:748
 msgid "Rate items to build this chart"
 msgstr "Bewerte Einträge, um dieses Diagramm zu füllen"
 
-#: app/routers/pages.py:747 app/templates/stats.html:62
+#: app/routers/pages.py:749 app/templates/stats.html:62
 msgid "Your Ratings"
 msgstr "Deine Bewertungen"
 
-#: app/routers/pages.py:748 app/templates/stats.html:104
+#: app/routers/pages.py:750 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr "Noch keine Einträge"
 
-#: app/routers/pages.py:749 app/templates/stats.html:66
+#: app/routers/pages.py:751 app/templates/stats.html:66
 msgid "Collection Growth"
 msgstr "Wachstum der Sammlung"
 
-#: app/routers/pages.py:750
+#: app/routers/pages.py:752
 msgid "No authors yet"
 msgstr "Noch keine Autoren"
 
-#: app/routers/pages.py:751 app/templates/stats.html:70
+#: app/routers/pages.py:753 app/templates/stats.html:70
 msgid "Top Authors"
 msgstr "Häufigste Autoren"
 
-#: app/routers/pages.py:759
+#: app/routers/pages.py:761
 msgid "Run a batch valuation to start tracking value over time"
 msgstr "Führe eine Sammelbewertung aus, um den Wert im Zeitverlauf zu verfolgen"
 
-#: app/routers/pages.py:760 app/templates/stats.html:75
+#: app/routers/pages.py:762 app/templates/stats.html:75
 msgid "Collection Value Over Time"
 msgstr "Wert der Sammlung im Zeitverlauf"
 
-#: app/routers/pages.py:766
+#: app/routers/pages.py:768
 msgid "No books finished in the last 12 months"
 msgstr "In den letzten 12 Monaten kein Buch abgeschlossen"
 
-#: app/routers/pages.py:767 app/templates/stats.html:53
+#: app/routers/pages.py:769 app/templates/stats.html:53
 msgid "Books Read per Month"
 msgstr "Gelesene Bücher pro Monat"
 
-#: app/routers/pages.py:826 app/templates/fragments/wrapup_closer_look.html:58
+#: app/routers/pages.py:828 app/templates/fragments/wrapup_closer_look.html:58
 msgid "Books per month"
 msgstr "Bücher pro Monat"
 
-#: app/routers/pages.py:897
+#: app/routers/pages.py:899
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr "Diese Person hat noch etwas ausgeliehen – nimm es zurück, bevor du sie entfernst."
 
@@ -3126,49 +3118,49 @@ msgstr "Treffer von Google Books übernommen. Prüfe die Angaben zur Ausgabe, be
 msgid "A valid periodical barcode and publication title are required"
 msgstr "Ein gültiger Zeitschriften-Barcode und ein Titel der Zeitschrift sind erforderlich"
 
-#: app/routers/periodicals.py:455 app/services/periodicals.py:71
+#: app/routers/periodicals.py:456 app/services/periodicals.py:71
 msgid "ISSN must contain seven digits and a valid check character"
 msgstr "Eine ISSN besteht aus sieben Ziffern und einem gültigen Prüfzeichen"
 
-#: app/routers/periodicals.py:479
+#: app/routers/periodicals.py:480
 msgid "The issue you chose does not fit what is typed now, or it is gone. Press the button again to add a new issue."
 msgstr ""
 
-#: app/routers/periodicals.py:482
+#: app/routers/periodicals.py:483
 msgid "That issue is no longer a choice. Choose again."
 msgstr ""
 
-#: app/routers/periodicals.py:489
+#: app/routers/periodicals.py:490
 msgid "This can be an issue you already have. Say below whether it is one of them."
-msgstr ""
-
-#: app/routers/periodicals.py:516
-#, python-format
-msgid "Now owned: %(title)s"
 msgstr ""
 
 #: app/routers/periodicals.py:517
 #, python-format
+msgid "Now owned: %(title)s"
+msgstr ""
+
+#: app/routers/periodicals.py:518
+#, python-format
 msgid "Already in Shelf: %(title)s"
 msgstr ""
 
-#: app/routers/periodicals.py:600
+#: app/routers/periodicals.py:601
 msgid "Enter an ISSN first."
 msgstr ""
 
-#: app/routers/periodicals.py:631
+#: app/routers/periodicals.py:632
 msgid "The ISSN lookup is limiting requests. Try again in a minute, or type the title."
 msgstr ""
 
-#: app/routers/periodicals.py:632
+#: app/routers/periodicals.py:633
 msgid "No publication was found for this ISSN. Type the title."
 msgstr ""
 
-#: app/routers/periodicals.py:633
+#: app/routers/periodicals.py:634
 msgid "The ISSN lookup could not be reached. Try again later, or type the title."
 msgstr ""
 
-#: app/routers/periodicals.py:664 app/routers/periodicals.py:710
+#: app/routers/periodicals.py:665 app/routers/periodicals.py:711
 msgid "Enter the title of the publication."
 msgstr ""
 
@@ -3237,7 +3229,7 @@ msgstr "Verknüpfung nicht gefunden"
 msgid "RomM settings saved"
 msgstr "RomM-Einstellungen gespeichert"
 
-#: app/routers/romm.py:80 app/services/romm_client.py:145
+#: app/routers/romm.py:80 app/services/romm_client.py:148
 msgid "Could not connect to RomM"
 msgstr "Verbindung zu RomM nicht möglich"
 
@@ -3444,79 +3436,145 @@ msgstr "Keine verschlüsselte Shelf-Sicherung"
 msgid "Wrong passphrase or corrupted backup file"
 msgstr "Falsche Passphrase oder beschädigte Sicherungsdatei"
 
-#: app/routers/settings.py:192 app/services/googlebooks.py:264
+#: app/routers/settings.py:50 app/templates/account.html:213
+#: app/templates/fragments/settings/integrations.html:44
+#: app/templates/fragments/settings/integrations.html:84
+msgid "API Token"
+msgstr "API-Token"
+
+#: app/routers/settings.py:51
+#: app/templates/fragments/settings/integrations.html:394
+msgid "ISBNdb API Key"
+msgstr "ISBNdb-API-Schlüssel"
+
+#: app/routers/settings.py:52
+#: app/templates/fragments/settings/integrations.html:607
+msgid "TMDb credential (API Key or Read Access Token)"
+msgstr "TMDb-Zugangsdaten (API-Key oder Read Access Token)"
+
+#: app/routers/settings.py:53
+#: app/templates/fragments/settings/integrations.html:292
+msgid "Metadata token"
+msgstr "Metadaten-Token"
+
+#: app/routers/settings.py:54 app/routers/settings.py:62
+#: app/templates/fragments/settings/integrations.html:536
+#: app/templates/fragments/settings/integrations.html:703
+msgid "API Key"
+msgstr "API-Schlüssel"
+
+#: app/routers/settings.py:55 app/templates/account.html:161
+#: app/templates/fragments/settings/integrations.html:856
+msgid "API token"
+msgstr "API-Token"
+
+#: app/routers/settings.py:56
+#: app/templates/fragments/settings/integrations.html:788
+msgid "Twitch Client ID"
+msgstr "Twitch-Client-ID"
+
+#: app/routers/settings.py:57
+#: app/templates/fragments/settings/integrations.html:794
+msgid "Twitch Client Secret"
+msgstr "Twitch-Client-Secret"
+
+#: app/routers/settings.py:58
+#: app/templates/fragments/settings/integrations.html:837
+msgid "BGG API token"
+msgstr "BGG-API-Token"
+
+#: app/routers/settings.py:59
+#: app/templates/fragments/settings/integrations.html:842
+msgid "GameUPC API key (optional)"
+msgstr "GameUPC-API-Schlüssel (freiwillig)"
+
+#: app/routers/settings.py:60 app/templates/fragments/settings/discogs.html:12
+msgid "Personal access token"
+msgstr "Persönliches Zugriffstoken"
+
+#: app/routers/settings.py:61
+#: app/templates/fragments/settings/integrations.html:676
+msgid "Anthropic API Key"
+msgstr "Anthropic-API-Schlüssel"
+
+#: app/routers/settings.py:252 app/services/googlebooks.py:264
 msgid "No API key configured"
 msgstr "Kein API-Schlüssel eingerichtet"
 
-#: app/routers/settings.py:231
+#: app/routers/settings.py:291
 msgid "Unknown vision provider"
 msgstr "Unbekannter Bilderkennungsdienst"
 
-#: app/routers/settings.py:327
+#: app/routers/settings.py:344
+#, python-format
+msgid "Saved, but without the %(field)s. %(reason)s"
+msgstr ""
+
+#: app/routers/settings.py:397
 msgid "Overdue days must be a whole number from 0 to 36,500"
 msgstr "Die Tage bis zur Überfälligkeit müssen eine ganze Zahl von 0 bis 36.500 sein"
 
-#: app/routers/settings.py:334
+#: app/routers/settings.py:404
 msgid "Reminder days must be a whole number from 0 to 60"
 msgstr ""
 
-#: app/routers/settings.py:373
+#: app/routers/settings.py:443
 msgid "Retention days must be a whole number"
 msgstr "Die Aufbewahrungsdauer in Tagen muss eine ganze Zahl sein"
 
-#: app/routers/settings.py:406
+#: app/routers/settings.py:476
 #, python-format
 msgid "Drop threshold must be a whole number from 1 to %(max)s"
 msgstr "Die Schwelle für Preissenkungen muss eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:408
+#: app/routers/settings.py:478
 #, python-format
 msgid "Books per night must be a whole number from 1 to %(max)s"
 msgstr "Bücher pro Nacht müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:440
+#: app/routers/settings.py:510
 msgid "Bookshop.org affiliate id is digits only, up to 12"
 msgstr "Die Partner-ID von Bookshop.org darf nur Ziffern enthalten, höchstens 12"
 
-#: app/routers/settings.py:442
+#: app/routers/settings.py:512
 msgid "Amazon tag may use letters, digits and hyphens, up to 40 characters"
 msgstr "Das Amazon-Tag darf Buchstaben, Ziffern und Bindestriche enthalten, höchstens 40 Zeichen"
 
-#: app/routers/settings.py:444
+#: app/routers/settings.py:514
 msgid "Unknown Bookshop.org site"
 msgstr "Unbekannte Bookshop.org-Website"
 
-#: app/routers/settings.py:446
+#: app/routers/settings.py:516
 msgid "Unknown Amazon marketplace"
 msgstr "Unbekannter Amazon-Marktplatz"
 
-#: app/routers/settings.py:476
+#: app/routers/settings.py:546
 #, python-format
 msgid "Link %(number)s: %(problem)s"
 msgstr ""
 
-#: app/routers/settings.py:492
+#: app/routers/settings.py:562
 msgid "Unknown eBay site"
 msgstr ""
 
-#: app/routers/settings.py:514
+#: app/routers/settings.py:584
 #, python-format
 msgid "Series per day must be a whole number from 1 to %(max)s"
 msgstr "Reihen pro Tag müssen eine ganze Zahl von 1 bis %(max)s sein"
 
-#: app/routers/settings.py:763
+#: app/routers/settings.py:833
 msgid "File too large (max 500 MB)"
 msgstr "Datei zu groß (max. 500 MB)"
 
-#: app/routers/settings.py:769
+#: app/routers/settings.py:839
 msgid "This backup is encrypted — enter its passphrase"
 msgstr "Diese Sicherung ist verschlüsselt – gib ihre Passphrase ein"
 
-#: app/routers/settings.py:781
+#: app/routers/settings.py:851
 msgid "Database restored. All sessions invalidated. Restart the container to apply."
 msgstr "Datenbank wiederhergestellt. Alle Sitzungen wurden beendet. Starte den Container neu, damit es wirkt."
 
-#: app/routers/settings.py:782
+#: app/routers/settings.py:852
 #, python-format
 msgid "Your previous library was saved as %(name)s in the data folder."
 msgstr "Deine bisherige Bibliothek wurde als %(name)s im Datenordner gespeichert."
@@ -3651,19 +3709,19 @@ msgstr "Diese Sitzung existiert nicht mehr, daher wurde nichts einsortiert."
 msgid "Placed at the end of the shelf"
 msgstr "Am Ende des Regals einsortiert"
 
-#: app/routers/shelf_fill.py:646
+#: app/routers/shelf_fill.py:648
 msgid "Enter or scan a barcode"
 msgstr "Barcode eingeben oder scannen"
 
-#: app/routers/shelf_fill.py:886
+#: app/routers/shelf_fill.py:888
 msgid "The session was deleted, so this scan is not in it."
 msgstr "Die Sitzung wurde gelöscht, daher ist dieser Scan nicht mehr darin."
 
-#: app/routers/shelf_fill.py:899
+#: app/routers/shelf_fill.py:901
 msgid "Shelf could not save its place on the shelf."
 msgstr "Shelf konnte den Platz im Regal nicht speichern."
 
-#: app/routers/shelf_fill.py:989
+#: app/routers/shelf_fill.py:991
 msgid "Scan the disc's barcode again"
 msgstr "Scanne den Barcode der Disc erneut"
 
@@ -3676,7 +3734,7 @@ msgstr "Unlesbarer Barcode"
 msgid "Invalid JSON body"
 msgstr "Ungültiger JSON-Inhalt"
 
-#: app/routers/sync.py:41 app/routers/sync.py:47 app/routers/sync.py:143
+#: app/routers/sync.py:41 app/routers/sync.py:47 app/routers/sync.py:147
 #: app/routers/valuation.py:37 app/routers/valuation.py:41
 msgid "Invalid request body"
 msgstr "Ungültiger Anfrageinhalt"
@@ -3685,50 +3743,50 @@ msgstr "Ungültiger Anfrageinhalt"
 msgid "URL and token are required"
 msgstr "URL und Token sind erforderlich"
 
-#: app/routers/sync.py:67 app/services/romm_sync.py:115
+#: app/routers/sync.py:67 app/services/romm_sync.py:118
 msgid "The saved token is only used with the saved address. Enter the token to test a different one."
 msgstr "Das gespeicherte Token wird nur mit der gespeicherten Adresse verwendet. Gib das Token ein, um eine andere Adresse zu testen."
 
-#: app/routers/sync.py:87
+#: app/routers/sync.py:89
 msgid "Invalid or expired API token"
 msgstr "Ungültiges oder abgelaufenes API-Token"
 
-#: app/routers/sync.py:89 app/routers/valuation.py:73 app/services/tmdb.py:583
+#: app/routers/sync.py:91 app/routers/valuation.py:75 app/services/tmdb.py:585
 #, python-format
 msgid "Unexpected response: HTTP %(code)s"
 msgstr "Unerwartete Antwort: HTTP %(code)s"
 
-#: app/routers/sync.py:91 app/routers/sync.py:110 app/routers/sync.py:240
+#: app/routers/sync.py:93 app/routers/sync.py:114 app/routers/sync.py:246
 #, python-format
 msgid "Cannot connect to %(url)s"
 msgstr "Keine Verbindung zu %(url)s möglich"
 
-#: app/routers/sync.py:93
+#: app/routers/sync.py:95
 msgid "Connection failed — check URL and network"
 msgstr "Verbindung fehlgeschlagen – prüfe URL und Netzwerk"
 
-#: app/routers/sync.py:103 app/routers/sync.py:226
+#: app/routers/sync.py:105 app/routers/sync.py:230
 msgid "Audiobookshelf is not configured"
 msgstr "Audiobookshelf ist nicht eingerichtet"
 
-#: app/routers/sync.py:112
+#: app/routers/sync.py:116
 #, python-format
 msgid "ABS returned HTTP %(code)s"
 msgstr "ABS hat HTTP %(code)s zurückgegeben"
 
-#: app/routers/sync.py:221
+#: app/routers/sync.py:225
 msgid "No libraries are excluded"
 msgstr "Keine Bibliotheken ausgeschlossen"
 
-#: app/routers/sync.py:283
+#: app/routers/sync.py:289
 msgid "Audiobookshelf URL and API token must be configured in Settings"
 msgstr "Audiobookshelf-URL und API-Token müssen in den Einstellungen eingerichtet sein"
 
-#: app/routers/sync.py:302
+#: app/routers/sync.py:308
 msgid "URL and token required"
 msgstr "URL und Token erforderlich"
 
-#: app/routers/sync.py:328
+#: app/routers/sync.py:334
 msgid "Sync failed — check server logs"
 msgstr "Abgleich fehlgeschlagen – prüfe die Server-Protokolle"
 
@@ -3825,33 +3883,33 @@ msgstr "Aus „Als Nächstes“ entfernt"
 msgid "That announcement is gone"
 msgstr "Diese Ankündigung gibt es nicht mehr"
 
-#: app/routers/valuation.py:57 app/routers/valuation.py:96
+#: app/routers/valuation.py:57 app/routers/valuation.py:98
 msgid "No key configured"
 msgstr "Kein Schlüssel eingerichtet"
 
-#: app/routers/valuation.py:69
+#: app/routers/valuation.py:71
 msgid "Key is valid"
 msgstr "Schlüssel ist gültig"
 
-#: app/routers/valuation.py:71
+#: app/routers/valuation.py:73
 msgid "Invalid or expired key"
 msgstr "Ungültiger oder abgelaufener Schlüssel"
 
-#: app/routers/valuation.py:75 app/services/googlebooks.py:275
-#: app/services/tmdb.py:585
+#: app/routers/valuation.py:77 app/services/googlebooks.py:277
+#: app/services/igdb.py:394 app/services/tmdb.py:587
 msgid "Connection failed — check network"
 msgstr "Verbindung fehlgeschlagen – prüfe das Netzwerk"
 
-#: app/routers/valuation.py:114 app/routers/valuation.py:165
-#: app/routers/valuation.py:206
+#: app/routers/valuation.py:116 app/routers/valuation.py:169
+#: app/routers/valuation.py:210
 msgid "ISBNdb API key not configured"
 msgstr "ISBNdb-API-Schlüssel nicht eingerichtet"
 
-#: app/routers/valuation.py:129
+#: app/routers/valuation.py:133
 msgid "No price found"
 msgstr "Kein Preis gefunden"
 
-#: app/routers/valuation.py:249
+#: app/routers/valuation.py:256
 msgid "Valuation failed — check server logs"
 msgstr "Wertermittlung fehlgeschlagen – prüfe die Server-Protokolle"
 
@@ -4160,25 +4218,25 @@ msgstr "ISBN-Konflikt mit Shelf-Eintrag %(id)s – %(title)s (%(isbn)s)"
 msgid "Barcode conflict with Shelf item %(id)s — %(title)s (%(barcode)s)"
 msgstr "Barcode-Konflikt mit Shelf-Eintrag %(id)s – %(title)s (%(barcode)s)"
 
-#: app/services/audiobookshelf.py:410
+#: app/services/audiobookshelf.py:412
 #, python-format
 msgid "Failed to connect: HTTP %(code)s"
 msgstr "Verbindung fehlgeschlagen: HTTP %(code)s"
 
-#: app/services/audiobookshelf.py:483
+#: app/services/audiobookshelf.py:485
 msgid "Shelf could not read any Audiobookshelf library, so nothing was synced. Try again, or check the Audiobookshelf server."
 msgstr "Shelf konnte keine Audiobookshelf-Bibliothek lesen, daher wurde nichts abgeglichen. Versuch es erneut oder prüfe den Audiobookshelf-Server."
 
-#: app/services/audiobookshelf.py:539
+#: app/services/audiobookshelf.py:541
 msgid "unknown item"
 msgstr "unbekannter Eintrag"
 
-#: app/services/audiobookshelf.py:542
+#: app/services/audiobookshelf.py:544
 #, python-format
 msgid "Missing title — Audiobookshelf item %(item)s"
 msgstr "Titel fehlt – Audiobookshelf-Eintrag %(item)s"
 
-#: app/services/audiobookshelf.py:551
+#: app/services/audiobookshelf.py:553
 #, python-format
 msgid "Missing Audiobookshelf item ID — %(title)s"
 msgstr "Audiobookshelf-ID fehlt – %(title)s"
@@ -5232,64 +5290,59 @@ msgstr "Zu viele Datensätze in einer Gruppe"
 msgid "One of these records no longer exists — reload the page"
 msgstr "Einer dieser Datensätze existiert nicht mehr – lade die Seite neu"
 
-#: app/services/googlebooks.py:278
+#: app/services/googlebooks.py:280
 msgid "Connected to Google Books"
 msgstr "Mit Google Books verbunden"
 
-#: app/services/googlebooks.py:284
+#: app/services/googlebooks.py:286
 msgid "Google Books rejected the API key"
 msgstr "Google Books hat den API-Schlüssel abgelehnt"
 
-#: app/services/googlebooks.py:286
+#: app/services/googlebooks.py:288
 msgid "Google Books quota exceeded"
 msgstr "Das Kontingent bei Google Books ist aufgebraucht"
 
-#: app/services/googlebooks.py:287
+#: app/services/googlebooks.py:289
 #, python-format
 msgid "Google Books returned HTTP %(code)s"
 msgstr "Google Books antwortete mit HTTP %(code)s"
 
-#: app/services/hardcover.py:151
+#: app/services/hardcover.py:155
 msgid "No user found for this token"
 msgstr "Zu diesem Token wurde kein Konto gefunden"
 
-#: app/services/hardcover.py:154
+#: app/services/hardcover.py:158
 msgid "Invalid token or connection failed"
 msgstr "Ungültiges Token oder keine Verbindung"
 
-#: app/services/hardcover.py:688
+#: app/services/hardcover.py:692
 msgid "Failed to add book to Hardcover"
 msgstr "Das Buch konnte nicht zu Hardcover hinzugefügt werden"
 
-#: app/services/hardcover.py:735
+#: app/services/hardcover.py:739
 msgid "Failed to update book on Hardcover"
 msgstr "Das Buch konnte auf Hardcover nicht aktualisiert werden"
 
-#: app/services/hardcover.py:916
+#: app/services/hardcover.py:920
 msgid "No ISBN — cannot find on Hardcover"
 msgstr "Keine ISBN – auf Hardcover nicht zu finden"
 
-#: app/services/hardcover.py:919
+#: app/services/hardcover.py:923
 msgid "Book not found on Hardcover"
 msgstr "Buch auf Hardcover nicht gefunden"
 
-#: app/services/igdb.py:371
+#: app/services/igdb.py:377
 msgid "Authentication failed — check Client ID and Secret"
 msgstr "Anmeldung fehlgeschlagen – prüfe Client-ID und Client-Secret"
 
-#: app/services/igdb.py:384
+#: app/services/igdb.py:390
 msgid "Connected to IGDB successfully"
 msgstr "Mit IGDB verbunden"
 
-#: app/services/igdb.py:385
+#: app/services/igdb.py:391
 #, python-format
 msgid "IGDB query failed: HTTP %(code)s"
 msgstr "Abfrage bei IGDB fehlgeschlagen: HTTP %(code)s"
-
-#: app/services/igdb.py:387
-#, python-format
-msgid "Connection error: %(error)s"
-msgstr "Verbindungsfehler: %(error)s"
 
 #: app/services/integration_url.py:28 app/services/integration_url.py:34
 #: app/services/integration_url.py:38
@@ -5447,33 +5500,33 @@ msgstr "Ein Zitat braucht seinen Text"
 msgid "Give progress, text, or both"
 msgstr "Gib Fortschritt, Text oder beides an"
 
-#: app/services/kavita_client.py:95
+#: app/services/kavita_client.py:94
 msgid "Shelf could not reach Kavita. Check the Kavita URL, and that Kavita is running."
 msgstr ""
 
-#: app/services/kavita_client.py:102
+#: app/services/kavita_client.py:101
 msgid "The Kavita URL leads to another address, and Shelf does not follow it with the key. Enter the address that Kavita really has."
 msgstr ""
 
-#: app/services/kavita_client.py:110 app/services/kavita_client.py:167
+#: app/services/kavita_client.py:109 app/services/kavita_client.py:166
 #, python-format
 msgid "Kavita answered with the error HTTP %(code)s"
 msgstr ""
 
-#: app/services/kavita_client.py:125 app/services/kavita_sync.py:346
-#: app/services/komga_libraries.py:122
+#: app/services/kavita_client.py:124 app/services/kavita_sync.py:348
+#: app/services/komga_libraries.py:125
 msgid "Unnamed library"
 msgstr ""
 
-#: app/services/kavita_client.py:157
+#: app/services/kavita_client.py:156
 msgid "Kavita did not send its whole list of series"
 msgstr ""
 
-#: app/services/kavita_client.py:203
+#: app/services/kavita_client.py:202
 msgid "Kavita did not accept the auth key. Copy it again from Kavita, under User Settings → Manage Auth Keys, and check that it has not expired. Kavita 0.8.9 or newer is needed."
 msgstr ""
 
-#: app/services/kavita_client.py:224
+#: app/services/kavita_client.py:223
 msgid "The answer did not come from Kavita. Check the Kavita URL: it is the address of Kavita's start page, with the base URL if Kavita has one."
 msgstr ""
 
@@ -5485,44 +5538,49 @@ msgstr ""
 msgid "Kavita URL must use http:// or https://"
 msgstr ""
 
-#: app/services/kavita_sync.py:123
+#: app/services/kavita_sync.py:113
+#: app/templates/fragments/settings/kavita.html:25
+msgid "Auth key"
+msgstr ""
+
+#: app/services/kavita_sync.py:125
 msgid "Changing the address needs the auth key again. Enter it, or tick \"Remove saved auth key\". Nothing was saved."
 msgstr ""
 
-#: app/services/kavita_sync.py:157
+#: app/services/kavita_sync.py:159
 msgid "The library that Kavita syncs into no longer exists. Choose another one under Manage Libraries."
 msgstr ""
 
-#: app/services/kavita_sync.py:173
+#: app/services/kavita_sync.py:175
 msgid "Kavita URL and auth key are required"
 msgstr ""
 
-#: app/services/kavita_sync.py:186
+#: app/services/kavita_sync.py:188
 msgid "The saved auth key is only used with the saved address. Enter the auth key to test a different one."
 msgstr ""
 
-#: app/services/kavita_sync.py:224
+#: app/services/kavita_sync.py:226
 msgid "A Kavita sync is already running. Wait until it has finished."
 msgstr ""
 
-#: app/services/kavita_sync.py:241
+#: app/services/kavita_sync.py:243
 msgid "Kavita sync failed — check server logs"
 msgstr ""
 
-#: app/services/kavita_sync.py:317
+#: app/services/kavita_sync.py:319
 msgid "Book without a title"
 msgstr ""
 
-#: app/services/kavita_sync.py:350
+#: app/services/kavita_sync.py:352
 #, python-format
 msgid "Kavita shows no books in %(library)s. Check that the Kavita user may see this library."
 msgstr ""
 
-#: app/services/komga_books.py:127 app/services/komga_libraries.py:92
+#: app/services/komga_books.py:127 app/services/komga_libraries.py:95
 msgid "Komga URL is required"
 msgstr "Komga-URL erforderlich"
 
-#: app/services/komga_books.py:129 app/services/komga_libraries.py:94
+#: app/services/komga_books.py:129 app/services/komga_libraries.py:97
 msgid "Komga API key is required"
 msgstr "Komga-API-Schlüssel erforderlich"
 
@@ -5551,24 +5609,24 @@ msgstr "Komga hat eine ungültige Buchseite zurückgegeben"
 msgid "Komga returned an invalid book list"
 msgstr "Komga hat eine ungültige Bücherliste zurückgegeben"
 
-#: app/services/komga_libraries.py:104
+#: app/services/komga_libraries.py:107
 #, python-format
 msgid "Komga returned HTTP %(code)s"
 msgstr "Komga hat HTTP %(code)s zurückgegeben"
 
-#: app/services/komga_libraries.py:108
+#: app/services/komga_libraries.py:111
 msgid "Komga returned invalid JSON"
 msgstr "Komga hat ungültiges JSON zurückgegeben"
 
-#: app/services/komga_libraries.py:110
+#: app/services/komga_libraries.py:113
 msgid "Komga returned an invalid library list"
 msgstr "Komga hat eine ungültige Bibliotheksliste zurückgegeben"
 
-#: app/services/komga_libraries.py:139
+#: app/services/komga_libraries.py:142
 msgid "Komga browser URL is required"
 msgstr "Komga-Browser-URL erforderlich"
 
-#: app/services/komga_libraries.py:142
+#: app/services/komga_libraries.py:145
 msgid "Komga book ID is required"
 msgstr "Komga-Buch-ID erforderlich"
 
@@ -5596,32 +5654,37 @@ msgstr "Dem Komga-Kandidaten fehlen ID, Bibliothek oder Titel"
 msgid "Refreshing this Komga holding would give it an ISBN an item in Trash already holds"
 msgstr "Beim Aktualisieren dieses Komga-Bestands bekäme er eine ISBN, die ein Eintrag im Papierkorb schon hat"
 
-#: app/services/komga_sync.py:32
+#: app/services/komga_sync.py:33
 msgid "Komga URL is invalid"
 msgstr "Die Komga-URL ist ungültig"
 
-#: app/services/komga_sync.py:33
+#: app/services/komga_sync.py:34
 msgid "Komga URL must use http:// or https://"
 msgstr "Die Komga-URL muss mit http:// oder https:// beginnen"
 
-#: app/services/komga_sync.py:81
+#: app/services/komga_sync.py:71 app/templates/account.html:276
+#: app/templates/fragments/settings/komga.html:25
+msgid "API key"
+msgstr "API-Schlüssel"
+
+#: app/services/komga_sync.py:84
 msgid "Changing the address needs the API key again. Enter it, or tick \"Remove saved API key\". Nothing was saved."
 msgstr "Wenn du die Adresse änderst, wird der API-Schlüssel erneut benötigt. Gib ihn ein oder aktiviere „Gespeicherten API-Schlüssel entfernen“. Es wurde nichts gespeichert."
 
-#: app/services/komga_sync.py:95 app/services/komga_sync.py:100
-#: app/services/komga_sync.py:102
+#: app/services/komga_sync.py:98 app/services/komga_sync.py:103
+#: app/services/komga_sync.py:105
 msgid "Invalid Komga library selection"
 msgstr "Ungültige Auswahl der Komga-Bibliotheken"
 
-#: app/services/komga_sync.py:121 app/services/komga_sync.py:173
+#: app/services/komga_sync.py:124 app/services/komga_sync.py:176
 msgid "Komga URL and API key are required"
 msgstr "Komga-URL und API-Schlüssel sind erforderlich"
 
-#: app/services/komga_sync.py:125
+#: app/services/komga_sync.py:128
 msgid "The saved API key is only used with the saved address. Enter the API key to test a different one."
 msgstr "Der gespeicherte API-Schlüssel wird nur mit der gespeicherten Adresse verwendet. Gib den API-Schlüssel ein, um eine andere Adresse zu testen."
 
-#: app/services/komga_sync.py:203
+#: app/services/komga_sync.py:206
 msgid "Komga item"
 msgstr "Komga-Eintrag"
 
@@ -6067,35 +6130,45 @@ msgstr ""
 msgid "borrow request declined"
 msgstr ""
 
-#: app/services/periodical_issues.py:86
+#: app/services/periodical_issues.py:90
 msgid "Enter a volume, an issue number or a date."
 msgstr ""
 
-#: app/services/periodical_issues.py:92
+#: app/services/periodical_issues.py:102
+#, python-format
+msgid "%(code)s is a barcode or an ISBN, not a part of this issue. Remove it, and scan it in the barcode field. If it is the real number of this issue, put a hyphen in it."
+msgstr ""
+
+#: app/services/periodical_issues.py:112
 msgid "The issue date is not a valid date."
 msgstr ""
 
-#: app/services/periodical_issues.py:103
+#: app/services/periodical_issues.py:114
+#, python-format
+msgid "The year of the issue date cannot be right: %(year)s."
+msgstr ""
+
+#: app/services/periodical_issues.py:125
 #: app/templates/fragments/recent_scans.html:2
 #: app/templates/fragments/scan_result.html:460
 msgid "in Trash"
 msgstr "im Papierkorb"
 
-#: app/services/periodical_issues.py:104
+#: app/services/periodical_issues.py:126
 #: app/templates/fragments/scan_result.html:328
 msgid "On your wishlist"
 msgstr "Auf deiner Wunschliste"
 
-#: app/services/periodical_issues.py:125
+#: app/services/periodical_issues.py:147
 #, python-format
 msgid "The ISSN %(issn)s belongs to “%(title)s”. Correct the ISSN or the title."
 msgstr ""
 
-#: app/services/periodical_issues.py:144 app/services/periodical_issues.py:314
+#: app/services/periodical_issues.py:166 app/services/periodical_issues.py:336
 msgid "Several publications have this title. Enter the ISSN of the one you mean."
 msgstr ""
 
-#: app/services/periodical_issues.py:229
+#: app/services/periodical_issues.py:251
 msgid "Another item is already this issue."
 msgstr ""
 
@@ -6255,83 +6328,104 @@ msgstr ", %(count)s fehlgeschlagen (keine brauchbare Antwort von Hardcover)"
 msgid ", stopped: %(why)s"
 msgstr ", abgebrochen: %(why)s"
 
-#: app/services/romm_client.py:71
+#: app/services/romm_client.py:72
 msgid "RomM URL must be an HTTP or HTTPS URL"
 msgstr "Die RomM-URL muss eine HTTP- oder HTTPS-URL sein"
 
-#: app/services/romm_client.py:73 app/services/romm_sync.py:30
+#: app/services/romm_client.py:74 app/services/romm_sync.py:31
 msgid "RomM URL is invalid"
 msgstr "RomM-URL ist ungültig"
 
-#: app/services/romm_client.py:80
+#: app/services/romm_client.py:81
 msgid "RomM API token is required"
 msgstr "RomM-API-Token erforderlich"
 
-#: app/services/romm_client.py:109
+#: app/services/romm_client.py:112
 msgid "RomM platform has no usable identity"
 msgstr "Die RomM-Plattform hat keine verwendbare Kennung"
 
-#: app/services/romm_client.py:147
+#: app/services/romm_client.py:150
 #, python-format
 msgid "RomM returned HTTP %(code)s"
 msgstr "RomM antwortete mit HTTP %(code)s"
 
-#: app/services/romm_client.py:151
+#: app/services/romm_client.py:154
 msgid "RomM returned invalid JSON"
 msgstr "RomM hat ungültiges JSON zurückgegeben"
 
-#: app/services/romm_client.py:153
+#: app/services/romm_client.py:156
 msgid "RomM returned an invalid platform list"
 msgstr "RomM hat eine ungültige Plattformliste zurückgegeben"
 
-#: app/services/romm_client.py:247
+#: app/services/romm_client.py:250
 msgid "RomM ROM listing remained unavailable"
 msgstr "Die ROM-Liste von RomM ist weiterhin nicht verfügbar"
 
-#: app/services/romm_client.py:261
+#: app/services/romm_client.py:264
 msgid "RomM ROM listing failed"
 msgstr "Abruf der ROM-Liste von RomM fehlgeschlagen"
 
-#: app/services/romm_client.py:265
+#: app/services/romm_client.py:268
 msgid "RomM returned invalid ROM JSON"
 msgstr "RomM hat ungültiges ROM-JSON zurückgegeben"
 
-#: app/services/romm_client.py:274 app/services/romm_client.py:276
+#: app/services/romm_client.py:277 app/services/romm_client.py:279
 msgid "RomM returned an invalid ROM page"
 msgstr "RomM hat eine ungültige ROM-Seite zurückgegeben"
 
-#: app/services/romm_client.py:296
+#: app/services/romm_client.py:299
 msgid "RomM platform has no id"
 msgstr "RomM-Plattform hat keine ID"
 
-#: app/services/romm_client.py:325
+#: app/services/romm_client.py:328
 msgid "RomM pagination made no progress"
 msgstr "RomM-Seitenwechsel kam nicht voran"
 
-#: app/services/romm_client.py:338
+#: app/services/romm_client.py:341
 msgid "RomM ROM id is required"
 msgstr "RomM-ROM-ID erforderlich"
 
-#: app/services/romm_sync.py:31
+#: app/services/romm_sync.py:32
 msgid "RomM URL must use http:// or https://"
 msgstr "Die RomM-URL muss mit http:// oder https:// beginnen"
 
-#: app/services/romm_sync.py:77
+#: app/services/romm_sync.py:67 app/templates/fragments/settings/romm.html:23
+msgid "Client API token"
+msgstr "Client-API-Token"
+
+#: app/services/romm_sync.py:80
 #: app/templates/fragments/settings/abs_refusal.html:7
 msgid "Changing the address needs the token again. Enter it, or tick \"Remove saved token\". Nothing was saved."
 msgstr "Wenn du die Adresse änderst, wird das Token erneut benötigt. Gib es ein oder aktiviere „Gespeichertes Token entfernen“. Es wurde nichts gespeichert."
 
-#: app/services/romm_sync.py:90 app/services/romm_sync.py:94
+#: app/services/romm_sync.py:93 app/services/romm_sync.py:97
 msgid "Invalid RomM platform selection"
 msgstr "Ungültige Auswahl der RomM-Plattformen"
 
-#: app/services/romm_sync.py:111 app/services/romm_sync.py:180
+#: app/services/romm_sync.py:114 app/services/romm_sync.py:183
 msgid "RomM URL and API token are required"
 msgstr "RomM-URL und API-Token sind erforderlich"
 
-#: app/services/romm_sync.py:197
+#: app/services/romm_sync.py:200
 msgid "RomM game"
 msgstr "RomM-Spiel"
+
+#: app/services/sendable.py:24
+msgid "The key has a line break in it, so Shelf cannot send it. Copy it again."
+msgstr ""
+
+#: app/services/sendable.py:27
+msgid "The key has a character in it that Shelf cannot send. Copy it again."
+msgstr ""
+
+#: app/services/sendable.py:43
+msgid "The key has a space in it. It may have been a line break: a browser turns one into a space. Copy the key again in one piece."
+msgstr ""
+
+#: app/services/sendable.py:57
+#, python-format
+msgid "%(field)s: %(reason)s Nothing was saved."
+msgstr ""
 
 #: app/services/setup_guide.py:22
 msgid "Books"
@@ -6487,14 +6581,14 @@ msgstr "Am nächsten kam „%(title)s“. Der Titel ist ein anderer, darum wurde
 msgid "%(n)s selected item(s) no longer exist"
 msgstr "Ausgewählte Einträge, die nicht mehr existieren: %(n)s"
 
-#: app/services/tmdb.py:578
+#: app/services/tmdb.py:580
 #, python-format
 msgid "Key is valid (%(count)s result)"
 msgid_plural "Key is valid (%(count)s results)"
 msgstr[0] "Schlüssel ist gültig (%(count)s Treffer)"
 msgstr[1] "Schlüssel ist gültig (%(count)s Treffer)"
 
-#: app/services/tmdb.py:581
+#: app/services/tmdb.py:583
 msgid "Invalid API key"
 msgstr "Ungültiger API-Schlüssel"
 
@@ -6506,83 +6600,83 @@ msgstr "Kein Bilderkennungsdienst eingerichtet – richte ihn unter Einstellunge
 msgid "Anthropic API key is not configured"
 msgstr "Anthropic-API-Schlüssel ist nicht eingerichtet"
 
-#: app/services/vision.py:443
+#: app/services/vision.py:445
 msgid "Anthropic API key was rejected — check it in Settings"
 msgstr "Anthropic-API-Schlüssel wurde abgelehnt – prüfe ihn in den Einstellungen"
 
-#: app/services/vision.py:449
+#: app/services/vision.py:451
 #, python-format
 msgid "Anthropic rejected the request (HTTP %(code)s): %(detail)s"
 msgstr "Anthropic hat die Anfrage abgelehnt (HTTP %(code)s): %(detail)s"
 
-#: app/services/vision.py:450
+#: app/services/vision.py:452
 #, python-format
 msgid "Anthropic API error (HTTP %(code)s) — try again"
 msgstr "Anthropic-API-Fehler (HTTP %(code)s) – versuch es noch mal"
 
-#: app/services/vision.py:452
+#: app/services/vision.py:454
 msgid "Could not reach the Anthropic API — check your connection"
 msgstr "Die Anthropic-API ist nicht erreichbar – prüfe deine Verbindung"
 
-#: app/services/vision.py:456 app/services/vision.py:471
+#: app/services/vision.py:458 app/services/vision.py:473
 msgid "The Anthropic API returned an unexpected response — try again"
 msgstr "Die Anthropic-API hat eine unerwartete Antwort geliefert – versuch es noch mal"
 
-#: app/services/vision.py:463
+#: app/services/vision.py:465
 msgid "The model declined to process this image"
 msgstr "Das Modell hat die Verarbeitung dieses Bildes abgelehnt"
 
-#: app/services/vision.py:473 app/services/vision.py:537
+#: app/services/vision.py:475 app/services/vision.py:541
 msgid "The model returned an unreadable response — try again"
 msgstr "Das Modell hat eine unlesbare Antwort geliefert – versuch es noch mal"
 
-#: app/services/vision.py:487
+#: app/services/vision.py:489
 msgid "OpenAI API key is not configured"
 msgstr "OpenAI-API-Schlüssel ist nicht eingerichtet"
 
-#: app/services/vision.py:513
+#: app/services/vision.py:517
 #, python-format
 msgid "Could not reach the OpenAI API at %(url)s"
 msgstr "Die OpenAI-API unter %(url)s ist nicht erreichbar"
 
-#: app/services/vision.py:515
+#: app/services/vision.py:519
 msgid "OpenAI API key was rejected — check it in Settings"
 msgstr "OpenAI-API-Schlüssel wurde abgelehnt – prüfe ihn in den Einstellungen"
 
-#: app/services/vision.py:525
+#: app/services/vision.py:529
 #, python-format
 msgid "OpenAI API rejected the request (HTTP %(code)s): %(detail)s"
 msgstr "Die OpenAI-API hat die Anfrage abgelehnt (HTTP %(code)s): %(detail)s"
 
-#: app/services/vision.py:527
+#: app/services/vision.py:531
 #, python-format
 msgid "OpenAI API error (HTTP %(code)s) — try again"
 msgstr "Fehler der OpenAI-API (HTTP %(code)s) – versuche es noch einmal"
 
-#: app/services/vision.py:535
+#: app/services/vision.py:539
 msgid "The OpenAI API returned an unexpected response — try again"
 msgstr "Die OpenAI-API hat eine unerwartete Antwort geliefert – versuch es noch mal"
 
-#: app/services/vision.py:558
+#: app/services/vision.py:562
 #, python-format
 msgid "Could not reach Ollama at %(url)s"
 msgstr "Ollama unter %(url)s ist nicht erreichbar"
 
-#: app/services/vision.py:560
+#: app/services/vision.py:564
 #, python-format
 msgid "Ollama model %(quoted)s not found — pull it with: ollama pull %(model)s"
 msgstr "Ollama-Modell %(quoted)s nicht gefunden – lade es mit „ollama pull %(model)s“ herunter"
 
-#: app/services/vision.py:563
+#: app/services/vision.py:567
 #, python-format
 msgid "Ollama error (HTTP %(code)s)"
 msgstr "Ollama-Fehler (HTTP %(code)s)"
 
-#: app/services/vision.py:571
+#: app/services/vision.py:575
 msgid "Ollama returned an unexpected response — try again"
 msgstr "Ollama hat eine unerwartete Antwort geliefert – versuch es noch mal"
 
-#: app/services/vision.py:573
+#: app/services/vision.py:577
 msgid "The model returned an unreadable response — try a different model"
 msgstr "Das Modell hat eine unlesbare Antwort geliefert – probiere ein anderes Modell"
 
@@ -6716,20 +6810,13 @@ msgstr "Der Laden-Modus ist die einzige Seite, die offline funktioniert. Öffne 
 #: app/templates/fragments/series_tags.html:62
 #: app/templates/fragments/settings/buy_links.html:53
 #: app/templates/fragments/settings/custom_links.html:29
-#: app/templates/fragments/settings/discogs.html:22
-#: app/templates/fragments/settings/integrations.html:118
-#: app/templates/fragments/settings/integrations.html:192
-#: app/templates/fragments/settings/integrations.html:326
-#: app/templates/fragments/settings/integrations.html:347
-#: app/templates/fragments/settings/integrations.html:431
-#: app/templates/fragments/settings/integrations.html:577
-#: app/templates/fragments/settings/integrations.html:646
-#: app/templates/fragments/settings/integrations.html:760
-#: app/templates/fragments/settings/integrations.html:836
-#: app/templates/fragments/settings/integrations.html:857
-#: app/templates/fragments/settings/integrations.html:871
+#: app/templates/fragments/settings/integrations.html:119
+#: app/templates/fragments/settings/integrations.html:193
+#: app/templates/fragments/settings/integrations.html:346
+#: app/templates/fragments/settings/integrations.html:753
 #: app/templates/fragments/settings/kavita.html:34
 #: app/templates/fragments/settings/kavita.html:66
+#: app/templates/fragments/settings/key_form.html:10
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:349
@@ -6816,13 +6903,8 @@ msgstr "Anlegen"
 msgid "This is the only time the token is shown."
 msgstr "Das Token wird nur dieses eine Mal angezeigt."
 
-#: app/templates/account.html:161
-#: app/templates/fragments/settings/integrations.html:866
-msgid "API token"
-msgstr "API-Token"
-
 #: app/templates/account.html:165
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:594
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -6858,21 +6940,21 @@ msgstr "Widerrufen"
 
 #: app/templates/account.html:199 app/templates/account.html:265
 #: app/templates/account.html:329
-#: app/templates/fragments/settings/integrations.html:86
-#: app/templates/fragments/settings/integrations.html:295
-#: app/templates/fragments/settings/integrations.html:399
-#: app/templates/fragments/settings/integrations.html:543
-#: app/templates/fragments/settings/integrations.html:615
-#: app/templates/fragments/settings/integrations.html:685
-#: app/templates/fragments/settings/integrations.html:712
+#: app/templates/fragments/settings/integrations.html:87
+#: app/templates/fragments/settings/integrations.html:296
+#: app/templates/fragments/settings/integrations.html:398
+#: app/templates/fragments/settings/integrations.html:540
+#: app/templates/fragments/settings/integrations.html:610
+#: app/templates/fragments/settings/integrations.html:678
+#: app/templates/fragments/settings/integrations.html:705
+#: app/templates/fragments/settings/integrations.html:790
 #: app/templates/fragments/settings/integrations.html:797
-#: app/templates/fragments/settings/integrations.html:804
 #: app/templates/fragments/settings/library.html:299
 msgid "Saved — leave blank to keep"
 msgstr "Gespeichert – leer lassen, um es zu behalten"
 
 #: app/templates/account.html:199
-#: app/templates/fragments/settings/integrations.html:295
+#: app/templates/fragments/settings/integrations.html:296
 msgid "Your Hardcover API token"
 msgstr "Dein Hardcover-API-Token"
 
@@ -6893,34 +6975,28 @@ msgstr "Du kannst trotzdem ein Token speichern, für den Fall, dass es wieder ei
 msgid "The server's Hardcover token is in use for your account until you save your own."
 msgstr "Das Hardcover-Token des Servers wird für dein Konto verwendet, bis du dein eigenes speicherst."
 
-#: app/templates/account.html:213
-#: app/templates/fragments/settings/integrations.html:43
-#: app/templates/fragments/settings/integrations.html:83
-msgid "API Token"
-msgstr "API-Token"
-
 #: app/templates/account.html:221 app/templates/account.html:285
 #: app/templates/account.html:350
-#: app/templates/fragments/settings/integrations.html:92
-#: app/templates/fragments/settings/integrations.html:278
-#: app/templates/fragments/settings/integrations.html:301
-#: app/templates/fragments/settings/integrations.html:810
+#: app/templates/fragments/settings/integrations.html:93
+#: app/templates/fragments/settings/integrations.html:279
+#: app/templates/fragments/settings/integrations.html:302
+#: app/templates/fragments/settings/integrations.html:803
 #: app/templates/fragments/settings/library.html:305
 msgid "Test"
 msgstr "Testen"
 
 #: app/templates/account.html:222 app/templates/account.html:286
-#: app/templates/fragments/settings/integrations.html:93
-#: app/templates/fragments/settings/integrations.html:302
-#: app/templates/fragments/settings/integrations.html:406
-#: app/templates/fragments/settings/integrations.html:550
-#: app/templates/fragments/settings/integrations.html:622
-#: app/templates/fragments/settings/integrations.html:811
+#: app/templates/fragments/settings/integrations.html:94
+#: app/templates/fragments/settings/integrations.html:303
+#: app/templates/fragments/settings/integrations.html:405
+#: app/templates/fragments/settings/integrations.html:547
+#: app/templates/fragments/settings/integrations.html:617
+#: app/templates/fragments/settings/integrations.html:804
 msgid "Testing..."
 msgstr "Wird getestet …"
 
 #: app/templates/account.html:228 app/templates/account.html:293
-#: app/templates/fragments/settings/integrations.html:309
+#: app/templates/fragments/settings/integrations.html:310
 msgid "Connected as"
 msgstr "Verbunden als"
 
@@ -6957,11 +7033,6 @@ msgstr "Deine abgeschlossenen Bücher werden aus diesem Audiobookshelf-Konto gel
 #: app/templates/account.html:269
 msgid "You can still save a key for when it is turned back on."
 msgstr "Du kannst trotzdem einen Schlüssel speichern, für den Fall, dass es wieder eingeschaltet wird."
-
-#: app/templates/account.html:276
-#: app/templates/fragments/settings/komga.html:25
-msgid "API key"
-msgstr "API-Schlüssel"
 
 #: app/templates/account.html:290
 msgid "An Audiobookshelf administrator can make an API key for your account."
@@ -7428,7 +7499,6 @@ msgstr "Leeren"
 
 #: app/templates/browse.html:102 app/templates/browse.html:116
 #: app/templates/browse.html:150 app/templates/browse.html:163
-#: app/templates/fragments/periodical_scan_result.html:87
 msgid "Choose…"
 msgstr "Auswählen …"
 
@@ -7941,7 +8011,7 @@ msgstr "Sammlung ansehen"
 msgid "Scan item"
 msgstr "Eintrag scannen"
 
-#: app/templates/home.html:35 app/templates/scan.html:312
+#: app/templates/home.html:35 app/templates/scan.html:315
 msgid "Add by hand"
 msgstr "Von Hand hinzufügen"
 
@@ -8096,7 +8166,7 @@ msgstr "Notiz (optional)"
 #: app/templates/fragments/series_card.html:180
 #: app/templates/fragments/series_card.html:219 app/templates/home.html:226
 #: app/templates/intake.html:49 app/templates/item_edit.html:437
-#: app/templates/scan.html:95 app/templates/trip.html:121
+#: app/templates/scan.html:98 app/templates/trip.html:121
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -8185,12 +8255,12 @@ msgstr "Aufnehmen"
 msgid "Provider:"
 msgstr "Dienst:"
 
-#: app/templates/fragments/settings/integrations.html:677
+#: app/templates/fragments/settings/integrations.html:670
 #: app/templates/intake.html:52
 msgid "OpenAI-compatible"
 msgstr "OpenAI-kompatibel"
 
-#: app/templates/fragments/settings/integrations.html:678
+#: app/templates/fragments/settings/integrations.html:671
 #: app/templates/intake.html:52
 msgid "Ollama (local)"
 msgstr "Ollama (lokal)"
@@ -8356,7 +8426,7 @@ msgstr ""
 msgid "Not added. The ISBN is that of another title in Trash:"
 msgstr ""
 
-#: app/templates/intake.html:264 app/templates/scan.html:240
+#: app/templates/intake.html:264 app/templates/scan.html:243
 #: app/templates/shelf_fill.html:59
 msgid "Default tags"
 msgstr "Standard-Schlagwörter"
@@ -8597,7 +8667,7 @@ msgstr "Mit Hardcover abgeglichen"
 msgid "Push to Hardcover"
 msgstr "An Hardcover senden"
 
-#: app/templates/fragments/settings/integrations.html:129
+#: app/templates/fragments/settings/integrations.html:130
 #: app/templates/item_detail.html:258
 msgid "Syncing..."
 msgstr "Wird abgeglichen …"
@@ -8647,12 +8717,12 @@ msgstr "Zurücknehmen"
 msgid "Lend this item"
 msgstr "Diesen Eintrag verleihen"
 
-#: app/templates/item_detail.html:367 app/templates/scan.html:179
+#: app/templates/item_detail.html:367 app/templates/scan.html:182
 msgid "Borrower"
 msgstr "Ausleihende Person"
 
 #: app/templates/fragments/settings/library.html:208
-#: app/templates/item_detail.html:369 app/templates/scan.html:184
+#: app/templates/item_detail.html:369 app/templates/scan.html:187
 msgid "Shelf account"
 msgstr "Shelf-Konto"
 
@@ -8801,14 +8871,14 @@ msgid "Core catalogue metadata and reading details."
 msgstr "Grunddaten des Eintrags und Lesestatus."
 
 #: app/templates/fragments/manual_add_form.html:41
-#: app/templates/item_edit.html:83 app/templates/scan.html:131
+#: app/templates/item_edit.html:83 app/templates/scan.html:134
 msgid "Media Type"
 msgstr "Medientyp"
 
 #: app/templates/fragments/series_tags.html:57 app/templates/item_edit.html:117
 #: app/templates/item_edit.html:167 app/templates/item_edit.html:298
-#: app/templates/item_edit.html:393 app/templates/scan.html:152
-#: app/templates/scan.html:261
+#: app/templates/item_edit.html:393 app/templates/scan.html:155
+#: app/templates/scan.html:264
 msgid "None"
 msgstr "Keine"
 
@@ -9038,7 +9108,7 @@ msgstr "Annehmen"
 msgid "Create an account to join. Already have one? Sign in first, then open this link again."
 msgstr "Lege ein Konto an, um beizutreten. Hast du schon eins? Melde dich zuerst an und öffne dann diesen Link erneut."
 
-#: app/templates/fragments/settings/integrations.html:71
+#: app/templates/fragments/settings/integrations.html:72
 #: app/templates/fragments/settings/kavita.html:19
 #: app/templates/fragments/settings/komga.html:19
 #: app/templates/fragments/settings/romm.html:17 app/templates/join.html:84
@@ -9712,117 +9782,117 @@ msgstr "Kamera stoppen"
 msgid "Looking up barcode..."
 msgstr "Barcode wird gesucht …"
 
-#: app/templates/fragments/scan_queue.html:12 app/templates/scan.html:85
+#: app/templates/fragments/scan_queue.html:12 app/templates/scan.html:88
 #: app/templates/shelf_fill.html:87
 msgid "Sign in"
 msgstr "Anmelden"
 
-#: app/templates/scan.html:99 app/templates/shelf_fill.html:88
+#: app/templates/scan.html:102 app/templates/shelf_fill.html:88
 msgid "Scan Next"
 msgstr "Nächsten scannen"
 
-#: app/templates/scan.html:104
+#: app/templates/scan.html:107
 msgid "Point your camera at a barcode"
 msgstr "Halte die Kamera auf einen Barcode"
 
-#: app/templates/scan.html:138
+#: app/templates/scan.html:141
 msgid "Auto &mdash; detect from the barcode"
 msgstr "Automatisch (per Barcode)"
 
-#: app/templates/scan.html:170
+#: app/templates/scan.html:173
 msgid "Any / Unknown"
 msgstr "Beliebig / unbekannt"
 
-#: app/templates/scan.html:182
+#: app/templates/scan.html:185
 msgid "Select borrower..."
 msgstr "Person auswählen …"
 
-#: app/templates/scan.html:188
+#: app/templates/scan.html:191
 #, python-format
 msgid "No borrowers yet. Add them in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Settings</a>."
 msgstr "Noch keine Personen. Lege sie in den <a href=\"%(settings_url)s\" class=\"text-shelf-accent2 underline\">Einstellungen</a> an."
 
-#: app/templates/scan.html:195 app/templates/valuation_report.html:82
+#: app/templates/scan.html:198 app/templates/valuation_report.html:82
 msgid "ISBN / UPC"
 msgstr "ISBN / EAN"
 
-#: app/templates/scan.html:205 app/templates/shelf_fill.html:113
+#: app/templates/scan.html:208 app/templates/shelf_fill.html:113
 msgid "Full keyboard"
 msgstr "Vollständige Tastatur"
 
-#: app/templates/scan.html:221
+#: app/templates/scan.html:224
 msgid "Check before adding"
 msgstr ""
 
-#: app/templates/scan.html:223
+#: app/templates/scan.html:226
 msgid "Shelf shows what it found and adds it only when you press Add."
 msgstr ""
 
-#: app/templates/scan.html:244 app/templates/shelf_fill.html:62
+#: app/templates/scan.html:247 app/templates/shelf_fill.html:62
 msgid "e.g. Cookbook; Signed"
 msgstr "z. B. Kochbuch; Signiert"
 
-#: app/templates/scan.html:247
+#: app/templates/scan.html:250
 msgid "Added to every new item. Separate several with <code>;</code>."
 msgstr "Wird jedem neuen Eintrag hinzugefügt. Mehrere mit <code>;</code> trennen."
 
-#: app/templates/scan.html:256
+#: app/templates/scan.html:259
 msgid "Default status"
 msgstr "Standard-Status"
 
-#: app/templates/scan.html:266
+#: app/templates/scan.html:269
 msgid "Set on every new item. No dates are recorded."
 msgstr "Wird bei jedem neuen Eintrag gesetzt, ohne Datum."
 
-#: app/templates/scan.html:270
+#: app/templates/scan.html:273
 msgid "Select a borrower before scanning."
 msgstr "Wähle vor dem Scannen eine Person aus."
 
-#: app/templates/scan.html:271
+#: app/templates/scan.html:274
 msgid "Select a target location before scanning."
 msgstr "Wähle vor dem Scannen einen Zielort aus."
 
-#: app/templates/scan.html:272
+#: app/templates/scan.html:275
 msgid "Select the location you are auditing before scanning."
 msgstr "Wähle vor dem Scannen den Ort der Inventur aus."
 
-#: app/templates/scan.html:279
+#: app/templates/scan.html:282
 msgid "Search by Title"
 msgstr "Nach Titel suchen"
 
-#: app/templates/scan.html:280
+#: app/templates/scan.html:283
 msgid "For cartridges or games without a barcode — search IGDB by name and platform."
 msgstr "Für Module oder Spiele ohne Barcode – suche bei IGDB nach Name und Plattform."
 
-#: app/templates/scan.html:281
+#: app/templates/scan.html:284
 msgid "Search TMDb for movies and TV series by title."
 msgstr "Filme und Serien nach Titel bei TMDb suchen."
 
-#: app/templates/scan.html:282
+#: app/templates/scan.html:285
 msgid "Search BoardGameGeek for board games by title."
 msgstr "Brettspiele bei BoardGameGeek nach Titel suchen."
 
-#: app/templates/scan.html:285
+#: app/templates/scan.html:288
 msgid "Search Open Library for books by title, author, or keyword."
 msgstr "Bücher bei Open Library nach Titel, Autor oder Stichwort suchen."
 
-#: app/templates/scan.html:286
+#: app/templates/scan.html:289
 msgid "Title search has no barcode to detect from, so it searches books. Pick a media type above to search TMDb or IGDB instead."
 msgstr "Ohne Barcode lässt sich der Typ nicht erkennen, daher werden Bücher gesucht. Wähle oben einen Medientyp, um stattdessen andere Quellen zu durchsuchen."
 
-#: app/templates/scan.html:312
+#: app/templates/scan.html:315
 msgid "Hide manual entry"
 msgstr "Eingabe von Hand ausblenden"
 
-#: app/templates/scan.html:319
+#: app/templates/scan.html:322
 msgid "Add by Hand"
 msgstr "Von Hand hinzufügen"
 
-#: app/templates/scan.html:320
+#: app/templates/scan.html:323
 msgid "No lookup involved — a title is all you need. Everything else is optional and editable afterwards."
 msgstr "Ohne Suche – ein Titel reicht. Alles andere ist freiwillig und lässt sich später ändern."
 
-#: app/templates/scan.html:339
+#: app/templates/scan.html:342
 msgid "Add it without a publication, with a barcode or a cover"
 msgstr ""
 
@@ -11083,7 +11153,7 @@ msgid "Notices, something new"
 msgstr "Hinweise, es gibt Neues"
 
 #: app/templates/fragments/bell.html:13
-#: app/templates/fragments/settings/integrations.html:205
+#: app/templates/fragments/settings/integrations.html:206
 msgid "Loading…"
 msgstr "Wird geladen …"
 
@@ -11621,7 +11691,7 @@ msgstr "Gesendet:"
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:559
-#: app/templates/fragments/settings/integrations.html:152
+#: app/templates/fragments/settings/integrations.html:153
 msgid ", Updated:"
 msgstr ", aktualisiert:"
 
@@ -11633,7 +11703,7 @@ msgstr ", nicht gefunden:"
 #: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:264
 #: app/templates/fragments/settings/data.html:573
-#: app/templates/fragments/settings/integrations.html:157
+#: app/templates/fragments/settings/integrations.html:158
 msgid "· Errors:"
 msgstr "· Fehler:"
 
@@ -11656,19 +11726,19 @@ msgid "Importing..."
 msgstr "Wird importiert …"
 
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/integrations.html:152
+#: app/templates/fragments/settings/integrations.html:153
 msgid "Added:"
 msgstr "Hinzugefügt:"
 
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:250
 #: app/templates/fragments/settings/data.html:559
-#: app/templates/fragments/settings/integrations.html:152
+#: app/templates/fragments/settings/integrations.html:153
 msgid ", Skipped:"
 msgstr ", übersprungen:"
 
 #: app/templates/fragments/hardcover_import.html:74
-#: app/templates/fragments/settings/integrations.html:154
+#: app/templates/fragments/settings/integrations.html:155
 msgid "· In Trash:"
 msgstr "· Im Papierkorb:"
 
@@ -12596,7 +12666,7 @@ msgstr "ISSN der Zeitschrift"
 msgid "This may differ from the 977-derived hint when a trusted result or the printed masthead proves otherwise."
 msgstr "Das kann vom Hinweis aus dem 977-Code abweichen, wenn ein verlässlicher Treffer oder das gedruckte Impressum etwas anderes belegt."
 
-#: app/templates/fragments/periodical_scan_result.html:85
+#: app/templates/fragments/periodical_scan_result.html:86
 msgid "Is it one of these issues?"
 msgstr ""
 
@@ -12604,7 +12674,7 @@ msgstr ""
 msgid "No, it is another issue"
 msgstr ""
 
-#: app/templates/fragments/periodical_scan_result.html:96
+#: app/templates/fragments/periodical_scan_result.html:98
 msgid "Add confirmed issue"
 msgstr "Bestätigte Ausgabe hinzufügen"
 
@@ -13357,7 +13427,7 @@ msgid "What is this series about?"
 msgstr "Worum geht es in dieser Reihe?"
 
 #: app/templates/fragments/series_card.html:216
-#: app/templates/fragments/settings/integrations.html:233
+#: app/templates/fragments/settings/integrations.html:234
 msgid "Saving…"
 msgstr "Wird gespeichert …"
 
@@ -13465,8 +13535,8 @@ msgid "On"
 msgstr "Ein"
 
 #: app/templates/fragments/settings/features.html:64
-#: app/templates/fragments/settings/integrations.html:188
-#: app/templates/fragments/settings/integrations.html:343
+#: app/templates/fragments/settings/integrations.html:189
+#: app/templates/fragments/settings/integrations.html:342
 #: app/templates/fragments/settings/kavita.html:62
 #: app/templates/fragments/settings/price_links.html:15
 #: app/templates/fragments/setup_guide_preview.html:27
@@ -14505,36 +14575,32 @@ msgstr "· Cover installiert:"
 msgid "· Covers replaced:"
 msgstr "· Cover ersetzt:"
 
-#: app/templates/fragments/settings/discogs.html:6
+#: app/templates/fragments/settings/discogs.html:7
 msgid "Optional exact-pressing and collector metadata for Music releases. MusicBrainz remains the canonical release identity."
 msgstr "Optionale Metadaten zur genauen Pressung und für Sammler bei Musik-Veröffentlichungen. MusicBrainz bleibt die maßgebliche Kennung der Veröffentlichung."
 
-#: app/templates/fragments/settings/discogs.html:11
-msgid "Personal access token"
-msgstr "Persönliches Zugriffstoken"
-
-#: app/templates/fragments/settings/discogs.html:13
+#: app/templates/fragments/settings/discogs.html:14
 msgid "Configured — leave blank to keep"
 msgstr "Eingerichtet – leer lassen, um es zu behalten"
 
-#: app/templates/fragments/settings/discogs.html:13
+#: app/templates/fragments/settings/discogs.html:14
 msgid "Discogs token"
 msgstr "Discogs-Token"
 
-#: app/templates/fragments/settings/discogs.html:15
+#: app/templates/fragments/settings/discogs.html:16
 msgid "The token is encrypted at rest using Shelf's existing sensitive-settings mechanism and is never rendered back into this page."
 msgstr "Das Token wird im Ruhezustand mit dem vorhandenen Verfahren für sensible Einstellungen von Shelf verschlüsselt und nie wieder auf dieser Seite angezeigt."
 
-#: app/templates/fragments/settings/discogs.html:19
-#: app/templates/fragments/settings/integrations.html:113
-#: app/templates/fragments/settings/integrations.html:322
-#: app/templates/fragments/settings/integrations.html:851
-#: app/templates/fragments/settings/integrations.html:870
+#: app/templates/fragments/settings/discogs.html:20
+#: app/templates/fragments/settings/integrations.html:114
+#: app/templates/fragments/settings/integrations.html:323
+#: app/templates/fragments/settings/integrations.html:841
+#: app/templates/fragments/settings/integrations.html:860
 #: app/templates/fragments/settings/romm.html:29
 msgid "Remove saved token"
 msgstr "Gespeichertes Token entfernen"
 
-#: app/templates/fragments/settings/discogs.html:25
+#: app/templates/fragments/settings/discogs.html:26
 msgid "This only configures the optional provider. Discogs must not replace MusicBrainz release identity, Cover Art Archive artwork, or copy-specific condition/acquisition data."
 msgstr "Das richtet nur den optionalen Anbieter ein. Discogs darf weder die MusicBrainz-Kennung der Veröffentlichung noch Cover aus dem Cover Art Archive oder exemplarspezifische Zustands- und Erwerbsdaten ersetzen."
 
@@ -14593,702 +14659,665 @@ msgstr "Import und Export nutzen dein eigenes Hardcover-Konto."
 msgid "Save your token above to use them."
 msgstr "Speichere dein Token oben, um sie zu nutzen."
 
-#: app/templates/fragments/settings/integrations.html:31
+#: app/templates/fragments/settings/integrations.html:32
 msgid "Audiobookshelf Sync"
 msgstr "Audiobookshelf-Abgleich"
 
-#: app/templates/fragments/settings/integrations.html:32
-#: app/templates/fragments/settings/integrations.html:266
+#: app/templates/fragments/settings/integrations.html:33
+#: app/templates/fragments/settings/integrations.html:267
 msgid "Setup guide"
 msgstr "Einrichtungsanleitung"
 
-#: app/templates/fragments/settings/integrations.html:39
+#: app/templates/fragments/settings/integrations.html:40
 msgid "Connecting to Audiobookshelf"
 msgstr "Verbindung zu Audiobookshelf"
 
-#: app/templates/fragments/settings/integrations.html:41
+#: app/templates/fragments/settings/integrations.html:42
 msgid "Open your Audiobookshelf instance in a browser"
 msgstr "Öffne deine Audiobookshelf-Instanz im Browser"
 
-#: app/templates/fragments/settings/integrations.html:42
-#: app/templates/fragments/settings/integrations.html:276
-#: app/templates/fragments/settings/integrations.html:379
-#: app/templates/fragments/settings/integrations.html:520
-#: app/templates/fragments/settings/integrations.html:596
-#: app/templates/fragments/settings/integrations.html:597
-#: app/templates/fragments/settings/integrations.html:779
+#: app/templates/fragments/settings/integrations.html:43
+#: app/templates/fragments/settings/integrations.html:277
+#: app/templates/fragments/settings/integrations.html:378
+#: app/templates/fragments/settings/integrations.html:517
+#: app/templates/fragments/settings/integrations.html:591
+#: app/templates/fragments/settings/integrations.html:592
+#: app/templates/fragments/settings/integrations.html:772
 msgid "Go to"
 msgstr "Gehe zu"
 
-#: app/templates/fragments/settings/integrations.html:42
+#: app/templates/fragments/settings/integrations.html:43
 msgid "and select your user"
 msgstr "und wähle dein Konto"
 
-#: app/templates/fragments/settings/integrations.html:43
+#: app/templates/fragments/settings/integrations.html:44
 msgid "Scroll to"
 msgstr "Scrolle zu"
 
-#: app/templates/fragments/settings/integrations.html:43
+#: app/templates/fragments/settings/integrations.html:44
 msgid "— copy the token"
 msgstr "– kopiere das Token"
 
-#: app/templates/fragments/settings/integrations.html:44
+#: app/templates/fragments/settings/integrations.html:45
 msgid "Enter your ABS server URL (e.g."
 msgstr "Trage die URL deines ABS-Servers ein (z. B."
 
-#: app/templates/fragments/settings/integrations.html:44
+#: app/templates/fragments/settings/integrations.html:45
 msgid ") and paste the token below"
 msgstr ") und füge das Token unten ein"
 
-#: app/templates/fragments/settings/integrations.html:47
+#: app/templates/fragments/settings/integrations.html:48
 msgid "What does sync do?"
 msgstr "Was macht der Abgleich?"
 
-#: app/templates/fragments/settings/integrations.html:48
+#: app/templates/fragments/settings/integrations.html:49
 msgid "Sync imports your audiobooks and ebooks from Audiobookshelf into Shelf, including metadata and cover art. It also auto-links digital items to matching physical books in your collection."
 msgstr "Der Abgleich importiert deine Hörbücher und E-Books aus Audiobookshelf in Shelf, inklusive Metadaten und Cover. Außerdem verknüpft er digitale Einträge automatisch mit passenden physischen Büchern in deiner Sammlung."
 
-#: app/templates/fragments/settings/integrations.html:50
-#: app/templates/fragments/settings/integrations.html:285
-#: app/templates/fragments/settings/integrations.html:389
-#: app/templates/fragments/settings/integrations.html:530
-#: app/templates/fragments/settings/integrations.html:606
-#: app/templates/fragments/settings/integrations.html:789
+#: app/templates/fragments/settings/integrations.html:51
+#: app/templates/fragments/settings/integrations.html:286
+#: app/templates/fragments/settings/integrations.html:388
+#: app/templates/fragments/settings/integrations.html:527
+#: app/templates/fragments/settings/integrations.html:601
+#: app/templates/fragments/settings/integrations.html:782
 msgid "Got it"
 msgstr "Verstanden"
 
-#: app/templates/fragments/settings/integrations.html:60
+#: app/templates/fragments/settings/integrations.html:61
 msgid "Audiobookshelf URL"
 msgstr "Audiobookshelf-URL"
 
-#: app/templates/fragments/settings/integrations.html:71
+#: app/templates/fragments/settings/integrations.html:72
 #: app/templates/fragments/settings/kavita.html:19
 #: app/templates/fragments/settings/komga.html:19
 #: app/templates/fragments/settings/romm.html:17
 msgid "Browser URL"
 msgstr "Browser-URL"
 
-#: app/templates/fragments/settings/integrations.html:79
+#: app/templates/fragments/settings/integrations.html:80
 msgid "Used only for the links Listen on Audiobookshelf, Read on Audiobookshelf and Open in Audiobookshelf. Set it when Shelf reaches Audiobookshelf over a Docker or LAN address but your browser uses a reverse-proxy domain. Leave blank to use the URL above."
 msgstr "Wird nur für die Links „In Audiobookshelf anhören“, „In Audiobookshelf lesen“ und „In Audiobookshelf öffnen“ genutzt. Setze sie, wenn Shelf Audiobookshelf über eine Docker- oder LAN-Adresse erreicht, dein Browser aber eine Domain hinter einem Reverse-Proxy nutzt. Leer lassen, um die obige URL zu verwenden."
 
-#: app/templates/fragments/settings/integrations.html:86
+#: app/templates/fragments/settings/integrations.html:87
 msgid "Bearer token from ABS settings"
 msgstr "Bearer-Token aus den ABS-Einstellungen"
 
-#: app/templates/fragments/settings/integrations.html:152
+#: app/templates/fragments/settings/integrations.html:153
 msgid ", Unchanged:"
 msgstr ", unverändert:"
 
-#: app/templates/fragments/settings/integrations.html:165
+#: app/templates/fragments/settings/integrations.html:166
 msgid "The server log says which library could not be synced. An item that Shelf refused is listed in the details below."
 msgstr "Das Server-Protokoll zeigt, welche Bibliothek nicht abgeglichen werden konnte. Ein Eintrag, den Shelf abgelehnt hat, steht in den Details unten."
 
-#: app/templates/fragments/settings/integrations.html:186
-#: app/templates/fragments/settings/integrations.html:341
+#: app/templates/fragments/settings/integrations.html:187
+#: app/templates/fragments/settings/integrations.html:340
 #: app/templates/fragments/settings/kavita.html:60
 msgid "Auto-sync:"
 msgstr "Automatischer Abgleich:"
 
-#: app/templates/fragments/settings/integrations.html:189
-#: app/templates/fragments/settings/integrations.html:344
+#: app/templates/fragments/settings/integrations.html:190
+#: app/templates/fragments/settings/integrations.html:343
 #: app/templates/fragments/settings/kavita.html:63
 msgid "Daily"
 msgstr "Täglich"
 
-#: app/templates/fragments/settings/integrations.html:190
-#: app/templates/fragments/settings/integrations.html:345
+#: app/templates/fragments/settings/integrations.html:191
+#: app/templates/fragments/settings/integrations.html:344
 #: app/templates/fragments/settings/kavita.html:64
 msgid "Weekly"
 msgstr "Wöchentlich"
 
-#: app/templates/fragments/settings/integrations.html:199
+#: app/templates/fragments/settings/integrations.html:200
 msgid "Libraries to sync"
 msgstr "Bibliotheken für den Abgleich"
 
-#: app/templates/fragments/settings/integrations.html:200
+#: app/templates/fragments/settings/integrations.html:201
 msgid "Uncheck libraries you don't want in Shelf (e.g. a dump of files you're not cataloging)."
 msgstr "Entferne den Haken bei Bibliotheken, die du nicht in Shelf willst (z. B. ein Sammelsurium an Dateien, die du nicht katalogisierst)."
 
-#: app/templates/fragments/settings/integrations.html:204
+#: app/templates/fragments/settings/integrations.html:205
 #: app/templates/fragments/settings/kavita.html:46
 #: app/templates/fragments/settings/komga.html:45
 msgid "Manage Libraries"
 msgstr "Bibliotheken verwalten"
 
-#: app/templates/fragments/settings/integrations.html:220
+#: app/templates/fragments/settings/integrations.html:221
 #: app/templates/fragments/settings/kavita.html:51
 msgid "Sync into"
 msgstr "Abgleich in"
 
-#: app/templates/fragments/settings/integrations.html:232
+#: app/templates/fragments/settings/integrations.html:233
 msgid "Save Selection"
 msgstr "Auswahl speichern"
 
-#: app/templates/fragments/settings/integrations.html:239
+#: app/templates/fragments/settings/integrations.html:240
 msgid "Move Excluded or Remapped Items to Trash"
 msgstr "Ausgeschlossene oder umgeordnete Einträge in den Papierkorb verschieben"
 
-#: app/templates/fragments/settings/integrations.html:240
+#: app/templates/fragments/settings/integrations.html:241
 msgid "Moving…"
 msgstr "Wird verschoben …"
 
-#: app/templates/fragments/settings/integrations.html:244
+#: app/templates/fragments/settings/integrations.html:245
 msgid "Saves the selection, then moves items already synced from unchecked libraries, or from a library now synced elsewhere, to Trash."
 msgstr "Speichert die Auswahl und verschiebt dann in den Papierkorb, was schon aus abgewählten Bibliotheken abgeglichen wurde oder aus einer Bibliothek, die jetzt in eine andere Shelf-Bibliothek abgeglichen wird."
 
-#: app/templates/fragments/settings/integrations.html:247
+#: app/templates/fragments/settings/integrations.html:248
 msgid "Moved 1 item to Trash."
 msgstr "1 Eintrag in den Papierkorb gelegt."
 
-#: app/templates/fragments/settings/integrations.html:248
+#: app/templates/fragments/settings/integrations.html:249
 msgid "Moved"
 msgstr "In den Papierkorb verschoben:"
 
-#: app/templates/fragments/settings/integrations.html:248
+#: app/templates/fragments/settings/integrations.html:249
 msgid "items to Trash."
 msgstr "Einträge."
 
-#: app/templates/fragments/settings/integrations.html:273
+#: app/templates/fragments/settings/integrations.html:274
 msgid "Connecting to Hardcover"
 msgstr "Verbindung zu Hardcover"
 
-#: app/templates/fragments/settings/integrations.html:275
+#: app/templates/fragments/settings/integrations.html:276
 msgid "Create a free account at"
 msgstr "Lege ein kostenloses Konto an unter"
 
-#: app/templates/fragments/settings/integrations.html:275
+#: app/templates/fragments/settings/integrations.html:276
 msgid "hardcover.app"
 msgstr "hardcover.app"
 
-#: app/templates/fragments/settings/integrations.html:277
+#: app/templates/fragments/settings/integrations.html:278
 msgid "Copy the API token shown at the top of the page"
 msgstr "Kopiere das API-Token oben auf der Seite"
 
-#: app/templates/fragments/settings/integrations.html:278
+#: app/templates/fragments/settings/integrations.html:279
 msgid "Paste it into the field below and click"
 msgstr "Füge es ins Feld unten ein und klicke auf"
 
-#: app/templates/fragments/settings/integrations.html:281
+#: app/templates/fragments/settings/integrations.html:282
 msgid "What does Hardcover do?"
 msgstr "Was macht Hardcover?"
 
-#: app/templates/fragments/settings/integrations.html:282
+#: app/templates/fragments/settings/integrations.html:283
 msgid "Hardcover is a modern book tracking platform (like Goodreads). With an API token, Shelf can use Hardcover as a metadata source for richer book data including series info, descriptions, and cover art. Reading-status sync, import and export run on the Hardcover account each reader connects on their Account page."
 msgstr "Hardcover ist eine moderne Plattform zum Verfolgen von Büchern (wie Goodreads). Mit einem API-Token kann Shelf Hardcover als Metadatenquelle nutzen, für umfangreichere Buchdaten wie Reihen, Beschreibungen und Cover. Abgleich des Lesestatus, Import und Export laufen über das Hardcover-Konto, das jede Person auf ihrer Konto-Seite verbindet."
 
-#: app/templates/fragments/settings/integrations.html:283
+#: app/templates/fragments/settings/integrations.html:284
 msgid "The API is completely free. Tokens expire after one year."
 msgstr "Die API ist komplett kostenlos. Tokens laufen nach einem Jahr ab."
 
-#: app/templates/fragments/settings/integrations.html:291
-msgid "Metadata token"
-msgstr "Metadaten-Token"
-
-#: app/templates/fragments/settings/integrations.html:292
+#: app/templates/fragments/settings/integrations.html:293
 msgid "Serves book lookups, series, synopses, Discover and the release radar. Reading-status sync, push, import and export use each reader's own token, saved on their Account page."
 msgstr "Dient der Buchsuche, Reihen, Inhaltsangaben, Entdecken und den Neuerscheinungen. Abgleich des Lesestatus, Senden, Import und Export nutzen das eigene Token jeder Person, gespeichert auf ihrer Konto-Seite."
 
-#: app/templates/fragments/settings/integrations.html:338
+#: app/templates/fragments/settings/integrations.html:337
 msgid "Reading Status Sync"
 msgstr "Abgleich des Lesestatus"
 
-#: app/templates/fragments/settings/integrations.html:339
+#: app/templates/fragments/settings/integrations.html:338
 msgid "Pull reading status changes from Hardcover automatically. Status changes made in Shelf are pushed to Hardcover instantly."
 msgstr "Lesestatus-Änderungen automatisch von Hardcover abrufen. Statusänderungen in Shelf werden sofort an Hardcover gesendet."
 
-#: app/templates/fragments/settings/integrations.html:368
+#: app/templates/fragments/settings/integrations.html:367
 msgid "Collection Valuation"
 msgstr "Wertermittlung der Sammlung"
 
-#: app/templates/fragments/settings/integrations.html:369
-#: app/templates/fragments/settings/integrations.html:509
-#: app/templates/fragments/settings/integrations.html:588
+#: app/templates/fragments/settings/integrations.html:368
+#: app/templates/fragments/settings/integrations.html:506
+#: app/templates/fragments/settings/integrations.html:583
 msgid "How to get a key?"
 msgstr "Wie bekomme ich einen Schlüssel?"
 
-#: app/templates/fragments/settings/integrations.html:377
+#: app/templates/fragments/settings/integrations.html:376
 msgid "Getting an ISBNdb API Key"
 msgstr "ISBNdb-API-Schlüssel beschaffen"
 
-#: app/templates/fragments/settings/integrations.html:379
+#: app/templates/fragments/settings/integrations.html:378
 msgid "isbndb.com"
 msgstr "isbndb.com"
 
-#: app/templates/fragments/settings/integrations.html:379
+#: app/templates/fragments/settings/integrations.html:378
 msgid "and create an account"
 msgstr "und lege ein Konto an"
 
-#: app/templates/fragments/settings/integrations.html:380
+#: app/templates/fragments/settings/integrations.html:379
 msgid "Subscribe to a plan that includes API access (Basic or higher)"
 msgstr "Abonniere einen Tarif mit API-Zugang (Basic oder höher)"
 
-#: app/templates/fragments/settings/integrations.html:381
+#: app/templates/fragments/settings/integrations.html:380
 msgid "Navigate to your account dashboard and find the"
 msgstr "Öffne dein Konto-Dashboard und finde den"
 
-#: app/templates/fragments/settings/integrations.html:381
+#: app/templates/fragments/settings/integrations.html:380
 msgid "API Keys"
 msgstr "API Keys"
 
-#: app/templates/fragments/settings/integrations.html:381
+#: app/templates/fragments/settings/integrations.html:380
 msgid "section"
 msgstr "Bereich"
 
-#: app/templates/fragments/settings/integrations.html:382
+#: app/templates/fragments/settings/integrations.html:381
 msgid "Generate a new key, copy it, and paste it into the field below"
 msgstr "Erzeuge einen neuen Schlüssel, kopiere ihn und füge ihn ins Feld unten ein"
 
-#: app/templates/fragments/settings/integrations.html:385
+#: app/templates/fragments/settings/integrations.html:384
 msgid "About ISBNdb"
 msgstr "Über ISBNdb"
 
-#: app/templates/fragments/settings/integrations.html:386
+#: app/templates/fragments/settings/integrations.html:385
 msgid "ISBNdb is a book metadata service that provides publisher list prices (MSRP). These prices are used to estimate the replacement value of your collection for insurance purposes."
 msgstr "ISBNdb ist ein Dienst für Buchmetadaten, der Verlagslistenpreise (UVP) bereitstellt. Diese Preise dienen dazu, den Wiederbeschaffungswert deiner Sammlung für Versicherungszwecke abzuschätzen."
 
-#: app/templates/fragments/settings/integrations.html:387
+#: app/templates/fragments/settings/integrations.html:386
 msgid "API access requires a paid subscription (Basic plan: $14.99/month or $149/year). Valuation results are cached for one year, so you can subscribe monthly, valuate your collection, then cancel — subsequent runs will use cached prices."
 msgstr "API-Zugang erfordert ein kostenpflichtiges Abo (Basic-Tarif: 14,99 $ pro Monat oder 149 $ pro Jahr). Ergebnisse der Wertermittlung werden ein Jahr lang zwischengespeichert. Du kannst also monatlich abonnieren, deine Sammlung bewerten und dann kündigen – spätere Läufe nutzen die gespeicherten Preise."
 
-#: app/templates/fragments/settings/integrations.html:395
-msgid "ISBNdb API Key"
-msgstr "ISBNdb-API-Schlüssel"
-
-#: app/templates/fragments/settings/integrations.html:399
+#: app/templates/fragments/settings/integrations.html:398
 msgid "Your ISBNdb API key"
 msgstr "Dein ISBNdb-API-Schlüssel"
 
-#: app/templates/fragments/settings/integrations.html:405
-#: app/templates/fragments/settings/integrations.html:522
-#: app/templates/fragments/settings/integrations.html:549
-#: app/templates/fragments/settings/integrations.html:621
+#: app/templates/fragments/settings/integrations.html:404
+#: app/templates/fragments/settings/integrations.html:519
+#: app/templates/fragments/settings/integrations.html:546
+#: app/templates/fragments/settings/integrations.html:616
 msgid "Test Key"
 msgstr "Schlüssel testen"
 
-#: app/templates/fragments/settings/integrations.html:427
-#: app/templates/fragments/settings/integrations.html:573
-#: app/templates/fragments/settings/integrations.html:642
-#: app/templates/fragments/settings/integrations.html:690
-#: app/templates/fragments/settings/integrations.html:717
-#: app/templates/fragments/settings/integrations.html:856
+#: app/templates/fragments/settings/integrations.html:426
+#: app/templates/fragments/settings/integrations.html:570
+#: app/templates/fragments/settings/integrations.html:637
+#: app/templates/fragments/settings/integrations.html:683
+#: app/templates/fragments/settings/integrations.html:710
+#: app/templates/fragments/settings/integrations.html:846
 msgid "Remove saved key"
 msgstr "Gespeicherten Schlüssel entfernen"
 
-#: app/templates/fragments/settings/integrations.html:444
+#: app/templates/fragments/settings/integrations.html:441
 msgid "Valuating..."
 msgstr "Wird bewertet …"
 
-#: app/templates/fragments/settings/integrations.html:449
+#: app/templates/fragments/settings/integrations.html:446
 msgid "ISBNdb prices are USD list prices. Shelf applies no conversion — batch valuation will store USD amounts displayed with your configured currency symbol."
 msgstr "ISBNdb-Preise sind Listenpreise in USD. Shelf rechnet nichts um – die Sammelbewertung speichert USD-Beträge, angezeigt mit deinem eingestellten Währungssymbol."
 
-#: app/templates/fragments/settings/integrations.html:471
+#: app/templates/fragments/settings/integrations.html:468
 msgid "Priced:"
 msgstr "Bepreist:"
 
-#: app/templates/fragments/settings/integrations.html:473
+#: app/templates/fragments/settings/integrations.html:470
 msgid "· Total:"
 msgstr "· Summe:"
 
-#: app/templates/fragments/settings/integrations.html:495
+#: app/templates/fragments/settings/integrations.html:492
 msgid "View Valuation Report"
 msgstr "Wertbericht ansehen"
 
-#: app/templates/fragments/settings/integrations.html:515
+#: app/templates/fragments/settings/integrations.html:512
 msgid "Getting a Google Books API key"
 msgstr "Google-Books-API-Schlüssel beschaffen"
 
-#: app/templates/fragments/settings/integrations.html:516
+#: app/templates/fragments/settings/integrations.html:513
 msgid "The key comes from Google Cloud, not from a Google Books account."
 msgstr "Der Schlüssel kommt aus der Google Cloud, nicht aus einem Google-Books-Konto."
 
-#: app/templates/fragments/settings/integrations.html:518
+#: app/templates/fragments/settings/integrations.html:515
 msgid "Open the"
 msgstr "Öffne die"
 
-#: app/templates/fragments/settings/integrations.html:518
+#: app/templates/fragments/settings/integrations.html:515
 msgid "Google Cloud console"
 msgstr "Google-Cloud-Konsole"
 
-#: app/templates/fragments/settings/integrations.html:518
+#: app/templates/fragments/settings/integrations.html:515
 msgid "and select a project, or create one — a personal project is fine and the Books API needs no billing"
 msgstr "und wähle ein Projekt aus oder lege eins an – ein persönliches Projekt reicht, und die Books API braucht keine Abrechnung"
 
-#: app/templates/fragments/settings/integrations.html:519
+#: app/templates/fragments/settings/integrations.html:516
 msgid "Enable the"
 msgstr "Aktiviere die"
 
-#: app/templates/fragments/settings/integrations.html:519
+#: app/templates/fragments/settings/integrations.html:516
 msgid "Books API"
 msgstr "Books API"
 
-#: app/templates/fragments/settings/integrations.html:519
+#: app/templates/fragments/settings/integrations.html:516
 msgid "for that project"
 msgstr "für dieses Projekt"
 
-#: app/templates/fragments/settings/integrations.html:520
+#: app/templates/fragments/settings/integrations.html:517
 msgid "and copy the key"
 msgstr "und kopiere den Schlüssel"
 
-#: app/templates/fragments/settings/integrations.html:521
+#: app/templates/fragments/settings/integrations.html:518
 msgid "Recommended:"
 msgstr "Empfohlen:"
 
-#: app/templates/fragments/settings/integrations.html:521
+#: app/templates/fragments/settings/integrations.html:518
 msgid ", so a leaked key can do nothing else"
 msgstr ", damit ein geleakter Schlüssel sonst nichts tun kann"
 
-#: app/templates/fragments/settings/integrations.html:522
+#: app/templates/fragments/settings/integrations.html:519
 msgid "Paste it below and press"
 msgstr "Füge ihn unten ein und klicke auf"
 
-#: app/templates/fragments/settings/integrations.html:522
+#: app/templates/fragments/settings/integrations.html:519
 msgid "before saving"
 msgstr "vor dem Speichern"
 
-#: app/templates/fragments/settings/integrations.html:525
+#: app/templates/fragments/settings/integrations.html:522
 msgid "Why bother?"
 msgstr "Warum das Ganze?"
 
-#: app/templates/fragments/settings/integrations.html:526
+#: app/templates/fragments/settings/integrations.html:523
 msgid "Anonymous Google Books requests are rate-limited per source IP address, and that budget is shared with everyone else calling from the same address. A key gives you a quota of your own."
 msgstr "Anonyme Google-Books-Anfragen werden pro Quell-IP-Adresse begrenzt, und dieses Kontingent teilen sich alle anderen, die von derselben Adresse aus anfragen. Ein Schlüssel gibt dir ein eigenes Kontingent."
 
-#: app/templates/fragments/settings/integrations.html:527
+#: app/templates/fragments/settings/integrations.html:524
 msgid "Google Books is the last book source tried on an ISBN scan, behind Open Library and Hardcover, so a key matters most if your scans often come back thin or you run bulk operations like the synopsis backfill."
 msgstr "Google Books wird bei einem ISBN-Scan als letzte Buchquelle abgefragt, hinter Open Library und Hardcover. Ein Schlüssel ist daher vor allem dann wichtig, wenn deine Scans oft dürftige Ergebnisse liefern oder du Massenoperationen wie das Nachtragen von Inhaltsangaben ausführst."
 
-#: app/templates/fragments/settings/integrations.html:528
+#: app/templates/fragments/settings/integrations.html:525
 msgid "Do not set an HTTP referrer restriction — Shelf calls the API from the server, not the browser, and a referrer restriction rejects every request."
 msgstr "Setze keine HTTP-Referrer-Beschränkung – Shelf ruft die API vom Server aus auf, nicht aus dem Browser, und eine Referrer-Beschränkung lehnt jede Anfrage ab."
 
-#: app/templates/fragments/settings/integrations.html:535
+#: app/templates/fragments/settings/integrations.html:532
 msgid "Optional. Google Books continues to work anonymously without a key. When configured, the key is used only for Google Books API requests."
 msgstr "Optional. Google Books funktioniert auch ohne Schlüssel anonym weiter. Wenn er eingerichtet ist, wird der Schlüssel nur für Google-Books-API-Anfragen verwendet."
 
-#: app/templates/fragments/settings/integrations.html:539
-#: app/templates/fragments/settings/integrations.html:710
-msgid "API Key"
-msgstr "API-Schlüssel"
-
-#: app/templates/fragments/settings/integrations.html:543
+#: app/templates/fragments/settings/integrations.html:540
 msgid "Optional Google Books API key"
 msgstr "Optionaler Google-Books-API-Schlüssel"
 
-#: app/templates/fragments/settings/integrations.html:554
+#: app/templates/fragments/settings/integrations.html:551
 msgid "Stored encrypted and sent only in the"
 msgstr "Verschlüsselt gespeichert und nur im"
 
-#: app/templates/fragments/settings/integrations.html:554
+#: app/templates/fragments/settings/integrations.html:551
 msgid "X-Goog-Api-Key"
 msgstr "X-Goog-Api-Key"
 
-#: app/templates/fragments/settings/integrations.html:554
+#: app/templates/fragments/settings/integrations.html:551
 msgid "request header."
 msgstr "Anfrage-Header gesendet."
 
-#: app/templates/fragments/settings/integrations.html:587
+#: app/templates/fragments/settings/integrations.html:582
 msgid "Movie Database (TMDb)"
 msgstr "Movie Database (TMDb)"
 
-#: app/templates/fragments/settings/integrations.html:594
+#: app/templates/fragments/settings/integrations.html:589
 msgid "Getting a TMDb credential"
 msgstr "TMDb-Zugangsdaten beschaffen"
 
-#: app/templates/fragments/settings/integrations.html:596
+#: app/templates/fragments/settings/integrations.html:591
 msgid "themoviedb.org"
 msgstr "themoviedb.org"
 
-#: app/templates/fragments/settings/integrations.html:596
+#: app/templates/fragments/settings/integrations.html:591
 msgid "and create a free account"
 msgstr "und lege ein kostenloses Konto an"
 
-#: app/templates/fragments/settings/integrations.html:597
+#: app/templates/fragments/settings/integrations.html:592
 msgid "in your profile"
 msgstr "in deinem Profil"
 
-#: app/templates/fragments/settings/integrations.html:598
+#: app/templates/fragments/settings/integrations.html:593
 msgid "Request access (select \"Developer\" — it's instant for personal use)"
 msgstr "Zugriff anfragen (wähle „Developer“ – für den persönlichen Gebrauch ist das sofort verfügbar)"
 
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:594
 msgid "either"
 msgstr "und unten einfügen:"
 
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:594
 msgid "credential shown and paste it below: the 32-character"
 msgstr "eine der beiden angezeigten Angaben, entweder den 32-stelligen"
 
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:594
 msgid "API Key (v3 auth)"
 msgstr "API Key (v3-Authentifizierung)"
 
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:594
 msgid "or the long"
 msgstr "oder den langen"
 
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:594
 msgid "API Read Access Token (v4 auth)"
 msgstr "API Read Access Token (v4-Authentifizierung)"
 
-#: app/templates/fragments/settings/integrations.html:599
+#: app/templates/fragments/settings/integrations.html:594
 msgid ". Shelf detects which one you pasted."
 msgstr ". Shelf erkennt, welchen von beiden du eingefügt hast."
 
-#: app/templates/fragments/settings/integrations.html:602
+#: app/templates/fragments/settings/integrations.html:597
 msgid "About TMDb"
 msgstr "Über TMDb"
 
-#: app/templates/fragments/settings/integrations.html:603
+#: app/templates/fragments/settings/integrations.html:598
 msgid "The Movie Database (TMDb) provides movie and TV metadata including poster art. It's used when you scan DVD or Blu-ray UPC barcodes — Shelf looks up the UPC to get the title, then fetches metadata and poster from TMDb."
 msgstr "The Movie Database (TMDb) liefert Film- und Serien-Metadaten inklusive Filmplakaten. Der Dienst wird genutzt, wenn du UPC-Barcodes von DVDs oder Blu-rays scannst – Shelf sucht die UPC, um den Titel zu finden, und holt dann Metadaten und Poster von TMDb."
 
-#: app/templates/fragments/settings/integrations.html:604
+#: app/templates/fragments/settings/integrations.html:599
 msgid "TMDb's API is free for personal use with generous rate limits."
 msgstr "Die TMDb-API ist für den persönlichen Gebrauch kostenlos und hat großzügige Limits."
 
-#: app/templates/fragments/settings/integrations.html:612
-msgid "TMDb credential (API Key or Read Access Token)"
-msgstr "TMDb-Zugangsdaten (API-Key oder Read Access Token)"
-
-#: app/templates/fragments/settings/integrations.html:615
+#: app/templates/fragments/settings/integrations.html:610
 msgid "Your TMDb API key or read access token"
 msgstr "Dein TMDb-API-Schlüssel oder Read Access Token"
 
-#: app/templates/fragments/settings/integrations.html:654
+#: app/templates/fragments/settings/integrations.html:647
 msgid "Photo Intake (Vision)"
 msgstr "Foto-Erfassung (Bilderkennung)"
 
-#: app/templates/fragments/settings/integrations.html:656
+#: app/templates/fragments/settings/integrations.html:649
 msgid "Bulk-add books by photographing a shelf, a stack, or covers face-up &mdash; a vision model reads spines and recognizes covers. Use the Anthropic API (best accuracy, pay per photo), any OpenAI-compatible endpoint (OpenAI, OpenRouter, or a local server like vLLM / LM Studio), or a local Ollama model (free and private, needs a vision-capable model like gemma3)."
 msgstr "Bücher in der Menge hinzufügen, indem du ein Regal, einen Stapel oder Cover mit der Vorderseite nach oben fotografierst &mdash; ein Bildmodell liest Buchrücken und erkennt Cover. Nutze die Anthropic-API (beste Genauigkeit, Bezahlung pro Foto), einen beliebigen OpenAI-kompatiblen Endpunkt (OpenAI, OpenRouter oder ein lokaler Server wie vLLM / LM Studio) oder ein lokales Ollama-Modell (kostenlos und privat, braucht ein bildfähiges Modell wie gemma3)."
 
-#: app/templates/fragments/settings/integrations.html:672
+#: app/templates/fragments/settings/integrations.html:665
 msgid "Provider"
 msgstr "Anbieter"
 
-#: app/templates/fragments/settings/integrations.html:675
+#: app/templates/fragments/settings/integrations.html:668
 msgid "Disabled"
 msgstr "Deaktiviert"
 
-#: app/templates/fragments/settings/integrations.html:676
+#: app/templates/fragments/settings/integrations.html:669
 msgid "Anthropic API"
 msgstr "Anthropic-API"
 
-#: app/templates/fragments/settings/integrations.html:683
-msgid "Anthropic API Key"
-msgstr "Anthropic-API-Schlüssel"
-
-#: app/templates/fragments/settings/integrations.html:687
+#: app/templates/fragments/settings/integrations.html:680
 msgid "Get one at console.anthropic.com. Stored encrypted; only used server-side."
 msgstr "Hol dir einen unter console.anthropic.com. Verschlüsselt gespeichert; wird nur serverseitig genutzt."
 
-#: app/templates/fragments/settings/integrations.html:695
-#: app/templates/fragments/settings/integrations.html:722
-#: app/templates/fragments/settings/integrations.html:744
+#: app/templates/fragments/settings/integrations.html:688
+#: app/templates/fragments/settings/integrations.html:715
+#: app/templates/fragments/settings/integrations.html:737
 msgid "Model"
 msgstr "Modell"
 
-#: app/templates/fragments/settings/integrations.html:697
+#: app/templates/fragments/settings/integrations.html:690
 msgid "claude-opus-4-8 (default)"
 msgstr "claude-opus-4-8 (Standard)"
 
-#: app/templates/fragments/settings/integrations.html:703
+#: app/templates/fragments/settings/integrations.html:696
 msgid "Base URL"
 msgstr "Basis-URL"
 
-#: app/templates/fragments/settings/integrations.html:707
+#: app/templates/fragments/settings/integrations.html:700
 msgid "Any OpenAI-compatible"
 msgstr "Beliebiger OpenAI-kompatibler"
 
-#: app/templates/fragments/settings/integrations.html:707
+#: app/templates/fragments/settings/integrations.html:700
 msgid "endpoint &mdash; OpenAI, OpenRouter, or a local server (vLLM, LM Studio, LocalAI&hellip;)."
 msgstr "Endpunkt &mdash; OpenAI, OpenRouter oder ein lokaler Server (vLLM, LM Studio, LocalAI&hellip;)."
 
-#: app/templates/fragments/settings/integrations.html:714
+#: app/templates/fragments/settings/integrations.html:707
 msgid "Stored encrypted; only used server-side. Local servers that need no key can leave this blank."
 msgstr "Verschlüsselt gespeichert; wird nur serverseitig genutzt. Lokale Server ohne Schlüssel können dieses Feld leer lassen."
 
-#: app/templates/fragments/settings/integrations.html:724
+#: app/templates/fragments/settings/integrations.html:717
 msgid "gpt-4o-mini (default)"
 msgstr "gpt-4o-mini (Standard)"
 
-#: app/templates/fragments/settings/integrations.html:726
+#: app/templates/fragments/settings/integrations.html:719
 msgid "Must be a vision-capable model. Match this to whatever your endpoint serves."
 msgstr "Muss ein bildfähiges Modell sein. Gleiche das mit dem ab, was dein Endpunkt bereitstellt."
 
-#: app/templates/fragments/settings/integrations.html:729
-#: app/templates/fragments/settings/integrations.html:751
+#: app/templates/fragments/settings/integrations.html:722
+#: app/templates/fragments/settings/integrations.html:744
 msgid "Image size (long edge, px)"
 msgstr "Bildgröße (lange Kante, px)"
 
-#: app/templates/fragments/settings/integrations.html:731
+#: app/templates/fragments/settings/integrations.html:724
 msgid "2048 (default)"
 msgstr "2048 (Standard)"
 
-#: app/templates/fragments/settings/integrations.html:733
-#: app/templates/fragments/settings/integrations.html:755
+#: app/templates/fragments/settings/integrations.html:726
+#: app/templates/fragments/settings/integrations.html:748
 msgid "Resolution the model effectively sees &mdash; sets the size Photo Intake uploads when you send a photo as-is, and when it offers high-res tiling."
 msgstr "Auflösung, die das Modell tatsächlich sieht &mdash; legt die Größe fest, mit der die Foto-Erfassung hochlädt, wenn du ein Foto unverändert sendest, und wann sie hochauflösende Kacheln anbietet."
 
-#: app/templates/fragments/settings/integrations.html:738
+#: app/templates/fragments/settings/integrations.html:731
 msgid "Ollama URL"
 msgstr "Ollama-URL"
 
-#: app/templates/fragments/settings/integrations.html:746
+#: app/templates/fragments/settings/integrations.html:739
 msgid "gemma3:12b (default)"
 msgstr "gemma3:12b (Standard)"
 
-#: app/templates/fragments/settings/integrations.html:748
+#: app/templates/fragments/settings/integrations.html:741
 msgid "Must be a vision-capable model (gemma3, qwen2.5vl, llama3.2-vision&hellip;)."
 msgstr "Muss ein bildfähiges Modell sein (gemma3, qwen2.5vl, llama3.2-vision&hellip;)."
 
-#: app/templates/fragments/settings/integrations.html:753
+#: app/templates/fragments/settings/integrations.html:746
 msgid "1024 (default)"
 msgstr "1024 (Standard)"
 
-#: app/templates/fragments/settings/integrations.html:770
+#: app/templates/fragments/settings/integrations.html:763
 msgid "IGDB (Video Games)"
 msgstr "IGDB (Videospiele)"
 
-#: app/templates/fragments/settings/integrations.html:771
+#: app/templates/fragments/settings/integrations.html:764
 msgid "How to get credentials?"
 msgstr "Wie bekomme ich Zugangsdaten?"
 
-#: app/templates/fragments/settings/integrations.html:777
+#: app/templates/fragments/settings/integrations.html:770
 msgid "Getting IGDB Credentials"
 msgstr "IGDB-Zugangsdaten beschaffen"
 
-#: app/templates/fragments/settings/integrations.html:779
+#: app/templates/fragments/settings/integrations.html:772
 msgid "dev.twitch.tv/console"
 msgstr "dev.twitch.tv/console"
 
-#: app/templates/fragments/settings/integrations.html:779
+#: app/templates/fragments/settings/integrations.html:772
 msgid "and log in with a Twitch account"
 msgstr "und melde dich mit einem Twitch-Konto an"
 
-#: app/templates/fragments/settings/integrations.html:780
-#: app/templates/fragments/settings/integrations.html:783
+#: app/templates/fragments/settings/integrations.html:773
+#: app/templates/fragments/settings/integrations.html:776
 msgid "Click"
 msgstr "Klicke auf"
 
-#: app/templates/fragments/settings/integrations.html:780
+#: app/templates/fragments/settings/integrations.html:773
 msgid "Register Your Application"
 msgstr "Register Your Application"
 
-#: app/templates/fragments/settings/integrations.html:781
+#: app/templates/fragments/settings/integrations.html:774
 msgid "Set any name, use"
 msgstr "Vergib einen beliebigen Namen, verwende"
 
-#: app/templates/fragments/settings/integrations.html:781
+#: app/templates/fragments/settings/integrations.html:774
 msgid "as the OAuth redirect, and category"
 msgstr "als OAuth-Redirect und als Kategorie"
 
-#: app/templates/fragments/settings/integrations.html:782
+#: app/templates/fragments/settings/integrations.html:775
 msgid "Copy the"
 msgstr "Kopiere die"
 
-#: app/templates/fragments/settings/integrations.html:782
+#: app/templates/fragments/settings/integrations.html:775
 msgid "Client ID"
 msgstr "Client ID"
 
-#: app/templates/fragments/settings/integrations.html:782
+#: app/templates/fragments/settings/integrations.html:775
 msgid "from the app listing"
 msgstr "aus der App-Übersicht"
 
-#: app/templates/fragments/settings/integrations.html:783
+#: app/templates/fragments/settings/integrations.html:776
 msgid "New Secret"
 msgstr "New Secret"
 
-#: app/templates/fragments/settings/integrations.html:783
+#: app/templates/fragments/settings/integrations.html:776
 msgid "to generate a Client Secret"
 msgstr "zum Erzeugen eines Client Secret"
 
-#: app/templates/fragments/settings/integrations.html:786
+#: app/templates/fragments/settings/integrations.html:779
 msgid "About IGDB"
 msgstr "Über IGDB"
 
-#: app/templates/fragments/settings/integrations.html:787
+#: app/templates/fragments/settings/integrations.html:780
 msgid "IGDB (Internet Game Database) is the community standard game database, owned by Twitch. It provides game metadata, cover art, platform info, and more. Authentication is via Twitch developer credentials (free)."
 msgstr "IGDB (Internet Game Database) ist die gängige Spiele-Datenbank der Community und gehört Twitch. Die Datenbank bietet Spiel-Metadaten, Cover, Plattforminfos und mehr. Die Authentifizierung läuft über Twitch-Entwicklerzugangsdaten (kostenlos)."
 
-#: app/templates/fragments/settings/integrations.html:795
-msgid "Twitch Client ID"
-msgstr "Twitch-Client-ID"
-
-#: app/templates/fragments/settings/integrations.html:797
+#: app/templates/fragments/settings/integrations.html:790
 msgid "Your Twitch Client ID"
 msgstr "Deine Twitch-Client-ID"
 
-#: app/templates/fragments/settings/integrations.html:801
-msgid "Twitch Client Secret"
-msgstr "Twitch-Client-Secret"
-
-#: app/templates/fragments/settings/integrations.html:804
+#: app/templates/fragments/settings/integrations.html:797
 msgid "Your Twitch Client Secret"
 msgstr "Dein Twitch-Client-Secret"
 
-#: app/templates/fragments/settings/integrations.html:832
+#: app/templates/fragments/settings/integrations.html:824
 msgid "Remove saved credentials"
 msgstr "Gespeicherte Zugangsdaten entfernen"
 
-#: app/templates/fragments/settings/integrations.html:843
+#: app/templates/fragments/settings/integrations.html:833
 msgid "BoardGameGeek (Board Games)"
 msgstr "BoardGameGeek (Brettspiele)"
 
-#: app/templates/fragments/settings/integrations.html:844
+#: app/templates/fragments/settings/integrations.html:834
 msgid "Board game details, covers, player counts and play times come from BoardGameGeek. Barcodes are matched to games through GameUPC."
 msgstr "Angaben zu Brettspielen, Cover, Spielerzahlen und Spieldauer kommen von BoardGameGeek. Barcodes werden über GameUPC den Spielen zugeordnet."
 
-#: app/templates/fragments/settings/integrations.html:845
+#: app/templates/fragments/settings/integrations.html:835
 #, python-format
 msgid "Register a free application at <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-shelf-accent\">boardgamegeek.com/applications</a> and paste its token here. A GameUPC key is optional; without one, Shelf uses GameUPC's public test service."
 msgstr "Registriere eine kostenlose Anwendung unter <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-shelf-accent\">boardgamegeek.com/applications</a> und füge ihr Token hier ein. Ein GameUPC-Schlüssel ist freiwillig; ohne ihn nutzt Shelf den öffentlichen Testdienst von GameUPC."
 
-#: app/templates/fragments/settings/integrations.html:847
-msgid "BGG API token"
-msgstr "BGG-API-Token"
-
-#: app/templates/fragments/settings/integrations.html:849
-#: app/templates/fragments/settings/integrations.html:854
-#: app/templates/fragments/settings/integrations.html:868
+#: app/templates/fragments/settings/integrations.html:839
+#: app/templates/fragments/settings/integrations.html:844
+#: app/templates/fragments/settings/integrations.html:858
 msgid "Saved – leave blank to keep"
 msgstr "Gespeichert – leer lassen, um es zu behalten"
 
-#: app/templates/fragments/settings/integrations.html:849
+#: app/templates/fragments/settings/integrations.html:839
 msgid "Set by BGG_API_TOKEN"
 msgstr "Durch BGG_API_TOKEN gesetzt"
 
-#: app/templates/fragments/settings/integrations.html:849
+#: app/templates/fragments/settings/integrations.html:839
 msgid "Your BGG application token"
 msgstr "Dein BGG-Anwendungs-Token"
 
-#: app/templates/fragments/settings/integrations.html:852
-msgid "GameUPC API key (optional)"
-msgstr "GameUPC-API-Schlüssel (freiwillig)"
-
-#: app/templates/fragments/settings/integrations.html:854
+#: app/templates/fragments/settings/integrations.html:844
 msgid "Set by GAMEUPC_API_KEY"
 msgstr "Durch GAMEUPC_API_KEY gesetzt"
 
-#: app/templates/fragments/settings/integrations.html:854
+#: app/templates/fragments/settings/integrations.html:844
 msgid "Optional GameUPC key"
 msgstr "Freiwilliger GameUPC-Schlüssel"
 
-#: app/templates/fragments/settings/integrations.html:863
+#: app/templates/fragments/settings/integrations.html:853
 msgid "Find English covers from related editions when existing cover sources fail. Your book's ISBN and metadata stay unchanged."
 msgstr "Englische Cover verwandter Ausgaben suchen, wenn vorhandene Coverquellen versagen. ISBN und Metadaten deines Buchs bleiben unverändert."
 
-#: app/templates/fragments/settings/integrations.html:864
+#: app/templates/fragments/settings/integrations.html:854
 msgid "Non-commercial use only unless LibraryThing grants permission. Get a token from"
 msgstr "Nur nicht-kommerzielle Nutzung, sofern LibraryThing keine Erlaubnis erteilt. Hol dir ein Token von"
 
-#: app/templates/fragments/settings/integrations.html:864
+#: app/templates/fragments/settings/integrations.html:854
 msgid "LibraryThing Developer Hub"
 msgstr "LibraryThing Developer Hub"
 
-#: app/templates/fragments/settings/integrations.html:868
+#: app/templates/fragments/settings/integrations.html:858
 msgid "Optional LibraryThing token"
 msgstr "Freiwilliges LibraryThing-Token"
 
@@ -15302,10 +15331,6 @@ msgstr ""
 
 #: app/templates/fragments/settings/kavita.html:22
 msgid "Use this when Shelf reaches Kavita over Docker/LAN but browsers use a reverse-proxy address."
-msgstr ""
-
-#: app/templates/fragments/settings/kavita.html:25
-msgid "Auth key"
 msgstr ""
 
 #: app/templates/fragments/settings/kavita.html:26
@@ -15739,10 +15764,6 @@ msgstr "RomM-URL"
 #: app/templates/fragments/settings/romm.html:20
 msgid "Use this when Shelf connects over Docker/LAN but users open RomM through a reverse proxy."
 msgstr "Nutze dies, wenn Shelf über Docker/LAN verbindet, andere RomM aber über einen Reverse-Proxy öffnen."
-
-#: app/templates/fragments/settings/romm.html:23
-msgid "Client API token"
-msgstr "Client-API-Token"
 
 #: app/templates/fragments/settings/romm.html:24
 msgid "Leave blank to keep the saved token"

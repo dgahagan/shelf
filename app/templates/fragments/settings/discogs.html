@@ -1,4 +1,5 @@
 {% import "fragments/settings/feature_off_note.html" as feature_notes %}
+{% import "fragments/settings/key_form.html" as key_form with context %}
 <div x-show="tab === 'integrations'" class="bg-shelf-card rounded-xl border border-shelf-border p-6" id="discogs-panel" style="display:none">
     <div class="mb-4">
         <h2 class="text-lg font-semibold">Discogs</h2>
@@ -6,7 +7,7 @@
         <p class="text-xs text-shelf-muted mt-1">{{ _('Optional exact-pressing and collector metadata for Music releases. MusicBrainz remains the canonical release identity.') }}</p>
     </div>
 
-    <form action="{{ base_path }}/api/settings" method="post" class="space-y-3">
+    <form action="{{ base_path }}/api/settings" method="post" class="space-y-3" {{ key_form.attrs('discogs') }}>
         <div>
             <label for="discogs_token" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Personal access token') }}</label>
             <input id="discogs_token" name="discogs_token" type="password" autocomplete="new-password"
@@ -19,7 +20,7 @@
             <input type="checkbox" name="clear_discogs_token" class="rounded-sm border-shelf-border"> {{ _('Remove saved token') }}
         </label>
         {% endif %}
-        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Save') }}</button>
+        {{ key_form.save('discogs') }}
     </form>
 
     <p class="mt-4 text-xs text-shelf-muted">{{ _('This only configures the optional provider. Discogs must not replace MusicBrainz release identity, Cover Art Archive artwork, or copy-specific condition/acquisition data.') }}</p>

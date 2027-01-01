@@ -81,7 +81,8 @@ function scanCardOutcome(root, needsPlacement) {
         more: moreEl ? moreEl.textContent.trim() : null,
         // On a check card: a source that did not answer, or refused.
         notice: noticeEl ? noticeEl.textContent.trim() : null,
-        cover: coverEl ? coverEl.getAttribute('src') : null
+        cover: coverEl ? coverEl.getAttribute('src') : null,
+        coverShape: coverEl ? coverEl.getAttribute('data-cover-shape') : null
     };
 }
 

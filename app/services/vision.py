@@ -32,7 +32,7 @@ import httpx
 
 from app import i18n
 from app.config import MAX_TILES_PER_REQUEST
-from app.services import bib_normalize
+from app.services import bib_normalize, sendable
 from app.services import isbn as isbn_svc
 from app.services.title_match import key_numbers, keys_match, subtitles_differ, title_key
 from app.services.url_origin import display
@@ -409,6 +409,8 @@ async def _detect_anthropic(images: list[tuple[bytes, str]], settings: dict) -> 
     api_key = settings.get("anthropic_api_key")
     if not api_key:
         raise VisionError(i18n.gettext("Anthropic API key is not configured"))
+    if why := sendable.problem(api_key):
+        raise VisionError(why)
     model = settings.get("anthropic_vision_model") or DEFAULT_ANTHROPIC_MODEL
 
     import anthropic
@@ -485,6 +487,8 @@ async def _detect_openai(images: list[tuple[bytes, str]], settings: dict) -> lis
     api_key = settings.get("openai_api_key")
     if not api_key:
         raise VisionError(i18n.gettext("OpenAI API key is not configured"))
+    if why := sendable.problem(api_key):
+        raise VisionError(why)
     base_url = (settings.get("openai_base_url") or DEFAULT_OPENAI_BASE_URL).rstrip("/")
     model = settings.get("openai_vision_model") or DEFAULT_OPENAI_MODEL
 

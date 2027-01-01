@@ -1208,6 +1208,101 @@ def test_a_refused_card_keeps_its_edits_and_shows_why_above_save(own_settings, c
         assert after["notify_url"] and "ntfy.example" not in after["notify_url"]
 
 
+@pytest.mark.parametrize("card,bad,other,says", [
+    ("igdb", "igdb_client_secret", "igdb_client_id", "Twitch Client Secret: "),
+    ("bgg", "bgg_api_token", "gameupc_api_key", "BGG API token: "),
+    ("discogs", "discogs_token", None, "Discogs Personal access token: "),
+])
+def test_a_key_that_cannot_be_sent_is_refused_and_the_card_keeps_it(own_settings, card, bad, other, says):
+    server, page = own_settings
+    before = _settings_rows(server)
+    page.goto(f"{server['url']}/settings?tab=integrations")
+    typed = {bad: "typed-key\u201d"} | ({other: "good-other"} if other else {})
+    _fill_card(page, typed)
+    page.click(f"#{card}-save")
+    message = page.locator(f"#{card}-message").get_by_role("alert")
+    expect(message).to_have_text(
+        f"{says}The key has a character in it that Shelf cannot send. Copy it again. Nothing was saved.")
+    for name, value in typed.items():
+        expect(page.locator(f"#{name}")).to_have_value(value)
+    assert _settings_rows(server) == before
+
+    _fill_card(page, {bad: " good-key "})
+    with page.expect_navigation(url=f"{server['url']}/settings"):  # G83
+        page.click(f"#{card}-save")
+    expect(message).to_have_count(0)
+    after = _settings_rows(server)
+    for name in typed:
+        expect(page.locator(f"#{name}")).to_have_value("")
+        assert after[name] and "good" not in after[name]  # stored encrypted
+
+
+def test_a_bad_key_of_a_provider_you_left_is_named_after_the_save(own_settings):
+    server, page = own_settings
+    page.goto(f"{server['url']}/settings?tab=integrations")
+    page.select_option("#vision_provider", "openai")
+    page.fill("#openai_api_key", "typed-key\u201d")
+    page.select_option("#vision_provider", "anthropic")
+    page.fill("#anthropic_api_key", "good-key")
+    with page.expect_navigation(url=f"{server['url']}/settings"):  # G83
+        page.click("#vision-save")
+    expect(page.locator("#toast-container")).to_contain_text(
+        "Saved, but without the OpenAI API Key. The key has a character in it that Shelf cannot send.")
+    rows = _settings_rows(server)
+    assert rows["anthropic_api_key"] and not rows.get("openai_api_key")
+
+
+def test_remove_takes_both_igdb_credentials_away(own_settings):
+    server, page = own_settings
+    page.goto(f"{server['url']}/settings?tab=integrations")
+    _fill_card(page, {"igdb_client_id": "good-id", "igdb_client_secret": "good-secret"})
+    with page.expect_navigation(url=f"{server['url']}/settings"):  # G83
+        page.click("#igdb-save")
+    stored = _settings_rows(server)
+    assert stored["igdb_client_id"] and stored["igdb_client_secret"]
+    page.goto(f"{server['url']}/settings?tab=integrations")
+    box = page.get_by_label("Remove saved credentials")
+    box.check()
+    with page.expect_navigation(url=f"{server['url']}/settings"):  # G83
+        page.click("#igdb-save")
+    expect(box).to_have_count(0)
+    after = _settings_rows(server)
+    assert (after["igdb_client_id"], after["igdb_client_secret"]) == ("", "")
+
+
+def _paste_two_lines(page, field):
+    """A real paste: the browser decides what becomes of the line break."""
+    page.evaluate("text => navigator.clipboard.writeText(text)", "first-half\nsecond-half")
+    field.focus()
+    page.keyboard.press("ControlOrMeta+V")
+    expect(field).to_have_value("first-half second-half")
+
+
+SPACE_IN_KEY = ("The key has a space in it. It may have been a line break: a browser turns one into a space. "
+                "Copy the key again in one piece.")
+
+
+def test_a_key_pasted_across_two_lines_is_refused_in_settings_and_on_the_account_page(own_settings):
+    server, page = own_settings
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    before = _settings_rows(server)
+    page.goto(f"{server['url']}/settings?tab=integrations")
+    field = page.locator("#isbndb_api_key")
+    _paste_two_lines(page, field)
+    page.click("#isbndb-save")
+    expect(page.locator("#isbndb-message").get_by_role("alert")).to_have_text(
+        f"ISBNdb API Key: {SPACE_IN_KEY} Nothing was saved.")
+    expect(field).to_have_value("first-half second-half")
+    assert _settings_rows(server) == before
+
+    page.goto(f"{server['url']}/account")
+    field = page.get_by_test_id("account-hardcover-token")
+    _paste_two_lines(page, field)
+    page.get_by_test_id("account-hardcover-save").click()
+    expect(page.get_by_test_id("account-hardcover-result")).to_have_text(SPACE_IN_KEY)
+    expect(page.get_by_test_id("account-hardcover-remove")).to_be_hidden()
+
+
 @pytest.mark.parametrize("card,name", [
     ("lending", "lending_overdue_days"), ("trash", "trash_retention_days"),
     ("price-alerts", "price_alert_threshold_pct"), ("price-alerts", "price_alert_nightly_cap"),

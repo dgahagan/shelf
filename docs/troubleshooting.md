@@ -589,6 +589,11 @@ Keep `encryption.key` with any copy of `data/` you intend to restore from — se
   does not change what another member sees.
 - **Test** the connection on its card, or on the Account page for your own
   Hardcover token.
+- "The key has a space in it": in most cases it was copied across two lines, and
+  the browser made a space of the line break. Copy it again in one piece.
+- "The key has a line break in it": it was copied across two lines, or a secret
+  file holds more than the key. Copy it again. If it comes from an environment
+  variable, correct it there and restart Shelf.
 - ABS: make sure at least one library is selected.
 - Both run on an interval read every 5 minutes; "Sync now" is immediate.
 - ABS: a summary of *0 added, 0 updated, N unchanged* with no **Errors** means

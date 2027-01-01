@@ -369,11 +369,12 @@ passes all three. Assert on the heading, row or control the test is named for.
 - **Strict CSP.** No inline `<script>`, no `eval`, no CDNs. All JS/CSS lives
   vendored in `static/`.
 - **Alpine CSP build.** Expressions must be simple; nested or bracketed
-  `x-model` bindings silently drop input. Guard a *chain* with a ternary, never
+  `x-model` bindings silently drop input, and an assignment to a property
+  (`$el.form.x.checked = true`) does nothing. Guard a *chain* with a ternary, never
   `&&` — the CSP build evaluates both operands before applying the operator, so
   `x && x.prop.length` throws when `x` is `false` or `null` (`x ? x.prop.length
   : ''` is safe, and optional chaining doesn't parse at all). `make
-  check-alpine` enforces both, though it only sees the statically obvious guard
+  check-alpine` enforces all three, though it only sees the statically obvious guard
   shapes — a plain identifier dereferenced two levels deep or called as a
   method.
 - **The script load order in `<head>` is load-bearing**, and `make

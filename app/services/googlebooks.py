@@ -6,7 +6,7 @@ import httpx
 from app import i18n
 from app.config import HTTP_TIMEOUT
 from app.services import authors as authors_svc
-from app.services import isbn as isbn_svc, outbound, provider_result, title_match
+from app.services import isbn as isbn_svc, outbound, provider_result, sendable, title_match
 from app.services.provider_fields import number, objects, record, text, texts, whole
 
 logger = logging.getLogger(__name__)
@@ -262,6 +262,8 @@ async def test_connection(api_key: str) -> dict:
     """Validate a key without returning provider response bodies or secrets."""
     if not _api_headers(api_key):
         return {"ok": False, "message": i18n.gettext("No API key configured")}
+    if why := sendable.problem(api_key.strip()):
+        return {"ok": False, "message": why}
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
             resp = await outbound.fetch(

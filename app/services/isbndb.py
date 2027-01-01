@@ -6,7 +6,7 @@ import time
 import httpx
 
 from app.config import DATA_DIR
-from app.services import outbound
+from app.services import outbound, sendable
 
 ISBNDB_API_URL = "https://api2.isbndb.com/book/{isbn}"
 CACHE_FILE = DATA_DIR / ".isbn_price_cache.json"
@@ -77,6 +77,11 @@ async def lookup_price(isbn13: str, api_key: str, client: httpx.AsyncClient, cac
         entry = cache.get(isbn13)
         if entry and _cache_is_fresh(entry):
             return entry["data"]
+
+    if sendable.problem(api_key):
+        if raise_on_failure:
+            raise LookupFailed(401)  # what ISBNdb says to any other wrong key
+        return None
 
     status = None
     try:

@@ -143,6 +143,16 @@ with two differences worth knowing:
 **Test key** works against an env-supplied credential — you do not need to paste
 a second copy into the form to check it.
 
+White space and line breaks around a value are ignored, so a secret read from a
+file may end with one. A line break *inside* a key cannot be sent in a request;
+Shelf then says so and does not use the key. (A LibraryThing token is sent in coded form,
+as part of an address, and LibraryThing refuses it.) Settings refuses such a key when you
+save it, and names the field. It refuses a space inside a key as well, because a
+browser turns a pasted line break into a space; only a Hardcover token may begin
+with `Bearer `. A key with a space that was saved earlier, or that comes from the
+environment, is still used. In Photo Intake, a refused key of a provider that is not
+the chosen one is left out, and the rest is saved; Shelf says so.
+
 **`ABS_TOKEN` goes to whichever Audiobookshelf URL is in use.** A token saved in
 Settings must be entered again when the URL changes. A token that comes only
 from `ABS_TOKEN` does not block the save, because Settings cannot change

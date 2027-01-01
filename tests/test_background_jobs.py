@@ -244,7 +244,7 @@ ABS = "http://abs.example:13378"
 
 
 class FakeTime:
-    """Stands in for `time` inside `app.main` only: patching `time.monotonic`
+    """Stands in for `time` inside `app.main` and `retry_wait` only: patching `time.monotonic`
     itself would freeze the event loop's clock. Starts well above zero (G171)."""
 
     now = 1000.0
@@ -262,7 +262,9 @@ class FakeTime:
 def clock(monkeypatch):
     import app.main as main
     FakeTime.now = 1000.0
+    from app.services import retry_wait
     monkeypatch.setattr(main, "time", FakeTime)
+    monkeypatch.setattr(retry_wait, "time", FakeTime)
     return FakeTime
 
 

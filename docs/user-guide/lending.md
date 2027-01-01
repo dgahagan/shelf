@@ -314,7 +314,9 @@ get none of them.
 A URL must start with `http://` or `https://` and name a host; private and
 home-network addresses are fine. A URL with a space, a line break or a port
 that is not a number is refused when you save it. If one person's URL stops
-working, the other reminders are still sent.
+working, the other reminders are still sent. Shelf tries the failing one again
+after about five minutes and then waits longer each time, up to an hour. A new
+URL is tried within five minutes.
 
 ### The language of a message
 

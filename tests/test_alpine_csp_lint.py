@@ -12,6 +12,8 @@ import importlib.util
 import re
 from pathlib import Path
 
+import pytest
+
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_alpine_csp.py"
 _spec = importlib.util.spec_from_file_location("check_alpine_csp", _SCRIPT)
 check_alpine_csp = importlib.util.module_from_spec(_spec)
@@ -48,6 +50,24 @@ def test_lint_catches_nested_xmodel(tmp_path):
     violations = check_alpine_csp.find_violations(tmp_path)
     assert len(violations) == 3, "\n" + "\n".join(violations)
     assert all("nested path" in v for v in violations)
+
+
+@pytest.mark.parametrize("expression", [
+    "$el.form.other.checked = $el.checked", "a.b += 1", "a.b++", "--a.b", "rows[0] = 1", "a && (b.c = 1)",
+    "open = true; $refs.x.value = ''"])
+def test_lint_catches_an_assignment_to_a_property(tmp_path, expression):
+    """The box that should tick a second one beside it did nothing (IGDB)."""
+    (tmp_path / "t.html").write_text(f'<input @change="{expression}">\n')
+    violations = check_alpine_csp.find_violations(tmp_path)
+    assert len(violations) == 1 and "assigns a property" in violations[0]
+
+
+@pytest.mark.parametrize("expression", [
+    "open = !open", "open = a.b === 1", "a.b == c", "a.b !== c.d", "a.b >= 1 || a.b <= 2", "count++",
+    "picked = rows[0]", "say('a.b = 1')", "rows[0] == 1"])
+def test_lint_allows_a_plain_name_and_a_comparison(tmp_path, expression):
+    (tmp_path / "t.html").write_text(f'<input @change="{expression}">\n')
+    assert check_alpine_csp.find_violations(tmp_path) == []
 
 
 def test_lint_catches_guard_deref_forms(tmp_path):

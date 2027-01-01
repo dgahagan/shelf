@@ -9887,7 +9887,7 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   message began at 13 to 29 px under a bar that ends at 57 px, at 390 and at
   1280 px.
 - **Verify:** `python -m pytest tests/e2e/test_settings.py -q -m e2e -k "at_the_window_edge or shows_why_above_save"`
-- **Status:** pinned on all seven cards that carry `data-keep-edits`.
+- **Status:** pinned on seven cards that carry `data-keep-edits`; the key cards share their code.
 
 ## G301 — When a provider's answer supplies evidence for a duplicate check
 
@@ -10349,3 +10349,21 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
   places in Shelf Fill each set `owned` by their own code.
 - **Verify:** `python -m pytest tests/test_borrowings.py -q -k "scan or shelf_fill or trash or bulk or csv"`.
 - **Status:** covered by that file, for the roads it names.
+
+## G340 — When a secret goes into an HTTP header
+
+- **Rule:** send the request through `outbound.fetch` / `fetch_capped`, or ask
+  `sendable.problem(key)` before you build the header, and show its sentence. Never put the
+  text of an `httpx` error into an answer or a log line.
+- **Rule:** test it over a real connection (the `wire` fixture in
+  `tests/test_unsendable_keys.py`). `respx` and `MockTransport` check no header, so there a key
+  with a line break looks fine.
+- **Why:** `httpx` raises `LocalProtocolError("Illegal header value b'Bearer …'")`, with the
+  whole key. `except httpx.HTTPError` catches that one, but a curly quote in the key is a
+  `UnicodeEncodeError`, which it does not catch. `InvalidURL` for a proxy address with a `/`
+  in its password quotes half the password, and so does the `ValueError` *behind* it.
+- **Evidence:** reproduced 2027-01-01. A scheduled Audiobookshelf sync wrote the token into
+  `log_entries` at every failure, and the IGDB test put the client ID on the page.
+- **Verify:** `python -m pytest tests/test_unsendable_keys.py -q`.
+- **Status:** covered by that file for the services it names. `log_handler.quiet_http_errors`
+  is the last line for the log, and there is none for an answer.

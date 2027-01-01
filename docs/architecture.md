@@ -3493,6 +3493,10 @@ functions are `items_book_scan.file_book`, `items_game_scan.file_game`,
 `items_film_scan.file_film`, `items_music_scan.file_scan`, `items_board_games._file_game`
 and `scan_check._buy`; their arguments must survive JSON. A music release too large for
 a ticket gets the choice card with that one release, whose pick looks it up again.
+The browser loads the card's picture from the provider itself
+(`scan_check.cover_address`, allow-listed hosts only). For music the address is the Cover
+Art Archive's small front image, built by `musicbrainz.front_cover_url` when the release
+lookup says `cover-art-archive.front`. It costs the server no request.
 
 UPCs go to **UPC Item DB** (`services/upcitemdb.py`) for a retail product,
 then TMDb (film or TV), IGDB (game) or MusicBrainz (music). The endpoint is
@@ -4492,14 +4496,20 @@ its reason.
 - **Completed: stamp.** Every listing was read. Errors on single items do not
   change this, and neither does having no library to list.
 
-**A failed Audiobookshelf pass backs off** (`_Backoff` in
-`app/main.py`). The first failure is retried at the next poll. Further
+**A failed Audiobookshelf pass backs off** (`Backoff` in
+`app/services/retry_wait.py`). The first failure is retried at the next poll. Further
 failures in a row wait 15, 30 and then 60 minutes, and stay at 60. The wait is
 measured from the end of the failed run, and a poll inside it logs nothing.
 The count is kept in memory, so a restart clears it, as does a scheduled run
 that stamps. **Sync Now** calls `sync()` directly: it neither waits nor
-changes the count. The Kavita sync has a backoff of its own of the same kind.
-The other scheduled jobs have none.
+changes the count. The Kavita sync has a backoff of its own of the same kind. Both
+start again at zero when the address or the key is another one.
+The Hardcover sync has one for each person (`Backoffs`): it counts only a pass in
+which every library of that person failed, and it starts again at zero when the
+token is another one. Only a digest of the token is kept for that comparison.
+Loan reminders have one for each person's address and one for the server-wide
+address. It ends with another address or format, and the 24-hour stamp is still
+written only after a digest was accepted. The other scheduled jobs have none.
 
 **`lifespan` owns the tasks it starts**: the seven scheduled jobs and, unless
 `SHELF_DISABLE_COVER_ENRICH` is set, the cover queue worker. Each has a name.
@@ -6672,6 +6682,29 @@ and stays out of the question entirely: the optional Google Books key travels
 only in `X-Goog-Api-Key`, and TMDb v3, which requires its key in the query
 string, is the reason the query half of that filter exists at all.
 See [SECURITY.md](../SECURITY.md).
+
+**A key that no header can hold is never given to the HTTP library.** `httpx`
+refuses a header with a line break and quotes the whole header in its error, so
+a traceback would hold the key. `services/sendable.py` says whether a key can be
+sent, and if not, why, in a sentence that holds no part of it. `outbound.fetch`
+and `fetch_capped` ask it for every client that goes through them and answer
+such a request with a 401 of their own, so the client reports a refused key. The
+clients that call `httpx` themselves (Audiobookshelf, Hardcover, ISBNdb, Kavita,
+Komga, RomM, Photo Intake) ask before they build the header, and every **Test**
+button shows the sentence. Settings and the Account page refuse such a key when it
+is typed in (`sendable.typed_problem`), and store nothing of that form. Only there a
+space inside the key is refused too: a browser makes one of a pasted line break. A key stored
+earlier is not judged at a save, so it blocks no other setting. The key forms in
+Settings take their htmx attributes and their message from
+`fragments/settings/key_form.html`, so a refusal leaves what was typed on the
+card. `config.get_setting_value` takes white space off both
+ends of a value from the environment.
+
+The last line is `log_handler.quiet_http_errors`, for an error nobody thought of.
+It wraps the log record factory, so it covers every logger and handler. In a
+traceback it leaves out the text of the `httpx`, `httpcore` and `h11` errors that
+quote a header or an address, and of the errors behind them; the frames and the
+error's name stay. Every other error keeps its text.
 
 **The container reports its own health.** The image's `HEALTHCHECK` runs
 `app/healthcheck.py`, which sends `GET /health` to `127.0.0.1` inside the

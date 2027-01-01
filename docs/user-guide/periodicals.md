@@ -129,7 +129,9 @@ At a scan the card asks **Is it one of these issues?** when it finds none for su
 - an issue that was scanned before, if at least one of the two scans came without the add-on, nothing contradicts it, and the volume, the number or the cover date is the same;
 - an issue in Trash, by the same rule as a scanned one, even if you added it by hand.
 
-The list shows the number and date first, then **in Trash** or **On your wishlist** where that is so, the location and the title. Choose the issue, and it gets the barcode, add-on, volume, number and dates it lacks. In **Add** mode a wish becomes owned. An issue in Trash is restored. **No, it is another issue** adds a new one. Close the list before you scan the next barcode: a scan into the open list is lost, and its Enter takes the line that is marked at that moment.
+The list shows the number and date first, then **in Trash** or **On your wishlist** where that is so, the location and the title. Choose the issue, and it gets the barcode, add-on, volume, number and dates it lacks. In **Add** mode a wish becomes owned. An issue in Trash is restored. **No, it is another issue** adds a new one. You can change the answer until you press **Add confirmed issue**. With the keyboard, choose with the arrow keys or Space. You can also leave the question open and scan the next barcode: that scan gets its own card and changes no answer. That works wherever the cursor is on the card: a field you were in keeps its text. **Enter** in a field does not add the issue, because a scanner sends one too.
+
+A volume, number, date or cover date that is or ends in a barcode or an ISBN is refused.
 
 Shelf does not ask when you add an issue by hand; in doubt it adds a second one. If you have one twice, [merge the two](#an-issue-you-have-twice).
 
