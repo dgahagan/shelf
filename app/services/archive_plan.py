@@ -14,6 +14,7 @@ from app.services import archive_messages
 from app.services import archive_pairs
 from app.services import archive_reader
 from app.services import isbn as isbn_svc
+from app.services import item_contents
 from app.services import item_write
 from app.services import player_limits
 from app.services import rating as rating_svc
@@ -315,10 +316,12 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *,
     One function, so the two cannot drift apart again.
 
     Returns what apply needs next, without `location_id`: for a create, `fields`,
-    the validated `copies` and the `visibility`; for an update, `updates`.
+    the validated `copies` and `contents` and the `visibility`; for an update,
+    `updates` and `contents`.
     """
     if verdict == "create":
         copies = archive_reader._validated_copies(item_norm)
+        contents = item_contents.from_archive(item_norm)
         rating_svc.validate(item_norm.get("rating"))
         visibility = _archive_visibility(item_norm)
         fields = _create_fields(db, item_norm)
@@ -326,8 +329,9 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *,
         # item on the wishlist, personal state's user. The platform is left to the
         # write: `_platform_decision` has judged it, and it may not be registered yet.
         item_write.preflight_write(db, fields, defer=("platform",))
-        return {"fields": fields, "copies": copies, "visibility": visibility}
+        return {"fields": fields, "copies": copies, "contents": contents, "visibility": visibility}
 
+    contents = item_contents.from_archive(item_norm)
     updates = _update_fields(item_norm)
     archive_match.keep_stored_isbn(db, item_id, updates)
     # The collision-with-Trash check, while `updates` still holds every identifier
@@ -344,7 +348,7 @@ def _record_preflight(db, verdict: str, item_norm: dict, item_id=None, *,
     item_write.preflight_write(db, updates, item_id=item_id, defer=("platform",))
     player_limits.drop_inverted_update(db, item_id, updates)
     archive_match.withhold_doubtful(db, item_id, item_norm, updates, same_title)
-    return {"updates": updates}
+    return {"updates": updates, "contents": contents}
 
 
 def _refuse_bad_record(db, verdict: str, row, item_norm: dict, paired) -> None:

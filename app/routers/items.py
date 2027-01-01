@@ -42,7 +42,7 @@ from app.services import cover_queue as cover_queue  # the tests patch its queue
 from app.services import legacy_book
 from app.services import periodicals as periodicals_svc
 from app.services import scan_outcome
-from app.services import fill_sessions, item_merge
+from app.services import fill_sessions, item_contents, item_merge
 from app.services import restore_report
 from app.services import tags as tags_svc
 from app.services import item_template
@@ -888,6 +888,7 @@ async def search_items(
         result = browse_query.page(db, values, page=page, per_page=per_page)
         items, total, tags_by_item = result.rows, result.total, result.tags_by_item
         credits_by_item = card_credits.for_items(db, items)
+        content_matches = item_contents.matches(db, [i["id"] for i in items], values["q"])
 
         # Cross-filter counts for dropdowns (page 1 only). Each group is the
         # same where-clause with its own filter excluded, so the number beside
@@ -911,6 +912,7 @@ async def search_items(
     ctx = {
         "items": items,
         "card_credits": credits_by_item,
+        "content_matches": content_matches,
         "tags_by_item": tags_by_item,
         "media_types": MEDIA_TYPES,
         "has_more": has_more,

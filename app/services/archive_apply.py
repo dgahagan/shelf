@@ -22,6 +22,7 @@ from app import config
 # registry read `apply_plan` makes and probe the lock it is taken under (G18).
 from app.database import get_game_platforms
 from app.services import isbn as isbn_svc
+from app.services import item_contents
 from app.services import item_copies
 from app.services import covers
 from app.services import locations as locations_svc
@@ -354,8 +355,8 @@ def _apply_item_update(db, item_id: int, item: dict, loc_name: str | None,
     # one transaction under a broad per-item except — so a refusal raised by
     # the update would land after them, committed beside a report that says
     # this record failed (G85).
-    updates = archive_plan._record_preflight(
-        db, "update", item, item_id, same_title=same_title)["updates"]
+    pre = archive_plan._record_preflight(db, "update", item, item_id, same_title=same_title)
+    updates = pre["updates"]
     # The record's platform decision was made by the caller before this
     # function ran (an unknown slug never gets here). A slug the importer may
     # register is registered now — after every refusal and before the
@@ -371,6 +372,7 @@ def _apply_item_update(db, item_id: int, item: dict, loc_name: str | None,
             updates["location_id"] = get_location_id(loc_name)
 
     update_item_fields(db, item_id, updates, joins=series_defaults.NOT_A_JOIN)
+    item_contents.import_archived(db, item_id, pre["contents"])
 
 
 
@@ -1073,15 +1075,12 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     # Dropping the preflight would not leave a half-row, but the
     # preview would offer `create` for records apply refuses.
     #
-    # A *matched* item is deliberately not validated: it keeps its
-    # local copies, never reads this array, and refusing it over a
-    # field it will not use would throw away a metadata update for
-    # nothing.
+    # The copies of a *matched* item are deliberately not validated: it keeps
+    # its own, so a bad array must not cost it the metadata update.
     #
-    # The copies, the rating, the visibility and every check the
-    # insert funnel makes, in one place archive_plan.plan_archive shares — so a
-    # record the funnel would refuse registers no platform and
-    # writes no location (G85).
+    # The copies, the contents, the rating, the visibility and every check the
+    # insert funnel makes, in one place archive_plan.plan_archive shares: a record
+    # the funnel would refuse registers no platform and writes no location (G85).
     pre = archive_plan._record_preflight(db, "create", item_norm)
     planned_copies = pre["copies"]
     visibility = pre["visibility"]
@@ -1170,6 +1169,7 @@ def _apply_create(run: ImportRun, item: dict, archive_id, title: str,
     if not restored:
         _import_copies(db, real_id, planned_copies, run.get_location_id,
                        run.errors, archive_id, title)
+        item_contents.import_archived(db, real_id, pre["contents"])
     # The race backstop: `archive_match._classify` found no trashed twin, but
     # one appeared before the insert and the funnel restored it.
     # Counted as what it is, not as an import.

@@ -696,7 +696,7 @@ An ISBN or barcode that another item in your catalogue also holds is left out,
 even if the page marked it, and the rest of the merge goes ahead.
 
 **Every copy on record** comes across too ([how many there will be](#how-many-copies-a-merge-leaves)), with tags, loans, lists, reading
-history and audit history. What stays behind is the merged-away record's title,
+history, audit history and the [contents of a magazine](periodicals.md#contents-of-an-issue). What stays behind is the merged-away record's title,
 the date it was added, its fetched value estimate and price history, any link
 to RomM or Komga, and any detail the kept record has its own answer for.
 

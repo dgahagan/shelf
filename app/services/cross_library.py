@@ -46,7 +46,7 @@ import sqlite3
 from typing import Callable
 
 from app import household
-from app.browse_filters import BY_NAME
+from app.browse_filters import item_search
 from app.database import get_db
 from app.services import isbn as isbn_svc
 from app.services import periodicals
@@ -121,9 +121,9 @@ def _read(user: dict, libs: list[dict], fn) -> list[tuple[dict, list]]:
 def search(user: dict | None, q: str | None) -> list[dict]:
     """Owned items matching `q` in each other library, capped per library.
 
-    `q` is the Browse `q` filter's own condition: `BY_NAME["q"].condition(q)`
-    returns `(sql, params)` on alias `i`, so
-    this search and Browse cannot drift. The caller passes the already-capped
+    The condition is Browse's own, `browse_filters.item_search`, on alias `i`, so
+    the two cannot drift. Only the contents of an issue are left out: a row here
+    has no field to say which article fits. The caller passes the already-capped
     `q` (`values["q"]`, cut to 200 characters by `browse_query`), never the raw
     query-string value. An empty or blank `q` returns `[]` and opens nothing.
 
@@ -134,7 +134,7 @@ def search(user: dict | None, q: str | None) -> list[dict]:
     # own `q` filter does, so the two cannot disagree at a leading/trailing space.
     if not q or not q.strip():
         return []
-    where, params = BY_NAME["q"].condition(q)
+    where, params = item_search(q)
     # Ranked, or the cap could leave out the best match. By title when there is
     # nothing to rank by.
     order, order_params = word_search.order(q) or ("i.title COLLATE NOCASE, i.id", [])

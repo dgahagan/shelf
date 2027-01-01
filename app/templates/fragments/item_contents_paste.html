@@ -1,0 +1,20 @@
+{# Paste a whole table of contents. The text is read, and shown in #contents-preview
+   to be corrected; the text stays, so it can be changed and read again. After the
+   articles are added, the answer brings this back closed and empty (`paste_done`). #}
+{% set ctl = "w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden" %}
+<details id="contents-paste" data-testid="contents-paste" class="border border-shelf-border rounded-lg p-3"{% if paste_done %} hx-swap-oob="true"{% endif %}>
+    <summary class="text-sm font-medium cursor-pointer">{{ _('Paste a list of articles') }}</summary>
+    <form hx-post="{{ base_path }}/api/items/{{ item_id }}/contents/read" hx-target="#contents-preview" hx-swap="innerHTML"
+          hx-disabled-elt="find button" data-contents-read data-keep-signed-out class="mt-3 space-y-2">
+        <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('One article on each line') }}</span>
+            <textarea name="text" id="contents-paste-text" rows="6" required class="{{ ctl }}" aria-describedby="contents-paste-help"></textarea></label>
+        <p id="contents-paste-help" class="text-xs text-shelf-muted wrap-anywhere">{{ _('For example:') }} 1. The Theology of St. Cyril of Alexandria - John Behr (pp. 145-172)<br>{# i18n: ok — an example, the same in every language #}{{ _('The number, the author and the pages may be missing. Rows copied from a spreadsheet work too.') }}</p>
+        <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('Order on the line') }}</span>
+            <select name="order" class="{{ ctl }}">
+                <option value="title">{{ _('Title - Author') }}</option>
+                <option value="author">{{ _('Author - Title') }}</option>
+            </select></label>
+        <button type="submit" class="px-4 py-2 bg-shelf-card border border-shelf-border text-shelf-text rounded-lg text-sm hover:bg-shelf-hover transition-colors">{{ _('Read the list') }}</button>
+    </form>
+    <div id="contents-preview"></div>
+</details>

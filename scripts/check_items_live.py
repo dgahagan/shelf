@@ -981,6 +981,7 @@ TENANT_VIEWS: dict[str, str] = {
     "reader_guardians": "reader_guardians_live",
     "trip_items": "trip_items_live",
     "series_tags": "series_tags_live",
+    "item_contents": "item_contents_live",
 }
 
 #: Tables that carry `household_id`: rules 2 and 3 apply to them.
@@ -1007,6 +1008,7 @@ DIRECT_TABLES: frozenset[str] = frozenset(
         "reader_guardians",
         "trip_items",
         "series_tags",
+        "item_contents",
     }
 )
 

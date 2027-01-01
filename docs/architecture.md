@@ -743,6 +743,9 @@ for `/browse`, `/api/search` and `/api/v1/items` alike — so a new
 key the registry does not name. Each of the three callers opens `BEGIN`
 first, and `page` opens nothing itself, so the count and the rows (and the
 menus, where the route reads them in the same block) describe one moment.
+`q` also finds an item by an article in its contents
+(`item_contents.condition`), except where the answer cannot name the article: v1
+passes `contents=False`, and `cross_library.search` uses `browse_filters.item_search`.
 The search text and the `best` sort are `app/services/word_search.py`: two SQL
 functions that `get_db()` registers, so no index or schema object holds them
 (a restore refuses the virtual tables FTS5 would need). `q` with no `sort` is
@@ -1302,6 +1305,7 @@ unscoped connection reads nothing.**
   `tags_live`, `borrowers_live`, `series_meta_live`, `share_links_live`,
   `release_watches_live`, `audit_sessions_live`, `fill_sessions_live`,
   `fill_entries_live`, `valuation_history_live`, `reader_guardians_live`, `series_tags_live`,
+  `item_contents_live`,
   `scan_log_live`, `periodical_publications_live`, `borrow_requests_live`,
   `checkouts_live` (a
   loan belongs to its item's household, trashed item or not), and
@@ -2145,7 +2149,10 @@ direct tenant table with `household_id`, `user_id` `ON DELETE CASCADE`, `name`,
 compared without case; read only through `saved_searches_live` — see
 *Frontend*), `trip_items` (one library's packing list: `item_id` the primary
 key, `ON DELETE CASCADE`, `household_id` and `packed`; read through
-`trip_items_live` — see **Trip list** under the features), `user_item_state` (one user's `reading_status`, `date_started`,
+`trip_items_live` — see **Trip list** under the features), `item_contents` (the
+articles of an issue: `item_id` `ON DELETE CASCADE`, `household_id`, `position`,
+`title`, `authors`, `pages` and the folded `search_text`; read through
+`item_contents_live` — see **Periodicals** under the features), `user_item_state` (one user's `reading_status`, `date_started`,
 `date_finished`, `hardcover_user_book_id` and `rating` for one item, keyed
 `(user_id, item_id)`, both `ON DELETE CASCADE`; the same five columns on
 `items` are frozen pre-upgrade copies, `rating` always NULL there — see *Households → Personal state*),
@@ -2501,6 +2508,8 @@ decision from its own request rather than trusting the staged plan. For anyone
 else a `create` or `update` record on a platform the server lacks is refused
 before its first write, and the preview names the platform; `skip` and
 `restore` verdicts never consult it. An existing slug keeps its local name.
+An item's `contents` (the articles of an issue) are a key of its record, checked in
+the preflight. A new item gets them, and a matched one only when it has none.
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
 `game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
@@ -3023,6 +3032,19 @@ not grow a column per family:
   contradict each other, the parts it lacks (`periodical_records.reparent`).
   `periodical_records.set_times` gives the time by which the issues of one
   publication sort, on its page and when a shelf is arranged by issue.
+  **The contents of an issue** (#312) are rows of `item_contents`, keyed on the
+  item and not on `periodical_issues`: a plain magazine has them too, and another
+  type could later. `services/item_contents.py` is the only writer. They are
+  offered for `magazine` alone, whether the Periodicals feature is on or off, and
+  an item that has some keeps them when its type changes. A form carries the stamp
+  of the text it was drawn from; a write with an old one stores nothing and shows
+  both. `services/contents_text.py` reads a pasted list, in time that grows with
+  the text only, and a person corrects it before anything is stored. `search_text`
+  is `word_search.fold` of title and authors, stored because the articles would
+  push the items out of `fold`'s cache; a change of `fold` needs a migration that
+  folds the rows again. Browse asks about the articles in one uncorrelated
+  subquery for each statement, and looks up the names of the matches for the rows
+  of one page (`item_contents.matches`).
   The family is named rather than hardcoded to `magazine` so journals and
   newspapers can join it without every consumer being rewritten.
 

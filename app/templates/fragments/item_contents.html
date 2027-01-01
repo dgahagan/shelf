@@ -1,0 +1,41 @@
+{# The contents of a magazine or journal on its page (#312): `contents` and
+   `contents_stamp` from the item page or app/routers/item_contents.py, `item_id`,
+   and `contents_edit` when it is open for changes.
+
+   Every change swaps #contents-list alone, so what is typed in the two forms below
+   it stays. While the form of one article is open in the list, those forms and Done
+   are hidden (`peer-has`), because their answer would take that form away. The
+   section holds hx-sync and the target, and stays on the page. #}
+{% set editor = user and user.role in ('admin', 'editor') %}
+{% set btn = "px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-card text-shelf-text hover:bg-shelf-hover transition-colors" %}
+{% set ctl = "w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden" %}
+<section id="item-contents" class="mb-6" aria-labelledby="contents-heading" data-testid="item-contents"
+         hx-sync="this:queue all" hx-target="#contents-list" hx-swap="outerHTML">
+    <h2 id="contents-heading" class="text-xs font-semibold uppercase tracking-wider text-shelf-muted mb-2">{{ _('Contents') }}</h2>
+    {% include "fragments/item_contents_list.html" %}
+    {% if contents_edit and editor %}
+    <div class="mt-4 space-y-4 peer-has-[[data-contents-form]]:hidden" data-focus-spot role="group" aria-label="{{ _('Add articles') }}">
+        <form hx-post="{{ base_path }}/api/items/{{ item_id }}/contents" data-contents-add data-keep-signed-out novalidate
+              class="space-y-2 border border-shelf-border rounded-lg p-3">
+            <p class="text-sm font-medium">{{ _('Add an article') }}</p>
+            <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('Title') }}</span>
+                <input type="text" name="title" id="contents-add-title" required maxlength="500" autocomplete="off" class="{{ ctl }}"></label>
+            <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+                <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('Author') }}</span>
+                    <input type="text" name="authors" maxlength="500" autocomplete="off" class="{{ ctl }}"></label>
+                <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('Pages') }}</span>
+                    <input type="text" name="pages" maxlength="60" autocomplete="off" class="{{ ctl }}"></label>
+            </div>
+            <div data-contents-message></div>
+            <div data-contents-held role="status"></div>
+            <button type="submit" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Add') }}</button>
+        </form>
+        {% include "fragments/item_contents_paste.html" %}
+        <button type="button" id="contents-done" hx-get="{{ base_path }}/api/items/{{ item_id }}/contents" hx-target="#item-contents"
+                data-contents-done data-keep-signed-out class="{{ btn }}">{{ _('Done') }}</button>
+    </div>
+    {% elif editor %}
+    <button type="button" id="contents-edit" hx-get="{{ base_path }}/api/items/{{ item_id }}/contents?edit=1"
+            hx-target="#item-contents" class="mt-2 {{ btn }}">{% if contents %}{{ _('Edit contents') }}{% else %}{{ _('Add contents') }}{% endif %}</button>
+    {% endif %}
+</section>

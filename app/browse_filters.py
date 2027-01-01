@@ -29,7 +29,7 @@ from app import i18n
 from app.i18n import N_
 from app.config import MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
-from app.services import digitization, disc_format, lists, national, puzzles, word_search
+from app.services import digitization, disc_format, item_contents, lists, national, puzzles, word_search
 from app.services.locations import SUBTREE_SQL
 from urllib.parse import quote
 
@@ -165,7 +165,7 @@ def _location_or_below(value):
     return LOCATED_BELOW_SQL, params
 
 
-def _search(value):
+def item_search(value):
     """The typed text as it is in one of the columns, or every main word of it in
     any order (`word_search`). The first half stays whatever the second becomes:
     it finds an ISBN by its middle and a title in any script."""
@@ -179,6 +179,15 @@ def _search(value):
     if words is None:
         return sql, params
     return f"({sql} OR ({words[0]}))", params + words[1]
+
+
+def _search(value):
+    """`item_search`, or an article in the contents of the item. An issue found by an
+    article alone says which one (`item_contents.matches`), so a reader that cannot
+    show that asks `item_search`: the API and the search in the other libraries."""
+    sql, params = item_search(value)
+    contents, contents_params = item_contents.condition(value)
+    return f"({sql} OR {contents})", params + contents_params
 
 
 def _owned(value):
@@ -485,7 +494,7 @@ def filter_label(name: str) -> str:
     return i18n.gettext(f.prefix or f.label)
 
 
-def build_where(values: Mapping[str, str], exclude=None) -> "tuple[str, list]":
+def build_where(values: Mapping[str, str], exclude=None, *, contents: bool = True) -> "tuple[str, list]":
     """Build a WHERE clause from filter values, optionally dropping some.
 
     Excluding a filter is how each dropdown's cross-filter counts are built:
@@ -493,6 +502,8 @@ def build_where(values: Mapping[str, str], exclude=None) -> "tuple[str, list]":
     numbers next to each location say what selecting it would yield.
     Excluding a widening filter leaves the filter it widens at its own
     `condition`.
+
+    With `contents=False` the search leaves out the contents of the items.
 
     Returns ``("WHERE a AND b", params)`` or ``("", [])`` when nothing is
     active — the empty string is what the callers interpolate.
@@ -511,6 +522,8 @@ def build_where(values: Mapping[str, str], exclude=None) -> "tuple[str, list]":
         if not f.is_active(value):
             continue
         condition = f.widened if f.widened and f.name in widened else f.condition
+        if condition is _search and not contents:
+            condition = item_search
         built = condition(value)
         if built is None:
             continue

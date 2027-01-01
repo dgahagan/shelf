@@ -4,6 +4,19 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.184.0] - 2026-12-31
+
+### Added
+
+- **The contents of a magazine or journal issue.** The page of a magazine can list its articles, each with a title, an
+  author and pages. Press **Add contents** to type them one by one, or paste a whole list and correct it before it is
+  added. You can change, move and delete them later. Asked for by [@morcousw](https://github.com/morcousw) in
+  [#312](https://github.com/dgahagan/shelf/issues/312).
+- **The search in Browse finds an issue by the title or author of an article in it**, and names the article under the
+  result. The search in your other libraries and the API do not look at articles.
+- The portable archive carries the contents, and merging two items keeps the articles of both.
+  [Periodicals](docs/user-guide/periodicals.md#contents-of-an-issue) has the details.
+
 ## [0.183.0] - 2026-12-31
 
 ### Added
@@ -11520,6 +11533,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.184.0]: https://github.com/dgahagan/shelf/releases/tag/v0.184.0
 [0.183.0]: https://github.com/dgahagan/shelf/releases/tag/v0.183.0
 [0.182.0]: https://github.com/dgahagan/shelf/releases/tag/v0.182.0
 [0.181.1]: https://github.com/dgahagan/shelf/releases/tag/v0.181.1

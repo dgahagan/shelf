@@ -307,6 +307,12 @@ class TestSingleWritePath:
         writers = _writers_of("trip_items")
         assert set(writers) == {"app/services/trip.py"}, writers
 
+    def test_only_item_contents_writes_the_articles(self):
+        """`item_contents` stores the folded text of the search beside each
+        article, so one module writes both. No migration writes rows."""
+        writers = _writers_of("item_contents")
+        assert set(writers) == {"app/services/item_contents.py"}, writers
+
     def test_who_writes_the_tags_of_a_series(self):
         """`series_defaults` owns `series_tags`; `tags.delete_tag` takes a
         deleted tag off every series. `item_tags_removed` is written where a

@@ -7,6 +7,9 @@
 {% if feature_on('komga') %}
 <script src="{{ base_path }}/static/js/komga-item.js"></script>
 {% endif %}
+{% if contents_offered and user and user.role in ('admin', 'editor') %}
+<script src="{{ base_path }}/static/js/item-contents.js"></script>
+{% endif %}
 {% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto">
@@ -199,6 +202,10 @@
                     </button>
                     <div id="audnexus-fill-result"></div>
                 </div>
+                {% endif %}
+
+                {% if contents_offered and (contents or (user and user.role in ('admin', 'editor'))) %}
+                {% include "fragments/item_contents.html" %}
                 {% endif %}
 
                 {% include "fragments/item_tags.html" %}

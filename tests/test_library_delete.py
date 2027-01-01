@@ -22,7 +22,7 @@ from tests.conftest import _add_member, _create_user, _insert_item
 # on it, less `items`. A new tenant table is a deliberate edit here.
 TODAY = [
     "audit_sessions", "borrow_requests", "borrowers", "fill_entries", "fill_sessions",
-    "locations", "periodical_publications", "release_watches", "saved_searches",
+    "item_contents", "locations", "periodical_publications", "release_watches", "saved_searches",
     "scan_log", "series_meta", "series_tags", "share_links", "tags", "trip_items",
     "valuation_history", "wishlist_claims",
 ]
@@ -135,6 +135,10 @@ def _seed_every_table(hid: int, item_id: int, user_id: int) -> None:
         )
         db.execute(
             "INSERT INTO trip_items (item_id, household_id, packed) VALUES (?, ?, 1)", (item_id, hid),
+        )
+        db.execute(
+            "INSERT INTO item_contents (household_id, item_id, position, title, search_text) "
+            "VALUES (?, ?, 1, 'Article', ' article ')", (hid, item_id),
         )
         db.execute(
             "INSERT INTO household_invites (household_id, token_hash, role, expires_at) "

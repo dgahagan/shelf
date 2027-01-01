@@ -130,7 +130,7 @@ def _row_select() -> str:
     return _ROW_SELECT.format(overdue=OVERDUE_CONDITION, wishlisted=lists.WISHLISTED_SQL)
 
 
-def page(db, values: dict, *, page: int, per_page: int) -> BrowsePage:
+def page(db, values: dict, *, page: int, per_page: int, contents: bool = True) -> BrowsePage:
     """One page of the filtered item set, with its total and tags.
 
     The caller opens the transaction: `db.execute("BEGIN")` first in its
@@ -139,10 +139,12 @@ def page(db, values: dict, *, page: int, per_page: int) -> BrowsePage:
     reads, and a write between them gives a total that does not match its
     rows. This function opens nothing, so it never leaves a transaction open
     on a caller that writes next.
+
+    `contents` is `build_where`'s: whether the search reads the articles too.
     """
     from app.routers.checkouts import get_overdue_days
 
-    where, params = browse_filters.build_where(values)
+    where, params = browse_filters.build_where(values, contents=contents)
     offset = (max(page, 1) - 1) * per_page
     total = db.execute(
         f"SELECT COUNT(*) as c FROM items_live i {where}", params

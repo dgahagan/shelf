@@ -581,7 +581,7 @@
     {% endif %}
     <ul class="space-y-3">
         {% for item in items %}
-        <li data-nojs-item-id="{{ item.id }}"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/item/{{ item.id }}">{{ item.title }}</a>{% include "fragments/card_credit.html" %}</li>
+        <li data-nojs-item-id="{{ item.id }}"><a class="text-shelf-accent hover:underline" href="{{ base_path }}/item/{{ item.id }}">{{ item.title }}</a>{% include "fragments/card_credit.html" %}{% include "fragments/content_matches.html" %}</li>
         {% endfor %}
     </ul>
     {% if filtered_total > items|length %}

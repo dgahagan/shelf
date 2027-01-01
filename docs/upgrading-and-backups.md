@@ -58,6 +58,15 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.184.0
+
+**A magazine or journal can list its articles**, and the search in Browse finds an
+issue by them. No issue has any after the upgrade, so nothing changes until you add
+some. See [Periodicals → Contents of an issue](user-guide/periodicals.md#contents-of-an-issue).
+
+**One migration runs on first start.** It adds an empty table, `item_contents`. No
+item changes. An archive with contents imports into an older Shelf without them.
+
 ### After upgrading to 0.181.0
 
 **An API token can be allowed to make changes.** Every token you have stays
@@ -1459,7 +1468,7 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
   track list. The music item itself is carried, as a catalogue record without
   that detail.
 - **Periodical detail** — the publication an issue belongs to, and the
-  issue's own details. The issue item itself is carried.
+  issue's own details. The issue item itself is carried, with its contents.
 - **Related-media links** (`item_links`) — the links that tie an item to its
   other formats, related items and adaptations. Link them again on the new
   server.

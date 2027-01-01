@@ -1050,6 +1050,7 @@ H1_MARKERS = (
     "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE", "MARKH1REQ",
     "MARKH1ENTRY", "MARKH1SEARCH", "MARKH1FILL", "MARKH1FILLSHELF", "MARKH1FILLCODE",
     "MARKH1BC",  # a copy barcode; seeded since 09188b4a, never in the census
+    "MARKH1ARTICLE",  # an article of an issue (#312)
     "MARKH1READER",  # a managed reader's name (managed readers, T9)
 )
 
@@ -1187,6 +1188,11 @@ def two_households(client):
             # The library's packing list: its marker item, packed.
             db.execute("INSERT INTO trip_items (item_id, household_id, packed) VALUES (?, ?, 1)",
                        (ids[hid]["item"], hid))
+            # One article in the contents of its marker item (`{article_id}`).
+            ids[hid]["article"] = db.execute(
+                "INSERT INTO item_contents (household_id, item_id, position, title, search_text) "
+                "VALUES (?, ?, 1, ?, ?) RETURNING id",
+                (hid, ids[hid]["item"], f"MARK{tag}ARTICLE", f" mark{tag.lower()}article ")).fetchone()[0]
             # One saved search per library, owned by that library's admin:
             # the search routes' {search_id}.
             ids[hid]["search"] = db.execute(

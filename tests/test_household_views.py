@@ -14,6 +14,7 @@ DIRECT = (
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
     "periodical_publications", "borrow_requests", "fill_sessions",
     "fill_entries", "reader_guardians", "trip_items", "series_tags",
+    "item_contents",
 )
 
 
@@ -60,6 +61,11 @@ def _seed_row(conn, table, hid, n):
         values["item_id"] = conn.execute(
             "INSERT INTO items (title, household_id) VALUES (?, ?) RETURNING id",
             (f"Packed {hid}-{n}", hid),
+        ).fetchone()[0]
+    if table == "item_contents":
+        values["item_id"] = conn.execute(
+            "INSERT INTO items (title, household_id) VALUES (?, ?) RETURNING id",
+            (f"Issue {hid}-{n}", hid),
         ).fetchone()[0]
     if table == "reader_guardians":
         # Both key columns are users ids, which the loop above skips as key

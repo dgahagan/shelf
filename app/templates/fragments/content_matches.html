@@ -1,0 +1,14 @@
+{# The articles of an issue that fit the search, under its result (#312).
+   `content_matches` is item_contents.matches; a page without a search has none. #}
+{% set match = content_matches.get(item.id) if content_matches is defined else none %}
+{% if match %}
+<div class="mt-1 text-xs text-shelf-muted wrap-anywhere" data-content-matches>
+    <p>{{ _('In the contents:') }}</p>
+    <ul class="space-y-0.5">
+        {% for a in match.rows %}
+        <li><span class="text-shelf-text">{{ a.title }}</span>{% if a.authors %} — {{ a.authors }}{% endif %}{% if a.pages %} ({{ a.pages }}){% endif %}</li>
+        {% endfor %}
+        {% if match.more %}<li>{{ ngettext('and %(num)s more', 'and %(num)s more', match.more) }}</li>{% endif %}
+    </ul>
+</div>
+{% endif %}

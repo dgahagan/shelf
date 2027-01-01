@@ -11,6 +11,7 @@ from app import household
 from app import version
 from app.services import archive_format
 from app.services import archive_tmp
+from app.services import item_contents
 from app.services import journal
 from app.services import lists
 from app.services import series_defaults
@@ -132,6 +133,7 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
     ).fetchall()
     tags_map = _tags_by_item(db)
     copies_map = _copies_by_item(db)
+    contents_map = item_contents.for_archive(db)
 
     id_map: dict[int, int] = {}
     items: list[dict] = []
@@ -164,6 +166,8 @@ def _build_items(db) -> tuple[list[dict], dict[int, int], list[tuple[str, Path]]
         obj["location"] = row["location_name"]
         obj["tags"] = tags_map.get(real_id, [])
         obj["copies"] = copies_map.get(real_id, [])
+        if real_id in contents_map:
+            obj["contents"] = contents_map[real_id]
 
         if row["cover_path"]:
             src = config.COVERS_DIR / f"{real_id}.jpg"

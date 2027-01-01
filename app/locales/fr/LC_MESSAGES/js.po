@@ -62,8 +62,8 @@ msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
 #: static/js/app.js:783 static/js/app.js:966 static/js/app.js:980
-#: static/js/browse.js:6 static/js/csrf.js:135 static/js/scan.js:660
-#: static/js/shelf-fill.js:377
+#: static/js/browse.js:6 static/js/csrf.js:135 static/js/item-contents.js:91
+#: static/js/scan.js:660 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "Votre session est fermée. Connectez-vous et réessayez."
 
@@ -1024,6 +1024,45 @@ msgstr ""
 #: static/js/intake.js:519 static/js/intake.js:521 static/js/intake.js:524
 msgid "Add failed"
 msgstr "Échec de l’ajout"
+
+#: static/js/item-contents.js:58
+#, python-brace-format
+msgid "Not added yet: {title}"
+msgstr ""
+
+#: static/js/item-contents.js:60
+#, python-brace-format
+msgid "{count} more article waits behind this one."
+msgstr ""
+
+#: static/js/item-contents.js:61
+#, python-brace-format
+msgid "{count} more articles wait behind this one."
+msgstr ""
+
+#: static/js/item-contents.js:71
+msgid "Show it in the form"
+msgstr ""
+
+#: static/js/item-contents.js:77
+msgid "You had not finished it."
+msgstr ""
+
+#: static/js/item-contents.js:92
+msgid "Shelf did not accept it."
+msgstr ""
+
+#: static/js/item-contents.js:93
+msgid "No answer came, so it may be saved already. Add it again: Shelf will not store it twice."
+msgstr ""
+
+#: static/js/item-contents.js:232
+msgid "What you typed here and did not add will be lost. Close the contents?"
+msgstr ""
+
+#: static/js/item-contents.js:245
+msgid "Reading the list again replaces what you corrected below. Read it again?"
+msgstr ""
 
 #: static/js/item_edit.js:41 static/js/item_edit.js:69
 msgid "Point the camera at a 978 or 979 ISBN barcode."

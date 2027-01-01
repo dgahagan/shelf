@@ -87,16 +87,19 @@ def test_search_shapes_and_empty_libraries(owner):
     assert set(groups[0]["rows"][0]) == {"title", "authors", "media_type"}
 
 
-def test_search_the_q_condition_is_the_browse_registry_condition(owner):
-    """R8a: the call shape is `condition(q) -> (sql, params)`: seven for the
-    text as typed and one for each main word (`word_search`). The condition
+def test_search_the_q_condition_is_browses_own_item_search(owner):
+    """R8a: the call shape is `item_search(q) -> (sql, params)`: seven for the
+    text as typed and one for each main word (`word_search`). Browse's own `q`
+    adds one for the articles of an issue, which this search leaves out. The condition
     carries no `ESCAPE` (that is Browse's own, unchanged behaviour), so a `%`
     is a wildcard here exactly as it is on the active grid: `q=%` matches every
     owned public row, and still no private one."""
-    from app.browse_filters import BY_NAME
+    from app.browse_filters import BY_NAME, item_search
 
-    sql, params = BY_NAME["q"].condition("x")
+    sql, params = item_search("x")
     assert sql.count("?") == len(params) == 7 + 1
+    browse_sql, browse_params = BY_NAME["q"].condition("x")
+    assert sql in browse_sql and browse_params == params + ["%x%"]
     _libs(owner["id"], 2)
     _put(2, title="Plain Title", isbn="9786666666665")
     _put(2, title="Hidden Title", isbn="9786666666672", visibility="private")

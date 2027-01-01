@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.183.0](https://github.com/dgahagan/shelf/releases/tag/v0.183.0) | **Magazine and journal issues by hand.** Add an issue without a barcode, and correct its publication, volume, number and dates. |
 | [0.182.0](https://github.com/dgahagan/shelf/releases/tag/v0.182.0) | **Know what an update brings.** Before an update, Shelf shows the notes of every version you would get. After it, the bell says so. |
 | [0.181.1](https://github.com/dgahagan/shelf/releases/tag/v0.181.1) | **Links on an iPad.** A link to Shelf on another website opens Shelf again, instead of a download. |
 | [0.181.0](https://github.com/dgahagan/shelf/releases/tag/v0.181.0) | **Apps can help.** An API token can be allowed to scan, lend and return. All your old tokens stay read-only. |
 | [0.180.0](https://github.com/dgahagan/shelf/releases/tag/v0.180.0) | **Shelf says why.** When it refuses a change, leaves out a date or cannot reach a source, it now tells you. Date pickers are dark in the dark theme. |
-| [0.179.0](https://github.com/dgahagan/shelf/releases/tag/v0.179.0) | **Better with a screen reader, part two.** Lending and returning are announced, and every field and button says what it is for. |
 ---
 
 ## Suggesting something

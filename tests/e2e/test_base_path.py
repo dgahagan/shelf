@@ -225,6 +225,31 @@ def test_item_detail_edit_and_save(server, browser):
     ctx.close()
 
 
+def test_the_contents_of_an_issue_under_the_prefix(server, browser):
+    item = insert_item(server["data_dir"], title="Issue Under A Prefix", isbn=None, media_type="magazine")
+    ctx = browser.new_context()
+    pg = _login(ctx, server)
+    pg.goto(f"{server['url']}/item/{item}")
+    pg.get_by_role("button", name="Add contents").click()
+    section = pg.get_by_test_id("item-contents")
+    pg.locator("#contents-add-title").fill("Prefixed article")
+    pg.keyboard.press("Enter")
+    section.get_by_role("button", name="Edit: Prefixed article").click()
+    section.locator("form[data-contents-form] [name=pages]").fill("1-2")
+    section.get_by_role("button", name="Save").click()
+    expect(section.get_by_role("listitem")).to_contain_text("1-2")
+    section.get_by_text("Paste a list of articles").click()
+    section.get_by_label("One article on each line").fill("Another - Eve")
+    section.get_by_role("button", name="Read the list").click()
+    section.get_by_role("button", name="Add these articles").click()
+    expect(section.get_by_role("listitem")).to_have_count(2)
+    pg.once("dialog", lambda d: d.accept())
+    section.get_by_role("button", name="Delete all").click()
+    expect(section.get_by_role("listitem")).to_have_count(0)
+    assert_page_clean(pg)
+    ctx.close()
+
+
 def test_scan_reaches_the_scan_route(server, browser):
     ctx = browser.new_context()
     pg = _login(ctx, server)

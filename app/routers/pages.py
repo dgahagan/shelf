@@ -50,7 +50,7 @@ from app.services.rating import stars_text as rating_stars_text
 from app.database import get_db, get_setting, get_game_platforms
 from app.routers import journal as journal_routes
 from app.routers import periodicals, related_media
-from app.services import copy_departures, item_copies, item_template, item_write
+from app.services import copy_departures, item_contents, item_copies, item_template, item_write
 from app.services import locations as location_svc
 from app.services.home_dashboard import dashboard_summary
 
@@ -136,6 +136,7 @@ async def browse(
         result = browse_query.page(db, values, page=1, per_page=DEFAULT_PAGE_SIZE)
         items, tags_by_item = result.rows, result.tags_by_item
         credits_by_item = card_credits.for_items(db, items)
+        content_matches = item_contents.matches(db, [i["id"] for i in items], values["q"])
         total_filtered = result.total
 
         series_names = [
@@ -207,6 +208,7 @@ async def browse(
     ctx = {
         "items": items,
         "card_credits": credits_by_item,
+        "content_matches": content_matches,
         "tags_by_item": tags_by_item,
         "media_types": MEDIA_TYPES,
         "series_names": series_names,
@@ -490,6 +492,7 @@ async def item_detail(
         custom_links = custom_links_svc.for_item(db, item, item_authors)
         periodical_issue = (periodical_records.issue_of(db, item_id)
                             if features.feature_enabled("periodicals") else None)
+        contents = item_contents.of_item(db, item_id)
 
     return request.app.state.templates.TemplateResponse(
         request,
@@ -497,6 +500,8 @@ async def item_detail(
         {
             "item": item,
             "item_id": item_id,
+            "contents": contents,
+            "contents_offered": item_contents.offered(item["media_type"], contents),
             "back": back,
             "copies": copies,
             **departures,

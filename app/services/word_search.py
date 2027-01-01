@@ -29,7 +29,7 @@ _SMALL = {locale: frozenset(words.split()) for locale, words in SMALL_WORDS.item
 _COLUMNS = ("title", "subtitle", "authors", "original_title", "series_name", "narrator")
 #: Everything the words are looked for in, folded. On alias `i`.
 #: A line each, so that initials are not joined across two fields.
-_TEXT_SQL = "search_fold(" + " || char(10) || ".join(f"COALESCE(i.{c}, '')" for c in _COLUMNS) + ")"
+TEXT_SQL = "search_fold(" + " || char(10) || ".join(f"COALESCE(i.{c}, '')" for c in _COLUMNS) + ")"
 
 # Letters that carry their stroke or ligature in the letter, so NFKD keeps them.
 _LETTERS = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "æ": "ae", "œ": "oe", "ı": "i"})
@@ -73,7 +73,10 @@ def _join_initials(match: re.Match) -> str:
 def fold(text: str | None) -> str:
     """`text` as the search compares it: no case, accents or punctuation, "&"
     as "and", and one space around each word, so `" w"` means "a word starts
-    with w"."""
+    with w".
+
+    `item_contents.search_text` stores the answer. A change here needs a migration
+    that folds those rows again."""
     text = unicodedata.normalize("NFKD", (text or "").casefold()).translate(_LETTERS)
     text = unicodedata.normalize("NFC", _IGNORED_MARKS.sub("", text))
     text = _DROPPED.sub("", _INITIALS.sub(r"\1", _ELISION.sub(r"\1 ", text)))
@@ -90,7 +93,8 @@ def main_words(q: str) -> list[str]:
     return list(dict.fromkeys([w for w in words if w not in small] or words))
 
 
-def _like(word: str) -> str:
+def like(word: str) -> str:
+    """The LIKE pattern of one main word on a folded text."""
     return f"%{word}%" if _UNSPACED.search(word) else f"% {word}%"
 
 
@@ -101,14 +105,14 @@ def condition(q: str) -> tuple[str, list] | None:
     if not words:
         return None
     # No ESCAPE: `fold` leaves no `%` or `_`.
-    return " AND ".join([f"{_TEXT_SQL} LIKE ?"] * len(words)), [_like(w) for w in words]
+    return " AND ".join([f"{TEXT_SQL} LIKE ?"] * len(words)), [like(w) for w in words]
 
 
 def _rank(title: str | None, text: str, q: str, words: str) -> int:
     """How well an item fits, higher first: main words found, then the exact
     title, the typed phrase in it, its share of whole words, a short title."""
     title, phrase = fold(title), fold(q)
-    found = sum(_like(w)[1:-1] in text for w in words.split())
+    found = sum(like(w)[1:-1] in text for w in words.split())
     whole = sum(f" {w} " in title for w in phrase.split())
     return (found * 10**7 + (title == phrase) * 10**6 + (phrase.rstrip() in title) * 10**5
             + min(whole, 99) * 10**3 + max(0, 999 - len(title)))
@@ -120,7 +124,7 @@ def order(q: str) -> tuple[str, list] | None:
     words = main_words(q)
     if not words:
         return None
-    return (f"search_rank(i.title, {_TEXT_SQL}, ?, ?) DESC, i.title COLLATE NOCASE, i.id",
+    return (f"search_rank(i.title, {TEXT_SQL}, ?, ?) DESC, i.title COLLATE NOCASE, i.id",
             [q, " ".join(words)])
 
 

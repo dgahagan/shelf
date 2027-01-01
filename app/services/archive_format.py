@@ -31,6 +31,9 @@ Format contract (version 3; versions 1 and 2 still read):
                             value belongs to the boolean contract and the
                             write funnel judges it. Absent and present-invalid
                             are deliberately different answers (G87).
+                            An item with contents carries `contents`, a list
+                            of {title, authors, pages} in order; absent means
+                            none (0.184.0, no version bump).
                             A top-level `reads` list carries the exporter's
                             reads, {item_id, started_at, ended_at, outcome,
                             created_at, entries}, with no version bump. An older

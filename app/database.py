@@ -1261,6 +1261,20 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     # bare ALTER: some databases already carry the column from a build that
     # added it before it had a number.
     (154, "Add api_tokens write flag", _add_token_can_write),
+    # What is in an issue of a magazine or journal (#312). The UNIQUE is only the
+    # index on item_id, inside the one statement. AUTOINCREMENT: a form that is
+    # still open must never reach another article by the id of a deleted one.
+    (155, "Add the contents of an item", """CREATE TABLE IF NOT EXISTS item_contents (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    item_id      INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    position     INTEGER NOT NULL,
+    title        TEXT NOT NULL,
+    authors      TEXT,
+    pages        TEXT,
+    search_text  TEXT NOT NULL,
+    UNIQUE (item_id, id)
+)"""),
 )
 
 MIGRATION_TABLES = """
@@ -1374,6 +1388,21 @@ CREATE TABLE IF NOT EXISTS trip_items (
     item_id      INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
     household_id INTEGER NOT NULL,
     packed       INTEGER NOT NULL DEFAULT 0 CHECK (packed IN (0, 1))
+);
+
+-- The contents of an issue. Also created by migration 155 for upgrades. One row
+-- for each article, in the order of `position`. `search_text` is title and
+-- authors as `word_search.fold` leaves them. Read through item_contents_live.
+CREATE TABLE IF NOT EXISTS item_contents (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    item_id      INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    position     INTEGER NOT NULL,
+    title        TEXT NOT NULL,
+    authors      TEXT,
+    pages        TEXT,
+    search_text  TEXT NOT NULL,
+    UNIQUE (item_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS user_settings (
@@ -2759,6 +2788,7 @@ _DIRECT_TENANT_TABLES = (
     "release_watches", "audit_sessions", "valuation_history", "scan_log",
     "periodical_publications", "borrow_requests", "fill_sessions",
     "fill_entries", "reader_guardians", "trip_items", "series_tags",
+    "item_contents",
 )
 
 

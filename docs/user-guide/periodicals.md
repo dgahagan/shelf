@@ -83,6 +83,26 @@ If an issue you added by hand has a barcode after all, scan it. When you confirm
 
 Shelf looks among the issues of the same publication, by ISSN or title. If you typed a very different title, correct the title on the card first.
 
+## Contents of an issue
+
+The page of a magazine or journal can list its articles, each with a title, an author and pages. Only the title is required, and pages can be anything printed there: `145-172`, `S12` or `xi`. Every magazine can have contents, also one without a publication. With **Periodicals** switched off, the contents stay on the page and Browse still searches them.
+
+Owners and members press **Add contents**, or **Edit contents** when there are some:
+
+- **Add an article** puts one article at the end. After **Enter** the form is empty again at once, and you can go on typing. If an article could not be saved, a line below the form names it and says why, and the ones you typed after it wait behind it. Press **Show it in the form** and add it again: the others follow in the order you typed them. Shelf asks before you leave the page while articles are not saved yet.
+- **Paste a list of articles** takes a whole table of contents, one article on each line, such as `1. The Theology of St. Cyril of Alexandria - John Behr (pp. 145-172)`. Press **Read the list** and Shelf shows what it understood. Nothing is stored yet: correct the fields, take the check mark off a line you do not want, and press **Add these articles**. An article that is there already starts without its check mark. If the author comes first on your lines, choose **Author - Title**, or press **Swap title and author on every line** below. Rows copied from a spreadsheet work too, and a first row with the names of the columns is left out. Shelf takes numbers at the front of the lines for pages if there are at least three such lines, the numbers go up, and they do not simply count 1, 2, 3; in ten lines, one may have no number. The preview says so, and **Put these numbers back into the titles** undoes it. A line it cannot read for sure, such as `John Behr, The Theology .... 145`, keeps the author in the title.
+- **↑** and **↓** move an article by one place. For a longer way, press **Edit** and change its **Number in the list**.
+- **Edit** and **Delete** change or remove one article, and **Delete all** removes them all. Deleted articles do not go to Trash.
+- **Done** closes the contents. It asks first if you typed or pasted something and did not add it.
+
+If somebody else changed the same article since you opened it, Shelf stores nothing, shows you their text beside yours and lets you decide.
+
+An issue can have up to 500 articles. An article is part of its issue and no item of its own, so it has no status, rating or cover.
+
+**Search.** Browse finds an issue by the title and author of its articles, and names the articles that fit under the result. See [Search tips](browse-and-search.md#search-tips).
+
+**Where the contents go.** They stay with the issue in Trash and come back with it, and nobody sees those of a private issue who may not see the issue. When you merge two items, the kept one gets the other's articles after its own, without those that are the same word for word. The [portable archive](import-and-export.md#portable-archive) carries them. The CSV file and share pages do not.
+
 ## Barcode identity
 
 The 13-digit 977 carrier can be shared by many issues. Shelf therefore does not store it in the ordinary UPC field, which must be unique within your library.

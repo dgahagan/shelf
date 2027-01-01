@@ -28,6 +28,9 @@ digitization_note, publisher, publish_year, page_count, piece_count, language,
 series_name, series_position, location, source, estimated_value, manual_value, owned,
 wishlisted, deleted, tags`
 
+It has no column for the [contents of a magazine](periodicals.md#contents-of-an-issue);
+the portable archive carries those.
+
 `location` is the location's full path, such as `Office / Shelf 2`.
 `language` is the stored code, such as `ja` or `zh-Hant`.
 `disc_format` is a film's [disc format](items.md#disc-formats): `dvd`, `bluray`,
@@ -545,7 +548,8 @@ imported**. Ratings are — see [Ratings](#ratings).
 ## Portable archive
 
 **Portable archive → Export** produces a zip of your items, tags, locations,
-series, your reads and [journal entries](journal.md), checkouts, **your physical copies**, including those that have left, **which items are
+series, your reads and [journal entries](journal.md), checkouts, **your physical copies**, including those that have left, the
+[contents of magazines](periodicals.md#contents-of-an-issue), **which items are
 on your wishlist**, **which items are private** and **the cover images**. No users, passwords, API
 credentials, [API tokens](../homelab-integration.md), settings or certificates — so it's safe to hand to someone else
 or keep in a shared drive.

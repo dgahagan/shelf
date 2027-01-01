@@ -401,7 +401,8 @@ async def list_items(
     with get_db() as db:
         # One snapshot for the count and the rows (G228).
         db.execute("BEGIN")
-        result = browse_query.page(db, values, page=page, per_page=per_page)
+        # Without the articles of an issue: this answer could not say which one fits.
+        result = browse_query.page(db, values, page=page, per_page=per_page, contents=False)
     response.headers["Cache-Control"] = "no-store"
     return ItemPage(
         items=[

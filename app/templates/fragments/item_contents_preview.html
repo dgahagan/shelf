@@ -1,0 +1,37 @@
+{# What `contents_text.read` made of a pasted text (`found`), to be corrected and
+   added. Nothing is stored yet. An article that is here already starts unchecked, and
+   `here-N` tells the server that the person saw that. `heading`: a row was left out. An
+   article with `front` had its pages at the front of its line, which is a guess. #}
+{% set ctl = "w-full bg-shelf-bg border border-shelf-border rounded-lg px-2 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden" %}
+<form hx-post="{{ base_path }}/api/items/{{ item_id }}/contents/paste" hx-disabled-elt="find button[type=submit]"
+      data-testid="contents-preview" data-keep-signed-out class="mt-4 space-y-3">
+    <p id="contents-preview-head" tabindex="-1" class="text-sm font-medium outline-hidden">{{ ngettext('%(num)s article found', '%(num)s articles found', found|length) }}</p>
+    <p class="text-xs text-shelf-muted">{% if contents %}{{ _('Correct what is wrong, and take the check mark off a line you do not want. The articles go after the ones that are here.') }}{% else %}{{ _('Correct what is wrong, and take the check mark off a line you do not want.') }}{% endif %}</p>
+    {% set here = found|selectattr('here')|list|length %}
+    {% if here %}<p class="text-sm">{{ ngettext('%(num)s of them is already in the contents and has no check mark.', '%(num)s of them are already in the contents and have no check mark.', here) }}</p>{% endif %}
+    {% if heading %}<p class="text-sm">{{ _('The first row looks like the headings of a table, so it was left out.') }}</p>{% endif %}
+    {% if found|selectattr('front')|list %}
+    <div data-contents-front class="space-y-2">
+        <p class="text-sm">{{ _('Shelf took the numbers at the front of the lines for pages.') }}</p>
+        <button type="button" data-contents-no-pages class="px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-card text-shelf-text hover:bg-shelf-hover transition-colors">{{ _('Put these numbers back into the titles') }}</button>
+    </div>
+    {% endif %}
+    {% if found|selectattr('authors')|list %}
+    <button type="button" data-contents-swap class="px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-card text-shelf-text hover:bg-shelf-hover transition-colors">{{ _('Swap title and author on every line') }}</button>
+    {% endif %}
+    {% for a in found %}
+    {% set n = loop.index0 %}
+    <fieldset{% if a.front %} data-front{% endif %} class="border-t border-shelf-border pt-2 space-y-2">
+        <legend class="sr-only">{{ _('Article %(number)s', number=loop.index) }}</legend>
+        {% if a.here %}<input type="hidden" name="here-{{ n }}" value="1">{% endif %}
+        <label class="flex items-center gap-2 text-xs text-shelf-muted"><input type="checkbox" name="use-{{ n }}" value="1"{% if not a.here %} checked{% endif %}> {{ _('Article %(number)s', number=loop.index) }}{% if a.here %} · {{ _('already in the contents') }}{% endif %}</label>
+        <input type="text" name="title-{{ n }}" value="{{ a.title }}" maxlength="500" aria-label="{{ _('Title') }}" autocomplete="off" class="{{ ctl }}">
+        <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+            <input type="text" name="authors-{{ n }}" value="{{ a.authors }}" maxlength="500" aria-label="{{ _('Author') }}" placeholder="{{ _('Author') }}" autocomplete="off" class="{{ ctl }}">
+            <input type="text" name="pages-{{ n }}" value="{{ a.pages }}" maxlength="60" aria-label="{{ _('Pages') }}" placeholder="{{ _('Pages') }}" autocomplete="off" class="{{ ctl }}">
+        </div>
+    </fieldset>
+    {% endfor %}
+    <div data-contents-message></div>
+    <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Add these articles') }}</button>
+</form>

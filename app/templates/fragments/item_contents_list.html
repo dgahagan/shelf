@@ -1,0 +1,85 @@
+{# The articles of an item in their order. With `contents_edit`, each has its
+   controls, and an answer to a change is this fragment alone:
+   - `said` is for a screen reader, `alert` is a refusal everybody sees;
+   - `form` opens the form of the article `form.id` in its place, without the other
+     controls, so nothing can take the typed text away. With no id the article was
+     deleted by somebody else, and the form adds it again.
+   - `was` is the stamp of what the person saw (item_contents.Changed). #}
+{% set editing = contents_edit and user and user.role in ('admin', 'editor') %}
+{% set btn = "px-3 py-2 rounded-lg text-xs font-medium border border-shelf-border bg-shelf-card hover:bg-shelf-hover transition-colors disabled:opacity-40" %}
+{% set ctl = "w-full bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden" %}
+{% macro article_form(f) %}
+<form {% if f.id %}hx-post="{{ base_path }}/api/items/{{ item_id }}/contents/{{ f.id }}"{% else %}hx-post="{{ base_path }}/api/items/{{ item_id }}/contents"{% endif %} data-contents-form data-keep-signed-out hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt"
+      aria-label="{{ _('Edit article') }}" class="space-y-2 py-2">
+    <input type="hidden" name="was" value="{{ f.was }}">
+    <input type="hidden" name="was_number" value="{{ f.was_number }}">
+    <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('Title') }}</span>
+        <input type="text" name="title" id="contents-title" value="{{ f.title }}" required maxlength="500" autocomplete="off" class="{{ ctl }}"></label>
+    <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('Author') }}</span>
+        <input type="text" name="authors" value="{{ f.authors or '' }}" maxlength="500" autocomplete="off" class="{{ ctl }}"></label>
+    <div class="grid grid-cols-2 gap-2">
+        <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('Pages') }}</span>
+            <input type="text" name="pages" value="{{ f.pages or '' }}" maxlength="60" autocomplete="off" class="{{ ctl }}"></label>
+        {% if f.id %}
+        <label class="block"><span class="block text-xs text-shelf-muted mb-1">{{ _('Number in the list') }}</span>
+            <input type="text" inputmode="numeric" name="number" value="{{ f.number }}" autocomplete="off" class="{{ ctl }}"></label>
+        {% endif %}
+    </div>
+    <div data-contents-message></div>
+    <div class="flex flex-wrap gap-2">
+        <button type="submit" class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Save') }}</button>
+        <button type="button" hx-get="{{ base_path }}/api/items/{{ item_id }}/contents/list?article={{ f.id or '' }}" data-keep-signed-out class="{{ btn }} text-shelf-text">{{ _('Cancel') }}</button>
+    </div>
+</form>
+{% endmacro %}
+<div id="contents-list" class="peer outline-hidden" data-focus-spot{% if editing %} tabindex="-1" role="group" aria-labelledby="contents-heading"{% endif %}>
+    {% if said %}<p class="sr-only" data-announce="status">{{ said }}</p>{% endif %}
+    {% if alert %}<p role="alert" class="mb-2 text-sm text-shelf-error wrap-anywhere">{{ alert }}</p>{% endif %}
+    {% if editing and not form and contents|length > 10 %}
+    <button type="button" data-contents-to-add class="mb-2 {{ btn }} text-shelf-text">{{ _('Add an article') }}</button>
+    {% endif %}
+    {% if contents %}
+    <ol role="list" class="divide-y divide-shelf-border">
+        {% for a in contents %}
+        <li data-article="{{ a.id }}">
+            {% if editing and form and form.id == a.id %}
+            {{ article_form(form) }}
+            {% else %}
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <div class="flex flex-1 basis-60 min-w-0 gap-2 text-sm">
+                    <span aria-hidden="true" class="shrink-0 w-6 text-right text-shelf-muted">{{ a.number }}.</span>
+                    <div class="flex-1 min-w-0 wrap-anywhere">
+                        <p>{{ a.title }}</p>
+                        {% if a.authors %}<p class="text-xs text-shelf-muted">{{ a.authors }}</p>{% endif %}
+                    </div>
+                    {% if a.pages %}<span class="max-w-28 text-right text-shelf-muted wrap-anywhere"><span class="sr-only">{{ _('Pages') }} </span>{{ a.pages }}</span>{% endif %}
+                </div>
+                {% if editing and not form %}
+                <div class="flex gap-1 ml-8 sm:ml-0">
+                    <button type="button" id="contents-up-{{ a.id }}" hx-post="{{ base_path }}/api/items/{{ item_id }}/contents/{{ a.id }}/move" hx-vals='{"to": "up"}' data-keep-signed-out="nothing-typed"
+                            aria-label="{{ _('Move up: %(title)s', title=a.title) }}" title="{{ _('Move up') }}"{% if loop.first %} disabled{% endif %} class="{{ btn }} text-shelf-text">↑</button>
+                    <button type="button" id="contents-down-{{ a.id }}" hx-post="{{ base_path }}/api/items/{{ item_id }}/contents/{{ a.id }}/move" hx-vals='{"to": "down"}' data-keep-signed-out="nothing-typed"
+                            aria-label="{{ _('Move down: %(title)s', title=a.title) }}" title="{{ _('Move down') }}"{% if loop.last %} disabled{% endif %} class="{{ btn }} text-shelf-text">↓</button>
+                    <button type="button" id="contents-change-{{ a.id }}" hx-get="{{ base_path }}/api/items/{{ item_id }}/contents/{{ a.id }}/edit" data-keep-signed-out="nothing-typed"
+                            aria-label="{{ _('Edit: %(title)s', title=a.title) }}" class="{{ btn }} text-shelf-text">{{ _('Edit') }}</button>
+                    <button type="button" id="contents-delete-{{ a.id }}" hx-delete="{{ base_path }}/api/items/{{ item_id }}/contents/{{ a.id }}?was={{ a.stamp }}" data-keep-signed-out="nothing-typed"
+                            hx-confirm="{{ _('Delete this article from the contents? %(title)s', title=a.title) }}"
+                            aria-label="{{ _('Delete: %(title)s', title=a.title) }}" class="{{ btn }} text-shelf-error">{{ _('Delete') }}</button>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+    {% elif editing %}
+    <p class="text-sm text-shelf-muted">{{ _('No articles yet.') }}</p>
+    {% endif %}
+    {% if editing and form and not form.id %}{{ article_form(form) }}{% endif %}
+    {% if editing and not form and contents|length > 1 %}
+    <button type="button" id="contents-delete-all" hx-delete="{{ base_path }}/api/items/{{ item_id }}/contents?was={{ contents_stamp }}" data-keep-signed-out="nothing-typed"
+            hx-confirm="{{ ngettext('Delete all %(num)s article?', 'Delete all %(num)s articles?', contents|length) }}"
+            class="mt-2 {{ btn }} text-shelf-error">{{ _('Delete all') }}</button>
+    {% endif %}
+</div>
+{% if paste_done %}{% include "fragments/item_contents_paste.html" %}{% endif %}

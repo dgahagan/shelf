@@ -85,7 +85,7 @@ Filter chips along the top, all combinable:
 
 | Filter | Values |
 |---|---|
-| **Search** | Words from the title, subtitle, original title, author, series or narrator, in any order; or an ISBN, ASIN or barcode. See [Search tips](#search-tips) |
+| **Search** | Words from the title, subtitle, original title, author, series or narrator, in any order; an article in the [contents of an issue](periodicals.md#contents-of-an-issue); or an ISBN, ASIN or barcode. See [Search tips](#search-tips) |
 | **Type** | Book, audiobook, eBook, DVD / Blu-ray, CD, comic, Manga, video game, board game, jigsaw puzzle and the other [media types](scanning.md#media-types) |
 | **Select multiple types** | An alternative to Type: show any of the selected canonical types, combined with all other filters |
 | **Location** | Any location, or "no location" |
@@ -391,6 +391,13 @@ you can collect items from several searches. The count says how many of them are
   and `jose` finds *José*.
 - **Small words are optional**, such as "the", "of" and "and". They are those of
   the language you use Shelf in. Chinese has none.
+- **An article finds its issue.** The search also reads the titles and authors in
+  the [contents of an issue](periodicals.md#contents-of-an-issue), not the pages,
+  and names up to three articles that fit under the result. The words must be in
+  one article, but some may be in the issue itself: `christian studies behr` finds
+  the article by Behr in the *Journal of Early Christian Studies*. In **Best
+  Match**, items that hold all the words themselves come first. A search of your
+  other libraries does not read articles.
 - The text exactly as you typed it still matches too, also in the middle of a
   word or a number.
 - Type an ISBN, or the barcode of a game or disc, to jump straight to that item.
