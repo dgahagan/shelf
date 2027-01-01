@@ -4,6 +4,42 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.192.0] - 2027-01-01
+
+### Fixed
+
+- **Title search for books:** the ISBN, publisher, year and cover on a card now belong to the same edition. Before, a card
+  could show the publisher of one edition and the year of another beside the ISBN. **Add** looks the book up by that ISBN.
+  Open Library sometimes has two records for one ISBN, so the year or the cover of the added book can still differ from the
+  card.
+- **Title search for books:** the title on a card now takes two lines if it needs them. On a phone it was cut off after about
+  15 letters.
+- **Photo Intake:** a book found by its title now gets its ISBN, publisher, year and language from one edition. If Open
+  Library does not know one of them, the field stays empty. The number of pages is filled only if the book has a single
+  edition, because Open Library gives an average otherwise.
+- **Photo Intake** also takes the ISBN of an edition whose title only adds a series or an edition in brackets, such as
+  *Children of Dune (Dune Chronicles, Book 3)*, or a subtitle if the author fits. Another volume, a boxed set or a study
+  guide is still refused.
+- **Photo Intake** and the search for missing covers take nothing if Open Library has several books with your title by the
+  same author and your title does not say which one you have. An example is *Dune* by Brian Herbert, which can be *House
+  Harkonnen* or *House Corrino*. Add the subtitle to find the right one.
+- **Missing covers:** for a book that has an ISBN, a cover found by its title is now the one of the edition found. For a book
+  without an ISBN, Shelf first takes the cover that Open Library shows for the book, because the cover of a single edition is
+  sometimes only a scanned title page. If your search language is not English, or the book has your title only in
+  translation, it first takes the cover of the edition, so that you do not get a cover in another language.
+- Shelf now asks Open Library for editions that have an ISBN, and for one in your search language. Before, it often got a very
+  old edition and then took the ISBN of any other, sometimes in another language.
+- **Hardcover:** a book that Shelf looks up there by its ISBN, or imports from your Hardcover library, gets the year of its
+  edition. Before, it got the year in which the book first came out. That year is still used if the edition has no date.
+
+Books that are in your library already are not changed, with one exception: a Hardcover import that is set to overwrite also
+puts the new year on books you have.
+
+### Changed
+
+- A title search card says when the book was **First published**, if that was before this edition. If the edition has another
+  title, such as a translation, the card shows that title and names the original below it.
+
 ## [0.191.0] - 2027-01-01
 
 What you borrowed from a friend or a public library now shows up in the rest of Shelf too.
@@ -11753,6 +11789,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.192.0]: https://github.com/dgahagan/shelf/releases/tag/v0.192.0
 [0.191.0]: https://github.com/dgahagan/shelf/releases/tag/v0.191.0
 [0.190.0]: https://github.com/dgahagan/shelf/releases/tag/v0.190.0
 [0.189.0]: https://github.com/dgahagan/shelf/releases/tag/v0.189.0

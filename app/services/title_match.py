@@ -41,6 +41,11 @@ stripping decoration or allowing a near match would accept it ("Dune" for
 *Dune: House Atreides*). It looks at every name of the record instead, and
 fails closed.
 
+`edition_agrees` goes on where that says no, for a name that only *adds* something:
+the place in a series, an edition or a format, and for an edition of a work that is
+known to be the row's also a subtitle. A volume or a word for another work
+("Omnibus", "Study Guide") is refused.
+
 `same_volume` keeps **volumes** apart where a caller drops the subtitle before
 it compares titles: the Hardcover import and the format links. It looks only at
 the numbers after the main title, and it can answer "cannot tell". A number
@@ -1140,6 +1145,125 @@ def search_title_agrees(row_title: str, names) -> bool:
         return any(wanted & _search_forms(name) for name in names if isinstance(name, str))
     except Exception:  # fail closed: `names` may be anything a caller was handed
         return False
+
+
+# Words that make another work out of a title: a box, or a book about the book.
+_BOXES = frozenset("omnibus boxed box set boxset bundle schuber sammelband coffret cofanetto".split())
+_ANOTHER_WORK = _BOXES | frozenset(
+    "trilogy trilogie tetralogy quartet collection collected books volumes novels "
+    "study guide studyguide reader readers summary analysis notes sparknotes cliffsnotes companion "
+    "workbook commentary criticism critical interpretation interpretationen lekturehilfe "
+    "lekturehilfen lernhilfe zusammenfassung resume graphic comic manga adaptation adapted "
+    "screenplay dramatized dramatised sequel".split())
+
+
+def _series_with_a_place(text: str) -> str | None:
+    """The name beside the one volume in `text` ("Dune Chronicles, Book 3"), or None
+    when it names no volume, several, nothing else, or a box."""
+    words = title_key(text).split()
+    places = _volume_places(words)
+    if len(places) != 1:
+        return None
+    (first, last), = places
+    rest = words[:first] + words[last + 1:]
+    if rest and rest[0] in _SERIES_LINKS:
+        rest = rest[1:]
+    return " ".join(rest) if rest and not _BOXES.intersection(rest) else None
+
+
+def _main_and_tail(title: str) -> tuple[str, tuple[str, str], str | None]:
+    """A title without an edition or a format in brackets: its main title, the
+    `place_keys` of what follows, and the series when it gives a place in one."""
+    title = plain_title(title)
+    before, content = _end_bracket(title)
+    series = _series_with_a_place(content) if title_key(before) else None
+    if series is None and title_key(before) and content:
+        words = title_key(content).split()
+        if words[-1:] and words[-1] in _EDITION_NOUNS and not _ANOTHER_WORK.intersection(words) \
+                and not _volume_numbers(" ".join(words)):
+            title = plain_title(before)  # "(French Edition)"
+    main, tail = split_subtitle(_bracket_as_subtitle(title, series))
+    keys = place_keys(_THE_OF_A_VOLUME.sub(r"\1 ", tail), series)
+    if series is None and keys[1] and not keys[0]:
+        series = _series_with_a_place(tail)  # "Book 1 of The Wheel of Time"
+    return main, keys, series
+
+
+def edition_agrees(row_title: str, name: str, *, known_work: bool = False, others=()) -> bool:
+    """Whether `name`, the fullest name of a search answer, is `row_title` with more
+    said, or with less. It is asked where `search_title_agrees` says no.
+
+    The main titles must be equal by that rule. What only one side adds may be:
+
+    - an edition or a format in brackets (`plain_title`, "(French Edition)");
+    - the place in a series with a name of its own: "Children of Dune (Dune
+      Chronicles, Book 3)". In a series that is named like the book, a number may be
+      that of another book: "Saga (Saga, Book 2)". Only the first of a series with a
+      longer name is taken ("Dune (Dune Chronicles, Book 1)");
+    - a subtitle, only with `known_work`: the caller found that the work has the
+      row's title and its author, so this is a name of one of its editions. Not when
+      it is the title of another answer (`others`): "The Lord of the Rings: The Two
+      Towers" beside *The Two Towers*.
+
+    A volume without the name of a series, two different volumes, two different
+    subtitles, a box and a book about the book are refused. Fails closed.
+    """
+    try:
+        if volumes_differ(row_title, name):
+            return False
+        (main, ours, our_series), (found, theirs, their_series) = map(_main_and_tail, (row_title, name))
+        if not _search_forms(main) & _search_forms(found):
+            return False
+        volume, their_volume = (_volume_numbers(k[0]) or _volume_numbers(k[1]) for k in (ours, theirs))
+        if volume and their_volume:
+            if volume != their_volume:
+                return False
+        elif volume or their_volume:
+            series = our_series if volume else their_series
+            if not series:
+                return False
+            if named_like_its_series(main, series) and (
+                    fold_title(series) == fold_title(main) or (volume or their_volume) != ("1",)):
+                return False
+        our_words, their_words = subtitle_text(ours), subtitle_text(theirs)
+        if our_words == their_words or not (_names_a_book(ours) or _names_a_book(theirs)):
+            return True
+        if (our_words and their_words) or not known_work:
+            return False
+        tail = ours[0] if our_words else theirs[0]
+        return not (_ANOTHER_WORK.intersection(tail.split()) or search_title_agrees(tail, others))
+    except Exception:  # fail closed, as `search_title_agrees`
+        return False
+
+
+def names_a_book_of_its_own(title: str) -> bool:
+    """Whether `title` goes on after its main title: a subtitle that names a book, or
+    a volume. Not for an edition, a kind of book ("A Novel") or an empty tail."""
+    _, keys, _ = _main_and_tail(title)
+    return _names_a_book(keys) or any(map(_volume_numbers, keys))
+
+
+def subtitles_contradict(a: str, b: str, *, same_language: bool = True) -> bool:
+    """Whether two names with one main title go on as two books: "Dune: House Corrino"
+    and "Dune: House Atreides". Two volumes do, and two subtitles that name a book and
+    are not nearly equal.
+
+    Without `same_language` one subtitle may be the translation of the other, so they
+    only contradict each other when they have a word in common. False when one of the
+    names does not go on, and for a book about the book ("Sapiens: A Graphic History").
+    """
+    (main, ours, _), (other_main, theirs, _) = map(_main_and_tail, (a, b))
+    if not _search_forms(main) & _search_forms(other_main):
+        return False
+    if any(_ANOTHER_WORK.intersection(" ".join(keys).split()) for keys in (ours, theirs)):
+        return False
+    if same_volume(ours, theirs) is False:
+        return True
+    if not (_names_a_book(ours) and _names_a_book(theirs)) or same_book(ours, theirs) is not False:
+        return False
+    if not same_language and not subtitle_text(ours) & subtitle_text(theirs):
+        return False
+    return not keys_match(" ".join(filter(None, ours)), " ".join(filter(None, theirs)), SIMILARITY)
 
 
 def names_one_book(ours: str, found: str, series: str | None = None) -> bool | None:

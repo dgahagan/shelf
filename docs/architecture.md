@@ -3923,8 +3923,9 @@ must match first (`authors.matches`), wherever the item has one.
 
 | Taken from the answer | Belongs to | What it must prove | Where |
 |---|---|---|---|
-| ISBN | an edition | the record the ISBN came from has the item's title, equal | `openlibrary.answer_for` |
-| Publisher, year, pages, language, author, cover | the work | one name of the work or the edition is the item's title, equal | `openlibrary.answer_for` |
+| ISBN, publisher, year, pages, language, cover | one edition, the same for all | the record the ISBN came from has the item's title, and its subtitle does not contradict the work's | `openlibrary.answer_for` |
+| Author, and the work's cover (`openlibrary.cover_without_isbn` says when) | the work | one name of the work or the edition is the item's title | `openlibrary.answer_for` |
+| Anything of the two rows above | | the answers do not hold several books of the author that the title fits | `openlibrary.find_book` |
 | All details, found by a printed ISBN | the edition in the photo | the title agrees, and no other volume is named in title or subtitle, by Hardcover's added record either | `title_match.titles_agree`, `record_names_another_volume` |
 | Synopsis | the work | an ISBN in common, or a name of the book | `synopsis.usable_answers` |
 
@@ -4385,18 +4386,76 @@ record with a subtitle has two names):
 - none equal: the answer is refused whole. When this happens to every answer by
   the row's author, the row is reported as declined.
 - one equal, but none of the record the ISBN came from: the right work in
-  another edition or volume, so the details are used and the ISBN is not. That
-  record is the edition when it has both an ISBN and a title, otherwise the work.
+  another edition or volume, so only what is true of the work is used: its
+  author, and its cover. That record is the edition when it has both an ISBN and
+  a title, otherwise the work.
 - one equal there too: accepted.
 
 `title_match.search_title_agrees` decides "equal": the folded titles with roman
 numerals as digits, or the same with English number words as digits ("1984" is
 *Nineteen Eighty-Four*). It is equality and not `titles_agree`, whose near match
 and subtitle rule would accept *Aliens* for "Alien" and *Dune: House Atreides*
-for "Dune". It fails closed. `_search_isbn_for_item` applies the same two checks
+for "Dune". Where it says no, `title_match.edition_agrees` is asked about a name that
+only adds something to the row's title, or leaves something out. The main titles must
+be equal by the same rule, and the addition may be an edition or a format in brackets,
+or the place in a series with a name of its own ("Children of Dune (Dune Chronicles,
+Book 3)"). A name of the **edition** may also have a subtitle that the row lacks, or
+the other way round, because the work already has the row's title; the author must
+have been checked, and the subtitle must not be the title of another answer. Refused
+stay a volume without a series name, two volumes that differ, a number in a series
+named like the book ("Saga (Saga, Book 2)"), a box, and a book about the book. Both
+rules fail closed. `_search_isbn_for_item` applies the same two checks
 for the cover queue, CSV imports and the retry button.
 
-Both callers go through `openlibrary.answers_for`. With an author, the answers
+**Two records can share a title and be two books.** Open Library has works by one
+author that are all called "Dune", and an edition *Dune: House Atreides* filed under
+the work "Dune House Corrino". Two rules refuse an ISBN there. Both compare
+subtitles with `title_match.subtitles_contradict`:
+
+- `answer_for` drops the edition's details when its subtitle and the work's name two
+  books, unless the row's title is the edition's full name. A translated edition has
+  a translated subtitle. So an edition that is not in English, of a work that has
+  other languages too, is dropped only when the two have a word in common.
+- `find_book` refuses an answer when the answers by its author hold two different
+  books called like the row, and the row names no subtitle or volume
+  (`_one_of_several`). Nothing of it is used, its cover neither: it may be that of
+  the other book. At least one of the two subtitles must be a work's own. Those of
+  editions alone prove nothing, because one book is sold with several. A second
+  record of the same book has no contradicting subtitle and costs nothing.
+
+**ISBN, publisher, year, language and cover come from one edition.** A search
+answers works, and the work's `publisher`, `isbn` and `language` are pools over
+all its editions. So `_search` also asks for the publisher, year, language and
+cover of the one edition that Open Library returns with each work (`editions`),
+and `_edition_details` takes them all from there. It costs no request.
+
+- Open Library prefers a scanned edition, often one from before ISBNs. The search
+  therefore asks for works and editions with an ISBN (`isbn=*`). Only when that
+  gives no answer does a second search ask without it, for a book that never had
+  one. The synopsis lookup stores no edition and never asks for an ISBN.
+- What the edition does not say stays empty. A work with a single edition is that
+  edition, so there the work's record fills the gaps. No field gives an edition's
+  pages, so only such a work has a number of pages.
+- An edition without an ISBN, of a work with several that has some: the answer
+  keeps one of those ISBNs and says nothing else of its edition.
+- Photo Intake keeps an ISBN read from the photo. Then an answer with another
+  ISBN gives the author and the cover only.
+- The cover job takes the edition's picture first for an item that has an ISBN. For
+  one without, nobody chose the edition, and its picture may be a scanned title
+  page, so the work's goes first (`cover_without_isbn`). Open Library does not say
+  which language that one is in. In a search that is not in English, or when only
+  the edition has the item's title, the edition's stays first.
+- The work's year is `first_published`. The title search shows it under that name
+  and nothing stores it. An edition with another name than the work is shown by
+  its own (`edition_title`), because **Add** looks the ISBN up and stores that one.
+
+Hardcover's ISBN lookup and its library import take the year from the edition's
+date too. `release_year`, the year of the book's first edition, stands in only
+where the edition has no date. Its *search* still gives a work: **Add to Wishlist**
+in Discover stores the first ISBN of the book beside the work's year and pages.
+
+Both callers go through `openlibrary.find_book`, which asks the questions above and
+applies the author check and `answers_for`. With an author, the answers
 after a refused one are still tried. **Without an author the search ends at the
 first answer refused by its title.** Seen live: "Война и мир" was answered first
 by the novel under a double title, which is refused, and then by lectures about

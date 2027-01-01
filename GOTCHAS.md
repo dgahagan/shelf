@@ -10379,3 +10379,20 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Verify:** `python -m pytest tests/test_offline.py -q`.
 - **Status:** the guard covers every test in `make test`, threads and workers too. It does not
   see a child process.
+
+## G342 — When a detail is read from an Open Library search
+
+- **Rule:** take everything that belongs to an edition (ISBN, publisher, year, language, cover)
+  from `editions.docs[0]`. The same fields of the work are pools over all its editions, and the
+  first entry of two pools is of two editions. `number_of_pages_median` is no edition's number.
+- **Rule:** keep `isbn=*` in a search whose ISBN is stored or offered. Without it Open Library
+  prefers a scanned edition, often one from before ISBNs.
+- **Why:** "Dune" gave the ISBN of a Berkley edition of 1978 beside the year 1965, and "Dune
+  Messiah" the ISBN of an Ace edition of 1987 beside the publisher "Ithaki Yayinlari" and 1969.
+- **Evidence:** eleven searches on 2027-01-01. For 60 works by Agatha Christie the edition had an
+  ISBN in 26 without `isbn=*` and in 60 with it, in the same order. The API page does not
+  mention the parameter. An edition has no field for its pages.
+- **Verify:** `python -m pytest tests/test_one_edition.py -q`.
+- **Status:** the recorded answers are in `tests/fixtures/openlibrary_search_*.json`. Nothing
+  notices when Open Library stops reading `isbn=*`; then hits lose publisher and year, or the
+  second search answers.

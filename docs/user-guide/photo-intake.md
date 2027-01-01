@@ -243,10 +243,20 @@ sparse one at the same resolution. Ollama is free regardless.
   mis-recognize more.
 - To add a second book with a title you already hold, fill in its author, or
   its printed ISBN. A row with neither is skipped as *already in library*.
+- Publisher, year, language and ISBN come from one edition. When Open Library does
+  not know one of them for that edition, the field stays empty. The number of pages
+  is filled only when the book has a single edition. An ISBN read from your photo
+  is kept, and then publisher and year come only from a record with that ISBN.
 - A book whose title the catalogue has only in another language, only in Latin
   letters, or written another way (`Vol. 1` for `Volume 1`, or with a subtitle
   that the row does not have) is declined. It is added under its own title,
-  without an ISBN.
+  without an ISBN. A note in brackets does not matter: *Children of Dune* is found
+  as *Children of Dune (Dune Chronicles, Book 3)*. If the book itself has the title
+  of your row, and only the edition adds a subtitle, the row needs an author. Else
+  it gets no ISBN, publisher or year.
+- Some authors have several books with one title that differ only in the subtitle,
+  such as *Dune: House Harkonnen* and *Dune: House Corrino* by Brian Herbert. A row
+  that says only *Dune* is then declined. Add the subtitle to the row.
 - Discs and games are looked up, but only on an **exact** title match. Setting
   a row to DVD or Video Game sends it to TMDb or IGDB when you confirm, and a
   hit fills in the year, description and cover. The spine title has to match

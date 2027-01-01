@@ -66,7 +66,7 @@ before you go back to `main`.
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
 | `python -m pytest tests/e2e/test_scan.py -v -m e2e` | One E2E file |
-| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, colours that ignore the light and dark theme, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits, the size of the Docker Hub text |
+| `make checks-fast` | Offline lints: secrets, leftover merge conflict markers, CSRF, base-path URLs, colours that ignore the light and dark theme, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits, the size of the Docker Hub text |
 | `make badges` | Restamp README's two test-count badges from `pytest --co` — CI runs this on the push to `main` (the `restamp` job below); run it locally to see your work, but **never commit the result in a pull request**. Refuses a suite that lost more than 5% of its tests; `make badges SHRINK=1` accepts such a fall once ([below](#readme-test-count-badges)) |
 | `make checks` | All checks incl. `check-lock`, `check-lock-selftest`, `pip-audit`, licenses, `check-base-image` and `check-actions` (network) |
 | `make lock` | Regenerate the hashed `requirements*.txt` locks from the `.in` files |
@@ -80,6 +80,7 @@ before you go back to `main`.
 | `make check-dockerhub` | Fail if `DOCKERHUB_README.md` is over 24,900 bytes: the publish step cuts the Docker Hub page text at 25,000 bytes and reports nothing (offline; part of `checks-fast`) |
 | `make css` | Rebuild `static/css/app.css` and restamp `SW_VERSION` — run it after any template/JS change to see your work, **but leave the output out of a pull request** |
 | `make i18n` | Extract every marked string into each `.po` and compile the `.mo` files. It also fills each empty book-language name from CLDR; a translator's value is never replaced. Commit the `.po`; a pull request leaves the `.mo` out (CI's `restamp` job compiles it on `main`) |
+| `make check-conflicts` | Fail if a line of a tracked text file begins with a git conflict marker (part of `checks-fast`) |
 | `make check-colours` | Fail if a template, a script or text sent from Python has a colour that ignores the light and dark theme ([which to write](#rules-that-bite)) (part of `checks-fast`) |
 | `make check-i18n` | Fail if a `.po` misses a marked string, a `.mo` is stale (only reported on a pull request), a template string has a bare `%`, or text a reader sees is not marked for translation (part of `checks-fast`) |
 

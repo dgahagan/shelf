@@ -941,7 +941,7 @@ class TestAnalyzeEndpoint:
         (currently English) match stores that language's ISO code."""
         respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [{
             "title": "Dune", "author_name": ["Frank Herbert"],
-            "isbn": ["9780441172719"], "language": ["eng", "ger"],
+            "isbn": ["9780441172719"], "language": ["eng", "ger"], "edition_count": 1,
         }]}))
         resp = admin_client.post("/api/intake/confirm", json={
             "books": [{"title": "Dune", "authors": "Frank Herbert"}],
@@ -956,7 +956,7 @@ class TestAnalyzeEndpoint:
         language of the chosen result."""
         respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [{
             "title": "Der Prozess", "author_name": ["Franz Kafka"],
-            "isbn": ["9783161484100"], "language": ["ger"],
+            "isbn": ["9783161484100"], "language": ["ger"], "edition_count": 1,
         }]}))
         resp = admin_client.post("/api/intake/confirm", json={
             "books": [{"title": "Der Prozess", "authors": "Franz Kafka"}],
@@ -984,11 +984,11 @@ class TestAnalyzeEndpoint:
         respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [
             {
                 "title": "Die Verwandlung", "author_name": ["Franz Kafka"],
-                "isbn": ["9780000000163"], "language": ["eng"],
+                "isbn": ["9780000000163"], "language": ["eng"], "edition_count": 1,
             },
             {
                 "title": "Die Verwandlung", "author_name": ["Franz Kafka"],
-                "isbn": ["9781500000103"], "language": ["ger"],
+                "isbn": ["9781500000103"], "language": ["ger"], "edition_count": 1,
             },
         ]}))
         resp = admin_client.post("/api/intake/confirm", json={
@@ -1148,7 +1148,7 @@ class TestConfirmEndpoint:
         respx.get(OL_SEARCH_URL).mock(return_value=httpx.Response(200, json={"docs": [{
             "title": "Dune", "author_name": ["Frank Herbert"],
             "isbn": ["9780441172719"], "first_publish_year": 1965,
-            "publisher": ["Ace"], "number_of_pages_median": 412,
+            "publisher": ["Ace"], "number_of_pages_median": 412, "edition_count": 1,
         }]}))
         resp = admin_client.post("/api/intake/confirm", json={
             "books": [{"title": "Dune", "authors": "Frank Herbert"}],
@@ -1265,6 +1265,7 @@ class TestConfirmEndpoint:
                 "title": "Dune", "author_name": ["Frank Herbert"], "isbn": ["9780441172719"],
             }]}),
             httpx.Response(200, json={"docs": []}),
+            httpx.Response(200, json={"docs": []}),  # asked again, for a book without an ISBN
         ])
         resp = admin_client.post("/api/intake/confirm", json={
             "books": [
@@ -1764,7 +1765,7 @@ def _search_finds(monkeypatch, *answers):
     """The title search gives `answers`, each filled up to Open Library's shape."""
     from app.services import openlibrary
 
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         return [{"authors": None, "isbn": None, "publisher": None, "publish_year": None,
                  "page_count": None, "cover_url": None, "languages": [], **a} for a in answers]
 
@@ -1817,13 +1818,14 @@ class TestConfirmChecksTheTitleSearchAnswer:
         entry, row = _confirm_row(admin_client, db, title="1984", authors="George Orwell")
         assert (entry["lookup"], row["title"], row["isbn"]) == ("matched", "1984", ISBN13)
 
-    def test_the_right_work_in_another_volume_gives_details_without_an_isbn(
+    def test_the_right_work_in_another_volume_gives_nothing_of_that_volume(
             self, admin_client, db, monkeypatch):
         _search_finds(monkeypatch, {
             "title": "One Piece", "authors": ODA, "isbn": ISBN13, **DETAILS,
             "titles": ["One Piece", "One Piece, Vol. 12"], "isbn_titles": ["One Piece, Vol. 12"]})
         entry, row = _confirm_row(admin_client, db, title="One Piece", authors=ODA)
-        assert (entry["lookup"], row["isbn"], row["publisher"]) == ("matched", None, "Ace")
+        assert entry["lookup"] == "matched"
+        assert {k: row[k] for k in NOTHING_FOUND} == NOTHING_FOUND
 
     def test_the_next_answer_is_used_when_one_is_refused(self, admin_client, db, monkeypatch):
         """The refused one is in the preferred language, which counts only
@@ -2979,7 +2981,7 @@ class TestConfirmGuardsReadUnderTheWriteLock:
             probe()
             return FULL_META, "openlibrary", {}, False
 
-        async def search(title, author, client, *, lang="en"):
+        async def search(title, author, client, **_):
             probe()
             return []
 
@@ -2991,7 +2993,8 @@ class TestConfirmGuardsReadUnderTheWriteLock:
             "books": [{"title": "Dune", "authors": "Frank Herbert", **printed}]})
 
         assert len(resp.json()["added"]) == 1
-        assert probes == ["acquired"]
+        # A title search without an answer asks a second time, for a book without an ISBN.
+        assert probes == ["acquired"] * (2 if path == "title_search" else 1)
 
 
 def _install_blind_once(monkeypatch, module, predicate):
@@ -3066,11 +3069,12 @@ class TestConfirmRaces:
         from app.services import openlibrary
         from tests.conftest import _insert_item as insert
 
-        async def fake_search(title, author, client, *, lang="en"):
+        async def fake_search(title, author, client, *, with_isbn, **_):
             from app.database import get_db
-            with get_db() as rival:
-                insert(rival, title="Dune", authors="Frank Herbert",
-                       isbn=None, media_type="book")
+            if with_isbn:  # the first of the two searches
+                with get_db() as rival:
+                    insert(rival, title="Dune", authors="Frank Herbert",
+                           isbn=None, media_type="book")
             return []
 
         monkeypatch.setattr(openlibrary, "search_by_title_author", fake_search)
@@ -3132,7 +3136,7 @@ class TestConfirmRaces:
         insert(db, title="Dune (rival)", isbn=ISBN13, media_type="book")
         db.execute("COMMIT")  # G48 — committed before the request
 
-        async def fake_search(title, author, client, *, lang="en"):
+        async def fake_search(title, author, client, **_):
             return [{"title": "Dune", "authors": "Frank Herbert", "isbn": ISBN13,
                       "languages": []}]
 

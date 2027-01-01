@@ -1163,7 +1163,7 @@ msgstr "借阅申请"
 msgid "Duplicates"
 msgstr "重复项"
 
-#: app/nav.py:80 app/routers/items_common.py:84
+#: app/nav.py:80 app/routers/items_common.py:83
 #: app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
@@ -1927,7 +1927,7 @@ msgid "A series lookup is already running in this library."
 msgstr "当前书库已有一个系列查询正在运行。"
 
 #: app/routers/hardcover.py:547 app/routers/hardcover.py:702
-#: app/services/hardcover.py:931
+#: app/services/hardcover.py:936
 msgid "Could not read your Hardcover library"
 msgstr "无法读取你的 Hardcover 书库"
 
@@ -2009,12 +2009,12 @@ msgid "was on your wishlist, now marked owned"
 msgstr "原在心愿单中，现已标记为已拥有"
 
 #: app/routers/intake.py:347 app/routers/intake.py:385
-#: app/routers/intake.py:414 app/routers/intake.py:727
+#: app/routers/intake.py:414 app/routers/intake.py:728
 msgid "already in library"
 msgstr "已在书库中"
 
 #: app/routers/intake.py:386 app/routers/intake.py:441
-#: app/routers/intake.py:741
+#: app/routers/intake.py:742
 msgid "ISBN already in library"
 msgstr "该 ISBN 已在书库中"
 
@@ -2035,7 +2035,7 @@ msgstr ""
 msgid "It was saved already, and is now: %(title)s"
 msgstr ""
 
-#: app/routers/item_contents.py:158 app/routers/items_common.py:59
+#: app/routers/item_contents.py:158 app/routers/items_common.py:58
 #: app/routers/periodicals.py:535
 #, python-format
 msgid "Added: %(title)s"
@@ -2167,7 +2167,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:601 app/routers/items_board_games.py:318
-#: app/routers/items_common.py:741 app/routers/items_film_scan.py:184
+#: app/routers/items_common.py:746 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
@@ -2362,40 +2362,40 @@ msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 
-#: app/routers/items_common.py:58
+#: app/routers/items_common.py:57
 #, python-format
 msgid "Added: %(title)s — cover could not be saved"
 msgstr "已添加：%(title)s——封面无法保存"
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:524
+#: app/routers/items_common.py:60 app/routers/periodicals.py:524
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr "已从回收站恢复：%(title)s"
 
-#: app/routers/items_common.py:63
+#: app/routers/items_common.py:62
 #, python-format
 msgid "Added to wishlist: %(title)s — cover could not be saved"
 msgstr "已添加到心愿单：%(title)s——封面无法保存"
 
-#: app/routers/items_common.py:64 app/routers/periodicals.py:534
+#: app/routers/items_common.py:63 app/routers/periodicals.py:534
 #, python-format
 msgid "Added to wishlist: %(title)s"
 msgstr "已添加到心愿单：%(title)s"
 
-#: app/routers/items_common.py:565
+#: app/routers/items_common.py:570
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
-#: app/routers/items_common.py:813
+#: app/routers/items_common.py:818
 msgid "Set the disc format on its own, not with another field."
 msgstr "请单独设置碟片格式，不要与其他字段一起设置。"
 
-#: app/routers/items_common.py:829
+#: app/routers/items_common.py:834
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "所选条目中没有 DVD 或蓝光，因此未设置碟片格式。"
 
 #: app/routers/items_covers.py:80 app/routers/valuation.py:113
-#: app/templates/fragments/book_search_results.html:35
+#: app/templates/fragments/book_search_results.html:42
 msgid "No ISBN"
 msgstr "无 ISBN"
 
@@ -5384,19 +5384,19 @@ msgstr "未找到此令牌对应的用户"
 msgid "Invalid token or connection failed"
 msgstr "令牌无效或连接失败"
 
-#: app/services/hardcover.py:692
+#: app/services/hardcover.py:697
 msgid "Failed to add book to Hardcover"
 msgstr "添加图书到 Hardcover 失败"
 
-#: app/services/hardcover.py:739
+#: app/services/hardcover.py:744
 msgid "Failed to update book on Hardcover"
 msgstr "更新 Hardcover 上的图书失败"
 
-#: app/services/hardcover.py:920
+#: app/services/hardcover.py:925
 msgid "No ISBN — cannot find on Hardcover"
 msgstr "没有 ISBN——无法在 Hardcover 上查找"
 
-#: app/services/hardcover.py:923
+#: app/services/hardcover.py:928
 msgid "Book not found on Hardcover"
 msgstr "在 Hardcover 上未找到该图书"
 
@@ -7469,7 +7469,7 @@ msgstr "这里还没有内容。要申请借阅，请在你能查看的书库中
 
 #: app/templates/browse.html:18 app/templates/fragments/audit_report.html:129
 #: app/templates/fragments/board_game_search_results.html:61
-#: app/templates/fragments/book_search_results.html:31
+#: app/templates/fragments/book_search_results.html:38
 #: app/templates/fragments/dvd_search_results.html:72
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/item_contents.html:31
@@ -11236,7 +11236,7 @@ msgid "No board games found. Try a different title."
 msgstr "没有找到桌游，请换个标题试试。"
 
 #: app/templates/fragments/board_game_search_results.html:79
-#: app/templates/fragments/book_search_results.html:48
+#: app/templates/fragments/book_search_results.html:55
 #: app/templates/fragments/dvd_search_results.html:135
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:133
@@ -11244,7 +11244,22 @@ msgstr "没有找到桌游，请换个标题试试。"
 msgid "Add it by hand"
 msgstr "手动添加"
 
-#: app/templates/fragments/book_search_results.html:43
+#: app/templates/fragments/book_search_results.html:18
+#, python-format
+msgid "Edition of %(title)s, first published in %(year)s"
+msgstr ""
+
+#: app/templates/fragments/book_search_results.html:20
+#, python-format
+msgid "Edition of %(title)s"
+msgstr ""
+
+#: app/templates/fragments/book_search_results.html:22
+#, python-format
+msgid "First published in %(year)s"
+msgstr ""
+
+#: app/templates/fragments/book_search_results.html:50
 #, python-format
 msgid "No books found for \"%(query)s\". Try a different search."
 msgstr "没有找到“%(query)s”相关的图书，请换个关键词。"

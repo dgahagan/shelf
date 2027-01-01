@@ -1168,7 +1168,7 @@ msgstr "Ausleihanfragen"
 msgid "Duplicates"
 msgstr "Duplikate"
 
-#: app/nav.py:80 app/routers/items_common.py:84
+#: app/nav.py:80 app/routers/items_common.py:83
 #: app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
@@ -1936,7 +1936,7 @@ msgid "A series lookup is already running in this library."
 msgstr "In dieser Bibliothek läuft schon eine Reihensuche."
 
 #: app/routers/hardcover.py:547 app/routers/hardcover.py:702
-#: app/services/hardcover.py:931
+#: app/services/hardcover.py:936
 msgid "Could not read your Hardcover library"
 msgstr "Deine Hardcover-Bibliothek konnte nicht gelesen werden"
 
@@ -2019,12 +2019,12 @@ msgid "was on your wishlist, now marked owned"
 msgstr "stand auf deiner Wunschliste, jetzt als im Besitz markiert"
 
 #: app/routers/intake.py:347 app/routers/intake.py:385
-#: app/routers/intake.py:414 app/routers/intake.py:727
+#: app/routers/intake.py:414 app/routers/intake.py:728
 msgid "already in library"
 msgstr "schon in der Bibliothek"
 
 #: app/routers/intake.py:386 app/routers/intake.py:441
-#: app/routers/intake.py:741
+#: app/routers/intake.py:742
 msgid "ISBN already in library"
 msgstr "ISBN schon in der Bibliothek"
 
@@ -2045,7 +2045,7 @@ msgstr ""
 msgid "It was saved already, and is now: %(title)s"
 msgstr ""
 
-#: app/routers/item_contents.py:158 app/routers/items_common.py:59
+#: app/routers/item_contents.py:158 app/routers/items_common.py:58
 #: app/routers/periodicals.py:535
 #, python-format
 msgid "Added: %(title)s"
@@ -2179,7 +2179,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
 #: app/routers/items.py:601 app/routers/items_board_games.py:318
-#: app/routers/items_common.py:741 app/routers/items_film_scan.py:184
+#: app/routers/items_common.py:746 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
@@ -2375,40 +2375,40 @@ msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "%(count)s Feld von Audible ergänzt: %(fields)s."
 msgstr[1] "%(count)s Felder von Audible ergänzt: %(fields)s."
 
-#: app/routers/items_common.py:58
+#: app/routers/items_common.py:57
 #, python-format
 msgid "Added: %(title)s — cover could not be saved"
 msgstr "Hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 
-#: app/routers/items_common.py:61 app/routers/periodicals.py:524
+#: app/routers/items_common.py:60 app/routers/periodicals.py:524
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr "Aus dem Papierkorb wiederhergestellt: %(title)s"
 
-#: app/routers/items_common.py:63
+#: app/routers/items_common.py:62
 #, python-format
 msgid "Added to wishlist: %(title)s — cover could not be saved"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 
-#: app/routers/items_common.py:64 app/routers/periodicals.py:534
+#: app/routers/items_common.py:63 app/routers/periodicals.py:534
 #, python-format
 msgid "Added to wishlist: %(title)s"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s"
 
-#: app/routers/items_common.py:565
+#: app/routers/items_common.py:570
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Datensuche fehlgeschlagen – prüfe die Verbindung"
 
-#: app/routers/items_common.py:813
+#: app/routers/items_common.py:818
 msgid "Set the disc format on its own, not with another field."
 msgstr "Setze das Disc-Format allein, nicht zusammen mit einem anderen Feld."
 
-#: app/routers/items_common.py:829
+#: app/routers/items_common.py:834
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "Keiner der gewählten Einträge ist eine DVD oder Blu-ray, daher wurde kein Disc-Format gesetzt."
 
 #: app/routers/items_covers.py:80 app/routers/valuation.py:113
-#: app/templates/fragments/book_search_results.html:35
+#: app/templates/fragments/book_search_results.html:42
 msgid "No ISBN"
 msgstr "Keine ISBN"
 
@@ -5409,19 +5409,19 @@ msgstr "Zu diesem Token wurde kein Konto gefunden"
 msgid "Invalid token or connection failed"
 msgstr "Ungültiges Token oder keine Verbindung"
 
-#: app/services/hardcover.py:692
+#: app/services/hardcover.py:697
 msgid "Failed to add book to Hardcover"
 msgstr "Das Buch konnte nicht zu Hardcover hinzugefügt werden"
 
-#: app/services/hardcover.py:739
+#: app/services/hardcover.py:744
 msgid "Failed to update book on Hardcover"
 msgstr "Das Buch konnte auf Hardcover nicht aktualisiert werden"
 
-#: app/services/hardcover.py:920
+#: app/services/hardcover.py:925
 msgid "No ISBN — cannot find on Hardcover"
 msgstr "Keine ISBN – auf Hardcover nicht zu finden"
 
-#: app/services/hardcover.py:923
+#: app/services/hardcover.py:928
 msgid "Book not found on Hardcover"
 msgstr "Buch auf Hardcover nicht gefunden"
 
@@ -7503,7 +7503,7 @@ msgstr "Hier ist noch nichts. Um einen Eintrag auszuleihen, öffne ihn in einer 
 
 #: app/templates/browse.html:18 app/templates/fragments/audit_report.html:129
 #: app/templates/fragments/board_game_search_results.html:61
-#: app/templates/fragments/book_search_results.html:31
+#: app/templates/fragments/book_search_results.html:38
 #: app/templates/fragments/dvd_search_results.html:72
 #: app/templates/fragments/game_search_results.html:31
 #: app/templates/fragments/item_contents.html:31
@@ -11291,7 +11291,7 @@ msgid "No board games found. Try a different title."
 msgstr "Keine Brettspiele gefunden. Versuch einen anderen Titel."
 
 #: app/templates/fragments/board_game_search_results.html:79
-#: app/templates/fragments/book_search_results.html:48
+#: app/templates/fragments/book_search_results.html:55
 #: app/templates/fragments/dvd_search_results.html:135
 #: app/templates/fragments/game_search_results.html:45
 #: app/templates/fragments/scan_result.html:133
@@ -11299,7 +11299,22 @@ msgstr "Keine Brettspiele gefunden. Versuch einen anderen Titel."
 msgid "Add it by hand"
 msgstr "Von Hand hinzufügen"
 
-#: app/templates/fragments/book_search_results.html:43
+#: app/templates/fragments/book_search_results.html:18
+#, python-format
+msgid "Edition of %(title)s, first published in %(year)s"
+msgstr ""
+
+#: app/templates/fragments/book_search_results.html:20
+#, python-format
+msgid "Edition of %(title)s"
+msgstr ""
+
+#: app/templates/fragments/book_search_results.html:22
+#, python-format
+msgid "First published in %(year)s"
+msgstr ""
+
+#: app/templates/fragments/book_search_results.html:50
 #, python-format
 msgid "No books found for \"%(query)s\". Try a different search."
 msgstr "Keine Bücher für „%(query)s“ gefunden. Versuch eine andere Suche."

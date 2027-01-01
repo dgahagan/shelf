@@ -15,7 +15,7 @@ PYTEST_FLAGS ?= -q --tb=short --no-header
 PYTEST_PAR   ?= -n auto --dist loadfile
 
 .PHONY: setup css test test-verbose test-fast test-cov test-e2e test-e2e-par test-e2e-firefox test-contract test-all test-sqlite \
-        check-deps check-licenses check-secrets check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-colours check-i18n i18n translators check-workflows check-actions check-dockerhub \
+        check-deps check-licenses check-secrets check-conflicts check-csrf check-alpine check-sw-version check-tests check-ruff check-deleted check-base-path check-colours check-i18n i18n translators check-workflows check-actions check-dockerhub \
         badges check-badges check-roadmap lock lock-upgrade check-lock check-lock-selftest \
         pin-base check-base-image \
         checks checks-fast \
@@ -253,6 +253,10 @@ check-secrets:
 		echo "No hardcoded secrets found."; \
 	fi
 
+# A merge that stopped leaves marker lines, and `git add` takes them.
+check-conflicts:
+	python scripts/check_conflict_markers.py
+
 # Every URL Shelf emits carries SHELF_BASE_PATH (#165).
 check-base-path:
 	python scripts/check_base_path.py
@@ -340,7 +344,7 @@ check-dockerhub:
 	python scripts/check_dockerhub_text.py
 
 # Instant, offline lints — the inner-loop target.
-checks-fast: check-secrets check-csrf check-base-path check-colours check-deleted check-alpine check-sw-version check-tests check-ruff check-badges check-roadmap check-i18n check-workflows check-dockerhub
+checks-fast: check-secrets check-conflicts check-csrf check-base-path check-colours check-deleted check-alpine check-sw-version check-tests check-ruff check-badges check-roadmap check-i18n check-workflows check-dockerhub
 
 # Everything, including the network-bound pip-audit and the dated report files.
 # Keep this the full set for running by hand. The release procedure in

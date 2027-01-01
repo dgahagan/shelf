@@ -30,6 +30,7 @@ class TestOpenLibrarySearch:
                         "cover_i": 12345,
                         "isbn": ["9780441172719"],
                         "number_of_pages_median": 412,
+                        "edition_count": 1,
                     },
                     {
                         "title": "Dune Messiah",
@@ -261,7 +262,11 @@ class TestOpenLibrarySearchNames:
 
 
 class TestAnswerFor:
-    ANSWER = {"title": "Dune", "isbn": "9780441172719", "publisher": "Ace"}
+    ANSWER = {"title": "Dune", "authors": "Frank Herbert", "isbn": "9780441172719",
+              "publisher": "Ace", "publish_year": 1990, "page_count": 412, "languages": ["eng"],
+              "cover_url": "https://covers.test/2", "work_cover_url": "https://covers.test/1"}
+    NO_EDITION = {"isbn": None, "publisher": None, "publish_year": None, "page_count": None,
+                  "languages": [], "cover_url": None}
 
     def test_a_result_without_the_lists_is_judged_by_its_title(self):
         assert openlibrary.answer_for("dune", self.ANSWER) is self.ANSWER
@@ -270,13 +275,13 @@ class TestAnswerFor:
     def test_an_empty_list_agrees_with_nothing(self):
         assert openlibrary.answer_for("Dune", {**self.ANSWER, "titles": []}) is None
         kept = openlibrary.answer_for("Dune", {**self.ANSWER, "isbn_titles": []})
-        assert kept == {**self.ANSWER, "isbn_titles": [], "isbn": None}
+        assert kept == {**self.ANSWER, "isbn_titles": [], **self.NO_EDITION}
 
-    def test_the_right_work_in_another_edition_loses_its_isbn_only(self):
+    def test_the_right_work_in_another_edition_loses_all_that_is_of_the_edition(self):
         result = {**self.ANSWER, "titles": ["Dune", "Dune, Vol. 2"],
                   "isbn_titles": ["Dune, Vol. 2"]}
         before = dict(result)
-        assert openlibrary.answer_for("Dune", result) == {**result, "isbn": None}
+        assert openlibrary.answer_for("Dune", result) == {**result, **self.NO_EDITION}
         assert result == before
 
 

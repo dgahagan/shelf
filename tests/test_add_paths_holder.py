@@ -648,7 +648,7 @@ def _photo_lookup_finds(isbn=None):
             meta = {"title": "Held"}
             return meta, "openlibrary", {}, provider_result.found("openlibrary", meta)
 
-        async def _search(title, author, client, *, lang="en"):
+        async def _search(title, author, client, **_):
             return [{"title": title, "authors": "A. Author", "isbn": isbn}] if isbn else []
 
         monkeypatch.setattr(items_common, "_lookup_metadata", _cascade)
@@ -808,7 +808,7 @@ def _photo_lookup_misses(monkeypatch, meanwhile=lambda conn: None):
             meanwhile(conn)
         return None, None, {}, provider_result.no_match("openlibrary")
 
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         return []
 
     monkeypatch.setattr(items_common, "_lookup_metadata", _cascade)
@@ -909,7 +909,7 @@ def _count_lookups(monkeypatch):
         calls.append(isbn13)
         return None, None, {}, provider_result.no_match("openlibrary")
 
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         calls.append(title)
         return []
 
@@ -1295,7 +1295,7 @@ def test_a_lookup_that_finds_another_book_by_the_author_adds_the_photographed_on
         printed, found, trashed, editor_client, db, monkeypatch, shelves):
     """The search can rank a wished book by the same author first. Its answer
     names another title, so it says nothing about the book in the photo."""
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         return [{"title": found, "authors": "A. Author", "isbn": ISBN}]
 
     monkeypatch.setattr(openlibrary, "search_by_title_author", _search)
@@ -1344,7 +1344,7 @@ def _photo_lookups(monkeypatch, found_by, authors, meanwhile=lambda conn: None, 
             return dict(meta), "openlibrary", {}, provider_result.found("openlibrary", meta)
         return None, None, {}, provider_result.no_match("openlibrary")
 
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         _rival()
         return [{**meta, "isbn": None}] if found_by == "search" else []
 

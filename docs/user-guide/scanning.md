@@ -381,7 +381,11 @@ pre-ISBN books, retro game cartridges, discs with a scuffed UPC:
 
 - **Books** — Open Library search; pick an edition from the results and add
   it directly. The preferred language set in Settings → Library → Collection
-  ranks matching editions first.
+  ranks matching editions first. Year, publisher, cover and ISBN on a card are
+  those of one edition. **Add** looks the book up by that ISBN. Open Library sometimes
+  has two records for one ISBN, and then the year or the cover can differ from the
+  card. If the book is older than this edition, the card also says
+  when it was **First published**; that year is not stored.
 - **Movies and TV** — TMDb title search (needs a TMDb key). Results come in
   two groups, **Films** and **TV series**. A film you add gets its director
   and runtime too. A series row has a **Seasons** button instead of **Add**:

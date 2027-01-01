@@ -52,7 +52,7 @@ EDITION = {
 }
 STORED = {
     "title": "Dune", "subtitle": "A Novel", "authors": "Frank Herbert", "publisher": "Ace",
-    "publish_year": 1965, "page_count": 604, "description": "Sand.",
+    "publish_year": 1984, "page_count": 604, "description": "Sand.",
     "cover_url": "https://assets.test/edition.jpg", "series_name": "Dune Saga",
     "series_position": 1, "isbn10": "0306406152", "hardcover_book_id": 3,
     "hardcover_edition_id": 17,
@@ -144,7 +144,7 @@ async def test_the_book_cover_is_an_object_or_an_address(read, image, cover):
 
 
 @pytest.mark.parametrize("year", [None, "1965", [], BIG])
-async def test_an_odd_release_year_falls_back_to_the_editions_date(year):
+async def test_an_odd_release_year_leaves_the_editions_date(year):
     assert (await _lookup({"release_year": year}))["publish_year"] == 1984
     assert (await _lookup({"release_year": year}, {"release_date": []})) == {
         **STORED, "publish_year": None}

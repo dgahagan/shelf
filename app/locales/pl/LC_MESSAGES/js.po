@@ -87,7 +87,7 @@ msgstr ""
 msgid "Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page."
 msgstr ""
 
-#: static/js/app.js:1013 static/js/app.js:1439 static/js/scan-queue.js:273
+#: static/js/app.js:1013 static/js/app.js:1439 static/js/scan-queue.js:275
 #: static/js/scan.js:734 static/js/shelf-fill.js:447
 msgid "Scan failed"
 msgstr ""
@@ -1316,32 +1316,32 @@ msgstr ""
 msgid "Connection to sync stream was lost"
 msgstr ""
 
-#: static/js/scan-queue.js:176 static/js/scan-queue.js:225
+#: static/js/scan-queue.js:176 static/js/scan-queue.js:227
 msgid "Taken as a new scan. The older book is still waiting for its five digits."
 msgstr ""
 
-#: static/js/scan-queue.js:216
+#: static/js/scan-queue.js:218
 msgid "Not added yet. Press Add confirmed issue when the card is right."
 msgstr ""
 
-#: static/js/scan-queue.js:226
+#: static/js/scan-queue.js:228
 msgid "Taken as a new scan. The field you were in is unchanged."
 msgstr ""
 
-#: static/js/scan-queue.js:364
+#: static/js/scan-queue.js:366
 msgid "1 scan waiting"
 msgstr ""
 
-#: static/js/scan-queue.js:364
+#: static/js/scan-queue.js:366
 #, python-brace-format
 msgid "{count} scans waiting"
 msgstr ""
 
-#: static/js/scan-queue.js:365 static/js/scan-queue.js:392
+#: static/js/scan-queue.js:367 static/js/scan-queue.js:394
 msgid "1 scan not sent"
 msgstr ""
 
-#: static/js/scan-queue.js:365 static/js/scan-queue.js:392
+#: static/js/scan-queue.js:367 static/js/scan-queue.js:394
 #, python-brace-format
 msgid "{count} scans not sent"
 msgstr ""

@@ -8,12 +8,19 @@
         <div class="w-12 h-16 bg-shelf-hover rounded-sm flex items-center justify-center text-shelf-muted text-xs shrink-0">?</div>
         {% endif %}
         <div class="flex-1 min-w-0">
-            <p class="font-medium truncate">{{ book.title }}</p>
-            <p class="text-xs text-shelf-muted truncate">
+            <p class="font-medium line-clamp-2 wrap-anywhere">{{ book.edition_title or book.title }}</p>
+            <p class="text-xs text-shelf-muted line-clamp-2 wrap-anywhere">
                 {% if book.authors %}{{ book.authors }}{% endif %}
                 {% if book.publish_year %} &middot; {{ book.publish_year }}{% endif %}
                 {% if book.publisher %} &middot; {{ book.publisher }}{% endif %}
             </p>
+            {% if book.edition_title and book.first_published %}
+            <p class="text-xs text-shelf-muted wrap-anywhere" data-testid="search-work">{{ _('Edition of %(title)s, first published in %(year)s', title=book.title, year=book.first_published) }}</p>
+            {% elif book.edition_title %}
+            <p class="text-xs text-shelf-muted wrap-anywhere" data-testid="search-work">{{ _('Edition of %(title)s', title=book.title) }}</p>
+            {% elif book.first_published %}
+            <p class="text-xs text-shelf-muted wrap-anywhere" data-testid="search-work">{{ _('First published in %(year)s', year=book.first_published) }}</p>
+            {% endif %}
             {% if book.isbn %}
             <p class="text-xs text-shelf-muted font-mono">{{ book.isbn }}</p>
             {% endif %}
