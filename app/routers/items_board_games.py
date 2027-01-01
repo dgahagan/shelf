@@ -197,7 +197,7 @@ async def _file_game(
         {
             "status": status, "isbn": log_key,
             **({"title": title, "authors": meta.get("authors"), "cover_path": cover_path}
-               if status != "restored" else restore_report.restored_card(item_id)),
+               if status != "restored" else restore_report.restored_card(item_id, mode)),
             "item_id": item_id,
             "source": "BoardGameGeek" if source == "bgg" else "GameUPC",
             "media_type_label": i18n.gettext(MEDIA_TYPE_LABEL), "media_type": MEDIA_TYPE,

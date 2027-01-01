@@ -422,7 +422,7 @@ async def add_book_from_search(
     card = {"title": metadata["title"], "authors": metadata.get("authors"),
             "cover_path": cover_path}
     if status == "restored":  # empty when it went back to Trash meanwhile
-        card = restore_report.restored_card(item_id) or card
+        card = restore_report.restored_card(item_id, mode) or card
 
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",

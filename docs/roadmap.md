@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.187.0](https://github.com/dgahagan/shelf/releases/tag/v0.187.0) | **Find what you have not read yet.** A new choice **Unread** in the Status filter, also for films and games. |
 | [0.186.0](https://github.com/dgahagan/shelf/releases/tag/v0.186.0) | **Small faults fixed.** Photo Intake, wishes with two copies, series pages and magazine scans got more careful. |
 | [0.185.0](https://github.com/dgahagan/shelf/releases/tag/v0.185.0) | **Kavita.** The ebooks of a Kavita server appear in Shelf by themselves, each with a button that opens it there. |
 | [0.184.0](https://github.com/dgahagan/shelf/releases/tag/v0.184.0) | **Contents of an issue.** List the articles of a magazine or journal; the search finds the issue by them. |
 | [0.183.0](https://github.com/dgahagan/shelf/releases/tag/v0.183.0) | **Magazine and journal issues by hand.** Add an issue without a barcode, and correct its publication, volume, number and dates. |
-| [0.182.0](https://github.com/dgahagan/shelf/releases/tag/v0.182.0) | **Know what an update brings.** Before an update, Shelf shows the notes of every version you would get. After it, the bell says so. |
 ---
 
 ## Suggesting something

@@ -116,7 +116,7 @@ async def file_game(request: Request, templates, *, metadata: dict | None, fallb
             **({"title": game_title,
                 "authors": metadata.get("developer") if metadata else None,
                 "cover_path": cover_path}
-               if status != "restored" else restore_report.restored_card(item_id)),
+               if status != "restored" else restore_report.restored_card(item_id, mode)),
             "item_id": item_id,
             "source": source, "media_type_label": i18n.gettext("Video Game"), "media_type": "video_game",
             # T5 renders these; T4 only has to carry them.

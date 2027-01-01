@@ -43,8 +43,8 @@ own conflict rule, and getting one wrong raises ``IntegrityError`` mid-merge:
 from dataclasses import dataclass
 import json
 
-from app import household
-from app.services import (borrow_requests, covers, fill_sessions, gifts, item_contents, item_copies, item_write,
+from app import household, i18n
+from app.services import (borrow_requests, borrowings, covers, fill_sessions, gifts, item_contents, item_copies, item_write,
                           kavita_records, komga_records, lists, periodical_records, player_limits, reading, romm_records,
                           series_defaults, series_names, trip,
                           up_next)
@@ -504,6 +504,8 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     contents follow in every case, behind the ones the kept item has
     (``item_contents.reparent``).
 
+    What the library borrowed follows with its history (``borrowings.reparent``).
+
     ``borrow_requests`` are moved, pending and decided alike
     (``_reparent_requests``). A pending request is a person waiting on an
     answer; losing it to the cascade would leave them waiting with nobody
@@ -517,6 +519,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     db.execute("UPDATE audit_entries SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
     fill_sessions.reparent(db, keep_id, other_id)
     db.execute("UPDATE checkouts SET item_id = ? WHERE item_id = ?", (keep_id, other_id))
+    borrowings.reparent(db, keep_id, other_id)
     _reparent_requests(db, keep_id, other_id)
     _reparent_tags(db, keep_id, other_id)
     _reparent_state(db, keep_id, other_id)
@@ -590,6 +593,43 @@ def asks_own_each(objects) -> bool:
     objects = list(objects)
     return len(objects) > 1 and any(
         not o["has_copy"] and o["location_id"] is None for o in objects)
+
+
+def hides_borrowed_copy(db, borrowed_id: int, item_ids) -> bool:
+    """Whether this merge would leave the place of a borrowed object as one of ours.
+
+    The kept item is owned when any record was, so **Returned** leaves its copies
+    alone, and no column says which copy is the borrowed one. So a borrowed record
+    with a copy may not join an owned one while its loan is open. Nor may one whose
+    location would become the merged item's, because no owned record has a copy or a
+    location. A borrowed record that is owned already takes part like any other.
+    """
+    rows = {r["id"]: r for r in db.execute(
+        "SELECT i.id, i.owned, i.location_id, "
+        "EXISTS (SELECT 1 FROM copies_live c WHERE c.item_id = i.id) AS has_copy "
+        "FROM items_live i WHERE i.id IN (SELECT value FROM json_each(?))", (json.dumps(list(item_ids)),))}
+    borrowed = rows[borrowed_id]
+    ours = [r for r in rows.values() if r["owned"]]
+    if borrowed["owned"] or not ours:
+        return False
+    return bool(borrowed["has_copy"]) or (borrowed["location_id"] is not None and not any(
+        r["has_copy"] or r["location_id"] is not None for r in ours))
+
+
+def borrowed_refusal(db, item_ids) -> str | None:
+    """Why these items cannot be merged while one of them is borrowed, or None."""
+    borrowed = sorted(borrowings.borrowed_ids(db, item_ids))
+    titles = {row["id"]: row["title"] for row in db.execute(
+        f"SELECT id, title FROM items_live WHERE id IN ({','.join('?' for _ in borrowed)})", borrowed)}
+    if len(borrowed) > 1:
+        return i18n.gettext("Cannot merge items that are both borrowed: %(titles)s. Return one first.") % {
+            "titles": ", ".join(f'"{titles[item_id]}"' for item_id in borrowed)}
+    for item_id in borrowed:
+        if hides_borrowed_copy(db, item_id, item_ids):
+            return i18n.gettext(
+                "Cannot merge \"%(title)s\" while it is borrowed: Shelf could not tell its copy from yours. "
+                "Press Returned first.") % {"title": titles[item_id]}
+    return None
 
 
 def give_each_a_copy(db, item_ids) -> None:

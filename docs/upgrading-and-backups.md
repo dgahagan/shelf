@@ -58,6 +58,25 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.188.0
+
+**Shelf can note what you borrowed**, on the edit form of an item. Nothing is marked
+after the upgrade: Shelf cannot tell which items you had only borrowed. See
+[Lending → What you borrowed](user-guide/lending.md#what-you-borrowed).
+
+**New messages.** If a notification URL is saved, Shelf now also sends a reminder
+three days before a due date, for the loans you made too. Each due date is announced
+once, so the first message can name several loans at once. Set **Remind before the due
+date (days)** to 0 under Settings → Library → **Lending** to turn it off. The notice
+bell shows these loans as well.
+
+**No loan message is sent before 08:00** in the server's time zone. Before, one could
+arrive soon after midnight. A program that reads the message: a digest with nothing but
+overdue loans you made has the same text as before, any other one has headings.
+
+**Migrations run on first start.** They add an empty table, `borrowings`, and an empty
+column to the loans. No item and no loan changes.
+
 ### After upgrading to 0.184.0
 
 **A magazine or journal can list its articles**, and the search in Browse finds an
@@ -1477,6 +1496,8 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
 - **Reading goals** — set this year's again on Stats after a move.
 - **Up Next lists** (`user_up_next`) — add the items again from their pages
   after a move.
+- **What you borrowed** (`borrowings`) — the items arrive as not owned. Note the
+  loans that are still open again.
 - **The packing list** (`trip_items`) — it is for one trip. Choose the books
   again on the [Trip list](user-guide/trip-list.md) page.
 - **The record of tags you removed from an item** (`item_tags_removed`) — it keeps

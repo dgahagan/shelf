@@ -238,7 +238,7 @@ def test_label_scope_excludes_the_hidden_copy(db, hidden):
 
 
 def test_duplicates_count_only_the_live_copy(db, hidden):
-    copies, rooms, _tags, _loans = duplicates._card_facts(
+    copies, rooms, _tags, _loans, _borrowed = duplicates._card_facts(
         db, {hidden["item_a"], hidden["item_c"]})
     assert copies == {hidden["item_a"]: 1}
     assert rooms == {hidden["item_a"]: ["Cedar Loft Annex"]}

@@ -178,7 +178,7 @@ def _intake_configured() -> bool:
 FEATURES: dict[str, Feature] = {
     "lending": Feature(
         label=N_("Lending"),
-        description=N_("Lend items to borrowers, track loans and send overdue reminders."),
+        description=N_("Lend items to borrowers, note what you borrowed, and get reminders."),
         profile="standard",
         scan_modes=("lend", "return"),
         job="loan_reminders",
@@ -186,7 +186,7 @@ FEATURES: dict[str, Feature] = {
         # The probe counts this library's loans, but the reminders stop in every
         # library. The other libraries' numbers are not for this page.
         always_warn=N_("Turning off Lending pauses overdue reminders in every library."),
-        modules=("app.routers.checkouts", "app.routers.borrow_requests"),
+        modules=("app.routers.checkouts", "app.routers.borrow_requests", "app.routers.borrowings"),
         routes=(("GET", "/api/v1/loans"), ("GET", "/api/v1/borrowers"),
                 ("POST", "/api/v1/items/{item_id}/lend"), ("POST", "/api/v1/items/{item_id}/return")),
         nav_tabs=("borrow_requests",),

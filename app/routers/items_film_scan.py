@@ -343,7 +343,7 @@ async def file_film(request: Request, templates, *, metadata: dict, source: str,
             "status": status, "isbn": upc_norm,
             **({"title": metadata["title"], "authors": metadata.get("authors"),
                 "cover_path": cover_path}
-               if status != "restored" else restore_report.restored_card(item_id)),
+               if status != "restored" else restore_report.restored_card(item_id, mode)),
             "item_id": item_id,
             "source": source, "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)),
             "media_type": media_type,

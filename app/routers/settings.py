@@ -308,6 +308,7 @@ def _card_answer(request: Request, refusal: str | None = None):
 async def update_lending_settings(
     request: Request,
     lending_overdue_days: str = Form("28"),
+    lending_remind_days: str = Form(""),
     notify_url: str = Form(""),
     notify_format: str = Form("ntfy"),
     clear_notify_url: str = Form(""),
@@ -318,11 +319,19 @@ async def update_lending_settings(
     entire fixed key list from the form, so posting a partial form there
     would blank the integration credentials.
     """
+    from app.services import loan_reminders
     from app.services.notify import FORMATS, validate_url
 
     days = numbers.whole(lending_overdue_days.strip() or "28", 0, checkouts.MAX_OVERDUE_DAYS)
     if days is None:
         return _card_answer(request, i18n.gettext("Overdue days must be a whole number from 0 to 36,500"))
+    # A page that was open during the update has no such field, and changes nothing.
+    ahead = None
+    if "lending_remind_days" in await request.form():
+        ahead = numbers.whole(lending_remind_days.strip() or str(loan_reminders.DEFAULT_DAYS),
+                              0, loan_reminders.MAX_DAYS)
+        if ahead is None:
+            return _card_answer(request, i18n.gettext("Reminder days must be a whole number from 0 to 60"))
     fmt = (notify_format or "").strip()
     if fmt not in FORMATS:
         return _card_answer(request, i18n.gettext("Unknown notification format"))
@@ -339,6 +348,8 @@ async def update_lending_settings(
             ("notify_format", fmt),
         ]:
             _upsert_setting(db, key, value, cleared=clear_notify_url == "on" and key == "notify_url")
+        if ahead is not None:
+            _upsert_setting(db, loan_reminders.DAYS_KEY, str(ahead))
     return _card_answer(request)
 
 

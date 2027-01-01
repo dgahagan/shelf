@@ -40,7 +40,7 @@ from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_items_fields
 from app.services.item_write import update_item_fields as update_item_fields  # the two cover pickers call it here
 from app.services import item_write  # promote_wishlisted (scan) — call through the module (patchable)
-from app.services import fill_sessions, lists, private_guard, series_defaults
+from app.services import borrowings, fill_sessions, lists, private_guard, series_defaults
 
 logger = logging.getLogger(__name__)
 
@@ -457,7 +457,8 @@ def _duplicate_card(request: Request, templates, code: str, log_type: str, exist
     `on_wishlist`, read in ONE statement so both describe one snapshot: two
     reads let a rival commit between them compose a pair the write funnel
     forbids (codex-D1). `series_location` is set for a bought wish that now is at
-    the default location of its series. A row trashed since the guard reads as neither.
+    the default location of its series. `borrowed` is the open loan of an item the
+    library borrowed, which is why the scan did not make it owned. A row trashed since the guard reads as neither.
 
     In a Shelf Fill claim, a decision someone else made meanwhile raises
     (`fill_sessions.check_claim`) before the scan is logged.
@@ -472,6 +473,7 @@ def _duplicate_card(request: Request, templates, code: str, log_type: str, exist
             "LEFT JOIN locations_live l ON l.id = i.location_id WHERE i.id = ?",
             (existing["id"],),
         ).fetchone()
+        borrowed = borrowings.open_loan(db, existing["id"])
         from_series = bool(promoted and row and row["location_name"] and feature_enabled("series")
                            and series_defaults.default_location(db, row["series_name"] or "") == row["location_id"])
     return templates.TemplateResponse(
@@ -480,6 +482,7 @@ def _duplicate_card(request: Request, templates, code: str, log_type: str, exist
          "also_in": _also_in(request, **key),
          "owned": bool(row and row["owned"]), "on_wishlist": bool(row and row["wishlisted"]),
          "series_location": row["location_name"] if from_series else None,
+         "borrowed": borrowed, "wishlist_scan": mode == "wishlist",
          **(extra or {})},
     )
 

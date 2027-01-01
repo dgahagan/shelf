@@ -234,7 +234,7 @@ async def restore_item(
     return templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {"status": "restored", "isbn": isbn, "item_id": item_id,
-         **restore_report.restored_card(item_id)},
+         **restore_report.restored_card(item_id, mode)},
     )
 
 

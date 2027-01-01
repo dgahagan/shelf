@@ -87,7 +87,7 @@ from app.services import release_notes
 from app.services import update_check
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_browse, items_common, item_contents, item_copies, copy_departures, items_covers, items_covers_bulk, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, series_tags, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, kavita, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, api_v1_write, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip, scan_check
+from app.routers import pages, items, items_browse, items_common, item_contents, item_copies, copy_departures, items_covers, items_covers_bulk, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, borrowings, valuation, hardcover, store, series, series_tags, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, kavita, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, api_v1_write, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip, scan_check
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -1115,7 +1115,10 @@ _LOAN_REMINDER_INTERVAL = 86400  # at most one digest per day
 
 
 async def check_loan_reminders() -> bool:
-    """One reminder pass (Households 2b, D19). Each overdue loan goes to at
+    """One reminder pass (Households 2b, D19), for loans that are due soon or
+    overdue, both what a library lent and what it borrowed
+    (`services/loan_reminders`). Nothing is sent before 08:00 on the server's
+    clock. "The lender" below is the person who recorded the loan. Each loan goes to at
     most one digest: its lender's own when the lender has a saved notify URL
     and is still an owner or member of the loan's library; else the
     server-wide one, but only when a server admin is an owner or member of
@@ -1124,13 +1127,15 @@ async def check_loan_reminders() -> bool:
     hours gets nothing, and their loans do not fall through to the
     server-wide digest. The server-wide stamp throttles only the server-wide
     send. A lender's digest is in the lender's language, the server-wide one
-    in the server's (`i18n.library_locale`). Returns True when at least one
+    in the server's (`i18n.library_locale`). A loan due soon is marked as
+    announced only after its digest went out. Returns True when at least one
     digest was sent."""
-    if not feature_enabled("lending"):
+    from app.services import loan_reminders
+
+    if not feature_enabled("lending") or loan_reminders.too_early():
         return False
 
     from app.database import get_setting
-    from app.routers.checkouts import get_overdue_loans
     from app.services import notify, notify_text, user_settings
     from app.services.notify import send_notification
 
@@ -1150,27 +1155,27 @@ async def check_loan_reminders() -> bool:
         ).fetchone()
         server_due = _due(last["value"] if last else None)
 
-    # The overdue read is per household, each on its own scoped connection.
-    overdue = []  # (household id, loan)
+    # The loans are read per household, each on its own scoped connection.
+    found = []  # (household id, loan)
     for hid in _household_ids():
         try:
             with household.household_scope(hid), get_db() as db:
-                overdue.extend((hid, loan) for loan in get_overdue_loans(db))
+                found.extend((hid, loan) for loan in loan_reminders.find(db))
         except Exception:
             logger.exception("Loan reminder read failed for household %d", hid)
 
-    if not overdue:
+    if not found:
         return False
 
     # Routing: memberships and settings by user id, and which libraries the
     # server-wide URL may reach, on an unscoped connection closed before any
     # send (G3).
-    lenders = {loan.get("lent_by") for _, loan in overdue if loan.get("lent_by")}
+    lenders = {loan["person"] for _, loan in found if loan["person"]}
     routes = {}  # lender id -> {"url", "fmt", "locale", "due", "loans"}
     member_of = set()
     with get_db() as db:
         reaches = {
-            hid for hid in {h for h, _ in overdue}
+            hid for hid in {h for h, _ in found}
             if notify.server_wide_reaches(db, hid)
         }
         for uid in sorted(lenders):
@@ -1192,15 +1197,23 @@ async def check_loan_reminders() -> bool:
             )
 
     server_loans = []
-    for hid, loan in overdue:
-        uid = loan.get("lent_by")
+    for hid, loan in found:
+        uid = loan["person"]
         if uid in routes and (uid, hid) in member_of:
-            routes[uid]["loans"].append(loan)
+            routes[uid]["loans"].append((hid, loan))
         elif hid in reaches:
-            server_loans.append(loan)
+            server_loans.append((hid, loan))
         # else: no route and no server admin in that library — no digest.
 
-    # (stamp writer, count) for each digest that went out; stamped after the
+    def _announced(loans) -> None:
+        # After the 24-hour stamp, not before: if this fails, the loans due soon
+        # are named again tomorrow. The other way round they would be sent again
+        # every five minutes. One library at a time, each in its own scope.
+        for hid in sorted({h for h, _ in loans}):
+            with household.household_scope(hid), get_db() as db:
+                loan_reminders.mark(db, [loan for h, loan in loans if h == hid])
+
+    # The size of each digest that went out; stamped after the
     # read connections above are closed, logged after the stamp (G3).
     sent = []
     for uid in sorted(routes):
@@ -1212,17 +1225,18 @@ async def check_loan_reminders() -> bool:
         # or the server-wide digest (diff review B1). Logged outside the
         # stamp's connection (G3).
         try:
-            title, body = notify_text.overdue_loans(r["locale"], r["loans"])
+            title, body = notify_text.loan_digest(r["locale"], [loan for _, loan in r["loans"]])
             if await send_notification(r["url"], title, body, r["fmt"]):
                 with get_db() as db:
                     user_settings.put(db, uid, "loan_reminder_last_sent", str(now))
                 sent.append(len(r["loans"]))
+                _announced(r["loans"])
         except Exception as exc:
             # Type name only (G76): an httpx error's text can carry the URL.
             logger.warning("Loan reminder for lender %d failed: %s", uid, type(exc).__name__)
 
     if server_loans and url and server_due:
-        title, body = notify_text.overdue_loans(i18n.library_locale(), server_loans)
+        title, body = notify_text.loan_digest(i18n.library_locale(), [loan for _, loan in server_loans])
         if await send_notification(url, title, body, fmt):
             with get_db() as db:
                 db.execute(
@@ -1231,14 +1245,15 @@ async def check_loan_reminders() -> bool:
                     (str(now), str(now)),
                 )
             sent.append(len(server_loans))
+            _announced(server_loans)
 
     for count in sent:
-        logger.info("Loan reminder digest sent (%d overdue)", count)
+        logger.info("Loan reminder digest sent (%d loans)", count)
     return bool(sent)
 
 
 async def _periodic_loan_reminders():
-    """Background task: check for overdue loans and send the daily digest."""
+    """Background task: check the loans that are due and send the daily digest."""
     while True:
         await asyncio.sleep(300)  # check every 5 minutes
         try:
@@ -1715,8 +1730,8 @@ class _BorrowNav:
     `.borrowing` — whether the account menu shows the Borrowing link
     (decision 1). False with Lending off; true with no query for a viewer or
     for a user in more than one library; otherwise whether this library holds
-    a request by the user or a borrower linked to them, read on the same
-    connection as the count.
+    a request by the user, a borrower linked to them, or an item borrowed from
+    outside (#368), read on the same connection as the count.
 
     A failed read logs one warning and answers 0 / false: a count never fails a
     page. No module-level cache (G13) and no Jinja global (G92).
@@ -1742,12 +1757,12 @@ class _BorrowNav:
         self._loaded = True
         if not self._decides():
             return
-        from app.services import borrow_requests as br
+        from app.services import borrow_requests as br, borrowings as loans_in
         try:
             with get_db() as db:
                 self._pending = br.pending_count(db)
                 if self._single_library():
-                    self._rows = br.has_borrowing_rows(db, self._user["id"])
+                    self._rows = br.has_borrowing_rows(db, self._user["id"]) or loans_in.has_open(db)
         except Exception:
             logger.warning("Could not read the borrow-request count", exc_info=True)
             self._pending, self._rows = 0, False
@@ -2064,6 +2079,7 @@ app.include_router(settings.router)
 app.include_router(sync.router)
 app.include_router(checkouts.router)
 app.include_router(borrow_requests.router)
+app.include_router(borrowings.router)
 app.include_router(borrow_requests.page_router)
 app.include_router(gifts.router)
 app.include_router(gifts.page_router)

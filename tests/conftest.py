@@ -144,6 +144,15 @@ def tmdb_tv_calls(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def midday(monkeypatch):
+    """Loan reminders wait for 08:00 on the server's clock, and the suite may run
+    at night. A test of that rule patches `local_hour` itself."""
+    from app.services import loan_reminders
+
+    monkeypatch.setattr(loan_reminders, "local_hour", lambda: 12)
+
+
+@pytest.fixture(autouse=True)
 def update_check_calls(monkeypatch):
     """Keep the unit suite offline for the update check.
 
@@ -1051,6 +1060,7 @@ H1_MARKERS = (
     "MARKH1KOMGA", "MARKH1ROMM", "MARKH1MBID", "MARKH1INVITE", "MARKH1REQ",
     "MARKH1ENTRY", "MARKH1SEARCH", "MARKH1FILL", "MARKH1FILLSHELF", "MARKH1FILLCODE",
     "MARKH1BC",  # a copy barcode; seeded since 09188b4a, never in the census
+    "MARKH1LENDER",  # who lent the library an item (#368)
     "MARKH1ARTICLE",  # an article of an issue (#312)
     "MARKH1READER",  # a managed reader's name (managed readers, T9)
 )
@@ -1106,6 +1116,10 @@ def two_households(client):
                 "INSERT INTO checkouts (item_id, borrower_id, due_date) "
                 "VALUES (?, ?, date('now', '-60 days')) RETURNING id",
                 (k["item"], k["borrower"])).fetchone()[0]
+            k["borrowing"] = db.execute(
+                "INSERT INTO borrowings (item_id, lender, borrowed_on, due_date) "
+                "VALUES (?, ?, date('now'), date('now', '+300 days')) RETURNING id",
+                (k["other_item"], f"MARK{tag}LENDER")).fetchone()[0]
             db.execute("INSERT INTO series_meta (name, description, household_id) VALUES (?, ?, ?)",
                        (f"MARK{tag}SERIES", f"MARK{tag}NOTE", hid))
             k["watch"] = db.execute(

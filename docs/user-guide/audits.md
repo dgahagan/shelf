@@ -66,7 +66,9 @@ are expected nowhere. Use it to walk the whole house in one audit, changing
 the location as you go from room to room. The audit strip says **Scanning at**
 the selected location, so you can see where the next scan will file the book.
 
-Neither kind expects a copy that [has left](items.md#when-a-copy-leaves).
+Neither kind expects a copy that [has left](items.md#when-a-copy-leaves). A
+[borrowed](lending.md#what-you-borrowed) item with a location is expected like any
+other, until you return it.
 
 ## The report
 

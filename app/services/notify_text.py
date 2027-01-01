@@ -54,6 +54,41 @@ def overdue_loans(loans: list[dict]) -> tuple[str, str]:
     return _title(what), "\n".join(lines)
 
 
+def _loan_line(loan: dict) -> str:
+    """`Dune — City library, due 2027-01-25`. A lender may be unnamed."""
+    if loan["part"] == "lent_overdue" and not loan.get("due_date"):
+        return i18n.ngettext("%(title)s — %(borrower)s (%(num)s day out)",
+                             "%(title)s — %(borrower)s (%(num)s days out)", loan["days_out"]) % {
+            "title": loan["title"], "borrower": loan["borrower_name"], "num": loan["days_out"]}
+    name = loan.get("borrower_name") or loan.get("lender")
+    if name:
+        return i18n.gettext("%(title)s — %(name)s, due %(date)s") % {
+            "title": loan["title"], "name": name, "date": loan["due_date"]}
+    return i18n.gettext("%(title)s — due %(date)s") % {"title": loan["title"], "date": loan["due_date"]}
+
+
+@_spoken
+def loan_digest(loans: list[dict]) -> tuple[str, str]:
+    """The daily digest of `loan_reminders.find`: up to four parts, each under its
+    heading. With nothing but overdue lent loans it is `overdue_loans`, word for
+    word: a program may read that text. Like that one it names no library."""
+    if all(loan["part"] == "lent_overdue" for loan in loans):
+        return overdue_loans.__wrapped__(loans)
+    parts = []
+    for part, heading in (
+        ("borrowed_soon", i18n.gettext("Bring back soon")),
+        ("borrowed_overdue", i18n.gettext("Bring back, overdue")),
+        ("lent_soon", i18n.gettext("Lent, due soon")),
+        ("lent_overdue", i18n.gettext("Lent, overdue")),
+    ):
+        lines = [_loan_line(loan) for loan in loans if loan["part"] == part]
+        if lines:
+            parts.append("\n".join([f"{heading}:", *lines]))
+    n = len(loans)
+    what = i18n.ngettext("%(num)s loan reminder", "%(num)s loan reminders", n) % {"num": n}
+    return _title(what), "\n\n".join(parts)
+
+
 @_spoken
 def price_drops(drops: list[dict], library: str | None = None) -> tuple[str, str]:
     """The price-drop digest. Each drop is `{"title", "previous", "price"}`.

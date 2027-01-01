@@ -29,7 +29,7 @@ from tests.conftest import (
 )
 
 BUILD = Build("1.0.0", True, ())
-ALL = {"requests", "overdue", "price", "releases", "updated", "version", "trash", "covers"}
+ALL = {"requests", "overdue", "lent_soon", "borrowed", "price", "releases", "updated", "version", "trash", "covers"}
 SERVER = {"updated", "version"}
 
 
@@ -61,6 +61,17 @@ def _loan(due=None, out=1, hid=1, title="Lent"):
             "VALUES (?, ?, datetime('now', ?), "
             + ("NULL)" if due is None else "date('now', 'localtime', ?))"),
             (_item(db, title, hid), borrower, f"-{out} days") + (() if due is None else (f"{due} days",)),
+        ).lastrowid
+
+
+def _borrowing(due=None, since=1, hid=1, title="Borrowed"):
+    """Something the library borrowed `since` days ago, due `due` days from today."""
+    with _seed() as db:
+        return db.execute(
+            "INSERT INTO borrowings (item_id, lender, borrowed_on, due_date) "
+            "VALUES (?, 'City library', date('now', 'localtime', ?), "
+            + ("NULL)" if due is None else "date('now', 'localtime', ?))"),
+            (_item(db, title, hid, owned=0), f"-{since} days") + (() if due is None else (f"{due} days",)),
         ).lastrowid
 
 
@@ -123,6 +134,8 @@ def everything(people):
     """One of each notice in library 1."""
     _request(people["viewer"])
     _loan(due=-3)
+    _loan(due=1, out=9)
+    _borrowing(due=1, since=9)
     _drop()
     _release()
     _version()
@@ -196,9 +209,11 @@ class TestWho:
         assert notices.kinds({"id": 1, "role": None, "household_id": None, "is_server_admin": True}) == frozenset()
 
     @pytest.mark.parametrize("feature,gone,function", [
-        ("lending", {"requests", "overdue"}, "app.services.borrow_requests.actionable_summary"),
-        ("lending", {"requests", "overdue"}, "app.services.borrow_requests.any_actionable_after"),
-        ("lending", {"requests", "overdue"}, "app.services.notices._overdue"),
+        ("lending", {"requests", "overdue", "lent_soon", "borrowed"}, "app.services.borrow_requests.actionable_summary"),
+        ("lending", {"requests", "overdue", "lent_soon", "borrowed"}, "app.services.borrow_requests.any_actionable_after"),
+        ("lending", {"requests", "overdue", "lent_soon", "borrowed"}, "app.services.notices._overdue"),
+        ("lending", {"requests", "overdue", "lent_soon", "borrowed"}, "app.services.notices._lent_soon"),
+        ("lending", {"requests", "overdue", "lent_soon", "borrowed"}, "app.services.notices._borrowed"),
         ("price_alerts", {"price"}, "app.services.price_alerts.recent_drops"),
         ("release_radar", {"releases"}, "app.services.release_radar.iter_recent"),
         ("hardcover", {"releases"}, "app.services.release_radar.iter_recent")])
@@ -239,6 +254,8 @@ class TestWho:
 @pytest.mark.parametrize("kind,seed", [
     ("requests", lambda p, n: _request(p[("viewer", "chief")[n]])),
     ("overdue", lambda p, n: _loan(due=-3)),
+    ("lent_soon", lambda p, n: _loan(due=2)),
+    ("borrowed", lambda p, n: _borrowing(due=(2, -3)[n])),
     ("price", lambda p, n: _drop(f"Wanted {n}")),
     ("releases", lambda p, n: _release(n)),
     ("version", lambda p, n: _version(f"2.{n}.0"))])
@@ -270,6 +287,8 @@ def test_what_each_entry_holds(people, everything):
     assert entries == {
         "requests": {"new": True, "path": "/borrow-requests", "count": 1},
         "overdue": {"new": True, "path": "/browse?lent_out=1", "count": 1},
+        "lent_soon": {"new": True, "path": "/browse?lent_out=1", "count": 1},
+        "borrowed": {"new": True, "path": "/borrowing", "count": 1},
         "releases": {"new": True, "path": "/upcoming", "count": 1},
         "updated": {"new": True, "path": "/settings/version#releases", "version": "1.0.0"},
         "version": {"new": True, "path": "/settings/version#updates", "version": "2.0.0", "running": "1.0.0"},
@@ -580,7 +599,7 @@ def test_a_page_load_never_asks_the_slow_reads(people, everything, monkeypatch):
     assert _new(people["boss"]) is True
     with _seed() as db:
         yesterday = db.execute("SELECT strftime('%Y-%m-%d %H:%M:%f', 'now', '-1 day')").fetchone()[0]
-    _put(people["boss"], json.dumps({**_GOOD, "at": yesterday}))
+    _put(people["boss"], json.dumps({**_GOOD, "borrowed": 10**6, "lent_soon": 10**6, "at": yesterday}))
     _put(people["boss"], "9.0.0", "bell_seen_version")
     _put(people["boss"], "1.0.0", "bell_seen_update")
     assert _new(people["boss"]) is False
@@ -631,6 +650,8 @@ class TestOpenRoute:
         assert _listed(resp.text) == {
             "requests": ("1 borrow request is waiting for an answer.", True),
             "overdue": ("1 loan is overdue.", True),
+            "lent_soon": ("1 loan is due back to you soon.", True),
+            "borrowed": ("1 borrowed item is due soon or overdue.", True),
             "price": ("Wanted: $20.00 → $10.00", True),
             "releases": ("1 new volume was announced in the last 14 days.", True),
             "updated": ("Shelf was updated to 1.0.0.", True),
@@ -673,7 +694,7 @@ class TestOpenRoute:
         monkeypatch.setattr(version, "_build", BUILD)
         html = _post(as_("boss")).text
         links = re.findall(r'href="([^"]*)"', html)
-        assert len(links) == 8 and all(link.startswith(f"{with_base_path}/") for link in links)
+        assert len(links) == 10 and all(link.startswith(f"{with_base_path}/") for link in links)
 
     def test_a_viewer_is_refused(self, as_, everything, people):
         assert _post(as_("viewer"), follow_redirects=False).status_code == 403
@@ -746,7 +767,7 @@ class TestOpenRoute:
         monkeypatch.setattr(features, "_flags", outside(real_flags))
         monkeypatch.setattr(version, "current", outside(real_build))
         features.invalidate_cache()
-        assert len(_listed(_post(as_("boss")).text)) == 7  # 1.0.0 does not run, so no "updated"
+        assert len(_listed(_post(as_("boss")).text)) == 9  # 1.0.0 does not run, so no "updated"
 
 
 # --- One render's bell. ---

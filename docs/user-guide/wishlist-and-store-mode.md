@@ -6,7 +6,7 @@ The wishlist is a list of items you want. Owning and wishing are separate
 things, so an item is in one of three states: **owned**, **on your
 wishlist**, or **neither** — tracked in your catalogue (say, a book you read
 from the library) without being owned or wanted. An owned item is never on
-the wishlist.
+the wishlist. One you [borrowed](lending.md#what-you-borrowed) can be.
 
 Put an item on the wishlist by:
 

@@ -1,13 +1,15 @@
 # Lending
 
-Shelf tracks who has what, nags you when it's late, and keeps the history.
+Shelf tracks who has what, nags you when it's late, and keeps the history. It
+also notes [what you borrowed](#what-you-borrowed) from somebody else.
 A viewer of your library can also ask to borrow an item, and you approve or
 decline the request.
 
 Lending can be turned off in Settings → **Features**. While it is off, your
 loans, borrowers and borrow requests are kept and overdue reminders pause. The
 item page's Lending panel and its **Request to borrow** control, the
-**Loaned** and **Overdue** badges, Home's **Lent out** tile, Browse's **Lent
+**Loaned**, **Overdue** and **Borrowed** badges, the **Borrowed** box on the edit
+form, Home's **Lent out** tile, Browse's **Lent
 Out** filter, and the **Borrow requests** and **Borrowing** pages disappear,
 and Scan offers no **Lend** or **Return** mode. The **Borrowers** card in
 Settings still lists names, but cannot add or remove them. Turning it back on
@@ -35,7 +37,61 @@ borrower and its loans stay, as a plain name.
 
 On **Scan**, switch to **Lend**, pick the borrower, optionally set a due date,
 and scan each item. Switch to **Return** and scan to check back in. No
-scanner handy? The item page has **Lend** / **Check in** buttons too.
+scanner handy? The item page has **Lend** / **Check in** buttons too, and
+**Change date** sets a new due date while the item is out, or none.
+
+## What you borrowed
+
+For a book from a friend or a public library. It is in your catalogue, but it is
+not yours.
+
+**Note it.** Add the item as usual, open its edit form and tick **Borrowed**. That
+unticks **I own this item**: an item cannot be both. **Borrowed from** takes a
+name, and suggests the ones you used before. **Due back** takes a date. Both may
+stay empty. The loan starts on the day you save it.
+
+**If it is on your wishlist**, do not scan it. Open it from the wishlist and tick
+**Borrowed**, and it stays on the list. An Add scan means that you bought it, so it
+would leave the wishlist.
+
+**See it.** Browse marks the item **Borrowed**, and **Bring back** once the due date
+has passed. Its page says from whom it is, since when, and when it is due.
+Account menu → **Borrowing** lists everything this library borrowed, the first due
+date on top. Every member of the library can see that list, viewers too, but not
+the lines of [private items](users-and-roles.md#private-items). Only owners and
+members can change it.
+
+**Change the date.** Press **Change date** on the item's page or on the Borrowing
+page, for example after a renewal. An empty date means no due date.
+
+**Bring it back.** Press **Returned**, or untick **Borrowed** in the edit form. The
+item stays in your catalogue with its reading history. It loses its location,
+because it is no longer on your shelf, so an [audit](audits.md) does not look for
+it there. If it has several copies, all of them lose their location. The page keeps
+the old loan under **Borrowed before**. If you ticked the box by mistake, press **It was never borrowed** instead: the loan is deleted and
+the location stays.
+
+**Be reminded.** Shelf can send a message before the due date, and every day after
+it. See [Reminders](#reminders). The [notice bell](home.md#the-notice-bell) shows it
+too.
+
+**If you buy it**, tick **I own this item**. The loan ends today, and the location
+stays. A bulk edit or a CSV import that marks the item as owned does the same.
+
+**Nothing makes it yours by itself.** While it is borrowed, an Add scan and Shelf
+Fill leave it borrowed, also when it is on your wishlist, and the result names the
+lender. Shelf Fill still gives it its place on the shelf. It is not in the
+valuation, not in the owned numbers of the statistics, not on a share page of your
+collection, and Store Mode does not call it yours.
+
+Two records that are both borrowed cannot be merged: return one first. Merging a
+borrowed record with one you own keeps the loan open, because the copy still has to
+go back. Shelf refuses that if the borrowed record has a copy of its own: later it
+could not tell that copy from yours. Press **Returned** first. The merged item then
+still lists the returned copy, without a location; you can remove it there.
+
+The portable archive and the CSV export do not carry these loans. A database backup
+does.
 
 ## Borrow requests
 
@@ -108,8 +164,9 @@ were approved, declined or cancelled, with any reply.
 
 ### The Borrowing page
 
-Account menu → **Borrowing** is the borrower's side. It lists, for every
-library you belong to, the one you are looking at included:
+Account menu → **Borrowing** starts with what the library you are looking at
+[borrowed from somebody else](#what-you-borrowed). Below that is your own side. It
+lists, for every library you belong to, the one you are looking at included:
 
 - **Your requests** — every pending one, then your 20 most recent decided
   ones in that library, each with its status: *Pending*, *Approved, on loan* with the due date,
@@ -120,7 +177,7 @@ library you belong to, the one you are looking at included:
 - **On loan to you** — the open loans to a borrower linked to your account,
   with the date lent, the due date and an **Overdue** mark.
 
-It shows the item's title and authors, the library's name, the dates,
+These two lists show the item's title and authors, the library's name, the dates,
 the status and the reply, and nothing else: no cover, location, link, or
 other person's name. A private item does not appear, even in a library you
 own. The one exception is a request declined because its item was hidden: it
@@ -130,7 +187,8 @@ that library's records.
 
 The menu shows **Borrowing** when you belong to more than one library, or are
 a viewer of the library you are looking at. An owner or member of only one
-library sees it once they have a request or a linked borrower there.
+library sees it once they have a request or a linked borrower there, or while the
+library has something borrowed.
 
 ### Request notifications
 
@@ -173,7 +231,25 @@ message is written in [its reader's language](#the-language-of-a-message).
 
 ## Reminders
 
-Overdue reminders go to **the person who lent the item**, when they have their
+Shelf can send a message about these loans:
+
+- **Due soon**, what you lent and what you [borrowed](#what-you-borrowed): from
+  three days before the due date. **Remind before the due date (days)** in
+  Settings → Library → Lending changes the number, for the whole server; 0 turns it
+  off, 60 is the most. Each due date is announced **once**. After **Change date**
+  the new date is announced again. A loan made today is announced tomorrow at the
+  earliest.
+- **Overdue**, what you lent and what you borrowed: every day until it is back. A
+  borrowed item without a due date is never overdue.
+
+All of them come in one message a day. It puts what you lent and what you borrowed,
+due soon and overdue, under separate headings. If it only has overdue items that you
+lent, it is a plain list. No loan message is sent before 08:00 in the server's
+time zone, which is UTC unless you set
+[`TZ`](../configuration.md#environment-variables).
+
+Reminders go to **the person who recorded the loan** (who lent the item, or ticked
+**Borrowed**), when they have their
 own notification URL. Otherwise they go to the server-wide URL, but only for
 a library that a server admin owns or is a member of:
 
@@ -183,11 +259,12 @@ a library that a server admin owns or is a member of:
   mode or by approving a borrow request, are recorded as yours, and their
   reminders come to you.
 - **The server-wide URL** — Settings → Library → **Lending** → Notification
-  URL (server admin). It gets the overdue loans that no lender's URL takes:
-  loans whose lender has no URL of their own, loans whose lender is no longer
-  an owner or member of that library, loans whose lender's account was
+  URL (server admin). It gets every loan, due soon or overdue, lent or borrowed,
+  that no person's URL takes:
+  loans recorded by somebody who has no URL of their own, who is no longer
+  an owner or member of that library, or whose account was
   deleted, and **loans made before the upgrade that added per-person
-  reminders**, which have no lender recorded. Loans brought in by a portable
+  reminders**, which have nobody recorded. Loans brought in by a portable
   archive have none either. It gets them only when **a server admin owns or
   is a member of that loan's library**. A server admin who is a viewer of the
   library, or not in it, does not count.
@@ -212,8 +289,8 @@ formats:
   values are text for a person, in the [language of its reader](#the-language-of-a-message).
 
 **Send test** (**Test** on the Account page) fires one immediately. Once
-set, a daily digest lists the overdue loans for that URL; each URL gets at
-most one a day, and only when something is overdue. Both URLs are stored
+set, a daily digest lists the loans for that URL; each URL gets at
+most one a day, and only when there is something to say. Both URLs are stored
 encrypted (an ntfy topic is effectively a secret) and are never shown again
 after you save them.
 

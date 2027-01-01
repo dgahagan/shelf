@@ -339,6 +339,7 @@ class TestLendingSettings:
         html = admin_client.get("/settings").text
         assert "Lending" in html
         assert "lending_overdue_days" in html
+        assert 'name="lending_remind_days"' in html and 'value="3"' in html.split('name="lending_remind_days"')[1][:120]
 
 
 class TestOverdueBadge:

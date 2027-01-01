@@ -1,0 +1,11 @@
+{#- Why an add did not make the item owned: the library has it on loan (#368).
+    Reads `borrowed`, the open loan, or nothing. Shown with Lending off too: the
+    rule holds there, so the card must say it. A scan for the wishlist asked for
+    nothing of the kind, so it gets the first line only. -#}
+{% if borrowed %}
+<p class="text-sm text-shelf-text wrap-anywhere" data-testid="scan-borrowed" {{ 'data-scan-more' if status == 'restored' else 'data-scan-detail' }}>
+    {%- if borrowed.lender %}{{ _('Borrowed from %(name)s', name=borrowed.lender) }}{% else %}{{ _('Borrowed') }}{% endif %}
+    {%- if borrowed.due_date %} · {{ _('due back %(date)s', date=borrowed.due_date) }}{% endif -%}
+</p>
+{% if not wishlist_scan %}<p class="text-xs text-shelf-muted">{{ _('It was not marked as owned. If you bought it, edit the item and tick “I own this item”.') }}</p>{% endif %}
+{% endif %}

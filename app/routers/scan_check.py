@@ -24,7 +24,7 @@ from app.auth import require_role
 from app.config import MEDIA_TYPES, STATUS_MEDIA_TYPES, canonical_media_type, status_labels
 from app.database import get_db
 from app.routers import items_common
-from app.services import covers, item_add, item_write, lists
+from app.services import borrowings, covers, item_add, item_write, lists
 from app.services import scan_check as tickets
 from app.services import tags as tags_svc
 
@@ -106,7 +106,9 @@ def held(request: Request, templates, *, code: str, log_type: str, holder, key: 
     scan = active(request)
     with get_db() as db:
         live = _live(db, holder["id"])
-    if live is not None and live["wishlisted"] and scan.mode != "wishlist":
+        borrowed = borrowings.open_loan(db, holder["id"])
+    # A borrowed wish is not asked about: Add would change nothing (#368).
+    if live is not None and live["wishlisted"] and borrowed is None and scan.mode != "wishlist":
         return _card(request, templates, filer="buy",
                      args={"item_id": live["id"], "code": code, "log_type": log_type, "key": key},
                      shown={**live, "code": code}, key=key, note="wish")

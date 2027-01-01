@@ -19,6 +19,7 @@ from app.services.synopsis import SYNOPSIS_MEDIA_TYPES
 from app.currency import get_currency
 from app.services import author_index
 from app.services import borrow_requests as borrow_requests_svc
+from app.services import borrowings
 from app.services import card_credits
 from app.services import collection_value
 from app.services import browse_counts
@@ -388,6 +389,8 @@ async def item_detail(
             (item_id,),
         ).fetchall()
         borrowers = db.execute("SELECT * FROM borrowers_live ORDER BY name").fetchall()
+        borrowing = borrowings.open_loan(db, item_id)
+        past_borrowings = borrowings.history(db, item_id)
 
         # Borrow requests (Lending on only). A viewer may ask for an owned item
         # that is not out; an owner or member sees how many asks wait.
@@ -522,6 +525,8 @@ async def item_detail(
             "has_personal_hardcover": has_personal_hardcover,
             "current_checkout": current_checkout,
             "checkout_history": checkout_history,
+            "borrowing": borrowing,
+            "past_borrowings": past_borrowings,
             "borrowers": borrowers,
             "can_request_borrow": can_request_borrow,
             "own_borrow_request": own_borrow_request,
@@ -577,6 +582,8 @@ async def item_edit(
         game_platforms = get_game_platforms(db)
         item_tags = tags_svc.get_item_tags(db, item_id)
         all_tags = tags_svc.get_all_tags(db, media_type=item["media_type"])
+        borrowing = borrowings.open_loan(db, item_id)
+        lenders = borrowings.lenders(db)
     # #87 T2: the edit funnel now saves a legacy checksum-invalid isbn/upc
     # unchanged rather than bouncing every save on that row (T1). Surface
     # that silently-kept state to the editor instead of leaving it invisible.
@@ -586,7 +593,7 @@ async def item_edit(
         request,
         "item_edit.html",
         {"item": item, "back": back, "media_types": MEDIA_TYPES, "game_platforms": game_platforms,
-         "locations": locations, "error": error,
+         "locations": locations, "error": error, "borrowing": borrowing, "lenders": lenders,
          "trashed_title": trashed_title,
          "item_id": item_id, "item_tags": item_tags, "all_tags": all_tags,
          "isbn_invalid": isbn_invalid, "upc_invalid": upc_invalid},

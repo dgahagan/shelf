@@ -13,6 +13,7 @@ from starlette.responses import StreamingResponse
 from app import browse_filters
 from app import background, household, i18n, next_page, numbers, row_ids
 from app.i18n import NC_
+from app.features import feature_enabled
 from app.auth import require_role, require_server_admin
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ from app.services import cover_queue as cover_queue  # the tests patch its queue
 from app.services import legacy_book
 from app.services import periodicals as periodicals_svc
 from app.services import scan_outcome
-from app.services import fill_sessions, item_contents, item_merge
+from app.services import borrowings, fill_sessions, item_contents, item_merge
 from app.services import restore_report
 from app.services import tags as tags_svc
 from app.services import item_template
@@ -802,7 +803,7 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
     # an explicitly uploaded cover still wins over the stored one.
     card = {"title": title, "authors": form.get("authors")}
     if status == "restored":  # empty when it went back to Trash meanwhile
-        card = restore_report.restored_card(item_id) or card
+        card = restore_report.restored_card(item_id, mode) or card
     if cover_path:
         card["cover_path"] = cover_path
 
@@ -1083,6 +1084,9 @@ async def merge_items(request: Request, _=Depends(require_role("admin"))):
                            % {"titles": ", ".join(f'"{t}"' for t in titles)},
             }
 
+        if message := item_merge.borrowed_refusal(db, [keep_id, *targets]):
+            return {"ok": False, "message": message}
+
         own_each = data.get("own_each") is True
         if own_each:
             item_merge.give_each_a_copy(db, [keep_id, *targets])
@@ -1199,7 +1203,9 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
             cover_content = content
             fields["cover_path"] = f"covers/{item_id}.jpg"
 
-    if not fields:
+    # Asked before the lock: a cold flag cache opens a connection (G112).
+    lending = feature_enabled("lending")
+    if not fields and not (lending and form.get("borrowed")):
         return None
 
     with get_db() as db:
@@ -1210,7 +1216,7 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
         row = db.execute(
             "SELECT isbn, upc, media_type, series_name, reading_status, date_started, "
             "date_finished, location_id, min_players, max_players, platform, disc_format, "
-            "min_age, piece_count, narrator, asin FROM items_live WHERE id = ?",
+            "min_age, piece_count, narrator, asin, owned FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
         # Missing or in Trash — a stale edit form must not write to either.
@@ -1254,7 +1260,14 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
                     "SELECT 1 FROM copies_live WHERE item_id = ?", (item_id,)).fetchone()):
             del fields["location_id"]
 
-        if not fields:
+        borrowing = None
+        if lending:
+            try:
+                borrowing = borrowings.form_change(db, row, item_id, fields, form)
+            except borrowings.Refused as e:
+                return Refusal(e.code)
+
+        if not fields and borrowing is None:
             return None
 
         # A finish before the start is the read editor's refusal too. Judged on
@@ -1316,6 +1329,11 @@ async def _save_edit(item_id: int, form) -> Refusal | None:
             if item_write.live_conflict(e):
                 return Refusal(item_write.live_conflict(e))
             raise
+
+        # After the item, so that its location is cleared last, and so that a
+        # loan of an item that was bought has already ended.
+        if borrowing is not None:
+            borrowing.apply(db, item_id)
 
         # Hardcover cares about status and the two dates, and about a rating
         # change; the post-write row carries the reader's own link (codex-R7).

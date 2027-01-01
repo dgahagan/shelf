@@ -49,6 +49,7 @@
                         <div><dt class="inline text-shelf-muted">{{ _('Copies:') }}</dt> <dd class="inline" data-dup-copies>{{ m.copy_count }}{% if m.rooms %} ({{ m.rooms|join(', ') }}){% endif %}</dd></div>
                         <div><dt class="inline text-shelf-muted">{{ _('Tags:') }}</dt> <dd class="inline">{{ m.tag_count }}</dd></div>
                         {% if m.on_loan %}<div><dd class="inline font-medium" data-dup-on-loan>{{ _('On loan') }}</dd></div>{% endif %}
+                        {% if m.borrowed %}<div><dd class="inline font-medium" data-dup-borrowed>{{ _('Borrowed') }}</dd></div>{% endif %}
                         {% for name, value in m.values if name not in ('isbn', 'upc', 'cover') %}
                         {# Synced descriptions carry HTML; show them as the item page does (test-drive Obs 1). #}
                         {% set shown = value|string|strip_html if name == 'description' else value|money if name == 'manual_value' else value|string %}

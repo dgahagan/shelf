@@ -44,6 +44,11 @@ REFUSALS = {
     "invalid_owned": ({}, {"owned": "2"}, "Owned must be on or off."),
     "invalid_visibility": ({}, {"visibility": "secret"}, "That isn't a visibility Shelf recognises."),
     "invalid_wishlisted": ({}, {"wishlisted": "2"}, "An item you own can't also be on your wishlist."),
+    "owned_borrowed": ({}, {"owned": "1", "borrowed": "1"}, "An item you own can't also be borrowed"),
+    "invalid_due_date": ({}, {"owned": "0", "borrowed": "1", "borrowed_due": "soon"},
+                         "Due back needs a valid date, or nothing."),
+    "lender_too_long": ({}, {"owned": "0", "borrowed": "1", "lender": "x" * 101},
+                        "Borrowed from can have at most 100 characters."),
     "invalid_number": ({}, {"page_count": "many"}, "A number field (year, pages"),
 }
 

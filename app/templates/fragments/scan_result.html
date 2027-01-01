@@ -271,6 +271,7 @@
         {# Status-specific detail line #}
         {% if status == 'restored' %}
         <span data-scan-detail>{{ _('Restored from Trash') }}</span>
+        {% include "fragments/scan_borrowed.html" %}
         {% elif status == 'copy_left' %}
         {# `message` is the whole sentence, built by the caller for the reader's language. #}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ message }}</p>
@@ -325,6 +326,7 @@
         </form>
         {% elif item_id %}
         <p class="text-sm text-shelf-muted">{% if on_wishlist %}{{ _('On your wishlist') }}{% else %}{{ _('In your collection, not marked owned') }}{% endif %}</p>
+        {% include "fragments/scan_borrowed.html" %}
         {% else %}
         <p class="text-sm text-shelf-muted">{{ _('Already in collection') }}</p>
         {% endif %}

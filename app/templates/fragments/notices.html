@@ -36,6 +36,8 @@
                 <span class="min-w-0 wrap-anywhere">
                     {%- if e.kind == 'requests' %}{{ ngettext('%(num)s borrow request is waiting for an answer.', '%(num)s borrow requests are waiting for an answer.', e.count) }}
                     {%- elif e.kind == 'overdue' %}{{ ngettext('%(num)s loan is overdue.', '%(num)s loans are overdue.', e.count) }}
+                    {%- elif e.kind == 'lent_soon' %}{{ ngettext('%(num)s loan is due back to you soon.', '%(num)s loans are due back to you soon.', e.count) }}
+                    {%- elif e.kind == 'borrowed' %}{{ ngettext('%(num)s borrowed item is due soon or overdue.', '%(num)s borrowed items are due soon or overdue.', e.count) }}
                     {%- elif e.kind == 'releases' %}{{ ngettext('%(num)s new volume was announced in the last 14 days.', '%(num)s new volumes were announced in the last 14 days.', e.count) }}
                     {%- elif e.kind == 'updated' %}{{ _('Shelf was updated to %(version)s.', version=e.version) }}
                     {%- elif e.kind == 'version' %}{{ _('Shelf %(version)s is available. You run %(running)s.', version=e.version, running=e.running) }}

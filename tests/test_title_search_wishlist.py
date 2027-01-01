@@ -145,7 +145,7 @@ def test_the_toast_names_the_title_a_trashed_book_kept(add, mode, editor_client,
 def test_a_book_trashed_again_meanwhile_still_answers(add, mode, editor_client, db, monkeypatch):
     """The stored row cannot be read any more, and the add itself succeeded."""
     _trashed_book(db)
-    monkeypatch.setattr(restore_report, "restored_card", lambda item_id: {})
+    monkeypatch.setattr(restore_report, "restored_card", lambda item_id, mode="add": {})
 
     resp = add(editor_client, mode)
 

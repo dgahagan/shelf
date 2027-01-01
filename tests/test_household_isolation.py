@@ -68,6 +68,7 @@ PARAM_KIND = {
     "read_id": "read", "entry_id": "entry", "search_id": "search",
     "session_id": "fill_session", "fill_entry_id": "fill_entry",
     "reader_id": "reader", "article_id": "article",
+    "loan_id": "borrowing",
 }
 MISSING = {"series": "NoSuchSeriesAnywhere"}
 
@@ -126,6 +127,7 @@ def _h1_snapshot():
             out[table] = [tuple(r) for r in db.execute(
                 f"SELECT * FROM {table} WHERE household_id = 1 ORDER BY rowid")]
         for child, key in (("item_copies", "item_id"), ("checkouts", "item_id"),
+                           ("borrowings", "item_id"),
                            ("item_tags", "item_id"), ("item_tags_removed", "item_id"),
                            ("user_reads", "item_id"),
                            ("user_up_next", "item_id"),

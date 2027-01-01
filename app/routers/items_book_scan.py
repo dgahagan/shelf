@@ -100,7 +100,7 @@ async def file_book(request: Request, templates, *, metadata: dict, source: str,
 
     card = ({"title": metadata["title"], "authors": metadata.get("authors"),
              "cover_path": None, "cover_pending": True}
-            if status != "restored" else restore_report.restored_card(item_id))
+            if status != "restored" else restore_report.restored_card(item_id, mode))
     resp = templates.TemplateResponse(
         request, "fragments/scan_result.html",
         {

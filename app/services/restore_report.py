@@ -28,7 +28,7 @@ and it is lost outside the funnel where the funnel's rule cannot reach.
 """
 
 from app.database import get_db
-from app.services import item_write
+from app.services import borrowings, item_write
 
 
 def restored_status(item_id, fallback: str) -> str:
@@ -41,7 +41,7 @@ def restored_status(item_id, fallback: str) -> str:
     return "restored" if item_write.was_restored(item_id) else fallback
 
 
-def restored_card(item_id: int) -> dict:
+def restored_card(item_id: int, mode: str = "add") -> dict:
     """Title, authors and cover for a card reporting a restore.
 
     The card shows the **stored** row, re-read through `items_live`, which
@@ -56,6 +56,7 @@ def restored_card(item_id: int) -> dict:
             "SELECT title, authors, cover_path, media_type FROM items_live WHERE id = ?",
             (item_id,),
         ).fetchone()
+        borrowed = borrowings.open_loan(db, item_id)
     if row is None:  # pragma: no cover — restored in this same request
         return {}
     return {
@@ -64,6 +65,8 @@ def restored_card(item_id: int) -> dict:
         "cover_path": row["cover_path"],
         "cover_pending": not row["cover_path"],
         "media_type": row["media_type"],
+        # An add does not make it owned, and the card says why (#368).
+        "borrowed": borrowed, "wishlist_scan": mode == "wishlist",
     }
 
 

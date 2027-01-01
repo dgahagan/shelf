@@ -331,11 +331,15 @@ its home.
   item is owned, on your wishlist, or neither; it can't be both, so the
   wishlist box is greyed out while *I own this item* is ticked, and ticking
   it clears the wishlist box. Untick both for a book you read but don't own
-  (a library copy, a borrowed one): it stays in your catalogue with its
+  (you gave it back long ago, say): it stays in your catalogue with its
   status and dates, and it is left out of the Owned and Wishlist
   filters, Store Mode and the valuation. For a book you gave away, sold or
   lost, record that its copy left instead: Shelf keeps when and why, and can
   untick *I own this item* for you. See [When a copy leaves](#when-a-copy-leaves).
+- **Borrowed** — for an item that is somebody else's, with **Borrowed from** and
+  **Due back**. It unticks *I own this item*; it may stay on your wishlist. See
+  [Lending → What you borrowed](lending.md#what-you-borrowed). The box is there
+  while Lending is on.
 - **Copies** — the physical objects you own, as opposed to the catalogue entry
   describing them. An item with more than one copy shows a **Copies** list
   instead of the single Location line: one row per copy with its location, its
@@ -688,6 +692,9 @@ its gaps, oldest first:
   to Hardcover each follow the same rule.
 - **The kept record is owned if any of them was.** It then leaves your
   wishlist.
+- **[What you borrowed](lending.md#what-you-borrowed) moves along.** Two records
+  that are both borrowed at the moment cannot be merged, nor can a borrowed one that
+  has its own copy with one you own. Press **Returned** first.
 - **Its location is its primary copy's.** The kept record's own primary copy
   stays primary; if it has none, the merged-away record's takes over.
 

@@ -64,6 +64,10 @@
                 <span x-show="!show">{% if item.lent_overdue %}{{ _('Overdue') }}{% else %}{{ _('Loaned') }}{% endif %}</span><span x-show="show" style="display:none">{{ _('To: %(name)s', name=item.lent_to) }}</span>
             </span>
             {% endif %}
+            {% if item.borrowed and feature_on('lending') %}
+            {% from "fragments/borrowed_badge.html" import borrowed_words with context %}
+            <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.borrowed_overdue %}bg-shelf-error{% else %}bg-shelf-text{% endif %} text-shelf-bg shrink-0" data-testid="borrowed-badge" title="{{ borrowed_words(item) }}">{{ _('Bring back') if item.borrowed_overdue else _('Borrowed') }}</span>
+            {% endif %}
             {% if item.created_at and item.created_at >= seven_days_ago %}
             <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/90 text-white shrink-0">{{ _('New') }}</span>
             {% endif %}

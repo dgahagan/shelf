@@ -456,3 +456,50 @@ class TestTheStartupRequeueHonoursADismissal:
 
         assert queued == 1, "only the undismissed item should be requeued"
         assert cover_queue.stats()["queued"] == 1
+
+
+def test_dropping_many_jobs_lets_the_server_answer(db, monkeypatch):
+    """The jobs of deleted items end without waiting for anything. The worker must
+    still give way after each one, and must not build a web client for each."""
+    clients = []
+
+    class Counted(httpx.AsyncClient):
+        def __init__(self, *args, **kwargs):
+            clients.append(self)
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(cover_queue.httpx, "AsyncClient", Counted)
+    jobs = 200
+    cover_queue.enqueue_many(list(range(900_000, 900_000 + jobs)))
+
+    async def turns_of_another_task():
+        turns = 0
+        worker = asyncio.create_task(cover_queue.run_worker())
+        while cover_queue.stats()["queued"]:
+            await asyncio.sleep(0)
+            turns += 1
+        worker.cancel()
+        return turns
+
+    assert asyncio.run(turns_of_another_task()) >= jobs
+    assert len(clients) == 1
+
+
+def test_no_cookie_goes_from_one_job_to_the_next(monkeypatch):
+    seen = []
+
+    async def resolve(item_id, client, **kwargs):
+        seen.append(dict(client.cookies))
+        client.cookies.set("session", "x")
+
+    monkeypatch.setattr("app.routers.items_common.resolve_missing_cover", resolve)
+    cover_queue.enqueue_many([1, 2])
+
+    async def drain():
+        worker = asyncio.create_task(cover_queue.run_worker())
+        while cover_queue.stats()["queued"]:
+            await asyncio.sleep(0)
+        worker.cancel()
+
+    asyncio.run(drain())
+    assert seen == [{}, {}]

@@ -327,9 +327,9 @@ over `borrow_requests_live`); it is 0 with no query unless the active role is
 **Borrowing** link: false with Lending off, true with no query for a viewer or
 for a user in more than one library, and otherwise
 `borrow_requests.has_borrowing_rows` (a request by the user or a borrower
-linked to them), read on the same connection as the count. So a viewer's
+linked to them) or `borrowings.has_open`, read on the same connection as the count. So a viewer's
 render runs no query, and an owner's or member's render of the account menu
-opens one connection for at most two statements. Neither value is cached (G13) or a Jinja global (G92). A failed read
+opens one connection for at most three statements. Neither value is cached (G13) or a Jinja global (G92). A failed read
 logs one warning and answers 0 and false: a count never fails a page.
 
 `bell` (`_NoticeBell`, same file) is the header's notice bell, and lazy in the
@@ -338,7 +338,7 @@ the feature flags, with no query of its own; it is false for a viewer who is
 not a server admin, and while reading as a managed reader, because opening the
 bell marks the guardian's notices as seen. `.new` decides the dot on one
 connection per full page: `notices.has_new` stops at the first notice that is
-new, in the order requests, overdue loans, an update of Shelf, a newer version,
+new, in the order requests, overdue loans, borrowed items due soon or overdue, lent loans due soon, an update of Shelf, a newer version,
 price drops, new volumes.
 Trash and missing covers are never asked, since they never light it. Two reads
 are shaped for this. `price_alerts.recent_drops` starts from the wishlist and
@@ -675,7 +675,7 @@ with the cookie set.
 | follows the reader | whether shared reads count (`count_shared_reads`) | `shared_reads`, which reads the read's own user and writes `household.scope_user()`'s setting |
 | follows the reader | Home, Stats, the wrap-up, the Journal page, the Up Next page, the next-volume line on the Series pages and the Trip list's suggestions show the reader's reading and none of the guardian's | the same views |
 | follows the reader | a CSV import's reading fields; a portable-archive export (the reader's reads and journal, none of the guardian's) and a plan/apply import (onto the reader, refused for a different person) | `items_csv`, `archive_export` and `archive_apply` read the scope user (`SCOPE_USER_SQL`, `household.scope_user()`) |
-| stays the guardian's | loans (`checkouts.lent_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
+| stays the guardian's | loans (`checkouts.lent_by`, `borrowings.recorded_by`), share links and invites (`created_by`), borrow requests (`requester_id`, `decided_by`), Shelf Fill (`started_by`, `scanned_by`), gift claims, saved searches | `user["id"]` from `request.state.user`, or `ACTOR_SQL` / `household.actor()` |
 | stays the guardian's | who **Record a finish** offers and may record for; the reads go to the people ticked, and the history drawn afterwards is the reader's | `household.actor()` in `finish_together` |
 | stays the guardian's | dismissing the card about a newer Shelf (`POST /settings/version/dismiss`); Home does not show the card while reading as | `request.state.user["id"]` in `version_page` |
 | stays the guardian's | the Account page and every `/api/account/*` write (profile, password, language, tokens, Hardcover token, Audiobookshelf key, notification URL, finished sharing), the app start page, the theme | `user["id"]`, never the scope |
@@ -1308,9 +1308,10 @@ unscoped connection reads nothing.**
   `item_contents_live`,
   `scan_log_live`, `periodical_publications_live`, `borrow_requests_live`,
   `checkouts_live` (a
-  loan belongs to its item's household, trashed item or not), and
+  loan belongs to its item's household, trashed item or not), `borrowings_live` (the
+  same rule), and
   `authors_live` (global rows, visible where one of this household's items
-  uses them). `items_live`, `copies_live`, `checkouts_live` and `authors_live`
+  uses them). `items_live`, `copies_live`, `checkouts_live`, `borrowings_live` and `authors_live`
   also take the item visibility predicate (see *Item visibility* below).
   Three exceptions have a predicate of their own. `wishlist_claims_live` adds to the
   household filter that the actor (`ACTOR_SQL`: the signed-in person, even
@@ -1944,7 +1945,7 @@ viewer guardian reading as one gains none.
   through this function.
 - **One predicate, one definition.** `household.visible_sql(alias)` returns
   `(alias.visibility <> 'private' OR (SELECT sees_private FROM temp._scope) =
-  1)`. Both `items_live` bodies, `copies_live`, `checkouts_live` and
+  1)`. Both `items_live` bodies, `copies_live`, `checkouts_live`, `borrowings_live` and
   `authors_live` call it, so every reader of those views inherits the rule
   with no edit: Browse, search, the item page, Series, Stats, Store Mode's
   sync, `/api/v1`, the share page and CSV export. A viewer's
@@ -2215,6 +2216,26 @@ direct tenant table with `household_id`, `item_id` and `claimed_by`, both
 `ON DELETE CASCADE`, and `UNIQUE (item_id)`, so an item has at most one
 claim; read only through `wishlist_claims_live` — see *Households → The
 claim-secrecy invariant*).
+
+**What the library borrowed** (`borrowings`, #368) is a table of its own, not a kind of
+checkout: a checkout says that our item is away, this says that somebody else's is here.
+`app/services/borrowings.py` is its only writer. The household comes from the item, and at
+most one row of an item is open (`returned_on IS NULL`, a partial unique index).
+"Borrowed" is never a fourth ownership state: the item is simply not owned, so every rule
+that reads `owned = 1` (valuation, statistics, Store Mode, share pages) leaves it out with
+no rule of its own. What needs a rule is a write that *makes* it owned:
+
+- **A person says so** (edit form, bulk edit, CSV with an `owned` cell, a returned copy):
+  the update funnel in `item_write` ends the open loan (`end_bought`) in the same
+  transaction, when `owned` goes from 0 to 1.
+- **The app concludes it** from a scan (`promote_wishlisted`, a restore from Trash through
+  an add, Shelf Fill): it asks for an open loan first, leaves the item not owned and says so on
+  the card (`GOTCHAS.md` G339). This holds with Lending off too.
+
+**Returned** also clears the location of an item that is not owned, through
+`update_item_fields`, so the audit stops expecting it. The edit form decides by what it was
+drawn with (`borrowing_id`, `original_owned`, `original_location_id`, `original_lender`, `original_borrowed_due`):
+a stale form neither opens, ends nor buys a loan that somebody changed since.
 
 **Borrow requests: approval is the loan.** A `borrow_requests` row is one
 viewer's ask for one item: a direct tenant table whose `household_id` is the
@@ -2511,7 +2532,7 @@ before its first write, and the preview names the platform; `skip` and
 An item's `contents` (the articles of an issue) are a key of its record, checked in
 the preflight. A new item gets them, and a matched one only when it has none.
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
-`game_platforms`), so a table it does not name is not carried: `item_links`,
+`game_platforms`), so a table it does not name is not carried: `item_links`, `borrowings`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
 periodical tables, `borrow_requests`, `saved_searches`, `trip_items` and
 `item_tags_removed` travel only in a
@@ -4501,8 +4522,15 @@ flag.
   reader and writes no stamp, because its token is the old account's. The next
   poll reads the new one and syncs every household. The instance token otherwise serves metadata only:
   lookups, series, synopses, Discover and the release radar.
-- **Loan reminders** (`check_loan_reminders`). Overdue loans are read per
-  household, then routed by `checkouts.lent_by`: a loan goes to its lender's
+- **Loan reminders** (`check_loan_reminders`). Nothing runs before 08:00 on the server's
+  clock (`loan_reminders.too_early`). `loan_reminders.find` reads, per
+  household, the loans that are overdue and those due within
+  `lending_remind_days` (3; 0 is off), lent and borrowed. Overdue ones come every
+  day; one due soon comes once for each due date: `soon_sent_for` on `checkouts` and
+  `borrowings` holds the date that was named, written after the send and after the
+  24-hour stamp. `notify_text.loan_digest` keeps the old text word for word when there
+  are only overdue lent loans. They are routed by who recorded them
+  (`checkouts.lent_by`, `borrowings.recorded_by`): a loan goes to its lender's
   own digest when the lender has a saved `notify_url` and is still an owner or
   member of the loan's library. Every other loan goes to the server-wide
   digest only when `notify.server_wide_reaches` holds for its library;
@@ -5551,6 +5579,9 @@ List membership moves through `lists.reparent`, which lives in the module that
 owns `list_items` rather than beside the other reparent helpers, and carries
 one rule the others do not: an **owned** keeper sheds the wishlist membership
 it just inherited, since owning a thing and wanting it cannot both be true.
+`borrowings.reparent` moves the loans. The merge route refuses two records that are
+both borrowed, since an item has at most one open loan, and a borrowed record with a
+copy of its own beside an owned one (`hides_borrowed_copy`): no column says which copy is the borrowed one.
 `borrow_requests` move too, pending and decided: one requester pending on
 both rows would collide on the pending key, so `UPDATE OR IGNORE` keeps the
 kept row's and the leftover is deleted, the `_reparent_tags` way.

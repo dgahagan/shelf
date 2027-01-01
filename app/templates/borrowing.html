@@ -4,7 +4,7 @@
 <div class="max-w-4xl mx-auto" data-testid="borrowing-page">
     <div class="mb-6">
         <h1 class="text-2xl font-bold">{{ _('Borrowing') }}</h1>
-        <p class="text-sm text-shelf-muted mt-1">{{ _('Your requests to borrow, and what is on loan to you, in every library you belong to.') }}</p>
+        <p class="text-sm text-shelf-muted mt-1">{{ _('What this library borrowed, your requests to borrow, and what is on loan to you in every library you belong to.') }}</p>
     </div>
 
     {# One arm per code in BORROWING_NOTICES (app/routers/borrow_requests.py);
@@ -16,6 +16,38 @@
         {% elif notice == 'not_pending' %}{{ _('That request was already decided or cancelled.') }}
         {% endif %}
     </div>
+    {% endif %}
+
+    {% if borrowed %}
+    {% set decides = user and user.role in ('admin', 'editor') %}
+    <section class="mb-8" data-testid="borrowed-by-library">
+        <h2 class="text-lg font-semibold mb-3">{{ _('Borrowed by this library') }}</h2>
+        <ul class="divide-y divide-shelf-border bg-shelf-card border border-shelf-border rounded-xl">
+            {% for b in borrowed %}
+            <li class="px-4 py-3 text-sm" data-testid="borrowed-loan" data-loan-id="{{ b.id }}">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <span class="font-medium min-w-0 wrap-anywhere"><a href="{{ base_path }}/item/{{ b.item_id }}" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ b.title }}</a>{% if b.authors %} <span class="text-shelf-muted font-normal">· {{ b.authors }}</span>{% endif %}</span>
+                    <span class="text-xs text-shelf-muted min-w-0 wrap-anywhere">
+                        {%- if b.lender %}{{ b.lender }} · {% endif %}
+                        {%- if b.due_date %}<span class="{% if b.overdue %}font-medium text-shelf-error{% endif %}">{{ _('due back %(date)s', date=b.due_date) }}{% if b.overdue %} · {{ _('Overdue') }}{% endif %}</span>{% else %}{{ _('No due date') }}{% endif -%}
+                    </span>
+                </div>
+                {% if decides %}
+                <div class="flex flex-wrap gap-2 items-center mt-2">
+                    <form action="{{ base_path }}/api/borrowings/{{ b.id }}/return" method="post">
+                        <input type="hidden" name="back" value="borrowing">
+                        <button type="submit" data-testid="borrowed-return" aria-label="{{ _('Returned: %(title)s', title=b.title) }}"
+                                class="px-3 py-1 bg-shelf-success/20 text-shelf-success rounded-sm text-xs hover:bg-shelf-success/30 transition-colors">{{ _('Returned') }}</button>
+                    </form>
+                    {% with due_action='/api/borrowings/%s/due' % b.id, due_now=b.due_date, due_title=b.title, due_back='borrowing' %}
+                    {% include "fragments/loan_due_form.html" %}
+                    {% endwith %}
+                </div>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
     {% endif %}
 
     {% for lib in groups %}
@@ -76,7 +108,7 @@
         {% endif %}
     </section>
     {% else %}
-    <p class="text-sm text-shelf-muted" data-testid="borrowing-empty">{{ _('Nothing here yet. To ask to borrow an item, open it in a library you can view and choose Request to borrow.') }}</p>
+    {% if not borrowed %}<p class="text-sm text-shelf-muted" data-testid="borrowing-empty">{{ _('Nothing here yet. To ask to borrow an item, open it in a library you can view and choose Request to borrow.') }}</p>{% endif %}
     {% endfor %}
 </div>
 {% endblock %}

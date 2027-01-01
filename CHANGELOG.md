@@ -4,6 +4,32 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.188.0] - 2027-01-01
+
+### Added
+
+- **Note what you borrowed from a friend or a public library.** Tick **Borrowed** on the edit form, with the lender and
+  a due date if you like. Browse marks the item, and **Borrowing** in the account menu lists everything to bring back.
+  Press **Returned** when it is gone: the reading history stays, and the location is cleared. Asked for by
+  [@GpsM2](https://github.com/GpsM2) in [#368](https://github.com/dgahagan/shelf/issues/368).
+  - A borrowed item does not count as yours: not in the valuation, the owned numbers, Store Mode or a shared collection.
+  - Scanning it, or giving it a place with Shelf Fill, does not make it yours. If you buy it, tick **I own this item**,
+    and the loan ends.
+  - The portable archive does not carry these loans yet. A database backup does.
+- **A reminder before the due date**, for what you borrowed and for what you lent: three days before, once for each due
+  date. You can change the number of days, or turn it off with 0, under Settings → Library → **Lending**. A borrowed item
+  that is overdue is in the daily message until you return it. The notice bell shows both.
+- **Change date** on a loan sets a new due date, also for items you lent.
+
+### Changed
+
+- Messages about loans are no longer sent before 08:00, server time.
+  [Lending](docs/user-guide/lending.md#what-you-borrowed) has the details.
+
+### Fixed
+
+- Shelf keeps answering when you move many freshly added books to Trash at once. Before, it could stand still for some seconds while it dropped their waiting covers.
+
 ## [0.187.0] - 2026-12-31
 
 ### Added
@@ -11602,6 +11628,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.188.0]: https://github.com/dgahagan/shelf/releases/tag/v0.188.0
 [0.187.0]: https://github.com/dgahagan/shelf/releases/tag/v0.187.0
 [0.186.0]: https://github.com/dgahagan/shelf/releases/tag/v0.186.0
 [0.185.0]: https://github.com/dgahagan/shelf/releases/tag/v0.185.0

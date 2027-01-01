@@ -14,7 +14,7 @@ from app.features import require_feature
 from app.config import MEDIA_TYPES
 from app.database import get_db, get_game_platforms
 from app.routers import items, items_common, items_film_scan, items_music_scan, items_scan_modes, scan_copy_left
-from app.services import barcode_resolve, fill_sessions, item_copies, locations as location_svc
+from app.services import barcode_resolve, borrowings, fill_sessions, item_copies, locations as location_svc
 from app.services import upc as upc_svc
 from app.services.item_write import update_item_fields
 
@@ -123,7 +123,11 @@ def _place_item(
         raise ValueError(i18n.gettext("Item no longer exists"))
 
     fields = {"location_id": location_id}
-    if not item["owned"]:
+    # Putting an unowned item on a shelf says that it is yours now, unless it is
+    # borrowed: then it gets the shelf alone (#368).
+    borrowed = borrowings.open_loan(db, item_id)
+    bought = not item["owned"] and borrowed is None
+    if bought:
         fields["owned"] = 1
     # The normal write funnel mirrors a non-null item location into the
     # primary item_copies row, creating that primary copy when necessary. It
@@ -149,7 +153,8 @@ def _place_item(
         "position_order": position_order,
         "location_id": location["id"],
         "location_name": location["name"],
-        "was_wishlist": not bool(item["owned"]),
+        "was_wishlist": bought,
+        "borrowed": borrowed,
     }
 
 
@@ -169,7 +174,8 @@ def _place_exact_copy(
         "SELECT id, title, authors, media_type, cover_path, owned "
         "FROM items_live WHERE id = ?", (copy["item_id"],),
     ).fetchone()
-    was_wishlist = bool(item and not item["owned"])
+    borrowed = borrowings.open_loan(db, item["id"])
+    was_wishlist = not item["owned"] and borrowed is None
     if was_wishlist:
         # With the shelf, so this copy becomes the first one and the other stays.
         update_item_fields(db, item["id"], {"owned": 1, "location_id": location_id})
@@ -185,6 +191,7 @@ def _place_exact_copy(
         "location_id": location["id"],
         "location_name": location["name"],
         "was_wishlist": was_wishlist,
+        "borrowed": borrowed,
     }
 
 

@@ -1,0 +1,5 @@
+{#- The words of a borrowed item's mark (#368), for the Browse card and the Browse
+    row. `item` has the columns of browse_query's row. -#}
+{% macro borrowed_words(item) -%}
+{% if item.borrowed_from %}{{ _('Borrowed from %(name)s', name=item.borrowed_from) }}{% else %}{{ _('Borrowed') }}{% endif %}{% if item.borrowed_due %} · {{ _('due back %(date)s', date=item.borrowed_due) }}{% endif %}
+{%- endmacro %}

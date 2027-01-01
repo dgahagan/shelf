@@ -41,7 +41,7 @@ from app import i18n
 from app.i18n import N_
 from app.config import MUSIC_MEDIA_TYPES, PERIODICAL_MEDIA_TYPES
 from app.row_ids import fits_sqlite_int
-from app.services import (authors, covers, digitization, disc_format, item_merge, national,
+from app.services import (authors, borrowings, covers, digitization, disc_format, item_merge, national,
                           series_number)
 from app.services.isbn import to_isbn13
 from app.services.title_match import fold_title
@@ -114,6 +114,7 @@ class Member:
     rooms: tuple[str, ...]
     tag_count: int
     on_loan: bool
+    borrowed: bool
     #: ``(field, value)`` for each field the card shows that this record has
     #: non-empty: what a merge could copy from it. Single fields in sorted
     #: order, then one value for each group of columns.
@@ -175,10 +176,10 @@ def _ids_param(ids) -> str:
     return json.dumps(sorted(ids))
 
 
-def _card_facts(db, ids: set[int]) -> tuple[dict, dict, dict, set]:
-    """Copies, rooms, tags and loans for the grouped members — four reads."""
+def _card_facts(db, ids: set[int]) -> tuple[dict, dict, dict, set, set]:
+    """Copies, rooms, tags and loans (both ways) for the grouped members — five reads."""
     if not ids:
-        return {}, {}, {}, set()
+        return {}, {}, {}, set(), set()
     param = _ids_param(ids)
     copies: dict[int, int] = {}
     for row in db.execute(
@@ -204,7 +205,7 @@ def _card_facts(db, ids: set[int]) -> tuple[dict, dict, dict, set]:
     ):
         tags[row["item_id"]] = row["n"]
     loans = item_merge.active_loan_ids(db, sorted(ids))
-    return copies, rooms, tags, loans
+    return copies, rooms, tags, loans, borrowings.borrowed_ids(db, ids)
 
 
 def _dismissed(db) -> set[tuple[int, int]]:
@@ -329,7 +330,7 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
     ident, title = ident[:cap], title[:cap]
 
     ids = {r["id"] for _, rs in ident + title for r in rs}
-    copies, rooms, tags, loans = _card_facts(db, ids)
+    copies, rooms, tags, loans, borrowed = _card_facts(db, ids)
     objects = item_merge.owned_objects(db, sorted(ids))
 
     def members(rs) -> tuple[Member, ...]:
@@ -348,6 +349,7 @@ def groups(db, *, cap: int = 200) -> tuple[list[Group], list[Group], dict]:
                 rooms=tuple(rooms.get(row["id"], ())),
                 tag_count=tags.get(row["id"], 0),
                 on_loan=row["id"] in loans,
+                borrowed=row["id"] in borrowed,
                 values=values[row["id"]],
                 merge_plan=(_merge_plan(row, [r for r in rs if r is not row], shown)
                             if planned else {}),

@@ -508,7 +508,7 @@ def _filed_card(request: Request, filed: periodical_issues.Filed, shown: dict, *
 
     if answer:
         status = "restored"
-        details = restore_report.restored_card(filed.item_id) or {"title": title}
+        details = restore_report.restored_card(filed.item_id, mode) or {"title": title}
         toast = _title_toast(i18n.gettext("Restored from Trash: %(title)s"), details["title"], events=events)
     else:
         status = "wishlisted" if mode == "wishlist" else "added"

@@ -10335,3 +10335,17 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
   empty, and its second refusal swapped in the same words.
 - **Verify:** `python -m pytest tests/e2e/test_announce.py -m e2e -q -k "dialog or twice"`.
 - **Status:** covered by that file and `tests/test_announce.py`. No test uses a screen reader.
+
+## G339 — When code sets `items.owned` to 1
+
+- **Rule:** if the app concludes it (a scan, a shelf, a restore, a sync), ask
+  `borrowings.open_loan(db, item_id)` first. A borrowed item stays not owned, and the
+  result says from whom it is. If a person says "it is mine", write through
+  `item_write.update_item_fields`, which ends the open loan. Do not write `owned` with a
+  raw `UPDATE`.
+- **Why:** a borrowed book is often on the wishlist too, and "you hold it, so you bought it"
+  is wrong for it. It would enter the valuation and leave the list of what must go back.
+- **Evidence:** built for #368 on 2026-12-31. The Add scan, the add of a row in Trash and two
+  places in Shelf Fill each set `owned` by their own code.
+- **Verify:** `python -m pytest tests/test_borrowings.py -q -k "scan or shelf_fill or trash or bulk or csv"`.
+- **Status:** covered by that file, for the roads it names.

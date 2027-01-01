@@ -8,7 +8,7 @@ half of it (G100).
 
 from typing import Any, Literal, NamedTuple
 
-from app.services import fill_sessions, item_write, lists, publish_year
+from app.services import borrowings, fill_sessions, item_write, lists, publish_year
 
 
 class Answer(NamedTuple):
@@ -37,6 +37,7 @@ def answer_holder(db, item_id: int, *, owned: bool, location_id: int | None) -> 
       shelf, unless it was owned already. A Wishlist-mode add puts it on the
       wishlist unless it is owned.
     - Live and on the wishlist, on an owned add: owned, on the chosen shelf.
+    - Borrowed at present: it stays borrowed, and no add makes it owned (#368).
     - Anything else is left exactly as it was (#125). An owned item never
       moves.
 
@@ -71,7 +72,7 @@ def _apply_to_restored(db, item_id: int, owned: bool, location_id: int | None) -
     was_wished = lists.is_member(db, lists.WISHLIST, item_id)
     item_write.apply_restored_ownership(
         db, item_id, {"owned": int(owned)}, not owned, location_id=location_id)
-    if not owned or was_owned:
+    if not owned or was_owned or borrowings.open_loan(db, item_id):
         return False
     # Not `promote_wishlisted`, which claims for itself: the item is owned now,
     # so that would find no wish and record nothing. Last, so an open

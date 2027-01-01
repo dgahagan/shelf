@@ -309,15 +309,22 @@ async def process_one(client: httpx.AsyncClient) -> bool:
 
 
 async def run_worker() -> None:
-    """Drain the queue forever. One bad job must never kill the loop."""
-    while True:
-        try:
-            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+    """Drain the queue forever. One bad job must never kill the loop.
+
+    All jobs share one client, because building one takes longer than dropping a job.
+    A job of a deleted item never waits for anything, so the worker gives way after
+    each one: many of them in a row kept the server from answering anybody.
+    """
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+        while True:
+            try:
                 await process_one(client)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("Cover queue worker error")
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Cover queue worker error")
+            client.cookies.clear()
+            await asyncio.sleep(0)
 
 
 def requeue_recent_missing(window_hours: int = REQUEUE_WINDOW_HOURS) -> int:

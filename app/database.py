@@ -1310,6 +1310,33 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     UNIQUE (item_id, id)
 )"""),
     (156, "Add Kavita ebooks", _add_kavita),
+    # What this library borrowed from somebody else (#368). `checkouts` is the
+    # other direction. A row with returned_on NULL is a loan that is open; the
+    # others are history. The three dates are local days, as checkouts.due_date
+    # is. lender '' means "not said". recorded_by NULL means only that the
+    # account was deleted (G146). soon_sent_for is the due date that a reminder
+    # named already, so a new date is named again. No household_id: a loan
+    # belongs to its item's library. app/services/borrowings.py is the only
+    # writer. Numbered entries *and* identical MIGRATION_TABLES copies (G1).
+    (157, "Add borrowings", """CREATE TABLE IF NOT EXISTS borrowings (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    lender        TEXT NOT NULL DEFAULT '',
+    borrowed_on   TEXT NOT NULL,
+    due_date      TEXT,
+    returned_on   TEXT,
+    recorded_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    soon_sent_for TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+)"""),
+    # One open loan for each item. Two rows that a merge would leave open are
+    # refused before the merge writes (routers/items.merge_items).
+    (158, "Allow one open borrowing for each item",
+     "CREATE UNIQUE INDEX IF NOT EXISTS idx_borrowings_open "
+     "ON borrowings(item_id) WHERE returned_on IS NULL"),
+    # The same mark as borrowings.soon_sent_for, for what we lent.
+    (159, "Add checkouts reminder mark",
+     "ALTER TABLE checkouts ADD COLUMN soon_sent_for TEXT"),
 )
 
 MIGRATION_TABLES = """
@@ -1496,10 +1523,25 @@ CREATE TABLE IF NOT EXISTS checkouts (
     checked_in    TEXT,
     notes         TEXT,
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    lent_by       INTEGER REFERENCES users(id) ON DELETE SET NULL
+    lent_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    soon_sent_for TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_checkouts_item ON checkouts(item_id);
 CREATE INDEX IF NOT EXISTS idx_checkouts_borrower ON checkouts(borrower_id);
+
+-- Migrations 157 and 158: what this library borrowed. Read through borrowings_live.
+CREATE TABLE IF NOT EXISTS borrowings (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    lender        TEXT NOT NULL DEFAULT '',
+    borrowed_on   TEXT NOT NULL,
+    due_date      TEXT,
+    returned_on   TEXT,
+    recorded_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    soon_sent_for TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_borrowings_open ON borrowings(item_id) WHERE returned_on IS NULL;
 
 CREATE TABLE IF NOT EXISTS item_copies (
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3026,6 +3068,14 @@ def get_db(path: Path | None = None):
     conn.execute(
         "CREATE TEMP VIEW IF NOT EXISTS checkouts_live AS "
         "SELECT c.* FROM checkouts c JOIN items i ON i.id = c.item_id "
+        f"WHERE i.household_id = {household.SCOPE_SQL} "
+        f"AND {household.visible_sql('i')}"
+    )
+    # The other direction, what this library borrowed: the same rule, so a
+    # trashed item keeps its loan and a private one's is hidden with it.
+    conn.execute(
+        "CREATE TEMP VIEW IF NOT EXISTS borrowings_live AS "
+        "SELECT b.* FROM borrowings b JOIN items i ON i.id = b.item_id "
         f"WHERE i.household_id = {household.SCOPE_SQL} "
         f"AND {household.visible_sql('i')}"
     )

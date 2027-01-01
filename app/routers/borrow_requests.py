@@ -26,6 +26,7 @@ from app.database import get_db
 from app.features import require_feature
 from app.services import borrow_notify
 from app.services import borrow_requests as br
+from app.services import borrowings
 
 router = APIRouter(prefix="/api")
 
@@ -179,13 +180,18 @@ async def borrowing_page(
     """The person's own requests and loans, in every library they belong to.
 
     `br.borrowing` opens one connection per library itself (G112, G174), so
-    this route holds none. It reads no query parameter but `notice`: which
+    this route holds none while it runs. It reads no query parameter but `notice`: which
     libraries appear comes from the person's memberships alone.
     """
     groups = br.borrowing(user)
+    # What the active library borrowed from outside: a read of its own, on the
+    # library's connection, since those groups are read as an outsider would.
+    with get_db() as db:
+        borrowed = borrowings.open_loans(db)
     return request.app.state.templates.TemplateResponse(
         request, "borrowing.html", {
             "groups": groups,
+            "borrowed": borrowed,
             "notice": notice if notice in BORROWING_NOTICES else "",
         },
     )

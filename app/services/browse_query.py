@@ -13,6 +13,7 @@ owns the column list, the sort keys and the pagination.
 from dataclasses import dataclass
 
 from app import browse_filters
+from app.services import borrowings
 from app.services import lists
 from app.services import tags as tags_svc
 from app.services import word_search
@@ -69,9 +70,13 @@ _ROW_SELECT = (
     "(SELECT b.name FROM checkouts_live c JOIN borrowers_live b ON c.borrower_id = b.id "
     " WHERE c.item_id = i.id AND c.checked_in IS NULL LIMIT 1) AS lent_to, "
     "(SELECT 1 FROM checkouts_live c WHERE c.item_id = i.id AND {overdue} LIMIT 1) AS lent_overdue, "
+    "bw.lender AS borrowed_from, bw.due_date AS borrowed_due, bw.id IS NOT NULL AS borrowed, "
+    "{borrowed_overdue} AS borrowed_overdue, "
     "{wishlisted} AS wishlisted "
     "FROM items_live i "
     "LEFT JOIN locations_live l ON i.location_id = l.id "
+    # At most one row: idx_borrowings_open.
+    "LEFT JOIN borrowings_live bw ON bw.item_id = i.id AND bw.returned_on IS NULL "
 )
 
 
@@ -127,7 +132,8 @@ def _row_select() -> str:
     # Function-local: checkouts is a router module, and importing it at
     # module level here would put routers in a service's import graph.
     from app.routers.checkouts import OVERDUE_CONDITION
-    return _ROW_SELECT.format(overdue=OVERDUE_CONDITION, wishlisted=lists.WISHLISTED_SQL)
+    return _ROW_SELECT.format(overdue=OVERDUE_CONDITION, wishlisted=lists.WISHLISTED_SQL,
+                              borrowed_overdue=borrowings.OVERDUE_CONDITION.replace("b.", "bw."))
 
 
 def page(db, values: dict, *, page: int, per_page: int, contents: bool = True) -> BrowsePage:

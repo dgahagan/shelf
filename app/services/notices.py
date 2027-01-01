@@ -1,6 +1,6 @@
 """The bell: which notices a person has, which are new to them, and opening it.
 
-Shelf works each notice out elsewhere (borrow requests, overdue loans, price
+Shelf works each notice out elsewhere (borrow requests, loans, price
 drops, announced volumes, an update of Shelf, a newer version, Trash, missing covers). This module
 only gathers them for one person in the active library and remembers what that
 person has seen. Nothing is stored per notice: a notice goes when its cause
@@ -8,15 +8,17 @@ goes.
 
 Up to four `user_settings` rows for each person:
 
-- `bell_seen.<household id>`: JSON with the highest `request`, `loan`, `price`
-  and `release` id listed so far, and `at`, the UTC moment the bell was last
+- `bell_seen.<household id>`: JSON with the highest `request`, `loan`, `price`,
+  `release`, `borrowed` and `lent_soon` id listed so far, and `at`, the UTC moment the bell was last
   opened there. One row for each library.
 - `bell_seen_version`: the newest version listed, for the whole server.
 - `bell_seen_update`: the version whose "Shelf was updated to" was listed last.
 - `update_notes_seen`: the version that ran when this person last opened the
   version page after an update. It takes that notice off their list.
 
-No row, or one that does not hold exactly that, means nothing was seen.
+No row, or one that does not hold exactly that, means nothing was seen. The two
+last ids came later (0.188.0): a row without them has 0 there and keeps the rest,
+or everything would be new to everybody after that update.
 
 Trash and missing covers are listed but never new: Trash has its own banner,
 and every scanned book has no cover for some seconds.
@@ -36,6 +38,7 @@ from app.routers.checkouts import OVERDUE_AT_CONDITION, get_overdue_days
 from app.row_ids import fits_sqlite_int
 from app.services import (
     borrow_requests,
+    loan_reminders,
     price_alerts,
     release_notes,
     release_radar,
@@ -61,6 +64,8 @@ class Seen:
     loan: int = 0
     price: int = 0
     release: int = 0
+    borrowed: int = 0
+    lent_soon: int = 0
     at: str | None = None
 
 
@@ -78,7 +83,7 @@ def kinds(user: dict | None) -> frozenset[str]:
     if user.get("role") in ("admin", "editor"):
         found.add("covers")
         if feature_enabled("lending"):
-            found |= {"requests", "overdue"}
+            found |= {"requests", "overdue", "borrowed", "lent_soon"}
         if feature_enabled("price_alerts"):
             found.add("prices")
         if feature_enabled("release_radar") and feature_enabled("hardcover"):
@@ -101,6 +106,10 @@ def has_new(db, user: dict, allowed: frozenset[str], build: Build) -> bool:
     if "requests" in allowed and borrow_requests.any_actionable_after(db, seen.request):
         return True
     if "overdue" in allowed and _overdue(db, seen, moment)[2]:
+        return True
+    if "borrowed" in allowed and _borrowed(db, seen, moment)[2]:
+        return True
+    if "lent_soon" in allowed and _lent_soon(db, seen, moment)[2]:
         return True
     if "updated" in allowed and was_updated(db, user, build) and _update_is_new(db, user, build):
         return True
@@ -146,6 +155,16 @@ def open_bell(db, user: dict, allowed: frozenset[str], build: Build) -> list[dic
         if count:
             add("overdue", new, "/browse?lent_out=1", count=count)
             top["loan"] = max(seen.loan, highest)
+    if "lent_soon" in allowed:
+        count, highest, new = _lent_soon(db, seen, moment)
+        if count:
+            add("lent_soon", new, "/browse?lent_out=1", count=count)
+            top["lent_soon"] = max(seen.lent_soon, highest)
+    if "borrowed" in allowed:
+        count, highest, new = _borrowed(db, seen, moment)
+        if count:
+            add("borrowed", new, "/borrowing", count=count)
+            top["borrowed"] = max(seen.borrowed, highest)
     if "prices" in allowed:
         drops = price_alerts.recent_drops(db)
         for drop in drops[:DROPS_NAMED]:
@@ -197,6 +216,39 @@ def _overdue(db, seen: Seen, moment: str) -> tuple[int, int, bool]:
         "FROM checkouts_live c JOIN items_live i ON i.id = c.item_id "
         f"WHERE {OVERDUE_AT_CONDITION}",
         (seen.loan, then, then, days, moment, moment, days),
+    ).fetchone()
+    return row[0], row[1], bool(row[2])
+
+
+def _lent_soon(db, seen: Seen, moment: str) -> tuple[int, int, bool]:
+    """The same three facts, for lent loans that are due soon."""
+    days = loan_reminders.days_ahead(db)
+    if not days:
+        return 0, 0, False
+    then = seen.at or "0000-01-01 00:00:00.000"
+    rule = loan_reminders.LENT_SOON_AT
+    row = db.execute(
+        f"SELECT COUNT(*), COALESCE(MAX(c.id), 0), COALESCE(MAX(c.id > ? OR NOT {rule}), 0) "
+        f"FROM checkouts_live c JOIN items_live i ON i.id = c.item_id WHERE {rule}",
+        (seen.lent_soon, then, then, then, days, moment, moment, moment, days),
+    ).fetchone()
+    return row[0], row[1], bool(row[2])
+
+
+def _borrowed(db, seen: Seen, moment: str) -> tuple[int, int, bool]:
+    """The same, for what this library borrowed and has to bring back: due soon or
+    overdue. One is new twice: when it becomes due soon, and when the date passed."""
+    days = loan_reminders.days_ahead(db)
+    then = seen.at or "0000-01-01 00:00:00.000"
+    soon, late = loan_reminders.BORROWED_SOON_AT, loan_reminders.BORROWED_OVERDUE_AT
+    ahead = days or -1  # off: the window ends before it starts, so nothing is "soon"
+    row = db.execute(
+        "SELECT COUNT(*), COALESCE(MAX(id), 0), "
+        "COALESCE(MAX(id > ? OR NOT (soon_then OR late_then) OR (late AND NOT late_then)), 0) "
+        f"FROM (SELECT b.id, {late} AS late, {late} AS late_then, {soon} AS soon_then "
+        "FROM borrowings_live b JOIN items_live i ON i.id = b.item_id "
+        f"WHERE b.returned_on IS NULL AND b.due_date IS NOT NULL AND ({late} OR {soon}))",
+        (seen.borrowed, moment, then, then, then, then, ahead, moment, moment, moment, moment, ahead),
     ).fetchone()
     return row[0], row[1], bool(row[2])
 
@@ -261,6 +313,7 @@ def _seen(db, user: dict, moment: str) -> Seen:
     if not isinstance(data, dict):
         return Seen()
     ids = [data.get(name) for name in ("request", "loan", "price", "release")]
+    ids += [data.get(name, 0) for name in ("borrowed", "lent_soon")]
     at = data.get("at")
     # `type`, not isinstance: True is an int. A time in the future means the
     # clock went back.

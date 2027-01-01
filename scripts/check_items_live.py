@@ -142,6 +142,10 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         # [class 3: seam definition, boot or migration step over every household]
         # [visibility: predicate]
         "SELECT c.* FROM checkouts c JOIN items i ON i.id = c.item_id": 1,
+        # borrowings_live: as checkouts_live, for what the library borrowed.
+        # [class 3: seam definition, boot or migration step over every household]
+        # [visibility: predicate]
+        "SELECT b.* FROM borrowings b JOIN items i ON i.id = b.item_id": 1,
         # [class 3: seam definition, boot or migration step over every household]
         # [visibility: predicate]
         "SELECT 1 FROM item_authors ia JOIN items i ON i.id = ia.item_id": 1,
@@ -984,6 +988,7 @@ TENANT_VIEWS: dict[str, str] = {
     "locations": "locations_live",
     "borrowers": "borrowers_live",
     "checkouts": "checkouts_live",
+    "borrowings": "borrowings_live",
     "tags": "tags_live",
     "series_meta": "series_meta_live",
     "release_watches": "release_watches_live",
@@ -1058,6 +1063,13 @@ TENANT_READ_ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             # get_db — the checkouts_live view definition itself.
             # [class 3: seam definition, boot or migration step over every household]
             "SELECT c.* FROM checkouts c JOIN items i": 1,
+        },
+    },
+    "borrowings": {
+        "app/database.py": {
+            # get_db — the borrowings_live view definition itself.
+            # [class 3: seam definition, boot or migration step over every household]
+            "SELECT b.* FROM borrowings b JOIN items i": 1,
         },
     },
     "user_reads": {

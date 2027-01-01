@@ -34,6 +34,8 @@ The bell at the top of every page gathers what may need your attention in the li
 |---|---|---|
 | [Borrow requests](lending.md#borrow-requests) waiting for an answer | owners and members | yes |
 | [Overdue loans](lending.md#reminders) | owners and members | yes |
+| Loans [due back to you soon](lending.md#reminders) | owners and members | yes |
+| [What you borrowed](lending.md#what-you-borrowed), due soon or overdue | owners and members | yes |
 | [Price drops](wishlist-and-store-mode.md#price-alerts) on your wishlist, from the last 14 days | owners and members | yes |
 | [New volumes](series.md#watching-for-new-volumes) announced in the last 14 days, in the series you watch | owners and members | yes |
 | [Shelf was updated](settings.md#updates), until you open the page that says what changed | server admins | yes |

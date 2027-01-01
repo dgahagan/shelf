@@ -8,7 +8,7 @@ from app import household, i18n, live_user, next_page, numbers
 from app.auth import require_role
 from app.database import get_db, get_setting
 from app.features import require_feature
-from app.services import local_day
+from app.services import borrowings, local_day
 
 router = APIRouter(prefix="/api")
 
@@ -289,6 +289,40 @@ async def checkin_item(
         message = i18n.gettext("Returned from %(name)s") % {"name": checkout["name"]}
     return next_page.say(
         request, RedirectResponse(url=f"/item/{checkout['item_id']}", status_code=303), message)
+
+
+@router.post("/checkouts/{checkout_id}/due")
+async def change_due_date(
+    request: Request,
+    checkout_id: RowId,
+    due_date: str = Form(""),
+    _=Depends(require_role("editor")),
+    __=Depends(require_feature("lending")),
+):
+    """A new due date for an open loan, or none. The next reminder follows it."""
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        checkout = db.execute(
+            "SELECT item_id, checked_in FROM checkouts_live WHERE id = ?", (checkout_id,)).fetchone()
+        if not checkout:
+            return JSONResponse(
+                {"ok": False, "message": i18n.gettext("Checkout not found")}, status_code=404
+            )
+        refused = True
+        if checkout["checked_in"] is not None:
+            message = i18n.gettext("That loan has already ended.")
+        else:
+            try:
+                due = borrowings.parse_due(due_date)
+            except borrowings.Refused:
+                message = i18n.gettext("Enter a valid date.")
+            else:
+                db.execute("UPDATE checkouts SET due_date = ? "
+                           "WHERE id = ? AND id IN (SELECT id FROM checkouts_live)", (due, checkout_id))
+                message = i18n.gettext("Due back: %(date)s") % {"date": due} if due else i18n.gettext("No due date")
+                refused = False
+    return next_page.say(
+        request, RedirectResponse(url=f"/item/{checkout['item_id']}", status_code=303), message, refused=refused)
 
 
 @router.get("/checkouts/overdue")

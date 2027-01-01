@@ -281,6 +281,13 @@
                        class="w-32 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
             </div>
             <div>
+                <label for="lending_remind_days" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Remind before the due date (days)') }}</label>
+                <input type="number" id="lending_remind_days" name="lending_remind_days" min="0" max="60" step="1"
+                       value="{{ settings.get('lending_remind_days', '3') }}" aria-describedby="lending-remind-help"
+                       class="w-32 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2 text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+                <p id="lending-remind-help" class="text-xs text-shelf-muted mt-1">{{ _('For what you lent and what you borrowed: one message for each due date. 0 turns it off. No loan message is sent before 08:00, server time.') }}</p>
+            </div>
+            <div>
                 <label for="notify-url-input" class="block text-sm font-medium text-shelf-muted mb-1">{{ _('Notification URL (ntfy topic or webhook)') }}</label>
                 <div class="flex flex-wrap gap-2">
                     <select id="notify-format-input" aria-label="{{ _('Kind') }}" name="notify_format" x-ref="notifyFormat"

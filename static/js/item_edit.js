@@ -264,8 +264,11 @@ function redrawSavedForm(form, sent) {
         return name && !String(sent.get(name) || '').trim();
     }).join(' ');
     [['original_rating', 'rating'], ['original_visibility', 'visibility'],
-     ['drawn_media_type', 'media_type']].forEach(function (pair) {
-        if (form.elements[pair[0]] && sent.has(pair[1])) form.elements[pair[0]].value = sent.get(pair[1]);
+     ['drawn_media_type', 'media_type'], ['original_owned', 'owned'],
+     ['original_location_id', 'location_id'],
+     ['original_lender', 'lender'], ['original_borrowed_due', 'borrowed_due']].forEach(function (pair) {
+        // The last one: a tick box posts a hidden 0 before its 1.
+        if (form.elements[pair[0]] && sent.has(pair[1])) form.elements[pair[0]].value = sent.getAll(pair[1]).pop();
     });
 }
 
@@ -275,20 +278,26 @@ document.addEventListener('htmx:afterRequest', function (event) {
     redrawSavedForm(form, event.detail.requestConfig.formData);
 });
 
-// The edit form's two ownership checkboxes (#125). Owned and wishlisted are
+// The edit form's ownership checkboxes (#125, #368). Owned and wishlisted are
 // independent, except that an owned item cannot be on the wishlist: the
 // wishlist box is disabled while "I own this" is checked, and checking it
-// clears the wishlist box. Initial state comes from data attributes, read
+// clears the wishlist box. Owned and borrowed switch each other off; a merge can
+// leave both on, and then the form shows both until one changes. Initial state comes from data attributes, read
 // synchronously (G2).
 function ownershipBoxes() {
     return {
         owned: false,
         wishlisted: false,
+        borrowed: false,
         init() {
             this.owned = this.$el.dataset.owned === '1';
             this.wishlisted = this.$el.dataset.wishlisted === '1';
+            this.borrowed = this.$el.dataset.borrowed === '1';
             this.$watch('owned', (value) => {
-                if (value) this.wishlisted = false;
+                if (value) this.wishlisted = this.borrowed = false;
+            });
+            this.$watch('borrowed', (value) => {
+                if (value) this.owned = false;
             });
         }
     };

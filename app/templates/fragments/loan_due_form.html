@@ -1,0 +1,17 @@
+{#- "Change date" for one open loan: a button that opens a small form with the date.
+    For a loan the library borrowed and for one it lent. Needs `due_action` (the
+    path, without the base path), `due_now`, `due_title` (the item, for the name
+    of the button) and `due_back` ("borrowing" or ""). A plain form, like the
+    button beside it. The field may be empty: no due date. -#}
+<div x-data="{ open: false }" class="contents">
+    <button type="button" @click="open = !open" :aria-expanded="open" aria-expanded="false" data-testid="loan-change-date"
+            aria-label="{{ _('Change date: %(title)s', title=due_title) }}"
+            class="px-3 py-1 bg-shelf-hover text-shelf-text rounded-sm text-xs hover:bg-shelf-border transition-colors">{{ _('Change date') }}</button>
+    <form x-show="open" x-cloak action="{{ base_path }}{{ due_action }}" method="post" class="basis-full flex flex-wrap gap-2 items-center">
+        <input type="hidden" name="back" value="{{ due_back }}">
+        <input type="date" name="due_date" value="{{ due_now or '' }}" aria-label="{{ _('Due back') }}" data-testid="loan-due-date"
+               class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
+        <button type="submit" data-testid="loan-save-date" class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs hover:bg-shelf-accent2 transition-colors">{{ _('Save') }}</button>
+        <span class="text-xs text-shelf-muted">{{ _('Empty means no due date.') }}</span>
+    </form>
+</div>

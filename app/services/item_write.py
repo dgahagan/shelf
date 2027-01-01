@@ -114,6 +114,7 @@ from app.config import (
 from app.database import get_game_platforms
 from app.services import author_index
 from app.services import borrow_requests
+from app.services import borrowings
 from app.services import digitization
 from app.services import disc_format
 from app.services import fill_sessions
@@ -866,6 +867,8 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
     is owned — refusing would turn an ordinary wishlist-mode scan into an
     error about a row the user cannot see.
 
+    An item that is borrowed at present stays borrowed and unowned (#368).
+
     `location_id` is the shelf a person chose with the add. It is used only
     when the row turns from unowned to owned; an item that was already owned
     keeps its shelf and its copies. An import passes none: a file's location
@@ -879,7 +882,7 @@ def apply_restored_ownership(db, item_id: int, values: Mapping[str, Any],
         return
 
     if incoming_owned == 1:
-        if not stored["owned"]:
+        if not stored["owned"] and not borrowings.open_loan(db, item_id):
             update_item_fields(db, item_id, _bought(db, location_id), joins=joins)
         return
 
@@ -1290,6 +1293,8 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
     Writing a `series_name` the item was not in gives it the tags of that
     series, and its default location when it is owned, has none and `fields`
     names none, also in both forms; `joins` says how (`series_defaults`).
+    An unowned item that becomes owned was bought, so what the library had
+    borrowed is no longer borrowed (`borrowings.end_bought`), in both forms too.
     """
     fields = dict(fields)
     wishlisted = _pop_wishlisted(fields)
@@ -1311,6 +1316,7 @@ def update_item_fields(db, item_id: int, fields: Mapping[str, Any], *,
             item_copies.lead_with_copy_at(db, item_id, values["location_id"])
         item_copies.sync_primary_location(db, item_id, values["location_id"])
     _copy_what_became_owned(db, unowned, joins, shelf_named="location_id" in values)
+    borrowings.end_bought(db, unowned)
     existing = [
         row["id"] for row in db.execute(
             "SELECT id FROM items_live WHERE id = ?", (item_id,)
@@ -1460,6 +1466,7 @@ def update_items_fields(db, item_ids: Iterable[int],
                 item_copies.lead_with_copy_at(db, item_id, values["location_id"])
             item_copies.sync_primary_location(db, item_id, values["location_id"])
     _copy_what_became_owned(db, unowned, joins, shelf_named="location_id" in values)
+    borrowings.end_bought(db, unowned)
     _apply_membership(db, existing_ids, wishlisted, fields)
     return affected
 
@@ -1469,7 +1476,8 @@ def promote_wishlisted(db, item_id: int, *, location_id: int | None) -> bool:
 
     Returns True when the item was on the wishlist and is now owned (the
     `owned = 1` write removes the membership, see `_apply_membership`), and
-    False, writing nothing, for an owned or a neither item (#125).
+    False, writing nothing, for an owned or a neither item (#125), and for one
+    that is borrowed at present: having it in the hand is no purchase (#368).
 
     `location_id` is the shelf chosen with the add, and beats the one noted on
     the wish. It has no default, so a new caller cannot forget it. None, or a
@@ -1484,7 +1492,7 @@ def promote_wishlisted(db, item_id: int, *, location_id: int | None) -> bool:
     so it consumes the same claim and may raise as `insert_item` does. The claim
     runs last, so an open session's own shelf wins.
     """
-    if not lists.is_member(db, lists.WISHLIST, item_id):
+    if not lists.is_member(db, lists.WISHLIST, item_id) or borrowings.open_loan(db, item_id):
         return False
     update_item_fields(db, item_id, _bought(db, location_id))
     fill_sessions.claim_pending(db, item_id)

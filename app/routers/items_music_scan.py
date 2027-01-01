@@ -361,7 +361,7 @@ async def file_scan(request: Request, templates, *, release: dict | None, title:
             "status": status, "isbn": upc_norm,
             **({"title": shown_title, "authors": (release or {}).get("artist_credit"),
                 "cover_path": cover_path}
-               if status != "restored" else restore_report.restored_card(item_id)),
+               if status != "restored" else restore_report.restored_card(item_id, mode)),
             "item_id": item_id,
             "source": PROVIDER if release else "upc",
             "media_type_label": i18n.gettext(MEDIA_TYPES.get(media_type, media_type)),
