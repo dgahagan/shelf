@@ -2238,6 +2238,9 @@ to Trash or left during the loan (`gone_copies`), which a restore would bring ba
 copy also refuses a merge with an owned record (`item_merge.hides_borrowed_copy`). The edit
 form decides by what it was drawn with (`borrowing_id`, `newest_borrowing_id`, `original_owned`, `original_location_id`, `original_lender`, `original_borrowed_due`):
 a stale form neither opens, ends nor buys a loan that somebody changed since.
+The browser's Back fills a fresh form with the old values, and then an old location would
+look like a new choice. So when a save ended the loan, `redrawSavedForm` (`static/js/item_edit.js`)
+keeps the browser from restoring the location.
 
 Browse's bulk edit (`POST /api/borrowings/bulk`, editor and up, rules in
 `services/borrowings_bulk.py`) never turns an owned item into a borrowed one without the

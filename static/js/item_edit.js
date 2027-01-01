@@ -260,6 +260,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // because the person may have typed since. A name sent blank stays on the list.
 function redrawSavedForm(form, sent) {
     var drawn = form.elements.drawn_empty;
+    var returned = lostItsPlace(form, sent);
     drawn.value = drawn.value.split(/\s+/).filter(function (name) {
         return name && !String(sent.get(name) || '').trim();
     }).join(' ');
@@ -270,6 +271,26 @@ function redrawSavedForm(form, sent) {
         // The last one: a tick box posts a hidden 0 before its 1.
         if (form.elements[pair[0]] && sent.has(pair[1])) form.elements[pair[0]].value = sent.getAll(pair[1]).pop();
     });
+    if (!returned) return;
+    // Back fills a fresh form with what this one held, so the old place would look like a
+    // new choice and put the book back on its shelf. With `autocomplete` off the browser
+    // leaves this one field as the server drew it. A place picked since the save stays.
+    var place = form.elements.location_id;
+    if (place.value === sent.get('location_id')) {
+        place.value = '';
+        place.autocomplete = 'off';
+    }
+    form.elements.original_location_id.value = '';
+    drawn.value += ' location_id';
+}
+
+// Did this save end the loan, and with it the place? As `borrowings.form_change` decides:
+// a place that was changed in the same save stays, and so does that of a bought item.
+// Asked before the hidden fields change.
+function lostItsPlace(form, sent) {
+    return !!sent.get('borrowing_id') && sent.getAll('borrowed').pop() === '0'
+        && sent.getAll('owned').pop() !== '1' && !!sent.get('location_id')
+        && sent.get('location_id') === form.elements.original_location_id.value;
 }
 
 // Unticking Borrowed is the same as Returned, so it asks the same question. Buying the

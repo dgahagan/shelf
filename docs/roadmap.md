@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.193.0](https://github.com/dgahagan/shelf/releases/tag/v0.193.0) | **Photo Intake finds more books.** Titles with a series, a volume or a note in brackets now lead to the right book. |
 | [0.192.0](https://github.com/dgahagan/shelf/releases/tag/v0.192.0) | **Title search shows one edition.** ISBN, publisher, year and cover of a hit now belong together. |
 | [0.191.0](https://github.com/dgahagan/shelf/releases/tag/v0.191.0) | **Borrowed books everywhere.** A Borrowed filter in Browse, and lender and due date for a whole stack at once. |
 | [0.190.0](https://github.com/dgahagan/shelf/releases/tag/v0.190.0) | **Safer scanning.** A barcode scanned into a text field no longer changes or saves anything, and CDs and records show their cover before you add them. |
 | [0.189.0](https://github.com/dgahagan/shelf/releases/tag/v0.189.0) | **Magazine issues entered twice.** The Duplicates page offers them, and merges them into one. |
-| [0.188.0](https://github.com/dgahagan/shelf/releases/tag/v0.188.0) | **Books you borrowed.** Note who lent you an item and when it is due; Shelf reminds you, also for what you lent. |
 ---
 
 ## Suggesting something

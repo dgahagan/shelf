@@ -4,6 +4,23 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.194.0] - 2027-01-01
+
+### Changed
+
+- **Importing an archive:** the preview now says why an item cannot be imported, before you import. It names the first 20.
+  Until now it showed only how many there are, and the reasons came after the import.
+
+### Fixed
+
+- **Browse, small covers:** the marks on a cover no longer cover each other or the select box. This happened mostly in German
+  and French, with words such as *Wunschliste* or *Liste de souhaits*. If a word is too long for a small cover, its end is cut
+  off. Point at it with the mouse to see all of it. Screen readers still read the whole word.
+- **Borrowed books:** if you gave a book back in the edit form, pressed Back in the browser and saved again, the book was put
+  back on its old shelf. Now it stays off the shelf. A location you choose yourself is kept.
+- **Scan page:** if Shelf saved an item but could not write the line in the scan history, the page said that the scan had
+  failed. Now it shows the item as saved, and the server log has a warning.
+
 ## [0.193.0] - 2027-01-01
 
 ### Fixed
@@ -11811,6 +11828,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.194.0]: https://github.com/dgahagan/shelf/releases/tag/v0.194.0
 [0.193.0]: https://github.com/dgahagan/shelf/releases/tag/v0.193.0
 [0.192.0]: https://github.com/dgahagan/shelf/releases/tag/v0.192.0
 [0.191.0]: https://github.com/dgahagan/shelf/releases/tag/v0.191.0

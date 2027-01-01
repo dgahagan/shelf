@@ -208,7 +208,7 @@ msgstr "Verliehen"
 #: app/templates/browse.html:187 app/templates/duplicates.html:52
 #: app/templates/fragments/borrowed_badge.html:4
 #: app/templates/fragments/borrowed_filter.html:11
-#: app/templates/fragments/item_card.html:34
+#: app/templates/fragments/item_card.html:42
 #: app/templates/fragments/item_row.html:69
 #: app/templates/fragments/scan_borrowed.html:7
 #: app/templates/fragments/shelf_fill_result.html:12
@@ -1168,7 +1168,7 @@ msgstr "Ausleihanfragen"
 msgid "Duplicates"
 msgstr "Duplikate"
 
-#: app/nav.py:80 app/routers/items_common.py:83
+#: app/nav.py:80 app/routers/items_common.py:84
 #: app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
@@ -2045,7 +2045,7 @@ msgstr ""
 msgid "It was saved already, and is now: %(title)s"
 msgstr ""
 
-#: app/routers/item_contents.py:158 app/routers/items_common.py:58
+#: app/routers/item_contents.py:158 app/routers/items_common.py:59
 #: app/routers/periodicals.py:535
 #, python-format
 msgid "Added: %(title)s"
@@ -2179,7 +2179,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
 #: app/routers/items.py:601 app/routers/items_board_games.py:318
-#: app/routers/items_common.py:747 app/routers/items_film_scan.py:184
+#: app/routers/items_common.py:758 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
@@ -2244,7 +2244,7 @@ msgstr "„%(title)s“ (#%(id)s) kann nicht zusammengeführt werden: %(reason)s
 msgid "Status: Cleared"
 msgstr "Status: Entfernt"
 
-#: app/routers/items.py:1414 app/templates/fragments/item_card.html:71
+#: app/routers/items.py:1414 app/templates/fragments/item_card.html:79
 #, python-format
 msgid "Status: %(status)s"
 msgstr "Status: %(status)s"
@@ -2375,35 +2375,35 @@ msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "%(count)s Feld von Audible ergänzt: %(fields)s."
 msgstr[1] "%(count)s Felder von Audible ergänzt: %(fields)s."
 
-#: app/routers/items_common.py:57
+#: app/routers/items_common.py:58
 #, python-format
 msgid "Added: %(title)s — cover could not be saved"
 msgstr "Hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 
-#: app/routers/items_common.py:60 app/routers/periodicals.py:524
+#: app/routers/items_common.py:61 app/routers/periodicals.py:524
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr "Aus dem Papierkorb wiederhergestellt: %(title)s"
 
-#: app/routers/items_common.py:62
+#: app/routers/items_common.py:63
 #, python-format
 msgid "Added to wishlist: %(title)s — cover could not be saved"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s – das Cover konnte nicht gespeichert werden"
 
-#: app/routers/items_common.py:63 app/routers/periodicals.py:534
+#: app/routers/items_common.py:64 app/routers/periodicals.py:534
 #, python-format
 msgid "Added to wishlist: %(title)s"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s"
 
-#: app/routers/items_common.py:571
+#: app/routers/items_common.py:582
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Datensuche fehlgeschlagen – prüfe die Verbindung"
 
-#: app/routers/items_common.py:819
+#: app/routers/items_common.py:830
 msgid "Set the disc format on its own, not with another field."
 msgstr "Setze das Disc-Format allein, nicht zusammen mit einem anderen Feld."
 
-#: app/routers/items_common.py:835
+#: app/routers/items_common.py:846
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "Keiner der gewählten Einträge ist eine DVD oder Blu-ray, daher wurde kein Disc-Format gesetzt."
 
@@ -7455,7 +7455,8 @@ msgid "due back %(date)s"
 msgstr ""
 
 #: app/templates/borrowing.html:33 app/templates/borrowing.html:104
-#: app/templates/fragments/item_card.html:13
+#: app/templates/fragments/item_card.html:20
+#: app/templates/fragments/item_card.html:21
 #: app/templates/fragments/item_row.html:64
 #: app/templates/fragments/settings/library.html:270
 #: app/templates/item_detail.html:320
@@ -7555,7 +7556,7 @@ msgstr "Status entfernen"
 #: app/templates/browse.html:395
 #: app/templates/fragments/also_available_as.html:24
 #: app/templates/fragments/filter_counts_oob.html:36
-#: app/templates/fragments/item_card.html:7
+#: app/templates/fragments/item_card.html:14
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/periodical_issue_form.html:59
 #: app/templates/fragments/series_card.html:139
@@ -8234,7 +8235,7 @@ msgstr "Alle anzeigen"
 msgid "Update progress: %(title)s"
 msgstr "Fortschritt aktualisieren: %(title)s"
 
-#: app/templates/fragments/settings/data.html:510 app/templates/home.html:181
+#: app/templates/fragments/settings/data.html:516 app/templates/home.html:181
 msgid "Update"
 msgstr "Aktualisieren"
 
@@ -8568,7 +8569,7 @@ msgstr "Cover suchen"
 msgid "Update from BGG"
 msgstr "Von BGG aktualisieren"
 
-#: app/templates/fragments/item_card.html:41
+#: app/templates/fragments/item_card.html:49
 #: app/templates/fragments/item_row.html:52 app/templates/item_detail.html:71
 msgid "Private"
 msgstr "Privat"
@@ -10824,7 +10825,7 @@ msgstr ""
 msgid "This version and earlier ones"
 msgstr ""
 
-#: app/templates/fragments/item_card.html:37
+#: app/templates/fragments/item_card.html:45
 #: app/templates/fragments/item_copy_edit.html:61
 #: app/templates/fragments/item_row.html:72
 #: app/templates/fragments/notices.html:10 app/templates/version.html:126
@@ -11006,7 +11007,7 @@ msgid "Open in Komga"
 msgstr "In Komga öffnen"
 
 #: app/templates/fragments/also_available_as.html:8
-#: app/templates/fragments/item_card.html:81
+#: app/templates/fragments/item_card.html:89
 msgid "Open in RomM"
 msgstr "In RomM öffnen"
 
@@ -11805,7 +11806,7 @@ msgstr "Gesendet:"
 
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/data.html:559
+#: app/templates/fragments/settings/data.html:565
 #: app/templates/fragments/settings/integrations.html:153
 msgid ", Updated:"
 msgstr ", aktualisiert:"
@@ -11817,7 +11818,7 @@ msgstr ", nicht gefunden:"
 #: app/templates/fragments/hardcover_export.html:41
 #: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:264
-#: app/templates/fragments/settings/data.html:573
+#: app/templates/fragments/settings/data.html:579
 #: app/templates/fragments/settings/integrations.html:158
 msgid "· Errors:"
 msgstr "· Fehler:"
@@ -11836,7 +11837,7 @@ msgstr "Vorhandene Einträge mit Hardcover-Daten überschreiben"
 
 #: app/templates/fragments/hardcover_import.html:45
 #: app/templates/fragments/settings/data.html:214
-#: app/templates/fragments/settings/data.html:542
+#: app/templates/fragments/settings/data.html:548
 msgid "Importing..."
 msgstr "Wird importiert …"
 
@@ -11847,7 +11848,7 @@ msgstr "Hinzugefügt:"
 
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:559
+#: app/templates/fragments/settings/data.html:565
 #: app/templates/fragments/settings/integrations.html:153
 msgid ", Skipped:"
 msgstr ", übersprungen:"
@@ -11883,32 +11884,32 @@ msgstr "Nicht in deiner Bibliothek"
 msgid "No progress yet"
 msgstr "Noch kein Fortschritt"
 
-#: app/templates/fragments/item_card.html:12
+#: app/templates/fragments/item_card.html:20
 #: app/templates/fragments/item_row.html:63
 #: app/templates/fragments/item_row.html:86
 #, python-format
 msgid "Loaned to %(name)s"
 msgstr "Verliehen an %(name)s"
 
-#: app/templates/fragments/item_card.html:13
+#: app/templates/fragments/item_card.html:21
 #: app/templates/fragments/item_row.html:64
 #: app/templates/fragments/trash_list.html:97
 msgid "Loaned"
 msgstr "Verliehen"
 
-#: app/templates/fragments/item_card.html:13
+#: app/templates/fragments/item_card.html:21
 #: app/templates/fragments/item_row.html:64
 #, python-format
 msgid "To: %(name)s"
 msgstr "An: %(name)s"
 
-#: app/templates/fragments/item_card.html:34
+#: app/templates/fragments/item_card.html:42
 #: app/templates/fragments/item_row.html:69
 #: app/templates/fragments/trash_list.html:102
 msgid "Bring back"
 msgstr ""
 
-#: app/templates/fragments/item_card.html:47
+#: app/templates/fragments/item_card.html:55
 #: app/templates/fragments/item_row.html:55
 msgid "Selected"
 msgstr ""
@@ -14414,7 +14415,7 @@ msgid "— built from the documented export format — if a row imports wrongly,
 msgstr "— basiert auf dem dokumentierten Exportformat — wenn eine Zeile falsch importiert wird, <a href=\"https://github.com/dgahagan/shelf/issues/new/choose\" target=\"_blank\" rel=\"noopener\" class=\"text-shelf-accent2 hover:underline\">eröffne ein Issue</a> mit der Kopfzeile deiner Datei. ·"
 
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:559
+#: app/templates/fragments/settings/data.html:565
 msgid "Imported:"
 msgstr "Importiert:"
 
@@ -14641,53 +14642,53 @@ msgstr ". Übereinstimmungen bei Titel und Urheber beruhen auf einer Heuristik."
 msgid "item(s) can't be imported and will be skipped."
 msgstr "Eintrag/Einträge können nicht importiert werden und werden übersprungen."
 
-#: app/templates/fragments/settings/data.html:500
-#: app/templates/fragments/settings/data.html:577
+#: app/templates/fragments/settings/data.html:506
+#: app/templates/fragments/settings/data.html:583
 msgid "Items not imported:"
 msgstr "Nicht importierte Einträge:"
 
-#: app/templates/fragments/settings/data.html:503
+#: app/templates/fragments/settings/data.html:509
 msgid "Include"
 msgstr "Einschließen"
 
-#: app/templates/fragments/settings/data.html:510
+#: app/templates/fragments/settings/data.html:516
 msgid "matched items"
 msgstr "zugeordnete Einträge"
 
-#: app/templates/fragments/settings/data.html:514
+#: app/templates/fragments/settings/data.html:520
 msgid "covers (only for items without one)"
 msgstr "Cover (nur für Einträge ohne Cover)"
 
-#: app/templates/fragments/settings/data.html:522
+#: app/templates/fragments/settings/data.html:528
 msgid "reads"
 msgstr "Lektüren"
 
-#: app/templates/fragments/settings/data.html:526
+#: app/templates/fragments/settings/data.html:532
 msgid "loans"
 msgstr "Ausleihen"
 
-#: app/templates/fragments/settings/data.html:534
+#: app/templates/fragments/settings/data.html:540
 msgid "items in your Trash will be restored — they keep their own details, copies and history."
 msgstr "Einträge im Papierkorb werden wiederhergestellt – sie behalten ihre eigenen Angaben, Exemplare und ihren Verlauf."
 
-#: app/templates/fragments/settings/data.html:546
-#: app/templates/fragments/settings/data.html:593
+#: app/templates/fragments/settings/data.html:552
+#: app/templates/fragments/settings/data.html:599
 msgid "Start over"
 msgstr "Neu beginnen"
 
-#: app/templates/fragments/settings/data.html:561
+#: app/templates/fragments/settings/data.html:567
 msgid "· Restored:"
 msgstr "· Wiederhergestellt:"
 
-#: app/templates/fragments/settings/data.html:564
+#: app/templates/fragments/settings/data.html:570
 msgid "· To Trash:"
 msgstr "· In den Papierkorb:"
 
-#: app/templates/fragments/settings/data.html:567
+#: app/templates/fragments/settings/data.html:573
 msgid "· Covers installed:"
 msgstr "· Cover installiert:"
 
-#: app/templates/fragments/settings/data.html:570
+#: app/templates/fragments/settings/data.html:576
 msgid "· Covers replaced:"
 msgstr "· Cover ersetzt:"
 

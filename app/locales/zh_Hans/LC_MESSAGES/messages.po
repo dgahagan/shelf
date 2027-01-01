@@ -207,7 +207,7 @@ msgstr "已借出"
 #: app/templates/browse.html:187 app/templates/duplicates.html:52
 #: app/templates/fragments/borrowed_badge.html:4
 #: app/templates/fragments/borrowed_filter.html:11
-#: app/templates/fragments/item_card.html:34
+#: app/templates/fragments/item_card.html:42
 #: app/templates/fragments/item_row.html:69
 #: app/templates/fragments/scan_borrowed.html:7
 #: app/templates/fragments/shelf_fill_result.html:12
@@ -1163,7 +1163,7 @@ msgstr "借阅申请"
 msgid "Duplicates"
 msgstr "重复项"
 
-#: app/nav.py:80 app/routers/items_common.py:83
+#: app/nav.py:80 app/routers/items_common.py:84
 #: app/templates/fragments/settings/page_header.html:3
 #: app/templates/intake.html:11 app/templates/settings.html:2
 msgid "Settings"
@@ -2035,7 +2035,7 @@ msgstr ""
 msgid "It was saved already, and is now: %(title)s"
 msgstr ""
 
-#: app/routers/item_contents.py:158 app/routers/items_common.py:58
+#: app/routers/item_contents.py:158 app/routers/items_common.py:59
 #: app/routers/periodicals.py:535
 #, python-format
 msgid "Added: %(title)s"
@@ -2167,7 +2167,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:601 app/routers/items_board_games.py:318
-#: app/routers/items_common.py:747 app/routers/items_film_scan.py:184
+#: app/routers/items_common.py:758 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
@@ -2232,7 +2232,7 @@ msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 msgid "Status: Cleared"
 msgstr "状态：已清除"
 
-#: app/routers/items.py:1414 app/templates/fragments/item_card.html:71
+#: app/routers/items.py:1414 app/templates/fragments/item_card.html:79
 #, python-format
 msgid "Status: %(status)s"
 msgstr "状态：%(status)s"
@@ -2362,35 +2362,35 @@ msgid "Filled %(count)s field from Audible: %(fields)s."
 msgid_plural "Filled %(count)s fields from Audible: %(fields)s."
 msgstr[0] "已从 Audible 补全 %(count)s 个字段：%(fields)s。"
 
-#: app/routers/items_common.py:57
+#: app/routers/items_common.py:58
 #, python-format
 msgid "Added: %(title)s — cover could not be saved"
 msgstr "已添加：%(title)s——封面无法保存"
 
-#: app/routers/items_common.py:60 app/routers/periodicals.py:524
+#: app/routers/items_common.py:61 app/routers/periodicals.py:524
 #, python-format
 msgid "Restored from Trash: %(title)s"
 msgstr "已从回收站恢复：%(title)s"
 
-#: app/routers/items_common.py:62
+#: app/routers/items_common.py:63
 #, python-format
 msgid "Added to wishlist: %(title)s — cover could not be saved"
 msgstr "已添加到心愿单：%(title)s——封面无法保存"
 
-#: app/routers/items_common.py:63 app/routers/periodicals.py:534
+#: app/routers/items_common.py:64 app/routers/periodicals.py:534
 #, python-format
 msgid "Added to wishlist: %(title)s"
 msgstr "已添加到心愿单：%(title)s"
 
-#: app/routers/items_common.py:571
+#: app/routers/items_common.py:582
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
-#: app/routers/items_common.py:819
+#: app/routers/items_common.py:830
 msgid "Set the disc format on its own, not with another field."
 msgstr "请单独设置碟片格式，不要与其他字段一起设置。"
 
-#: app/routers/items_common.py:835
+#: app/routers/items_common.py:846
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "所选条目中没有 DVD 或蓝光，因此未设置碟片格式。"
 
@@ -7421,7 +7421,8 @@ msgid "due back %(date)s"
 msgstr ""
 
 #: app/templates/borrowing.html:33 app/templates/borrowing.html:104
-#: app/templates/fragments/item_card.html:13
+#: app/templates/fragments/item_card.html:20
+#: app/templates/fragments/item_card.html:21
 #: app/templates/fragments/item_row.html:64
 #: app/templates/fragments/settings/library.html:270
 #: app/templates/item_detail.html:320
@@ -7521,7 +7522,7 @@ msgstr "清除状态"
 #: app/templates/browse.html:395
 #: app/templates/fragments/also_available_as.html:24
 #: app/templates/fragments/filter_counts_oob.html:36
-#: app/templates/fragments/item_card.html:7
+#: app/templates/fragments/item_card.html:14
 #: app/templates/fragments/item_row.html:57
 #: app/templates/fragments/periodical_issue_form.html:59
 #: app/templates/fragments/series_card.html:139
@@ -8199,7 +8200,7 @@ msgstr "查看全部"
 msgid "Update progress: %(title)s"
 msgstr "更新进度：%(title)s"
 
-#: app/templates/fragments/settings/data.html:510 app/templates/home.html:181
+#: app/templates/fragments/settings/data.html:516 app/templates/home.html:181
 msgid "Update"
 msgstr "更新"
 
@@ -8533,7 +8534,7 @@ msgstr "查找封面"
 msgid "Update from BGG"
 msgstr "从 BGG 更新"
 
-#: app/templates/fragments/item_card.html:41
+#: app/templates/fragments/item_card.html:49
 #: app/templates/fragments/item_row.html:52 app/templates/item_detail.html:71
 msgid "Private"
 msgstr "私密"
@@ -10773,7 +10774,7 @@ msgstr ""
 msgid "This version and earlier ones"
 msgstr ""
 
-#: app/templates/fragments/item_card.html:37
+#: app/templates/fragments/item_card.html:45
 #: app/templates/fragments/item_copy_edit.html:61
 #: app/templates/fragments/item_row.html:72
 #: app/templates/fragments/notices.html:10 app/templates/version.html:126
@@ -10954,7 +10955,7 @@ msgid "Open in Komga"
 msgstr "在 Komga 中打开"
 
 #: app/templates/fragments/also_available_as.html:8
-#: app/templates/fragments/item_card.html:81
+#: app/templates/fragments/item_card.html:89
 msgid "Open in RomM"
 msgstr "在 RomM 中打开"
 
@@ -11744,7 +11745,7 @@ msgstr "已推送："
 
 #: app/templates/fragments/hardcover_export.html:39
 #: app/templates/fragments/hardcover_import.html:72
-#: app/templates/fragments/settings/data.html:559
+#: app/templates/fragments/settings/data.html:565
 #: app/templates/fragments/settings/integrations.html:153
 msgid ", Updated:"
 msgstr "，已更新："
@@ -11756,7 +11757,7 @@ msgstr "，未找到："
 #: app/templates/fragments/hardcover_export.html:41
 #: app/templates/fragments/hardcover_import.html:77
 #: app/templates/fragments/settings/data.html:264
-#: app/templates/fragments/settings/data.html:573
+#: app/templates/fragments/settings/data.html:579
 #: app/templates/fragments/settings/integrations.html:158
 msgid "· Errors:"
 msgstr "· 错误："
@@ -11775,7 +11776,7 @@ msgstr "用 Hardcover 数据覆盖已有条目"
 
 #: app/templates/fragments/hardcover_import.html:45
 #: app/templates/fragments/settings/data.html:214
-#: app/templates/fragments/settings/data.html:542
+#: app/templates/fragments/settings/data.html:548
 msgid "Importing..."
 msgstr "正在导入…"
 
@@ -11786,7 +11787,7 @@ msgstr "已添加："
 
 #: app/templates/fragments/hardcover_import.html:72
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:559
+#: app/templates/fragments/settings/data.html:565
 #: app/templates/fragments/settings/integrations.html:153
 msgid ", Skipped:"
 msgstr "，已跳过："
@@ -11822,32 +11823,32 @@ msgstr "不在你的书库中"
 msgid "No progress yet"
 msgstr "暂无进度"
 
-#: app/templates/fragments/item_card.html:12
+#: app/templates/fragments/item_card.html:20
 #: app/templates/fragments/item_row.html:63
 #: app/templates/fragments/item_row.html:86
 #, python-format
 msgid "Loaned to %(name)s"
 msgstr "已借给 %(name)s"
 
-#: app/templates/fragments/item_card.html:13
+#: app/templates/fragments/item_card.html:21
 #: app/templates/fragments/item_row.html:64
 #: app/templates/fragments/trash_list.html:97
 msgid "Loaned"
 msgstr "已借出"
 
-#: app/templates/fragments/item_card.html:13
+#: app/templates/fragments/item_card.html:21
 #: app/templates/fragments/item_row.html:64
 #, python-format
 msgid "To: %(name)s"
 msgstr "借给：%(name)s"
 
-#: app/templates/fragments/item_card.html:34
+#: app/templates/fragments/item_card.html:42
 #: app/templates/fragments/item_row.html:69
 #: app/templates/fragments/trash_list.html:102
 msgid "Bring back"
 msgstr ""
 
-#: app/templates/fragments/item_card.html:47
+#: app/templates/fragments/item_card.html:55
 #: app/templates/fragments/item_row.html:55
 msgid "Selected"
 msgstr ""
@@ -14324,7 +14325,7 @@ msgid "— built from the documented export format — if a row imports wrongly,
 msgstr "——依据公开文档中的导出格式实现——如果某行导入有误，请附上文件的表头行<a href=\"https://github.com/dgahagan/shelf/issues/new/choose\" target=\"_blank\" rel=\"noopener\" class=\"text-shelf-accent2 hover:underline\">提交 issue</a>。·"
 
 #: app/templates/fragments/settings/data.html:250
-#: app/templates/fragments/settings/data.html:559
+#: app/templates/fragments/settings/data.html:565
 msgid "Imported:"
 msgstr "已导入："
 
@@ -14551,53 +14552,53 @@ msgstr "。按标题/作者匹配只是推测。"
 msgid "item(s) can't be imported and will be skipped."
 msgstr "个条目无法导入，将被跳过。"
 
-#: app/templates/fragments/settings/data.html:500
-#: app/templates/fragments/settings/data.html:577
+#: app/templates/fragments/settings/data.html:506
+#: app/templates/fragments/settings/data.html:583
 msgid "Items not imported:"
 msgstr "未导入的条目："
 
-#: app/templates/fragments/settings/data.html:503
+#: app/templates/fragments/settings/data.html:509
 msgid "Include"
 msgstr "包含"
 
-#: app/templates/fragments/settings/data.html:510
+#: app/templates/fragments/settings/data.html:516
 msgid "matched items"
 msgstr "个匹配条目"
 
-#: app/templates/fragments/settings/data.html:514
+#: app/templates/fragments/settings/data.html:520
 msgid "covers (only for items without one)"
 msgstr "个封面（仅限没有封面的条目）"
 
-#: app/templates/fragments/settings/data.html:522
+#: app/templates/fragments/settings/data.html:528
 msgid "reads"
 msgstr "条阅读记录"
 
-#: app/templates/fragments/settings/data.html:526
+#: app/templates/fragments/settings/data.html:532
 msgid "loans"
 msgstr "条借出记录"
 
-#: app/templates/fragments/settings/data.html:534
+#: app/templates/fragments/settings/data.html:540
 msgid "items in your Trash will be restored — they keep their own details, copies and history."
 msgstr "个条目在回收站中，将被恢复——它们会保留各自的详情、实体册和历史记录。"
 
-#: app/templates/fragments/settings/data.html:546
-#: app/templates/fragments/settings/data.html:593
+#: app/templates/fragments/settings/data.html:552
+#: app/templates/fragments/settings/data.html:599
 msgid "Start over"
 msgstr "重新开始"
 
-#: app/templates/fragments/settings/data.html:561
+#: app/templates/fragments/settings/data.html:567
 msgid "· Restored:"
 msgstr "· 已恢复："
 
-#: app/templates/fragments/settings/data.html:564
+#: app/templates/fragments/settings/data.html:570
 msgid "· To Trash:"
 msgstr "· 移入回收站："
 
-#: app/templates/fragments/settings/data.html:567
+#: app/templates/fragments/settings/data.html:573
 msgid "· Covers installed:"
 msgstr "· 已添加封面："
 
-#: app/templates/fragments/settings/data.html:570
+#: app/templates/fragments/settings/data.html:576
 msgid "· Covers replaced:"
 msgstr "· 已替换封面："
 

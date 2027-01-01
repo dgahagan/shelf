@@ -542,6 +542,10 @@ def test_archive_preview_names_refused_platform_and_full_error_count(
     expect(panel).to_contain_text("zz-unknown")
     expect(panel).to_contain_text("21 item(s) can't be imported")
     expect(panel).not_to_contain_text("20 item(s) can't be imported")
+    # Each with its reason, as the result page lists them: the first 20, no more.
+    reasons = panel.get_by_test_id("archive-plan-errors").locator("li")
+    expect(reasons).to_have_count(20)
+    expect(reasons.first).to_have_text("Archive item 1 ('Refused Game 01'): unknown game platform 'zz-unknown'")
 
     assert authed_page.evaluate("window.__cspViolations") == []
     assert console_errors == []
@@ -743,6 +747,42 @@ def test_archive_names_the_items_left_out(
     assert resp_info.value.json()["set_aside_count"] == 1
     check(_REPORT_LIST)
     assert _item_count(live_server) == 2
+    assert_page_quiet(authed_page)
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_preview_says_why_a_record_cannot_be_imported(
+        live_server, empty_library, authed_page, tmp_path, width):
+    """A title is shown as text, also one long word or one with markup in it. The
+    report names the same reasons, and a preview with none shows no list."""
+    word, markup = "W" * 900, "<img src=x onerror=alert(1)><b>Bold</b>"
+    zip_path = _hand_built_archive(tmp_path / "refused.zip", items=[
+        {"id": 1, "title": "Good", "media_type": "book"},
+        {"id": 2, "title": " ", "media_type": "book"},
+        {"id": 3, "title": word, "media_type": "video_game", "platform": "zz-unknown"},
+        {"id": 4, "title": markup, "media_type": "video_game", "platform": "zz-unknown"}])
+    authed_page.set_viewport_size({"width": width, "height": 844})
+    _preview_archive(authed_page, live_server, zip_path)
+    panel = authed_page.locator(_PANEL)
+    lines = ["Archive item 2: missing title",
+             f"Archive item 3 ('{word}'): unknown game platform 'zz-unknown'",
+             f"Archive item 4 ('{markup}'): unknown game platform 'zz-unknown'"]
+
+    def fits():
+        widths = authed_page.evaluate(
+            "[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        assert widths[0] <= widths[1], widths
+
+    expect(panel).to_contain_text("3 item(s) can't be imported")
+    expect(panel.get_by_test_id("archive-plan-errors").locator("li")).to_have_text(lines)
+    fits()
+    with authed_page.expect_response("**/api/import/archive/apply"):
+        panel.get_by_role("button", name="Import").last.click()
+    expect(panel.locator("li.text-shelf-error, ul.text-shelf-error li")).to_have_text(lines)
+    fits()
+
+    _preview_archive(authed_page, live_server, _hand_built_archive(tmp_path / "fine.zip"))
+    expect(panel.get_by_test_id("archive-plan-errors")).to_be_hidden()
     assert_page_quiet(authed_page)
 
 

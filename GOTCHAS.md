@@ -10244,6 +10244,10 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Why:** the route drops a blank in a field that was drawn empty, so that a stale
   form erases nothing. When the page stays after a save, the list still names the
   fields the save filled, and clearing one of them is dropped without a word.
+- **Back does it too:** the page is drawn afresh, and the browser then fills the visible
+  fields with what they held. A field that the save changed on the server (the location
+  after Returned) has to be kept out of that: `autocomplete = 'off'` on that one field,
+  set after the save. On the whole form it would lose typed text at every Back.
 - **Evidence:** diff review of `defect-sweep-2026-12s` (2026-12-29): a note that was
   saved and then cleared stayed. `redrawSavedForm` in `static/js/item_edit.js`.
 - **Verify:** `python -m pytest tests/e2e/test_item_edit_refused.py -m e2e -k filled_in_by_a_save`.

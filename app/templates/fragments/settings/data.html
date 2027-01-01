@@ -495,6 +495,12 @@
                         <p class="text-xs text-shelf-error mt-1" x-show="plan.summary.errors.length > 0">
                             <span x-text="plan.summary.error_count || plan.summary.errors.length"></span> {{ _("item(s) can't be imported and will be skipped.") }}
                         </p>
+                        {# The server sends the first 20 reasons; a title can be one long word. #}
+                        <ul class="mt-0.5 text-xs text-shelf-error space-y-0.5 wrap-anywhere" x-show="plan.summary.errors.length > 0" data-testid="archive-plan-errors">
+                            <template x-for="(err, i) in plan.summary.errors" :key="i">
+                                <li x-text="err"></li>
+                            </template>
+                        </ul>
                     </div>
 
                     {{ set_aside_list("plan.summary", _("Items not imported:"), "archive-plan-set-aside") }}
@@ -582,7 +588,7 @@
                         </template>
                     </ul>
                     <template x-if="importResult.errors ? importResult.errors.length > 0 : false">
-                        <ul class="mt-1 text-xs text-shelf-error space-y-0.5">
+                        <ul class="mt-1 text-xs text-shelf-error space-y-0.5 wrap-anywhere">
                             <template x-for="(err, i) in importResult.errors" :key="i">
                                 <li x-text="err"></li>
                             </template>

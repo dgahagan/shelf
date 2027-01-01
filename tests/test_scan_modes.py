@@ -1,12 +1,14 @@
 """Tests for scan modes: add, wishlist, lend, return, move, inventory, lookup, quick_rate."""
 
 import re
+import sqlite3
 import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from app.database import get_db
+from app.routers import items_common
 from app.services import provider_result
 from app.services import item_copies
 from app.services import upc as upc_svc
@@ -17,6 +19,7 @@ from tests.conftest import (
     _assert_ownership_partition, _insert_item, _insert_borrower, _insert_location,
     personal_state,
 )
+from tests.test_reading_status_defaults import _found_and_enqueue
 
 
 def _audit_missing(client, db, location_id, confirmed=()):
@@ -158,6 +161,65 @@ class TestAddModePromotesWishlisted:
             f"the promoted scan took {elapsed:.2f}s — the scan log is being "
             "written while the request still holds the write lock (G3)"
         )
+
+
+class TestHistoryLineRefused:
+    """The scan is saved on its own connection first, so a history line that the
+    database refuses leaves the answer as it was and a warning in the log."""
+
+    @staticmethod
+    def _refuse_history(db):
+        db.execute("""CREATE TRIGGER refuse_history BEFORE INSERT ON scan_log
+                      BEGIN SELECT RAISE(ABORT, 'simulated failure'); END""")
+        db.commit()
+
+    @staticmethod
+    def _warnings(caplog):
+        return [r.getMessage() for r in caplog.records
+                if r.levelname == "WARNING" and "Scan history line not written" in r.getMessage()]
+
+    def test_a_scanned_add_answers_as_added(self, admin_client, db, caplog):
+        self._refuse_history(db)
+        with _found_and_enqueue(title="Saved Anyway"):
+            resp = admin_client.post("/api/scan", data={
+                "isbn": "9780000000026", "media_type": "book", "mode": "add"})
+        assert resp.status_code == 200 and 'data-scan-status="added"' in resp.text
+        assert "Saved Anyway" in resp.text
+        row = db.execute("SELECT title FROM items WHERE isbn = '9780000000026'").fetchone()
+        assert row["title"] == "Saved Anyway"
+        assert len(self._warnings(caplog)) == 1
+
+    def test_a_move_answers_as_moved(self, admin_client, db, caplog):
+        item = _insert_item(db, title="Moved Anyway", isbn="9780000000026")
+        hall = _insert_location(db, "Hall")
+        db.commit()
+        self._refuse_history(db)
+        resp = admin_client.post("/api/scan", data={
+            "isbn": "9780000000026", "mode": "move", "location_id": str(hall)})
+        assert resp.status_code == 200 and "No location → Hall" in resp.text
+        assert db.execute("SELECT location_id FROM items WHERE id = ?", (item,)).fetchone()[0] == hall
+        assert db.execute("SELECT COUNT(*) FROM scan_log").fetchone()[0] == 0
+        [line] = self._warnings(caplog)
+        assert "simulated failure" in line and "9780000000026" not in line
+
+    def test_a_change_the_database_refuses_still_fails(self, admin_client, db):
+        """Only the history line is forgiven, never the item's own write."""
+        item = _insert_item(db, title="Not Moved", isbn="9780000000026")
+        hall = _insert_location(db, "Hall")
+        db.execute("""CREATE TRIGGER refuse_item BEFORE UPDATE ON items
+                      BEGIN SELECT RAISE(ABORT, 'simulated failure'); END""")
+        db.commit()
+        with pytest.raises(sqlite3.Error, match="simulated failure"):
+            admin_client.post("/api/scan", data={
+                "isbn": "9780000000026", "mode": "move", "location_id": str(hall)})
+        assert db.execute("SELECT location_id FROM items WHERE id = ?", (item,)).fetchone()[0] is None
+
+    def test_a_programming_error_still_shows(self, monkeypatch):
+        def broken(*args):
+            raise TypeError("a bug")
+        monkeypatch.setattr(items_common, "_write_scan_log", broken)
+        with pytest.raises(TypeError, match="a bug"):
+            items_common._log_scan("9780000000026", "book", "added")
 
 
 class TestWishlistMode:

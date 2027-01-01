@@ -600,6 +600,10 @@ older Shelf has no such marks, and an older Shelf ignores them. Your choice to
 in the archive. In the preview, **reads** is a part you can uncheck, and
 the import's report counts the reads it left out.
 
+**An item that cannot be imported is named before you import.** The preview counts
+these items and says why each one is refused, for the first 20. The rest of the archive
+is imported without them, and the report names them again.
+
 **Your journal entries travel inside your reads.** Each read in the archive
 carries your [journal entries](journal.md) on it — yours only, never another
 member's — whether the Reading journal feature is on or off. An item the

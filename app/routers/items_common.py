@@ -19,6 +19,7 @@ attribute, and a from-import binds a copy that patching cannot reach.
 import html
 import json
 import logging
+import sqlite3
 from contextlib import nullcontext
 
 import httpx
@@ -404,6 +405,16 @@ _scan_log_last_prune: float = float("-inf")
 _scan_log_pruned_at: dict[int, float] = {}
 
 def _log_scan(isbn: str, media_type: str, result: str, item_id: int | None = None, mode: str = "add"):
+    """Write the scan's history line. The callers saved their change before, on another
+    connection, so a database that refuses the line (busy, full) must not make a saved
+    scan answer as failed: it is logged. Any other error still shows."""
+    try:
+        _write_scan_log(isbn, media_type, result, item_id, mode)
+    except sqlite3.Error as e:
+        logger.warning("Scan history line not written (%s, %s, item %s): %s", mode, result, item_id, e)
+
+
+def _write_scan_log(isbn, media_type, result, item_id, mode):
     import time
     with get_db() as db:
         hid = household.scope_id(db)
