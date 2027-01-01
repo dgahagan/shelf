@@ -52,6 +52,7 @@ TASKS: dict[str, tuple[str, tuple[str, ...]]] = {
     "hardcover": (N_("Connect Hardcover"), ("hardcover",)),
     "abs": (N_("Connect Audiobookshelf"), ("abs_sync",)),
     "komga": (N_("Connect Komga"), ("komga",)),
+    "kavita": (N_("Connect Kavita"), ("kavita",)),
     "romm": (N_("Connect RomM"), ("romm",)),
     "dashboard": (N_("Show my library on a dashboard"), ("api",)),
 }
@@ -68,6 +69,7 @@ BOUND: dict[str, frozenset[str]] = {
     **MEDIA_FEATURES,
     "digitization": digitization.MEDIA_TYPES,
     "komga": frozenset({"comic", "manga"}),
+    "kavita": frozenset({"ebook"}),
     "romm": frozenset({"video_game"}),
     "trip": frozenset(trip.MEDIA_TYPES),
 }

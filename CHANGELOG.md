@@ -4,6 +4,27 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.185.0] - 2026-12-31
+
+### Added
+
+- **The ebooks of a Kavita server appear in Shelf.** Enter the address and an auth key under Settings → Integrations →
+  **Kavita**, choose the libraries, and press **Sync Now**. After that Shelf syncs once a day by itself; you can choose weekly
+  or off. Each ebook gets its details and its cover from Kavita, and an **Open in Kavita** button. A new one is linked to the paper
+  book or the audiobook you have. An eBook you already have with the same ISBN, or the same title and author, is not added
+  twice; it gets only the details it lacks. Asked for by [@Beccabee76](https://github.com/Beccabee76) in [#335](https://github.com/dgahagan/shelf/issues/335).
+  - What you change in Shelf stays until Kavita has a new value for it. A book that leaves Kavita stays in Shelf without the
+    button.
+  - It needs Kavita 0.8.9 or newer. It takes only libraries of the type Book or Light Novel, so no comics or manga, and no
+    reading progress. Nothing is changed in Kavita.
+  - The card says when the last sync ran, and why if it failed.
+  - The feature **Kavita** starts off if you have Komga turned off. [Kavita](docs/kavita.md) has the steps and the limits.
+
+### Fixed
+
+- After you merged an item that came from Komga or RomM into another one, its link was gone, and the next sync added the
+  item again. The link now moves to the item you keep, and that item keeps its own details.
+
 ## [0.184.0] - 2026-12-31
 
 ### Added
@@ -11533,6 +11554,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.185.0]: https://github.com/dgahagan/shelf/releases/tag/v0.185.0
 [0.184.0]: https://github.com/dgahagan/shelf/releases/tag/v0.184.0
 [0.183.0]: https://github.com/dgahagan/shelf/releases/tag/v0.183.0
 [0.182.0]: https://github.com/dgahagan/shelf/releases/tag/v0.182.0

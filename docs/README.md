@@ -49,6 +49,7 @@ New here? Start with **[Installation](installation.md)**, then
 | [Integrations](user-guide/integrations.md) | Hardcover, Audiobookshelf, IGDB, TMDb, ISBNdb, Google Books, vision providers — what each adds and how to connect it; importing the books you finished in Audiobookshelf |
 | [RomM](romm.md) | Connecting a self-hosted RomM server for digital games |
 | [Komga](komga.md) | Connecting a self-hosted Komga server for digital comics and manga |
+| [Kavita](kavita.md) | Connecting a self-hosted Kavita server for ebooks |
 | [Homelab integration](homelab-integration.md) | API tokens, the `/api/v1/stats` document, Homepage and Home Assistant recipes |
 | [API](API.md) | The `/api/v1` surface: items, loans, series, upcoming, the schema |
 | [Libraries & members](user-guide/libraries-and-sharing.md) | Several libraries on one server: creating one, invite links, owner / member / viewer, readers, switching, leaving |

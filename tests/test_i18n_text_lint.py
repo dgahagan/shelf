@@ -337,6 +337,7 @@ PYTHON = "app/routers/page.py"
     'raise AuditError("No such book")',
     'raise LocationError("No such book")',
     'raise KomgaError("No such book") from exc',
+    'raise KavitaError("No such book") from None',
     'raise romm_client.RomMError("No such book")',
     'raise ArchiveError("No such book")',
     'raise RestoreRefused("No such book")',

@@ -1,7 +1,7 @@
 """The app's lifespan owns its background tasks: each one is cancelled and
 finished before shutdown returns, and one that died is logged by name.
 
-The six periodic loops are patched on `app.main`, which looks them up at call
+The periodic loops are patched on `app.main`, which looks them up at call
 time. `cover_queue` is imported inside `lifespan`, so its `start` is patched on
 the module that defines it. `app.main` is never imported at module level.
 """
@@ -18,6 +18,7 @@ from app.services import cover_queue
 PERIODIC = {
     "_periodic_abs_sync": "abs_sync",
     "_periodic_hardcover_sync": "hardcover_sync",
+    "_periodic_kavita_sync": "kavita_sync",
     "_periodic_loan_reminders": "loan_reminders",
     "_periodic_price_alerts": "price_alerts",
     "_periodic_release_radar": "release_radar",
@@ -31,7 +32,7 @@ async def _forever():
 
 @pytest.fixture
 def main(monkeypatch):
-    """`app.main` with six loops that only wait, and the cover worker off."""
+    """`app.main` with every loop only waiting, and the cover worker off."""
     from app import main
 
     monkeypatch.setenv("SHELF_DISABLE_COVER_ENRICH", "1")
@@ -131,7 +132,7 @@ async def test_a_cancelled_task_is_not_logged(main, caplog):
         async with main.lifespan(main.app):
             await asyncio.sleep(0)
             tasks = started()
-        assert len(tasks) == 6 and all(t.cancelled() for t in tasks)
+        assert len(tasks) == len(PERIODIC) and all(t.cancelled() for t in tasks)
     assert _errors(caplog) == []
 
 

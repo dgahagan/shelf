@@ -218,6 +218,14 @@ def test_komga_viewer_gets_role_refusal_not_feature_refusal(viewer_client):
     assert "feature-disabled" not in disabled.text
 
 
+# --- kavita.py ---------------------------------------------------------------
+
+
+def test_kavita_sync_stream_gets_error_frame(admin_client):
+    off("kavita")
+    assert_sse_error(admin_client.get("/api/kavita/sync/stream", headers=SSE), "Kavita")
+
+
 # --- romm.py -------------------------------------------------------------
 
 

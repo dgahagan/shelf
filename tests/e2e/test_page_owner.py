@@ -320,7 +320,7 @@ def test_a_stream_is_refused_at_its_own_button_and_can_be_pressed_again(live_ser
     press(series.get_by_role("button", name="Fetch Missing Series"),
           "/api/hardcover/series-backfill/stream", series.get_by_role("status"))
     page.get_by_test_id("tab-integrations").click()
-    for name in ("komga", "romm"):
+    for name in ("komga", "kavita", "romm"):
         press(page.locator(f"#{name}-sync"), f"/api/{name}/sync/stream", page.locator(f"#{name}-result"))
     expect(page.get_by_text(re.compile("Connection( to sync stream was)? lost"))).to_have_count(0)
     assert _toasts(page) == []
@@ -354,7 +354,7 @@ def test_a_stream_pressed_after_signing_out_elsewhere_says_why(browser, server_f
     backfill = "/api/hardcover/series-backfill/stream"
     press(fetch, backfill, series.get_by_role("status"), signed_out)
     page.get_by_test_id("tab-integrations").click()
-    for name in ("komga", "romm"):
+    for name in ("komga", "kavita", "romm"):
         press(page.locator(f"#{name}-sync"), f"/api/{name}/sync/stream",
               page.locator(f"#{name}-result"), signed_out)
     expect(page.get_by_text(re.compile("Connection( to sync stream was)? lost"))).to_have_count(0)

@@ -100,7 +100,7 @@ Filter chips along the top, all combinable:
 | **Pieces** | Jigsaw puzzles by size: under 500, 500–999, 1,000–1,999, or 2,000 or more pieces. It appears once a puzzle in your library has a number of [pieces](items.md#jigsaw-puzzles) |
 | **Disc format** | DVD, Blu-ray, 4K UHD or Unspecified. It appears once a film in your library has a [disc format](items.md#disc-formats). A combo pack is listed under each of its formats, so the numbers can add up to more than the result total, which counts it once. **Unspecified** finds the films with no format recorded, and never a book or a game |
 | **Digitization** | Not digitized, Digitized, Digitized and checked, or Skipped. It finds only the DVDs, CDs, vinyl and cassettes you own. It appears while the [Digitization](items.md#digitization) feature is on and your library owns at least one of them. See [Which stack is next?](#which-stack-is-next) |
-| **Source** | How the item arrived — a sync (RomM, Komga, Audiobookshelf), a metadata provider, a CSV import, Photo Intake, or Manual. Only sources your library actually contains are listed |
+| **Source** | How the item arrived — a sync (RomM, Komga, Kavita, Audiobookshelf), a metadata provider, a CSV import, Photo Intake, or Manual. Only sources your library actually contains are listed |
 
 The **Author** filter has no dropdown — a library can hold hundreds of names.
 You set it from an item page: each author there is a link, and clicking one

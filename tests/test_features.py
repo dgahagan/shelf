@@ -167,7 +167,7 @@ def test_registry_entry_paths_are_local():
 def test_registry_has_the_designed_features():
     assert list(FEATURES) == [
         "lending", "series", "stats", "journal", "store", "share", "gifts", "valuation", "price_alerts", "buy_links", "music",
-        "periodicals", "shelf_fill", "intake", "hardcover", "abs_sync", "komga", "romm",
+        "periodicals", "shelf_fill", "intake", "hardcover", "abs_sync", "komga", "kavita", "romm",
         "trip", "digitization", "collector", "release_radar", "api",
     ]
 

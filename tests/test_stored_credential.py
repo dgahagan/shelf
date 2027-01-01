@@ -1,6 +1,6 @@
 """A stored credential goes only to the address it was stored with.
 
-Audiobookshelf, Komga and RomM each keep an address and a credential. A
+Audiobookshelf, Komga, Kavita and RomM each keep an address and a credential. A
 connection test must not send the stored credential to another address, and a
 save must not point a kept credential at another server. The OpenAI-compatible
 vision card follows the save rule too. Every case runs through the HTTP routes,
@@ -78,10 +78,11 @@ class Service:
 
 ABS = Service("abs", cred_field="token", cred_key="abs_token", words="token")
 KOMGA = Service("komga", cred_field="api_key", cred_key="komga_api_key", words="API key")
+KAVITA = Service("kavita", cred_field="api_key", cred_key="kavita_api_key", words="auth key")
 ROMM = Service("romm", cred_field="token", cred_key="romm_token", words="token")
 
 
-@pytest.fixture(params=[ABS, KOMGA, ROMM], ids=lambda s: s.name)
+@pytest.fixture(params=[ABS, KOMGA, KAVITA, ROMM], ids=lambda s: s.name)
 def service(request):
     return request.param
 
@@ -393,7 +394,7 @@ class TestSave:
         assert _rows(ABS) == before
 
 
-@pytest.mark.parametrize("service", [KOMGA, ROMM], ids=lambda s: s.name)
+@pytest.mark.parametrize("service", [KOMGA, KAVITA, ROMM], ids=lambda s: s.name)
 @pytest.mark.parametrize("bad", ["http://[::1", "http://host:abc", "http://host:99999"])
 class TestMalformedAddress:
     @pytest.mark.parametrize("route", ["test", "settings"])
@@ -406,7 +407,7 @@ class TestMalformedAddress:
         resp = admin_client.post(f"/api/{service.name}/{route}", json={"url": bad})
 
         assert resp.status_code == 200
-        name = {"komga": "Komga", "romm": "RomM"}[service.name]
+        name = {"komga": "Komga", "kavita": "Kavita", "romm": "RomM"}[service.name]
         assert resp.json() == {"ok": False, "message": f"{name} URL is invalid"}
         assert outbound == []
         assert _rows(service) == before

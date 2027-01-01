@@ -234,6 +234,15 @@
                 </div>
                 {% endif %}
 
+                {% if kavita_url %}
+                <div class="mb-4" data-testid="kavita-open">
+                    <a href="{{ kavita_url }}" target="_blank" rel="noopener"
+                       class="inline-flex items-center gap-1 px-3 py-1.5 bg-shelf-accent/20 text-shelf-accent2 rounded-lg text-sm hover:bg-shelf-accent/30 transition-colors">
+                        <span aria-hidden="true">&#128214;</span> {{ _('Open in Kavita') }}
+                    </a>
+                </div>
+                {% endif %}
+
                 {# Hardcover Sync — a books service, and the push needs an ISBN or an
                    existing Hardcover id; the id terms keep an already-synced row visible.
                    It runs on the caller's own Hardcover account, so it needs their token. #}

@@ -474,6 +474,27 @@ ALLOWLIST: dict[str, dict[str, int]] = {
         "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope) "
         "AND {household.visible_sql('items')})": 1,
     },
+    "app/services/kavita_records.py": {
+        # Every record lookup of the sync (`Matcher._records`). As for Komga: a
+        # record whose item is in Trash must be seen, or the sync would add again
+        # what a person deleted.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
+        "FROM kavita_records kr JOIN items i ON i.id = kr.item_id "
+        "WHERE i.household_id = (SELECT household_id FROM temp._scope)": 1,
+        # `_IN_SCOPE`: a record is this household's only through its item, trashed
+        # or not. For the notes of the sync itself (free a number, mark a book as
+        # missing), which no reader sees.
+        # [class 1: this household's row the view hides]
+        # [visibility: sees-all, probe]
+        "item_id IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope))": 1,
+        # places: the same household rule and the visibility predicate, for the
+        # item page and the editions of an item (G114).
+        # [class 1: this household's row the view hides]
+        # [visibility: predicate]
+        "IN (SELECT id FROM items WHERE household_id = (SELECT household_id FROM temp._scope) "
+        "AND {household.visible_sql('items')})": 1,
+    },
     "app/services/romm_records.py": {
         # _existing_record — same reasoning as Komga's, and RomM has no
         # IntegrityError handler at all, so the rollback was unconditional.

@@ -200,6 +200,7 @@ Shelf works fully out of the box with no API keys. These optional integrations a
 | [IGDB](https://dev.twitch.tv/console) (Twitch) | Video game metadata, cover art, platform info — on UPC scan, title search, and Photo Intake confirm | Yes |
 | [RomM](https://romm.app) | Sync a self-hosted RomM server's digital game library | Yes |
 | [Komga](https://komga.org) | Sync a self-hosted Komga server's digital comics and manga | Yes |
+| [Kavita](https://www.kavitareader.com) | Add the ebooks of a self-hosted Kavita server and open them there | Yes |
 | [BoardGameGeek](https://boardgamegeek.com) | Board game metadata and box art — on barcode scan (with [GameUPC](https://gameupc.com)), title search and cover search | Yes |
 | [Discogs](https://www.discogs.com/settings/developers) | Pick the exact pressing of a Music item | Yes |
 | [TMDb](https://www.themoviedb.org) | DVD/Blu-ray metadata for films, TV series and seasons — from UPC barcodes and title search; films also on Photo Intake confirm | Yes |

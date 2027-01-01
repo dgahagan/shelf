@@ -226,7 +226,7 @@ nothing.
    bare HTML page (`200`) with `Refresh: 0` to the same path, which the browser re-requests
    same-origin with the cookie; `/login` itself included. Never on `/api/`:
    the GET event streams there (Hardcover export and import, synopsis
-   backfill, series lookup, cover bulk retry, Komga / RomM / Audiobookshelf sync, valuation)
+   backfill, series lookup, cover bulk retry, Komga / Kavita / RomM / Audiobookshelf sync, valuation)
    do real work, and the CSRF stage refuses a foreign `/api/` request of every
    method.
    Auth also sets the request's **UI locale** (`app/i18n.py`): the user's
@@ -1353,7 +1353,7 @@ unscoped connection reads nothing.**
   write sees the other. What stays unique across the whole database, and
   why: copy barcodes and MusicBrainz release ids (their tables carry no
   household column, and SQLite cannot index across a join), so a clash
-  there is reported without naming the holder; Komga and RomM ids
+  there is reported without naming the holder; Komga, Kavita and RomM ids
   (integration settings are instance-wide); authors (an author is not a
   household's); and the instance tables (users, settings, API tokens).
 - **The guard.** `make check-deleted` (`scripts/check_items_live.py`) maps
@@ -1956,10 +1956,10 @@ viewer guardian reading as one gains none.
   run as a server admin, who may be a viewer of the target library, so their
   work runs inside `household.user_scope(None)` and reads as the library:
   the per-household loop in `audiobookshelf.sync`, the Audiobookshelf cleanup
-  in `routers/sync.py`, and `run_sync` in `routers/komga.py` and
+  in `routers/sync.py`, `kavita_sync.sync`, and `run_sync` in `routers/komga.py` and
   `routers/romm.py`. None of them writes personal state.
 - **Physical reads.** `/covers/{name}` (`routers/cover_files.py`) and the
-  Komga and RomM `records_for_item` subselects take `visible_sql` too. Every
+  Komga and RomM `records_for_item` subselects and `kavita_records.places` take `visible_sql` too. Every
   allowlisted physical read in `scripts/check_items_live.py` states its
   decision in a `[visibility: …]` tag (see *Reading items and copies*).
 - **Stored library facts stay the library's.** `check_series`
@@ -2203,7 +2203,7 @@ barcode -> ISBN-13 choice, constrained in the schema to a 17-digit barcode
 and a 978/979 ISBN), `item_links`, and the per-family side tables described
 below — `music_releases` + `music_media` + `music_tracks` +
 `music_identifiers`, `periodical_publications` + `periodical_issues`,
-`romm_records` and `komga_records`, `audit_sessions` + `audit_entries`
+`romm_records`, `komga_records` and `kavita_records`, `audit_sessions` + `audit_entries`
 (shelf audits, below), `fill_sessions` + `fill_entries` (Shelf Fill
 sessions, below), `release_watches` + `upcoming_releases` (the release
 radar, under *Background tasks*), `api_tokens` and `user_identities`
@@ -3064,7 +3064,7 @@ builds it for the page and for the link and unlink replies, and
 `media_groups.edition_ids` and `related_ids` are two calls of one walk that
 checks every edge against `items_live`, so a trashed or invisible item connects
 nothing. The access links in each row come from stored values (`abs_id`, and the
-Komga and RomM holdings); no request leaves the server to build them. The
+Komga, Kavita and RomM holdings); no request leaves the server to build them. The
 block is the shared fragment `fragments/also_available_as.html`, which always
 renders its `#also-available-as` target (empty when nothing is linked); a
 successful link or unlink response carries it as an HTMX out-of-band swap
@@ -3807,7 +3807,7 @@ it refuses a name other than `<item id>.jpg` or `preview_<isbn13>.jpg`, a body
 under the floor or over `MAX_COVER_SIZE`, and anything without image magic
 bytes, and writes through a temp file and `os.replace`, so a half-written
 file is never served. Every download — the provider cascade, the scan
-preview and the Audiobookshelf, Komga and RomM syncs — reads through `outbound.fetch_capped`,
+preview and the Audiobookshelf, Komga, Kavita and RomM syncs — reads through `outbound.fetch_capped`,
 which stops the read once the body passes the cap instead of buffering it
 first. When it follows redirects, the cap applies to the last body only. `covers.publication_lock` serialises the final file swap across threads
 and processes, so a writer that passes `store_cover` its `commit` (the music
@@ -3837,7 +3837,7 @@ column because the picker writes the file first. These must also be unchanged:
 | the Audiobookshelf record | `abs_id` |
 | the Hardcover book | `hardcover_book_id`, `media_type` |
 | the BGG game | `bgg_id`, `media_type` |
-| the Komga book, the RomM game, the music release | `media_type` |
+| the Komga book, the Kavita book, the RomM game, the music release | `media_type` |
 
 So a small title edit after a scan does not cost a cover found by its ISBN. An
 ISBN found by the title search follows the same rule (`cover_fill.store_isbn`).
@@ -4444,15 +4444,16 @@ its reason.
 - **Completed: stamp.** Every listing was read. Errors on single items do not
   change this, and neither does having no library to list.
 
-**A failed Audiobookshelf pass backs off** (`_ABS_RETRY_WAITS` in
+**A failed Audiobookshelf pass backs off** (`_Backoff` in
 `app/main.py`). The first failure is retried at the next poll. Further
 failures in a row wait 15, 30 and then 60 minutes, and stay at 60. The wait is
 measured from the end of the failed run, and a poll inside it logs nothing.
 The count is kept in memory, so a restart clears it, as does a scheduled run
 that stamps. **Sync Now** calls `sync()` directly: it neither waits nor
-changes the count. The other scheduled jobs have no backoff.
+changes the count. The Kavita sync has a backoff of its own of the same kind.
+The other scheduled jobs have none.
 
-**`lifespan` owns the tasks it starts**: the six scheduled jobs and, unless
+**`lifespan` owns the tasks it starts**: the seven scheduled jobs and, unless
 `SHELF_DISABLE_COVER_ENRICH` is set, the cover queue worker. Each has a name.
 On a normal exit and on an exception, including one raised while the tasks are
 being started, it cancels every one and waits until all have finished. It then
@@ -4460,11 +4461,11 @@ logs at ERROR, by name, any task that had failed. The wait has no timeout: one
 would return with a task still running. Tasks started by a request, such as a
 **Sync Now** stream, are not in this list.
 
-Five of the six scheduled jobs check a feature flag (`abs_sync`,
+Six of the seven scheduled jobs check a feature flag (`abs_sync`, `kavita`,
 `hardcover`, `lending`, `price_alerts`, `release_radar` — which also needs
 `hardcover`) at the top of every pass. A disabled
 job skips the pass without calling its service and without writing its
-`abs_last_sync` / `hc_last_sync` / `loan_reminder_last_sent` /
+`abs_last_sync` / `kavita_last_sync` / `hc_last_sync` / `loan_reminder_last_sent` /
 `price_alert_last_run` / `release_radar_last_run` stamp, so
 re-enabling does not pretend a sync ran. The loop never exits: turning the
 feature back on resumes it at the next five-minute wake, with no restart. The
@@ -4633,14 +4634,14 @@ from an archive starts with no watches.
 
 ## Self-hosted library sync
 
-Audiobookshelf, **RomM** (digital games) and **Komga** (digital comics and
-manga) are the same shape of integration: a server the user runs themselves,
-holding digital copies of things Shelf catalogues physically. Audiobookshelf is
-the one of the three that polls; **RomM and Komga sync only when asked**, so
+Audiobookshelf, **RomM** (digital games), **Komga** (digital comics and
+manga) and **Kavita** (ebooks) are the same shape of integration: a server the user runs themselves,
+holding digital copies of things Shelf catalogues physically. Audiobookshelf and
+Kavita poll; **RomM and Komga sync only when asked**, so
 neither adds a task to the lifespan. Credentials go in `settings` encrypted like
-every other secret.
+every other secret; `services/server_settings.py` reads and writes the rows of the last three.
 
-All three call their server directly rather than through
+All four call their server directly rather than through
 `services/outbound.py`, and that is the rule rather than an oversight: outbound
 pacing exists to be a good citizen on *shared public* metadata and cover hosts.
 A server the user owns is theirs to rate-limit, and pacing it would only slow
@@ -4650,9 +4651,9 @@ limit: they make one attempt, and a host with no interval in
 `HOST_RATE_LIMITS` is not paced.
 
 **A saved credential goes only to the address saved beside it.**
-`services/stored_credential.py` answers two questions for the three library
+`services/stored_credential.py` answers two questions for the four library
 integrations and, for saves, the OpenAI-compatible Photo Intake card as a
-fourth. That card has no connection test. A test
+fifth. That card has no connection test. A test
 with no typed credential may use the stored one only when no address was sent
 or it is the stored server; otherwise no request is made. A save that would
 point a kept credential at another server is refused and writes nothing. The
@@ -4671,12 +4672,12 @@ reader until each enters a key again, but no row is deleted, so putting the old
 address back reconnects them. The server's `abs_token` never stands in for a
 reader's key. For the OpenAI-compatible card a blank address is
 `vision.DEFAULT_OPENAI_BASE_URL`, so the route substitutes it on both sides of
-the comparison; for the other three a blank means "off". A refused save writes
+the comparison; for the other four a blank means "off". A refused save writes
 nothing and redirects back with a message asking for the key again. A RomM cover is fetched with the token, so its URL must have
 the configured server's origin: scheme, host and port.
 
-**A refresh never erases.** The three syncs share one rule for an item they
-already know: a value the server sends is written, a value it does not send
+**A refresh never erases.** The four syncs share one rule for an item they
+already know: a value the server sends is written (by Kavita only when it is new, below), a value it does not send
 leaves the column alone, and a cover is downloaded only when the item has none.
 For Audiobookshelf an empty string counts as not sent. The servers give no
 usable sign that a cover changed, and a wrong guess would destroy a chosen one.
@@ -4690,7 +4691,7 @@ so for a linked item it also looks for another live item with that item's stored
 by the update funnel instead (see *Writing items*).
 
 **Provider identity lives in a side table whose primary key is the provider's
-own id** — `romm_records(romm_id, item_id, platform_id)` and
+own id** (Kavita is the exception, below) — `romm_records(romm_id, item_id, platform_id)` and
 `komga_records(komga_id, item_id, library_id, series_id, kind)`. That is what
 makes a re-sync update its row instead of inserting a second one, and the
 `ON DELETE CASCADE` from `items` drops the record with the item. Two refusals are
@@ -4709,6 +4710,51 @@ stated rather than incidental:
   `komga_records.kind` (`comic` or `manga`, checked in the schema) is for.
   Changing a library's kind on the Komga side must not reclassify an item the
   user catalogued by hand.
+
+### Kavita
+
+`services/kavita_client.py` talks to the server and maps its answers,
+`kavita_records.py` decides which item a book is and writes it, `kavita_sync.py`
+holds the settings and the run, and `routers/kavita.py` the server-admin routes.
+One Kavita *chapter* is one book.
+
+- **The key goes in the `x-api-key` header**, never in the address, where a log
+  would keep it, and no redirect is followed: httpx removes only
+  `Authorization` when it goes to another host. Errors are raised `from None`,
+  because the text of an httpx error can hold a header.
+- **The number of a book is not stable.** Kavita gives a new `chapter_id` when the
+  title or the series in the file changes and when the file moves to another
+  library, and a Kavita that was set up again uses the same numbers for other
+  books. So `kavita_records` has a key of its own, `chapter_id` is only unique and
+  may be NULL, and a book is looked up in this order: the number, if the path, the
+  hash or the title still agrees; a record whose number Kavita no longer shows,
+  by path or by a hash that is unique in the run (small PDFs share theirs); the
+  ISBN; the title and author, when exactly one eBook fits and no ISBN, volume or
+  series position speaks against it; else a new item.
+- **`sent` holds what Kavita sent last**, and a column is written only when the new
+  value differs from it. So an edit made in Shelf stays until Kavita has something new. With
+  `adopted` set (the item was there before, or two items were merged), and for a
+  book with several files, whose title Kavita takes from any of them, only an empty
+  column is filled.
+- **Read first, then write.** Every chosen library is read before the first write,
+  so a book that moved between libraries is one book, and a server that stops
+  answering changes nothing. Each book is one transaction that holds the write
+  lock from before its first read. `kavita_sync._lock` lets one run in at a time.
+- **`missing_since`** marks a book that a library no longer shows, only when that
+  library was read to its end, and never when it suddenly shows no book at all: a
+  right taken away in Kavita looks the same. The item stays; it has no link.
+- **A library that is gone from Kavita's list** is named in the result, and in the log
+  of the job, as is one that shows no book. Kavita gives no reason. The name comes
+  from `kavita_library_names`, which each sync writes.
+- **`kavita_last_run`** holds the time of the last run, its error and the time of the
+  last good one, for the card. `kavita_last_sync` cannot serve: saving a key sets it.
+- **`link_pending`** marks a new item until `audiobookshelf.auto_link` has linked
+  it to its other formats, so a sync that was cut off leaves the rest to the next
+  one, and a link that a person removed is never made again.
+- **The schedule** has no row until somebody chooses, and then means daily. Every
+  sync that ends stamps `kavita_last_sync`; saving the first key stamps it too, so
+  that there is a day to choose the libraries.
+- The Komga and the Kavita card share `static/js/server-card.js`.
 
 ## Frontend
 
@@ -5495,12 +5541,23 @@ claim is left to the cascade (`UNIQUE (item_id)`, one claim per item).
 Up Next rows move through `up_next.reparent`, after the reading states are
 folded, because it reads the folded status (see *Households → Personal state*).
 The packing-list row moves through `trip.reparent`.
-`romm_records`, `komga_records` and the `music_*` tables
-are deliberately left to the cascade — each keys a single item by design.
+`romm_records`, `komga_records` and `kavita_records` move too (`_reparent_server_records`): the server
+still holds that file, and a sync that finds no record for it would make the
+merged-away item again. The kept item keeps its own details:
+a moved Kavita record only fills what is empty (`adopted`), and a moved Komga or
+RomM record is marked `merged` and writes nothing. It counts as *unchanged* in the
+sync. Only a merge sets the mark, so a record that came to its item by its ISBN, such
+as that of a book with a new id in Komga, goes on updating it. One moved record is not
+marked: when the kept item has no record of its own and the same server made both items
+with the same title, series, number and platform (`_made_from_one_file`). That is an
+item from an archive import, which holds no records, and it would else never be updated
+again.
+The `music_*` tables are deliberately left to the cascade — each keys a single item
+by design.
 
 Each media family that needed its own page got its own router rather than more
 of `items.py`: `music.py`, `periodicals.py`, `shelf_fill.py`,
-`location_order.py`, and `romm.py` / `komga.py` for the two sync integrations.
+`location_order.py`, and `romm.py` / `komga.py` / `kavita.py` for the three sync integrations.
 All are registered in `app/main.py` — **registration happens there and nowhere
 else**, never at package import time.
 
@@ -5650,7 +5707,7 @@ counts once.
 ### Writing items
 
 Every path that creates an item — scan, manual add, CSV import, photo intake,
-Hardcover sync and discover, Audiobookshelf, Komga and RomM sync, the store's
+Hardcover sync and discover, Audiobookshelf, Komga, Kavita and RomM sync, the store's
 offline queue, music and periodical adds, the game/DVD/book adds, archive
 import — goes through `insert_item()` in `app/services/item_write.py`. It reads the column set from
 the live table rather than carrying its own copy, raises on an unknown field
@@ -5752,8 +5809,8 @@ gets it, through `update_item_fields`, which makes the first copy (G96). An item
 that turns from unowned to owned gets it by the same rule (`bought()`, called by
 `item_write._copy_what_became_owned`). It is left
 out when the update names `location_id` itself, for e-books and digital music, for a
-row whose `source` is `audiobookshelf`, `komga` or `romm`, and for every write of
-those three (`joins=SYNC`), because a file on a shelf would get a physical copy. `NOT_A_JOIN` leaves it out too,
+row whose `source` is `audiobookshelf`, `komga`, `kavita` or `romm`, and for every write of
+those four (`joins=SYNC`), because a file on a shelf would get a physical copy. `NOT_A_JOIN` leaves it out too,
 also for a copy that comes back after it had left. A wish gets none until it is
 bought. A rename settles in three steps: `renaming()`
 before the items move, `joined()` after, and only then does the target take over what
@@ -6035,7 +6092,7 @@ whose twin is in Trash gets a **`restore`** verdict, found by its own physical
 lookup over ISBN and UPC, and by the title pairing — the funnel keys on ISBN and UPC
 only, so an ISBN-less record would otherwise land as a second live row beside
 its trashed twin. And the external-id matchers of
-the four syncs (Audiobookshelf's `abs_id`, Komga's and RomM's record tables,
+the five syncs (Audiobookshelf's `abs_id`, Komga's, Kavita's and RomM's record tables,
 Hardcover's `hardcover_book_id`) read the physical relation so a trashed twin
 is *seen* and skipped, counted as `in_trash`: through the view, an ISBN-less
 item would miss and be duplicated, and a Komga or RomM record would be hidden,
@@ -6186,8 +6243,8 @@ path — never by basename — with its reason at the entry. On the **items** si
   funnel's two slot lookups, the update funnel's two, and `trashed_title`,
   which names the blocking row on the edit page. They read the physical table
   because the constraints do;
-- the four sync external-id matchers — `services/audiobookshelf.py`,
-  `services/komga_records.py`, `services/romm_records.py`,
+- the five sync external-id matchers — `services/audiobookshelf.py`,
+  `services/komga_records.py`, `services/kavita_records.py`, `services/romm_records.py`,
   `routers/hardcover.py` — which must *see* a trashed twin in order to leave
   it alone (see *Writing items* above);
 - the Trash service (`services/trash.py`) — the expired count and the ids Empty
@@ -6353,7 +6410,7 @@ a gift-claim view that no owner or member of the library can read (*The
 claim-secrecy invariant*, under Households).
 
 **A stored credential goes only to its stored address, and an exported CSV cell
-is never a formula.** The first rule covers the Audiobookshelf, Komga and RomM
+is never a formula.** The first rule covers the Audiobookshelf, Komga, Kavita and RomM
 tests and saves, the OpenAI-compatible Photo Intake save, and RomM covers; see
 [Self-hosted library sync](#self-hosted-library-sync). For the second,
 `services/csv_cells.py` puts a `'` in front of a text cell that starts with

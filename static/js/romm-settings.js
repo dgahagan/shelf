@@ -112,7 +112,7 @@
                         if (data.total) progressBar.style.width = pct + '%';
                     } else if (data.type === 'done') {
                         progressBar.style.width = '100%'; progress.textContent = t('Sync complete');
-                        result.textContent = t('Created: {created}, updated: {updated}, skipped: {skipped}').replace('{created}', data.created).replace('{updated}', data.updated).replace('{skipped}', data.skipped) + (data.in_trash ? t(', in Trash: {count}').replace('{count}', data.in_trash) : '') + t(', errors: {count}').replace('{count}', data.errors);
+                        result.textContent = t('Created: {created}, updated: {updated}, skipped: {skipped}').replace('{created}', data.created).replace('{updated}', data.updated).replace('{skipped}', data.skipped) + (data.unchanged ? t(', unchanged: {count}').replace('{count}', data.unchanged) : '') + (data.in_trash ? t(', in Trash: {count}').replace('{count}', data.in_trash) : '') + t(', errors: {count}').replace('{count}', data.errors);
                         stream.close();
                     } else if (data.type === 'error') {
                         progress.textContent = ''; result.textContent = data.message || t('Sync failed');

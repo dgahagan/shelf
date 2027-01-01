@@ -284,6 +284,40 @@ def _add_token_can_write(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE api_tokens ADD COLUMN can_write INTEGER NOT NULL DEFAULT 0")
 
 
+def _add_kavita(db: sqlite3.Connection) -> None:
+    """The Kavita records (#335), Kavita off where Komga is off, and `merged` on
+    the Komga and RomM records.
+
+    A flag with no row reads as on, so without the last step an upgrade would
+    switch Kavita on for an install that chose Standard or Minimal (G135).
+    """
+    db.execute("""CREATE TABLE IF NOT EXISTS kavita_records (
+    id             INTEGER PRIMARY KEY,
+    chapter_id     INTEGER UNIQUE,
+    item_id        INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    library_id     INTEGER NOT NULL,
+    series_id      INTEGER NOT NULL,
+    file_path      TEXT,
+    file_hash      TEXT,
+    sent           TEXT,
+    adopted        INTEGER NOT NULL DEFAULT 0,
+    link_pending   INTEGER NOT NULL DEFAULT 0,
+    missing_since  TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+)""")
+    for name, column in (("item", "item_id"), ("path", "file_path"), ("hash", "file_hash")):
+        db.execute(f"CREATE INDEX IF NOT EXISTS idx_kavita_records_{name} ON kavita_records({column})")
+    db.execute(
+        "INSERT OR IGNORE INTO settings (key, value) SELECT 'feature.kavita', '0' "
+        "WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'feature.komga' AND value = '0')")
+    for table in ("komga_records", "romm_records"):
+        columns = [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
+        # No table yet: MIGRATION_TABLES makes it with the column.
+        if columns and "merged" not in columns:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN merged INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]] = (
     (1,  "Add reading_status column",         "ALTER TABLE items ADD COLUMN reading_status TEXT DEFAULT NULL"),
     (2,  "Add date_started column",           "ALTER TABLE items ADD COLUMN date_started TEXT DEFAULT NULL"),
@@ -1275,6 +1309,7 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
     search_text  TEXT NOT NULL,
     UNIQUE (item_id, id)
 )"""),
+    (156, "Add Kavita ebooks", _add_kavita),
 )
 
 MIGRATION_TABLES = """
@@ -1660,13 +1695,15 @@ CREATE TABLE IF NOT EXISTS legacy_book_mappings (
           AND substr(isbn13, 1, 3) IN ('978', '979'))
 );
 
--- RomM digital-game availability (#100)
+-- RomM digital-game availability (#100). `merged`, here and below, is 1 when a
+-- merge brought the record from another item: then it is a link and writes nothing.
 CREATE TABLE IF NOT EXISTS romm_records (
     romm_id         TEXT PRIMARY KEY,
     item_id         INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     platform_id     TEXT NOT NULL,
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    merged          INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_romm_records_item
     ON romm_records(item_id);
@@ -1681,12 +1718,41 @@ CREATE TABLE IF NOT EXISTS komga_records (
     series_id      TEXT,
     kind           TEXT NOT NULL CHECK(kind IN ('comic', 'manga')),
     created_at     TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    merged         INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_komga_records_item
     ON komga_records(item_id);
 CREATE INDEX IF NOT EXISTS idx_komga_records_library
     ON komga_records(library_id, kind);
+
+-- Kavita ebooks (#335). One row per Kavita chapter, which is one book. A new
+-- title or series name in the file gives the book a new chapter_id, so the path
+-- and the hash of the file find it again. chapter_id is NULL while no book in
+-- Kavita is known for the row. `sent` is what Kavita sent last (JSON). `adopted`
+-- is 1 when the sync did not make the item. app/services/kavita_records.py is
+-- the one writer, beside the merge of two items.
+CREATE TABLE IF NOT EXISTS kavita_records (
+    id             INTEGER PRIMARY KEY,
+    chapter_id     INTEGER UNIQUE,
+    item_id        INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    library_id     INTEGER NOT NULL,
+    series_id      INTEGER NOT NULL,
+    file_path      TEXT,
+    file_hash      TEXT,
+    sent           TEXT,
+    adopted        INTEGER NOT NULL DEFAULT 0,
+    link_pending   INTEGER NOT NULL DEFAULT 0,
+    missing_since  TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_kavita_records_item
+    ON kavita_records(item_id);
+CREATE INDEX IF NOT EXISTS idx_kavita_records_path
+    ON kavita_records(file_path);
+CREATE INDEX IF NOT EXISTS idx_kavita_records_hash
+    ON kavita_records(file_hash);
 
 -- Periodical publications and issues (#106)
 CREATE TABLE IF NOT EXISTS periodical_publications (

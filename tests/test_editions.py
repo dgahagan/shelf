@@ -302,6 +302,19 @@ def _served_editions(db):
 
 
 class TestAccessLinks:
+    def test_kavita_opens_the_ebook(self, viewer_user, admin_user, db):
+        set_setting(db, "kavita_url", "http://kavita:1")
+        paper, ebook = _item(db), _item(db, media_type="ebook")
+        _format(db, paper, ebook)
+        db.execute("INSERT INTO kavita_records (chapter_id, item_id, library_id, series_id) VALUES (8, ?, 1, 7)",
+                   (ebook,))
+        db.commit()
+        assert _row(db, paper, ebook)["links"] == [
+            {"service": "kavita", "url": "http://kavita:1/library/1/series/7/chapter/8"}]
+        features.set_feature_enabled(db, "kavita", False)
+        db.commit()
+        assert _row(db, paper, ebook)["links"] == []
+
     def test_each_link_equals_the_items_own(self, db):
         _configure_servers(db)
         paper, audio, comic, game = _served_editions(db)

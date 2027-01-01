@@ -89,7 +89,7 @@ def test_a_shelf_chosen_for_the_scan_wins(editor_client, shelf, elsewhere, chose
 @pytest.mark.parametrize("fields", [
     {"owned": 0}, {"owned": 0, "wishlisted": True}, {"media_type": "ebook"},
     {"media_type": "digital_music"}, {"source": "audiobookshelf"}, {"source": "komga"},
-    {"source": "romm"}])
+    {"source": "kavita"}, {"source": "romm"}])
 def test_a_wish_and_a_file_get_none_and_still_get_the_tags(shelf, fields):
     item = _add(**fields)
     assert _where(item) == (None, [])
@@ -143,7 +143,7 @@ def test_buying_a_wish_and_clearing_its_shelf_means_no_shelf(shelf, elsewhere):
 
 @pytest.mark.parametrize("fields", [
     {"media_type": "ebook"}, {"media_type": "digital_music"}, {"source": "audiobookshelf"},
-    {"source": "komga"}, {"source": "romm"}])
+    {"source": "komga"}, {"source": "kavita"}, {"source": "romm"}])
 def test_a_wished_file_gets_none_when_it_is_bought(shelf, fields):
     item = _add(owned=0, wishlisted=True, **fields)
     with get_db() as db:

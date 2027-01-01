@@ -246,7 +246,7 @@ A few cases to know:
   of the series. The books keep theirs.
 - **Audiobookshelf, Komga:** keep the same series name there and in Shelf. After a
   rename in Shelf only, the next sync can put the books back under the old name,
-  and that series has no tags.
+  and that series has no tags. Kavita does this only when the series gets a new name there.
 - Importing a [portable archive](import-and-export.md#portable-archive) and merging
   duplicates give no book the tags of its series: the records bring their own.
 - While Series is turned off in Settings → **Features**, a book that joins gets
@@ -270,7 +270,7 @@ library has a [location](locations.md).
 - **A book on your wishlist gets it when you buy it**, that is, when Shelf marks it
   as owned. Until then it gets none. A location you choose then, or saved with the
   wish, stays.
-- **E-books, digital music and items that came from Audiobookshelf, Komga or RomM
+- **E-books, digital music and items that came from Audiobookshelf, Komga, Kavita or RomM
   get none.** They are files, and a location would give them a physical copy.
 - **Renaming the series** keeps its default location. When you merge it into a
   series that has one, that one stays, and the books that move and have no location

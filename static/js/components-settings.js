@@ -37,7 +37,8 @@ async function postJSON(url, opts) {
 
 // One word a sync stream reports for a row, in the reader's language. The server
 // sends codes, and the row's colour tests the code; a price or a whole message
-// is not a code and comes back as it came. Used by Komga's and RomM's scripts too.
+// is not a code and comes back as it came. Used by server-card.js and
+// romm-settings.js too.
 window.syncWord = function (code) {
     switch (code) {
     case 'added': return t('added');

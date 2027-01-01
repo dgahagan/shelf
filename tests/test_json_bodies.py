@@ -48,6 +48,8 @@ READERS = {
     ("account", "test_notify_url"): [("POST", "/api/account/notify-test", INVALID_200)],
     ("komga", "_json_body"): [("POST", f"/api/komga/{p}", None)
                               for p in ("settings", "test", "libraries")],
+    ("kavita", "_json_body"): [("POST", f"/api/kavita/{p}", None)
+                               for p in ("settings", "test", "libraries", "schedule")],
     ("romm", "_json_body"): [("POST", f"/api/romm/{p}", None)
                              for p in ("settings", "test", "platforms")],
     ("valuation", "_optional_test_key"): [("POST", "/api/valuate/test-key", None),

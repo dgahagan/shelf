@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "headers": {
+  "Content-Type": "application/json; charset=utf-8",
+  "Pagination": "{\"currentPage\":3,\"itemsPerPage\":6,\"totalItems\":13,\"totalPages\":3}"
+ },
+ "body": [
+  {
+   "id": 13,
+   "name": "Moss Dragon",
+   "originalName": "Moss Dragon",
+   "localizedName": "",
+   "sortName": "Moss Dragon",
+   "pages": 6,
+   "coverImageLocked": false,
+   "lastChapterAdded": "2026-12-31T20:19:27.9609853",
+   "lastChapterAddedUtc": "2026-12-31T20:19:27.9609854",
+   "userRating": 0,
+   "hasUserRated": false,
+   "totalReads": 0,
+   "pagesRead": 0,
+   "latestReadDate": "0001-01-01T00:00:00",
+   "format": 3,
+   "created": "2026-12-31T20:19:27.9565546",
+   "sortNameLocked": false,
+   "localizedNameLocked": false,
+   "nameLocked": false,
+   "wordCount": 2452,
+   "libraryId": 3,
+   "libraryName": "Light Novels",
+   "minHoursToRead": 0,
+   "maxHoursToRead": 0,
+   "avgHoursToRead": 0.121808246,
+   "folderPath": "/books/novels/Moss Dragon",
+   "lowestFolderPath": "/books/novels/Moss Dragon",
+   "lastFolderScanned": "2026-12-31T20:19:27.9429212",
+   "hasCoverImage": true,
+   "dontMatch": false,
+   "isBlacklisted": false,
+   "isStandAlone": false,
+   "metadataProviderOverride": null,
+   "aniListId": 0,
+   "malId": 0,
+   "hardcoverId": 0,
+   "metronId": 0,
+   "comicVineId": null,
+   "mangaBakaId": 0,
+   "mangaBakaEditionId": null,
+   "cbrId": 0
+  }
+ ]
+}

@@ -110,6 +110,14 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
         # item_id is in the return because the sync loop reads it after
         # counting the action (claude-R3).
         return {"item_id": existing["item_id"], "action": "in_trash"}
+    if existing is not None and existing["merged"]:
+        # A merge put it on another game: a link, and nothing more.
+        db.execute(
+            "UPDATE romm_records SET platform_id = ?, updated_at = datetime('now') "
+            "WHERE romm_id = ?",
+            (romm_platform_id, romm_id),
+        )
+        return {"item_id": existing["item_id"], "action": "unchanged"}
     if existing is not None:
         if existing["source"] != "romm":
             raise RomMPersistenceError(
@@ -175,6 +183,22 @@ def records_for_items(db, item_ids) -> dict[int, list[dict[str, Any]]]:
 def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
     """Return RomM digital holdings attached to one catalogue item."""
     return records_for_items(db, [item_id]).get(item_id, [])
+
+
+def has_own(db, item_id: int) -> bool:
+    """Whether the item has a record that no merge brought."""
+    return db.execute(
+        "SELECT 1 FROM romm_records WHERE item_id = ? AND merged = 0 LIMIT 1", (item_id,)
+    ).fetchone() is not None
+
+
+def reparent(db, keep_id: int, other_id: int, *, own: bool) -> None:
+    """Move the records of an item that is merged away. They are links from now on
+    and write nothing to the kept item, unless they are its `own` file."""
+    db.execute(
+        "UPDATE romm_records SET item_id = ?, merged = MAX(merged, ?) WHERE item_id = ?",
+        (keep_id, int(not own), other_id),
+    )
 
 
 def detach_record(db, romm_id: str) -> None:

@@ -159,6 +159,7 @@ STREAMS = [
     "/api/hardcover/export/stream",
     "/api/hardcover/import/stream",
     "/api/hardcover/series-backfill/stream",
+    "/api/kavita/sync/stream",
     "/api/komga/sync/stream",
     "/api/romm/sync/stream",
     "/api/sync/audiobookshelf/stream",

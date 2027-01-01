@@ -1,0 +1,12 @@
+{
+ "status": 404,
+ "headers": {
+  "Content-Type": "application/problem+json; charset=utf-8"
+ },
+ "body": {
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+  "title": "Not Found",
+  "status": 404,
+  "traceId": "00-6347ac0c7241a31c47357097f9b70702-61697fa3f5ecdfb5-00"
+ }
+}

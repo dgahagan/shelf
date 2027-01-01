@@ -357,7 +357,7 @@ def test_profile_cards_name_what_applying_turns_off(admin_client):
     page = admin_client.get("/settings").text
     assert "Adds:" not in _profiles_block(page)
     assert "Turns off: Sharing, Valuation, Price alerts, Buy links, Photo Intake, Hardcover, " \
-        "Audiobookshelf sync, Komga, RomM" in _visible(page, "standard")
+        "Audiobookshelf sync, Komga, Kavita, RomM" in _visible(page, "standard")
     assert "Turns on:" not in _visible(page, "standard")
     assert "Turns off: Lending, Series" in _visible(page, "minimal")
     everything = _visible(page, "everything")

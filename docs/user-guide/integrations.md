@@ -326,9 +326,9 @@ so the volumes group as one series. A series name with no number is kept as it
 is, and a position you set by hand stays when ABS sends none.
 
 **A synced book gets the [tags of the series](series.md#tags-for-a-whole-series) it
-joins**, from Audiobookshelf, Komga and a Hardcover import alike. A later sync of
+joins**, from Audiobookshelf, Komga, Kavita and a Hardcover import alike. A later sync of
 the same series adds nothing, and a tag you removed from the book does not come back.
-Books from Audiobookshelf and Komga do not get the
+Books from Audiobookshelf, Komga and Kavita do not get the
 [default location](series.md#default-location-for-a-series) of a series, because they
 are files. A book from a Hardcover import can get it.
 
@@ -440,6 +440,13 @@ provider that is rate-limiting you right now, a format Shelf has no metadata
 source for, or a provider with no match. IGDB makes the same distinctions as
 TMDb — a rejected Twitch credential says so rather than reading as a miss.
 See [Troubleshooting](../troubleshooting.md#a-scan-added-only-a-title).
+
+## Kavita
+
+The ebooks of a [Kavita](https://www.kavitareader.com) server appear in Shelf by
+themselves, are linked to your paper copies, and open in Kavita from their page.
+Connect it under Settings → Integrations → **Kavita**; the steps and the limits
+are on the [Kavita page](../kavita.md).
 
 ## IGDB (video games)
 

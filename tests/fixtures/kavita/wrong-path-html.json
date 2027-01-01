@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "Content-Type": "text/HTML"
+ },
+ "body": "<!doctype html>\n<html lang=\"en\" role=\"main\" data-beasties-container>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Kavita</title>\n  <base href=\"/\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"assets/icons/apple-touch-icon.png</head><body></body></html>"
+}

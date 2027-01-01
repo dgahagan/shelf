@@ -360,6 +360,7 @@ def test_the_duplicates_headings(admin_client, catalog):
                                 "Cleanup failed", "Enter new password (min 8 characters):"]),
     ("romm-settings.js", ["Saving…", "Testing connection…", "{count} games"]),
     ("komga-settings.js", ["Saving…", "Testing connection…"]),
+    ("kavita-settings.js", ["Saving…", "Testing connection…"]),
     ("intake.js", ["free · local"]),
     ("component-load-guard.js", ["This page did not load fully — reload it."]),
     ("wrapup.js", ["WRAP-UP", "Nothing finished", "{count} added to the library",

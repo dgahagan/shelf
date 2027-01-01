@@ -90,7 +90,7 @@ msgstr ""
 
 #: app/browse_columns.py:70 app/browse_filters.py:419
 #: app/templates/browse.html:64 app/templates/browse.html:71
-#: app/templates/item_detail.html:280 app/templates/item_edit.html:113
+#: app/templates/item_detail.html:289 app/templates/item_edit.html:113
 msgid "Status"
 msgstr ""
 
@@ -102,7 +102,7 @@ msgstr ""
 msgid "Value"
 msgstr ""
 
-#: app/browse_columns.py:73 app/features.py:191 app/nav.py:51
+#: app/browse_columns.py:73 app/features.py:195 app/nav.py:51
 #: app/services/audnexus.py:211 app/services/duplicates.py:94
 #: app/templates/browse.html:84 app/templates/browse.html:93
 #: app/templates/browse.html:95 app/templates/browse.html:496
@@ -229,7 +229,7 @@ msgstr ""
 msgid "Disc format"
 msgstr ""
 
-#: app/browse_filters.py:434 app/features.py:422 app/services/duplicates.py:95
+#: app/browse_filters.py:434 app/features.py:445 app/services/duplicates.py:95
 #: app/templates/fragments/digitization_filter.html:6
 #: app/templates/fragments/digitization_root.html:12
 msgid "Digitization"
@@ -754,261 +754,273 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/features.py:176 app/templates/fragments/settings/library.html:268
-#: app/templates/item_detail.html:306
+#: app/features.py:180 app/templates/fragments/settings/library.html:268
+#: app/templates/item_detail.html:315
 msgid "Lending"
 msgstr ""
 
-#: app/features.py:177
+#: app/features.py:181
 msgid "Lend items to borrowers, track loans and send overdue reminders."
 msgstr ""
 
-#: app/features.py:184
+#: app/features.py:188
 msgid "Turning off Lending pauses overdue reminders in every library."
 msgstr ""
 
-#: app/features.py:192
+#: app/features.py:196
 msgid "Track series, find gaps and mark series complete."
 msgstr ""
 
-#: app/features.py:200 app/templates/home.html:38 app/templates/home.html:138
+#: app/features.py:204 app/templates/home.html:38 app/templates/home.html:138
 msgid "Statistics"
 msgstr ""
 
-#: app/features.py:201
+#: app/features.py:205
 msgid "Charts and counts about your collection."
 msgstr ""
 
-#: app/features.py:210
+#: app/features.py:214
 msgid "Reading journal"
 msgstr ""
 
-#: app/features.py:211
+#: app/features.py:215
 msgid "Dated progress, notes and quotes for what you are reading, private to you."
 msgstr ""
 
-#: app/features.py:219 app/templates/store.html:32
+#: app/features.py:223 app/templates/store.html:32
 msgid "Store Mode"
 msgstr ""
 
-#: app/features.py:220
+#: app/features.py:224
 msgid "An offline page for checking what you own while out shopping."
 msgstr ""
 
-#: app/features.py:230 app/templates/fragments/account_menu.html:114
+#: app/features.py:234 app/templates/fragments/account_menu.html:114
 #: app/templates/fragments/settings/data.html:333 app/templates/sharing.html:2
 #: app/templates/sharing.html:6
 msgid "Sharing"
 msgstr ""
 
-#: app/features.py:231
+#: app/features.py:235
 msgid "Public read-only links to your collection."
 msgstr ""
 
-#: app/features.py:243 app/nav.py:65 app/templates/gifts.html:2
+#: app/features.py:247 app/nav.py:65 app/templates/gifts.html:2
 #: app/templates/gifts.html:6
 msgid "Gift ideas"
 msgstr ""
 
-#: app/features.py:244
+#: app/features.py:248
 msgid "Let chosen viewers see your wishlist as gift ideas and claim items, without you ever seeing who claimed what."
 msgstr ""
 
-#: app/features.py:251
+#: app/features.py:255
 msgid "Valuation"
 msgstr ""
 
-#: app/features.py:252
+#: app/features.py:256
 msgid "Price lookups and the insurance valuation report."
 msgstr ""
 
-#: app/features.py:260 app/features.py:271
+#: app/features.py:264 app/features.py:275
 msgid "Needs an ISBNdb key, which is a paid service."
 msgstr ""
 
-#: app/features.py:264 app/templates/fragments/settings/price_alerts.html:7
+#: app/features.py:268 app/templates/fragments/settings/price_alerts.html:7
 msgid "Price alerts"
 msgstr ""
 
-#: app/features.py:265
+#: app/features.py:269
 msgid "Watch wishlist list prices nightly and send a drop digest."
 msgstr ""
 
-#: app/features.py:275 app/templates/fragments/settings/buy_links.html:7
+#: app/features.py:279 app/templates/fragments/settings/buy_links.html:7
 msgid "Buy links"
 msgstr ""
 
-#: app/features.py:276
+#: app/features.py:280
 msgid "Open Library, Bookshop.org and Amazon links on wishlisted books and missing series volumes. Bookshop.org and Amazon carry your own affiliate tags; Open Library supports the Internet Archive."
 msgstr ""
 
-#: app/features.py:281
+#: app/features.py:285
 msgid "Choose which shops to link to. There is nothing to pay."
 msgstr ""
 
-#: app/features.py:285 app/nav.py:52 app/templates/item_detail.html:409
+#: app/features.py:289 app/nav.py:52 app/templates/item_detail.html:418
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
 msgstr ""
 
-#: app/features.py:286
+#: app/features.py:290
 msgid "Music releases with Discogs details."
 msgstr ""
 
-#: app/features.py:294 app/nav.py:53
+#: app/features.py:298 app/nav.py:53
 #: app/templates/periodical_publication.html:2 app/templates/periodicals.html:2
 #: app/templates/periodicals.html:8
 msgid "Periodicals"
 msgstr ""
 
-#: app/features.py:295
+#: app/features.py:299
 msgid "Magazines and other periodicals, grouped by publication."
 msgstr ""
 
-#: app/features.py:307 app/nav.py:60 app/templates/location.html:32
+#: app/features.py:311 app/nav.py:60 app/templates/location.html:32
 #: app/templates/shelf_fill.html:2 app/templates/shelf_fill.html:9
 msgid "Shelf Fill"
 msgstr ""
 
-#: app/features.py:308
+#: app/features.py:312
 msgid "Place items on shelves and see how full each location is."
 msgstr ""
 
-#: app/features.py:315 app/services/browse_counts.py:35
+#: app/features.py:319 app/services/browse_counts.py:36
 #: app/templates/intake.html:2 app/templates/intake.html:5
 #: app/templates/intake.html:11
 msgid "Photo Intake"
 msgstr ""
 
-#: app/features.py:316
+#: app/features.py:320
 msgid "Add many books at once from a photo of a shelf."
 msgstr ""
 
-#: app/features.py:324
+#: app/features.py:328
 msgid "Needs a vision service. Most charge for use; Ollama is free on your own machine."
 msgstr ""
 
-#: app/features.py:328 app/services/duplicates.py:97
+#: app/features.py:332 app/services/duplicates.py:97
 msgid "Hardcover"
 msgstr ""
 
-#: app/features.py:329
+#: app/features.py:333
 msgid "Discover, reading-status sync and transfers with Hardcover."
 msgstr ""
 
-#: app/features.py:353 app/features.py:455
+#: app/features.py:357 app/features.py:478
 msgid "Needs a free Hardcover token."
 msgstr ""
 
-#: app/features.py:357
+#: app/features.py:361
 msgid "Audiobookshelf sync"
 msgstr ""
 
-#: app/features.py:358
+#: app/features.py:362
 msgid "Import and link items from Audiobookshelf libraries."
 msgstr ""
 
-#: app/features.py:372
+#: app/features.py:376
 msgid "Needs your own Audiobookshelf server and its API key."
 msgstr ""
 
-#: app/features.py:376
+#: app/features.py:380
 msgid "Komga"
 msgstr ""
 
-#: app/features.py:377
+#: app/features.py:381
 msgid "Link comics and manga to a Komga server."
 msgstr ""
 
-#: app/features.py:390
+#: app/features.py:394
 msgid "Needs your own Komga server and its API key."
 msgstr ""
 
-#: app/features.py:394
+#: app/features.py:398
+msgid "Kavita"
+msgstr ""
+
+#: app/features.py:399
+msgid "Add the ebooks of a Kavita server, and open them there."
+msgstr ""
+
+#: app/features.py:413
+msgid "Needs your own Kavita server and an auth key."
+msgstr ""
+
+#: app/features.py:417
 msgid "RomM"
 msgstr ""
 
-#: app/features.py:395
+#: app/features.py:418
 msgid "Link video games to a RomM server."
 msgstr ""
 
-#: app/features.py:408
+#: app/features.py:431
 msgid "Needs your own RomM server and its API token."
 msgstr ""
 
-#: app/features.py:413 app/nav.py:62 app/templates/trip.html:2
+#: app/features.py:436 app/nav.py:62 app/templates/trip.html:2
 #: app/templates/trip.html:34
 msgid "Trip list"
 msgstr ""
 
-#: app/features.py:414
+#: app/features.py:437
 msgid "Suggests unread books for a trip and keeps one packing list for the library."
 msgstr ""
 
-#: app/features.py:423
+#: app/features.py:446
 msgid "Record which discs and tapes you have copied to a server, and list what is left."
 msgstr ""
 
-#: app/features.py:429
+#: app/features.py:452
 msgid "Collector tools"
 msgstr ""
 
-#: app/features.py:430
+#: app/features.py:453
 msgid "Copy barcode labels, shelf audits and the duplicate finder."
 msgstr ""
 
-#: app/features.py:442 app/templates/fragments/settings/release_radar.html:8
+#: app/features.py:465 app/templates/fragments/settings/release_radar.html:8
 msgid "Release radar"
 msgstr ""
 
-#: app/features.py:443
+#: app/features.py:466
 msgid "Watch series for newly announced volumes and send a daily digest."
 msgstr ""
 
-#: app/features.py:459 app/templates/account.html:135
+#: app/features.py:482 app/templates/account.html:135
 #: app/templates/fragments/settings/users.html:112
 msgid "API tokens"
 msgstr ""
 
-#: app/features.py:460
+#: app/features.py:483
 msgid "API tokens for apps, dashboards and scripts, and the /api/v1 endpoints they use."
 msgstr ""
 
-#: app/features.py:471
+#: app/features.py:494
 msgid "Minimal"
 msgstr ""
 
-#: app/features.py:471
+#: app/features.py:494
 msgid "Scan, catalogue and browse. Nothing optional."
 msgstr ""
 
-#: app/features.py:472
+#: app/features.py:495
 msgid "Standard"
 msgstr ""
 
-#: app/features.py:472
+#: app/features.py:495
 msgid "The everyday extras for a home library."
 msgstr ""
 
-#: app/features.py:474
+#: app/features.py:497
 msgid "Everything"
 msgstr ""
 
-#: app/features.py:475
+#: app/features.py:498
 msgid "Every feature, including sharing, valuation, photo intake and the integrations."
 msgstr ""
 
-#: app/features.py:618 app/features.py:652
+#: app/features.py:641 app/features.py:675
 msgid "Turn it off anyway?"
 msgstr ""
 
-#: app/features.py:679
+#: app/features.py:702
 #, python-format
 msgid "Apply %(profile)s anyway?"
 msgstr ""
 
-#: app/features.py:685 app/templates/feature_disabled.html:7
+#: app/features.py:708 app/templates/feature_disabled.html:7
 #, python-format
 msgid "%(feature)s is turned off on this Shelf."
 msgstr ""
@@ -1034,7 +1046,7 @@ msgstr ""
 msgid "Too many requests — try again in %(n)s s"
 msgstr ""
 
-#: app/main.py:1519 app/routers/cover_review.py:279
+#: app/main.py:1562 app/routers/cover_review.py:279
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:38 app/routers/items.py:856
@@ -1259,14 +1271,14 @@ msgstr ""
 #: app/routers/account.py:375 app/routers/duplicates.py:65
 #: app/routers/hardcover.py:56 app/routers/hardcover.py:148
 #: app/routers/items.py:942 app/routers/items.py:1047 app/routers/items.py:1563
-#: app/routers/journal.py:161 app/routers/komga.py:51 app/routers/komga.py:53
-#: app/routers/komga.py:72 app/routers/komga.py:74 app/routers/komga.py:98
-#: app/routers/romm.py:51 app/routers/romm.py:53 app/routers/romm.py:72
-#: app/routers/romm.py:74 app/routers/romm.py:98 app/routers/settings.py:180
-#: app/routers/settings.py:182 app/routers/settings.py:186
-#: app/routers/settings.py:655 app/routers/settings.py:657
-#: app/routers/settings.py:665 app/services/duplicates.py:398
-#: app/services/duplicates.py:403
+#: app/routers/journal.py:161 app/routers/kavita.py:37 app/routers/komga.py:51
+#: app/routers/komga.py:53 app/routers/komga.py:72 app/routers/komga.py:74
+#: app/routers/komga.py:98 app/routers/romm.py:51 app/routers/romm.py:53
+#: app/routers/romm.py:72 app/routers/romm.py:74 app/routers/romm.py:98
+#: app/routers/settings.py:180 app/routers/settings.py:182
+#: app/routers/settings.py:186 app/routers/settings.py:655
+#: app/routers/settings.py:657 app/routers/settings.py:665
+#: app/services/duplicates.py:398 app/services/duplicates.py:403
 msgid "Invalid request"
 msgstr ""
 
@@ -1803,6 +1815,7 @@ msgid "Already in your library"
 msgstr ""
 
 #: app/routers/hardcover.py:298 app/routers/sync.py:350
+#: app/services/kavita_sync.py:137
 msgid "Invalid sync interval"
 msgstr ""
 
@@ -2630,6 +2643,26 @@ msgstr ""
 msgid "Quotes"
 msgstr ""
 
+#: app/routers/kavita.py:59
+msgid "Kavita settings saved"
+msgstr ""
+
+#: app/routers/kavita.py:73
+#, python-format
+msgid "Connected — %(count)s ebook library found"
+msgid_plural "Connected — %(count)s ebook libraries found"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: app/routers/kavita.py:102
+msgid "Kavita library selection saved"
+msgstr ""
+
+#: app/routers/kavita.py:115
+msgid "Kavita auto-sync saved"
+msgstr ""
+
 #: app/routers/komga.py:63
 msgid "Komga settings saved"
 msgstr ""
@@ -2865,120 +2898,120 @@ msgstr ""
 msgid "Author no longer exists"
 msgstr ""
 
-#: app/routers/pages.py:598
+#: app/routers/pages.py:604
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr ""
 
-#: app/routers/pages.py:599
+#: app/routers/pages.py:605
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr ""
 
-#: app/routers/pages.py:600
+#: app/routers/pages.py:606
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr ""
 
-#: app/routers/pages.py:601
+#: app/routers/pages.py:607
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr ""
 
-#: app/routers/pages.py:602
+#: app/routers/pages.py:608
 msgctxt "month abbreviation"
 msgid "May"
 msgstr ""
 
-#: app/routers/pages.py:603
+#: app/routers/pages.py:609
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr ""
 
-#: app/routers/pages.py:604
+#: app/routers/pages.py:610
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr ""
 
-#: app/routers/pages.py:605
+#: app/routers/pages.py:611
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr ""
 
-#: app/routers/pages.py:606
+#: app/routers/pages.py:612
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr ""
 
-#: app/routers/pages.py:607
+#: app/routers/pages.py:613
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr ""
 
-#: app/routers/pages.py:608
+#: app/routers/pages.py:614
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr ""
 
-#: app/routers/pages.py:609
+#: app/routers/pages.py:615
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr ""
 
-#: app/routers/pages.py:725
+#: app/routers/pages.py:731
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr ""
 
-#: app/routers/pages.py:726 app/templates/stats.html:48
+#: app/routers/pages.py:732 app/templates/stats.html:48
 msgid "Books Read per Year"
 msgstr ""
 
-#: app/routers/pages.py:731
+#: app/routers/pages.py:737
 msgid "Rate items to build this chart"
 msgstr ""
 
-#: app/routers/pages.py:732 app/templates/stats.html:62
+#: app/routers/pages.py:738 app/templates/stats.html:62
 msgid "Your Ratings"
 msgstr ""
 
-#: app/routers/pages.py:733 app/templates/stats.html:104
+#: app/routers/pages.py:739 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr ""
 
-#: app/routers/pages.py:734 app/templates/stats.html:66
+#: app/routers/pages.py:740 app/templates/stats.html:66
 msgid "Collection Growth"
 msgstr ""
 
-#: app/routers/pages.py:735
+#: app/routers/pages.py:741
 msgid "No authors yet"
 msgstr ""
 
-#: app/routers/pages.py:736 app/templates/stats.html:70
+#: app/routers/pages.py:742 app/templates/stats.html:70
 msgid "Top Authors"
 msgstr ""
 
-#: app/routers/pages.py:744
+#: app/routers/pages.py:750
 msgid "Run a batch valuation to start tracking value over time"
 msgstr ""
 
-#: app/routers/pages.py:745 app/templates/stats.html:75
+#: app/routers/pages.py:751 app/templates/stats.html:75
 msgid "Collection Value Over Time"
 msgstr ""
 
-#: app/routers/pages.py:751
+#: app/routers/pages.py:757
 msgid "No books finished in the last 12 months"
 msgstr ""
 
-#: app/routers/pages.py:752 app/templates/stats.html:53
+#: app/routers/pages.py:758 app/templates/stats.html:53
 msgid "Books Read per Month"
 msgstr ""
 
-#: app/routers/pages.py:811 app/templates/fragments/wrapup_closer_look.html:58
+#: app/routers/pages.py:817 app/templates/fragments/wrapup_closer_look.html:58
 msgid "Books per month"
 msgstr ""
 
-#: app/routers/pages.py:882
+#: app/routers/pages.py:888
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr ""
 
@@ -3593,7 +3626,7 @@ msgstr ""
 msgid "URL and token are required"
 msgstr ""
 
-#: app/routers/sync.py:67 app/services/romm_sync.py:152
+#: app/routers/sync.py:67 app/services/romm_sync.py:115
 msgid "The saved token is only used with the saved address. Enter the token to test a different one."
 msgstr ""
 
@@ -4709,71 +4742,71 @@ msgstr ""
 msgid "Manual"
 msgstr ""
 
-#: app/services/browse_counts.py:34
+#: app/services/browse_counts.py:35
 msgid "Audible import"
 msgstr ""
 
-#: app/services/browse_counts.py:36
+#: app/services/browse_counts.py:37
 msgid "Store Queue"
 msgstr ""
 
-#: app/services/browse_counts.py:37
+#: app/services/browse_counts.py:38
 msgid "CSV Import"
 msgstr ""
 
-#: app/services/browse_counts.py:44
+#: app/services/browse_counts.py:45
 msgid "Solo"
 msgstr ""
 
-#: app/services/browse_counts.py:45
+#: app/services/browse_counts.py:46
 msgid "2 players"
 msgstr ""
 
-#: app/services/browse_counts.py:46
+#: app/services/browse_counts.py:47
 msgid "3 players"
 msgstr ""
 
-#: app/services/browse_counts.py:47
+#: app/services/browse_counts.py:48
 msgid "4 players"
 msgstr ""
 
-#: app/services/browse_counts.py:48
+#: app/services/browse_counts.py:49
 msgid "5 players"
 msgstr ""
 
-#: app/services/browse_counts.py:49
+#: app/services/browse_counts.py:50
 msgid "6 players"
 msgstr ""
 
-#: app/services/browse_counts.py:50
+#: app/services/browse_counts.py:51
 msgid "7 players"
 msgstr ""
 
-#: app/services/browse_counts.py:51
+#: app/services/browse_counts.py:52
 msgid "8 players"
 msgstr ""
 
-#: app/services/browse_counts.py:52
+#: app/services/browse_counts.py:53
 msgid "9 players"
 msgstr ""
 
-#: app/services/browse_counts.py:53
+#: app/services/browse_counts.py:54
 msgid "10 or more players"
 msgstr ""
 
-#: app/services/browse_counts.py:59
+#: app/services/browse_counts.py:60
 msgid "Up to 30 min"
 msgstr ""
 
-#: app/services/browse_counts.py:60
+#: app/services/browse_counts.py:61
 msgid "31–60 min"
 msgstr ""
 
-#: app/services/browse_counts.py:61
+#: app/services/browse_counts.py:62
 msgid "61–120 min"
 msgstr ""
 
-#: app/services/browse_counts.py:62
+#: app/services/browse_counts.py:63
 msgid "Over 2 hours"
 msgstr ""
 
@@ -5351,6 +5384,77 @@ msgstr ""
 msgid "Give progress, text, or both"
 msgstr ""
 
+#: app/services/kavita_client.py:95
+msgid "Shelf could not reach Kavita. Check the Kavita URL, and that Kavita is running."
+msgstr ""
+
+#: app/services/kavita_client.py:102
+msgid "The Kavita URL leads to another address, and Shelf does not follow it with the key. Enter the address that Kavita really has."
+msgstr ""
+
+#: app/services/kavita_client.py:110 app/services/kavita_client.py:167
+#, python-format
+msgid "Kavita answered with the error HTTP %(code)s"
+msgstr ""
+
+#: app/services/kavita_client.py:125 app/services/kavita_sync.py:346
+#: app/services/komga_libraries.py:122
+msgid "Unnamed library"
+msgstr ""
+
+#: app/services/kavita_client.py:157
+msgid "Kavita did not send its whole list of series"
+msgstr ""
+
+#: app/services/kavita_client.py:203
+msgid "Kavita did not accept the auth key. Copy it again from Kavita, under User Settings → Manage Auth Keys, and check that it has not expired. Kavita 0.8.9 or newer is needed."
+msgstr ""
+
+#: app/services/kavita_client.py:224
+msgid "The answer did not come from Kavita. Check the Kavita URL: it is the address of Kavita's start page, with the base URL if Kavita has one."
+msgstr ""
+
+#: app/services/kavita_sync.py:47
+msgid "Kavita URL is invalid"
+msgstr ""
+
+#: app/services/kavita_sync.py:48
+msgid "Kavita URL must use http:// or https://"
+msgstr ""
+
+#: app/services/kavita_sync.py:123
+msgid "Changing the address needs the auth key again. Enter it, or tick \"Remove saved auth key\". Nothing was saved."
+msgstr ""
+
+#: app/services/kavita_sync.py:157
+msgid "The library that Kavita syncs into no longer exists. Choose another one under Manage Libraries."
+msgstr ""
+
+#: app/services/kavita_sync.py:173
+msgid "Kavita URL and auth key are required"
+msgstr ""
+
+#: app/services/kavita_sync.py:186
+msgid "The saved auth key is only used with the saved address. Enter the auth key to test a different one."
+msgstr ""
+
+#: app/services/kavita_sync.py:224
+msgid "A Kavita sync is already running. Wait until it has finished."
+msgstr ""
+
+#: app/services/kavita_sync.py:241
+msgid "Kavita sync failed — check server logs"
+msgstr ""
+
+#: app/services/kavita_sync.py:317
+msgid "Book without a title"
+msgstr ""
+
+#: app/services/kavita_sync.py:350
+#, python-format
+msgid "Kavita shows no books in %(library)s. Check that the Kavita user may see this library."
+msgstr ""
+
 #: app/services/komga_books.py:127 app/services/komga_libraries.py:92
 msgid "Komga URL is required"
 msgstr ""
@@ -5397,10 +5501,6 @@ msgstr ""
 msgid "Komga returned an invalid library list"
 msgstr ""
 
-#: app/services/komga_libraries.py:122
-msgid "Unnamed library"
-msgstr ""
-
 #: app/services/komga_libraries.py:139
 msgid "Komga browser URL is required"
 msgstr ""
@@ -5425,40 +5525,40 @@ msgstr ""
 msgid "Changing this Komga library between Comic and Manga would collide with an existing Shelf edition"
 msgstr ""
 
-#: app/services/komga_records.py:194
+#: app/services/komga_records.py:195
 msgid "Komga candidate is missing id, library or title"
 msgstr ""
 
-#: app/services/komga_records.py:214
+#: app/services/komga_records.py:223
 msgid "Refreshing this Komga holding would give it an ISBN an item in Trash already holds"
 msgstr ""
 
-#: app/services/komga_sync.py:38 app/services/komga_sync.py:42
+#: app/services/komga_sync.py:32
 msgid "Komga URL is invalid"
 msgstr ""
 
-#: app/services/komga_sync.py:40
+#: app/services/komga_sync.py:33
 msgid "Komga URL must use http:// or https://"
 msgstr ""
 
-#: app/services/komga_sync.py:118
+#: app/services/komga_sync.py:81
 msgid "Changing the address needs the API key again. Enter it, or tick \"Remove saved API key\". Nothing was saved."
 msgstr ""
 
-#: app/services/komga_sync.py:132 app/services/komga_sync.py:137
-#: app/services/komga_sync.py:139
+#: app/services/komga_sync.py:95 app/services/komga_sync.py:100
+#: app/services/komga_sync.py:102
 msgid "Invalid Komga library selection"
 msgstr ""
 
-#: app/services/komga_sync.py:158 app/services/komga_sync.py:210
+#: app/services/komga_sync.py:121 app/services/komga_sync.py:173
 msgid "Komga URL and API key are required"
 msgstr ""
 
-#: app/services/komga_sync.py:162
+#: app/services/komga_sync.py:125
 msgid "The saved API key is only used with the saved address. Enter the API key to test a different one."
 msgstr ""
 
-#: app/services/komga_sync.py:240
+#: app/services/komga_sync.py:203
 msgid "Komga item"
 msgstr ""
 
@@ -6020,8 +6120,7 @@ msgstr ""
 msgid "RomM URL must be an HTTP or HTTPS URL"
 msgstr ""
 
-#: app/services/romm_client.py:73 app/services/romm_sync.py:36
-#: app/services/romm_sync.py:40
+#: app/services/romm_client.py:73 app/services/romm_sync.py:30
 msgid "RomM URL is invalid"
 msgstr ""
 
@@ -6074,24 +6173,24 @@ msgstr ""
 msgid "RomM ROM id is required"
 msgstr ""
 
-#: app/services/romm_sync.py:38
+#: app/services/romm_sync.py:31
 msgid "RomM URL must use http:// or https://"
 msgstr ""
 
-#: app/services/romm_sync.py:114
+#: app/services/romm_sync.py:77
 #: app/templates/fragments/settings/abs_refusal.html:7
 msgid "Changing the address needs the token again. Enter it, or tick \"Remove saved token\". Nothing was saved."
 msgstr ""
 
-#: app/services/romm_sync.py:127 app/services/romm_sync.py:131
+#: app/services/romm_sync.py:90 app/services/romm_sync.py:94
 msgid "Invalid RomM platform selection"
 msgstr ""
 
-#: app/services/romm_sync.py:148 app/services/romm_sync.py:217
+#: app/services/romm_sync.py:111 app/services/romm_sync.py:180
 msgid "RomM URL and API token are required"
 msgstr ""
 
-#: app/services/romm_sync.py:234
+#: app/services/romm_sync.py:197
 msgid "RomM game"
 msgstr ""
 
@@ -6204,26 +6303,30 @@ msgid "Connect Komga"
 msgstr ""
 
 #: app/services/setup_guide.py:55
-msgid "Connect RomM"
+msgid "Connect Kavita"
 msgstr ""
 
 #: app/services/setup_guide.py:56
+msgid "Connect RomM"
+msgstr ""
+
+#: app/services/setup_guide.py:57
 msgid "Show my library on a dashboard"
 msgstr ""
 
-#: app/services/setup_guide.py:99
+#: app/services/setup_guide.py:101
 msgid "A free key adds the poster, the director and a description. Without it, a scan still saves the title."
 msgstr ""
 
-#: app/services/setup_guide.py:106
+#: app/services/setup_guide.py:108
 msgid "Free Twitch credentials add the cover, the publisher and a description. Without them, a scan still saves the title."
 msgstr ""
 
-#: app/services/setup_guide.py:113
+#: app/services/setup_guide.py:115
 msgid "A free token adds player counts, play times and a description. You can scan without it: set the type to Board Game first."
 msgstr ""
 
-#: app/services/setup_guide.py:122
+#: app/services/setup_guide.py:124
 msgid "With Music on, a free token lets you pick the exact pressing you own. MusicBrainz fills in the release without it."
 msgstr ""
 
@@ -6486,6 +6589,8 @@ msgstr ""
 #: app/templates/fragments/settings/integrations.html:836
 #: app/templates/fragments/settings/integrations.html:857
 #: app/templates/fragments/settings/integrations.html:871
+#: app/templates/fragments/settings/kavita.html:34
+#: app/templates/fragments/settings/kavita.html:66
 #: app/templates/fragments/settings/komga.html:33
 #: app/templates/fragments/settings/library.html:55
 #: app/templates/fragments/settings/library.html:342
@@ -6973,23 +7078,23 @@ msgstr ""
 msgid "Asked by %(name)s"
 msgstr ""
 
-#: app/templates/borrow_requests.html:43 app/templates/item_detail.html:336
+#: app/templates/borrow_requests.html:43 app/templates/item_detail.html:345
 msgid "Due"
 msgstr ""
 
-#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:337
+#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:346
 msgid "2 weeks"
 msgstr ""
 
-#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:338
+#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:347
 msgid "1 week"
 msgstr ""
 
-#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:339
+#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:348
 msgid "1 month"
 msgstr ""
 
-#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:340
+#: app/templates/borrow_requests.html:48 app/templates/item_detail.html:349
 msgid "No due date"
 msgstr ""
 
@@ -7816,8 +7921,8 @@ msgstr ""
 
 #: app/templates/fragments/digitization_control.html:59
 #: app/templates/fragments/item_copy_departure.html:54
-#: app/templates/home.html:218 app/templates/item_detail.html:352
-#: app/templates/item_detail.html:353
+#: app/templates/home.html:218 app/templates/item_detail.html:361
+#: app/templates/item_detail.html:362
 msgid "Note (optional)"
 msgstr ""
 
@@ -8308,82 +8413,87 @@ msgstr ""
 msgid "Listen on Audiobookshelf"
 msgstr ""
 
-#: app/templates/item_detail.html:249
+#: app/templates/fragments/also_available_as.html:8
+#: app/templates/item_detail.html:241
+msgid "Open in Kavita"
+msgstr ""
+
+#: app/templates/item_detail.html:258
 msgid "Synced to Hardcover"
 msgstr ""
 
-#: app/templates/item_detail.html:249
+#: app/templates/item_detail.html:258
 msgid "Push to Hardcover"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:129
-#: app/templates/item_detail.html:250
+#: app/templates/item_detail.html:259
 msgid "Syncing..."
 msgstr ""
 
-#: app/templates/item_detail.html:256
+#: app/templates/item_detail.html:265
 msgid "Added to your Hardcover library"
 msgstr ""
 
-#: app/templates/item_detail.html:275
+#: app/templates/item_detail.html:284
 #, python-format
 msgid "Finished by %(names)s"
 msgstr ""
 
 #: app/templates/fragments/also_available_as.html:42
-#: app/templates/fragments/trip_row.html:36 app/templates/item_detail.html:309
+#: app/templates/fragments/trip_row.html:36 app/templates/item_detail.html:318
 msgid "Lent to"
 msgstr ""
 
-#: app/templates/item_detail.html:310
+#: app/templates/item_detail.html:319
 #, python-format
 msgid "on %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:312
+#: app/templates/item_detail.html:321
 msgid "Due:"
 msgstr ""
 
-#: app/templates/item_detail.html:318
+#: app/templates/item_detail.html:327
 msgid "Check In"
 msgstr ""
 
-#: app/templates/item_detail.html:326
+#: app/templates/item_detail.html:335
 msgid "Lend this item"
 msgstr ""
 
-#: app/templates/item_detail.html:331 app/templates/scan.html:179
+#: app/templates/item_detail.html:340 app/templates/scan.html:179
 msgid "Borrower"
 msgstr ""
 
 #: app/templates/fragments/settings/library.html:208
-#: app/templates/item_detail.html:333 app/templates/scan.html:184
+#: app/templates/item_detail.html:342 app/templates/scan.html:184
 msgid "Shelf account"
 msgstr ""
 
-#: app/templates/item_detail.html:342
+#: app/templates/item_detail.html:351
 msgid "Check Out"
 msgstr ""
 
-#: app/templates/item_detail.html:347
+#: app/templates/item_detail.html:356
 #, python-format
 msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
 msgstr ""
 
-#: app/templates/item_detail.html:355
+#: app/templates/item_detail.html:364
 msgid "Request to borrow"
 msgstr ""
 
-#: app/templates/item_detail.html:363
+#: app/templates/item_detail.html:372
 #, python-format
 msgid "You asked to borrow this on %(date)s."
 msgstr ""
 
-#: app/templates/item_detail.html:364
+#: app/templates/item_detail.html:373
 msgid "See your requests"
 msgstr ""
 
-#: app/templates/item_detail.html:371
+#: app/templates/item_detail.html:380
 #, python-format
 msgid "%(num)s pending request"
 msgid_plural "%(num)s pending requests"
@@ -8391,24 +8501,24 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: app/templates/item_detail.html:375
+#: app/templates/item_detail.html:384
 msgid "Your request was sent."
 msgstr ""
 
-#: app/templates/item_detail.html:377
+#: app/templates/item_detail.html:386
 msgid "This item is not available to borrow right now."
 msgstr ""
 
-#: app/templates/item_detail.html:382
+#: app/templates/item_detail.html:391
 msgid "Checkout history"
 msgstr ""
 
-#: app/templates/item_detail.html:389
+#: app/templates/item_detail.html:398
 #, python-format
 msgid "returned %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:391
+#: app/templates/item_detail.html:400
 msgid "out"
 msgstr ""
 
@@ -8420,19 +8530,19 @@ msgstr ""
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:144
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:405
+#: app/templates/item_detail.html:414
 msgid "Edit"
 msgstr ""
 
-#: app/templates/item_detail.html:414 app/templates/periodical_issue.html:2
+#: app/templates/item_detail.html:423 app/templates/periodical_issue.html:2
 msgid "Publication and issue"
 msgstr ""
 
-#: app/templates/item_detail.html:418
+#: app/templates/item_detail.html:427
 msgid "Add another like this"
 msgstr ""
 
-#: app/templates/item_detail.html:422
+#: app/templates/item_detail.html:431
 #, python-format
 msgid "Move '%(title)s' to Trash?"
 msgstr ""
@@ -8450,26 +8560,26 @@ msgstr ""
 #: app/templates/fragments/settings/users.html:48
 #: app/templates/fragments/sharing_readers.html:93
 #: app/templates/fragments/sharing_readers.html:97
-#: app/templates/item_detail.html:424
+#: app/templates/item_detail.html:433
 msgid "Delete"
 msgstr ""
 
-#: app/templates/item_detail.html:430
+#: app/templates/item_detail.html:439
 #, python-format
 msgid "Added %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:430
+#: app/templates/item_detail.html:439
 #, python-format
 msgid "Updated %(date)s"
 msgstr ""
 
-#: app/templates/item_detail.html:430
+#: app/templates/item_detail.html:439
 #, python-format
 msgid "via %(source)s"
 msgstr ""
 
-#: app/templates/item_detail.html:435
+#: app/templates/item_detail.html:444
 msgid "Integration IDs"
 msgstr ""
 
@@ -8728,6 +8838,7 @@ msgid "Create an account to join. Already have one? Sign in first, then open thi
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:71
+#: app/templates/fragments/settings/kavita.html:19
 #: app/templates/fragments/settings/komga.html:19
 #: app/templates/fragments/settings/romm.html:17 app/templates/join.html:83
 #: app/templates/setup.html:38 app/templates/setup.html:64
@@ -8889,6 +9000,7 @@ msgid "copy %(n)s"
 msgstr ""
 
 #: app/templates/fragments/account_menu.html:89
+#: app/templates/fragments/settings/kavita.html:43
 #: app/templates/fragments/settings/komga.html:42
 #: app/templates/fragments/settings/libraries.html:7
 #: app/templates/libraries.html:2 app/templates/libraries.html:6
@@ -13174,6 +13286,7 @@ msgstr ""
 #: app/templates/fragments/settings/features.html:64
 #: app/templates/fragments/settings/integrations.html:188
 #: app/templates/fragments/settings/integrations.html:343
+#: app/templates/fragments/settings/kavita.html:62
 #: app/templates/fragments/settings/price_links.html:15
 #: app/templates/fragments/setup_guide_preview.html:27
 msgid "Off"
@@ -14374,6 +14487,7 @@ msgid "Audiobookshelf URL"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:71
+#: app/templates/fragments/settings/kavita.html:19
 #: app/templates/fragments/settings/komga.html:19
 #: app/templates/fragments/settings/romm.html:17
 msgid "Browser URL"
@@ -14397,16 +14511,19 @@ msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:186
 #: app/templates/fragments/settings/integrations.html:341
+#: app/templates/fragments/settings/kavita.html:60
 msgid "Auto-sync:"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:189
 #: app/templates/fragments/settings/integrations.html:344
+#: app/templates/fragments/settings/kavita.html:63
 msgid "Daily"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:190
 #: app/templates/fragments/settings/integrations.html:345
+#: app/templates/fragments/settings/kavita.html:64
 msgid "Weekly"
 msgstr ""
 
@@ -14419,11 +14536,13 @@ msgid "Uncheck libraries you don't want in Shelf (e.g. a dump of files you're no
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:204
+#: app/templates/fragments/settings/kavita.html:46
 #: app/templates/fragments/settings/komga.html:45
 msgid "Manage Libraries"
 msgstr ""
 
 #: app/templates/fragments/settings/integrations.html:220
+#: app/templates/fragments/settings/kavita.html:51
 msgid "Sync into"
 msgstr ""
 
@@ -14998,6 +15117,56 @@ msgstr ""
 msgid "Optional LibraryThing token"
 msgstr ""
 
+#: app/templates/fragments/settings/kavita.html:8
+msgid "Add the ebooks of your Kavita server to Shelf, and open them in Kavita from the item page."
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:14
+msgid "Kavita URL"
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:22
+msgid "Use this when Shelf reaches Kavita over Docker/LAN but browsers use a reverse-proxy address."
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:25
+msgid "Auth key"
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:26
+#: app/templates/fragments/settings/komga.html:26
+msgid "Leave blank to keep the saved key"
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:28
+msgid "In Kavita: User Settings → Manage Auth Keys. Make a Kavita user for Shelf that may only see your ebook libraries."
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:31
+msgid "Remove saved auth key"
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:35
+#: app/templates/fragments/settings/komga.html:34
+#: app/templates/fragments/settings/romm.html:33
+msgid "Test Connection"
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:44
+msgid "Shelf adds every ebook of the ticked libraries. A new library in Kavita is ticked."
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:54
+#: app/templates/fragments/settings/komga.html:48
+msgid "Save Library Selection"
+msgstr ""
+
+#: app/templates/fragments/settings/kavita.html:74
+#: app/templates/fragments/settings/komga.html:53
+#: app/templates/fragments/settings/romm.html:52
+msgid "Sync Now"
+msgstr ""
+
 #: app/templates/fragments/settings/komga.html:8
 msgid "Sync Comics and Manga libraries while keeping digital availability separate from physical location."
 msgstr ""
@@ -15010,30 +15179,12 @@ msgstr ""
 msgid "Use this when Shelf reaches Komga over Docker/LAN but browsers use a reverse-proxy address."
 msgstr ""
 
-#: app/templates/fragments/settings/komga.html:26
-msgid "Leave blank to keep the saved key"
-msgstr ""
-
 #: app/templates/fragments/settings/komga.html:30
 msgid "Remove saved API key"
 msgstr ""
 
-#: app/templates/fragments/settings/komga.html:34
-#: app/templates/fragments/settings/romm.html:33
-msgid "Test Connection"
-msgstr ""
-
 #: app/templates/fragments/settings/komga.html:43
 msgid "Choose which libraries Shelf imports and explicitly classify each as Comics or Manga."
-msgstr ""
-
-#: app/templates/fragments/settings/komga.html:48
-msgid "Save Library Selection"
-msgstr ""
-
-#: app/templates/fragments/settings/komga.html:53
-#: app/templates/fragments/settings/romm.html:52
-msgid "Sync Now"
 msgstr ""
 
 #: app/templates/fragments/settings/libraries.html:8

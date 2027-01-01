@@ -416,6 +416,11 @@ async def item_detail(
             from app.services.audiobookshelf import get_playback_url
             abs_url = get_playback_url(abs_url_val, item["abs_id"], get_setting(db, "abs_public_url"))
 
+        kavita_url = None
+        if features.feature_enabled("kavita"):
+            from app.services import kavita_sync
+            kavita_url = kavita_sync.item_urls(db, [item_id]).get(item_id)
+
         # The push button needs the caller's own effective token (D14), not
         # the instance one: push runs on the caller's Hardcover account. None
         # while reading as, which the push refuses (T8).
@@ -526,6 +531,7 @@ async def item_detail(
             **edition_block,
             "related_items": related_items,
             "abs_url": abs_url,
+            "kavita_url": kavita_url,
             "reading_history": reading_history,
             "finish_panel": finish_panel,
             **journal_ctx,

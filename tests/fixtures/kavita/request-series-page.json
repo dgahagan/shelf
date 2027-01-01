@@ -1,0 +1,23 @@
+{
+ "path": "/api/Series/all-v2?PageNumber=1&PageSize=200",
+ "body": {
+  "combination": 1,
+  "limitTo": 0,
+  "statements": [
+   {
+    "comparison": 0,
+    "field": 19,
+    "value": "1"
+   },
+   {
+    "comparison": 0,
+    "field": 34,
+    "value": "false"
+   }
+  ],
+  "sortOptions": {
+   "sortField": 2,
+   "isAscending": true
+  }
+ }
+}

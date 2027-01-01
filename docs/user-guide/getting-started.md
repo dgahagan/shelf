@@ -26,7 +26,7 @@ form lists what each choice turns on:
 - **Everything** — all of Standard, plus Sharing, Valuation, Price alerts,
   Buy links, Photo Intake, Release radar,
   [Trip list](trip-list.md), [Digitization](items.md#digitization), Collector tools, API tokens, and the
-  Hardcover, Audiobookshelf, Komga and RomM integrations.
+  Hardcover, Audiobookshelf, Komga, Kavita and RomM integrations.
 
 Not sure? Keep **Standard**. This is only a starting point, and Shelf can help
 you choose once you are signed in.
@@ -157,7 +157,7 @@ report says what is missing — and the valuation report's grouping.
   add whole shelves from one photo. On a Minimal or Standard install, turn
   Photo Intake on under Settings → Features too. [Photo Intake](photo-intake.md)
 - **Integrations** — Hardcover for reading sync and series checks, IGDB for
-  games, TMDb for discs. All free. Hardcover, Audiobookshelf, Komga and RomM
+  games, TMDb for discs. All free. Hardcover, Audiobookshelf, Komga, Kavita and RomM
   are also features: on a Minimal or Standard install, turn them on under
   Settings → Features. [Integrations](integrations.md)
 - **Household accounts** — invite people into your library as members or

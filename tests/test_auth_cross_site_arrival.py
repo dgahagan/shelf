@@ -19,6 +19,7 @@ STREAMS = [
     "/api/hardcover/series-backfill/stream",
     "/api/covers/bulk-retry/stream",
     "/api/komga/sync/stream",
+    "/api/kavita/sync/stream",
     "/api/romm/sync/stream",
     "/api/sync/audiobookshelf/stream",
     "/api/valuate/stream",

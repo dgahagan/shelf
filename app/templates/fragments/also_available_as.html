@@ -5,7 +5,7 @@
     replace it in place. No element here may carry both `grid` and
     `grid-cols-2`: the Komga and RomM item scripts look for that pair. -#}
 {%- set from_suffix = '?from=' ~ back.key if back.key else '' %}
-{%- set open_labels = {'audiobookshelf': _('Open in Audiobookshelf'), 'komga': _('Open in Komga'), 'romm': _('Open in RomM')} %}
+{%- set open_labels = {'audiobookshelf': _('Open in Audiobookshelf'), 'komga': _('Open in Komga'), 'kavita': _('Open in Kavita'), 'romm': _('Open in RomM')} %}
 {%- macro type_name(media_type) -%}
 {{ _(media_types[media_type]) if media_type in media_types else media_type }}
 {%- endmacro %}

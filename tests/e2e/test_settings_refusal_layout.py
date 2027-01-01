@@ -1,7 +1,7 @@
 """E2E: the saved-credential refusal fits above the next control on a phone.
 
 The message wraps to several lines at 320 px. Its box must grow with it, on the
-Audiobookshelf, Komga and RomM cards.
+Audiobookshelf, Komga, Kavita and RomM cards.
 """
 import pytest
 from playwright.sync_api import expect
@@ -62,7 +62,7 @@ def test_the_refusal_does_not_overlap_the_next_control(browser, server_factory):
     _assert_fits(abs_card.locator("span").filter(has_text=_REFUSAL),
                  abs_card.locator("label").filter(has_text="Remove saved token"))
 
-    for name, credential in (("komga", "#komga-api-key"), ("romm", "#romm-token")):
+    for name, credential in (("komga", "#komga-api-key"), ("kavita", "#kavita-api-key"), ("romm", "#romm-token")):
         status = page.locator(f"#{name}-status")
         divider = page.locator(f"#{name}-panel .border-t").first
         page.fill(f"#{name}-url", "http://saved.invalid")

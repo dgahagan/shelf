@@ -54,7 +54,8 @@ NOT_WALKED = {
     "/api/hardcover/export/stream", "/api/hardcover/import/stream",
     # An external TMDb id, not a household row: nothing tenant-scoped to leak.
     "/api/dvds/tv/{tv_id}/seasons",
-    "/api/romm/sync/stream", "/api/komga/sync/stream", "/api/export/archive",
+    "/api/romm/sync/stream", "/api/komga/sync/stream", "/api/kavita/sync/stream",
+    "/api/export/archive",
 }
 
 #: path parameter -> the `two_households` kind whose id fills it.

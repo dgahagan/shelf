@@ -43,6 +43,7 @@ MEDIA_BOUND = {
     "periodicals": {"magazine"},
     "digitization": {"dvd", "vinyl", "cassette", "cd"},
     "komga": {"comic", "manga"},
+    "kavita": {"ebook"},
     "romm": {"video_game"},
     "trip": {"book", "comic", "manga"},
 }
@@ -166,7 +167,7 @@ def test_detail_never_adds_a_feature_for_media_not_owned(detail, owned):
 
 
 @pytest.mark.parametrize("detail", DETAILS)
-@pytest.mark.parametrize("feature", ["digitization", "komga", "romm"])
+@pytest.mark.parametrize("feature", ["digitization", "komga", "kavita", "romm"])
 def test_a_picked_task_always_wins(detail, feature):
     row = _by_key(recommend(["book"], [_task_naming(feature)], detail))[feature]
     assert (row.on, row.reason) == (True, "task")

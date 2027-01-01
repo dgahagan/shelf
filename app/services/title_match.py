@@ -986,6 +986,12 @@ def fold_title(title: str) -> str:
     return " ".join(tokens)
 
 
+def exact_key(title: str) -> str:
+    """The key `titles_match_exactly` compares: the whole title, a roman numeral
+    as its number. An empty key means "cannot tell" and matches nothing."""
+    return " ".join(_ROMAN.get(tok, tok) for tok in title_key(title).split())
+
+
 def titles_match_exactly(row_title: str, catalog_title: str | None) -> bool:
     """True when the catalogue title is the row title, exactly, after folding.
 
@@ -1009,11 +1015,7 @@ def titles_match_exactly(row_title: str, catalog_title: str | None) -> bool:
         if not isinstance(row_title, str) or not isinstance(catalog_title, str):
             return False
 
-        def norm(title: str) -> str:
-            normalized = title_key(title)
-            return " ".join(_ROMAN.get(tok, tok) for tok in normalized.split())
-
-        a, b = norm(row_title), norm(catalog_title)
+        a, b = exact_key(row_title), exact_key(catalog_title)
         return bool(a) and bool(b) and a == b
     except Exception:  # pragma: no cover - fail closed on anything unexpected
         return False

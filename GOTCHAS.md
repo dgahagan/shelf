@@ -6158,7 +6158,7 @@ grep -cE '(http|\{scheme\})://testserver/' tests/test_auth_cookie_secure.py test
   says "Connection lost". A refusal with a real reason reads as a network
   fault.
 - **Evidence:** codex prep review of `plan-feature-profiles-core` (R2), six
-  stream consumers (`components-settings.js`, `komga-settings.js`,
+  stream consumers (`components-settings.js`, `server-card.js`,
   `romm-settings.js`); landed in `d3b4d18` (2026-09-27), pinned per stream in
   `tests/test_features_gate*.py` via `assert_sse_error`.
 - **Verify:** `grep -rn "assert_sse_error" tests/ | wc -l` (expect ≥ 6).

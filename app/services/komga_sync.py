@@ -11,15 +11,16 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any, Awaitable, Callable
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 import httpx
 
 from app import i18n
 from app.config import HTTP_TIMEOUT
-from app.crypto import decrypt_value, encrypt_value, get_encryption_key
 from app.database import get_db
 from app.services import cover_fill, covers, komga_books, komga_libraries, komga_records, outbound, stored_credential
+from app.services.server_settings import (clean_url as _clean_url, read as _read,
+                                          read_secret as _read_secret, write as _write, write_secret as _write_secret)
 
 logger = logging.getLogger(__name__)
 
@@ -28,46 +29,8 @@ ProgressCallback = Callable[[int, int, str, str], Awaitable[None]]
 
 def clean_url(value: str | None) -> str:
     """Validate an admin-configured Komga HTTP(S) root and strip a trailing slash."""
-    text = str(value or "").strip().rstrip("/")
-    if not text:
-        return ""
-    try:
-        parsed = urlsplit(text)
-        parsed.port  # raises on a bad port
-    except ValueError:
-        raise komga_libraries.KomgaError(i18n.gettext("Komga URL is invalid")) from None
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise komga_libraries.KomgaError(i18n.gettext("Komga URL must use http:// or https://"))
-    if parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise komga_libraries.KomgaError(i18n.gettext("Komga URL is invalid"))
-    return text
-
-
-def _read(db, key: str) -> str:
-    row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-    return str(row["value"] or "") if row else ""
-
-
-def _write(db, key: str, value: str) -> None:
-    db.execute(
-        "INSERT INTO settings (key, value) VALUES (?, ?) "
-        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (key, value),
-    )
-
-
-def _read_secret(db, key: str) -> str:
-    raw = _read(db, key)
-    if not raw:
-        return ""
-    return decrypt_value(raw, get_encryption_key(), key_name=key)
-
-
-def _write_secret(db, key: str, value: str, *, clear: bool = False) -> None:
-    if clear:
-        _write(db, key, "")
-    elif value:
-        _write(db, key, encrypt_value(value, get_encryption_key()))
+    return _clean_url(value, komga_libraries.KomgaError, invalid=i18n.gettext("Komga URL is invalid"),
+                      scheme=i18n.gettext("Komga URL must use http:// or https://"))
 
 
 def configuration() -> dict[str, Any]:
@@ -242,15 +205,13 @@ async def sync(on_progress: ProgressCallback | None = None) -> dict[str, int]:
                     with get_db() as db:
                         result = komga_records.persist_candidate(db, candidate)
                     action = result["action"]
-                    if action in stats:
-                        stats[action] += 1
-                    else:
-                        stats["updated"] += 1
+                    # "unchanged" is there only when it happened: a merged book.
+                    stats[action] = stats.get(action, 0) + 1
                     # A candidate left in Trash gets no cover either: the
                     # skip must land before the item's first write (G85),
                     # and a cover is a write to the row the sync is meant to
                     # leave exactly as the user left it.
-                    if action != "in_trash":
+                    if action not in ("in_trash", "unchanged"):
                         await _ingest_cover(
                             client, server, key, result["item_id"], candidate["komga_id"]
                         )

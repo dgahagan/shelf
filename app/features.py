@@ -160,6 +160,10 @@ def _komga_configured() -> bool:
     return bool(config["url"]) and config["api_key_saved"]
 
 
+def _kavita_configured() -> bool:
+    return _settings_present("kavita_url", "kavita_api_key")
+
+
 def _romm_configured() -> bool:
     from app.services import romm_sync
     config = romm_sync.configuration()
@@ -389,6 +393,25 @@ FEATURES: dict[str, Feature] = {
         needs="server",
         needs_text=N_("Needs your own Komga server and its API key."),
         setup_field=("integrations", "komga-url"),
+    ),
+    "kavita": Feature(
+        label=N_("Kavita"),
+        description=N_("Add the ebooks of a Kavita server, and open them there."),
+        profile="everything",
+        job="kavita_sync",
+        modules=("app.routers.kavita",),
+        configured=_kavita_configured,
+        ungated={
+            ("GET", "/api/kavita/status"): _CONFIG,
+            ("POST", "/api/kavita/settings"): _CONFIG,
+            ("POST", "/api/kavita/test"): _CONFIG,
+            ("GET", "/api/kavita/libraries"): _CONFIG,
+            ("POST", "/api/kavita/libraries"): _CONFIG,
+            ("POST", "/api/kavita/schedule"): _CONFIG,
+        },
+        needs="server",
+        needs_text=N_("Needs your own Kavita server and an auth key."),
+        setup_field=("integrations", "kavita-url"),
     ),
     "romm": Feature(
         label=N_("RomM"),

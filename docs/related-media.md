@@ -13,6 +13,7 @@ Shelf reuses its existing `item_links` graph. A related-media group is the full 
 Relationships are manual-first. Shelf adds only **Format** links by itself, and only in these cases:
 
 - An [Audiobookshelf](user-guide/integrations.md#audiobookshelf) sync and an [Audible import](user-guide/import-and-export.md#audible) link an item to the same work in another format. A shared ISBN decides first. Without one, the title must be the same and the authors must fit. If one of the two items has no author, the title alone decides.
+- A [Kavita](kavita.md) sync does the same, only for an eBook that it adds in this sync. So a link that you removed does not come back from Kavita.
 - An album's other pressings are linked to each other when they belong to one MusicBrainz release group.
 
 For the title check, titles are compared in any script, without a leading *The*, *A* or *An* and without the subtitle, and accents on Latin and Greek letters do not matter. A title with no letter or digit matches nothing.
@@ -31,7 +32,7 @@ Open an item. The Related Media panel appears below its tags. Members and owners
 
 Direct relationships can be removed from the item page. Removing one edge can split a larger group; other independent links are left intact.
 
-The item page also has a **Your editions** list. It holds every item reachable over **Format** links, however many steps away, with the item you are on marked **This item**. Each row shows the format, whether you own it, where it sits, who has it on loan, and a link to open it in its own server (Audiobookshelf, Komga or RomM). A **Related** or **Adaptation** link is never followed, so it adds nothing to this list.
+The item page also has a **Your editions** list. It holds every item reachable over **Format** links, however many steps away, with the item you are on marked **This item**. Each row shows the format, whether you own it, where it sits, who has it on loan, and a link to open it in its own server (Audiobookshelf, Komga, Kavita or RomM). A **Related** or **Adaptation** link is never followed, so it adds nothing to this list.
 
 Items linked directly as **Adaptation** have their own **Adaptations** heading below it.
 

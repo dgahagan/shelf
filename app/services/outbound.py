@@ -21,7 +21,7 @@ and the *final* URL again (G11).
 LAN-facing clients (`audiobookshelf.py`, `notify.py`, `vision.py`) are
 deliberately not routed through here: throttling a user's own server is
 wrong, and their endpoints are user-supplied rather than public APIs.
-Their cover downloads (Audiobookshelf, Komga, RomM) do use `fetch_capped`,
+Their cover downloads (Audiobookshelf, Komga, Kavita, RomM) do use `fetch_capped`,
 for its size cap; a host without an interval is not paced.
 """
 

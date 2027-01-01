@@ -33,7 +33,7 @@ from app.services import locations, series_names, tags
 #: A sync, an import or an add. It leaves out a tag that a person removed from
 #: this book. The default, so a new writer cannot bring such a tag back.
 AUTO = "auto"
-#: Audiobookshelf, Komga or RomM. Like `AUTO`, and no location: what they send
+#: Audiobookshelf, Komga, Kavita or RomM. Like `AUTO`, and no location: what they send
 #: is a file, and a location would give it a physical copy.
 SYNC = "sync"
 #: A person put the book in the series: it gets every tag.
@@ -44,7 +44,7 @@ NOT_A_JOIN = "not_a_join"
 # A book of these types, or one that such a server created, is a file. It gets no
 # location whoever puts it in the series, because a location makes a copy.
 FILE_TYPES = ("ebook", "digital_music")
-FILE_SOURCES = ("audiobookshelf", "komga", "romm")
+FILE_SOURCES = ("audiobookshelf", "komga", "kavita", "romm")
 
 # The stored name is trimmed already, so this is an equality on the primary
 # key and not `series_names.MATCH_SQL`, whose TRIM() would skip the index. The

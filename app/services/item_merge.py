@@ -45,7 +45,8 @@ import json
 
 from app import household
 from app.services import (borrow_requests, covers, fill_sessions, gifts, item_contents, item_copies, item_write,
-                          lists, periodical_records, player_limits, reading, series_defaults, series_names, trip,
+                          kavita_records, komga_records, lists, periodical_records, player_limits, reading, romm_records,
+                          series_defaults, series_names, trip,
                           up_next)
 from app.services.isbn import canonical_isbn_pair
 
@@ -439,17 +440,35 @@ def _reparent_copies(db, keep_id: int, other_id: int) -> None:
         item_copies.update_copy(db, row["id"], fields)
 
 
+def _reparent_server_records(db, keep_id: int, other_id: int) -> None:
+    # Each names one file, and an item may hold several: no conflict.
+    for source, records in (("komga", komga_records), ("romm", romm_records)):
+        own = not records.has_own(db, keep_id) and _made_from_one_file(db, keep_id, other_id, source)
+        records.reparent(db, keep_id, other_id, own=own)
+    kavita_records.reparent(db, keep_id, other_id)
+
+
+def _made_from_one_file(db, keep_id: int, other_id: int, source: str) -> bool:
+    """Whether this server made both items, with the same title, series, number and
+    platform. An archive holds no records, so an imported item is made once more by
+    the next sync. Merged, it gets its file back and is updated again. Never true with
+    an item in Trash, which only the start-up step for old kids' books merges into."""
+    keep, other = (db.execute(
+        "SELECT source, title, series_name, series_position, platform FROM items_live WHERE id = ?",
+        (item_id,)).fetchone() for item_id in (keep_id, other_id))
+    return bool(keep and other) and keep["source"] == source and tuple(keep) == tuple(other)
+
+
 def reparent_children(db, keep_id: int, other_id: int) -> None:
     """Move every child record of ``other_id`` onto ``keep_id``.
 
     Must run before the caller deletes the ``other_id`` row. Safe to call
     when the merged row has no children.
 
-    **What is deliberately not moved, and why.** ``romm_records``,
-    ``komga_records`` and the ``music_*`` tables each
-    key a single item by design — a row there describes *this* item's
-    external record or its track list, not a fact about the work that should
-    survive onto another row. They are left to the cascade. So is
+    **What is deliberately not moved, and why.** The ``music_*`` tables key a
+    single item by design — a row there describes *this* item's release and
+    track list, not a fact about the work that should survive onto another
+    row. They are left to the cascade. So is
     ``item_authors``: it is an index derived from each row's own ``authors``
     string, and the kept row's fill re-derives it through ``item_write``.
     ``price_history`` is left to the cascade as well: prices are re-fetched
@@ -474,6 +493,11 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     The library's packing list follows too, with its packed box
     (``trip.reparent``): the kept item is listed if either was, and packed if
     either was.
+
+    The Komga, RomM and Kavita records follow (``_reparent_server_records``): a server
+    still holds that file, and a sync that finds no record for it makes the
+    merged-away item again. The kept item keeps its own details: a moved record
+    is a link and nothing more.
 
     A magazine's publication, volume and number follow a kept item that has
     none (``periodical_records.reparent``): people type them by hand. Its
@@ -511,6 +535,7 @@ def reparent_children(db, keep_id: int, other_id: int) -> None:
     trip.reparent(db, keep_id, other_id)
     periodical_records.reparent(db, keep_id, other_id)
     item_contents.reparent(db, keep_id, other_id)
+    _reparent_server_records(db, keep_id, other_id)
 
 
 def _seed_first_copy(db, item) -> None:

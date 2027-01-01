@@ -455,6 +455,9 @@ def test_the_callers_that_are_not_automatic():
         ("services/audiobookshelf.py", "SYNC"),
         ("services/item_copies.py", "NOT_A_JOIN"),  # a copy that left comes back
         ("services/item_merge.py", "NOT_A_JOIN"),
+        ("services/kavita_records.py", "SYNC"),
+        ("services/kavita_records.py", "SYNC"),
+        ("services/kavita_records.py", "SYNC"),
         ("services/komga_records.py", "SYNC"),
         ("services/komga_records.py", "SYNC"),
         ("services/komga_records.py", "SYNC"),

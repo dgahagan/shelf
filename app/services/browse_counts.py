@@ -18,6 +18,7 @@ SOURCE_LABELS = {
     "manual": N_("Manual"),
     "romm": "RomM",
     "komga": "Komga",
+    "kavita": "Kavita",
     "audiobookshelf": "Audiobookshelf",
     "musicbrainz": "MusicBrainz",
     "hardcover": "Hardcover",

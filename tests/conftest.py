@@ -184,10 +184,11 @@ def _isolated_db(tmp_path, monkeypatch):
     monkeypatch.setattr("app.config.BASE_PATH", "")
     if "app.main" in sys.modules:
         monkeypatch.setitem(sys.modules["app.main"].templates.env.globals, "base_path", "")
-        # The scheduled ABS sync's backoff is module state; a failure in one test
+        # The backoff of the scheduled syncs is module state; a failure in one test
         # must not make the next test's poll wait. Never import app.main here (G14).
-        monkeypatch.setattr(sys.modules["app.main"], "_abs_failures", 0)
-        monkeypatch.setattr(sys.modules["app.main"], "_abs_retry_at", 0.0)
+        main = sys.modules["app.main"]
+        monkeypatch.setattr(main, "_abs_backoff", main._Backoff())
+        monkeypatch.setattr(main, "_kavita_backoff", main._Backoff())
 
     # Modules already imported that did `from app.config import COVERS_DIR`
     # bound the real /data path at import time and never see the line above
@@ -1142,6 +1143,8 @@ def two_households(client):
             db.execute("UPDATE items SET cover_path = ? WHERE id = ?", (path, k["item"]))
             db.execute("INSERT INTO komga_records (komga_id, item_id, library_id, kind) "
                        "VALUES (?, ?, 'lib', 'comic')", (f"MARK{tag}KOMGA", k["item"]))
+            db.execute("INSERT INTO kavita_records (chapter_id, item_id, library_id, series_id) "
+                       "VALUES (?, ?, 1, 1)", (hid, k["item"]))
             db.execute("INSERT INTO romm_records (romm_id, item_id, platform_id) VALUES (?, ?, 'snes')",
                        (f"MARK{tag}ROMM", k["item"]))
             db.execute("INSERT INTO music_releases (item_id, musicbrainz_release_id) VALUES (?, ?)",
@@ -1152,7 +1155,8 @@ def two_households(client):
                 "VALUES (?, ?, 'member', ?, datetime('now', '+5 days')) RETURNING id",
                 (hid, f"census-hash-{tag}", f"MARK{tag}INVITE")).fetchone()[0]
             ids[hid] = k
-        for key, value in (("komga_url", "https://komga.example"), ("romm_url", "https://romm.example")):
+        for key, value in (("komga_url", "https://komga.example"),
+                           ("kavita_url", "https://kavita.example"), ("romm_url", "https://romm.example")):
             db.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
                        "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
     admin = _create_user("h1admin", "password123", "H1 Admin", "admin")

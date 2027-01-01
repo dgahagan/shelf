@@ -414,7 +414,7 @@ its home.
   **Adaptation** are listed apart under **Adaptations**.
 - **Loan state** — who has it and since when, with check-in right there.
 - **Value** — ISBNdb list price if valued, or a manual value you enter.
-- **Links** — jump to the item in Audiobookshelf, Komga, RomM or Hardcover when linked.
+- **Links** — jump to the item in Audiobookshelf, Komga, Kavita, RomM or Hardcover when linked.
 - **Add another like this** — opens the Scan page's Add by hand panel with this
   item's author, publisher, year, media type, platform, series and location
   filled in. It creates a separate record, not another physical copy of this
@@ -696,9 +696,11 @@ An ISBN or barcode that another item in your catalogue also holds is left out,
 even if the page marked it, and the rest of the merge goes ahead.
 
 **Every copy on record** comes across too ([how many there will be](#how-many-copies-a-merge-leaves)), with tags, loans, lists, reading
-history, audit history and the [contents of a magazine](periodicals.md#contents-of-an-issue). What stays behind is the merged-away record's title,
-the date it was added, its fetched value estimate and price history, any link
-to RomM or Komga, and any detail the kept record has its own answer for.
+history, audit history, the [contents of a magazine](periodicals.md#contents-of-an-issue) and the links to RomM, Komga
+and Kavita, so a later sync does not bring the merged-away record back or write its details over the kept one. What
+stays behind is that record's title,
+the date it was added, its fetched value estimate and price history, and any
+detail the kept record has its own answer for.
 
 Each member's reading status, dates and rating are merged on their own, one
 field at a time: where
@@ -756,7 +758,7 @@ larger group), which starts empty:
 
 There is no box when each record you own has a copy or a location (one with only a
 location gets a copy there), or when you own only one of them. A record you do not own, an eBook, and an item that came from
-Audiobookshelf, Komga, RomM or an Audible import never get a copy.
+Audiobookshelf, Komga, Kavita, RomM or an Audible import never get a copy.
 
 Merging two records that were filed in **different** places keeps both physical
 copies, in both places — the kept record then shows a Copies list naming each

@@ -178,7 +178,8 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
 
     Identity rules are intentionally conservative:
 
-    * an existing ``komga_id`` always updates the item it already owns;
+    * an existing ``komga_id`` always updates the item it already owns, but one
+      that a merge put on another item (``merged``) only stays linked;
     * otherwise an exact ISBN match of the same Shelf media type is adopted;
     * title/series similarity is never enough to adopt an existing item;
     * a new item is created when no strong identifier exists.
@@ -201,6 +202,14 @@ def persist_candidate(db, candidate: dict[str, Any]) -> dict[str, Any]:
     existing = _existing_record(db, komga_id)
     if existing is not None and existing["deleted_at"] is not None:
         return {"item_id": existing["item_id"], "action": "in_trash"}
+
+    if existing is not None and existing["merged"]:
+        db.execute(
+            "UPDATE komga_records SET library_id = ?, series_id = ?, kind = ?, "
+            "updated_at = datetime('now') WHERE komga_id = ?",
+            (library_id, _clean(candidate.get("komga_series_id")), kind, komga_id),
+        )
+        return {"item_id": existing["item_id"], "action": "unchanged"}
 
     if existing is not None:
         _reclassify_owned_record(db, existing, kind, media_type)
@@ -313,6 +322,22 @@ def records_for_items(db, item_ids) -> dict[int, list[dict[str, Any]]]:
 def records_for_item(db, item_id: int) -> list[dict[str, Any]]:
     """Return every Komga holding attached to an item."""
     return records_for_items(db, [item_id]).get(item_id, [])
+
+
+def has_own(db, item_id: int) -> bool:
+    """Whether the item has a record that no merge brought."""
+    return db.execute(
+        "SELECT 1 FROM komga_records WHERE item_id = ? AND merged = 0 LIMIT 1", (item_id,)
+    ).fetchone() is not None
+
+
+def reparent(db, keep_id: int, other_id: int, *, own: bool) -> None:
+    """Move the records of an item that is merged away. They are links from now on
+    and write nothing to the kept item, unless they are its `own` file."""
+    db.execute(
+        "UPDATE komga_records SET item_id = ?, merged = MAX(merged, ?) WHERE item_id = ?",
+        (keep_id, int(not own), other_id),
+    )
 
 
 def detach_record(db, komga_id: str) -> None:

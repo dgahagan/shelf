@@ -78,8 +78,8 @@ sees leaves it out. Its item page sends the viewer to Browse, the same as a
 deleted item does, and its cover does not load.
 
 Every item starts as visible to everyone in its library. Scanning, adding,
-every import other than the portable archive, and the Audiobookshelf, Komga
-and RomM syncs never make an item private. An owner or member does, by hand,
+every import other than the portable archive, and the Audiobookshelf, Komga,
+Kavita and RomM syncs never make an item private. An owner or member does, by hand,
 and an owner's portable archive import does when the archive marks the item
 private.
 **The portable archive records which items are private**, so a library moved
@@ -284,8 +284,8 @@ duties that belong to the whole server:
   navigation, game platforms, lending, buy links, copy labels, the
   public address and Trash retention;
 - every integration's server credentials (Audiobookshelf, the Hardcover
-  metadata token, Komga, RomM, the metadata providers, vision), the
-  Audiobookshelf, Komga and RomM syncs, and the Hardcover sync schedule. Each
+  metadata token, Komga, Kavita, RomM, the metadata providers, vision), the
+  Audiobookshelf, Komga, Kavita and RomM syncs, and the Hardcover sync schedule. Each
   person's own Hardcover account, Audiobookshelf key and notification URL are
   theirs, on the
   [Account page](#the-account-page);

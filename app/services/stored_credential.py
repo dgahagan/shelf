@@ -1,8 +1,8 @@
 """Decide when a stored credential may go to an address. Pure functions, no I/O.
 
 A credential saved in Settings belongs to the address saved beside it. These
-two questions keep the connection tests and the saves of Audiobookshelf, Komga
-and RomM, and the save of the OpenAI-compatible vision card, from sending it
+two questions keep the connection tests and the saves of Audiobookshelf, Komga,
+Kavita and RomM, and the save of the OpenAI-compatible vision card, from sending it
 anywhere else. They compare addresses and never block one (GOTCHAS G12).
 
 A blank address means "off" here. On the OpenAI card it means OpenAI itself, so

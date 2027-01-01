@@ -426,8 +426,8 @@ _SHOWING_CALLS = {"_toast_header", "HTMLResponse", "_refusal", "_refuse", "refus
                   "_assist_message", "_bulk_refusal"}
 _SHOWN_KEYS = {"message", "error", "notice", "note", "reason", "search_note"}
 # Errors whose text reaches a page. Their subclasses are read from the code (`_error_names`).
-_SHOWN_ERRORS = frozenset({"AuditError", "LocationError", "KomgaError", "RomMError", "ArchiveError",
-                           "RestoreRefused", "VisionError", "ItemValueError"})
+_SHOWN_ERRORS = frozenset({"AuditError", "LocationError", "KomgaError", "KavitaError", "RomMError",
+                           "ArchiveError", "RestoreRefused", "VisionError", "ItemValueError"})
 _API = "app/routers/api_v1.py"  # answers programs, in English by contract
 _PLACE = re.compile(r"%\(\w+\)[srd]|%[srd]")  # where a value goes in a text for `%`
 _PLAIN_TWO_WORDS = re.compile(r"[A-Za-z][A-Za-z'’]*[,;:.]?\s+[A-Za-z][A-Za-z'’]+")

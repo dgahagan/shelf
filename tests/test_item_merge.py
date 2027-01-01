@@ -368,7 +368,8 @@ class TestOwnEach:
         {"media_type": "audiobook", "source": "audiobookshelf"},
         {"media_type": "audiobook", "source": "audible_import"},
         {"media_type": "audiobook", "abs_id": "li_1"},
-        {"media_type": "comic", "source": "komga"}, {"media_type": "video_game", "source": "romm"},
+        {"media_type": "comic", "source": "komga"}, {"media_type": "audiobook", "source": "kavita"},
+        {"media_type": "video_game", "source": "romm"},
     ], ids=lambda f: "-".join(f.values()))
     def test_a_file_never_gets_a_copy(self, admin_client, fields):
         """Beside two owned objects of its type, so that the box is there."""

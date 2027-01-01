@@ -201,6 +201,23 @@ class TestKomgaCard:
         assert 'id="komga-sync"' in html
 
 
+class TestKavitaCard:
+    """Kavita off: Sync Now goes; everything that sets it up stays."""
+
+    def test_kavita_off_removes_sync(self, admin_client, db):
+        off("kavita")
+        html = admin_client.get("/settings").text
+        assert _note("kavita") in html
+        assert 'id="kavita-sync"' not in html
+        for name in ("save", "test", "load-libraries", "save-interval"):
+            assert f'id="kavita-{name}"' in html
+
+    def test_kavita_on_keeps_sync(self, admin_client, db):
+        html = admin_client.get("/settings").text
+        assert _note("kavita") not in html
+        assert 'id="kavita-sync"' in html
+
+
 class TestDiscogsCard:
     """Discogs has no gated control of its own — just the note."""
 

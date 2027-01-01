@@ -12,7 +12,7 @@ carry no markup and no translated text; the template owns the words.
 from app import features
 from app.config import MEDIA_TYPES, MUSIC_MEDIA_TYPES
 from app.database import get_setting
-from app.services import komga_sync, lists, media_groups, romm_sync
+from app.services import kavita_sync, komga_sync, lists, media_groups, romm_sync
 from app.services.audiobookshelf import get_playback_url
 from app.services.browse_query import LOCATION_NAMES_SQL
 
@@ -122,6 +122,8 @@ def _access_links(db, rows) -> dict[int, list[dict]]:
             }))
     if features.feature_enabled("komga"):
         by_service.append(("komga", komga_sync.item_urls(db, ids)))
+    if features.feature_enabled("kavita"):
+        by_service.append(("kavita", kavita_sync.item_urls(db, ids)))
     if features.feature_enabled("romm"):
         by_service.append(("romm", romm_sync.item_urls(db, ids)))
     return {

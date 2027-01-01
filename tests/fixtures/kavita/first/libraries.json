@@ -1,0 +1,94 @@
+{
+ "status": 200,
+ "headers": {
+  "Content-Type": "application/json; charset=utf-8"
+ },
+ "body": [
+  {
+   "lastScanned": "2026-12-31T20:18:13.5228544",
+   "folderWatchMode": 0,
+   "includeInDashboard": true,
+   "includeInRecommended": true,
+   "manageCollections": true,
+   "manageReadingLists": true,
+   "includeInSearch": true,
+   "allowScrobbling": false,
+   "folders": [
+    "/books/comics"
+   ],
+   "collapseSeriesRelationships": false,
+   "libraryFileTypes": [
+    1
+   ],
+   "excludePatterns": [],
+   "allowMetadataMatching": false,
+   "enableMetadata": true,
+   "removePrefixForSortName": false,
+   "inheritWebLinksFromFirstChapter": false,
+   "defaultLanguage": "",
+   "metadataProvider": 2,
+   "hasCoverImage": false,
+   "id": 2,
+   "name": "Comics",
+   "type": 1
+  },
+  {
+   "lastScanned": "2026-12-31T20:17:06.4292642",
+   "folderWatchMode": 0,
+   "includeInDashboard": true,
+   "includeInRecommended": true,
+   "manageCollections": true,
+   "manageReadingLists": true,
+   "includeInSearch": true,
+   "allowScrobbling": false,
+   "folders": [
+    "/books/ebooks"
+   ],
+   "collapseSeriesRelationships": false,
+   "libraryFileTypes": [
+    2,
+    3
+   ],
+   "excludePatterns": [],
+   "allowMetadataMatching": false,
+   "enableMetadata": true,
+   "removePrefixForSortName": false,
+   "inheritWebLinksFromFirstChapter": false,
+   "defaultLanguage": "",
+   "metadataProvider": 2,
+   "hasCoverImage": false,
+   "id": 1,
+   "name": "Ebooks",
+   "type": 2
+  },
+  {
+   "lastScanned": "2026-12-31T20:19:28.1357591",
+   "folderWatchMode": 0,
+   "includeInDashboard": true,
+   "includeInRecommended": true,
+   "manageCollections": true,
+   "manageReadingLists": true,
+   "includeInSearch": true,
+   "allowScrobbling": false,
+   "folders": [
+    "/books/novels"
+   ],
+   "collapseSeriesRelationships": false,
+   "libraryFileTypes": [
+    2,
+    3
+   ],
+   "excludePatterns": [],
+   "allowMetadataMatching": false,
+   "enableMetadata": true,
+   "removePrefixForSortName": false,
+   "inheritWebLinksFromFirstChapter": false,
+   "defaultLanguage": "",
+   "metadataProvider": 2,
+   "hasCoverImage": false,
+   "id": 3,
+   "name": "Light Novels",
+   "type": 4
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "status": 200,
+ "headers": {
+  "Content-Type": "application/json; charset=utf-8"
+ },
+ "body": [
+  {
+   "lastScanned": "2026-12-31T20:24:09.1499145",
+   "folderWatchMode": 0,
+   "includeInDashboard": true,
+   "includeInRecommended": true,
+   "manageCollections": true,
+   "manageReadingLists": true,
+   "includeInSearch": true,
+   "allowScrobbling": false,
+   "folders": [
+    "/books/ebooks"
+   ],
+   "collapseSeriesRelationships": false,
+   "libraryFileTypes": [
+    2,
+    3
+   ],
+   "excludePatterns": [],
+   "allowMetadataMatching": false,
+   "enableMetadata": true,
+   "removePrefixForSortName": false,
+   "inheritWebLinksFromFirstChapter": false,
+   "defaultLanguage": "",
+   "metadataProvider": 2,
+   "hasCoverImage": false,
+   "id": 1,
+   "name": "Ebooks",
+   "type": 2
+  }
+ ]
+}

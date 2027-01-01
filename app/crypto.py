@@ -57,6 +57,7 @@ SENSITIVE_KEYS: frozenset[str] = frozenset(
         "bgg_api_token",
         "gameupc_api_key",
         "discogs_token",
+        "kavita_api_key",
         # An ntfy topic URL is effectively a credential — anyone holding it
         # can post to (and often read) the topic
         "notify_url",

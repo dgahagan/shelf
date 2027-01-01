@@ -87,7 +87,7 @@ from app.services import release_notes
 from app.services import update_check
 from app.services.browse_counts import source_label
 from app.database import init_db, get_db
-from app.routers import pages, items, items_browse, items_common, item_contents, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, series_tags, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, api_v1_write, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip, scan_check
+from app.routers import pages, items, items_browse, items_common, item_contents, item_copies, copy_departures, items_covers, cover_review, cover_review_actions, items_csv, items_catalog, items_rating, items_reads, journal, reading_goals, up_next, saved_searches, items_board_games, items_music_scan, scan_copy, locations, location_order, location_page, platforms, settings, sync, checkouts, borrow_requests, valuation, hardcover, store, series, series_tags, share, tags, intake, archive, shelf_fill, fill_sessions, romm, komga, kavita, periodicals, music, related_media, trash, labels, audits, duplicates, upcoming, api_v1, api_v1_write, libraries, join, sharing, account, account_abs, gifts, digitization, setup_guide, version_page, readers, notices, trip, scan_check
 from app.routers import auth_routes
 # Aliased: `api_tokens` inside the middlewares is the service module.
 from app.routers import api_tokens as api_token_routes
@@ -900,35 +900,46 @@ def _household_ids() -> list[int]:
         return household.all_household_ids(db)
 
 
-# Failed scheduled syncs back off: the wait before the next try, by failures in a
-# row (the first retries at the next poll). In memory on purpose: a restart is
-# often the fix, so it tries again at once. Monotonic, so a wall clock set back
-# cannot stretch the wait.
-_ABS_RETRY_WAITS = (0, 900, 1800, 3600)
-_abs_failures = 0
-_abs_retry_at = 0.0
-
-
-def _abs_sync_failed() -> None:
-    """Count one failed pass and set when the next try may start.
-
-    Read the clock here, after `sync()` has returned, so a slow failure does not
-    shorten the wait.
+class _Backoff:
+    """The wait after a failed scheduled sync: `WAITS`, by failures in a row (the
+    first retries at the next poll). In memory on purpose: a restart is often the
+    fix, so it tries again at once. Monotonic, so a wall clock set back cannot
+    stretch the wait.
     """
-    global _abs_failures, _abs_retry_at
-    _abs_failures += 1
-    wait = _ABS_RETRY_WAITS[min(_abs_failures, len(_ABS_RETRY_WAITS)) - 1]
-    _abs_retry_at = time.monotonic() + wait
+
+    WAITS = (0, 900, 1800, 3600)
+
+    def __init__(self) -> None:
+        self.succeeded()
+
+    def succeeded(self) -> None:
+        self.failures = 0
+        self.retry_at = 0.0
+
+    def failed(self) -> None:
+        """Count one failed pass and set when the next try may start.
+
+        Call it after the sync has returned, so a slow failure does not shorten
+        the wait.
+        """
+        self.failures += 1
+        self.retry_at = time.monotonic() + self.WAITS[min(self.failures, len(self.WAITS)) - 1]
+
+    def waiting(self) -> bool:
+        return bool(self.failures) and time.monotonic() < self.retry_at
+
+
+_abs_backoff = _Backoff()
+_kavita_backoff = _Backoff()
 
 
 async def _abs_sync_pass() -> bool:
     """One ABS-sync check-and-maybe-run. Returns True when it synced.
 
     After a failed run (`sync()` raised, or returned an `error`) the next try
-    waits per `_ABS_RETRY_WAITS`; a poll inside the wait returns False and logs
+    waits per `_Backoff`; a poll inside the wait returns False and logs
     nothing. A success clears the count.
     """
-    global _abs_failures, _abs_retry_at
     from app.services import audiobookshelf
 
     if not feature_enabled("abs_sync"):
@@ -955,23 +966,22 @@ async def _abs_sync_pass() -> bool:
         abs_token_val = get_setting(db, "abs_token")
 
     if abs_url_val and abs_token_val:
-        if _abs_failures and time.monotonic() < _abs_retry_at:
+        if _abs_backoff.waiting():
             return False
         # One call: sync() scopes each library to its mapped household itself.
         try:
             result = await audiobookshelf.sync(abs_url_val, abs_token_val)
         except Exception:
             logger.exception("Periodic Audiobookshelf sync failed")
-            _abs_sync_failed()
+            _abs_backoff.failed()
             return False
         if isinstance(result, dict) and result.get("error"):
             # Could not reach ABS: leave the stamp alone; the next try follows
-            # the backoff in `_ABS_RETRY_WAITS`.
+            # the backoff.
             logger.warning("Periodic Audiobookshelf sync did not complete: %s", result["error"])
-            _abs_sync_failed()
+            _abs_backoff.failed()
             return False
-        _abs_failures = 0
-        _abs_retry_at = 0.0
+        _abs_backoff.succeeded()
         with get_db() as db:
             db.execute(
                 "INSERT INTO settings (key, value) VALUES ('abs_last_sync', ?) "
@@ -991,6 +1001,38 @@ async def _periodic_abs_sync():
             await _abs_sync_pass()
         except Exception:
             logger.exception("Periodic Audiobookshelf sync failed")
+
+
+async def _kavita_sync_pass() -> bool:
+    """One Kavita check-and-maybe-run. Returns True when it synced. A failed run
+    waits as the Audiobookshelf one does; its stamp stays, so it is due again."""
+    from app.services import kavita_sync
+
+    if not feature_enabled("kavita") or _kavita_backoff.waiting():
+        return False
+    try:
+        synced = await kavita_sync.scheduled_sync()
+    except kavita_sync.KavitaError as exc:
+        logger.warning("Periodic Kavita sync did not complete: %s", exc)
+        _kavita_backoff.failed()
+        return False
+    except Exception:
+        logger.exception("Periodic Kavita sync failed")
+        _kavita_backoff.failed()
+        return False
+    if synced:
+        _kavita_backoff.succeeded()
+    return synced
+
+
+async def _periodic_kavita_sync():
+    """Background task: run the Kavita sync on schedule if configured."""
+    while True:
+        await asyncio.sleep(300)  # check every 5 minutes
+        try:
+            await _kavita_sync_pass()
+        except Exception:
+            logger.exception("Periodic Kavita sync failed")
 
 
 async def _hardcover_sync_pass() -> bool:
@@ -1419,6 +1461,7 @@ async def lifespan(app: FastAPI):
     tasks: list[asyncio.Task] = []
     try:
         tasks.append(asyncio.create_task(_periodic_abs_sync(), name="abs_sync"))
+        tasks.append(asyncio.create_task(_periodic_kavita_sync(), name="kavita_sync"))
         tasks.append(asyncio.create_task(_periodic_hardcover_sync(), name="hardcover_sync"))
         tasks.append(asyncio.create_task(_periodic_loan_reminders(), name="loan_reminders"))
         tasks.append(asyncio.create_task(_periodic_price_alerts(), name="price_alerts"))
@@ -2045,6 +2088,7 @@ app.include_router(shelf_fill.router)
 app.include_router(fill_sessions.router)
 app.include_router(romm.router)
 app.include_router(komga.router)
+app.include_router(kavita.router)
 app.include_router(periodicals.router)
 app.include_router(related_media.router)
 app.include_router(trash.router)

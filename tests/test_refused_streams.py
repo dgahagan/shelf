@@ -120,7 +120,8 @@ def test_a_stream_refused_by_a_missing_sign_in_says_why_to_htmx_too(client, worl
     assert ran == []
 
 
-SERVER_ADMIN_STREAMS = {"/api/komga/sync/stream", "/api/romm/sync/stream", "/api/sync/audiobookshelf/stream"}
+SERVER_ADMIN_STREAMS = {"/api/komga/sync/stream", "/api/kavita/sync/stream", "/api/romm/sync/stream",
+                        "/api/sync/audiobookshelf/stream"}
 EDITOR_STREAMS = {"/api/hardcover/export/stream", "/api/hardcover/import/stream"}
 
 
