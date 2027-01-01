@@ -1,13 +1,13 @@
 """E2E: a book that the library borrowed (#368), from the edit form to Returned."""
 
-import io
 import re
 import sqlite3
+import struct
+import zlib
 from datetime import date, timedelta
 from itertools import combinations, product
 
 import pytest
-from PIL import Image
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import assert_page_clean, insert_item
@@ -30,9 +30,12 @@ def db(live_server):
 
 
 def _cover():
-    out = io.BytesIO()
-    Image.new("RGB", (300, 450), (120, 130, 110)).save(out, "JPEG")
-    return out.getvalue()
+    """A plain PNG, 300 by 450. No picture library: the locked test packages have none."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = (b"\0" + bytes((120, 130, 110)) * 300) * 450
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 300, 450, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
 def _loan(db, item, lender="City library", due=None):
