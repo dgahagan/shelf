@@ -12,11 +12,11 @@ A self-hosted home library catalog with barcode scanning, multi-mode scanning wo
 
 <p align="center">
   <a href="https://github.com/dgahagan/shelf/releases/download/v0.182.0/shelf-promo-1080p.mp4">
-    <img src="screenshots/promo.webp" width="800" alt="Shelf promo — a wall of book covers grows to take in board games, puzzles, magazines, music, movies and video games, then the Shelf name with the line: Everything on your shelf, on your own server">
+    <img src="screenshots/promo.webp" width="800" alt="Shelf promo — a barcode is scanned and the book is added; one photo of a stack of 11 books becomes a list to approve, read from the spines by AI; a wall of covers grows to take in board games, puzzles, magazines, music, movies and video games; then the Shelf name with the line: Everything on your shelf, on your own server">
   </a>
 </p>
 
-<p align="center"><em>Your shelves hold more than books. Shelf keeps track of it all.</em><br>
+<p align="center"><em>Scan a barcode, or photograph the whole stack and let AI read the spines. Books, games, music, movies: Shelf keeps track of it all.</em><br>
 <a href="https://github.com/dgahagan/shelf/releases/download/v0.182.0/shelf-promo-1080p.mp4">Get the full video</a> (47 seconds, with sound)<br>
 <sub>Music: "Clear Air" by Kevin MacLeod (<a href="https://incompetech.com">incompetech.com</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></sub></p>
 
