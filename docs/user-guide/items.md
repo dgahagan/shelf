@@ -430,7 +430,7 @@ its home.
 
 ## Editing
 
-**Edit** opens the full form: the item's details, its status and rating, notes,
+**Edit**, under the title, opens the full form: the item's details, its status and rating, notes,
 a manual value, and the cover upload. It is organised into six sections — **General**,
 **Artwork**, **Series**, **Identifiers**, **Location** and **Media
 Details** — with a row of links at the top to jump straight to one.
@@ -858,7 +858,7 @@ deletes the record of the copies that left it.
 
 ## Deleting
 
-**Delete** on the item page, or Browse's bulk delete (member or owner), moves
+**Delete** under the title on the item page, or Browse's bulk delete (member or owner), moves
 the item to **Trash**. Nothing attached to it is removed: its copies, tags,
 related-media links, loans, reading history and scan history stay with it and
 come back with it. While it is in Trash it is gone from Browse, Home, Stats,
