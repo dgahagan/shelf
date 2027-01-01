@@ -5,7 +5,8 @@ import httpx
 
 from app.services import authors as authors_svc
 from app.services import isbn as isbn_svc
-from app.services import outbound, provider_result, title_match
+from app.services import outbound, provider_result, title_forms, title_match
+from app.services.bib_normalize import to_iso639_1
 from app.services.provider_fields import first_text, first_whole, objects, record, text, texts, whole
 
 logger = logging.getLogger(__name__)
@@ -319,13 +320,25 @@ async def find_book(title: str, authors: str | None, client: httpx.AsyncClient, 
     with an ISBN. Only when it gives no answer does a second one ask without
     that wish: for a book from before ISBNs. An answer that is one of several
     books the title may mean (`_one_of_several`) is refused.
+
+    When both gave nothing, the answers are read again for another form of the
+    title (`_in_another_form`), and then one last search asks for a shorter one
+    (`title_forms.shorter`). Its answers are judged by the whole title too.
     """
     first_author = (authors or "").split(",")[0].strip() or None
     seen: list[dict] = []
-    for with_isbn in (True, False):
+    found: list[dict] = []
+    shorter = title_forms.shorter(title)
+    for question, with_isbn in ((title, True), (title, False), (shorter, True)):
+        if question is None:
+            break
+        if question is shorter and (answers := _in_another_form(
+                title, authors, found, lang=lang, refused_isbn13=refused_isbn13)):
+            return answers, seen
         failed: list[str] = []
         results = await search_by_title_author(
-            title, first_author, client, lang=lang, with_isbn=with_isbn, failed=failed)
+            question, first_author, client, lang=lang, with_isbn=with_isbn, failed=failed)
+        found += results
         matches = [r for r in results if authors_svc.matches(authors, r.get("authors"))]
         answers = answers_for(title, matches, has_author=bool(first_author),
                               refused_isbn13=refused_isbn13)
@@ -333,11 +346,67 @@ async def find_book(title: str, authors: str | None, client: httpx.AsyncClient, 
         sure = [a for a in answers if not _one_of_several(title, a, matches)]
         if sure:
             return sure, seen
-        # No answer at all: the second question would meet the same. Or several books
-        # of this title, which a second question does not make fewer.
-        if failed or answers:
+        # Several books of this title: another question does not make them fewer.
+        if answers:
+            return [], seen
+        if failed:  # no answer at all: the next question would meet the same
             break
-    return [], seen
+    return _in_another_form(title, authors, found, lang=lang, refused_isbn13=refused_isbn13), seen
+
+
+def _in_another_form(title: str, authors: str | None, results: list[dict], *, lang: str,
+                     refused_isbn13: str | None) -> list[dict]:
+    """The `results` that are the book under a title written in another way.
+
+    `title_forms.is_form_of` needs an author. One whose name is in another script
+    counts as his here ("岸本斉史"): the search asked for the author, and Open Library
+    knows both spellings, but shows one.
+    """
+    if not (authors or "").strip():
+        return []
+    by_author = [r for r in results if authors_svc.matches(authors, r.get("authors"))
+                 or authors_svc.in_another_script(authors, r.get("authors"))]
+    return [r for r in by_author
+            if _speaks(lang, r) and _has_not(refused_isbn13, r)
+            and (title_forms.is_form_of(title, r, [
+                other for other in by_author if other.get("work_key") != r.get("work_key")])
+                 or _agrees_whole(title, r))
+            and not _one_of_several(title, r, by_author)]
+
+
+# The start of an ISBN-13 from the countries where a language is spoken.
+_ISBN_AREAS = {"en": ("9780", "9781", "9798"), "de": ("9783",), "fr": ("9782", "97910"),
+               "it": ("97888", "97912"), "es": ("97884", "97913"), "nl": ("97890", "97894"),
+               "pl": ("97883",), "pt": ("97885", "978972", "978989"), "hu": ("978615", "978963"),
+               "ja": ("9784",), "zh": ("9787", "978957", "978986", "978626"), "ru": ("9785",)}
+
+
+def _speaks(lang: str, result: dict) -> bool:
+    """Whether the edition of a `result` is in the language `lang`.
+
+    Open Library does not always say. Then its ISBN must come from where the language
+    is spoken. The word for a volume counts always: "Saga, Tome 1" is not English.
+    """
+    if title_forms.speaks_another_language((result.get("isbn_titles") or [""])[-1], lang):
+        return False
+    if languages := result.get("languages"):
+        return lang in [to_iso639_1(code) for code in languages]
+    isbn13 = (isbn_svc.canonical_isbn_pair(result.get("isbn")) or ("",))[0]
+    return isbn13.startswith(_ISBN_AREAS.get(lang, ("none",)))
+
+
+def best_answer(answers: list[dict], lang: str) -> dict | None:
+    """The first of `find_book`'s answers with an edition in the language `lang`, so that
+    a translation does not win by standing first, or else the first one."""
+    return next((a for a in answers if lang in [to_iso639_1(code) for code in a.get("languages") or []]),
+                answers[0] if answers else None)
+
+
+def _agrees_whole(title: str, result: dict) -> bool:
+    """Whether the fullest name of the edition is `title` by the strict rules. Not for a
+    volume, where `title_forms` also looks at the other answers."""
+    return not title_forms.volume(title) and not result.get("edition_contradicts_work") and _is_called(
+        title, (result.get("isbn_titles") or [])[-1:])
 
 
 def _record_names(found: dict) -> list[str]:
@@ -392,6 +461,11 @@ def _may_share_a_language(ours: list[str], theirs: list[str]) -> bool:
 def _first_edition(doc: dict) -> dict:
     """The edition Open Library ranked first for this work, or {} without one."""
     return next(iter(objects(record(doc.get("editions")).get("docs"))), {})
+
+
+def _has_not(refused_isbn13: str | None, result: dict) -> bool:
+    return not (refused_isbn13 and refused_isbn13 in (
+        isbn_svc.canonical_isbn_pair(result.get("isbn")) or ()))
 
 
 def _is_called(title: str, names) -> bool:
@@ -451,8 +525,7 @@ def answers_for(title: str, results: list[dict], *, has_author: bool,
         if answer is None:
             if not has_author:
                 break
-        elif not (refused_isbn13 and refused_isbn13 in (
-                isbn_svc.canonical_isbn_pair(result.get("isbn")) or ())):
+        elif _has_not(refused_isbn13, answer):
             answers.append(answer)
     return answers
 

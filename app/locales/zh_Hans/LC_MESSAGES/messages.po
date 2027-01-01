@@ -2009,12 +2009,12 @@ msgid "was on your wishlist, now marked owned"
 msgstr "原在心愿单中，现已标记为已拥有"
 
 #: app/routers/intake.py:347 app/routers/intake.py:385
-#: app/routers/intake.py:414 app/routers/intake.py:728
+#: app/routers/intake.py:414 app/routers/intake.py:726
 msgid "already in library"
 msgstr "已在书库中"
 
 #: app/routers/intake.py:386 app/routers/intake.py:441
-#: app/routers/intake.py:742
+#: app/routers/intake.py:740
 msgid "ISBN already in library"
 msgstr "该 ISBN 已在书库中"
 
@@ -2167,7 +2167,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "查询时网络出错 — 请检查网络连接"
 
 #: app/routers/items.py:601 app/routers/items_board_games.py:318
-#: app/routers/items_common.py:746 app/routers/items_film_scan.py:184
+#: app/routers/items_common.py:747 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr "未找到 — 请在下方手动添加"
@@ -2382,15 +2382,15 @@ msgstr "已添加到心愿单：%(title)s——封面无法保存"
 msgid "Added to wishlist: %(title)s"
 msgstr "已添加到心愿单：%(title)s"
 
-#: app/routers/items_common.py:570
+#: app/routers/items_common.py:571
 msgid "Metadata lookup failed — check connectivity"
 msgstr "元数据查询失败 — 请检查网络连接"
 
-#: app/routers/items_common.py:818
+#: app/routers/items_common.py:819
 msgid "Set the disc format on its own, not with another field."
 msgstr "请单独设置碟片格式，不要与其他字段一起设置。"
 
-#: app/routers/items_common.py:834
+#: app/routers/items_common.py:835
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "所选条目中没有 DVD 或蓝光，因此未设置碟片格式。"
 
@@ -6626,15 +6626,15 @@ msgstr "免费令牌可补充玩家人数、游戏时长和简介。没有令牌
 msgid "With Music on, a free token lets you pick the exact pressing you own. MusicBrainz fills in the release without it."
 msgstr "开启「音乐」后，免费令牌可让你选择自己拥有的确切压片版本。没有令牌时，MusicBrainz 也会填好发行信息。"
 
-#: app/services/synopsis.py:301
+#: app/services/synopsis.py:323
 msgid "Not every source answered, so there may still be a synopsis. Try again later."
 msgstr "并非所有来源都有响应，因此仍可能有简介。请稍后再试。"
 
-#: app/services/synopsis.py:302
+#: app/services/synopsis.py:324
 msgid "No synopsis found"
 msgstr "未找到简介"
 
-#: app/services/synopsis.py:309
+#: app/services/synopsis.py:331
 #, python-format
 msgid "The closest answer was “%(title)s”. Its title is different, so its synopsis was not used."
 msgstr "最接近的结果是“%(title)s”。它的标题不同，因此未采用其简介。"

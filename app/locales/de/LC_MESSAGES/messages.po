@@ -2019,12 +2019,12 @@ msgid "was on your wishlist, now marked owned"
 msgstr "stand auf deiner Wunschliste, jetzt als im Besitz markiert"
 
 #: app/routers/intake.py:347 app/routers/intake.py:385
-#: app/routers/intake.py:414 app/routers/intake.py:728
+#: app/routers/intake.py:414 app/routers/intake.py:726
 msgid "already in library"
 msgstr "schon in der Bibliothek"
 
 #: app/routers/intake.py:386 app/routers/intake.py:441
-#: app/routers/intake.py:742
+#: app/routers/intake.py:740
 msgid "ISBN already in library"
 msgstr "ISBN schon in der Bibliothek"
 
@@ -2179,7 +2179,7 @@ msgid "Network error during lookup — check connectivity"
 msgstr "Netzwerkfehler bei der Suche – prüfe die Verbindung"
 
 #: app/routers/items.py:601 app/routers/items_board_games.py:318
-#: app/routers/items_common.py:746 app/routers/items_film_scan.py:184
+#: app/routers/items_common.py:747 app/routers/items_film_scan.py:184
 #: app/routers/items_music_scan.py:196 app/routers/items_puzzle_scan.py:47
 msgid "Not found — add manually below"
 msgstr "Nicht gefunden – unten von Hand eintragen"
@@ -2395,15 +2395,15 @@ msgstr "Zur Wunschliste hinzugefügt: %(title)s – das Cover konnte nicht gespe
 msgid "Added to wishlist: %(title)s"
 msgstr "Zur Wunschliste hinzugefügt: %(title)s"
 
-#: app/routers/items_common.py:570
+#: app/routers/items_common.py:571
 msgid "Metadata lookup failed — check connectivity"
 msgstr "Datensuche fehlgeschlagen – prüfe die Verbindung"
 
-#: app/routers/items_common.py:818
+#: app/routers/items_common.py:819
 msgid "Set the disc format on its own, not with another field."
 msgstr "Setze das Disc-Format allein, nicht zusammen mit einem anderen Feld."
 
-#: app/routers/items_common.py:834
+#: app/routers/items_common.py:835
 msgid "None of the selected items is a DVD or Blu-ray, so no disc format was set."
 msgstr "Keiner der gewählten Einträge ist eine DVD oder Blu-ray, daher wurde kein Disc-Format gesetzt."
 
@@ -6657,15 +6657,15 @@ msgstr "Ein kostenloses Token ergänzt Spielerzahlen, Spieldauer und Beschreibun
 msgid "With Music on, a free token lets you pick the exact pressing you own. MusicBrainz fills in the release without it."
 msgstr "Mit aktiver Musik-Funktion erlaubt ein kostenloses Token, genau die Pressung auszuwählen, die du besitzt. Ohne Token ergänzt MusicBrainz die Veröffentlichung trotzdem."
 
-#: app/services/synopsis.py:301
+#: app/services/synopsis.py:323
 msgid "Not every source answered, so there may still be a synopsis. Try again later."
 msgstr ""
 
-#: app/services/synopsis.py:302
+#: app/services/synopsis.py:324
 msgid "No synopsis found"
 msgstr "Keine Inhaltsangabe gefunden"
 
-#: app/services/synopsis.py:309
+#: app/services/synopsis.py:331
 #, python-format
 msgid "The closest answer was “%(title)s”. Its title is different, so its synopsis was not used."
 msgstr "Am nächsten kam „%(title)s“. Der Titel ist ein anderer, darum wurde die Inhaltsangabe nicht übernommen."

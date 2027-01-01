@@ -247,11 +247,15 @@ sparse one at the same resolution. Ollama is free regardless.
   not know one of them for that edition, the field stays empty. The number of pages
   is filled only when the book has a single edition. An ISBN read from your photo
   is kept, and then publisher and year come only from a record with that ISBN.
-- A book whose title the catalogue has only in another language, only in Latin
-  letters, or written another way (`Vol. 1` for `Volume 1`, or with a subtitle
-  that the row does not have) is declined. It is added under its own title,
-  without an ISBN. A note in brackets does not matter: *Children of Dune* is found
-  as *Children of Dune (Dune Chronicles, Book 3)*. If the book itself has the title
+- A book whose title the catalogue has only in another language, or only in Latin
+  letters, is declined. It is added under its own title, without an ISBN. A note in
+  brackets does not matter: *Children of Dune* is found as *Children of Dune (Dune
+  Chronicles, Book 3)*, and the other way round. When the row has an author, these
+  are found too: `Vol. 1` for `Volume 1` (but not for `Book 1`), and a title behind
+  the name of its series (*The Lord of the Rings: The Fellowship of the Ring*). If the
+  catalogue adds something that your title does not have, such as the name of the
+  volume or *light novel*, the volume is declined. Type the title as it is on the
+  cover. If the book itself has the title
   of your row, and only the edition adds a subtitle, the row needs an author. Else
   it gets no ISBN, publisher or year.
 - Some authors have several books with one title that differ only in the subtitle,

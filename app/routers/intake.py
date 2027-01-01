@@ -602,14 +602,12 @@ async def _confirm_one(
         # author check and the title check, as for imports, and drops an answer
         # that carries the ISBN refused at 6b. ISBN, publisher, year and
         # language of an answer are of one edition. Among those that pass,
-        # prefer an edition in the configured search language, so a translation
-        # doesn't win just by ranking first.
+        # `best_answer` prefers one in the configured search language.
         try:
             accepted, matches = await openlibrary.find_book(
                 title, book.authors, client, lang=search_lang, refused_isbn13=refused_isbn13)
-            preferred = [r for r in accepted if preferred_marc in (r.get("languages") or [])]
             if accepted:
-                meta = (preferred or accepted)[0]
+                meta = openlibrary.best_answer(accepted, search_lang)
                 # The row keeps its printed ISBN. Publisher, year and language of
                 # the answer are of the edition with the answer's own ISBN.
                 if printed_isbn13 and printed_isbn13 not in (

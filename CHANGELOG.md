@@ -4,6 +4,28 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.193.0] - 2027-01-01
+
+### Fixed
+
+- **Photo Intake** now finds more books whose title is written in another usual way:
+  - with a note about the series in brackets, as Goodreads does: *Harry Potter and the Chamber of Secrets (Harry Potter, #2)*
+    or *The Hunger Games (The Hunger Games, #1)*;
+  - with the name of the series in front: *The Lord of the Rings: The Fellowship of the Ring*;
+  - a volume: `Vol. 1` also finds `Volume 1` or just `1`. `Book 1` is not the same as `Vol. 1`, because in comics it is
+    often a thicker book.
+- **Photo Intake** also finds books whose author Open Library shows in another script, such as *Naruto, Vol. 1* by Masashi
+  Kishimoto (岸本斉史).
+- For these titles Shelf takes no book if it is not sure. The row needs an author, and the edition has to be in your search
+  language. If Open Library adds words that your title does not have, such as the name of the volume, *light novel* or
+  *Compendium*, the book is not taken. So some volumes are still not found. It helps to type the title as it is on the
+  cover. The title you confirmed stays as it is.
+- The search for missing covers finds these books too. It now prefers an edition in your search language, as **Photo
+  Intake** does.
+- **Fetch synopsis** asks Open Library again without the note in brackets or the name of the volume.
+
+A book that was found before is looked up as before. For one that was not, Shelf may send one more request to Open Library.
+
 ## [0.192.0] - 2027-01-01
 
 ### Fixed
@@ -11789,6 +11811,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.193.0]: https://github.com/dgahagan/shelf/releases/tag/v0.193.0
 [0.192.0]: https://github.com/dgahagan/shelf/releases/tag/v0.192.0
 [0.191.0]: https://github.com/dgahagan/shelf/releases/tag/v0.191.0
 [0.190.0]: https://github.com/dgahagan/shelf/releases/tag/v0.190.0

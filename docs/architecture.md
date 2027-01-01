@@ -4461,6 +4461,42 @@ first answer refused by its title.** Seen live: "Война и мир" was answe
 by the novel under a double title, which is refused, and then by lectures about
 it, which differ only in the subtitle. Only an author could tell those apart.
 
+**A title in another form is asked about last.** When both searches gave nothing,
+and the row has an author, `_in_another_form` reads the same answers again with
+`title_forms.is_form_of`. Only when that gives nothing either does a third search ask
+a shorter question (`title_forms.shorter`): without the brackets at the end, without
+the name of a volume, or "Naruto 1" for "Naruto, Vol. 1". Its answers are judged by
+the whole title, by the strict rules first. So a row that the strict rules find gets
+the same answer as before and sends nothing more. `is_form_of` accepts:
+
+- the same volume of the same series. "Vol.", "Volume" and "Tome" are one kind, "Book"
+  and "Part" are others, and a number alone fits any, unless the answers hold both a
+  "Vol. 1" and a "Book 1". A volume name has to be the same on both sides. An edition
+  without one is taken for a row with one only if no other answer is that volume.
+- the title behind the name of its series, when the answer's own names mention that
+  series or another answer has its name as the title.
+- "The Hunger Games (The Hunger Games, #1)" for a book with that title. Number 2 of
+  such a series is not taken, and neither is a book whose parts are among the answers:
+  *The Lord of the Rings* is no first book.
+
+There is no list of words that make another book ("Compendium", "Coloring Book",
+"Includes Vols. 1, 2 & 3"), because it would never end. Any addition refuses the
+edition, unless it is a note about the series or a format in `_HARMLESS`. The price is
+that "One Piece Volume 14: Baroque Works" is not found for "One Piece, Vol. 14".
+
+An edition that is not in the search language is left out here. When Open Library does
+not name the language, the ISBN has to come from where the language is spoken, and the
+word for the volume must not be foreign ("Tome 1"). `best_answer` picks among the
+answers of `find_book`, for Photo Intake and the missing covers alike: the first in the
+search language, or else the first. An author in another
+script counts as the row's (`authors.in_another_script`): Open Library was asked for
+"Masashi Kishimoto" and answers with "岸本斉史", because it knows both names and shows
+one. `authors.matches` can only say no to that.
+
+The synopsis lookup asks Open Library the shorter question too. Its own rules judge the
+answers (`usable_answers`), and `is_form_of` is asked when they leave none. The language
+does not matter there, because the text belongs to the work.
+
 **A refused printed ISBN stays refused.** When the ISBN lookup names another
 book or volume, the row counts as declined whatever the title search finds next,
 unless that finds the book. Confirm drops every search answer that carries that ISBN. Later,

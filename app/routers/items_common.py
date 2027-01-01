@@ -232,9 +232,10 @@ async def _search_isbn_for_item(
 ) -> tuple[str | None, str | None]:
     """Find (isbn, cover_url) by field-scoped title/author search on Open
     Library. Field search finds alternate titles too ('1984' finds 'Nineteen
-    Eighty-Four'), and it finds other volumes and longer titles, so the first
+    Eighty-Four'), and it finds other volumes and longer titles, so only an
     answer that passes both the author check and `openlibrary.answers_for` is
-    used; an item without an author takes none after one refused by its title.
+    used, preferably one in the search language (`openlibrary.best_answer`); an
+    item without an author takes none after one refused by its title.
     The ISBN is None when that answer is another edition of the work. The cover
     is that edition's own for an item that has an ISBN (`has_isbn`), or else the
     one Open Library shows for the work. Without an ISBN nobody chose an edition,
@@ -248,7 +249,7 @@ async def _search_isbn_for_item(
 
     answers, _ = await openlibrary.find_book(title, authors, client, lang=search_lang)
     if answers:
-        best = answers[0]
+        best = openlibrary.best_answer(answers, search_lang)
         cover = (best.get("cover_url") or best.get("work_cover_url") if has_isbn
                  else openlibrary.cover_without_isbn(title, best, search_lang))
         return best.get("isbn"), cover
