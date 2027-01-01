@@ -337,8 +337,7 @@
                 </select>
             </div>
         </div>
-        <div id="filter-panel" x-show="filtersOpen" x-cloak class="flex flex-wrap items-center gap-3 p-3 bg-shelf-card/50 border border-shelf-border rounded-lg">
-            {% include "fragments/romm_platform_filter.html" %}
+        <div id="filter-panel" x-show="filtersOpen" x-cloak class="flex flex-wrap items-center gap-3 p-3 [&_select]:max-w-full bg-shelf-card/50 border border-shelf-border rounded-lg">
             <!-- Multiple media types (an alternative to the single Type control) -->
             <details class="relative">
                 <summary class="cursor-pointer text-sm text-shelf-muted">{{ _('Select multiple types') }}</summary>
@@ -490,6 +489,9 @@
                 <option value="{{ f.source_filter }}" selected>{{ source_labels.get(f.source_filter, f.source_filter | replace('_', ' ') | title) }} (0)</option>
                 {% endif %}
             </select>
+
+            <!-- RomM platform: last, because its slot is there when empty too -->
+            {% include "fragments/romm_platform_filter.html" %}
         </div>
     </div>
 
