@@ -107,7 +107,10 @@ the metadata token into the Hardcover card and chooses the sync schedule
 (off, daily or weekly — one schedule for everyone). Each reader pastes their
 own token on their Account page, presses **Test**, then **Save**. The
 scheduled sync then visits every reader with a token, in every library they
-belong to. **Import library** and **Export to Hardcover** are on the
+belong to. If it fails for one reader, for example because Hardcover refuses the
+token, Shelf tries again after about five minutes and then waits longer each
+time, up to an hour. The other readers do not wait, and a new token is tried
+within five minutes. **Import library** and **Export to Hardcover** are on the
 Account page for owners and members, and on the Hardcover card in Settings for
 owners. Both run on your own account, into the library you are looking at:
 run the import once if you have history there. While the Hardcover feature is
@@ -305,7 +308,8 @@ If no library can be read, the sync says it failed and changes nothing.
 
 **A scheduled sync that fails tries again by itself.** It does not wait for
 the next day or week. The first retry comes after about five minutes. If that
-fails too, Shelf waits longer each time, up to an hour between tries.
+fails too, Shelf waits longer each time, up to an hour between tries. After you
+save another address or token, it tries again within five minutes.
 **Sync Now** does not wait.
 
 **The sync records each item's ASIN** (Audible's product id) in its own

@@ -734,11 +734,18 @@ def test_a_record_too_large_for_its_ticket_asks_with_the_choice_card(editor_clie
     assert db.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
 
 
-def test_a_music_card_has_no_picture(editor_client, net):
-    """The browser never loads one from the cover art archive itself."""
-    net.releases = (_sap(),)
+@pytest.mark.parametrize("front", [True, False])
+def test_a_music_card_shows_the_front_cover_musicbrainz_names(editor_client, net, front):
+    """Only then, and the card costs no request for it: the browser loads the picture."""
+    net.releases = ({**_sap(), "front_cover": front},)
     page = _scan(editor_client, code=CODE, media_type="cd")
-    assert "Sap" in page and "Alice in Chains" in page and "<img" not in page
+    assert "Sap" in page and "Alice in Chains" in page
+    assert (f'src="https://coverartarchive.org/release/{MBID}/front-250"' in page) is front
+    assert ("<img" in page) is front
+    assert net.calls == ["releases", "release"] and net.jobs == []
+
+    assert _status(_add(editor_client, _ticket(page))) == "added"
+    assert net.jobs == [MBID]  # the cover steps of every music scan, and no other
 
 
 def test_a_choice_card_does_not_ask_a_second_time(editor_client, db, net):

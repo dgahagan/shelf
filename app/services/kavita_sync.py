@@ -20,7 +20,7 @@ from app import household, i18n
 from app.config import HTTP_TIMEOUT
 from app.database import get_db
 from app.services import (audiobookshelf, cover_fill, covers, kavita_client, kavita_records, outbound,
-                          server_settings, stored_credential)
+                          sendable, server_settings, stored_credential)
 from app.services.item_write import ItemValueError
 from app.services.kavita_client import Book, Kavita, KavitaError, KavitaRefused, KavitaUnreachable
 
@@ -110,6 +110,8 @@ def save_configuration(*, url: str, public_url: str = "", api_key: str = "",
     server = clean_url(url)
     public = clean_url(public_url)
     typed = api_key.strip()
+    if not clear_api_key and (why := sendable.refusal(i18n.gettext("Auth key"), typed)):
+        raise KavitaError(why)
     with get_db() as db:
         # The check and the writes share one lock (G18). The raw row answers
         # "is one stored": decrypting here could log under the lock (G3).

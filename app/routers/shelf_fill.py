@@ -14,7 +14,7 @@ from app.features import require_feature
 from app.config import MEDIA_TYPES
 from app.database import get_db, get_game_platforms
 from app.routers import items, items_common, items_film_scan, items_music_scan, items_scan_modes, scan_copy_left
-from app.services import barcode_resolve, borrowings, fill_sessions, item_copies, locations as location_svc
+from app.services import barcode_resolve, borrowings, copy_labels, fill_sessions, item_copies, locations as location_svc
 from app.services import upc as upc_svc
 from app.services.item_write import update_item_fields
 
@@ -535,6 +535,7 @@ async def shelf_fill_page(request: Request, location: str = "", session: str = "
     with get_db() as db:
         locations = location_svc.location_tree(db)
         game_platforms = get_game_platforms(db)
+        copy_prefix = copy_labels.prefix(db)
         db.execute("BEGIN")
         fill_session = fill_sessions.get_session(db, session_id)
         sessions = fill_sessions.list_sessions(db)
@@ -547,6 +548,7 @@ async def shelf_fill_page(request: Request, location: str = "", session: str = "
         request,
         "shelf_fill.html",
         {
+            "copy_prefix": copy_prefix,
             "locations": locations,
             "seed_location": seed,
             "media_types": MEDIA_TYPES,

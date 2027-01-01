@@ -5,6 +5,13 @@
   "title": "Harbour Lights Atlas",
   "status": "Official",
   "packaging": "Jewel Case",
+  "cover-art-archive": {
+    "artwork": true,
+    "count": 1,
+    "front": true,
+    "back": false,
+    "darkened": false
+  },
   "artist-credit": [
     {
       "name": "The Velvet Kestrels",

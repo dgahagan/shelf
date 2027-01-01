@@ -13,7 +13,7 @@ import httpx
 from app import i18n
 from app.database import get_db
 from app.services import authors as authors_svc
-from app.services import googlebooks, hardcover, item_write, openlibrary, provider_result, title_match
+from app.services import googlebooks, hardcover, item_write, openlibrary, provider_result, title_forms, title_match
 from app.services import isbn as isbn_svc
 
 logger = logging.getLogger(__name__)
@@ -137,6 +137,8 @@ def usable_answers(answers: list[dict], title: str, authors: str | None, *,
     - Otherwise the unsure ones are, except those that share the item's main title
       while the answers, refused ones included, hold a second book of that title
       which could be meant as well (`title_match.no_other_fits`).
+    - If that leaves none, the ones that hold the title in another form
+      (`title_forms.is_form_of`).
     """
     search_title = _searchable_title(title)
     from_file_name = search_title != title.strip()
@@ -188,9 +190,19 @@ def usable_answers(answers: list[dict], title: str, authors: str | None, *,
     main, keys = place(ours)
     placed = [(answer, same, *place(plain(_fullest_title(answer)))) for answer, same in judged]
     known = [their_keys for *_, their_main, their_keys in placed if their_main == main]
-    return [answer for answer, same, their_main, their_keys in placed
-            if same is None and (their_main != main
-                                 or title_match.no_other_fits(keys, their_keys, known))]
+    unsure = [answer for answer, same, their_main, their_keys in placed
+              if same is None and (their_main != main
+                                   or title_match.no_other_fits(keys, their_keys, known))]
+    return unsure or (_in_another_form(answers, ours, authors) if authors else [])
+
+
+def _in_another_form(answers: list[dict], title: str, authors: str) -> list[dict]:
+    """The answers that `openlibrary.find_book` takes for a title in another form.
+    Only Open Library's answers say what an edition is called, so no other has any."""
+    by_author = [answer for answer in answers if authors_svc.matches(authors, answer.get("authors"))
+                 or authors_svc.in_another_script(authors, answer.get("authors"))]
+    return [answer for answer in by_author if title_forms.is_form_of(
+        title, answer, [other for other in by_author if other is not answer])]
 
 
 async def fetch_description(isbn: str | None, title: str | None, authors: str | None,
@@ -270,8 +282,18 @@ async def fetch_description(isbn: str | None, title: str | None, authors: str | 
             note("hardcover")
 
     try:
-        results = await openlibrary.search_by_title_author(search_title, first_author, client, failed=failed)
-        for res in usable(results):
+        # A title with a note in brackets, or with the name of a volume, is asked a
+        # second time without it, as `openlibrary.find_book` does.
+        answers: list[dict] = []
+        for question in filter(None, (search_title, title_forms.shorter(search_title))):
+            unanswered: list[str] = []
+            answers = usable(await openlibrary.search_by_title_author(
+                question, first_author, client, failed=unanswered))
+            if failed is not None:
+                failed.extend(unanswered)
+            if answers or unanswered:
+                break
+        for res in answers:
             work_key = res.get("work_key")
             if not work_key:
                 continue

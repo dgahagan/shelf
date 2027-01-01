@@ -15,6 +15,7 @@ time.tzset()
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.offline import pytest_runtest_setup, pytest_runtest_teardown  # noqa: F401 — hooks
 from tests.shard import in_shard, parse_shard
 
 
@@ -97,6 +98,22 @@ def musicbrainz_barcode_calls(monkeypatch):
 
     monkeypatch.setattr(musicbrainz, "search_by_barcode", _stub)
     return calls
+
+
+@pytest.fixture
+def no_cover_art(monkeypatch):
+    """The Cover Art Archive has no picture of any release, for a test that adds or
+    saves one and is about something else. Returns the releases it was asked for."""
+    from app.services import musicbrainz, provider_result
+
+    asked = []
+
+    async def cover_art(release_id, client):
+        asked.append(release_id)
+        return provider_result.found("coverartarchive", [], status=404)
+
+    monkeypatch.setattr(musicbrainz, "cover_art", cover_art)
+    return asked
 
 
 @pytest.fixture(autouse=True)
@@ -196,8 +213,9 @@ def _isolated_db(tmp_path, monkeypatch):
         # The backoff of the scheduled syncs is module state; a failure in one test
         # must not make the next test's poll wait. Never import app.main here (G14).
         main = sys.modules["app.main"]
-        monkeypatch.setattr(main, "_abs_backoff", main._Backoff())
-        monkeypatch.setattr(main, "_kavita_backoff", main._Backoff())
+        monkeypatch.setattr(main, "_server_backoffs", main.Backoffs())
+        monkeypatch.setattr(main, "_hardcover_backoffs", main.Backoffs())
+        monkeypatch.setattr(main, "_loan_backoffs", main.Backoffs())
 
     # Modules already imported that did `from app.config import COVERS_DIR`
     # bound the real /data path at import time and never see the line above

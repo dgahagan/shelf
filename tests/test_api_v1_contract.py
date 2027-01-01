@@ -74,6 +74,7 @@ PINNED = {
         "series_label",
         "owned",
         "wishlisted",
+        "borrowed",
         "reading_status",
         "rating",
         "location",
@@ -82,6 +83,12 @@ PINNED = {
         "created_at",
         "updated_at",
         "value",
+    },
+    "Borrowed": {
+        "from_",  # "from" in the answer
+        "since",
+        "due_date",
+        "overdue",
     },
     "ItemValue": {
         "estimated",
@@ -112,6 +119,7 @@ PINNED = {
         "series_label",
         "owned",
         "wishlisted",
+        "borrowed",
         "reading_status",
         "rating",
         "location",

@@ -404,7 +404,7 @@ SEARCH_ANSWERS = [
     (SAPIENS, ["Sapiens", SAPIENS], None, WITH_ISBN),
     (SAPIENS, ["Sapiens"], None, REFUSED),
     ("The Hobbit", ["The Hobbit, or There and Back Again"], None, REFUSED),
-    ("Dune", ["Dune"], ["Dune (Dune Chronicles, Book 1)"], DETAILS),
+    ("Dune", ["Dune"], ["Dune (Dune Chronicles, Book 1)"], WITH_ISBN),
     ("Dune", ["Dune: House Atreides"], None, REFUSED),
     # The one wrong answer the rule accepts. The author check normally stops
     # it, and refusing a missing subtitle would lose "Sapiens" too.

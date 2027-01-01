@@ -38,6 +38,16 @@ document.addEventListener('click', function (e) {
     if (btn) cancelCheckCard(btn.closest('.scan-result'));
 });
 
+// A picture that does not load is hidden, and the "?" under it shows. `load` undoes
+// it: the overlay uses one element for one picture after another. Neither event bubbles.
+['load', 'error'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+        if (e.target.matches && e.target.matches('[data-scan-picture]')) {
+            e.target.style.visibility = type === 'error' ? 'hidden' : '';
+        }
+    }, true);
+});
+
 // The check card that the camera overlay shows, or null. Not in the component: Alpine
 // would hand out a proxy of the element, and its methods refuse one.
 var overlayCard = null;
@@ -548,6 +558,7 @@ function scanPage() {
                 authors: outcome.authors,
                 notice: outcome.notice,
                 cover: outcome.cover,
+                coverShape: outcome.coverShape,
                 type: type ? type.textContent.trim() : '',
                 addWord: add ? add.textContent.trim() : '',
                 check: check,

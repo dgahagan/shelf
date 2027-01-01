@@ -598,22 +598,21 @@ async def _confirm_one(
     # going through the cover queue (G29) — this is the disc/game path only.
     cover_url = None
     if media_type in BOOK_SEARCH_MEDIA_TYPES:
-        # Enrich via Open Library field-scoped search. An answer must pass the
-        # author check and the title check of `answers_for`, the two that
-        # `_search_isbn_for_item` applies for imports. One that carries the
-        # ISBN refused at 6b is dropped whole. Among those that pass,
-        # prefer the configured search-language works so translated editions
-        # don't win just by ranking first.
+        # Enrich via Open Library field-scoped search. `find_book` applies the
+        # author check and the title check, as for imports, and drops an answer
+        # that carries the ISBN refused at 6b. ISBN, publisher, year and
+        # language of an answer are of one edition. Among those that pass,
+        # `best_answer` prefers one in the configured search language.
         try:
-            results = await openlibrary.search_by_title_author(
-                title, (book.authors or "").split(",")[0].strip() or None, client,
-                lang=search_lang)
-            matches = [r for r in results if authors_svc.matches(book.authors, r.get("authors"))]
-            accepted = openlibrary.answers_for(
-                title, matches, has_author=has_authors, refused_isbn13=refused_isbn13)
-            preferred = [r for r in accepted if preferred_marc in (r.get("languages") or [])]
+            accepted, matches = await openlibrary.find_book(
+                title, book.authors, client, lang=search_lang, refused_isbn13=refused_isbn13)
             if accepted:
-                meta = (preferred or accepted)[0]
+                meta = openlibrary.best_answer(accepted, search_lang)
+                # The row keeps its printed ISBN. Publisher, year and language of
+                # the answer are of the edition with the answer's own ISBN.
+                if printed_isbn13 and printed_isbn13 not in (
+                        isbn_svc.canonical_isbn_pair(meta.get("isbn")) or ()):
+                    meta = openlibrary.without_edition(meta)
             elif matches:
                 lookup = "declined"
                 logger.info(

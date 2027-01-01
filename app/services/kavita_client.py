@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 
 from app import i18n
-from app.services import bib_normalize, isbn as isbn_svc, provider_fields, publish_year
+from app.services import bib_normalize, isbn as isbn_svc, provider_fields, publish_year, sendable
 from app.services.authors import join_names
 
 #: Kavita's library types that hold ebooks: Book and Light Novel.
@@ -77,9 +77,8 @@ class Kavita:
     """One Kavita server and the key for it, for the time of one job."""
 
     def __init__(self, http: httpx.AsyncClient, server: str, key: str) -> None:
-        # httpx would put a character it cannot send into the text of its error.
-        if not key.isascii() or not key.isprintable():
-            raise KavitaRefused(_refused_text())
+        if why := sendable.problem(key):
+            raise KavitaRefused(why)
         self.http = http
         self.server = server
         self.headers = {"x-api-key": key}

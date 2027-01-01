@@ -2,7 +2,8 @@
 
 import pytest
 
-from app.services import api_tokens
+from app.routers import items_common
+from app.services import api_tokens, provider_result
 from tests.conftest import _add_member, _insert_borrower, _insert_item, _insert_location
 from tests.test_features_gate import assert_json_403, off
 
@@ -64,7 +65,13 @@ def test_lookup_finds_an_owned_book_without_a_csrf_token(client, db, writer):
 
 @pytest.mark.parametrize("trashed", [False, True])
 @pytest.mark.parametrize("mode", ["add", "wishlist", "move", "lookup", "lend", "return"])
-def test_a_private_item_is_only_already_in_the_library(client, db, writer, mode, trashed):
+def test_a_private_item_is_only_already_in_the_library(client, db, writer, monkeypatch, mode, trashed):
+    async def lookup(isbn13, hc_token, client, *, google_api_key=None):
+        # An item in Trash is not seen before the lookup.
+        meta = {"title": "Secret Diary"}
+        return meta, "openlibrary", {}, provider_result.found("openlibrary", meta)
+
+    monkeypatch.setattr(items_common, "_lookup_metadata", lookup)
     item_id = _insert_item(db, title="Secret Diary", isbn=ISBN)
     db.execute("UPDATE items SET visibility = 'private' WHERE id = ?", (item_id,))
     if trashed:

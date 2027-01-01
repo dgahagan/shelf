@@ -39,9 +39,6 @@ ALLOWLIST = {
         "the unassigned strip's covers are book-family, and its SELECT "
         "carries no media_type (the series cards moved to "
         "fragments/series_card.html, which is shaped)",
-    "app/templates/scan.html":
-        "the camera overlay's image is width-only (no height class, so its "
-        "intrinsic aspect) and its Alpine state carries no media type",
 }
 
 _JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.S)

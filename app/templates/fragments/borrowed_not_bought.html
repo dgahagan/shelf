@@ -1,0 +1,6 @@
+{# On the card of a wish that a scan just made owned: the way to say that it was only
+   borrowed (#368). The link goes to the two boxes of the edit form. #}
+{% if feature_on('lending') %}
+<p class="text-xs mt-1"><a href="{{ base_path }}/item/{{ item_id }}/edit#edit-borrowed" data-testid="borrowed-not-bought"
+   class="text-shelf-accent2 hover:text-shelf-accent underline">{{ _('Borrowed, not bought?') }}</a></p>
+{% endif %}

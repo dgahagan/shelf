@@ -66,7 +66,7 @@ before you go back to `main`.
 | `make test-contract` | Live UPC Item DB contract check — spends one trial lookup; run at release, never on a gate |
 | `python -m pytest tests/test_items.py::test_x -v` | One unit test |
 | `python -m pytest tests/e2e/test_scan.py -v -m e2e` | One E2E file |
-| `make checks-fast` | Offline lints: secrets, CSRF, base-path URLs, colours that ignore the light and dark theme, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits, the size of the Docker Hub text |
+| `make checks-fast` | Offline lints: secrets, leftover merge conflict markers, CSRF, base-path URLs, colours that ignore the light and dark theme, the household-scoped `*_live` read and write seams, Alpine CSP, service-worker version, test conventions, Python lint (ruff: unused imports and variables, redefinitions, syntax errors), README test-count badges, workflow action pins and time limits, the size of the Docker Hub text |
 | `make badges` | Restamp README's two test-count badges from `pytest --co` — CI runs this on the push to `main` (the `restamp` job below); run it locally to see your work, but **never commit the result in a pull request**. Refuses a suite that lost more than 5% of its tests; `make badges SHRINK=1` accepts such a fall once ([below](#readme-test-count-badges)) |
 | `make checks` | All checks incl. `check-lock`, `check-lock-selftest`, `pip-audit`, licenses, `check-base-image` and `check-actions` (network) |
 | `make lock` | Regenerate the hashed `requirements*.txt` locks from the `.in` files |
@@ -80,6 +80,7 @@ before you go back to `main`.
 | `make check-dockerhub` | Fail if `DOCKERHUB_README.md` is over 24,900 bytes: the publish step cuts the Docker Hub page text at 25,000 bytes and reports nothing (offline; part of `checks-fast`) |
 | `make css` | Rebuild `static/css/app.css` and restamp `SW_VERSION` — run it after any template/JS change to see your work, **but leave the output out of a pull request** |
 | `make i18n` | Extract every marked string into each `.po` and compile the `.mo` files. It also fills each empty book-language name from CLDR; a translator's value is never replaced. Commit the `.po`; a pull request leaves the `.mo` out (CI's `restamp` job compiles it on `main`) |
+| `make check-conflicts` | Fail if a line of a tracked text file begins with a git conflict marker (part of `checks-fast`) |
 | `make check-colours` | Fail if a template, a script or text sent from Python has a colour that ignores the light and dark theme ([which to write](#rules-that-bite)) (part of `checks-fast`) |
 | `make check-i18n` | Fail if a `.po` misses a marked string, a `.mo` is stale (only reported on a pull request), a template string has a bare `%`, or text a reader sees is not marked for translation (part of `checks-fast`) |
 
@@ -183,6 +184,15 @@ so run the named file alone first. Then choose one:
 - Mark the test `@pytest.mark.refuses("host", ...)`, when asking and being refused
   is the point. The hosts must match exactly: a message that ends in
   `but never asked` means that a name is out of date.
+
+**Unit tests are offline.** In `make test` a call to any address but this machine is
+refused before it leaves, the lookup of the name too (`tests/offline.py`). The app
+often goes on without an answer, so the test can pass and still show an **ERROR at
+teardown** that says `asked for outside hosts`, with the test and the hosts. Give the
+test a stand-in: replace the client function of the service, or answer its address
+with `respx`. Look first whether `tests/conftest.py` has one, such as `no_cover_art`.
+A test that means to be refused wraps the call in `with offline.refused():`. A server
+on `127.0.0.1` and a replaced transport work as always. Child processes are not watched.
 
 CI does **not** run `make test-contract`, and neither does any gate target.
 The release gate makes no live third-party call — that is a stated invariant
@@ -369,11 +379,12 @@ passes all three. Assert on the heading, row or control the test is named for.
 - **Strict CSP.** No inline `<script>`, no `eval`, no CDNs. All JS/CSS lives
   vendored in `static/`.
 - **Alpine CSP build.** Expressions must be simple; nested or bracketed
-  `x-model` bindings silently drop input. Guard a *chain* with a ternary, never
+  `x-model` bindings silently drop input, and an assignment to a property
+  (`$el.form.x.checked = true`) does nothing. Guard a *chain* with a ternary, never
   `&&` — the CSP build evaluates both operands before applying the operator, so
   `x && x.prop.length` throws when `x` is `false` or `null` (`x ? x.prop.length
   : ''` is safe, and optional chaining doesn't parse at all). `make
-  check-alpine` enforces both, though it only sees the statically obvious guard
+  check-alpine` enforces all three, though it only sees the statically obvious guard
   shapes — a plain identifier dereferenced two levels deep or called as a
   method.
 - **The script load order in `<head>` is load-bearing**, and `make

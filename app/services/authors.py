@@ -138,6 +138,22 @@ def matches(wanted: str | None, found: str | None) -> bool:
     return any(_one_matches(first, normalize(part)) for part in found.split(","))
 
 
+def _is_latin(name: str) -> bool:
+    return any(c.isalpha() and unicodedata.name(c, "").startswith("LATIN") for c in name)
+
+
+def in_another_script(wanted: str | None, found: str | None) -> bool:
+    """Whether the first wanted author and every found one are written in different
+    scripts, one of them in Latin letters: "Masashi Kishimoto" and "岸本斉史".
+
+    :func:`matches` can only say no there. It is no match by itself: the caller needs
+    a source that knows both spellings.
+    """
+    first = (wanted or "").split(",")[0]
+    names = [name for name in (found or "").split(",") if normalize(name)]
+    return bool(normalize(first) and names) and all(_is_latin(name) != _is_latin(first) for name in names)
+
+
 # Bump this when `parse`'s rule changes; a boot step re-derives the
 # `item_authors` index for every DB whose recorded version is older.
 PARSER_VERSION = 2

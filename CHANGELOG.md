@@ -12,6 +12,163 @@ All notable changes to Shelf are documented here. The format follows
   other filters fold behind it on every screen, as they already did on a phone. A filter that is on still shows as a chip
   above the results, with its ×, while the panel is closed. Browse remembers in this browser whether you left the panel
   open, and `f` opens and closes it on a computer too. Proposed in [#369](https://github.com/dgahagan/shelf/issues/369).
+  Contributed by [@GpsM2](https://github.com/GpsM2) in [#370](https://github.com/dgahagan/shelf/pull/370).
+
+## [0.194.0] - 2027-01-01
+
+### Changed
+
+- **Importing an archive:** the preview now says why an item cannot be imported, before you import. It names the first 20.
+  Until now it showed only how many there are, and the reasons came after the import.
+
+### Fixed
+
+- **Browse, small covers:** the marks on a cover no longer cover each other or the select box. This happened mostly in German
+  and French, with words such as *Wunschliste* or *Liste de souhaits*. If a word is too long for a small cover, its end is cut
+  off. Point at it with the mouse to see all of it. Screen readers still read the whole word.
+- **Borrowed books:** if you gave a book back in the edit form, pressed Back in the browser and saved again, the book was put
+  back on its old shelf. Now it stays off the shelf. A location you choose yourself is kept.
+- **Scan page:** if Shelf saved an item but could not write the line in the scan history, the page said that the scan had
+  failed. Now it shows the item as saved, and the server log has a warning.
+
+## [0.193.0] - 2027-01-01
+
+### Fixed
+
+- **Photo Intake** now finds more books whose title is written in another usual way:
+  - with a note about the series in brackets, as Goodreads does: *Harry Potter and the Chamber of Secrets (Harry Potter, #2)*
+    or *The Hunger Games (The Hunger Games, #1)*;
+  - with the name of the series in front: *The Lord of the Rings: The Fellowship of the Ring*;
+  - a volume: `Vol. 1` also finds `Volume 1` or just `1`. `Book 1` is not the same as `Vol. 1`, because in comics it is
+    often a thicker book.
+- **Photo Intake** also finds books whose author Open Library shows in another script, such as *Naruto, Vol. 1* by Masashi
+  Kishimoto (岸本斉史).
+- For these titles Shelf takes no book if it is not sure. The row needs an author, and the edition has to be in your search
+  language. If Open Library adds words that your title does not have, such as the name of the volume, *light novel* or
+  *Compendium*, the book is not taken. So some volumes are still not found. It helps to type the title as it is on the
+  cover. The title you confirmed stays as it is.
+- The search for missing covers finds these books too. It now prefers an edition in your search language, as **Photo
+  Intake** does.
+- **Fetch synopsis** asks Open Library again without the note in brackets or the name of the volume.
+
+A book that was found before is looked up as before. For one that was not, Shelf may send one more request to Open Library.
+
+## [0.192.0] - 2027-01-01
+
+### Fixed
+
+- **Title search for books:** the ISBN, publisher, year and cover on a card now belong to the same edition. Before, a card
+  could show the publisher of one edition and the year of another beside the ISBN. **Add** looks the book up by that ISBN.
+  Open Library sometimes has two records for one ISBN, so the year or the cover of the added book can still differ from the
+  card.
+- **Title search for books:** the title on a card now takes two lines if it needs them. On a phone it was cut off after about
+  15 letters.
+- **Photo Intake:** a book found by its title now gets its ISBN, publisher, year and language from one edition. If Open
+  Library does not know one of them, the field stays empty. The number of pages is filled only if the book has a single
+  edition, because Open Library gives an average otherwise.
+- **Photo Intake** also takes the ISBN of an edition whose title only adds a series or an edition in brackets, such as
+  *Children of Dune (Dune Chronicles, Book 3)*, or a subtitle if the author fits. Another volume, a boxed set or a study
+  guide is still refused.
+- **Photo Intake** and the search for missing covers take nothing if Open Library has several books with your title by the
+  same author and your title does not say which one you have. An example is *Dune* by Brian Herbert, which can be *House
+  Harkonnen* or *House Corrino*. Add the subtitle to find the right one.
+- **Missing covers:** for a book that has an ISBN, a cover found by its title is now the one of the edition found. For a book
+  without an ISBN, Shelf first takes the cover that Open Library shows for the book, because the cover of a single edition is
+  sometimes only a scanned title page. If your search language is not English, or the book has your title only in
+  translation, it first takes the cover of the edition, so that you do not get a cover in another language.
+- Shelf now asks Open Library for editions that have an ISBN, and for one in your search language. Before, it often got a very
+  old edition and then took the ISBN of any other, sometimes in another language.
+- **Hardcover:** a book that Shelf looks up there by its ISBN, or imports from your Hardcover library, gets the year of its
+  edition. Before, it got the year in which the book first came out. That year is still used if the edition has no date.
+
+Books that are in your library already are not changed, with one exception: a Hardcover import that is set to overwrite also
+puts the new year on books you have.
+
+### Changed
+
+- A title search card says when the book was **First published**, if that was before this edition. If the edition has another
+  title, such as a translation, the card shows that title and names the original below it.
+
+## [0.191.0] - 2027-01-01
+
+What you borrowed from a friend or a public library now shows up in the rest of Shelf too.
+
+### Added
+
+- **A Borrowed filter in Browse**, with the number of items. It shows everything you still have to bring back, and it
+  works with the other filters and in saved searches. It appears once something is borrowed.
+- **Note a whole stack at once.** Select the items in Browse and fill in **Borrowed from**, **Due back** or both.
+  - A date alone moves the date of the loans you have, for example after a renewal.
+  - An item you own is never changed without a word. Tick **I do not own them** if you scanned the library's books in and
+    they now count as yours. Shelf says how many items that changed. A book you lent to somebody stays yours.
+  - Shelf says which items it left alone and why, and keeps those selected. The message stays until you close it, and
+    the name and the date stay filled in.
+- **Borrowed, not bought?** If you scan a book from your wishlist, Shelf takes it for bought. The card now has a link to
+  the edit form, where you can say that you only borrowed it.
+- **Trash says that a book must still go back**, from whom it is and when it is due. Shelf does not remind you of it while it
+  is in Trash.
+- **The portable archive carries what you borrowed**, returned loans too. An import adds them to new items only.
+- **API:** every item has a field `borrowed` with the lender, the day it came, the due date and whether it is overdue, and
+  the list takes the filter `borrowed=1`.
+
+[What you borrowed](docs/user-guide/lending.md#what-you-borrowed) has the details.
+
+## [0.190.0] - 2027-01-01
+
+### Added
+
+- **Check before adding** now shows the cover of a CD, record or cassette. It appears when MusicBrainz says that there is a
+  front cover. Without one, the card shows a **?** as before. The card does not wait for the picture.
+
+### Changed
+
+- A magazine's card that asks **Is it one of these issues?** shows the answers as a list of round buttons instead of a
+  list that opens. You can change the answer until you press **Add confirmed issue**.
+
+### Fixed
+
+- You can scan the next barcode while a magazine's card is open, wherever the cursor is on that card. The scan is no
+  longer lost or added to what stands in a field, and the scanner's Enter no longer adds the issue. Enter in a field of
+  that card does not add it either: press **Add confirmed issue**.
+- On the Scan and Shelf Fill pages, a barcode scanned while the cursor is in a title, a tag or another field of a card or
+  form is now a new scan. Before, it became part of that text. An eight-digit barcode or a copy barcode of your own still
+  becomes part of the text, because Shelf cannot tell it from something typed.
+- A volume, issue number, date or cover date that is a barcode or an ISBN is refused, and so is a date with an impossible
+  year. To correct an issue that got one, open the magazine and edit it. A real number of 10 or 12 digits can look like a
+  barcode by chance: put a hyphen in it.
+- **Is it one of these issues?** lists the issues newest first, and No. 2 no longer comes after No. 11.
+- **Check before adding**: a picture that cannot be loaded leaves a **?** in its place. In the camera view, **Add** and
+  **Cancel** no longer move down when the picture appears.
+- **A key with a line break in it could end up in the log.** This needed an Audiobookshelf token with a line break inside
+  it, or one at its end when the token came from the environment variable `ABS_TOKEN`. Each failed sync then wrote the
+  whole token, readable, into the server's log and into **Logs** in the account menu. A backup holds those entries too.
+  The same happened with part of the password in an address of an HTTP proxy, if the address was not written correctly,
+  and **Test** for IGDB could show a client ID with a line break on the page.
+  - Shelf no longer sends such a key. It says that the key has a line break, or a character that cannot be sent, and the
+    key is in no log and no message. LibraryThing is the one exception: its token is part of an address, where such a
+    character is sent in coded form. That does no harm, and the token is in no log either.
+  - **If your Audiobookshelf sync ever failed for this reason**, open **Logs** and filter for `Illegal header value`, and
+    look for the same words in the log of the container. If your token is there, make a new one in Audiobookshelf, delete
+    the old one there, and enter the new one in Shelf. Do the same with a proxy password after `Invalid port`. Shelf does
+    not remove old entries at the update. It deletes entries after 30 days, but not those in older backups.
+  - Settings refuses such a key when you save it, names the field and keeps what you typed. Before, it was stored, and
+    only the next test or sync failed.
+  - Settings and your **Account** page also refuse a key with a space inside it. If you paste a key that was copied across
+    two lines, the browser makes a space of the line break, and you see only dots. A Hardcover token may still begin with
+    `Bearer `, and a key with a space that is saved already stays in use.
+  - In **Photo Intake**, such a key of a provider that you did not choose does not stop the save. Shelf leaves it out and
+    says so.
+- White space or a line break around a key or an address from an environment variable no longer matters. Before, the
+  service refused the key, or the sync failed.
+- A Hardcover token that Hardcover refuses is no longer tried every five minutes without end. The scheduled sync of the
+  reading status now waits longer after each failure, up to an hour, for each person alone. A new token is tried within
+  five minutes.
+- A loan reminder that cannot be delivered is no longer sent again every five minutes. Shelf waits longer after each
+  failure, up to an hour, for each address alone. A new address, or another format, is tried within five minutes.
+- After failed syncs with Audiobookshelf or Kavita, a corrected address or key is tried within five minutes. Before,
+  the scheduled sync could wait up to an hour more.
+- **Remove saved credentials** on the IGDB card now removes the client secret too. Before, only the client ID went, and
+  the secret stayed in the database, encrypted. If you removed them in an older version, tick the box once more.
 
 ## [0.189.0] - 2027-01-01
 
@@ -11681,6 +11838,11 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.194.0]: https://github.com/dgahagan/shelf/releases/tag/v0.194.0
+[0.193.0]: https://github.com/dgahagan/shelf/releases/tag/v0.193.0
+[0.192.0]: https://github.com/dgahagan/shelf/releases/tag/v0.192.0
+[0.191.0]: https://github.com/dgahagan/shelf/releases/tag/v0.191.0
+[0.190.0]: https://github.com/dgahagan/shelf/releases/tag/v0.190.0
 [0.189.0]: https://github.com/dgahagan/shelf/releases/tag/v0.189.0
 [0.188.0]: https://github.com/dgahagan/shelf/releases/tag/v0.188.0
 [0.187.0]: https://github.com/dgahagan/shelf/releases/tag/v0.187.0

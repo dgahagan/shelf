@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app import i18n
+from app.services import sendable
 from app.services.igdb import PLATFORM_IDS
 
 PAGE_SIZE = 500
@@ -78,6 +79,8 @@ def _headers(token: str) -> dict[str, str]:
     token = (token or "").strip()
     if not token:
         raise RomMError(i18n.gettext("RomM API token is required"))
+    if why := sendable.problem(token):
+        raise RomMError(why)
     return {"Authorization": f"Bearer {token}", "Accept": "application/json"}
 
 

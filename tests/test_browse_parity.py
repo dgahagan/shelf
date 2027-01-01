@@ -87,6 +87,8 @@ def seeded_library(db):
         "INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (tagged, borrower)
     )
 
+    db.execute("INSERT INTO borrowings (item_id, lender, borrowed_on) "
+               "SELECT id, 'City library', '2026-01-03' FROM items WHERE title = 'Neither Book'")
     db.commit()
     return {"loc_a": loc_a, "loc_b": loc_b, "tagged": tagged, "deu": deu}
 
@@ -112,6 +114,8 @@ QUERYSTRINGS = [
     "language=deu",
     "tag=signed",
     "lent_out=1",
+    "borrowed=1",
+    "borrowed=1&owned=none",
     "sort=title_asc",
     "rating=4",
     "rating=none",

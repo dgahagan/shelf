@@ -11,6 +11,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.conftest import assert_page_clean, insert_item
+from tests.e2e.test_up_next import _login
 
 pytestmark = pytest.mark.e2e
 
@@ -216,39 +217,81 @@ def test_it_fits_and_can_be_read(live_server, authed_page, db, width, scheme):
     assert_page_clean(page)
 
 
-@pytest.mark.parametrize("width", [390, 1280])
-@pytest.mark.parametrize("borrowed", [True, False])
-def test_the_marks_keep_apart_on_the_smallest_cover(live_server, authed_page, db, width, borrowed):
-    """Borrowed is the widest mark, and it may cover neither Private nor the select box.
-    Without it, Wishlist stays clear of the select box, and New of Private."""
-    page, base = authed_page, live_server["url"]
-    page.set_viewport_size({"width": width, "height": 900})
-    for n, (late, wished, new) in enumerate(product([True, False], repeat=3)):
-        item = insert_item(live_server["data_dir"], title=f"E2E Borrowed Mark {n}", owned=0, wishlisted=wished)
+# The mark above the others, private, new, borrowed: every mix that a cover can show.
+_MIXES = [(top, private, new, borrowed) for top, private, new, borrowed in product(
+    ("wishlist", "lent", "overdue", "read", ""), (True, False), (True, False), ("", "late", "later"))
+    if private or new or borrowed or top]
+_BOXES = """(cards) => cards.map(el => [...el.querySelectorAll('div.absolute.z-10')]
+    .filter(s => s.getClientRects().length)
+    .map(s => { const b = s.getBoundingClientRect(), c = el.getBoundingClientRect();
+        return {word: s.innerText.trim(), box: s.getAttribute('x-show') === 'selectMode',
+            cut: s.scrollWidth > s.clientWidth, title: s.title,
+            left: b.left - c.left, top: b.top - c.top, right: b.right - c.left, bottom: b.bottom - c.top,
+            width: c.width}; }))"""
+
+
+@pytest.fixture
+def marked_covers(live_server, db):
+    """One cover for each mix of marks."""
+    person = db.execute("INSERT INTO borrowers (name, household_id) VALUES ('E2E Borrowed Person', 1)").lastrowid
+    db.commit()
+    for n, (top, private, new, borrowed) in enumerate(_MIXES):
+        item = insert_item(live_server["data_dir"], title=f"E2E Borrowed Mark {n}", owned=int(not borrowed),
+                           wishlisted=top == "wishlist", reading_status="read" if top == "read" else None)
         (live_server["data_dir"] / "covers" / f"{item}.jpg").write_bytes(_cover())
-        db.execute("UPDATE items SET visibility = 'private', cover_path = ?, created_at = datetime('now', ?) "
-                   "WHERE id = ?", (f"covers/{item}.jpg", "-1 hour" if new else "-30 days", item))
+        db.execute("UPDATE items SET visibility = ?, cover_path = ?, created_at = datetime('now', ?) WHERE id = ?",
+                   ("private" if private else "household", f"covers/{item}.jpg", "-1 hour" if new else "-30 days", item))
+        if top in ("lent", "overdue"):
+            db.execute("INSERT INTO checkouts (item_id, borrower_id, checked_out, due_date) VALUES (?, ?, ?, ?)",
+                       (item, person, LATE, LATE if top == "overdue" else LATER))
         db.commit()
         if borrowed:
-            _loan(db, item, due=LATE if late else LATER)
-    page.goto(f"{base}/browse?q=E2E+Borrowed+Mark")
-    page.evaluate("() => localStorage.setItem('shelf-view', 'grid')")
-    page.reload()
-    page.locator("[data-cover-size-input]:visible").first.press("Home")
-    page.get_by_role("button", name="Select", exact=True).first.click()
-    cards = page.locator("a[data-item-id]:visible")
-    expect(cards).to_have_count(8)
-    for card in cards.all():
-        card.scroll_into_view_if_needed()
-        expect(card.locator("img")).to_have_js_property("naturalWidth", 300)
-        boxes = card.evaluate("""(el) => [...el.querySelectorAll('div.absolute.z-10')]
-            .filter(s => s.getClientRects().length)
-            .map(s => { const b = s.getBoundingClientRect(); return [s.textContent.trim(), b.left, b.top, b.right, b.bottom]; })""")
-        assert len(boxes) >= 2 + borrowed, boxes
-        for a, b in combinations(boxes, 2):
-            if {a[0], b[0]} & {"Borrowed", "Bring back", "Private", "Wishlist"}:
-                assert a[3] <= b[1] or b[3] <= a[1] or a[4] <= b[2] or b[4] <= a[2], (a, b)
-    assert_page_clean(page)
+            _loan(db, item, due=LATE if borrowed == "late" else LATER)
+    yield
+    db.execute("DELETE FROM items WHERE title LIKE 'E2E Borrowed Mark%'")
+    db.execute("DELETE FROM borrowers WHERE id = ?", (person,))
+    db.commit()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("locale", ["en-US", "de-DE", "fr-FR"])
+def test_the_marks_keep_apart_on_every_cover_size(
+        live_server, browser, setup_admin, marked_covers, width, locale):
+    """No mark covers another one or the select box, whatever the words are in this
+    language. Each has one line, and a word that is cut stays whole in the title."""
+    ctx, page = _login(browser, live_server, setup_admin,
+                       {"viewport": {"width": width, "height": 900}, "locale": locale})
+    try:
+        page.goto(f"{live_server['url']}/browse?q=E2E+Borrowed+Mark")
+        page.evaluate("() => localStorage.setItem('shelf-view', 'grid')")
+        page.reload()
+        cards = page.locator("a[data-item-id]:visible")
+        slider = page.locator("[data-cover-size-input]:visible").first
+        select = page.get_by_role("button", name=re.compile("^(Select|Auswählen|Sélectionner)$")).first
+        expect(cards).to_have_count(len(_MIXES))
+        faults = []
+        for selecting in (False, True):
+            if selecting:
+                select.click()
+                expect(page.locator("[x-show=selectMode].z-10:visible").first).to_be_visible()
+            slider.press("Home")
+            for _ in range(6):  # 50% to 100%
+                for marks in cards.evaluate_all(_BOXES):
+                    assert sum(m["box"] for m in marks) == selecting, marks
+                    for a, b in combinations(marks, 2):
+                        if not (a["right"] <= b["left"] or b["right"] <= a["left"]
+                                or a["bottom"] <= b["top"] or b["bottom"] <= a["top"]):
+                            faults.append((selecting, a, b))
+                    for m in marks:
+                        if m["left"] < 0 or m["right"] > m["width"] or m["bottom"] - m["top"] > 21:
+                            faults.append((selecting, m))
+                        if m["cut"] and m["word"] not in m["title"]:
+                            faults.append((selecting, "no title", m))
+                slider.press("ArrowRight")
+        assert faults == [], faults[:4]
+        assert_page_clean(page)
+    finally:
+        ctx.close()
 
 
 def test_a_second_save_of_a_page_that_stayed_says_which_place_it_sent(live_server, authed_page, db):
@@ -269,6 +312,96 @@ def test_a_second_save_of_a_page_that_stayed_says_which_place_it_sent(live_serve
         page.unroute(f"{base}/item/{item}")
         db.execute("DELETE FROM items WHERE id = ?", (item,))
         db.execute("DELETE FROM locations WHERE id = ?", (hall,))
+        db.commit()
+
+
+@pytest.fixture
+def two_places(db):
+    places = [db.execute("INSERT INTO locations (name, household_id) VALUES (?, 1)", (name,)).lastrowid
+              for name in ("E2E Borrowed Hall", "E2E Borrowed Attic")]
+    db.commit()
+    yield places
+    db.execute("DELETE FROM locations WHERE id IN (?, ?)", places)
+    db.commit()
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_back_after_returned_does_not_put_the_book_on_its_old_shelf(
+        live_server, authed_page, db, two_places, moved):
+    """Back fills the edit form with what it held. A place that was changed on purpose
+    in the same save stays, and so does what was typed."""
+    page, base = authed_page, live_server["url"]
+    hall, attic = two_places
+    item = insert_item(live_server["data_dir"], title="E2E Borrowed Back", owned=0, location_id=hall)
+    db.execute("INSERT INTO item_copies (item_id, copy_number, location_id, is_primary) "
+               "SELECT ?, 1, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM item_copies WHERE item_id = ?)", (item, hall, item))
+    _loan(db, item)
+    place = page.get_by_label("Location", exact=True)
+    publisher = page.get_by_label("Publisher", exact=True)
+
+    def places():
+        return [db.execute(f"SELECT location_id FROM {table} WHERE {key} = ?", (item,)).fetchone()[0]
+                for table, key in (("items", "id"), ("item_copies", "item_id"))]
+
+    def save():
+        with page.expect_navigation(url=f"{base}/item/{item}"):
+            page.get_by_test_id("save-btn").click()
+
+    try:
+        page.goto(f"{base}/item/{item}/edit")
+        page.get_by_role("checkbox", name="Borrowed", exact=True).uncheck()
+        publisher.fill("E2E House")
+        if moved:
+            place.select_option(str(attic))
+        save()
+        want = attic if moved else None
+        assert places() == [want, want]
+
+        page.go_back()
+        expect(publisher).to_have_value("E2E House")
+        expect(place).to_have_value(str(want or ""))
+        publisher.fill("E2E Other House")
+        save()
+        assert places() == [want, want]
+        assert db.execute("SELECT publisher FROM items WHERE id = ?", (item,)).fetchone()[0] == "E2E Other House"
+
+        # Text that was not saved is there after Back as well.
+        page.go_back()
+        publisher.fill("E2E Not Saved")
+        page.goto(f"{base}/borrowing")
+        page.go_back()
+        expect(publisher).to_have_value("E2E Not Saved")
+
+        # A shelf that somebody picks now is a choice.
+        place.select_option(str(hall))
+        save()
+        assert places() == [hall, hall]
+        assert_page_clean(page)
+    finally:
+        db.execute("DELETE FROM items WHERE id = ?", (item,))
+        db.commit()
+
+
+def test_a_place_set_elsewhere_since_returned_survives_back_and_save(live_server, authed_page, db, two_places):
+    page, base = authed_page, live_server["url"]
+    hall, attic = two_places
+    item = insert_item(live_server["data_dir"], title="E2E Borrowed Back", owned=0, location_id=hall)
+    _loan(db, item)
+    try:
+        page.goto(f"{base}/item/{item}/edit")
+        page.get_by_role("checkbox", name="Borrowed", exact=True).uncheck()
+        for _ in range(2):
+            with page.expect_navigation(url=f"{base}/item/{item}"):
+                page.get_by_test_id("save-btn").click()
+            db.execute("UPDATE items SET location_id = ? WHERE id = ?", (attic, item))
+            db.commit()
+            page.go_back()
+            expect(page.get_by_label("Location", exact=True)).to_have_value(str(attic))
+        with page.expect_navigation(url=f"{base}/item/{item}"):
+            page.get_by_test_id("save-btn").click()
+        assert db.execute("SELECT location_id FROM items WHERE id = ?", (item,)).fetchone()[0] == attic
+    finally:
+        db.execute("DELETE FROM items WHERE id = ?", (item,))
         db.commit()
 
 

@@ -3,13 +3,21 @@
     <div class="cover-card bg-shelf-card rounded-lg overflow-hidden border border-shelf-border group-hover:border-shelf-accent/50 transition-colors shadow-lg"
          data-cover-shape="{{ cover_shape(item.media_type) }}"
          :class="selectedIds.includes({{ item.id }}) ? 'ring-2 ring-shelf-accent' : ''">
+        {#- The words differ in length from language to language, so no mark counts on its
+            word: it has one line and a widest size, and a word that does not fit ends in
+            "…" (the whole one is in `title`, and a screen reader reads it all). In the first
+            row that size leaves the select box free, while there is one. Below 120 px, also a phone's smallest
+            cover (106 px), edges and padding are narrower. -#}
+        {% set mark = 'absolute right-2 @max-[120px]:right-1 z-10 px-1.5 @max-[120px]:px-1 py-0.5 rounded-sm text-[10px] font-medium truncate shadow-sm' %}
+        {% set first_row = "selectMode ? 'max-w-[calc(100cqw-38px)] @max-[120px]:max-w-[calc(100cqw-30px)]' : 'max-w-[calc(100cqw-1rem)] @max-[120px]:max-w-[calc(100cqw-0.5rem)]'" %}
         {% if item.wishlisted %}
-        <div class="absolute top-2 right-2 @max-[100px]:right-1 z-10 px-1.5 @max-[100px]:px-1 py-0.5 rounded-sm text-[10px] font-medium dark bg-shelf-warning/90 text-black shadow-sm">{{ _('Wishlist') }}</div>
+        <div class="{{ mark }} top-2 dark bg-shelf-warning/90 text-black" :class="{{ first_row }}" title="{{ _('Wishlist') }}">{{ _('Wishlist') }}</div>
         {% elif item.lent_to and feature_on('lending') %}
         <div x-data="{ show: false }" @click.stop.prevent="show = !show" @mouseleave="show = false"
              data-testid="loan-badge"
-             class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.lent_overdue %}bg-shelf-error text-shelf-bg{% else %}bg-orange-700 text-white{% endif %} shadow-sm cursor-pointer max-w-[140px] truncate"
-             title="{{ _('Loaned to %(name)s', name=item.lent_to) }}">
+             class="{{ mark }} top-2 {% if item.lent_overdue %}bg-shelf-error text-shelf-bg{% else %}bg-orange-700 text-white{% endif %} cursor-pointer"
+             :class="selectMode ? 'max-w-[min(140px,calc(100cqw-38px))] @max-[120px]:max-w-[calc(100cqw-30px)]' : 'max-w-[min(140px,calc(100cqw-1rem))] @max-[120px]:max-w-[calc(100cqw-0.5rem)]'"
+             title="{% if item.lent_overdue %}{{ _('Overdue') }} · {% endif %}{{ _('Loaned to %(name)s', name=item.lent_to) }}">
             <span x-show="!show">{% if item.lent_overdue %}{{ _('Overdue') }}{% else %}{{ _('Loaned') }}{% endif %}</span><span x-show="show" style="display:none">{{ _('To: %(name)s', name=item.lent_to) }}</span>
         </div>
         {% elif item.reading_status %}
@@ -21,27 +29,27 @@
             {% elif item.reading_status == 'want_to_read' %}bg-shelf-warning{% endif %}"
              title="{{ _(status_labels(item.media_type).label(item.reading_status)) }}" aria-hidden="true"></div>
         {% endif %}
-        {#- The right-hand column: the badge or dot above, then Borrowed, then New. At the
-            smallest cover size (80 px) Borrowed fills the whole width, so it stays clear of
-            the select checkbox and has its row for itself: New goes to the free first row,
-            and Private below. Without it, Private and New do not fit beside each other
-            there: Private goes up by half a row, and New below it. -#}
+        {#- The right-hand column: the badge or dot above, then Borrowed, then New. Below
+            120 px Borrowed can fill the whole width, so it stays clear of the select box
+            and has its row for itself: New goes to the free first row, and Private below.
+            Without it, Private and New do not fit beside each other there: Private goes up
+            by half a row, and New below it. -#}
         {% set above = item.wishlisted or (item.lent_to and feature_on('lending')) or item.reading_status %}
         {% set borrowed = item.borrowed and feature_on('lending') %}
         {% set new = item.created_at and item.created_at >= seven_days_ago %}
         {% if borrowed %}
         {% from "fragments/borrowed_badge.html" import borrowed_words with context %}
-        <div class="absolute right-2 {{ 'top-8' if above or new else 'top-2 @max-[100px]:top-8' }} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium {% if item.borrowed_overdue %}bg-shelf-error{% else %}bg-shelf-text{% endif %} text-shelf-bg shadow-sm" data-testid="borrowed-badge" title="{{ borrowed_words(item) }}">{{ _('Bring back') if item.borrowed_overdue else _('Borrowed') }}</div>
+        <div class="{{ mark }} {{ 'top-8' if above or new else 'top-2 @max-[120px]:top-8' }} max-w-[calc(100cqw-38px)] @max-[120px]:max-w-[calc(100cqw-0.5rem)] {% if item.borrowed_overdue %}bg-shelf-error{% else %}bg-shelf-text{% endif %} text-shelf-bg" data-testid="borrowed-badge" title="{{ borrowed_words(item) }}">{{ _('Bring back') if item.borrowed_overdue else _('Borrowed') }}</div>
         {% endif %}
         {% if new %}
-        <div class="absolute right-2 {{ 'top-2' if not above else ('top-8 @max-[100px]:top-14' if item.visibility == 'private' else 'top-8') if not borrowed else 'top-20' if item.visibility == 'private' else 'top-14' }} z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-accent/90 text-white shadow-sm">{{ _('New') }}</div>
+        <div class="{{ mark }} {{ 'top-2' if not above else ('top-8 @max-[120px]:top-14' if item.visibility == 'private' else 'top-8') if not borrowed else 'top-20' if item.visibility == 'private' else 'top-14' }} {% if above %}max-w-[calc(100cqw-0.5rem)]{% endif %} bg-shelf-accent/90 text-white"{% if not above %} :class="{{ first_row }}"{% endif %} title="{{ _('New') }}">{{ _('New') }}</div>
         {% endif %}
         {% if item.visibility == 'private' %}
         {#- top-10 left-2: below the select checkbox (top-2, 20px) and the RomM chip, clear of the right-hand badge chain; one row lower where Borrowed is beside it. -#}
-        <div class="absolute {{ 'top-14' if borrowed else 'top-10 @max-[100px]:top-8' }} left-2 z-10 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-border text-shelf-text shadow-sm" data-testid="private-badge">{{ _('Private') }}</div>
+        <div class="absolute {{ 'top-14' if borrowed else 'top-10 @max-[120px]:top-8' }} left-2 @max-[120px]:left-1 max-w-[calc(100cqw-1rem)] z-10 px-1.5 @max-[120px]:px-1 py-0.5 rounded-sm text-[10px] font-medium truncate bg-shelf-border text-shelf-text shadow-sm" data-testid="private-badge" title="{{ _('Private') }}">{{ _('Private') }}</div>
         {% endif %}
         <!-- Select checkbox -->
-        <div x-show="selectMode" class="absolute top-2 left-2 z-10">
+        <div x-show="selectMode" class="absolute top-2 left-2 @max-[120px]:left-1 z-10">
             <div class="w-5 h-5 rounded-sm border-2 flex items-center justify-center text-xs"
                  :class="selectedIds.includes({{ item.id }}) ? 'bg-shelf-accent border-shelf-accent text-white' : 'border-shelf-border bg-black/40'">
                 <span x-show="selectedIds.includes({{ item.id }})"><span aria-hidden="true">&#10003;</span><span class="sr-only">{{ _('Selected') }}</span></span>

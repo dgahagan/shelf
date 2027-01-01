@@ -65,6 +65,16 @@ _JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.S)
 _XMODEL_NESTED = re.compile(r"[.\[]")
 
 
+# The CSP build refuses every assignment to a property ("Property assignments are
+# prohibited"), so `@change="$el.form.other.checked = true"` does nothing but write
+# to the console. A plain name (`open = !open`) is fine. Looked for outside string
+# literals: `.a =`, `[i] =`, `.a += 1`, `.a++`, `++x.a`.
+_STRING = re.compile(r"""'(?:\\.|[^'\\])*'""")
+_PROP_ASSIGN = re.compile(
+    r"(?:\.\s*[\w$]+|\])\s*(?:=(?![=>])|(?:[-+*/%]|\*\*|&&|\|\||\?\?)=(?!=)|\+\+|--)"
+    r"|(?:\+\+|--)\s*[\w$]+\s*[.\[]")
+
+
 # GOTCHAS G5: the vendored Alpine CSP build parses `&&`/`||` as a plain
 # BinaryExpression -- it evaluates BOTH operands before applying the
 # operator, and its MemberExpression case throws whenever the object side is
@@ -174,6 +184,14 @@ def find_violations(root: Path = TEMPLATES) -> list[str]:
                         f"(static/js/components.js). [{snippet}]"
                     )
                     break
+            assign = _PROP_ASSIGN.search(_STRING.sub("''", value))
+            if assign:
+                line = src.count("\n", 0, m.start()) + 1
+                violations.append(
+                    f"{display}:{line}: {attr} assigns a property ('{assign.group(0)}') — the CSP "
+                    "build prohibits it, so nothing happens. Assign a plain name of the component, "
+                    "or call a method that does it."
+                )
             # NB: `guard_root`, not `root` — `root` is this function's
             # templates-directory parameter, and rebinding it here corrupts
             # the `display` fallback for every later file.

@@ -19,6 +19,7 @@ attribute, and a from-import binds a copy that patching cannot reach.
 import html
 import json
 import logging
+import sqlite3
 from contextlib import nullcontext
 
 import httpx
@@ -33,7 +34,6 @@ from app.database import get_db, get_setting
 from app.features import feature_enabled
 from app.services import audnexus, covers, detect, dnb, googlebooks, hardcover, national, openlibrary, provider_result
 from app.services import cover_fill, cover_queue
-from app.services import authors as authors_svc
 from app.services import cross_library, scan_outcome, title_lookup, title_match, upcitemdb
 from app.services import upc as upc_svc
 from app.services import isbn as isbn_svc
@@ -228,13 +228,19 @@ async def _fetch_preview_cover(isbn13: str, client: httpx.AsyncClient) -> str | 
         return f"covers/{name}"
     return None
 
-async def _search_isbn_for_item(title: str, authors: str | None, client) -> tuple[str | None, str | None]:
+async def _search_isbn_for_item(
+    title: str, authors: str | None, client, *, has_isbn: bool = False,
+) -> tuple[str | None, str | None]:
     """Find (isbn, cover_url) by field-scoped title/author search on Open
     Library. Field search finds alternate titles too ('1984' finds 'Nineteen
-    Eighty-Four'), and it finds other volumes and longer titles, so the first
+    Eighty-Four'), and it finds other volumes and longer titles, so only an
     answer that passes both the author check and `openlibrary.answers_for` is
-    used; an item without an author takes none after one refused by its title.
-    The ISBN is None when that answer is another edition of the work.
+    used, preferably one in the search language (`openlibrary.best_answer`); an
+    item without an author takes none after one refused by its title.
+    The ISBN is None when that answer is another edition of the work. The cover
+    is that edition's own for an item that has an ISBN (`has_isbn`), or else the
+    one Open Library shows for the work. Without an ISBN nobody chose an edition,
+    and `openlibrary.cover_without_isbn` says which goes first.
 
     Goodreads exports omit ISBNs for many editions (Kindle especially);
     this recovers one so the cover chain and future lookups can work.
@@ -242,12 +248,12 @@ async def _search_isbn_for_item(title: str, authors: str | None, client) -> tupl
     with get_db() as db:
         search_lang = get_setting(db, "metadata_search_lang") or "en"
 
-    first_author = (authors or "").split(",")[0].strip() or None
-    results = await openlibrary.search_by_title_author(title, first_author, client, lang=search_lang)
-    matches = [r for r in results if authors_svc.matches(authors, r.get("authors"))]
-    answers = openlibrary.answers_for(title, matches, has_author=bool(first_author))
+    answers, _ = await openlibrary.find_book(title, authors, client, lang=search_lang)
     if answers:
-        return answers[0].get("isbn"), answers[0].get("cover_url")
+        best = openlibrary.best_answer(answers, search_lang)
+        cover = (best.get("cover_url") or best.get("work_cover_url") if has_isbn
+                 else openlibrary.cover_without_isbn(title, best, search_lang))
+        return best.get("isbn"), cover
     return None, None
 
 async def resolve_missing_cover(
@@ -321,7 +327,8 @@ async def resolve_missing_cover(
         if (hints and hints.get("skip_title_search")) or media_type not in cover_queue.COVER_REQUEUE_MEDIA_TYPES:
             dropped.append(item_id)
             return None
-        found_isbn, cover_url = await _search_isbn_for_item(seen["title"], seen["authors"], client)
+        found_isbn, cover_url = await _search_isbn_for_item(
+            seen["title"], seen["authors"], client, has_isbn=bool(isbn))
         if seen["source"] == "photo_intake":
             found_isbn = None
         elif found_isbn and not isbn and not cover_fill.store_isbn(seen, found_isbn):
@@ -398,6 +405,16 @@ _scan_log_last_prune: float = float("-inf")
 _scan_log_pruned_at: dict[int, float] = {}
 
 def _log_scan(isbn: str, media_type: str, result: str, item_id: int | None = None, mode: str = "add"):
+    """Write the scan's history line. The callers saved their change before, on another
+    connection, so a database that refuses the line (busy, full) must not make a saved
+    scan answer as failed: it is logged. Any other error still shows."""
+    try:
+        _write_scan_log(isbn, media_type, result, item_id, mode)
+    except sqlite3.Error as e:
+        logger.warning("Scan history line not written (%s, %s, item %s): %s", mode, result, item_id, e)
+
+
+def _write_scan_log(isbn, media_type, result, item_id, mode):
     import time
     with get_db() as db:
         hid = household.scope_id(db)

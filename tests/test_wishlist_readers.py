@@ -187,7 +187,7 @@ class TestItemPage:
 class TestSearchCard:
     """T9: `/api/search`'s card ribbon (item_card.html:4)."""
 
-    _CARD_RIBBON = 'text-black shadow-sm">Wishlist</div>'
+    _CARD_RIBBON = ' title="Wishlist">Wishlist</div>'
 
     def test_card_badge_present_for_member(self, admin_client, rows):
         html = admin_client.get("/api/search?q=Member+Wishlist+Book").text

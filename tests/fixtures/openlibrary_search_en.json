@@ -1,0 +1,216 @@
+{
+ "numFound": 4,
+ "start": 0,
+ "docs": [
+  {
+   "author_name": [
+    "Frank Herbert"
+   ],
+   "cover_i": 11481354,
+   "edition_count": 156,
+   "first_publish_year": 1965,
+   "isbn": [
+    "0575068566",
+    "8466353771",
+    "9780340960196"
+   ],
+   "key": "/works/OL893414W",
+   "language": [
+    "heb",
+    "por",
+    "dut"
+   ],
+   "number_of_pages_median": 605,
+   "publisher": [
+    "Berkley",
+    "Клуб Сімейного Дозвілля",
+    "Penguin Publishing Group"
+   ],
+   "title": "Dune",
+   "editions": {
+    "numFound": 140,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL7500941M",
+      "title": "Dune",
+      "cover_i": 15777756,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Berkley"
+      ],
+      "publish_date": [
+       "August 1, 1978"
+      ],
+      "publish_year": [
+       1978
+      ],
+      "isbn": [
+       "9780425038918",
+       "0425038912"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_name": [
+    "Frank Herbert"
+   ],
+   "cover_i": 980253,
+   "edition_count": 101,
+   "first_publish_year": 1969,
+   "isbn": [
+    "1429598913",
+    "9780736640183",
+    "0425071804"
+   ],
+   "key": "/works/OL893461W",
+   "language": [
+    "spa",
+    "fre",
+    "rus"
+   ],
+   "number_of_pages_median": 279,
+   "publisher": [
+    "Ithaki Yayinlari",
+    "Audio Renaissance",
+    "Penguin Group USA, Inc."
+   ],
+   "title": "Dune Messiah",
+   "editions": {
+    "numFound": 88,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL7525229M",
+      "title": "Dune Messiah",
+      "subtitle": "Dune Chronicles, Book 2",
+      "cover_i": 15209757,
+      "language": [
+       "eng"
+      ],
+      "publisher": [
+       "Ace"
+      ],
+      "publish_date": [
+       "July 15, 1987"
+      ],
+      "publish_year": [
+       1987
+      ],
+      "isbn": [
+       "9780441172696",
+       "0441172695"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_name": [
+    "Beatrice Sparks"
+   ],
+   "cover_i": 8749018,
+   "edition_count": 41,
+   "first_publish_year": 1971,
+   "isbn": [
+    "078870690X",
+    "0812415698",
+    "0552093327"
+   ],
+   "key": "/works/OL264729W",
+   "language": [
+    "eng",
+    "spa",
+    "fre"
+   ],
+   "number_of_pages_median": 185,
+   "publisher": [
+    "Avon",
+    "Methuen",
+    "Arrow Books Ltd"
+   ],
+   "title": "Go Ask Alice",
+   "editions": {
+    "numFound": 36,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL12509175M",
+      "title": "L'herbe Bleue",
+      "subtitle": "Journal d'une jeune fille de 15 ans",
+      "cover_i": 11670642,
+      "language": [
+       "fre"
+      ],
+      "publisher": [
+       "Presses de la Cité"
+      ],
+      "publish_date": [
+       "1976"
+      ],
+      "publish_year": [
+       1976
+      ],
+      "isbn": [
+       "9782266002424",
+       "2266002422"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "author_name": [
+    "Brian Herbert"
+   ],
+   "cover_i": 8236808,
+   "edition_count": 1,
+   "first_publish_year": 2014,
+   "isbn": [
+    "0765322749",
+    "9781429949767",
+    "1429949767"
+   ],
+   "key": "/works/OL17915437W",
+   "language": [
+    "eng"
+   ],
+   "number_of_pages_median": 445,
+   "title": "Mentats of Dune",
+   "editions": {
+    "numFound": 1,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL26490070M",
+      "title": "Mentats of Dune",
+      "cover_i": 8236808,
+      "language": [
+       "eng"
+      ],
+      "publish_date": [
+       "2014"
+      ],
+      "publish_year": [
+       2014
+      ],
+      "isbn": [
+       "9780765322746",
+       "9781429949767",
+       "0765322749",
+       "1429949767"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

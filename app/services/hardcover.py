@@ -17,7 +17,7 @@ from app.config import BOOK_MEDIA_TYPES
 from app.i18n import N_
 from app.row_ids import SQLITE_INT_MAX, SQLITE_INT_MIN
 from app.services import authors as authors_svc
-from app.services import item_write, outbound, provider_result, reading, title_match, user_settings
+from app.services import item_write, outbound, provider_result, reading, sendable, title_match, user_settings
 from app.services.provider_fields import first_text, number, objects, record, text, texts, whole
 from app.services.isbn import canonical_isbn_pair, isbn13_to_isbn10, validate_isbn10
 from app.services import rating as rating_svc
@@ -72,6 +72,8 @@ async def _graphql_outcome(
     """
     if not token:
         return provider_result.no_credential("hardcover")
+    if sendable.problem(token):
+        return provider_result.rejected("hardcover", status=None)
 
     await _rate_limit()
     headers = {"Content-Type": "application/json"}
@@ -142,6 +144,8 @@ async def _graphql(
 
 async def test_connection(token: str) -> dict:
     """Test a Hardcover API token. Returns {ok, username} or {ok, message}."""
+    if why := sendable.problem(token):
+        return {"ok": False, "message": why}
     data = await _graphql("query { me { id username } }", token=token)
     if data and data.get("me"):
         me = data["me"]
@@ -198,6 +202,13 @@ def _cached_image(book: dict) -> str | None:
 def _usable_editions(value) -> list[dict]:
     """The editions that carry an id: one without it cannot be stored or chosen."""
     return [e for e in objects(value) if whole(e.get("id")) is not None]
+
+
+def _edition_year(edition: dict, book: dict) -> int | None:
+    """The year the edition came out. `release_year` is that of the book's first
+    edition, so it stands in only where the edition has no date."""
+    m = re.search(r"(\d{4})", text(edition.get("release_date")) or "")
+    return int(m.group(1)) if m else whole(book.get("release_year"))
 
 
 async def lookup_by_isbn(
@@ -261,19 +272,12 @@ async def lookup_by_isbn(
 
     series_name, series_position = _first_series(book)
 
-    # Publish year — prefer book release_year, fall back to edition release_date
-    publish_year = whole(book.get("release_year"))
-    if not publish_year:
-        m = re.search(r"(\d{4})", text(edition.get("release_date")) or "")
-        if m:
-            publish_year = int(m.group(1))
-
     return provider_result.found("hardcover", {
         "title": title,
         "subtitle": text(book.get("subtitle")),
         "authors": _author_names(book),
         "publisher": text(record(edition.get("publisher")).get("name")),
-        "publish_year": publish_year,
+        "publish_year": _edition_year(edition, book),
         "page_count": whole(edition.get("pages")),
         "description": text(book.get("description")),
         # Prefer the edition's image, fall back to the book's.
@@ -414,6 +418,7 @@ async def get_user_books(
             isbn_13
             isbn_10
             pages
+            release_date
             publisher {{ name }}
             image {{ url }}
           }}
@@ -446,6 +451,7 @@ async def get_user_books(
         edition_id = whole(ub.get("edition_id"))
         cover_url = _cached_image(book)
         best_edition_id = None
+        publish_year = whole(book.get("release_year"))
         isbn10_edition = None  # (edition, its ISBN pair), used after the loop
 
         for ed in _usable_editions(book.get("editions")):
@@ -463,6 +469,7 @@ async def get_user_books(
                 page_count = ed_pages
                 publisher = ed_publisher
                 best_edition_id = ed["id"]
+                publish_year = _edition_year(ed, book)
                 if ed_image_url:
                     cover_url = ed_image_url
                 break
@@ -472,6 +479,7 @@ async def get_user_books(
                 page_count = ed_pages
                 publisher = ed_publisher
                 best_edition_id = ed["id"]
+                publish_year = _edition_year(ed, book)
                 if ed_image_url:
                     cover_url = ed_image_url
             elif not isbn13 and isbn10_edition is None:
@@ -484,6 +492,7 @@ async def get_user_books(
             page_count = whole(ed.get("pages"))
             publisher = text(record(ed.get("publisher")).get("name"))
             best_edition_id = ed["id"]
+            publish_year = _edition_year(ed, book)
             cover_url = text(record(ed.get("image")).get("url")) or cover_url
 
         # Map status_id to Shelf reading_status
@@ -494,7 +503,7 @@ async def get_user_books(
             "subtitle": text(book.get("subtitle")),
             "authors": _author_names(book),
             "publisher": publisher,
-            "publish_year": whole(book.get("release_year")),
+            "publish_year": publish_year,
             "page_count": page_count,
             "description": text(book.get("description")),
             "cover_url": cover_url,
@@ -1011,6 +1020,8 @@ async def sync_reading_statuses(token: str) -> dict:
         uid = household.scope_user(db)
     if uid is None:
         return {"updated": 0, "unchanged": 0, "total": 0, "error": "No reader in scope"}  # i18n: ok — the nightly pull logs it
+    if why := sendable.problem(token):
+        return {"updated": 0, "unchanged": 0, "total": 0, "error": why}
 
     hc_id = await bind_account(token, uid)
     if not hc_id:

@@ -96,12 +96,21 @@
                     <span data-testid="trash-loaned-{{ row.id }}"
                           class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-orange-700 text-white shrink-0">{{ _('Loaned') }}</span>
                     {% endif %}
+                    {% set loan = borrowed.get(row.id) if feature_on('lending') else none %}
+                    {% if loan %}
+                    <span data-testid="trash-borrowed-{{ row.id }}"
+                          class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium {{ 'bg-shelf-error' if loan.overdue else 'bg-shelf-text' }} text-shelf-bg shrink-0">{{ _('Bring back') if loan.overdue else _('Borrowed') }}</span>
+                    {% endif %}
                     {% if row.expired %}
                     <span data-testid="trash-expired-{{ row.id }}"
                           class="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-shelf-error/20 text-shelf-error shrink-0">{{ _('Expired') }}</span>
                     {% endif %}
                 </div>
                 <p class="text-xs text-shelf-muted mt-0.5">{{ _('Deleted %(date)s', date=row.deleted_at[:10]) }}</p>
+                {% if loan %}
+                <p class="text-xs text-shelf-muted mt-0.5 wrap-anywhere" data-testid="trash-borrowed-line-{{ row.id }}">
+                    {%- if loan.lender %}{{ _('Borrowed from %(name)s', name=loan.lender) }}{% else %}{{ _('Borrowed') }}{% endif %}{% if loan.due_date %} · {{ _('due back %(date)s', date=loan.due_date) }}{% endif %}. {{ _('It still has to go back, and Shelf does not remind you while it is in Trash.') }}</p>
+                {% endif %}
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <button type="button" id="trash-restore-item-{{ row.id }}" data-testid="trash-restore-item-{{ row.id }}" aria-label="{{ _('Restore') }}: {{ row.title }}"

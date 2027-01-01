@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -103,6 +104,26 @@ def _normalise_medium(medium: dict, fallback_position: int) -> dict:
     }
 
 
+def _has_front_cover(release: dict) -> bool:
+    """Does the Cover Art Archive hold a front cover? Every release lookup says
+    so, with no `inc`; a search answer does not. `darkened` art was taken down."""
+    archive = release.get("cover-art-archive")
+    return (isinstance(archive, dict) and archive.get("front") is True
+            and archive.get("darkened") is not True)
+
+
+def front_cover_url(release: dict | None) -> str | None:
+    """A small front cover for the browser to load itself, or `None`.
+
+    Built from the lookup's answer, so it costs no request. Always the public
+    archive: a page may load pictures over https only, and `SHELF_COVERART_URL`
+    names a stand-in for the server's own calls."""
+    if not release or not release.get("front_cover") or not release.get("musicbrainz_release_id"):
+        return None
+    release_id = quote(str(release["musicbrainz_release_id"]), safe="")
+    return f"{config.COVERART_URL_DEFAULT}/release/{release_id}/front-250"
+
+
 def normalise_release(release: dict) -> dict:
     """Convert a MusicBrainz release payload into Shelf's music shape."""
     label, catalog_number = _first_label(release)
@@ -130,6 +151,7 @@ def normalise_release(release: dict) -> dict:
         "media_count": len(media),
         "format_summary": ", ".join(dict.fromkeys(format_names)) if format_names else None,
         "media": media,
+        "front_cover": _has_front_cover(release),
         "source": "musicbrainz",
     }
 

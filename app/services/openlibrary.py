@@ -5,7 +5,8 @@ import httpx
 
 from app.services import authors as authors_svc
 from app.services import isbn as isbn_svc
-from app.services import outbound, provider_result, title_match
+from app.services import outbound, provider_result, title_forms, title_match
+from app.services.bib_normalize import to_iso639_1
 from app.services.provider_fields import first_text, first_whole, objects, record, text, texts, whole
 
 logger = logging.getLogger(__name__)
@@ -247,9 +248,21 @@ async def get_work_description(work_key: str, client: httpx.AsyncClient, *,
     return _work_description(await _fetch_work(work_key, client, failed=failed))
 
 
+# `editions` holds one edition of each work, the one that fits the query and
+# `lang` best. Its publisher, year and cover are its own; `publisher`,
+# `language`, `isbn` and `cover_i` of the work are pools over all editions.
+# No field gives an edition's number of pages.
 _SEARCH_FIELDS = ("key,title,subtitle,author_name,first_publish_year,publisher,cover_i,isbn,"
-                  "number_of_pages_median,language,editions,editions.isbn,"
-                  "editions.title,editions.subtitle")
+                  "number_of_pages_median,language,edition_count,editions,editions.isbn,"
+                  "editions.title,editions.subtitle,editions.publisher,editions.publish_year,"
+                  "editions.language,editions.cover_i")
+
+# Only works, and only editions, that have an ISBN. Without it Open Library
+# often prefers a scanned edition from before ISBNs: 34 of 60 works by Agatha
+# Christie came with such an edition, and with it all 60 had one with an ISBN,
+# in the same order of works. The API page does not mention the parameter;
+# seen on 2027-01-01 (G342).
+_WITH_ISBN = {"isbn": "*"}
 
 
 async def search_books(query: str, client: httpx.AsyncClient, limit: int = 10,
@@ -257,37 +270,143 @@ async def search_books(query: str, client: httpx.AsyncClient, limit: int = 10,
     """Search Open Library by title, returning a `ProviderResult`
     (`provider="openlibrary"`) whose payload is a **list** of book summaries
     (G45 — a list, not a dict, unlike the ISBN-lookup clients).
+
+    It asks for editions with an ISBN. Only when nothing at all is found does it
+    ask once more without that wish, so a book from before ISBNs is still shown.
     """
-    return await _search({"q": query}, client, limit, lang)
+    result = await _search({"q": query, **_WITH_ISBN}, client, limit, lang)
+    if result.outcome == "no_match":
+        result = await _search({"q": query}, client, limit, lang)
+    return result
 
 
 async def search_by_title_author(title: str, author: str | None, client: httpx.AsyncClient,
                                  limit: int = 5, lang: str = "en", *,
+                                 with_isbn: bool = False,
                                  failed: list[str] | None = None) -> list[dict]:
     """Field-scoped search — Open Library matches the title itself (including
     alternate titles, so '1984' finds 'Nineteen Eighty-Four'). It matches words,
     not whole titles, so another volume or a longer title can come first, and
     adaptations and study guides of famous titles rank high. A caller that
-    stores anything from an answer must check its author **and** pass the
-    answers through `answers_for`. `synopsis.py` stores no ISBN and has its own check.
+    stores anything from an answer must go through `find_book`, which checks its
+    author and its title. `synopsis.py` stores no ISBN and has its own check.
 
     Deliberately kept on the old `list[dict]` (`[]`-on-anything-wrong)
-    contract — unlike `search_books`, this is not re-typed to `ProviderResult`
-    by this task. Its three consumers (`app/routers/intake.py`,
-    `app/routers/items_common.py`, `app/services/synopsis.py`) are untouched:
-    `items_common.py` sits on the ISBN scan path and `intake.py` belongs to a
-    different plan, so widening this contract is out of scope here.
+    contract, unlike `search_books`.
 
-    `failed`, a list the caller hands in, gets "openlibrary" when the search was
-    not answered (`provider_result.unanswered`).
+    `with_isbn` asks only for works and editions that have an ISBN. `failed`, a
+    list the caller hands in, gets "openlibrary" when the search was not
+    answered (`provider_result.unanswered`).
     """
     params = {"title": title}
     if author:
         params["author"] = author
+    if with_isbn:
+        params |= _WITH_ISBN
     result = await _search(params, client, limit, lang)
     if failed is not None and provider_result.unanswered(result):
         failed.append(result.provider)
     return result.payload or []
+
+
+async def find_book(title: str, authors: str | None, client: httpx.AsyncClient, *,
+                    lang: str = "en", refused_isbn13: str | None = None,
+                    ) -> tuple[list[dict], list[dict]]:
+    """`(answers, by the author)` of a title search for one book that is stored.
+
+    `answers` are those `answers_for` lets through, best first. The second list
+    holds every answer by the author, refused ones too, so that a caller can
+    tell "declined" from "nothing found". The first search asks for editions
+    with an ISBN. Only when it gives no answer does a second one ask without
+    that wish: for a book from before ISBNs. An answer that is one of several
+    books the title may mean (`_one_of_several`) is refused.
+
+    When both gave nothing, the answers are read again for another form of the
+    title (`_in_another_form`), and then one last search asks for a shorter one
+    (`title_forms.shorter`). Its answers are judged by the whole title too.
+    """
+    first_author = (authors or "").split(",")[0].strip() or None
+    seen: list[dict] = []
+    found: list[dict] = []
+    shorter = title_forms.shorter(title)
+    for question, with_isbn in ((title, True), (title, False), (shorter, True)):
+        if question is None:
+            break
+        if question is shorter and (answers := _in_another_form(
+                title, authors, found, lang=lang, refused_isbn13=refused_isbn13)):
+            return answers, seen
+        failed: list[str] = []
+        results = await search_by_title_author(
+            question, first_author, client, lang=lang, with_isbn=with_isbn, failed=failed)
+        found += results
+        matches = [r for r in results if authors_svc.matches(authors, r.get("authors"))]
+        answers = answers_for(title, matches, has_author=bool(first_author),
+                              refused_isbn13=refused_isbn13)
+        seen += matches
+        sure = [a for a in answers if not _one_of_several(title, a, matches)]
+        if sure:
+            return sure, seen
+        # Several books of this title: another question does not make them fewer.
+        if answers:
+            return [], seen
+        if failed:  # no answer at all: the next question would meet the same
+            break
+    return _in_another_form(title, authors, found, lang=lang, refused_isbn13=refused_isbn13), seen
+
+
+def _in_another_form(title: str, authors: str | None, results: list[dict], *, lang: str,
+                     refused_isbn13: str | None) -> list[dict]:
+    """The `results` that are the book under a title written in another way.
+
+    `title_forms.is_form_of` needs an author. One whose name is in another script
+    counts as his here ("岸本斉史"): the search asked for the author, and Open Library
+    knows both spellings, but shows one.
+    """
+    if not (authors or "").strip():
+        return []
+    by_author = [r for r in results if authors_svc.matches(authors, r.get("authors"))
+                 or authors_svc.in_another_script(authors, r.get("authors"))]
+    return [r for r in by_author
+            if _speaks(lang, r) and _has_not(refused_isbn13, r)
+            and (title_forms.is_form_of(title, r, [
+                other for other in by_author if other.get("work_key") != r.get("work_key")])
+                 or _agrees_whole(title, r))
+            and not _one_of_several(title, r, by_author)]
+
+
+# The start of an ISBN-13 from the countries where a language is spoken.
+_ISBN_AREAS = {"en": ("9780", "9781", "9798"), "de": ("9783",), "fr": ("9782", "97910"),
+               "it": ("97888", "97912"), "es": ("97884", "97913"), "nl": ("97890", "97894"),
+               "pl": ("97883",), "pt": ("97885", "978972", "978989"), "hu": ("978615", "978963"),
+               "ja": ("9784",), "zh": ("9787", "978957", "978986", "978626"), "ru": ("9785",)}
+
+
+def _speaks(lang: str, result: dict) -> bool:
+    """Whether the edition of a `result` is in the language `lang`.
+
+    Open Library does not always say. Then its ISBN must come from where the language
+    is spoken. The word for a volume counts always: "Saga, Tome 1" is not English.
+    """
+    if title_forms.speaks_another_language((result.get("isbn_titles") or [""])[-1], lang):
+        return False
+    if languages := result.get("languages"):
+        return lang in [to_iso639_1(code) for code in languages]
+    isbn13 = (isbn_svc.canonical_isbn_pair(result.get("isbn")) or ("",))[0]
+    return isbn13.startswith(_ISBN_AREAS.get(lang, ("none",)))
+
+
+def best_answer(answers: list[dict], lang: str) -> dict | None:
+    """The first of `find_book`'s answers with an edition in the language `lang`, so that
+    a translation does not win by standing first, or else the first one."""
+    return next((a for a in answers if lang in [to_iso639_1(code) for code in a.get("languages") or []]),
+                answers[0] if answers else None)
+
+
+def _agrees_whole(title: str, result: dict) -> bool:
+    """Whether the fullest name of the edition is `title` by the strict rules. Not for a
+    volume, where `title_forms` also looks at the other answers."""
+    return not title_forms.volume(title) and not result.get("edition_contradicts_work") and _is_called(
+        title, (result.get("isbn_titles") or [])[-1:])
 
 
 def _record_names(found: dict) -> list[str]:
@@ -296,26 +415,95 @@ def _record_names(found: dict) -> list[str]:
     return [] if title is None else title_match.names(title, subtitle)
 
 
+# What a search answer says about one edition. All of it comes from the same one.
+_NO_EDITION = {"isbn": None, "publisher": None, "publish_year": None, "page_count": None,
+               "languages": [], "cover_url": None}
+
+
+def without_edition(answer: dict) -> dict:
+    """A copy of `answer` with only what is true of every edition of the work."""
+    return {**answer, **_NO_EDITION}
+
+
+def _one_of_several(title: str, answer: dict, results: list[dict]) -> bool:
+    """Whether `results` hold two different books of the author of `answer` that
+    `title` fits equally well.
+
+    Open Library has works that are all called "Dune", and only their subtitle, or
+    that of their edition, says which book each one is. A row that is called "Dune"
+    and nothing more may then be any of them, `answer` too when it has no subtitle.
+    Two records of one book do not contradict each other, and then nothing is refused.
+    """
+    if title_match.names_a_book_of_its_own(title):
+        return False
+    named = []
+    for result in results:
+        if not (authors_svc.matches(answer.get("authors"), result.get("authors"))
+                or authors_svc.matches(result.get("authors"), answer.get("authors"))):
+            continue
+        # The work's own subtitle says it, and only without one that of its edition.
+        names = (result.get("work_title_with_subtitle"), *result.get("other_titles", ()))
+        at, name = next(((i, n) for i, n in enumerate(names)
+                         if n and title_match.names_a_book_of_its_own(n)), (None, None))
+        if name and _is_called(title, result.get("titles", ())):
+            named.append((name, at == 0, result.get("languages") or []))
+    # Two editions alone prove nothing: one book is sold with several subtitles
+    # ("A Dragon Tattoo Story").
+    return any(title_match.subtitles_contradict(a, b, same_language=_may_share_a_language(x, y))
+               for at, (a, of_a_work, x) in enumerate(named)
+               for b, of_another, y in named[at + 1:] if of_a_work or of_another)
+
+
+def _may_share_a_language(ours: list[str], theirs: list[str]) -> bool:
+    return not (ours and theirs) or bool(set(ours) & set(theirs))
+
+
 def _first_edition(doc: dict) -> dict:
     """The edition Open Library ranked first for this work, or {} without one."""
     return next(iter(objects(record(doc.get("editions")).get("docs"))), {})
 
 
-def answer_for(title: str, result: dict) -> dict | None:
+def _has_not(refused_isbn13: str | None, result: dict) -> bool:
+    return not (refused_isbn13 and refused_isbn13 in (
+        isbn_svc.canonical_isbn_pair(result.get("isbn")) or ()))
+
+
+def _is_called(title: str, names) -> bool:
+    """Whether one of `names` is `title`, or only adds an edition or a place in a series."""
+    return title_match.search_title_agrees(title, names) or any(
+        title_match.edition_agrees(title, name) for name in names if name)
+
+
+def answer_for(title: str, result: dict, *, has_author: bool = False, others=()) -> dict | None:
     """What a search `result` may tell us about a book called `title`.
 
     None when no name of its work or edition is `title`: it is another book,
     and nothing of it may be used. When only the record the ISBN came from has
     another name, it is the right work in another edition or volume, so the
-    answer comes back as a copy without its ISBN. A result that lacks the name
-    lists is judged by its `title`; an empty list agrees with nothing (G87).
+    answer comes back as a copy without its ISBN and without what else belongs
+    to that edition (`_NO_EDITION`). A result that lacks the name lists is
+    judged by its `title`; an empty list agrees with nothing (G87).
+
+    A name is `title` when it is equal, or when it only adds the edition or the
+    place in a series (`title_match.edition_agrees`). With `has_author`, which
+    says that the author was checked, an edition of the work may also have a
+    subtitle, unless that is one of `others`, the titles of the other answers.
+
+    An edition whose subtitle contradicts that of its work is filed under the wrong
+    one. It counts only for a `title` that is its full name.
     """
     fallback = [result.get("title")]
-    if not title_match.search_title_agrees(title, result.get("titles", fallback)):
+    names, edition_names = result.get("titles", fallback), result.get("isbn_titles", fallback)
+    if not _is_called(title, names):
         return None
-    if not title_match.search_title_agrees(title, result.get("isbn_titles", fallback)):
-        return {**result, "isbn": None}
-    return result
+    if result.get("edition_contradicts_work") and not title_match.search_title_agrees(
+            title, edition_names[-1:]):
+        return without_edition(result)
+    if title_match.search_title_agrees(title, edition_names) or any(
+            title_match.edition_agrees(title, name, known_work=has_author, others=others)
+            for name in edition_names[-1:]):
+        return result
+    return without_edition(result)
 
 
 def answers_for(title: str, results: list[dict], *, has_author: bool,
@@ -332,14 +520,143 @@ def answers_for(title: str, results: list[dict], *, has_author: bool,
     """
     answers = []
     for result in results:
-        answer = answer_for(title, result)
+        answer = answer_for(title, result, has_author=has_author,
+                            others=[r.get("title") for r in results if r is not result])
         if answer is None:
             if not has_author:
                 break
-        elif not (refused_isbn13 and refused_isbn13 in (
-                isbn_svc.canonical_isbn_pair(result.get("isbn")) or ())):
+        elif _has_not(refused_isbn13, answer):
             answers.append(answer)
     return answers
+
+
+def cover_without_isbn(title: str, answer: dict, lang: str) -> str | None:
+    """The cover of an `answer` for a book called `title` that has no ISBN.
+
+    Nobody chose the edition that came with the answer, and its picture may be a
+    scanned title page. The work's picture is the one readers see first on Open
+    Library, so it goes first. Open Library does not say which language it is in, so
+    the edition's goes first where it may well be a foreign one: in a search that is
+    not in English, and when only the edition has this title, as a translation does.
+    """
+    own, works = answer.get("cover_url"), answer.get("work_cover_url")
+    names = [answer.get("title"), answer.get("work_title_with_subtitle")]
+    if lang == "en" and (_is_called(title, names) or any(
+            title_match.edition_agrees(title, name, known_work=True) for name in names if name)):
+        return works or own
+    return own or works
+
+
+def _best_isbn(isbns: list[str]) -> str | None:
+    """The first ISBN-13, else the first number."""
+    return next((i for i in isbns if len(i) == 13), isbns[0] if isbns else None)
+
+
+def _cover(cover_id: int | None) -> str | None:
+    return f"https://covers.openlibrary.org/b/id/{cover_id}-M.jpg" if cover_id else None
+
+
+def _edition_details(doc: dict, edition: dict) -> dict:
+    """The `_NO_EDITION` fields of one search hit, all of one edition.
+
+    A work with a single edition is that edition, so the work's record fills what
+    the edition's leaves out, the pages too. With several, the work's fields are
+    pools, and a value from them may belong to any edition. Then only the
+    edition's own count. When it has no ISBN but the work has some, the hit keeps
+    one of those, because a book is added by it, and says nothing about the
+    edition it belongs to.
+    """
+    edition_isbns, work_isbns = texts(edition.get("isbn")), texts(doc.get("isbn"))
+    single = whole(doc.get("edition_count")) == 1
+    if not edition_isbns and work_isbns and not single:
+        return {**_NO_EDITION, "isbn": _best_isbn(work_isbns)}
+    details = {
+        "isbn": _best_isbn(edition_isbns),
+        "publisher": first_text(edition.get("publisher")),
+        "publish_year": first_whole(edition.get("publish_year")),
+        "page_count": None,
+        "languages": texts(edition.get("language")),
+        "cover_url": _cover(whole(edition.get("cover_i"))),
+    }
+    if single:
+        of_the_work = {
+            "isbn": _best_isbn(work_isbns),
+            "publisher": first_text(doc.get("publisher")),
+            "publish_year": whole(doc.get("first_publish_year")),
+            "page_count": whole(doc.get("number_of_pages_median")),
+            "languages": texts(doc.get("language")),
+            "cover_url": _cover(whole(doc.get("cover_i"))),
+        }
+        details = {name: value or of_the_work[name] for name, value in details.items()}
+    return details
+
+
+def _contradicts(doc: dict, work_names: list[str], edition: dict, edition_names: list[str]) -> bool:
+    """Whether the subtitles of a work and its edition name two different books.
+
+    An edition in another language has a translated subtitle. The record does not
+    say which language the work's is in: it is taken for that of an English edition
+    and for that of the only language the work has.
+
+    A work may have its subtitle in the title, without a colon: "Dune House Corrino"
+    with the edition "Dune: House Atreides". Such a tail can be a part of the title,
+    so there the two must have a word in common.
+    """
+    if not edition_names:
+        return False
+    if len(work_names) < 2:
+        start = edition_names[0] + " "
+        tail = work_names[0][len(start):] if work_names[0].casefold().startswith(start.casefold()) else ""
+        return bool(tail) and title_match.subtitles_contradict(
+            f"{edition_names[0]}: {tail}", edition_names[-1], same_language=False)
+    languages = set(texts(edition.get("language")))
+    return title_match.subtitles_contradict(
+        work_names[1], edition_names[-1],
+        same_language=not languages or "eng" in languages or set(texts(doc.get("language"))) == languages)
+
+
+def _search_result(doc: dict) -> dict | None:
+    """One hit of a search, or None for a record without a title."""
+    title = text(doc.get("title"))
+    if not title:
+        return None
+    edition = _first_edition(doc)
+    edition_isbns = texts(edition.get("isbn"))
+    work_names, edition_names = _record_names(doc), _record_names(edition)
+    details = _edition_details(doc, edition)
+    first_year = whole(doc.get("first_publish_year"))
+    year = details["publish_year"]
+    return {
+        "title": title,
+        # Every name the answer has, and those of the record its ISBN
+        # came from. `answer_for` reads both.
+        "titles": work_names + edition_names,
+        # Only when the work has a subtitle: which book of a series it is.
+        # An edition's name does not say that of the work.
+        **({"work_title_with_subtitle": work_names[1]} if len(work_names) == 2 else {}),
+        "isbn_titles": (edition_isbns and edition_names) or work_names,
+        "edition_contradicts_work": _contradicts(doc, work_names, edition, edition_names),
+        # For `synopsis.usable_answers`. The edition's fullest name only: an
+        # edition of "Dune: House Atreides" is also called "Dune", and that
+        # does not prove the book "Dune".
+        "other_titles": edition_names[-1:],
+        "isbns": list(dict.fromkeys(edition_isbns + texts(doc.get("isbn")))),
+        "work_key": text(doc.get("key")),
+        # author_name is a list in the search API. A bare string is
+        # not taken as a name: the book is kept without authors.
+        "authors": authors_svc.join_names(texts(doc.get("author_name"))),
+        **details,
+        # Of the work, and named so. Never stored: the year tells a person which
+        # book it is, the cover is the cover job's last choice. A year that is
+        # the edition's own, or later than it, says nothing.
+        "first_published": first_year if first_year and not (year and first_year >= year) else None,
+        "work_cover_url": _cover(whole(doc.get("cover_i"))),
+        # What the edition is called, where that is not the work's name: the add
+        # looks the ISBN up and stores the edition's title.
+        "edition_title": (edition_names[0] if edition_isbns and edition_names
+                          and not title_match.search_title_agrees(title, edition_names[:1])
+                          else None),
+    }
 
 
 async def _search(
@@ -386,54 +703,8 @@ async def _search(
         docs = objects(resp.json().get("docs"))
         results = []
         for doc in docs:
-            title = text(doc.get("title"))
-            if not title:
-                continue
-            # Prefer the best-matching edition's ISBNs (language-aware), then
-            # fall back to the work-wide pool
-            edition = _first_edition(doc)
-            edition_isbns = texts(edition.get("isbn"))
-            isbns = edition_isbns or texts(doc.get("isbn"))
-            work_names, edition_names = _record_names(doc), _record_names(edition)
-            # Prefer ISBN-13 (starts with 978/979)
-            isbn = None
-            for i in isbns:
-                if len(i) == 13:
-                    isbn = i
-                    break
-            if not isbn and isbns:
-                isbn = isbns[0]
-
-            cover_url = None
-            cover_i = whole(doc.get("cover_i"))
-            if cover_i:
-                cover_url = f"https://covers.openlibrary.org/b/id/{cover_i}-M.jpg"
-
-            results.append({
-                "title": title,
-                # Every name the answer has, and those of the record its ISBN
-                # came from. `answer_for` reads both.
-                "titles": work_names + edition_names,
-                # Only when the work has a subtitle: which book of a series it is.
-                # An edition's name does not say that of the work.
-                **({"work_title_with_subtitle": work_names[1]} if len(work_names) == 2 else {}),
-                "isbn_titles": (edition_isbns and edition_names) or work_names,
-                # For `synopsis.usable_answers`. The edition's fullest name only: an
-                # edition of "Dune: House Atreides" is also called "Dune", and that
-                # does not prove the book "Dune".
-                "other_titles": edition_names[-1:],
-                "isbns": list(dict.fromkeys(edition_isbns + texts(doc.get("isbn")))),
-                "work_key": text(doc.get("key")),
-                "languages": texts(doc.get("language")),
-                # author_name is a list in the search API. A bare string is
-                # not taken as a name: the book is kept without authors.
-                "authors": authors_svc.join_names(texts(doc.get("author_name"))),
-                "publish_year": whole(doc.get("first_publish_year")),
-                "publisher": first_text(doc.get("publisher")),
-                "cover_url": cover_url,
-                "isbn": isbn,
-                "page_count": whole(doc.get("number_of_pages_median")),
-            })
+            if found := _search_result(doc):
+                results.append(found)
         if not results:
             return provider_result.no_match("openlibrary", status=resp.status_code)
         return provider_result.found("openlibrary", results, status=resp.status_code)

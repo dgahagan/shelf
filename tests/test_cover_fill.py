@@ -484,7 +484,7 @@ def _searches(monkeypatch, item_id, act=_nothing, isbn=HIT, url=URL):
     """The title search runs `act(item_id)`, then answers `isbn` and `url`."""
     asked = []
 
-    async def fake(title, authors, client):
+    async def fake(title, authors, client, **_):
         asked.append(title)
         act(item_id)
         return isbn, url
@@ -821,7 +821,7 @@ def _title_search(monkeypatch, answers=lambda title: None):
     """The title search answers `answers(title)` as the cover URL; returns the titles asked."""
     asked = []
 
-    async def search(title, authors, client):
+    async def search(title, authors, client, **_):
         asked.append(title)
         return None, answers(title)
 

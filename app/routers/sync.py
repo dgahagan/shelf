@@ -13,7 +13,7 @@ from app.features import require_feature
 from app import household
 from app.config import HTTP_TIMEOUT
 from app.database import get_db, get_setting
-from app.services import audiobookshelf, item_write, stored_credential
+from app.services import audiobookshelf, item_write, sendable, stored_credential
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +73,8 @@ async def test_audiobookshelf(request: Request):
     url_err = _validate_abs_url(url)
     if url_err:
         return {"ok": False, "message": url_err}
+    if why := sendable.problem(token):
+        return {"ok": False, "message": why}
 
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -101,6 +103,8 @@ async def list_abs_libraries():
         token = get_setting(db, "abs_token")
     if not url or not token:
         return {"ok": False, "message": i18n.gettext("Audiobookshelf is not configured")}
+    if why := sendable.problem(token):
+        return {"ok": False, "message": why}
 
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
@@ -224,6 +228,8 @@ async def cleanup_excluded_libraries():
     if excluded:
         if not url or not token:
             return {"ok": False, "message": i18n.gettext("Audiobookshelf is not configured")}
+        if why := sendable.problem(token):
+            return {"ok": False, "message": why}
         try:
             async with httpx.AsyncClient(timeout=60) as client:
                 for lib_id in excluded:

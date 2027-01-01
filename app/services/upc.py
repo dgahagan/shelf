@@ -2,6 +2,8 @@
 
 import re
 
+from app.services import isbn
+
 
 def normalize_barcode(raw: str) -> str:
     return re.sub(r"[^0-9]", "", raw.strip())
@@ -98,3 +100,28 @@ def canonical_retail_barcode(value: str | None) -> tuple[bool, str | None]:
             return False, None
         return True, code
     return False, None
+
+
+_TEN_OR_MORE = re.compile(r"[0-9]{9,}[0-9Xx]$")
+_BEGINS_WITH_A_DAY = re.compile(r"(?:1[6-9]|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
+
+
+def code_at_the_end(text: str | None) -> str | None:
+    """The barcode or ISBN that a text is or ends in: a scan that went into the wrong field.
+
+    Only digits in one run, as a scanner sends them, with a right check digit: EAN-13
+    or UPC-A, alone or with an add-on of 2 or 5, and ISBN-10. EAN-8 is left out, or
+    every tenth day written as 20270101 would be one. A run of up to 12 digits that
+    begins with a day is a number of its own. `isWholeCode` in scan-queue.js is the
+    same rule.
+    """
+    run = _TEN_OR_MORE.search((text or "").strip())
+    if not run or (len(run[0]) <= 12 and _BEGINS_WITH_A_DAY.match(run[0])):
+        return None
+    for length, check in ((18, validate_ean13), (15, validate_ean13), (13, validate_ean13), (12, validate_upc),
+                          (17, validate_upc), (14, validate_upc), (10, isbn.validate_isbn10)):
+        code = run[0][-length:]
+        carrier = code[:13 if check is validate_ean13 else 12]
+        if len(code) == length and (code.isdigit() or length == 10) and check(carrier):
+            return code
+    return None

@@ -1607,7 +1607,7 @@ class TestUpdateKeepsThePhotoIntakeSource:
 
         downloads = []
 
-        async def _search(title, author, client, *, lang="en"):
+        async def _search(title, author, client, **_):
             return [{"title": "Dune", "authors": "Frank Herbert", "isbn": self.REFUSED,
                      "cover_url": None}]
 

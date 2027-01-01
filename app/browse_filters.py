@@ -213,6 +213,13 @@ def _lent_out(value):
     return "i.id IN (SELECT item_id FROM checkouts_live WHERE checked_in IS NULL)", []
 
 
+def _borrowed(value):
+    """What the library has from somebody else now (#368), owned too or not."""
+    if value != "1":
+        return None
+    return "i.id IN (SELECT item_id FROM borrowings_live WHERE returned_on IS NULL)", []
+
+
 def _tag(value):
     return (
         "i.id IN (SELECT it.item_id FROM item_tags it "
@@ -433,6 +440,7 @@ FILTERS: tuple[BrowseFilter, ...] = (
     BrowseFilter("rating", prefix=N_("Rating"), condition=_rating),
     BrowseFilter("owned", label=N_("Owned"), condition=_owned),
     BrowseFilter("lent_out", label=N_("Lent Out"), condition=_lent_out),
+    BrowseFilter("borrowed", label=N_("Borrowed"), condition=_borrowed),
     BrowseFilter("tag", prefix=N_("Tag"), condition=_tag),
     # Set from an item page's author link; a hidden control, since hundreds
     # of authors make no usable dropdown. The chip shows the author's name

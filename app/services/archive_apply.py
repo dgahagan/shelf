@@ -9,7 +9,7 @@ from functools import partial
 from pathlib import Path
 
 from app import household, live_user
-from app.services import archive_borrowers
+from app.services import archive_borrowed, archive_borrowers
 from app.services import archive_format
 from app.services import archive_history
 from app.services import archive_match
@@ -459,7 +459,6 @@ def normalize_selection(selection: dict | None = None) -> dict:
 
 
 
-
 _COUNTERS = ("imported", "restored_count", "trashed", "updated", "skipped",
              "drifted", "covers_installed", "covers_replaced")
 
@@ -808,6 +807,7 @@ def apply_plan(db, reader: archive_reader.ArchiveReader, plan: dict, selection: 
     # matched items would duplicate history on every re-import.
     archive_history._merge_reads(run)
     archive_history._merge_checkouts(run)
+    archive_borrowed.merge_borrowings(run)
     archive_history._merge_valuation_history(run)
 
     return {

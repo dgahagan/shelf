@@ -9,6 +9,7 @@ import ast
 import pathlib
 
 import pytest
+import respx
 
 from app.database import get_db
 from tests.conftest import _insert_item, _insert_location
@@ -39,6 +40,7 @@ READERS = {
         ("POST", "/api/store/queue", (400, {"error": "Invalid JSON body"}))],
     ("tags", "bulk_tags"): [("POST", "/api/items/bulk-tags", INVALID_IDS)],
     ("digitization", "set_bulk_digitization"): [("POST", "/api/digitization/bulk", INVALID_IDS)],
+    ("borrowings", "bulk_borrowed"): [("POST", "/api/borrowings/bulk", INVALID_IDS)],
     ("duplicates", "_ids"): [("POST", "/api/duplicates/dismiss", INVALID_200),
                              ("DELETE", "/api/duplicates/dismiss", INVALID_200)],
     ("account", "test_hardcover_token"): [
@@ -126,11 +128,13 @@ def test_an_odd_value_inside_is_never_a_500(admin_client, db, monkeypatch, odd):
     item = _insert_item(db, location_id=loc)
     db.commit()
     base = {"item_ids": [item], "keep_id": item, "merge_ids": [item + 1]}
-    for key in _KEYS:
-        content = json.dumps({**base, key: odd}).encode()
-        for method, path, _ in ROUTES:
-            r = _send(admin_client, method, path.format(loc=loc), content)
-            assert r.status_code < 500, (path, key, r.text[:200])
+    with respx.mock(assert_all_called=False) as providers:
+        providers.get(host__in=["api2.isbndb.com", "api.themoviedb.org"]).respond(401, json={})
+        for key in _KEYS:
+            content = json.dumps({**base, key: odd}).encode()
+            for method, path, _ in ROUTES:
+                r = _send(admin_client, method, path.format(loc=loc), content)
+                assert r.status_code < 500, (path, key, r.text[:200])
 
 
 BAD_IDS = {"true": "true", "infinity": "Infinity", "text": '"12"', "long": "9" * 30,

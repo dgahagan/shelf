@@ -557,12 +557,10 @@ class TestAbsSettingsPage:
         assert (resp.status_code, resp.headers["location"]) == (303, "/settings")
         assert "hx-redirect" not in resp.headers
 
-    def test_only_this_card_and_the_vision_card_are_sent_by_htmx(self, admin_client):
+    def test_every_key_form_is_sent_by_htmx_and_only_this_card_judges_addresses_itself(self, admin_client):
         page = admin_client.get("/settings").text
         forms = re.findall(r'<form action="/api/settings(?:/vision)?"[^>]*>', page)
-        kept = [f for f in forms if "hx-post" in f]
-        assert len(kept) == 2 and all("data-keep-edits" in f for f in kept)
-        assert len(forms) > 2
+        assert len(forms) > 2 and all("hx-post" in f and "data-keep-edits" in f for f in forms)
         assert sum("novalidate" in f for f in forms) == 1
 
     @pytest.mark.parametrize("query", ["abs_url_error=other", "abs_public_url_error=token_needed",

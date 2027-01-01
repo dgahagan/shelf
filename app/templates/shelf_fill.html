@@ -90,7 +90,7 @@
         </div>
     </div>
 
-    <form id="shelf-fill-form" hx-post="{{ base_path }}/api/shelf-fill/scan" hx-target="#shelf-fill-results" hx-swap="afterbegin" data-after-request="clear-scan-input" data-scan-queue data-scan-owner="{{ page_drawn_for }}">
+    <form id="shelf-fill-form" hx-post="{{ base_path }}/api/shelf-fill/scan" hx-target="#shelf-fill-results" hx-swap="afterbegin" data-after-request="clear-scan-input" data-scan-queue data-copy-prefix="{{ copy_prefix }}" data-scan-owner="{{ page_drawn_for }}">
         {# A default button, visually hidden: Enter in the barcode field submits a
            form implicitly only while it has a single text field or has a
            submit button. The Default tags field is a second text field, so

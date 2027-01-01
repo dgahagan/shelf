@@ -25,12 +25,17 @@ before that is not part of it.
 
 Click into the barcode field before you scan in these cases:
 
-- You are in a text field, such as **Default tags** or the title search. The code
-  would be typed there.
+- You are in the title search. The code would be typed there.
 - A list still has the focus, because you chose with the keyboard or left the
   choice as it was.
 - The code starts with a small `s` or `b`, as a copy barcode of your own might.
   Outside a field those two keys open Scan and Browse.
+
+In **Default tags** or a field of a card or form, an ISBN, EAN, UPC or Shelf's own
+copy label is taken as a new scan, and the field keeps its text. Shelf knows such a code by
+its check digit or form. Any other code, such as an eight-digit one or a copy barcode
+of your own, stays in the field as text. The barcode field of **Add by hand** keeps what you
+scan there.
 
 You do not have to wait for a result before the next scan: see
 [Scanning faster than Shelf answers](#scanning-faster-than-shelf-answers).
@@ -137,8 +142,9 @@ publisher, year, type and code, and the location, tags and status it would get.
 (In **Wishlist** mode it names no location, as the page has no location field there.)
 If Shelf filed it as another type than you picked, the card says so. If TMDb, IGDB,
 MusicBrainz or BoardGameGeek did not answer, the card names it, so you can cancel and
-scan again later. **Nothing is
-added until you press Add.** Shelf does not look the item up a second time, so you
+scan again later. A CD, record or cassette has a picture when MusicBrainz says that
+there is a front cover. If there is none, or it does not load, the card shows a **?**.
+**Nothing is added until you press Add.** Shelf does not look the item up a second time, so you
 get what the card shows. The card does not list what a book gets because it joins a
 series: the [tags of the series](series.md#tags-for-a-whole-series) and its
 [default location](series.md#default-location-for-a-series).
@@ -375,7 +381,11 @@ pre-ISBN books, retro game cartridges, discs with a scuffed UPC:
 
 - **Books** — Open Library search; pick an edition from the results and add
   it directly. The preferred language set in Settings → Library → Collection
-  ranks matching editions first.
+  ranks matching editions first. Year, publisher, cover and ISBN on a card are
+  those of one edition. **Add** looks the book up by that ISBN. Open Library sometimes
+  has two records for one ISBN, and then the year or the cover can differ from the
+  card. If the book is older than this edition, the card also says
+  when it was **First published**; that year is not stored.
 - **Movies and TV** — TMDb title search (needs a TMDb key). Results come in
   two groups, **Films** and **TV series**. A film you add gets its director
   and runtime too. A series row has a **Seasons** button instead of **Add**:
@@ -932,7 +942,8 @@ again in Add mode (for a wishlist item), or open the item's edit form and
 tick **I own this item**. Then add copies.
 
 Do not scan a wishlist item in Add mode if you only borrowed it: it would count as
-bought. Open it and tick **Borrowed** instead. An item you already noted as
+bought. Open it and tick **Borrowed** instead. If you did scan it, the card *Now owned*
+has a link, **Borrowed, not bought?**, to its edit form. An item you already noted as
 [borrowed](lending.md#what-you-borrowed) stays borrowed when you scan it
 in Add mode, also if it is on your wishlist. The card names the lender. If you bought
 it, open the edit form and tick **I own this item**.

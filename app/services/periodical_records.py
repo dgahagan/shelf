@@ -356,10 +356,10 @@ def issues_to_ask_about(db, *, title: str | None, issn: str | None, entry: dict,
 
     Those without a barcode, and scanned ones that `could_be_scanned_again`. Each
     has `asks`: whether it can be this issue, so that the confirm needs an answer.
-    Last come those in Trash (`trashed`), by the narrow rule for both kinds.
+    Newest first; last come those in Trash (`trashed`), by the narrow rule for both kinds.
     """
     asked = []
-    for row in _issues_near(db, title=title, issn=issn):
+    for row in newest_first(_issues_near(db, title=title, issn=issn)):
         if row["barcode_ean"]:
             row["asks"] = could_be_scanned_again(entry, row, supplement)
             if not row["asks"]:
@@ -368,7 +368,7 @@ def issues_to_ask_about(db, *, title: str | None, issn: str | None, entry: dict,
             row["asks"] = not contradicts(entry, row)
         asked.append(row)
     return asked + [
-        {**row, "asks": True} for row in _issues_near(db, title=title, issn=issn, trashed=True)
+        {**row, "asks": True} for row in newest_first(_issues_near(db, title=title, issn=issn, trashed=True))
         if could_be_scanned_again(entry, row, supplement)]
 
 
@@ -480,7 +480,7 @@ def _issues_near(db, *, title: str | None, issn: str | None, trashed: bool = Fal
     join = ("JOIN items i ON i.id = pi.item_id AND i.household_id = (SELECT household_id FROM temp._scope) "
             "AND i.deleted_at IS NOT NULL" if trashed else "JOIN items_live i ON i.id = pi.item_id")
     return [{**row, "trashed": trashed} for publication_id in wanted for row in db.execute(
-        f"SELECT pi.*, i.title, i.source, i.subtitle AS theme, {lists.WISHLISTED_SQL} AS wished, "
+        f"SELECT pi.*, i.title, i.source, i.publish_year, i.subtitle AS theme, {lists.WISHLISTED_SQL} AS wished, "
         f"l.name AS location_name FROM periodical_issues pi {join} "
         "LEFT JOIN locations_live l ON l.id = i.location_id "
         "WHERE pi.publication_id = ? "
@@ -648,14 +648,17 @@ def issues_for_publication(db, publication_id: int) -> list[dict]:
         "ORDER BY pi.item_id",
         (publication_id,),
     ).fetchall()
-    issues = [dict(row) for row in rows]
+    return newest_first([dict(row) for row in rows])
+
+
+def newest_first(issues: list[dict]) -> list[dict]:
+    """The issues in the order of a publication's page: by time, then volume and number as numbers."""
     set_times(issues)
 
     def figure(text):
         return int(text) if text.isdecimal() else -1
 
-    issues.sort(reverse=True, key=lambda issue: (
+    return sorted(issues, reverse=True, key=lambda issue: (
         issue["in_time"], figure(issue["in_volume"]), figure(_part(issue, "issue_number")),
         _part(issue, "issue_number"), issue["issue_date"] or "",
         figure(comparable_volume(issue)), issue["item_id"]))
-    return issues

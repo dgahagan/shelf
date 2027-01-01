@@ -1,0 +1,90 @@
+{
+ "numFound": 2,
+ "start": 0,
+ "docs": [
+  {
+   "author_name": [
+    "Frank Herbert"
+   ],
+   "cover_i": 11481354,
+   "first_publish_year": 1965,
+   "isbn": [
+    "0575068566",
+    "8466353771",
+    "9780340960196"
+   ],
+   "key": "/works/OL893414W",
+   "language": [
+    "heb",
+    "por",
+    "dut"
+   ],
+   "number_of_pages_median": 605,
+   "publisher": [
+    "Berkley",
+    "Клуб Сімейного Дозвілля",
+    "Penguin Publishing Group"
+   ],
+   "title": "Dune",
+   "editions": {
+    "numFound": 8,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL24235819M",
+      "title": "Der Wüstenplanet",
+      "cover_i": 6390607,
+      "language": [
+       "ger"
+      ],
+      "publisher": [
+       "Wilhelm Heyne Verlag"
+      ],
+      "format": [
+       "Paperback"
+      ],
+      "publish_date": [
+       "2001"
+      ],
+      "publish_year": [
+       2001
+      ],
+      "isbn": [
+       "9783453186835",
+       "3453186834"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cover_i": 10521354,
+   "isbn": [
+    "9783453020924",
+    "3453020928"
+   ],
+   "key": "/works/OL23671724W",
+   "title": "Der Wüstenplanet",
+   "editions": {
+    "numFound": 1,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "key": "/books/OL31445960M",
+      "title": "Der Wüstenplanet",
+      "cover_i": 10521354,
+      "format": [
+       "paperback"
+      ],
+      "isbn": [
+       "9783453020924",
+       "3453020928"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

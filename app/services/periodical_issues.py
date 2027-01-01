@@ -19,8 +19,12 @@ from datetime import date
 from typing import NamedTuple
 
 from app import i18n
-from app.services import item_add, periodical_records, series_defaults, word_search
+from app.services import item_add, periodical_records, series_defaults, upc, word_search
 from app.services.item_write import insert_item, update_item_fields
+
+#: The years an issue date can have. The first journals are of 1665, and an issue is
+#: often dated some months ahead.
+OLDEST_YEAR, YEARS_AHEAD = 1600, 2
 
 
 @dataclass(frozen=True)
@@ -80,16 +84,34 @@ def title_of(publication: str, issue: Issue) -> str:
     return f"{publication.strip()} — {name}" if name else publication.strip()
 
 
-def check_typed(issue: Issue) -> None:
-    """Refuse (`ValueError`) an issue typed by hand that names nothing or has a wrong date."""
+def check_typed(issue: Issue, stored: Issue | None = None) -> None:
+    """Refuse (`ValueError`) an issue typed by hand that names nothing or has a wrong part."""
     if not issue.is_named:
         raise ValueError(i18n.gettext("Enter a volume, an issue number or a date."))
-    if issue.issue_date:
-        try:
-            if date.fromisoformat(issue.issue_date).isoformat() != issue.issue_date:
-                raise ValueError
-        except ValueError:
-            raise ValueError(i18n.gettext("The issue date is not a valid date.")) from None
+    check_parts(issue, stored)
+
+
+def check_parts(issue: Issue, stored: Issue | None = None) -> None:
+    """Refuse (`ValueError`) a wrong date, and a barcode in a part of the issue: a scanner
+    types into the field that has the cursor. What is `stored` already may stay."""
+    for part in ("volume", "issue_number", "issue_date", "cover_date_label"):
+        value = getattr(issue, part)
+        code = upc.code_at_the_end(value)
+        if code and not (stored and getattr(stored, part) == value):
+            raise ValueError(i18n.gettext(
+                "%(code)s is a barcode or an ISBN, not a part of this issue. Remove it, and scan it in the barcode field. "
+                "If it is the real number of this issue, put a hyphen in it.")
+                % {"code": code})
+    if not issue.issue_date or (stored and stored.issue_date == issue.issue_date):
+        return
+    try:
+        day = date.fromisoformat(issue.issue_date)
+        if day.isoformat() != issue.issue_date:
+            raise ValueError
+    except ValueError:
+        raise ValueError(i18n.gettext("The issue date is not a valid date.")) from None
+    if not OLDEST_YEAR <= day.year <= date.today().year + YEARS_AHEAD:
+        raise ValueError(i18n.gettext("The year of the issue date cannot be right: %(year)s.") % {"year": day.year})
 
 
 def choice_of(row: dict) -> str:
@@ -347,6 +369,8 @@ def edit_issue(db, item, issue: Issue, *, title: str, issn: str | None, publishe
     title and the year follow the issue only while Shelf made them (`_follow`).
     """
     before = periodical_records.issue_of(db, item["id"])
+    old = _stored(before) if before else Issue()
+    check_typed(issue, old)
     if before and drawn_title:
         if title == drawn_title:
             title = before["publication_title"]
@@ -354,7 +378,6 @@ def edit_issue(db, item, issue: Issue, *, title: str, issn: str | None, publishe
             issn = before["issn"]
     publication_id = _publication_after_edit(
         db, before, title=title, issn=issn, publisher=(publisher or "").strip() or None, language=language)
-    old = _stored(before) if before else Issue()
 
     if not before or before["publication_id"] != publication_id or old != issue:
         twin = periodical_records.find_duplicate_issue(

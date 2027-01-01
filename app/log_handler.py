@@ -1,8 +1,9 @@
-"""Logging plumbing: the SQLite log handler, and the credential-redacting filter."""
+"""Logging plumbing: the SQLite log handler, and what keeps credentials out of log lines."""
 
 import logging
 import re
 import time
+import traceback
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
@@ -163,6 +164,73 @@ def _redact_token_path(value):
     if isinstance(value, str):
         return _TOKEN_PATH_RE.sub("\\1…", value)
     return value
+
+
+# Errors of the HTTP library whose text quotes what it was given: a header, an
+# address (a proxy's with its password too), or the address of a request with the
+# key in its query. Every other error keeps its text: "certificate has expired"
+# is what a person needs to read.
+_QUOTING_ERRORS = frozenset({"LocalProtocolError", "InvalidURL", "HTTPStatusError"})
+_HTTP_LIBRARIES = frozenset({"httpx", "httpcore", "h11"})
+_LEFT_OUT = "(text left out, it can hold a key)"
+
+
+def _quotes_its_input(exc) -> bool:
+    kind = type(exc)
+    return kind.__name__ in _QUOTING_ERRORS and kind.__module__.split(".")[0] in _HTTP_LIBRARIES
+
+
+def _chain(exc):
+    """`exc`, and every error behind it or inside its group, each once."""
+    todo, seen = [exc], set()
+    while todo:
+        one = todo.pop()
+        if one is None or id(one) in seen:
+            continue
+        seen.add(id(one))
+        yield one
+        todo += [one.__cause__, one.__context__, *getattr(one, "exceptions", ())]
+
+
+def _quiet(record: logging.LogRecord) -> None:
+    args = record.args
+    if isinstance(args, tuple) and any(_quotes_its_input(a) for a in args):
+        record.args = tuple(type(a).__name__ if _quotes_its_input(a) else a for a in args)
+    if not record.exc_info or record.exc_info[1] is None:
+        return
+    # With the errors behind each: "Invalid port" comes from an `int()` that quotes it too.
+    quoted = {line for exc in _chain(record.exc_info[1]) if _quotes_its_input(exc)
+              for behind in _chain(exc) for line in str(behind).splitlines() if line.strip()}
+    if quoted:
+        # Every formatter uses `exc_text` when it is there, and makes its own if not.
+        text = "".join(traceback.format_exception(*record.exc_info)).rstrip("\n")
+        for line in sorted(quoted, key=len, reverse=True):
+            text = text.replace(line, _LEFT_OUT)
+        record.exc_text = text
+
+
+def quiet_http_errors() -> None:
+    """Keep the text of an HTTP error that quotes its input out of every log line.
+
+    Done where records are made, not in a filter: a filter sees only its own
+    logger or handler, and the server's log, the container's and `log_entries`
+    have one each. It changes the record, never drops it, and never raises. A
+    second call changes nothing.
+    """
+    make = logging.getLogRecordFactory()
+    if getattr(make, "quiet_http_errors", False):
+        return
+
+    def factory(*args, **kwargs):
+        record = make(*args, **kwargs)
+        try:
+            _quiet(record)
+        except Exception:
+            record.exc_info = record.exc_text = None  # rather no traceback than a key
+        return record
+
+    factory.quiet_http_errors = True
+    logging.setLogRecordFactory(factory)
 
 
 class TokenPathAccessFilter(logging.Filter):

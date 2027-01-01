@@ -2238,6 +2238,17 @@ to Trash or left during the loan (`gone_copies`), which a restore would bring ba
 copy also refuses a merge with an owned record (`item_merge.hides_borrowed_copy`). The edit
 form decides by what it was drawn with (`borrowing_id`, `newest_borrowing_id`, `original_owned`, `original_location_id`, `original_lender`, `original_borrowed_due`):
 a stale form neither opens, ends nor buys a loan that somebody changed since.
+The browser's Back fills a fresh form with the old values, and then an old location would
+look like a new choice. So when a save ended the loan, `redrawSavedForm` (`static/js/item_edit.js`)
+keeps the browser from restoring the location.
+
+Browse's bulk edit (`POST /api/borrowings/bulk`, editor and up, rules in
+`services/borrowings_bulk.py`) never turns an owned item into a borrowed one without the
+explicit `not_owned`, never changes the lender of an open loan, and starts a loan only for
+a name. It answers with what it left alone and why. A trashed item keeps its loan, which no
+list and no reminder reads; only the Trash page shows it (`open_in_trash`). The archive
+carries `borrowings` without `recorded_by` and `soon_sent_for`, and an import writes them
+for created items only (`archive_borrowed.py`).
 
 **Borrow requests: approval is the loan.** A `borrow_requests` row is one
 viewer's ask for one item: a direct tenant table whose `household_id` is the
@@ -2546,7 +2557,7 @@ before its first write, and the preview names the platform; `skip` and
 An item's `contents` (the articles of an issue) are a key of its record, checked in
 the preflight. A new item gets them, and a matched one only when it has none.
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
-`game_platforms`), so a table it does not name is not carried: `item_links`, `borrowings`,
+`game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
 periodical tables, `borrow_requests`, `saved_searches`, `trip_items` and
 `item_tags_removed` travel only in a
@@ -3493,6 +3504,10 @@ functions are `items_book_scan.file_book`, `items_game_scan.file_game`,
 `items_film_scan.file_film`, `items_music_scan.file_scan`, `items_board_games._file_game`
 and `scan_check._buy`; their arguments must survive JSON. A music release too large for
 a ticket gets the choice card with that one release, whose pick looks it up again.
+The browser loads the card's picture from the provider itself
+(`scan_check.cover_address`, allow-listed hosts only). For music the address is the Cover
+Art Archive's small front image, built by `musicbrainz.front_cover_url` when the release
+lookup says `cover-art-archive.front`. It costs the server no request.
 
 UPCs go to **UPC Item DB** (`services/upcitemdb.py`) for a retail product,
 then TMDb (film or TV), IGDB (game) or MusicBrainz (music). The endpoint is
@@ -3911,8 +3926,9 @@ must match first (`authors.matches`), wherever the item has one.
 
 | Taken from the answer | Belongs to | What it must prove | Where |
 |---|---|---|---|
-| ISBN | an edition | the record the ISBN came from has the item's title, equal | `openlibrary.answer_for` |
-| Publisher, year, pages, language, author, cover | the work | one name of the work or the edition is the item's title, equal | `openlibrary.answer_for` |
+| ISBN, publisher, year, pages, language, cover | one edition, the same for all | the record the ISBN came from has the item's title, and its subtitle does not contradict the work's | `openlibrary.answer_for` |
+| Author, and the work's cover (`openlibrary.cover_without_isbn` says when) | the work | one name of the work or the edition is the item's title | `openlibrary.answer_for` |
+| Anything of the two rows above | | the answers do not hold several books of the author that the title fits | `openlibrary.find_book` |
 | All details, found by a printed ISBN | the edition in the photo | the title agrees, and no other volume is named in title or subtitle, by Hardcover's added record either | `title_match.titles_agree`, `record_names_another_volume` |
 | Synopsis | the work | an ISBN in common, or a name of the book | `synopsis.usable_answers` |
 
@@ -4373,22 +4389,116 @@ record with a subtitle has two names):
 - none equal: the answer is refused whole. When this happens to every answer by
   the row's author, the row is reported as declined.
 - one equal, but none of the record the ISBN came from: the right work in
-  another edition or volume, so the details are used and the ISBN is not. That
-  record is the edition when it has both an ISBN and a title, otherwise the work.
+  another edition or volume, so only what is true of the work is used: its
+  author, and its cover. That record is the edition when it has both an ISBN and
+  a title, otherwise the work.
 - one equal there too: accepted.
 
 `title_match.search_title_agrees` decides "equal": the folded titles with roman
 numerals as digits, or the same with English number words as digits ("1984" is
 *Nineteen Eighty-Four*). It is equality and not `titles_agree`, whose near match
 and subtitle rule would accept *Aliens* for "Alien" and *Dune: House Atreides*
-for "Dune". It fails closed. `_search_isbn_for_item` applies the same two checks
+for "Dune". Where it says no, `title_match.edition_agrees` is asked about a name that
+only adds something to the row's title, or leaves something out. The main titles must
+be equal by the same rule, and the addition may be an edition or a format in brackets,
+or the place in a series with a name of its own ("Children of Dune (Dune Chronicles,
+Book 3)"). A name of the **edition** may also have a subtitle that the row lacks, or
+the other way round, because the work already has the row's title; the author must
+have been checked, and the subtitle must not be the title of another answer. Refused
+stay a volume without a series name, two volumes that differ, a number in a series
+named like the book ("Saga (Saga, Book 2)"), a box, and a book about the book. Both
+rules fail closed. `_search_isbn_for_item` applies the same two checks
 for the cover queue, CSV imports and the retry button.
 
-Both callers go through `openlibrary.answers_for`. With an author, the answers
+**Two records can share a title and be two books.** Open Library has works by one
+author that are all called "Dune", and an edition *Dune: House Atreides* filed under
+the work "Dune House Corrino". Two rules refuse an ISBN there. Both compare
+subtitles with `title_match.subtitles_contradict`:
+
+- `answer_for` drops the edition's details when its subtitle and the work's name two
+  books, unless the row's title is the edition's full name. A translated edition has
+  a translated subtitle. So an edition that is not in English, of a work that has
+  other languages too, is dropped only when the two have a word in common.
+- `find_book` refuses an answer when the answers by its author hold two different
+  books called like the row, and the row names no subtitle or volume
+  (`_one_of_several`). Nothing of it is used, its cover neither: it may be that of
+  the other book. At least one of the two subtitles must be a work's own. Those of
+  editions alone prove nothing, because one book is sold with several. A second
+  record of the same book has no contradicting subtitle and costs nothing.
+
+**ISBN, publisher, year, language and cover come from one edition.** A search
+answers works, and the work's `publisher`, `isbn` and `language` are pools over
+all its editions. So `_search` also asks for the publisher, year, language and
+cover of the one edition that Open Library returns with each work (`editions`),
+and `_edition_details` takes them all from there. It costs no request.
+
+- Open Library prefers a scanned edition, often one from before ISBNs. The search
+  therefore asks for works and editions with an ISBN (`isbn=*`). Only when that
+  gives no answer does a second search ask without it, for a book that never had
+  one. The synopsis lookup stores no edition and never asks for an ISBN.
+- What the edition does not say stays empty. A work with a single edition is that
+  edition, so there the work's record fills the gaps. No field gives an edition's
+  pages, so only such a work has a number of pages.
+- An edition without an ISBN, of a work with several that has some: the answer
+  keeps one of those ISBNs and says nothing else of its edition.
+- Photo Intake keeps an ISBN read from the photo. Then an answer with another
+  ISBN gives the author and the cover only.
+- The cover job takes the edition's picture first for an item that has an ISBN. For
+  one without, nobody chose the edition, and its picture may be a scanned title
+  page, so the work's goes first (`cover_without_isbn`). Open Library does not say
+  which language that one is in. In a search that is not in English, or when only
+  the edition has the item's title, the edition's stays first.
+- The work's year is `first_published`. The title search shows it under that name
+  and nothing stores it. An edition with another name than the work is shown by
+  its own (`edition_title`), because **Add** looks the ISBN up and stores that one.
+
+Hardcover's ISBN lookup and its library import take the year from the edition's
+date too. `release_year`, the year of the book's first edition, stands in only
+where the edition has no date. Its *search* still gives a work: **Add to Wishlist**
+in Discover stores the first ISBN of the book beside the work's year and pages.
+
+Both callers go through `openlibrary.find_book`, which asks the questions above and
+applies the author check and `answers_for`. With an author, the answers
 after a refused one are still tried. **Without an author the search ends at the
 first answer refused by its title.** Seen live: "Война и мир" was answered first
 by the novel under a double title, which is refused, and then by lectures about
 it, which differ only in the subtitle. Only an author could tell those apart.
+
+**A title in another form is asked about last.** When both searches gave nothing,
+and the row has an author, `_in_another_form` reads the same answers again with
+`title_forms.is_form_of`. Only when that gives nothing either does a third search ask
+a shorter question (`title_forms.shorter`): without the brackets at the end, without
+the name of a volume, or "Naruto 1" for "Naruto, Vol. 1". Its answers are judged by
+the whole title, by the strict rules first. So a row that the strict rules find gets
+the same answer as before and sends nothing more. `is_form_of` accepts:
+
+- the same volume of the same series. "Vol.", "Volume" and "Tome" are one kind, "Book"
+  and "Part" are others, and a number alone fits any, unless the answers hold both a
+  "Vol. 1" and a "Book 1". A volume name has to be the same on both sides. An edition
+  without one is taken for a row with one only if no other answer is that volume.
+- the title behind the name of its series, when the answer's own names mention that
+  series or another answer has its name as the title.
+- "The Hunger Games (The Hunger Games, #1)" for a book with that title. Number 2 of
+  such a series is not taken, and neither is a book whose parts are among the answers:
+  *The Lord of the Rings* is no first book.
+
+There is no list of words that make another book ("Compendium", "Coloring Book",
+"Includes Vols. 1, 2 & 3"), because it would never end. Any addition refuses the
+edition, unless it is a note about the series or a format in `_HARMLESS`. The price is
+that "One Piece Volume 14: Baroque Works" is not found for "One Piece, Vol. 14".
+
+An edition that is not in the search language is left out here. When Open Library does
+not name the language, the ISBN has to come from where the language is spoken, and the
+word for the volume must not be foreign ("Tome 1"). `best_answer` picks among the
+answers of `find_book`, for Photo Intake and the missing covers alike: the first in the
+search language, or else the first. An author in another
+script counts as the row's (`authors.in_another_script`): Open Library was asked for
+"Masashi Kishimoto" and answers with "岸本斉史", because it knows both names and shows
+one. `authors.matches` can only say no to that.
+
+The synopsis lookup asks Open Library the shorter question too. Its own rules judge the
+answers (`usable_answers`), and `is_form_of` is asked when they leave none. The language
+does not matter there, because the text belongs to the work.
 
 **A refused printed ISBN stays refused.** When the ISBN lookup names another
 book or volume, the row counts as declined whatever the title search finds next,
@@ -4492,14 +4602,20 @@ its reason.
 - **Completed: stamp.** Every listing was read. Errors on single items do not
   change this, and neither does having no library to list.
 
-**A failed Audiobookshelf pass backs off** (`_Backoff` in
-`app/main.py`). The first failure is retried at the next poll. Further
+**A failed Audiobookshelf pass backs off** (`Backoff` in
+`app/services/retry_wait.py`). The first failure is retried at the next poll. Further
 failures in a row wait 15, 30 and then 60 minutes, and stay at 60. The wait is
 measured from the end of the failed run, and a poll inside it logs nothing.
 The count is kept in memory, so a restart clears it, as does a scheduled run
 that stamps. **Sync Now** calls `sync()` directly: it neither waits nor
-changes the count. The Kavita sync has a backoff of its own of the same kind.
-The other scheduled jobs have none.
+changes the count. The Kavita sync has a backoff of its own of the same kind. Both
+start again at zero when the address or the key is another one.
+The Hardcover sync has one for each person (`Backoffs`): it counts only a pass in
+which every library of that person failed, and it starts again at zero when the
+token is another one. Only a digest of the token is kept for that comparison.
+Loan reminders have one for each person's address and one for the server-wide
+address. It ends with another address or format, and the 24-hour stamp is still
+written only after a digest was accepted. The other scheduled jobs have none.
 
 **`lifespan` owns the tasks it starts**: the seven scheduled jobs and, unless
 `SHELF_DISABLE_COVER_ENRICH` is set, the cover queue worker. Each has a name.
@@ -6415,6 +6531,12 @@ check (`app/healthcheck.py`), which asks only 127.0.0.1 and which no browser tes
 server loads. `tests/test_outbound_blind_spots.py` reads every module in `app/`
 and pins that there is no fourth.
 
+The unit suite has a guard of its own, `tests/offline.py`. A Python audit hook refuses every
+connection, datagram and name lookup to an address other than the loopback, from any thread,
+and the teardown fails the test that caused it, also when the app swallowed the error. It
+replaces nothing, so a test's own transport or local server works. It does not see a child
+process.
+
 The stub also answers for the providers that tests do use. For UPC Item DB,
 `tests/e2e/conftest.py::upc_stub` is a session-scoped
 stdlib HTTP server that replays responses recorded under `tests/fixtures/`, and
@@ -6672,6 +6794,29 @@ and stays out of the question entirely: the optional Google Books key travels
 only in `X-Goog-Api-Key`, and TMDb v3, which requires its key in the query
 string, is the reason the query half of that filter exists at all.
 See [SECURITY.md](../SECURITY.md).
+
+**A key that no header can hold is never given to the HTTP library.** `httpx`
+refuses a header with a line break and quotes the whole header in its error, so
+a traceback would hold the key. `services/sendable.py` says whether a key can be
+sent, and if not, why, in a sentence that holds no part of it. `outbound.fetch`
+and `fetch_capped` ask it for every client that goes through them and answer
+such a request with a 401 of their own, so the client reports a refused key. The
+clients that call `httpx` themselves (Audiobookshelf, Hardcover, ISBNdb, Kavita,
+Komga, RomM, Photo Intake) ask before they build the header, and every **Test**
+button shows the sentence. Settings and the Account page refuse such a key when it
+is typed in (`sendable.typed_problem`), and store nothing of that form. Only there a
+space inside the key is refused too: a browser makes one of a pasted line break. A key stored
+earlier is not judged at a save, so it blocks no other setting. The key forms in
+Settings take their htmx attributes and their message from
+`fragments/settings/key_form.html`, so a refusal leaves what was typed on the
+card. `config.get_setting_value` takes white space off both
+ends of a value from the environment.
+
+The last line is `log_handler.quiet_http_errors`, for an error nobody thought of.
+It wraps the log record factory, so it covers every logger and handler. In a
+traceback it leaves out the text of the `httpx`, `httpcore` and `h11` errors that
+quote a header or an address, and of the errors behind them; the frames and the
+error's name stay. Every other error keeps its text.
 
 **The container reports its own health.** The image's `HEALTHCHECK` runs
 `app/healthcheck.py`, which sends `GET /health` to `127.0.0.1` inside the

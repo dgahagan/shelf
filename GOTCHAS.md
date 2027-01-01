@@ -9888,7 +9888,7 @@ fully covers it, etc.) so future sessions don't re-learn stale rules.
   message began at 13 to 29 px under a bar that ends at 57 px, at 390 and at
   1280 px.
 - **Verify:** `python -m pytest tests/e2e/test_settings.py -q -m e2e -k "at_the_window_edge or shows_why_above_save"`
-- **Status:** pinned on all seven cards that carry `data-keep-edits`.
+- **Status:** pinned on seven cards that carry `data-keep-edits`; the key cards share their code.
 
 ## G301 — When a provider's answer supplies evidence for a duplicate check
 
@@ -10245,6 +10245,10 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Why:** the route drops a blank in a field that was drawn empty, so that a stale
   form erases nothing. When the page stays after a save, the list still names the
   fields the save filled, and clearing one of them is dropped without a word.
+- **Back does it too:** the page is drawn afresh, and the browser then fills the visible
+  fields with what they held. A field that the save changed on the server (the location
+  after Returned) has to be kept out of that: `autocomplete = 'off'` on that one field,
+  set after the save. On the whole form it would lose typed text at every Back.
 - **Evidence:** diff review of `defect-sweep-2026-12s` (2026-12-29): a note that was
   saved and then cleared stayed. `redrawSavedForm` in `static/js/item_edit.js`.
 - **Verify:** `python -m pytest tests/e2e/test_item_edit_refused.py -m e2e -k filled_in_by_a_save`.
@@ -10350,3 +10354,50 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
   places in Shelf Fill each set `owned` by their own code.
 - **Verify:** `python -m pytest tests/test_borrowings.py -q -k "scan or shelf_fill or trash or bulk or csv"`.
 - **Status:** covered by that file, for the roads it names.
+
+## G340 — When a secret goes into an HTTP header
+
+- **Rule:** send the request through `outbound.fetch` / `fetch_capped`, or ask
+  `sendable.problem(key)` before you build the header, and show its sentence. Never put the
+  text of an `httpx` error into an answer or a log line.
+- **Rule:** test it over a real connection (the `wire` fixture in
+  `tests/test_unsendable_keys.py`). `respx` and `MockTransport` check no header, so there a key
+  with a line break looks fine.
+- **Why:** `httpx` raises `LocalProtocolError("Illegal header value b'Bearer …'")`, with the
+  whole key. `except httpx.HTTPError` catches that one, but a curly quote in the key is a
+  `UnicodeEncodeError`, which it does not catch. `InvalidURL` for a proxy address with a `/`
+  in its password quotes half the password, and so does the `ValueError` *behind* it.
+- **Evidence:** reproduced 2027-01-01. A scheduled Audiobookshelf sync wrote the token into
+  `log_entries` at every failure, and the IGDB test put the client ID on the page.
+- **Verify:** `python -m pytest tests/test_unsendable_keys.py -q`.
+- **Status:** covered by that file for the services it names. `log_handler.quiet_http_errors`
+  is the last line for the log, and there is none for an answer.
+
+## G341 — When a unit test passes but ends with "asked for outside hosts"
+
+- **Rule:** give the test a stand-in for that service. Do not catch or allow the call.
+- **Why:** most provider clients turn every error into "no answer", so a test that asks a real
+  service passes with the network and without it. It is slow, it uses somebody's quota, and
+  it stops testing what it says when the service answers something else.
+- **Evidence:** when `tests/offline.py` was built on 2027-01-01, 18 tests in eight files asked
+  the Cover Art Archive, Open Library, Google Books, Amazon, TMDb, ISBNdb and GameUPC.
+- **Verify:** `python -m pytest tests/test_offline.py -q`.
+- **Status:** the guard covers every test in `make test`, threads and workers too. It does not
+  see a child process.
+
+## G342 — When a detail is read from an Open Library search
+
+- **Rule:** take everything that belongs to an edition (ISBN, publisher, year, language, cover)
+  from `editions.docs[0]`. The same fields of the work are pools over all its editions, and the
+  first entry of two pools is of two editions. `number_of_pages_median` is no edition's number.
+- **Rule:** keep `isbn=*` in a search whose ISBN is stored or offered. Without it Open Library
+  prefers a scanned edition, often one from before ISBNs.
+- **Why:** "Dune" gave the ISBN of a Berkley edition of 1978 beside the year 1965, and "Dune
+  Messiah" the ISBN of an Ace edition of 1987 beside the publisher "Ithaki Yayinlari" and 1969.
+- **Evidence:** eleven searches on 2027-01-01. For 60 works by Agatha Christie the edition had an
+  ISBN in 26 without `isbn=*` and in 60 with it, in the same order. The API page does not
+  mention the parameter. An edition has no field for its pages.
+- **Verify:** `python -m pytest tests/test_one_edition.py -q`.
+- **Status:** the recorded answers are in `tests/fixtures/openlibrary_search_*.json`. Nothing
+  notices when Open Library stops reading `isbn=*`; then hits lose publisher and year, or the
+  second search answers.

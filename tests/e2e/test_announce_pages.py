@@ -582,7 +582,9 @@ def test_a_restore_leaves_the_focus_on_the_next_row(live_server, pg):
 
 
 def test_delete_permanently_is_said_and_leaves_the_focus_on_the_next_row(live_server, pg):
-    now = datetime.now(timezone.utc) + timedelta(minutes=6)
+    # Far above the rows of the other tests: one dated 7 minutes ahead by a test that ran
+    # a minute earlier would lie between these two, and would rightly get the focus.
+    now = datetime.now(timezone.utc) + timedelta(hours=2)
     ids = [insert_item(live_server["data_dir"], isbn=isbn, title=f"Pages Purge Book {n}",
                        deleted_at=(now - timedelta(seconds=n)).strftime("%Y-%m-%d %H:%M:%S"))
            for n, isbn in enumerate(("9781780041148", "9781780041155"))]

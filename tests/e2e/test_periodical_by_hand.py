@@ -191,9 +191,12 @@ def test_a_lookup_that_finds_nothing_keeps_the_title(live_server, authed_page, j
     expect(pg.locator("#scan-results .scan-result")).to_have_attribute("data-scan-status", "added")
 
 
-def _choose(question, text):
-    """Select by what a person reads: each line begins with an invisible space."""
-    question.select_option(value=question.locator("option").filter(has_text=text).get_attribute("value"))
+def _question(within):
+    return within.get_by_role("group", name="Is it one of these issues?")
+
+
+def _answer(question, text):
+    return question.get_by_role("radio", name=text, exact=True)
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -224,9 +227,9 @@ def test_from_add_by_hand_then_scanned_and_joined(live_server, authed_page, jour
     card.locator("[name=publication_title]").fill(journal)
     card.locator("[name=publication_issn]").fill(_publication()["publication_issn"])
     card.get_by_role("button", name="Add confirmed issue").click()
-    ask = card.get_by_label("Is it one of these issues?")
+    ask = _question(card)
     expect(ask).to_be_visible()
-    _choose(ask, f"Spring 2024 · On your wishlist · {journal}")
+    _answer(ask, f"Spring 2024 · On your wishlist · {journal}").check()
     card.get_by_role("button", name="Add confirmed issue").click()
     expect(card).to_have_attribute("data-scan-status", "promoted")
     expect(card.get_by_test_id("scan-barcode-joined")).to_be_visible()
@@ -250,7 +253,7 @@ def test_a_second_scan_without_an_add_on_asks(live_server, authed_page, journal)
         card.get_by_role("button", name="Add confirmed issue").click()
         if label:
             expect(card).to_have_attribute("data-scan-status", "added")
-    _choose(card.get_by_label("Is it one of these issues?"), f"No. 205 · February 2026 · {journal}")
+    _answer(_question(card), f"No. 205 · February 2026 · {journal}").check()
     _fits(pg)
     card.get_by_role("button", name="Add confirmed issue").click()
     expect(card).to_have_attribute("data-scan-status", "duplicate")
@@ -269,85 +272,141 @@ def asked(live_server, authed_page, journal, request):
     pg.goto(f"{live_server['url']}/scan")
 
     def ask(before_answer=lambda: None):
+        cards = pg.locator("#scan-results [data-scan-status=periodical_confirm]")
+        n = cards.count()
         pg.fill("#isbn-input", _code())
         pg.press("#isbn-input", "Enter")
-        card = pg.locator("#scan-results .scan-result").first
-        expect(card).to_have_attribute("data-scan-status", "periodical_confirm")
+        expect(cards).to_have_count(n + 1)
+        card = cards.first
         expect(pg.locator(".htmx-added")).to_have_count(0)
         card.locator("[name=publication_title]").fill(journal)
         card.locator("[name=publication_issn]").fill(_publication()["publication_issn"])
         held = []
         pg.route("**/api/periodicals/confirm**", lambda route: held.append(route))
         card.locator("[name=issue_number]").press("5")
-        card.locator("[name=issue_number]").press("Enter")
+        card.get_by_role("button", name="Add confirmed issue").click()
         _wait_held(pg, held)
         before_answer()
         pg.unroute("**/api/periodicals/confirm**")
         held[0].continue_()
-        expect(pg.locator("[data-scan-error]")).to_contain_text("Say below whether")
+        expect(card.locator("[data-scan-error]")).to_contain_text("Say below whether")
         expect(pg.locator(".htmx-added")).to_have_count(0)
-        return pg.get_by_label("Is it one of these issues?")
+        return _question(card)
 
     return ask
 
 
+NO = "No, it is another issue"
+
+
 @pytest.mark.parametrize("width", [390, 1280])
 def test_the_question_has_the_focus(live_server, authed_page, journal, asked, width):
+    """By keyboard alone: one Tab stop, the arrows choose, and Enter works on the button."""
     pg = authed_page
     pg.set_viewport_size({"width": width, "height": 700})
     question = asked()
-    expect(question).to_be_focused()
-    expect(question).to_be_in_viewport()
-    pg.keyboard.press("ArrowDown")  # "No, it is another issue"
-    pg.keyboard.press("ArrowDown")
-    expect(question.locator("option:checked")).to_have_text(f"Spring 2024 · {journal}")
+    expect(_answer(question, NO)).to_be_focused()
+    expect(_answer(question, NO)).to_be_in_viewport()
+    expect(question.get_by_role("radio", checked=True)).to_have_count(0)
+    pg.keyboard.press("Space")
+    expect(_answer(question, NO)).to_be_checked()
+    for label, key in (("Summer 2024", "ArrowDown"), ("Spring 2024", "ArrowDown"), ("Summer 2024", "ArrowUp")):
+        pg.keyboard.press(key)  # the newest one comes first
+        expect(_answer(question, f"{label} · {journal}")).to_be_checked()
+        expect(_answer(question, f"{label} · {journal}")).to_be_focused()
     pg.keyboard.press("Tab")
+    expect(pg.get_by_role("button", name="Add confirmed issue")).to_be_focused()
     pg.keyboard.press("Enter")
     expect(pg.locator("#scan-results .scan-result").first).to_have_attribute("data-scan-status", "duplicate")
     assert len(_issues(live_server, journal)) == 2
     assert_page_quiet(pg)
 
 
-@pytest.mark.parametrize("picked", [False, True])
-def test_a_scan_typed_into_the_question_is_a_scan(live_server, authed_page, journal, asked, picked):
+@pytest.mark.parametrize("picked", [None, "keyboard", "mouse"])
+@pytest.mark.parametrize("prefix", ["", "s", "B"])
+def test_a_scan_typed_into_the_question_is_a_scan(live_server, authed_page, journal, asked, picked, prefix):
+    """It is sent whole, changes no answer, and two cards do not share their answers."""
     pg = authed_page
     question = asked()
-    expect(question).to_be_focused()
+    expect(_answer(question, NO)).to_be_focused()
+    summer = _answer(question, f"Summer 2024 · {journal}")
+    if picked == "mouse":
+        question.get_by_text(f"Summer 2024 · {journal}").click()
+    elif picked:
+        pg.keyboard.press("ArrowDown")
     if picked:
-        _choose(question, f"Summer 2024 · {journal}")
-    chosen = question.input_value()
-    code = _code()
+        expect(summer).to_be_checked()
+        expect(summer).to_be_focused()
+    code = prefix + _code()
     with pg.expect_response(lambda r: r.url.endswith("/api/scan")) as reply:
         pg.keyboard.type(code)
         pg.keyboard.press("Enter")
-    assert code in reply.value.request.post_data
-    expect(pg.locator("#scan-results [data-scan-status=periodical_confirm]")).to_have_count(2)
-    expect(question).to_have_value(chosen)
+    assert f"isbn={code}&" in reply.value.request.post_data + "&"
+    cards = pg.locator("#scan-results [data-scan-status=periodical_confirm]")
+    expect(cards).to_have_count(2)
+    expect(pg.locator(".htmx-added")).to_have_count(0)
+    older = _question(cards.last)
+    expect(older.get_by_role("radio", checked=True)).to_have_count(1 if picked else 0)
+    if picked:
+        expect(_answer(older, f"Summer 2024 · {journal}")).to_be_checked()
     assert len(_issues(live_server, journal)) == 2
-    assert_page_quiet(pg)
 
 
-@pytest.mark.parametrize("how", ["mouse", "Space", "Alt+ArrowDown"])
-@pytest.mark.parametrize("asked", [("9/2024", "97 Winter 2024")], indirect=True)
-def test_a_scan_while_the_list_is_open_does_not_change_the_answer(live_server, authed_page, journal, asked, how):
-    """The open list box takes every key and jumps to the line that begins with them."""
+def test_two_cards_keep_their_own_answers(authed_page, journal, asked):
+    pg = authed_page
+    _answer(asked(), f"Summer 2024 · {journal}").check()
+    second = asked()
+    expect(_answer(second, NO)).to_be_focused()  # the other card's answer is not this one's
+    _answer(second, NO).check()
+    cards = pg.locator("#scan-results [data-scan-status=periodical_confirm]")
+    expect(cards).to_have_count(2)
+    expect(_answer(_question(cards.first), NO)).to_be_checked()
+    expect(_answer(_question(cards.last), f"Summer 2024 · {journal}")).to_be_checked()
+
+
+@pytest.mark.parametrize("picked", [False, True])
+def test_a_bare_enter_answers_nothing(live_server, authed_page, journal, asked, picked):
+    """In a radio button it would send the whole card."""
     pg = authed_page
     question = asked()
-    _choose(question, f"9/2024 · {journal}")
-    chosen = question.input_value()
-    question.click() if how == "mouse" else question.press(how)
-    pg.wait_for_timeout(300)  # the list is a window of its own, and nothing tells when it is open
-    pg.keyboard.type(_code())
+    sent = []
+    pg.on("request", lambda r: sent.append(r.url) if r.method == "POST" else None)
+    if picked:
+        pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")
+    pg.keyboard.press("NumpadEnter")
     pg.wait_for_timeout(300)
-    expect(question).to_have_value(chosen)
+    assert sent == []
+    expect(question.get_by_role("radio", checked=True)).to_have_count(1 if picked else 0)
     assert len(_issues(live_server, journal)) == 2
-    # The arrows still choose, in the open list too.
-    question.press("Alt+ArrowDown")
-    pg.wait_for_timeout(300)
-    pg.keyboard.press("ArrowDown")
-    pg.keyboard.press("Enter")
-    expect(question.locator("option:checked")).to_contain_text("97 Winter 2024")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("asked", [[f"Autumn {y}" for y in range(2001, 2013)]], indirect=True)
+def test_a_long_list_scrolls_in_itself(authed_page, journal, asked, width):
+    pg = authed_page
+    pg.set_viewport_size({"width": width, "height": 700})
+    question = asked()
+    box = question.locator("[data-issue-choices]")
+    size = box.evaluate("el => [el.clientHeight, el.scrollHeight, el.clientWidth, el.scrollWidth]")
+    assert size[0] < 310 < size[1] and size[2] == size[3]
+    assert all(h >= 44 for h in question.locator("label").evaluate_all("all => all.map(el => el.offsetHeight)"))
+
+    # The chosen one is marked by more than colour, and a refusal brings it back in view.
+    last = question.get_by_role("radio").last
+    last.check()
+    name = question.locator("label").last.inner_text()
+    card = pg.locator("#scan-results .scan-result").first
+    card.locator("[name=publication_issn]").fill("1")
+    card.get_by_role("button", name="Add confirmed issue").click()
+    expect(pg.locator("[data-scan-error]")).to_contain_text("ISSN")
+    expect(pg.locator(".htmx-added")).to_have_count(0)
+    again = _answer(_question(card), name)
+    expect(again).to_be_checked()
+    assert again.evaluate("""el => { const a = el.getBoundingClientRect(),
+        b = el.closest('[data-issue-choices]').getBoundingClientRect();
+        return a.top >= b.top && a.bottom <= b.bottom; }""")
+    _fits(pg)  # last: it changes the width
 
 
 @pytest.mark.parametrize("how", ["half a code", "elsewhere", "camera"])
@@ -364,7 +423,7 @@ def test_the_question_takes_no_focus_from_who_went_on(authed_page, asked, how):
             pg.evaluate("document.dispatchEvent(new CustomEvent('shelf:camera-scan'))")
 
     question = asked(go_on)
-    expect(question).not_to_be_focused()
+    expect(_answer(question, NO)).not_to_be_focused()
     if how == "half a code":
         expect(pg.locator("#isbn-input")).to_be_focused()
         expect(pg.locator("#isbn-input")).to_have_value("978")

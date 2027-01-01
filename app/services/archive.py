@@ -11,6 +11,7 @@ lives in seven sibling modules, each depending only on the ones before it:
 - `archive_plan` — classifies what an import would do, with no writes.
 - `archive_apply` — writes a staged plan into this instance's database.
 - `archive_history` — the history merges apply runs after its item loop.
+- `archive_borrowed` — the same for what the library borrowed.
 
 The dependency direction is format <- reader <- match <- plan <- history <- apply, and
 format <- export. No module imports this facade. The reader takes no `db`:

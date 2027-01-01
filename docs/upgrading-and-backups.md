@@ -58,6 +58,18 @@ without the daily check, press **Check now** on that page. See
 minutes after the release. If you pull in that time, you get the old image and
 the card stays: pull again a little later.
 
+### After upgrading to 0.191.0
+
+**The portable archive now carries what you borrowed.** An archive from an older Shelf
+does not, so make a new one before you move to another server. There, the reminders of
+these loans go to the server-wide notification URL, because an archive does not say who
+recorded a loan.
+
+**An API answer has a new field**, `borrowed`, on every item. A program that refuses
+fields it does not know must learn it. See [API](API.md#the-item-fields).
+
+There is no migration.
+
 ### After upgrading to 0.188.0
 
 **Shelf can note what you borrowed**, on the edit form of an item. Nothing is marked
@@ -1496,8 +1508,6 @@ too, and is not rebuilt — the receiving server starts recording prices afresh.
 - **Reading goals** — set this year's again on Stats after a move.
 - **Up Next lists** (`user_up_next`) — add the items again from their pages
   after a move.
-- **What you borrowed** (`borrowings`) — the items arrive as not owned. Note the
-  loans that are still open again.
 - **The packing list** (`trip_items`) — it is for one trip. Choose the books
   again on the [Trip list](user-guide/trip-list.md) page.
 - **The record of tags you removed from an item** (`item_tags_removed`) — it keeps

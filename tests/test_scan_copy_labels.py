@@ -314,3 +314,12 @@ class TestDepartedCopyLabel:
         resp = _scan(admin_client, "9780306406157", "lookup")
 
         assert resp.context["status"] == "found"
+
+
+@pytest.mark.parametrize("path", ["/scan", "/shelf-fill"])
+def test_the_page_names_the_prefix_of_this_library(admin_client, db, path):
+    """scan-queue.js knows a scanned label by it when the cursor is in another field."""
+    assert 'data-copy-prefix="SHF"' in admin_client.get(path).text
+    db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('copy_barcode_prefix', 'HOME')")
+    db.commit()
+    assert 'data-copy-prefix="HOME"' in admin_client.get(path).text

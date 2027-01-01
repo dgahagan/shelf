@@ -59,6 +59,7 @@ def library(viewer_user, db):
     db.execute("INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)", (signed, tag_id))
     borrower = _insert_borrower(db, "Pat")
     db.execute("INSERT INTO checkouts (item_id, borrower_id) VALUES (?, ?)", (signed, borrower))
+    db.execute("INSERT INTO borrowings (item_id, lender, borrowed_on) VALUES (?, 'City library', '2026-01-03')", (wish,))
     update_item_fields(db, signed, {"authors": "Ann Author"})
     db.execute("INSERT INTO romm_records (romm_id, item_id, platform_id) VALUES (?, ?, ?)",
                ("api-parity-record", dvd, "api-parity-platform"))
@@ -83,6 +84,7 @@ def _samples(lib) -> dict[str, str]:
         "rating": "4",
         "owned": "0",
         "lent_out": "1",
+        "borrowed": "1",
         "tag": "signed",
         "author_filter": str(lib["author_id"]),
         "language": "deu",

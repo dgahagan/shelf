@@ -416,6 +416,7 @@ async def confirm_periodical_issue(
         # stronger evidence (provider result or printed masthead) proves the
         # 977-derived hint is misleading.
         confirmed_issn = periodicals.normalise_issn(publication_issn) or serial.issn
+        periodical_issues.check_parts(issue)
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")  # G18: the lookup and the write see one state
             joined, others = None, []
@@ -710,7 +711,6 @@ async def edit_issue(
         return _form_refusal(i18n.gettext("Enter the title of the publication."))
     item = None
     try:
-        periodical_issues.check_typed(issue)
         issn = _typed_issn(publication_issn)
         with get_db() as db:
             db.execute("BEGIN IMMEDIATE")  # G18

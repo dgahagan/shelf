@@ -463,8 +463,13 @@ def test_a_bad_address_gives_no_link():
 def job(monkeypatch):
     from app import main
 
-    monkeypatch.setattr(main, "_kavita_backoff", main._Backoff())
+    monkeypatch.setattr(main, "_server_backoffs", main.Backoffs())
     return main
+
+
+def _wait(main):
+    now = kavita_sync.configuration()
+    return main._server_backoffs.of("kavita", now["url"], now["api_key"])
 
 
 async def test_the_job_runs_a_day_after_the_key_was_saved(job, server):
@@ -547,7 +552,7 @@ async def test_the_card_learns_of_the_last_run_and_why_it_failed(job, server, ad
         assert await job._kavita_sync_pass() is False
     assert last_run() == {"at": clock[0], "good": 5000.0, "cut": False,
                           "error": "Kavita sync failed — check server logs"}
-    job._kavita_backoff.succeeded()
+    _wait(job).succeeded()
     assert await job._kavita_sync_pass() is True
     assert last_run() == {"at": clock[0], "error": None, "good": clock[0], "cut": False}
 
@@ -574,7 +579,7 @@ async def test_an_error_nobody_expected_does_not_end_the_job(job, server, monkey
     _set("kavita_last_sync", "1")
     monkeypatch.setattr(kavita_sync, "sync", broken)
     assert await job._kavita_sync_pass() is False
-    assert job._kavita_backoff.failures == 1
+    assert _wait(job).failures == 1
 
 
 async def test_a_sync_by_hand_is_no_failure_of_the_job(job, server, monkeypatch):
@@ -584,4 +589,4 @@ async def test_a_sync_by_hand_is_no_failure_of_the_job(job, server, monkeypatch)
     _set("kavita_last_sync", "1")
     monkeypatch.setattr(kavita_sync, "sync", busy)
     assert await job._kavita_sync_pass() is False
-    assert job._kavita_backoff.failures == 0
+    assert _wait(job).failures == 0

@@ -550,7 +550,7 @@ imported**. Ratings are — see [Ratings](#ratings).
 ## Portable archive
 
 **Portable archive → Export** produces a zip of your items, tags, locations,
-series, your reads and [journal entries](journal.md), checkouts, **your physical copies**, including those that have left, the
+series, your reads and [journal entries](journal.md), loans, what you borrowed, **your physical copies**, including those that have left, the
 [contents of magazines](periodicals.md#contents-of-an-issue), **which items are
 on your wishlist**, **which items are private** and **the cover images**. No users, passwords, API
 credentials, [API tokens](../homelab-integration.md), settings or certificates — so it's safe to hand to someone else
@@ -600,6 +600,10 @@ older Shelf has no such marks, and an older Shelf ignores them. Your choice to
 in the archive. In the preview, **reads** is a part you can uncheck, and
 the import's report counts the reads it left out.
 
+**An item that cannot be imported is named before you import.** The preview counts
+these items and says why each one is refused, for the first 20. The rest of the archive
+is imported without them, and the report names them again.
+
 **Your journal entries travel inside your reads.** Each read in the archive
 carries your [journal entries](journal.md) on it — yours only, never another
 member's — whether the Reading journal feature is on or off. An item the
@@ -619,6 +623,13 @@ marked **Shelf account**), the import creates a new, unlinked borrower with a
 number, such as `Sam (2)`, and the archive's loans go to it. So an imported
 loan never appears on anyone's [Borrowing page](lending.md#the-borrowing-page).
 The preview counts such a borrower as new.
+
+**What you borrowed travels too.** Each
+[loan from somebody else](lending.md#what-you-borrowed), open or returned, comes with its
+item if the import creates that item. An item you already have keeps its own loans. The
+archive does not say who recorded a loan, so its reminders go to the server-wide URL. In
+the preview, **loans** counts what was lent and what was borrowed together. A Shelf before
+0.191.0 leaves the borrowed ones out of its archive, and ignores them in one it imports.
 
 **Private items stay private.** The archive records which items are
 [private](users-and-roles.md#private-items), and a new item it brings in keeps

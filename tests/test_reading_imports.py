@@ -934,11 +934,13 @@ class TestTheTitleSearchMustNameTheBook:
         row, downloads = await self._resolve(db, monkeypatch, ANOTHER_BOOK, isbn=own)
         assert (row, downloads) == ((own, None), [(own, None)])
 
-    async def test_another_edition_gives_its_cover_and_no_isbn(self, db, monkeypatch):
-        (isbn, cover), _ = await self._resolve(
+    async def test_another_edition_gives_the_works_cover_and_no_isbn(self, db, monkeypatch):
+        (isbn, cover), downloads = await self._resolve(
             db, monkeypatch, {**GRAY_MAN, "titles": ["The Gray Man", "The Gray Man 2"],
-                              "isbn_titles": ["The Gray Man 2"]})
+                              "isbn_titles": ["The Gray Man 2"],
+                              "work_cover_url": "https://covers.example/work.jpg"})
         assert (isbn, bool(cover)) == (None, True)
+        assert downloads == [(None, "https://covers.example/work.jpg")]
 
 
 class TestEnrichImportCoversQueues:

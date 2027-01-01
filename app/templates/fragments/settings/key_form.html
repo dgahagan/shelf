@@ -1,0 +1,11 @@
+{#- A form of `POST /api/settings` that holds a key. A refusal of `_key_refused`
+    swaps only the message above Save, so the card keeps what was typed; a save
+    loads Settings again. `attrs` goes into the form's tag and `save` takes the
+    place of its button. -#}
+{% macro attrs(card) -%}
+data-keep-edits hx-post="{{ base_path }}/api/settings" hx-target="#{{ card }}-message" hx-swap="innerHTML" hx-sync="this:replace"{# i18n: ok — attributes of a tag, never shown #}
+{%- endmacro %}
+{% macro save(card) -%}
+<div id="{{ card }}-message" data-form-message class="empty:hidden"></div>
+<button type="submit" id="{{ card }}-save" data-busy-keep-enabled class="px-4 py-2 bg-shelf-accent text-white rounded-lg text-sm hover:bg-shelf-accent2 transition-colors">{{ _('Save') }}</button>
+{%- endmacro %}

@@ -11,13 +11,13 @@
 <div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4"
      role="group" aria-label="{{ shown.title }}" data-scan-status="{{ status }}">
     <div class="flex items-start gap-4">
-        {% if shown.cover_path %}
-        <img src="{{ base_path }}/{{ shown.cover_path }}" class="w-16 h-24 object-cover rounded-sm shrink-0" alt="" data-scan-cover data-cover-shape="{{ cover_shape(shown.media_type) }}">
-        {% elif shown.cover_url %}
-        <img src="{{ shown.cover_url }}" class="w-16 h-24 object-cover rounded-sm shrink-0" alt="" data-scan-cover data-cover-shape="{{ cover_shape(shown.media_type) }}">
-        {% else %}
-        <div class="w-16 h-24 bg-shelf-hover rounded-sm flex items-center justify-center text-shelf-muted text-lg shrink-0" aria-hidden="true">?</div>
-        {% endif %}
+        {# The box keeps its size while the picture loads, and after one that fails
+           (`data-scan-picture`, static/js/scan.js): Add must not move under a finger. #}
+        <div class="relative w-16 h-24 bg-shelf-hover rounded-sm overflow-hidden flex items-center justify-center text-shelf-muted text-lg shrink-0" data-cover-shape="{{ cover_shape(shown.media_type) }}" aria-hidden="true">?
+            {%- if shown.cover_path or shown.cover_url %}
+            <img src="{% if shown.cover_path %}{{ base_path }}/{{ shown.cover_path }}{% else %}{{ shown.cover_url }}{% endif %}" class="absolute inset-0 w-full h-full object-cover" alt="" data-scan-cover data-scan-picture data-cover-shape="{{ cover_shape(shown.media_type) }}">
+            {%- endif %}
+        </div>
         <div class="flex-1 min-w-0">
             <p class="font-medium wrap-anywhere" data-scan-title>{{ shown.title }}</p>
             {% if shown.subtitle %}<p class="text-sm text-shelf-text wrap-anywhere">{{ shown.subtitle }}</p>{% endif %}

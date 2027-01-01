@@ -10,7 +10,7 @@ import time
 import httpx
 
 from app import i18n
-from app.services import outbound, provider_result
+from app.services import outbound, provider_result, sendable
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +92,10 @@ async def _get_token(
     `no_match` for any other non-200 that is not a 5xx, and `transport_failed`
     (with its status for a 5xx) for a blip or an unparseable body. Every consumer projects its own contract from this.
     """
+    if sendable.problem(client_id) or sendable.problem(client_secret):
+        # Both go in a form field here, which holds anything; the id is in a
+        # header afterwards, which does not.
+        return provider_result.rejected("igdb", status=None)
     key = (client_id, client_secret)
     cached = _token_cache.get(key)
     if cached and time.time() < cached[1] - 60:
@@ -366,6 +370,8 @@ async def test_credentials(client_id: str, client_secret: str, client: httpx.Asy
     that surface is the one issues #39 and #41 were about — it does not get a
     500 from this change.
     """
+    if why := sendable.problem(client_id) or sendable.problem(client_secret):
+        return {"ok": False, "message": why}
     token_result = await _get_token(client_id, client_secret, client)
     if not token_result.found:
         return {"ok": False, "message": i18n.gettext("Authentication failed — check Client ID and Secret")}
@@ -383,8 +389,9 @@ async def test_credentials(client_id: str, client_secret: str, client: httpx.Asy
         if resp.status_code == 200:
             return {"ok": True, "message": i18n.gettext("Connected to IGDB successfully")}
         return {"ok": False, "message": i18n.gettext("IGDB query failed: HTTP %(code)s") % {"code": resp.status_code}}
-    except Exception as e:
-        return {"ok": False, "message": i18n.gettext("Connection error: %(error)s") % {"error": e}}
+    except Exception:
+        # Never the error's text: it can quote a header, and so the key.
+        return {"ok": False, "message": i18n.gettext("Connection failed — check network")}
 
 
 def _parse_game(game: dict) -> dict:

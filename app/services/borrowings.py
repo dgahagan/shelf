@@ -39,6 +39,7 @@ _MINE = "id IN (SELECT id FROM borrowings_live)"
 _SPACES = re.compile("[\\s\x00-\x1f\x7f-\x9f]+")
 # `date.fromisoformat` alone also takes `20261220` and `2026-W51-7`.
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_MOMENT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")
 
 
 class Refused(ValueError):
@@ -135,6 +136,22 @@ def open_loans(db) -> list[dict]:
         "ORDER BY b.due_date IS NULL, b.due_date, i.title COLLATE NOCASE, b.id")]
 
 
+def open_in_trash(db) -> dict[int, dict]:
+    """The open loans of items in Trash, by item id. No list and no reminder has
+    them, but the item must still go back, so the Trash page says it."""
+    return {r["item_id"]: dict(r) for r in db.execute(
+        f"SELECT b.*, {OVERDUE_CONDITION} AS overdue FROM borrowings_live b "
+        "WHERE b.returned_on IS NULL AND b.item_id NOT IN (SELECT id FROM items_live)")}
+
+
+def for_archive(db) -> list[dict]:
+    """Every loan of the library, those of items in Trash too, oldest first. Not who
+    recorded it: an archive carries no accounts."""
+    return [dict(r) for r in db.execute(
+        "SELECT item_id, lender, borrowed_on, due_date, returned_on, created_at "
+        "FROM borrowings_live ORDER BY id")]
+
+
 def has_open(db) -> bool:
     return bool(db.execute(
         "SELECT EXISTS (SELECT 1 FROM borrowings_live b JOIN items_live i ON i.id = b.item_id "
@@ -158,6 +175,24 @@ def start(db, item_id: int, *, lender: str, due_date: str | None, user_id: int) 
     db.execute(
         "INSERT INTO borrowings (item_id, lender, borrowed_on, due_date, recorded_by) "
         f"VALUES (?, ?, {local_day.TODAY}, ?, ?)", (item_id, lender, due_date, user_id))
+
+
+def import_archived(db, item_id: int, row: dict) -> None:
+    """One loan of an archive (`for_archive`) on an item that this import created, in
+    Trash or not. Nobody recorded it here, so its reminders go to the server's URL.
+    Raises `Refused`, also with the code `second_open`: the index allows one open loan."""
+    borrowed_on, returned_on = parse_due(row.get("borrowed_on")), parse_due(row.get("returned_on"))
+    if returned_on is None and db.execute(
+            "SELECT 1 FROM borrowings_live WHERE item_id = ? AND returned_on IS NULL", (item_id,)).fetchone():
+        raise Refused("second_open")
+    created_at = row.get("created_at")
+    if not (isinstance(created_at, str) and _MOMENT.fullmatch(created_at)):
+        created_at = None
+    db.execute(
+        "INSERT INTO borrowings (item_id, lender, borrowed_on, due_date, returned_on, created_at) "
+        f"VALUES (?, ?, COALESCE(?, {local_day.TODAY}), ?, ?, COALESCE(?, datetime('now')))",
+        (item_id, clean_lender(row.get("lender")), borrowed_on, parse_due(row.get("due_date")), returned_on,
+         created_at))
 
 
 def change(db, loan_id: int, **values) -> bool:

@@ -33,6 +33,7 @@ import time
 import httpx
 
 import app.config
+from app.services import sendable
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +169,13 @@ def _retry_delay(
     return delay
 
 
+def _unsendable() -> httpx.Response:
+    """The answer to a request with a key that no header can hold: 401, as the
+    service gives to any other wrong key, so each client reports it as one. The
+    request is never made, and no error that quotes the key exists."""
+    return httpx.Response(401)
+
+
 async def follow(
     client: httpx.AsyncClient, resp: httpx.Response, *, stream: bool = False
 ) -> httpx.Response:
@@ -236,9 +244,14 @@ async def fetch(
     The whole chain is one attempt: a transient failure on any hop starts it
     again from `url`, and the retry decision reads the last response.
 
+    A header that cannot be sent is answered with a 401 of our own
+    (`_unsendable`), without a request.
+
     `retries` and `retry_timeouts` are consumed here; every other keyword is
     passed through to `client.request` untouched.
     """
+    if sendable.refuses(kwargs.get("headers")):
+        return _unsendable()
     host = httpx.URL(url).host
     follows = kwargs.get("follow_redirects") is True
     if follows:
@@ -300,8 +313,10 @@ async def fetch_capped(
     `follow_redirects` is split from the `build_request` keywords (`headers`,
     `params`) and handed to `send`, except that `True` goes through `follow`:
     each hop is paced and closed, and the cap applies to the last body only.
-    Retry semantics match `fetch`.
+    Retry semantics match `fetch`, and so does a header that cannot be sent.
     """
+    if sendable.refuses(kwargs.get("headers")):
+        return _unsendable(), b""
     host = httpx.URL(url).host
     redirect_option = kwargs.pop("follow_redirects", httpx.USE_CLIENT_DEFAULT)
     follows = redirect_option is True

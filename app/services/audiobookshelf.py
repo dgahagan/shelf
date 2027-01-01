@@ -13,7 +13,7 @@ from app import config, household, i18n
 from app.database import get_db
 from app.row_ids import SQLITE_INT_MAX
 from app.services import cover_fill, covers, integration_url, outbound, publish_year, title_match
-from app.services import provider_fields
+from app.services import provider_fields, sendable
 from app.services.item_write import IdentifierInTrash, insert_item
 from app.services.item_write import ItemValueError, update_item_fields
 from app.services import isbn as isbn_svc
@@ -393,6 +393,8 @@ async def sync(abs_url: str, abs_token: str, on_progress=None) -> dict:
     # renders the count only when it is non-zero.
     stats = {"added": 0, "updated": 0, "unchanged": 0, "skipped": 0, "errors": 0}
 
+    if why := sendable.problem(abs_token):
+        return {"error": why}
     headers = {"Authorization": f"Bearer {abs_token}"}
     # Every input on one connection. `settings` has no household column and
     # `all_household_ids` is instance-wide, so the caller's scope does not
@@ -718,6 +720,8 @@ async def finished_listens(url: str, token: str) -> FinishedListens | AbsFailure
     from it, the header or an exception's text is logged (httpcore puts an
     illegal header value, the key, into its message).
     """
+    if sendable.problem(token):
+        return AbsFailure("refused")
     target = f"{url.rstrip('/')}/api/me"
     try:
         async with httpx.AsyncClient(timeout=config.HTTP_TIMEOUT) as client:

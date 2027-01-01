@@ -121,3 +121,31 @@ async def test_release_artwork_downloads_the_cover_derivative_not_the_original(d
     monkeypatch.setattr(music.covers, "_download_to_item", _download)
     await music._apply_release_artwork(item_id, "x")
     assert asked == ["https://coverartarchive.org/release/x/1-1200.jpg"]
+
+
+_RID = "c0de0000-0000-4000-8000-000000000a01"
+
+
+@pytest.mark.parametrize("archive, shown", [
+    ({"artwork": True, "count": 2, "front": True, "back": True, "darkened": False}, True),
+    ({"artwork": True, "count": 1, "front": False, "back": True, "darkened": False}, False),
+    ({"artwork": True, "count": 1, "front": True, "back": False, "darkened": True}, False),
+    ({"front": "true"}, False), ("front", False), (None, False),
+])
+def test_the_front_cover_is_named_only_when_the_lookup_says_there_is_one(archive, shown):
+    release = musicbrainz.normalise_release({"id": _RID, "title": "Sap", "cover-art-archive": archive})
+    assert musicbrainz.front_cover_url(release) == (
+        f"https://coverartarchive.org/release/{_RID}/front-250" if shown else None)
+
+
+def test_no_front_cover_without_a_release_or_from_a_search_answer():
+    summary = musicbrainz._search_summary({"id": _RID, "cover-art-archive": {"front": True}})
+    for release in (None, {}, {"front_cover": True}, summary):
+        assert musicbrainz.front_cover_url(release) is None
+
+
+def test_the_picture_stays_at_the_public_archive(monkeypatch):
+    """A stand-in for the server's calls is http, which a page may not load."""
+    monkeypatch.setenv("SHELF_COVERART_URL", "http://127.0.0.1:9")
+    url = musicbrainz.front_cover_url({"musicbrainz_release_id": "../x?y", "front_cover": True})
+    assert url == "https://coverartarchive.org/release/..%2Fx%3Fy/front-250"

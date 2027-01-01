@@ -114,6 +114,7 @@ def test_given_non_sequential_positions_are_stored_as_given(db):
     assert [(r["mp"], r["tp"], r["title"]) for r in rows] == [(3, 2, "x2"), (3, 5, "x1")]
 
 
+@pytest.mark.usefixtures("no_cover_art")
 def test_music_add_with_a_malformed_release_stores_both_media(admin_client, db, monkeypatch):
     async def _lookup(rid, client):
         return provider_result.found("musicbrainz", _two_media(rid))
@@ -144,6 +145,7 @@ def test_a_scan_of_a_malformed_release_is_added_with_all_tracks(editor_client, d
     assert len(_stored(db, item_id)) == 4
 
 
+@pytest.mark.usefixtures("no_cover_art")
 def test_music_refresh_with_a_malformed_release_stores_both_media(editor_client, db, monkeypatch):
     item_id = _insert_item(db, title="Old", isbn=None, media_type="cd", authors=None,
                            source="musicbrainz")

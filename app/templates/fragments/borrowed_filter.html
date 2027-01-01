@@ -1,0 +1,14 @@
+{# Borrowed (#368): what the library has from somebody else now. The wrapper is always
+   rendered, as the disc format's is: an out-of-band swap only replaces an element the
+   page already has. #}
+<span id="borrow-filter-control"{% if borrowed_oob %} hx-swap-oob="true"{% endif %} class="contents">
+{% if has_borrowed_filter %}
+    <select id="borrowed-filter" name="borrowed" data-testid="borrowed-filter" aria-label="{{ filter_label('borrowed') }}"
+            hx-get="{{ base_path }}/api/search" hx-trigger="change" hx-target="#item-grid" hx-sync="#item-grid:replace"
+            hx-include="{{ filter_includes('borrowed') }}"
+            class="bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-sm text-shelf-text focus:ring-2 focus:ring-shelf-accent outline-hidden">
+        <option value="" {{ 'selected' if active_borrowed != '1' else '' }}>{{ _('All Items') }}</option>
+        <option value="1" {{ 'selected' if active_borrowed == '1' else '' }}>{{ _('Borrowed') }} ({{ borrowed_count }})</option>
+    </select>
+{% endif %}
+</span>

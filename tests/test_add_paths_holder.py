@@ -117,13 +117,17 @@ def _post_music_pick(client, shelf, mode):
         {"release_id": MBID, "upc": CD_UPC, "media_type": "cd", "mode": mode}, shelf))
 
 
-def _lost_isbn_race(monkeypatch):
-    """The first guard misses the item, so the insert is what finds it."""
+def _the_book_is_known(monkeypatch):
     async def _lookup(isbn13, hc_token, client, *, google_api_key=None):
         meta = {"title": "Provider Spelling", "authors": "P. Rovider"}
         return meta, "openlibrary", {}, provider_result.found("openlibrary", meta)
 
     monkeypatch.setattr(items_common, "_lookup_metadata", _lookup)
+
+
+def _lost_isbn_race(monkeypatch):
+    """The first guard misses the item, so the insert is what finds it."""
+    _the_book_is_known(monkeypatch)
     _install_blind_once(monkeypatch, items,
                         lambda sql: ISBN_GUARD in sql)
 
@@ -614,7 +618,7 @@ def test_an_issue_stored_without_a_full_barcode_is_still_bought(
             {"raw_barcode": ISSUE_EAN + "08", "publication_title": "Popular Science",
              "mode": "add", **issue}, shelves.b))
         assert 'data-scan-status="periodical_confirm' in asked.text
-        assert f'<option value="{wish}"' in asked.text
+        assert f'name="join" value="{wish}"' in asked.text
         assert _everything(db, wish) == before
         issue = {**issue, "join": str(wish)}
     assert _confirm_08(editor_client, shelves.b, "promoted", **issue) == wish
@@ -644,7 +648,7 @@ def _photo_lookup_finds(isbn=None):
             meta = {"title": "Held"}
             return meta, "openlibrary", {}, provider_result.found("openlibrary", meta)
 
-        async def _search(title, author, client, *, lang="en"):
+        async def _search(title, author, client, **_):
             return [{"title": title, "authors": "A. Author", "isbn": isbn}] if isbn else []
 
         monkeypatch.setattr(items_common, "_lookup_metadata", _cascade)
@@ -804,7 +808,7 @@ def _photo_lookup_misses(monkeypatch, meanwhile=lambda conn: None):
             meanwhile(conn)
         return None, None, {}, provider_result.no_match("openlibrary")
 
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         return []
 
     monkeypatch.setattr(items_common, "_lookup_metadata", _cascade)
@@ -905,7 +909,7 @@ def _count_lookups(monkeypatch):
         calls.append(isbn13)
         return None, None, {}, provider_result.no_match("openlibrary")
 
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         calls.append(title)
         return []
 
@@ -1291,7 +1295,7 @@ def test_a_lookup_that_finds_another_book_by_the_author_adds_the_photographed_on
         printed, found, trashed, editor_client, db, monkeypatch, shelves):
     """The search can rank a wished book by the same author first. Its answer
     names another title, so it says nothing about the book in the photo."""
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         return [{"title": found, "authors": "A. Author", "isbn": ISBN}]
 
     monkeypatch.setattr(openlibrary, "search_by_title_author", _search)
@@ -1340,7 +1344,7 @@ def _photo_lookups(monkeypatch, found_by, authors, meanwhile=lambda conn: None, 
             return dict(meta), "openlibrary", {}, provider_result.found("openlibrary", meta)
         return None, None, {}, provider_result.no_match("openlibrary")
 
-    async def _search(title, author, client, *, lang="en"):
+    async def _search(title, author, client, **_):
         _rival()
         return [{**meta, "isbn": None}] if found_by == "search" else []
 
@@ -1835,7 +1839,8 @@ def _buy_by_the_copy_label(client, db, item_id, shelf):
 
 @pytest.mark.parametrize("buy", [_buy_on_the_edit_form, _buy_in_bulk, _buy_from_trash,
                                  _buy_in_shelf_fill, _buy_by_the_copy_label])
-def test_every_other_way_to_buy_leaves_the_first_copy_too(buy, admin_client, db, shelves):
+def test_every_other_way_to_buy_leaves_the_first_copy_too(buy, admin_client, db, monkeypatch, shelves):
+    _the_book_is_known(monkeypatch)  # the scan of a book in Trash looks it up first
     item_id = _insert_item(db, title="Held", isbn=ISBN, owned=0, wishlisted=True, location_id=shelves.a)
     _two_copies(db, item_id, shelves)
 

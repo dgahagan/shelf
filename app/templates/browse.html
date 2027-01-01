@@ -169,6 +169,26 @@
                         class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs">{{ _('Apply') }}</button>
             </div>
             {% endif %}
+            {% if feature_on('lending') %}
+            <!-- No name on any of these: the filter's control is found by [name="borrowed"]. -->
+            <div class="flex items-center flex-wrap gap-1.5 sm:pl-3 sm:border-l border-shelf-border" role="group" aria-label="{{ _('Borrowed') }}" data-testid="bulk-borrowed">
+                <label for="bulk-lender" class="text-sm text-shelf-muted shrink-0">{{ _('Borrowed from') }}</label>
+                <input type="text" id="bulk-lender" x-model="bulkLenderVal" list="bulk-lender-options" maxlength="100" autocomplete="off"
+                       class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text w-44 max-w-full">
+                <datalist id="bulk-lender-options">{% for name in lenders %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+                <label for="bulk-borrowed-due" class="text-sm text-shelf-muted shrink-0">{{ _('Due back') }}</label>
+                <input type="date" id="bulk-borrowed-due" x-model="bulkBorrowedDueVal"
+                       class="bg-shelf-bg border border-shelf-border rounded-lg px-2 py-1 text-sm text-shelf-text">
+                <label class="flex items-center gap-1.5 text-sm text-shelf-muted cursor-pointer">
+                    <input type="checkbox" x-model="bulkNotOwnedVal" data-testid="bulk-not-owned" aria-describedby="bulk-not-owned-help"
+                           class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
+                    <span>{{ _('I do not own them') }}</span>
+                </label>
+                <button aria-label="{{ _('Apply') }}: {{ _('Borrowed') }}" @click="bulkBorrowed()" :disabled="!bulkLenderVal && !bulkBorrowedDueVal" data-testid="bulk-borrowed-apply"
+                        class="px-3 py-1 bg-shelf-accent text-white rounded-lg text-xs disabled:opacity-40 disabled:cursor-not-allowed">{{ _('Apply') }}</button>
+                <p id="bulk-not-owned-help" class="basis-full text-xs text-shelf-muted">{{ _('Tick the box only if they are not yours: it takes “I own this item” off them.') }}</p>
+            </div>
+            {% endif %}
             {% endif %}
             <button @click="bulkDelete()" class="px-3 py-1 bg-shelf-error/20 text-shelf-error rounded-lg text-xs ml-auto">{{ _('Delete Selected') }}</button>
             </div>
@@ -399,6 +419,9 @@
                 <option value="1" {{ 'selected' if f.lent_out == '1' else '' }}>{{ _('Lent Out') }}{% if lent_out_count %} ({{ lent_out_count }}){% endif %}</option>
             </select>
             {% endif %}
+
+            <!-- Borrowed (what the library has from somebody else) -->
+            {% include "fragments/borrowed_filter.html" %}
 
             <!-- Reading Status Filter -->
             {% set sl = status_labels(active_type or none) %}

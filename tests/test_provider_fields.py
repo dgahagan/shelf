@@ -191,43 +191,47 @@ async def test_odd_author_keys_do_not_use_up_the_cap():
     ) == ["/authors/OL1A"]
 
 
+HIT_EDITION = {"isbn": ["9780441172719"], "publisher": ["Ace"], "publish_year": [1990],
+               "language": ["eng"], "cover_i": 12}
 DOC = {
-    "title": "Dune", "key": "/works/OL1W", "language": ["eng"], "author_name": ["Frank Herbert"],
-    "first_publish_year": 1965, "publisher": ["Ace"], "cover_i": 11, "isbn": ["9780306406157"],
+    "title": "Dune", "key": "/works/OL1W", "language": ["tur"], "author_name": ["Frank Herbert"],
+    "first_publish_year": 1965, "publisher": ["Ithaki"], "cover_i": 11, "isbn": ["9780306406157"],
     "number_of_pages_median": 604,
-    "editions": {"docs": [{"isbn": ["9780441172719"]}]},
+    "edition_count": 156, "editions": {"docs": [HIT_EDITION]},
 }
 DOC_FIELDS = {
     "titles": ["Dune"], "isbn_titles": ["Dune"], "other_titles": [],
+    "edition_contradicts_work": False,
     "isbns": ["9780441172719", "9780306406157"],
     "title": "Dune", "work_key": "/works/OL1W", "languages": ["eng"], "authors": "Frank Herbert",
-    "publish_year": 1965, "publisher": "Ace", "page_count": 604, "isbn": "9780441172719",
-    "cover_url": "https://covers.openlibrary.org/b/id/11-M.jpg",
+    "publish_year": 1990, "publisher": "Ace", "page_count": None, "isbn": "9780441172719",
+    "cover_url": "https://covers.openlibrary.org/b/id/12-M.jpg",
+    "first_published": 1965, "work_cover_url": "https://covers.openlibrary.org/b/id/11-M.jpg",
+    "edition_title": None,
 }
+# A hit whose edition has no ISBN keeps one of the work's, and nothing beside it.
+OF_NO_EDITION = {"publish_year": None, "publisher": None, "languages": [], "cover_url": None,
+                 "isbn": "9780306406157", "isbns": ["9780306406157"]}
 
 
 @pytest.mark.parametrize("field, stored, odd, kept", [
     ("key", "work_key", [None, 5, [], {}], None),
-    ("language", "languages", [None, 5, "eng", [], [None], {}], []),
-    ("language", "languages", [[5, "eng"]], ["eng"]),
     ("author_name", "authors", [None, 5, "Frank Herbert", [], [None], {"name": "F"}], None),
     ("author_name", "authors", [[None, "Frank Herbert"]], "Frank Herbert"),
-    ("first_publish_year", "publish_year", [None, "1965", [], BIG], None),
-    ("publisher", "publisher", [None, 5, "Ace", [], [None], {}], None),
-    ("publisher", "publisher", [[None, "Ace"]], "Ace"),
-    ("cover_i", "cover_url", [None, "11", [], {}, BIG], None),
-    ("number_of_pages_median", "page_count", [None, "604", [], BIG], None),
+    ("first_publish_year", "first_published", [None, "1965", [], BIG], None),
+    ("cover_i", "work_cover_url", [None, "11", [], {}, BIG], None),
+    ("edition_count", "page_count", [None, "1", [], BIG], None),
     ("editions", "isbn", [None, 5, "x", [], {}, {"docs": None}, {"docs": 5}, {"docs": [None]},
                           {"docs": [{"isbn": None}]}, {"docs": [{"isbn": 5}]},
                           {"docs": [{"isbn": [None, 5]}]}], "9780306406157"),
-    ("editions", "isbn", [{"docs": [{"isbn": [None, "0441172717", "9780441172719"]}]}],
+    ("editions", "isbn", [{"docs": [{**HIT_EDITION, "isbn": [None, "0441172717", "9780441172719"]}]}],
      "9780441172719"),
 ])
 async def test_open_library_search_drops_only_the_odd_field(field, stored, odd, kept):
     """And the result beside it stays, whatever the odd one holds."""
     want = {**DOC_FIELDS, stored: kept}
     if stored == "isbn" and kept == "9780306406157":
-        want["isbns"] = ["9780306406157"]  # the edition's are gone from both
+        want |= OF_NO_EDITION  # the edition's ISBN is gone, so the rest of it too
     elif stored == "isbn":
         want["isbns"] = ["0441172717", "9780441172719", "9780306406157"]
     neighbour = {"title": "Dune Messiah", "isbn": ["9780441172696"]}
@@ -240,11 +244,27 @@ async def test_open_library_search_drops_only_the_odd_field(field, stored, odd, 
         assert (second["title"], second["isbn"]) == ("Dune Messiah", "9780441172696")
 
 
+@pytest.mark.parametrize("field, stored, odd, kept", [
+    ("language", "languages", [None, 5, "eng", [], [None], {}], []),
+    ("language", "languages", [[5, "eng"]], ["eng"]),
+    ("publish_year", "publish_year", [None, 1990, "1990", [], ["1990"], [BIG]], None),
+    ("publish_year", "publish_year", [[None, 1990]], 1990),
+    ("publisher", "publisher", [None, 5, "Ace", [], [None], {}], None),
+    ("publisher", "publisher", [[None, "Ace"]], "Ace"),
+    ("cover_i", "cover_url", [None, "12", [], {}, BIG], None),
+])
+async def test_open_library_search_drops_only_the_odd_field_of_an_edition(field, stored, odd, kept):
+    for value in odd:
+        async with _client({"docs": [{**DOC, "editions": {"docs": [{**HIT_EDITION, field: value}]}}]}) as c:
+            result = await openlibrary.search_books("dune", c)
+        assert result.payload == [{**DOC_FIELDS, stored: kept}], value
+
+
 @pytest.mark.parametrize("isbn", [None, 5, "9780306406157", [], [None, 5]])
 async def test_open_library_search_without_any_usable_isbn(isbn):
     async with _client({"docs": [{**DOC, "editions": None, "isbn": isbn}]}) as c:
         result = await openlibrary.search_books("dune", c)
-    assert result.payload == [{**DOC_FIELDS, "isbn": None, "isbns": []}]
+    assert result.payload == [{**DOC_FIELDS, **OF_NO_EDITION, "isbn": None, "isbns": []}]
 
 
 @pytest.mark.parametrize("edition, other_titles", [
