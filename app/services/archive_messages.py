@@ -90,6 +90,19 @@ def checkout(archive_id, reason) -> str:
     return i18n.gettext("Checkout for archive item %(id)s: %(reason)s") % {"id": archive_id, "reason": reason}
 
 
+def borrowed(archive_id, reason) -> str:
+    return i18n.gettext("Borrowed item, archive item %(id)s: %(reason)s") % {"id": archive_id, "reason": reason}
+
+
+def borrowed_refused(code: str) -> str:
+    """Why `borrowings.import_archived` refused a loan."""
+    if code == "second_open":
+        return i18n.gettext("it has another open loan already")
+    if code == "lender_too_long":
+        return i18n.gettext("the name has more than 100 characters")
+    return i18n.gettext("one of its dates is not valid")
+
+
 def missing_borrower() -> str:
     return i18n.gettext("missing borrower name")
 

@@ -88,6 +88,10 @@
 {% with digitization_oob = true %}{% include "fragments/digitization_filter.html" %}{% endwith %}
 {% endif %}
 
+{% if borrowed_count is defined %}
+{% with borrowed_oob = true %}{% include "fragments/borrowed_filter.html" %}{% endwith %}
+{% endif %}
+
 {% if reading_status_counts is defined %}
 {% set rsc = reading_status_counts or {} %}
 {% set sl = status_labels(active_type or none) %}

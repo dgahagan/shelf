@@ -18,7 +18,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.row_ids import RowId
 from app import browse_filters, numbers
@@ -142,6 +142,14 @@ class ItemValue(BaseModel):
     updated_at: str | None
 
 
+class Borrowed(BaseModel):
+    """What the library has from somebody else. `from` is null when nobody said."""
+    from_: str | None = Field(alias="from")
+    since: str
+    due_date: str | None
+    overdue: bool
+
+
 class Item(BaseModel):
     id: int
     title: str
@@ -160,6 +168,7 @@ class Item(BaseModel):
     series_label: str | None
     owned: bool
     wishlisted: bool
+    borrowed: Borrowed | None
     reading_status: str | None
     rating: int | None
     location: LocationRef | None
@@ -234,6 +243,14 @@ def _cover_url(row) -> str | None:
     return f"{app_config.BASE_PATH}/api/v1/items/{row['id']}/cover"
 
 
+def _borrowed(row) -> Borrowed | None:
+    """The open loan, or None; None too with Lending off, as the pages hide it then."""
+    if not row["borrowed"] or not feature_enabled("lending"):
+        return None
+    return Borrowed(**{"from": row["borrowed_from"] or None, "since": row["borrowed_on"],
+                       "due_date": row["borrowed_due"], "overdue": bool(row["borrowed_overdue"])})
+
+
 def _item_fields(row, tags: list[str], valuation_on: bool, currency: str) -> dict:
     location = None
     if row["location_id"] is not None and row["location_name"] is not None:
@@ -267,6 +284,7 @@ def _item_fields(row, tags: list[str], valuation_on: bool, currency: str) -> dic
         "series_label": _text(row["series_label"]),
         "owned": bool(row["owned"]),
         "wishlisted": bool(row["wishlisted"]),
+        "borrowed": _borrowed(row),
         "reading_status": _text(row["reading_status"]),
         "rating": _int(row["rating"]),
         "location": location,
@@ -291,6 +309,7 @@ _PARAM_DESCRIPTIONS = {
     "digitization": "One of todo, done, verified or skipped: owned DVDs, CDs, vinyl and cassettes in that state.",
     "reading_status": "One of want_to_read, reading, paused, dnf or read, or unread: no status or "
                       "want_to_read, on the types that have a status. The token owner's own.",
+    "borrowed": "1 for what the library has borrowed from somebody else now. Any other value is ignored.",
     "include_sublocations": "1 also matches the places below location_filter. Any other value is ignored.",
 }
 

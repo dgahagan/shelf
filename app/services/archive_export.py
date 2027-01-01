@@ -11,6 +11,7 @@ from app import household
 from app import version
 from app.services import archive_format
 from app.services import archive_tmp
+from app.services import borrowings
 from app.services import item_contents
 from app.services import journal
 from app.services import lists
@@ -307,6 +308,11 @@ def _fetch_checkouts(db, id_map: dict[int, int]) -> list[dict]:
     return out
 
 
+def _fetch_borrowings(db, id_map: dict[int, int]) -> list[dict]:
+    return [{**loan, "item_id": id_map[loan["item_id"]]}
+            for loan in borrowings.for_archive(db) if loan["item_id"] in id_map]
+
+
 def _fetch_valuation_history(db) -> list[dict]:
     rows = db.execute(
         "SELECT total_value, priced_count, created_at FROM valuation_history_live ORDER BY id"
@@ -329,6 +335,7 @@ def build_archive(db) -> Path:
         "series": _fetch_series(db),
         "reads": _fetch_reads(db, id_map),
         "checkouts": _fetch_checkouts(db, id_map),
+        "borrowings": _fetch_borrowings(db, id_map),
         "valuation_history": _fetch_valuation_history(db),
         "game_platforms": _fetch_game_platforms(db, items),
     }
@@ -356,6 +363,7 @@ def build_archive(db) -> Path:
             "series": len(library["series"]),
             "reads": len(library["reads"]),
             "checkouts": len(library["checkouts"]),
+            "borrowings": len(library["borrowings"]),
             "valuation_history": len(library["valuation_history"]),
         },
     }

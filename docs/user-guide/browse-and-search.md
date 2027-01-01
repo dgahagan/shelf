@@ -94,6 +94,7 @@ Filter chips along the top, all combinable:
 | **Rating** | Your own rating: 5★, 4★ or more, 3★ or more, 2★ or more, 1★ or more, or Unrated. "4★ or more" includes 4½ |
 | **Owned** | All / Owned / Wishlist / Not owned or wishlisted |
 | **Lent out** | Items currently checked out |
+| **Borrowed** | Items you [borrowed from somebody else](lending.md#what-you-borrowed) and did not return yet. It appears while [Lending](lending.md) is on and something is borrowed |
 | **Tag** | Any custom tag |
 | **Author** | One author, set by clicking their name on an [item page](items.md#whats-on-the-page) |
 | **Language** | Edition language (captured on lookup). Only languages your library contains are listed, by name, once each. A book stored with an older three-letter code, such as `gle` for Irish, is listed and found under its language. Chinese (Traditional), Chinese (Simplified) and plain Chinese are separate choices: plain Chinese means no script was recorded |
@@ -172,7 +173,7 @@ location shows as **Location no longer exists**, and a deleted author as
 **Author no longer exists**. Any other filter, such as a tag, a type or a
 language, still shows the value it was given. The filter stays on while you
 change the others, until you clear it. The exception is a hand-edited
-**Rating**, **Owned** or **Lent out** value that Shelf does not know: it is
+**Rating**, **Owned**, **Lent out** or **Borrowed** value that Shelf does not know: it is
 ignored.
 
 ## What have I not read yet?
@@ -329,7 +330,8 @@ Press **Select**, then tap or click the items you want, or press **Select All** 
 take every item loaded on the page.
 
 After an edit the page reloads with the same items still selected, so you can
-make another change to them. Press **Done** to stop selecting, or **Deselect
+make another change to them. Only the borrowed fields differ: if they left items
+alone, just those stay selected. Press **Done** to stop selecting, or **Deselect
 All** to start a new selection. Nothing is selected after the reload if, in the
 meantime, somebody else has signed in or you have switched library in another
 tab.
@@ -371,6 +373,11 @@ The actions are:
   and how many it left alone. It sets the state and never touches a note. The
   bar has it while the feature is on. See
   [Digitization](items.md#digitization)
+- **Borrowed from** and **Due back** — note what you borrowed, or move the date of
+  loans you have, then **Apply**. Items you own are left alone unless you tick
+  **I do not own them**. The message names what was left alone and why, and only
+  those items stay selected. The bar has it while Lending is on. See
+  [Lending → What you borrowed](lending.md#what-you-borrowed)
 - **Delete Selected** — moves the items to Trash, and selecting ends when all of
   them have moved. If some cannot be moved,
   Shelf says how many it moved and why it stopped, and keeps the rest
@@ -379,13 +386,14 @@ The actions are:
 
 **Select** is for members and owners, and the bar shows only what your role may do. Move,
 Change type, Set status, the wishlist action, Set series, Set language and Set
-disc format are for the library's **owners** only, and only an owner sees them. Add tag, Remove tag, Visibility and Digitization are for
+disc format are for the library's **owners** only, and only an owner sees them. Add tag, Remove tag, Visibility, Digitization and the borrowed fields are for
 **members and owners**. Delete Selected moves items to Trash and needs a
 **member** or owner too. Bulk actions are immediate — filter carefully first.
 Only Delete is undoable (restore from Trash); a tag you added by mistake is
 removed the same way it was added, a Visibility change by applying the
 other choice, and a Digitization change by applying the state the items had
-before. A bulk action whose target no longer exists — a location
+before. **I do not own them** is undone
+[one item at a time](lending.md#what-you-borrowed). A bulk action whose target no longer exists — a location
 deleted from another tab while the bar was open, say — is refused with a
 message and changes nothing.
 

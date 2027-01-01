@@ -27,7 +27,7 @@ from app import config, i18n
 from app.auth import require_role
 from app.database import get_db
 from app.routers import items_common
-from app.services import item_copies, item_write, restore_report, trash
+from app.services import borrowings, item_copies, item_write, restore_report, trash
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +50,7 @@ def _list_context(db, *, expired_only: bool) -> dict:
     return {
         "items": data["items"],
         "copy_groups": data["copy_groups"],
+        "borrowed": borrowings.open_in_trash(db),
         "expired_count": trash.expired_count(db),
         "retention_days": days,
         "expired_only": expired_only,

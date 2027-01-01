@@ -271,7 +271,7 @@ class TestHasActiveFilters:
         for f in bf.FILTERS:
             if f.condition is None:
                 continue
-            value = "1" if f.name in ("owned", "lent_out") else "x"
+            value = "1" if f.name in ("owned", "lent_out", "borrowed") else "x"
             assert bf.has_active_filters({f.name: value}), f.name
 
 

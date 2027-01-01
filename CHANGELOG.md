@@ -4,6 +4,30 @@ All notable changes to Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.191.0] - 2027-01-01
+
+What you borrowed from a friend or a public library now shows up in the rest of Shelf too.
+
+### Added
+
+- **A Borrowed filter in Browse**, with the number of items. It shows everything you still have to bring back, and it
+  works with the other filters and in saved searches. It appears once something is borrowed.
+- **Note a whole stack at once.** Select the items in Browse and fill in **Borrowed from**, **Due back** or both.
+  - A date alone moves the date of the loans you have, for example after a renewal.
+  - An item you own is never changed without a word. Tick **I do not own them** if you scanned the library's books in and
+    they now count as yours. Shelf says how many items that changed. A book you lent to somebody stays yours.
+  - Shelf says which items it left alone and why, and keeps those selected. The message stays until you close it, and
+    the name and the date stay filled in.
+- **Borrowed, not bought?** If you scan a book from your wishlist, Shelf takes it for bought. The card now has a link to
+  the edit form, where you can say that you only borrowed it.
+- **Trash says that a book must still go back**, from whom it is and when it is due. Shelf does not remind you of it while it
+  is in Trash.
+- **The portable archive carries what you borrowed**, returned loans too. An import adds them to new items only.
+- **API:** every item has a field `borrowed` with the lender, the day it came, the due date and whether it is overdue, and
+  the list takes the filter `borrowed=1`.
+
+[What you borrowed](docs/user-guide/lending.md#what-you-borrowed) has the details.
+
 ## [0.190.0] - 2027-01-01
 
 ### Added
@@ -11729,6 +11753,7 @@ First public release.
   protection, encrypted credential storage, optional passphrase-encrypted
   backups, HTTPS out of the box, non-root container
 
+[0.191.0]: https://github.com/dgahagan/shelf/releases/tag/v0.191.0
 [0.190.0]: https://github.com/dgahagan/shelf/releases/tag/v0.190.0
 [0.189.0]: https://github.com/dgahagan/shelf/releases/tag/v0.189.0
 [0.188.0]: https://github.com/dgahagan/shelf/releases/tag/v0.188.0

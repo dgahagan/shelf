@@ -184,6 +184,15 @@ so run the named file alone first. Then choose one:
   is the point. The hosts must match exactly: a message that ends in
   `but never asked` means that a name is out of date.
 
+**Unit tests are offline.** In `make test` a call to any address but this machine is
+refused before it leaves, the lookup of the name too (`tests/offline.py`). The app
+often goes on without an answer, so the test can pass and still show an **ERROR at
+teardown** that says `asked for outside hosts`, with the test and the hosts. Give the
+test a stand-in: replace the client function of the service, or answer its address
+with `respx`. Look first whether `tests/conftest.py` has one, such as `no_cover_art`.
+A test that means to be refused wraps the call in `with offline.refused():`. A server
+on `127.0.0.1` and a replaced transport work as always. Child processes are not watched.
+
 CI does **not** run `make test-contract`, and neither does any gate target.
 The release gate makes no live third-party call — that is a stated invariant
 (`architecture.md`, Testing), and the contract test is the deliberate exception

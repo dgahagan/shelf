@@ -10367,3 +10367,15 @@ grep -c ' id="' app/templates/fragments/periodical_scan_result.html   # 0
 - **Verify:** `python -m pytest tests/test_unsendable_keys.py -q`.
 - **Status:** covered by that file for the services it names. `log_handler.quiet_http_errors`
   is the last line for the log, and there is none for an answer.
+
+## G341 — When a unit test passes but ends with "asked for outside hosts"
+
+- **Rule:** give the test a stand-in for that service. Do not catch or allow the call.
+- **Why:** most provider clients turn every error into "no answer", so a test that asks a real
+  service passes with the network and without it. It is slow, it uses somebody's quota, and
+  it stops testing what it says when the service answers something else.
+- **Evidence:** when `tests/offline.py` was built on 2027-01-01, 18 tests in eight files asked
+  the Cover Art Archive, Open Library, Google Books, Amazon, TMDb, ISBNdb and GameUPC.
+- **Verify:** `python -m pytest tests/test_offline.py -q`.
+- **Status:** the guard covers every test in `make test`, threads and workers too. It does not
+  see a child process.

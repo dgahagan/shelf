@@ -364,6 +364,7 @@ function liftToasts(container) {
 // Returns a handle, so a caller whose message repeats can renew the toast it
 // already has up instead of adding another:
 //   isUp()      - the toast is still on the page;
+//   close()     - takes it away now;
 //   renew(text) - lifts it and starts its time again, with the new text if one
 //                 is given. False when the toast has gone.
 // Each toast is also spoken (announce.js), an error at once and the rest in turn, and
@@ -374,8 +375,10 @@ function liftToasts(container) {
 // An error whose sentence is still up is renewed here, for every caller. It goes to
 // the end, where a new one would stand, and blinks once, so a press is answered. At 8 s each, nine equal ones cover the Scan button of
 // a phone. Other words, and every other type, get a toast of their own.
+// `stays` is for a message that lists reasons: it has a Close button and no time of its
+// own. Its height is limited, so the bulk bar below it leaves room for all of it.
 var errorsUp = [];  // the toasts of the errors that are still up
-function showToast(message, type, spoken, urgent) {
+function showToast(message, type, spoken, urgent, stays) {
     // Structural, not belt-and-braces: makes a pill with nothing in it impossible from any caller.
     message = (message || '').toString().trim() || t('Done');
     if (type === 'error') {
@@ -393,7 +396,17 @@ function showToast(message, type, spoken, urgent) {
     var colors = {success: 'bg-shelf-success', error: 'bg-shelf-error', warning: 'bg-shelf-warning', info: 'bg-shelf-accent2'};
     var el = document.createElement('div');
     el.className = (colors[type] || 'bg-shelf-accent2') + ' text-shelf-bg px-4 py-2 rounded-lg shadow-lg text-sm font-medium transition-opacity duration-300';
-    el.textContent = message;
+    var words = el;
+    if (stays) {
+        el.className += ' max-w-xl max-h-[40vh] overflow-y-auto pointer-events-auto';
+        words = el.appendChild(document.createElement('p'));
+        var shut = el.appendChild(document.createElement('button'));
+        shut.type = 'button';
+        shut.className = 'mt-1 py-1 underline font-bold';
+        shut.textContent = t('Close');
+        shut.addEventListener('click', takeAway);
+    }
+    words.textContent = message;
     container.appendChild(el);
     liftToasts(container);
     var saidAt = 0;
@@ -406,18 +419,21 @@ function showToast(message, type, spoken, urgent) {
     // An error stays longer: it is often a whole sentence, and says what to do.
     var life = type === 'error' ? 8000 : 3000;
     var fadeTimer, removeTimer;
+    function takeAway() {
+        el.remove();
+        // The last toast takes the empty container out of the top layer.
+        if (container.showPopover && !container.children.length && container.matches(':popover-open')) container.hidePopover();
+    }
     function startTimers() {
+        if (stays) return;
         fadeTimer = setTimeout(function() { el.style.opacity = '0'; }, life - 300);
-        removeTimer = setTimeout(function() {
-            el.remove();
-            // The last toast takes the empty container out of the top layer.
-            if (container.showPopover && !container.children.length && container.matches(':popover-open')) container.hidePopover();
-        }, life);
+        removeTimer = setTimeout(takeAway, life);
     }
     startTimers();
     var toast = {
         isUp: function() { return el.isConnected; },
-        says: function(text) { return el.textContent === text; },
+        close: takeAway,
+        says: function(text) { return words.textContent === text; },
         toTheEnd: function() {
             container.appendChild(el);
             if (el.animate) el.animate([{opacity: 0.3}, {opacity: 1}], 300);
@@ -426,10 +442,10 @@ function showToast(message, type, spoken, urgent) {
             if (!el.isConnected) return false;
             // Blank text keeps the old sentence, so a pill is never empty here either.
             var next = (text || '').toString().trim();
-            if (next && next !== el.textContent) el.textContent = next;
+            if (next && next !== words.textContent) words.textContent = next;
             liftToasts(container);
             if (now) urgent = true;
-            if (Date.now() - saidAt >= 1000) announce(say || el.textContent);
+            if (Date.now() - saidAt >= 1000) announce(say || words.textContent);
             // It may already be fading out.
             el.style.opacity = '1';
             clearTimeout(fadeTimer);

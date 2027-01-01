@@ -349,7 +349,7 @@
                 <div>
                     <label class="flex items-center gap-2 text-sm cursor-pointer">
                         <input type="hidden" name="borrowed" value="0">
-                        <input type="checkbox" name="borrowed" value="1" {% if borrowing %}checked{% endif %}
+                        <input type="checkbox" id="edit-borrowed" name="borrowed" value="1" {% if borrowing %}checked{% endif %}
                                x-model="borrowed" data-testid="edit-borrowed" aria-describedby="borrowed-help"
                                class="rounded-sm border-shelf-border bg-shelf-bg text-shelf-accent focus:ring-shelf-accent">
                         <span class="font-medium text-shelf-muted">{{ _('Borrowed') }}</span>

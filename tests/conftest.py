@@ -15,6 +15,7 @@ time.tzset()
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.offline import pytest_runtest_setup, pytest_runtest_teardown  # noqa: F401 — hooks
 from tests.shard import in_shard, parse_shard
 
 
@@ -97,6 +98,22 @@ def musicbrainz_barcode_calls(monkeypatch):
 
     monkeypatch.setattr(musicbrainz, "search_by_barcode", _stub)
     return calls
+
+
+@pytest.fixture
+def no_cover_art(monkeypatch):
+    """The Cover Art Archive has no picture of any release, for a test that adds or
+    saves one and is about something else. Returns the releases it was asked for."""
+    from app.services import musicbrainz, provider_result
+
+    asked = []
+
+    async def cover_art(release_id, client):
+        asked.append(release_id)
+        return provider_result.found("coverartarchive", [], status=404)
+
+    monkeypatch.setattr(musicbrainz, "cover_art", cover_art)
+    return asked
 
 
 @pytest.fixture(autouse=True)

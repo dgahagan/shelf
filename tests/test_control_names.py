@@ -39,7 +39,7 @@ class _Controls(HTMLParser):
 #: One value for each filter, so that every control is on the page.
 _ALL = {"q": "x", "media_type_filter": "book", "source_filter": "test", "romm_platform": "1",
         "location_filter": "none", "include_sublocations": "1", "sort": "title_asc", "reading_status": "read",
-        "rating": "3", "owned": "1", "lent_out": "1", "tag": "x", "author_filter": "1", "language": "en",
+        "rating": "3", "owned": "1", "lent_out": "1", "borrowed": "1", "tag": "x", "author_filter": "1", "language": "en",
         "players": "2", "play_time": "short", "pieces": "none", "disc_format": "dvd", "digitization": "todo"}
 
 

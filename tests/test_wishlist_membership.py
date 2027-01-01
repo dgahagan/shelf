@@ -18,6 +18,8 @@ test_scan_upc_enrichment.py, test_store.py and test_intake.py.
 
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from app.routers import hardcover as hc_router
 from app.services import (
     komga_records,
@@ -171,6 +173,7 @@ class TestPeriodicalsConfirmWishlistMode:
         _assert_ownership_partition(db)
 
 
+@pytest.mark.usefixtures("no_cover_art")
 class TestMusicAddWishlistMode:
     """music.py — /api/music/add with owned=0."""
 

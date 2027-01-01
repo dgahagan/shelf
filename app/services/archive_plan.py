@@ -809,8 +809,9 @@ def plan_archive(db, reader: archive_reader.ArchiveReader, mode: str = "skip", *
         1 for r in library.get("reads") or library.get("reading_log") or []
         if isinstance(r, dict) and _ref_key(r.get("item_id")) in created_refs
     )
+    # Both ways, lent and borrowed: the preview has one choice for them.
     checkouts = sum(
-        1 for r in library.get("checkouts") or []
+        1 for r in (library.get("checkouts") or []) + (library.get("borrowings") or [])
         if isinstance(r, dict) and _ref_key(r.get("item_id")) in created_refs
     )
     for r in library.get("checkouts") or []:

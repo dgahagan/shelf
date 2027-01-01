@@ -10,7 +10,7 @@ loans, borrowers and borrow requests are kept and overdue reminders pause. The
 item page's Lending panel and its **Request to borrow** control, the
 **Loaned**, **Overdue** and **Borrowed** badges, the **Borrowed** box on the edit
 form, Home's **Lent out** tile, Browse's **Lent
-Out** filter, and the **Borrow requests** and **Borrowing** pages disappear,
+Out** and **Borrowed** filters, its bulk **Borrowed from** and **Due back**, and the **Borrow requests** and **Borrowing** pages disappear,
 and Scan offers no **Lend** or **Return** mode. The **Borrowers** card in
 Settings still lists names, but cannot add or remove them. Turning it back on
 picks up where you left off.
@@ -50,12 +50,34 @@ unticks **I own this item**: an item cannot be both. **Borrowed from** takes a
 name, and suggests the ones you used before. **Due back** takes a date. Both may
 stay empty. The loan starts on the day you save it.
 
+**Several at once.** Select the items in [Browse](browse-and-search.md#bulk-editing),
+fill in **Borrowed from**, **Due back** or both, and press **Apply**:
+
+- **A name** starts a loan for each item that is not borrowed yet. Items you own are
+  left alone. After a visit to the library you probably scanned the books in, so they
+  count as yours: tick **I do not own them** as well, and that is corrected too. The
+  message says how many items no longer count as yours. An item that you lent to
+  somebody stays yours and is left alone.
+- **A date alone** moves the date of the loans that are open, for example after a
+  renewal. It starts no loan.
+- An item that is borrowed from somebody else keeps its lender and its date.
+- An empty field changes nothing. To remove a date, use **Change date**.
+
+The message says what was left alone and why, and stays until you close it. Those
+items stay selected, and the name and the date stay filled in for the next **Apply**.
+
+**To undo I do not own them**, open the edit form of each item and tick **I own this
+item**. The loan then ends and stays in the list **Borrowed before**. Copies and
+locations are as they were, unless you pressed **Returned** in the meantime. There is no bulk action for it.
+
 **If it is on your wishlist**, do not scan it. Open it from the wishlist and tick
 **Borrowed**, and it stays on the list. An Add scan means that you bought it, so it
-would leave the wishlist.
+would leave the wishlist. If you scanned it already, press **Borrowed, not bought?** on
+the scan card. It opens the edit form: tick **Borrowed**, and **On my wishlist** if you
+still want the book.
 
 **See it.** Browse marks the item **Borrowed**, and **Bring back** once the due date
-has passed. Its page says from whom it is, since when, and when it is due.
+has passed. The **Borrowed** filter shows only these items. Its page says from whom it is, since when, and when it is due.
 Account menu → **Borrowing** lists everything this library borrowed, the first due
 date on top. Every member of the library can see that list, viewers too, but not
 the lines of [private items](users-and-roles.md#private-items). Only owners and
@@ -77,7 +99,7 @@ it. See [Reminders](#reminders). The [notice bell](home.md#the-notice-bell) show
 too.
 
 **If you buy it**, tick **I own this item**. The loan ends today, and the location
-stays. A bulk edit or a CSV import that marks the item as owned does the same.
+stays. A CSV import that marks the item as owned does the same.
 
 **Nothing makes it yours by itself.** While it is borrowed, an Add scan and Shelf
 Fill leave it borrowed, also when it is on your wishlist, and the result names the
@@ -97,8 +119,13 @@ copy from yours:
 Press **Returned** first. The merged item then
 still lists the returned copy, without a location; you can remove it there.
 
-The portable archive and the CSV export do not carry these loans. A database backup
-does.
+**In Trash**, the item leaves the Borrowing page, the reminders and the notice bell. The
+[Trash](items.md#trash) page marks it and says from whom it is, because it still has to go
+back. Restore it, and the loan is back with its reminders.
+
+The [portable archive](import-and-export.md) carries these loans, but not who recorded
+them. After an import their reminders go to the server-wide URL. The CSV export does not
+carry them. A database backup carries everything.
 
 ## Borrow requests
 

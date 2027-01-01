@@ -26,8 +26,8 @@ msgstr "此页面是为另一个人或另一个书库打开的，未保存任何
 msgid "This page is open for another person or library. Nothing was saved."
 msgstr "此页面是为另一个人或另一个书库打开的，未保存任何内容。"
 
-#: static/js/app.js:186 static/js/app.js:380 static/js/app.js:448
-#: static/js/browse.js:88
+#: static/js/app.js:186 static/js/app.js:383 static/js/app.js:464
+#: static/js/browse.js:98
 msgid "Done"
 msgstr "完成"
 
@@ -47,56 +47,60 @@ msgstr "数字键盘"
 msgid "Full keyboard"
 msgstr "完整键盘"
 
-#: static/js/app.js:710 static/js/app.js:794 static/js/browse.js:15
+#: static/js/app.js:406
+msgid "Close"
+msgstr ""
+
+#: static/js/app.js:726 static/js/app.js:810 static/js/browse.js:15
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "请求过多——请在 {n} 秒后重试"
 
-#: static/js/app.js:713
+#: static/js/app.js:729
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "超出 {size} MB 的上限"
 
-#: static/js/app.js:716
+#: static/js/app.js:732
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: static/js/app.js:792 static/js/app.js:975 static/js/app.js:989
+#: static/js/app.js:808 static/js/app.js:991 static/js/app.js:1005
 #: static/js/browse.js:6 static/js/csrf.js:135 static/js/item-contents.js:93
 #: static/js/scan.js:671 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "你已退出登录。请登录后重试。"
 
-#: static/js/app.js:796 static/js/app.js:977
+#: static/js/app.js:812 static/js/app.js:993
 msgid "Your role in this library no longer allows this. Nothing was changed."
 msgstr ""
 
-#: static/js/app.js:856 static/js/components-item.js:34
+#: static/js/app.js:872 static/js/components-item.js:34
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr "操作未成功。请重新加载页面查看已保存的内容，然后重试。"
 
-#: static/js/app.js:901 static/js/components-item.js:35
+#: static/js/app.js:917 static/js/components-item.js:35
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Shelf 无响应。如果你做了更改，请重新加载以确认是否已保存。"
 
-#: static/js/app.js:978
+#: static/js/app.js:994
 msgid "Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page."
 msgstr ""
 
-#: static/js/app.js:997 static/js/app.js:1423 static/js/scan-queue.js:273
+#: static/js/app.js:1013 static/js/app.js:1439 static/js/scan-queue.js:273
 #: static/js/scan.js:734 static/js/shelf-fill.js:447
 msgid "Scan failed"
 msgstr "扫码失败"
 
-#: static/js/app.js:1482
+#: static/js/app.js:1498
 msgid "“Reading as” was changed in another tab. What you typed is still here. Switch back there to save it, or reload this page to go on without it."
 msgstr ""
 
-#: static/js/app.js:1491
+#: static/js/app.js:1507
 msgid "“Reading as” was changed in another tab, so this page was loaded again. The scans that were not sent are kept in this tab. You see them again after you switch back."
 msgstr ""
 
-#: static/js/app.js:1492
+#: static/js/app.js:1508
 msgid "“Reading as” was changed in another tab, so this page was loaded again."
 msgstr ""
 
@@ -104,92 +108,93 @@ msgstr ""
 msgid "Shelf did not allow it."
 msgstr "Shelf 不允许此操作。"
 
-#: static/js/browse.js:85
+#: static/js/browse.js:95
 #, python-brace-format
 msgid "{count} selected, {rest} not in the list"
 msgstr "已选 {count} 项，其中 {rest} 项不在列表中"
 
-#: static/js/browse.js:85
+#: static/js/browse.js:95
 #, python-brace-format
 msgid "{count} selected"
 msgstr "已选 {count} 项"
 
-#: static/js/browse.js:88
+#: static/js/browse.js:98
 msgid "Select"
 msgstr "选择"
 
-#: static/js/browse.js:186
+#: static/js/browse.js:199
 msgid "Press ? for keyboard shortcuts"
 msgstr "按 ? 查看键盘快捷键"
 
-#: static/js/browse.js:234 static/js/store.js:908
+#: static/js/browse.js:247 static/js/store.js:908
 #, python-brace-format
 msgid "{count} item"
 msgstr ""
 
-#: static/js/browse.js:234 static/js/store.js:908
+#: static/js/browse.js:247 static/js/store.js:908
 #, python-brace-format
 msgid "{count} items"
 msgstr ""
 
-#: static/js/browse.js:720
+#: static/js/browse.js:733
 #, python-brace-format
 msgid "Remove filter: {filter}"
 msgstr ""
 
-#: static/js/browse.js:928 static/js/browse.js:988 static/js/browse.js:1015
+#: static/js/browse.js:942 static/js/browse.js:1002 static/js/browse.js:1029
+#: static/js/browse.js:1060
 msgid "Update failed"
 msgstr "更新失败"
 
-#: static/js/browse.js:930 static/js/browse.js:991
+#: static/js/browse.js:944 static/js/browse.js:1005
 #, python-brace-format
 msgid "Updated {count} item"
 msgstr "已更新 {count} 个条目"
 
-#: static/js/browse.js:930 static/js/browse.js:991
+#: static/js/browse.js:944 static/js/browse.js:1005
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "已更新 {count} 个条目"
 
-#: static/js/browse.js:960
+#: static/js/browse.js:974
 msgid "Tag update failed"
 msgstr "标签更新失败"
 
-#: static/js/browse.js:1035
+#: static/js/browse.js:1090
 #, python-brace-format
 msgid "Move {count} item to Trash?"
 msgstr "将 {count} 个条目移到回收站？"
 
-#: static/js/browse.js:1035
+#: static/js/browse.js:1090
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "将 {count} 个条目移到回收站？"
 
-#: static/js/browse.js:1050
+#: static/js/browse.js:1105
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr "Shelf 无响应。某个条目可能已移动，你可以重试。"
 
-#: static/js/browse.js:1063 static/js/components-settings.js:370
+#: static/js/browse.js:1118 static/js/components-settings.js:370
 #, python-brace-format
 msgid "Moved {count} item to Trash"
 msgstr "已将 {count} 个条目移到回收站"
 
-#: static/js/browse.js:1063 static/js/components-settings.js:370
+#: static/js/browse.js:1118 static/js/components-settings.js:370
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "已将 {count} 个条目移到回收站"
 
-#: static/js/browse.js:1071
+#: static/js/browse.js:1126
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr "已确认移入回收站：{count}。仍选中待重试：{rest}。"
 
-#: static/js/browse.js:1073
+#: static/js/browse.js:1128
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr "已移入回收站：{count}。未移动且仍选中：{rest}。"
 
-#: static/js/browse.js:1078
+#: static/js/browse.js:1133
 msgid "No items were moved to Trash."
 msgstr "没有条目被移入回收站。"
 

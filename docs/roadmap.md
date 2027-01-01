@@ -110,11 +110,11 @@ or not, is in the [changelog](../CHANGELOG.md).
 
 | Version | What landed |
 |---|---|
+| [0.190.0](https://github.com/dgahagan/shelf/releases/tag/v0.190.0) | **Safer scanning.** A barcode scanned into a text field no longer changes or saves anything, and CDs and records show their cover before you add them. |
 | [0.189.0](https://github.com/dgahagan/shelf/releases/tag/v0.189.0) | **Magazine issues entered twice.** The Duplicates page offers them, and merges them into one. |
 | [0.188.0](https://github.com/dgahagan/shelf/releases/tag/v0.188.0) | **Books you borrowed.** Note who lent you an item and when it is due; Shelf reminds you, also for what you lent. |
 | [0.187.0](https://github.com/dgahagan/shelf/releases/tag/v0.187.0) | **Find what you have not read yet.** A new choice **Unread** in the Status filter, also for films and games. |
 | [0.186.0](https://github.com/dgahagan/shelf/releases/tag/v0.186.0) | **Small faults fixed.** Photo Intake, wishes with two copies, series pages and magazine scans got more careful. |
-| [0.185.0](https://github.com/dgahagan/shelf/releases/tag/v0.185.0) | **Kavita.** The ebooks of a Kavita server appear in Shelf by themselves, each with a button that opens it there. |
 ---
 
 ## Suggesting something

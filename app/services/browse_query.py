@@ -70,7 +70,7 @@ _ROW_SELECT = (
     "(SELECT b.name FROM checkouts_live c JOIN borrowers_live b ON c.borrower_id = b.id "
     " WHERE c.item_id = i.id AND c.checked_in IS NULL LIMIT 1) AS lent_to, "
     "(SELECT 1 FROM checkouts_live c WHERE c.item_id = i.id AND {overdue} LIMIT 1) AS lent_overdue, "
-    "bw.lender AS borrowed_from, bw.due_date AS borrowed_due, bw.id IS NOT NULL AS borrowed, "
+    "bw.lender AS borrowed_from, bw.due_date AS borrowed_due, bw.borrowed_on, bw.id IS NOT NULL AS borrowed, "
     "{borrowed_overdue} AS borrowed_overdue, "
     "{wishlisted} AS wishlisted "
     "FROM items_live i "

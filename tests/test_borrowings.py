@@ -420,6 +420,7 @@ def test_shelf_fill_still_buys_a_wish_that_is_not_borrowed(editor_client):
     resp = editor_client.post("/api/shelf-fill/scan", data={
         "isbn": ISBN, "location_id": shelf, "media_type": "book"})
     assert "Moved from wishlist" in resp.text
+    assert f'href="/item/{item}/edit#edit-borrowed"' in resp.text  # "Borrowed, not bought?"
     assert _state(item)[:2] == (1, False)
 
 

@@ -14,7 +14,7 @@ import pytest
 
 from app.routers import items_common
 from app.services import isbn as isbn_svc
-from app.services import legacy_book, provider_result, upcitemdb
+from app.services import gameupc, legacy_book, provider_result, upcitemdb
 from tests.conftest import _insert_borrower, _insert_item, _insert_location
 
 # The three books of issue #340. The ISBN-10 check digit by hand, weights 10 to 2:
@@ -281,7 +281,8 @@ class TestConfirmation:
 class TestPickedType:
     @pytest.mark.parametrize("media_type", ["dvd", "cd", "video_game", "vinyl", "board_game"])
     def test_a_picked_product_type_goes_on_to_the_product_lookup(
-            self, admin_client, db, product_calls, media_type):
+            self, admin_client, db, product_calls, monkeypatch, media_type):
+        monkeypatch.setattr(gameupc, "lookup", AsyncMock(return_value=provider_result.no_match("gameupc")))
         with patch("app.routers.items_common._scan_upc", new=AsyncMock(
                 side_effect=items_common._scan_upc)) as scan:
             html = _scan(admin_client, UNPROVED_UPC, media_type)

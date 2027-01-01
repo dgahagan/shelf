@@ -2239,6 +2239,14 @@ copy also refuses a merge with an owned record (`item_merge.hides_borrowed_copy`
 form decides by what it was drawn with (`borrowing_id`, `newest_borrowing_id`, `original_owned`, `original_location_id`, `original_lender`, `original_borrowed_due`):
 a stale form neither opens, ends nor buys a loan that somebody changed since.
 
+Browse's bulk edit (`POST /api/borrowings/bulk`, editor and up, rules in
+`services/borrowings_bulk.py`) never turns an owned item into a borrowed one without the
+explicit `not_owned`, never changes the lender of an open loan, and starts a loan only for
+a name. It answers with what it left alone and why. A trashed item keeps its loan, which no
+list and no reminder reads; only the Trash page shows it (`open_in_trash`). The archive
+carries `borrowings` without `recorded_by` and `soon_sent_for`, and an import writes them
+for created items only (`archive_borrowed.py`).
+
 **Borrow requests: approval is the loan.** A `borrow_requests` row is one
 viewer's ask for one item: a direct tenant table whose `household_id` is the
 item's library, with `item_id` and `requester_id` (both `ON DELETE CASCADE`,
@@ -2546,7 +2554,7 @@ before its first write, and the preview names the platform; `skip` and
 An item's `contents` (the articles of an issue) are a key of its record, checked in
 the preflight. A new item gets them, and a matched one only when it has none.
 The archive's library keys are a closed list (`_LIBRARY_KEYS`, plus
-`game_platforms`), so a table it does not name is not carried: `item_links`, `borrowings`,
+`game_platforms`), so a table it does not name is not carried: `item_links`,
 `duplicate_dismissals`, the audit tables, the music release tables, the
 periodical tables, `borrow_requests`, `saved_searches`, `trip_items` and
 `item_tags_removed` travel only in a
@@ -6424,6 +6432,12 @@ library's `yaz-client` process (`services/oszk.py`), and the container's health
 check (`app/healthcheck.py`), which asks only 127.0.0.1 and which no browser test
 server loads. `tests/test_outbound_blind_spots.py` reads every module in `app/`
 and pins that there is no fourth.
+
+The unit suite has a guard of its own, `tests/offline.py`. A Python audit hook refuses every
+connection, datagram and name lookup to an address other than the loopback, from any thread,
+and the teardown fails the test that caused it, also when the app swallowed the error. It
+replaces nothing, so a test's own transport or local server works. It does not see a child
+process.
 
 The stub also answers for the providers that tests do use. For UPC Item DB,
 `tests/e2e/conftest.py::upc_stub` is a session-scoped

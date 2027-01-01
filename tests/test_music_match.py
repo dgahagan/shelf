@@ -394,6 +394,7 @@ def test_bad_date_declines_visibly(editor_client, item, pressing, bad_date):
     assert 'role="alert"' in page and 'name="review"' not in page
 
 
+@pytest.mark.usefixtures("no_cover_art")
 @pytest.mark.parametrize("release_date", ["2000", "2000-02", "2000-02-29"])
 def test_review_keeps_date_precision(editor_client, db, item, pressing, release_date):
     pressing["date"] = release_date
@@ -405,6 +406,7 @@ def test_review_keeps_date_precision(editor_client, db, item, pressing, release_
     assert music_catalog.get_release(db, item)["release_date"] == release_date
 
 
+@pytest.mark.usefixtures("no_cover_art")
 @pytest.mark.parametrize("positions,expected", [
     ([2, 1], [(1, "Copper"), (2, "Amber")]),
     (["3", 3, "²"], [(3, "Amber"), (4, "Copper"), (5, "Bronze")]),
@@ -424,6 +426,7 @@ def test_medium_attribution_consistent(editor_client, db, item, pressing, positi
     assert [(int(n), name) for n, name in shown] == saved == expected
 
 
+@pytest.mark.usefixtures("no_cover_art")
 def test_mixed_pressing_needs_a_compatible_medium(editor_client, db, item, pressing):
     # Exact lookups may omit the aggregate counts entirely.
     del pressing["track-count"]

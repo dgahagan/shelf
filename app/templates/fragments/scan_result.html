@@ -306,6 +306,7 @@
         <p class="text-xs text-shelf-muted">{{ _('Added to wishlist') }} &middot; {{ _('%(type)s via manual', type=media_type_label) if source == 'manual' else _('%(type)s via %(source)s', type=media_type_label, source=source) }}</p>
         {% elif status == 'promoted' %}
         <p class="text-xs text-shelf-muted" data-scan-detail>{{ _('Now owned &mdash; was on your wishlist') }}</p>
+        {% include "fragments/borrowed_not_bought.html" %}
         {% if series_location %}
         <p class="text-xs text-shelf-muted" data-testid="scan-series-location" data-scan-more>{{ _('Location: %(place)s, the default location of its series', place=series_location) }}</p>
         {% endif %}

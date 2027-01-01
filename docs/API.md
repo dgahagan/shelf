@@ -85,6 +85,7 @@ parameters with the same names, plus `sort`, `page` and `per_page`.
 | `rating` | The token owner's own rating: `1` to `5` for at least that many stars, or `none` for unrated |
 | `owned` | `1` owned, `0` the wishlist, `none` neither |
 | `lent_out` | `1` for items lent out now |
+| `borrowed` | `1` for items the library has [borrowed](user-guide/lending.md#what-you-borrowed) from somebody else now. Any other value is ignored |
 | `tag` | One tag name |
 | `author_filter` | One author id |
 | `language` | A language code: usually two letters (`ja`), or a code with its script (`zh-Hant`, `zh-Hans`). It also finds other stored spellings of the same language: `ga` finds `gle`, and `gle` finds `ga`. A code Shelf does not know is matched exactly |
@@ -152,6 +153,7 @@ that tie (two added in the same second) keep one order from page to page.
 | `publisher`, `publish_year`, `language` | Or `null`. `publish_year` is a whole year. `language` is the stored code: usually two letters, with a script for `zh-Hant` and `zh-Hans` |
 | `series_name`, `series_position`, `series_label` | `series_position` is a number for sorting; `series_label` is the text shown, when it differs. For an omnibus the position is its first volume and the label lists them all: `8` and `"8, 15, 19"` |
 | `owned`, `wishlisted` | `true` or `false` |
+| `borrowed` | `{"from": "City library", "since": "2027-01-04", "due_date": "2027-01-25", "overdue": false}` while the library has the item from somebody else, or `null`. `from` is `null` when nobody noted a name, `due_date` when there is no date |
 | `reading_status` | The token owner's own status, or `null` when they have set none. Each member of a library has their own |
 | `rating` | The token owner's own rating in half-stars, `1` to `10` (`7` is 3½ stars), or `null` when they have not rated it. Each member of a library has their own |
 | `location` | `{"id": 3, "name": "Shelf A"}`, or `null` |
@@ -163,6 +165,9 @@ that tie (two added in the same second) keep one order from page to page.
 **`value` is `null` when Valuation is off, and is never missing.** When it is
 on, `effective` is the manual value if one is set, else the estimate — the
 same rule as the Stats page.
+
+**`borrowed` is `null` when Lending is off**, and is never missing. It is the other
+direction of `GET /api/v1/loans`, which lists only what the library lent out.
 
 `GET /api/v1/items/{id}` adds `description`, `page_count`, `narrator`,
 `duration_mins`, `platform`, `original_title`, `min_players`, `max_players`,

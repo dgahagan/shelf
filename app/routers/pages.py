@@ -202,6 +202,10 @@ async def browse(
             else:
                 tag_missing = True
 
+        # The bulk bar suggests them. A viewer has no bar.
+        editor = request.state.user.get("role") in ("admin", "editor")
+        lenders = borrowings.lenders(db) if editor else []
+
         load_more_url = browse_query.load_more_url(values, 2)
 
         saved_panel = saved_searches.panel(db)
@@ -215,6 +219,7 @@ async def browse(
         "series_names": series_names,
         "all_tags": all_tags,
         "lent_out_count": lent_out_count,
+        "lenders": lenders,
         "item_languages": item_languages,
         "has_more": has_more,
         "has_filters": browse_filters.has_active_filters(values),

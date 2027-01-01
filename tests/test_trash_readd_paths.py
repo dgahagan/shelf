@@ -530,12 +530,16 @@ class TestCatalogueBookAddRestores:
     """Site 7 — `_save_item` via `POST /api/books/add`."""
 
     def test_a_trashed_isbn_added_again_is_restored_and_says_so(
-        self, editor_client, db
+        self, editor_client, db, monkeypatch
     ):
         item_id = insert_item(db, title="Stored Title", source="manual",
                               isbn=ISBN, media_type="book", authors="A. Writer")
         trash_item(db, item_id)
         db.commit()
+
+        async def no_cover(*args, **kwargs):
+            return None
+        monkeypatch.setattr(items_catalog.covers, "download_cover", no_cover)
 
         with _provider_says():
             resp = editor_client.post(
@@ -915,6 +919,7 @@ class TestMusicRestoresAtTheEarliestGuard:
         assert 'data-testid="music-restored"' not in without.text
 
 
+@pytest.mark.usefixtures("no_cover_art")
 class TestMusicBarcodeRestoreKeepsItsRelease:
     """`claude-m1`. A different MusicBrainz release carrying the trashed
     row's barcode misses the early guard and restores through the funnel.

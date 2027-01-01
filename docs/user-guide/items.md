@@ -873,7 +873,9 @@ lists deleted items, and copies removed on their own grouped under their
 item — the item's name links to its page when the item itself is still in
 your catalogue. An item that was on loan when it was deleted is marked
 **Loaned**, because the loan is still open and still counts against its
-borrower.
+borrower. One you [borrowed](lending.md#what-you-borrowed) is marked **Borrowed**, or
+**Bring back** once the due date has passed, with the lender and the date. It still has
+to go back, and Shelf sends no reminder for it while it is in Trash.
 
 - **Restore** (member or owner) puts an item or copy back exactly as it was.
   Restoring a copy whose item is also in Trash is refused — restore the item,

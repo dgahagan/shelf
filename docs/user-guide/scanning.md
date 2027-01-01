@@ -938,7 +938,8 @@ again in Add mode (for a wishlist item), or open the item's edit form and
 tick **I own this item**. Then add copies.
 
 Do not scan a wishlist item in Add mode if you only borrowed it: it would count as
-bought. Open it and tick **Borrowed** instead. An item you already noted as
+bought. Open it and tick **Borrowed** instead. If you did scan it, the card *Now owned*
+has a link, **Borrowed, not bought?**, to its edit form. An item you already noted as
 [borrowed](lending.md#what-you-borrowed) stays borrowed when you scan it
 in Add mode, also if it is on your wishlist. The card names the lender. If you bought
 it, open the edit form and tick **I own this item**.

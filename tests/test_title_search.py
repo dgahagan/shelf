@@ -8,7 +8,7 @@ import respx
 
 from app.config import MEDIA_TYPES
 
-from app.services import openlibrary, provider_result
+from app.services import covers, openlibrary, provider_result
 from app.services.openlibrary import search_books
 from app.services.tmdb import search_movies, lookup_by_title
 
@@ -1092,6 +1092,7 @@ class TestTheRetiredKidsBookAlias:
             return (meta, "openlibrary", {}, provider_result.found("openlibrary", meta))
 
         monkeypatch.setattr(items_common, "_lookup_metadata", _lookup)
+        monkeypatch.setattr(covers, "download_cover", AsyncMock(return_value=None))
 
         resp = admin_client.post(
             "/api/books/add",
@@ -1106,8 +1107,11 @@ class TestTheRetiredKidsBookAlias:
         assert row is not None, "the item must still be created"
         assert row["media_type"] == "book"
 
-    def test_title_search_does_not_refuse_it(self, admin_client):
+    def test_title_search_does_not_refuse_it(self, admin_client, monkeypatch):
+        search = AsyncMock(return_value=provider_result.no_match("openlibrary"))
+        monkeypatch.setattr(openlibrary, "search_books", search)
         resp = admin_client.get("/api/title-search", params={
             "q": "moon", "media_type": "kids_book",
         })
         assert resp.status_code == 200
+        search.assert_awaited_once()

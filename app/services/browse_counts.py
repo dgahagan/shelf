@@ -9,7 +9,7 @@ from app import browse_filters, i18n
 from app.config import UNREAD
 from app.i18n import N_
 from app.features import feature_enabled
-from app.services import digitization, disc_format, lists, puzzles, reading
+from app.services import borrowings, digitization, disc_format, lists, puzzles, reading
 from app.services.locations import SUBTREE_SQL, UNDER_CTE
 
 # Display names for `items.source` in the Browse Source filter. The dropdown is
@@ -195,6 +195,7 @@ def filter_counts(db, values: dict, total: int) -> dict:
         db, _count_where("play_time"), browse_filters.PLAY_TIME_BUCKETS, "board_game", "duration_mins")
     piece_counts = _bucket_counts(
         db, _count_where("pieces"), puzzles.PIECE_BUCKETS, "puzzle", "piece_count")
+    has_borrowed, borrowed_count = _borrowed_state(db, values, _count_where("borrowed"))
     active_players, players_missing = _players_state(values["players"], player_counts)
 
     return {
@@ -246,6 +247,9 @@ def filter_counts(db, values: dict, total: int) -> dict:
         "has_digitization_filter": has_digitization,
         "digitization_counts": digitization_counts,
         "active_digitization": values["digitization"],
+        "has_borrowed_filter": has_borrowed,
+        "borrowed_count": borrowed_count,
+        "active_borrowed": values["borrowed"],
     }
 
 
@@ -395,6 +399,21 @@ def _disc_format_counts(db, where_params) -> dict[str, int]:
         f"SELECT {', '.join(cases)} FROM items_live i {where}", case_params + params
     ).fetchone()
     return {value: row[value] for value in (*disc_format.KEYS, disc_format.NONE)}
+
+
+def _borrowed_state(db, values, where_params) -> tuple[bool, int]:
+    """(whether the Borrowed select renders, how many items it finds).
+
+    It shows for a filter in use, or, with Lending on, while the library has
+    something borrowed. The condition is the filter's own, so the two agree.
+    """
+    if values["borrowed"] != "1" and not (feature_enabled("lending") and borrowings.has_open(db)):
+        return False, 0
+    where, params = where_params
+    condition, _ = browse_filters.BY_NAME["borrowed"].condition("1")
+    return True, db.execute(
+        f"SELECT COUNT(*) FROM items_live i {where}{' AND' if where else ' WHERE'} {condition}", params
+    ).fetchone()[0]
 
 
 def _digitization_state(db, values, where_params) -> tuple[bool, dict[str, int]]:

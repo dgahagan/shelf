@@ -26,8 +26,8 @@ msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wu
 msgid "This page is open for another person or library. Nothing was saved."
 msgstr "Diese Seite ist für eine andere Person oder Bibliothek geöffnet. Es wurde nichts gespeichert."
 
-#: static/js/app.js:186 static/js/app.js:380 static/js/app.js:448
-#: static/js/browse.js:88
+#: static/js/app.js:186 static/js/app.js:383 static/js/app.js:464
+#: static/js/browse.js:98
 msgid "Done"
 msgstr "Erledigt"
 
@@ -47,56 +47,60 @@ msgstr "Zahlenblock"
 msgid "Full keyboard"
 msgstr "Vollständige Tastatur"
 
-#: static/js/app.js:710 static/js/app.js:794 static/js/browse.js:15
+#: static/js/app.js:406
+msgid "Close"
+msgstr ""
+
+#: static/js/app.js:726 static/js/app.js:810 static/js/browse.js:15
 #, python-brace-format
 msgid "Too many requests — try again in {n} s"
 msgstr "Zu viele Anfragen – in {n} s erneut versuchen"
 
-#: static/js/app.js:713
+#: static/js/app.js:729
 #, python-brace-format
 msgid "That is larger than the {size} MB limit"
 msgstr "Das überschreitet das Limit von {size} MB"
 
-#: static/js/app.js:716
+#: static/js/app.js:732
 msgid "You no longer have access here. Shelf refused this request."
 msgstr ""
 
-#: static/js/app.js:792 static/js/app.js:975 static/js/app.js:989
+#: static/js/app.js:808 static/js/app.js:991 static/js/app.js:1005
 #: static/js/browse.js:6 static/js/csrf.js:135 static/js/item-contents.js:93
 #: static/js/scan.js:671 static/js/shelf-fill.js:377
 msgid "You are signed out. Sign in and try again."
 msgstr "Du bist abgemeldet. Melde dich an und versuch es erneut."
 
-#: static/js/app.js:796 static/js/app.js:977
+#: static/js/app.js:812 static/js/app.js:993
 msgid "Your role in this library no longer allows this. Nothing was changed."
 msgstr ""
 
-#: static/js/app.js:856 static/js/components-item.js:34
+#: static/js/app.js:872 static/js/components-item.js:34
 msgid "That did not work. Reload the page to see what is saved, then try again."
 msgstr "Das hat nicht geklappt. Lade die Seite neu, um zu sehen, was gespeichert ist, und versuche es dann noch einmal."
 
-#: static/js/app.js:901 static/js/components-item.js:35
+#: static/js/app.js:917 static/js/components-item.js:35
 msgid "No reply from Shelf. If you made a change, reload to check whether it was saved."
 msgstr "Keine Antwort von Shelf. Falls du etwas geändert hast, lade die Seite neu, um zu prüfen, ob es gespeichert wurde."
 
-#: static/js/app.js:978
+#: static/js/app.js:994
 msgid "Your role in this library no longer allows this. Nothing was saved, but what you typed is still on this page."
 msgstr ""
 
-#: static/js/app.js:997 static/js/app.js:1423 static/js/scan-queue.js:273
+#: static/js/app.js:1013 static/js/app.js:1439 static/js/scan-queue.js:273
 #: static/js/scan.js:734 static/js/shelf-fill.js:447
 msgid "Scan failed"
 msgstr "Scannen fehlgeschlagen"
 
-#: static/js/app.js:1482
+#: static/js/app.js:1498
 msgid "“Reading as” was changed in another tab. What you typed is still here. Switch back there to save it, or reload this page to go on without it."
 msgstr ""
 
-#: static/js/app.js:1491
+#: static/js/app.js:1507
 msgid "“Reading as” was changed in another tab, so this page was loaded again. The scans that were not sent are kept in this tab. You see them again after you switch back."
 msgstr ""
 
-#: static/js/app.js:1492
+#: static/js/app.js:1508
 msgid "“Reading as” was changed in another tab, so this page was loaded again."
 msgstr ""
 
@@ -104,92 +108,93 @@ msgstr ""
 msgid "Shelf did not allow it."
 msgstr "Shelf hat das nicht erlaubt."
 
-#: static/js/browse.js:85
+#: static/js/browse.js:95
 #, python-brace-format
 msgid "{count} selected, {rest} not in the list"
 msgstr "{count} ausgewählt, {rest} nicht in der Liste"
 
-#: static/js/browse.js:85
+#: static/js/browse.js:95
 #, python-brace-format
 msgid "{count} selected"
 msgstr "{count} ausgewählt"
 
-#: static/js/browse.js:88
+#: static/js/browse.js:98
 msgid "Select"
 msgstr "Auswählen"
 
-#: static/js/browse.js:186
+#: static/js/browse.js:199
 msgid "Press ? for keyboard shortcuts"
 msgstr "? drücken für Tastenkürzel"
 
-#: static/js/browse.js:234 static/js/store.js:908
+#: static/js/browse.js:247 static/js/store.js:908
 #, python-brace-format
 msgid "{count} item"
 msgstr ""
 
-#: static/js/browse.js:234 static/js/store.js:908
+#: static/js/browse.js:247 static/js/store.js:908
 #, python-brace-format
 msgid "{count} items"
 msgstr ""
 
-#: static/js/browse.js:720
+#: static/js/browse.js:733
 #, python-brace-format
 msgid "Remove filter: {filter}"
 msgstr ""
 
-#: static/js/browse.js:928 static/js/browse.js:988 static/js/browse.js:1015
+#: static/js/browse.js:942 static/js/browse.js:1002 static/js/browse.js:1029
+#: static/js/browse.js:1060
 msgid "Update failed"
 msgstr "Ändern fehlgeschlagen"
 
-#: static/js/browse.js:930 static/js/browse.js:991
+#: static/js/browse.js:944 static/js/browse.js:1005
 #, python-brace-format
 msgid "Updated {count} item"
 msgstr "{count} Eintrag geändert"
 
-#: static/js/browse.js:930 static/js/browse.js:991
+#: static/js/browse.js:944 static/js/browse.js:1005
 #, python-brace-format
 msgid "Updated {count} items"
 msgstr "{count} Einträge geändert"
 
-#: static/js/browse.js:960
+#: static/js/browse.js:974
 msgid "Tag update failed"
 msgstr "Schlagwort konnte nicht geändert werden"
 
-#: static/js/browse.js:1035
+#: static/js/browse.js:1090
 #, python-brace-format
 msgid "Move {count} item to Trash?"
 msgstr "{count} Eintrag in den Papierkorb legen?"
 
-#: static/js/browse.js:1035
+#: static/js/browse.js:1090
 #, python-brace-format
 msgid "Move {count} items to Trash?"
 msgstr "{count} Einträge in den Papierkorb legen?"
 
-#: static/js/browse.js:1050
+#: static/js/browse.js:1105
 msgid "No reply from Shelf. One item may have moved; you can try again."
 msgstr "Keine Antwort von Shelf. Ein Eintrag wurde vielleicht verschoben; du kannst es erneut versuchen."
 
-#: static/js/browse.js:1063 static/js/components-settings.js:370
+#: static/js/browse.js:1118 static/js/components-settings.js:370
 #, python-brace-format
 msgid "Moved {count} item to Trash"
 msgstr "{count} Eintrag in den Papierkorb gelegt"
 
-#: static/js/browse.js:1063 static/js/components-settings.js:370
+#: static/js/browse.js:1118 static/js/components-settings.js:370
 #, python-brace-format
 msgid "Moved {count} items to Trash"
 msgstr "{count} Einträge in den Papierkorb gelegt"
 
-#: static/js/browse.js:1071
+#: static/js/browse.js:1126
 #, python-brace-format
 msgid "Confirmed moves to Trash: {count}. Still selected for retry: {rest}."
 msgstr "In den Papierkorb verschoben (bestätigt): {count}. Noch zum Wiederholen ausgewählt: {rest}."
 
-#: static/js/browse.js:1073
+#: static/js/browse.js:1128
 #, python-brace-format
 msgid "Moved to Trash: {count}. Not moved and still selected: {rest}."
 msgstr "In den Papierkorb verschoben: {count}. Nicht verschoben und noch ausgewählt: {rest}."
 
-#: static/js/browse.js:1078
+#: static/js/browse.js:1133
 msgid "No items were moved to Trash."
 msgstr "Keine Einträge wurden in den Papierkorb verschoben."
 

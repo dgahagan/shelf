@@ -47,6 +47,10 @@ Format contract (version 3; versions 1 and 2 still read):
                             (`journal.ARCHIVE_FIELDS`); absent and `[]` both
                             mean none. The reader coerces only top-level keys,
                             so `journal.attach_archived` validates each entry.
+                            A top-level `borrowings` list carries what the
+                            library borrowed, {item_id, lender, borrowed_on,
+                            due_date, returned_on, created_at}; absent means
+                            none (0.191.0, no version bump).
     covers/<item id>.jpg    copy of each exported item's cover, keyed by that
                             same archive-local id
 
@@ -118,7 +122,7 @@ _COPY_TEXT_FIELDS = (
 
 _LIBRARY_KEYS = (
     "items", "locations", "tags", "borrowers", "series",
-    "reads", "reading_log", "checkouts", "valuation_history",
+    "reads", "reading_log", "checkouts", "borrowings", "valuation_history",
 )
 
 

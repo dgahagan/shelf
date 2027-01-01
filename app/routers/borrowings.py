@@ -4,6 +4,8 @@ form (`items._save_edit`).
 
 Each control is a plain form. The answer goes back to the page it stands on: the
 form names it as `back`, and only the two words below are known (G138).
+
+`/borrowings/bulk` is the one JSON route: Browse's bulk bar.
 """
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -11,10 +13,12 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from app import i18n, next_page
 from app.auth import require_role
+from app.config import BULK_VISIBILITY_MAX
 from app.database import get_db
 from app.features import require_feature
-from app.row_ids import RowId
-from app.services import borrowings
+from app.json_body import json_object
+from app.row_ids import RowId, id_list
+from app.services import borrowings, borrowings_bulk
 
 router = APIRouter(prefix="/api")
 
@@ -66,3 +70,42 @@ async def forget_borrowed(request: Request, loan_id: RowId, back: str = Form("")
     return _answer(request, loan_id, back, lambda db: i18n.gettext(
         "The loan is deleted. If the item is yours, edit it and tick “I own this item”.")
         if borrowings.forget(db, loan_id) else None)
+
+
+def _bulk_refusal(message: str) -> JSONResponse:
+    return JSONResponse({"ok": False, "message": message}, status_code=400)
+
+
+@router.post("/borrowings/bulk")
+async def bulk_borrowed(request: Request, _=Depends(require_role("editor")),
+                        __=Depends(require_feature("lending"))):
+    """Borrowed from and Due back for a Browse selection (`services/borrowings_bulk`).
+
+    Body: `{item_ids, lender, due_date, not_owned}`. `skipped_ids` in the answer are
+    the items that were left alone, and `message` says why.
+    """
+    data = await json_object(request) or {}
+    ids = id_list(data.get("item_ids"), BULK_VISIBILITY_MAX)
+    lender, due_date = (data.get(name) or "" for name in ("lender", "due_date"))
+    if ids is None:
+        return _bulk_refusal(i18n.gettext("Invalid item IDs"))
+    if not ids:
+        return _bulk_refusal(i18n.gettext("No items selected"))
+    if not isinstance(lender, str) or not isinstance(due_date, str):
+        return _bulk_refusal(i18n.gettext("Invalid request"))
+    try:
+        lender = borrowings.clean_lender(lender)
+        due_date = borrowings.parse_due(due_date)
+    except borrowings.Refused as e:
+        return _bulk_refusal(
+            i18n.gettext("Borrowed from can have at most 100 characters. Nothing was saved.")
+            if e.code == "lender_too_long" else i18n.gettext("Enter a valid date."))
+    if not lender and not due_date:
+        return _bulk_refusal(i18n.gettext("Fill in Borrowed from or Due back."))
+    with get_db() as db:
+        # What is owned, borrowed or in Trash is read under the lock that writes (G18).
+        db.execute("BEGIN IMMEDIATE")
+        result = borrowings_bulk.record(
+            db, ids, lender=lender, due_date=due_date, not_owned=data.get("not_owned") is True)
+    return JSONResponse({"ok": bool(result.changed or result.same), "updated": result.changed,
+                         "skipped_ids": result.skipped_ids, "message": borrowings_bulk.sentence(result)})

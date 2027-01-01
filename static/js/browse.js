@@ -32,6 +32,13 @@ function browsePage() {
     // another person or library. A repeat of that refusal renews it. showToast does
     // not, because the counts stand before the sentence.
     var trashRefused = null;
+    // The message that says what a bulk edit left alone. It stays until somebody closes
+    // it, or presses Apply again.
+    var leftAlone = null;
+    function showFlash(flash) {
+        var toast = showToast(flash.message, flash.type, '', false, flash.stays);
+        if (flash.stays) leftAlone = toast;
+    }
     // A remove or clear button that was pressed, until its answer is here: see keepFocus.
     var pressed = null;
     var countTimer = null;
@@ -58,6 +65,9 @@ function browsePage() {
         bulkTagVal: '',
         bulkVisibilityVal: '',
         bulkDigitizationVal: '',
+        bulkLenderVal: '',
+        bulkBorrowedDueVal: '',
+        bulkNotOwnedVal: false,
         filterPills: [],
         viewMode: localStorage.getItem('shelf-view') || 'grid',
         // viewMode is the only thing that decides whether the list view
@@ -162,7 +172,7 @@ function browsePage() {
             this.$nextTick(() => this.keepToastsAboveBulkBar());
             var flash = this.takeBulkFlash();
             if (flash) {
-                showToast(flash.message, flash.type);
+                showFlash(flash);
                 // The items of a bulk edit, or those bulkDelete could not move, come
                 // back selected. Not for somebody else: another person may have signed
                 // in, or the library changed, before this page was drawn.
@@ -170,6 +180,9 @@ function browsePage() {
                         && Array.isArray(flash.ids) && flash.ids.length) {
                     this.selectMode = true;
                     this.selectedIds = flash.ids;
+                    // Typed once, and needed again for what was left alone.
+                    this.bulkLenderVal = flash.lender || '';
+                    this.bulkBorrowedDueVal = flash.due || '';
                 }
             }
             // Show keyboard shortcut hint on first visit, to keyboards only. The
@@ -864,12 +877,13 @@ function browsePage() {
 
         // A reload wipes a toast shown before it, and the selection. init() shows
         // this message in the page that comes back, and selects `ids` again.
+        // `more`: `stays` for a message with reasons, `lender` and `due` to fill in again.
         // False when the browser refuses to store it.
-        storeBulkFlash(message, type, ids) {
+        storeBulkFlash(message, type, ids, more) {
             try {
-                sessionStorage.setItem('shelf-bulk-flash', JSON.stringify({
+                sessionStorage.setItem('shelf-bulk-flash', JSON.stringify(Object.assign({
                     message: message, type: type, ids: ids, owner: window.shelfPageOwner()
-                }));
+                }, more)));
                 return true;
             } catch (e) {
                 return false;
@@ -897,20 +911,20 @@ function browsePage() {
             setTimeout(() => {
                 window.stop();
                 var flash = this.takeBulkFlash();
-                if (flash) showToast(flash.message, flash.type);
+                if (flash) showFlash(flash);
                 this.bulkBusy = false;
             }, 10000);
         },
 
         // A saved edit of `ids`. Without the record a reload would lose the message
         // and the selection, so then the page stays as it is.
-        finishBulkEdit(message, type, ids) {
-            if (this.storeBulkFlash(message, type, ids)) {
+        finishBulkEdit(message, type, ids, more) {
+            if (this.storeBulkFlash(message, type, ids, more)) {
                 this.reloadAfterBulk();
                 return;
             }
             this.bulkBusy = false;
-            showToast(message, type);
+            showFlash(Object.assign({message: message, type: type}, more));
         },
 
         async bulkUpdate(updates) {
@@ -1020,6 +1034,47 @@ function browsePage() {
                 } else {
                     this.bulkBusy = false;
                     showToast(data.message, 'error');
+                }
+            } catch (e) {
+                this.bulkBusy = false;
+                showToast(failureSentence(e), 'error');
+            }
+        },
+
+        async bulkBorrowed() {
+            if (this.bulkBusy) return;
+            // Capture before the await, the ids as a copy (G2).
+            var lender = this.bulkLenderVal.trim();
+            var due = this.bulkBorrowedDueVal;
+            var notOwned = this.bulkNotOwnedVal;
+            var ids = this.selectedIds.slice();
+            if (!(lender || due) || !ids.length) return;
+            this.bulkBusy = true;
+            if (leftAlone) leftAlone.close();
+            try {
+                var resp = await fetch(shelfUrl('/api/borrowings/bulk'), {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken()},
+                    body: JSON.stringify({item_ids: ids, lender: lender, due_date: due, not_owned: notOwned})
+                });
+                var data = await bulkAnswer(resp, t('Update failed'));
+                // The message is the server's. What was left alone stays selected, so the
+                // page shows which items those are, and the name and the date stay for the
+                // next press. The box does not: it takes ownership off, so it is ticked
+                // for each press.
+                var left = data.skipped_ids || [];
+                if (data.ok) {
+                    this.bulkNotOwnedVal = false;
+                    if (left.length) {
+                        this.finishBulkEdit(data.message, 'warning', left, {stays: true, lender: lender, due: due});
+                    } else {
+                        this.bulkLenderVal = '';
+                        this.bulkBorrowedDueVal = '';
+                        this.finishBulkEdit(data.message, data.updated ? 'success' : 'info', ids);
+                    }
+                } else {
+                    this.bulkBusy = false;
+                    showFlash({message: data.message, type: 'error', stays: left.length > 0});
                 }
             } catch (e) {
                 this.bulkBusy = false;
