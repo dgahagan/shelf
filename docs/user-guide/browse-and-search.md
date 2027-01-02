@@ -439,5 +439,8 @@ you can collect items from several searches. The count says how many of them are
 - The text exactly as you typed it still matches too, also in the middle of a
   word or a number.
 - Type an ISBN, or the barcode of a game or disc, to jump straight to that item.
+- **Look somewhere else with the same words.** A server admin can add links that
+  show under every search, such as your public library's catalog. See
+  [Links under a search](settings.md#links-under-a-search).
 - Series filter lives on the [Series](series.md) page rather than here. Browse
   can [sort by series](#sorting).

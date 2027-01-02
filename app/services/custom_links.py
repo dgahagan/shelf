@@ -1,10 +1,11 @@
 """Custom links: a server admin's own "look it up elsewhere" links on the item page.
 
-One that uses ``{barcode}`` alone is also shown in Store Mode (``price_links``).
+One that uses ``{barcode}`` alone is also shown in Store Mode (``price_links``). One that
+uses ``{query}`` is shown under a Browse search instead of on the item page.
 
 Safety property: an address is ``http(s)://`` with a fixed host, or a path on
 the host Shelf is opened at. A placeholder may stand only after the host, and
-every value goes through ``quote(value, safe="")``, so an item's text can
+every value goes through ``quote(value, safe="")``, so an item's text or a search can
 neither choose the host nor add a path segment or a parameter. Templates can therefore
 render ``url`` with normal escaping and must never apply ``|safe``.
 
@@ -26,7 +27,7 @@ SETTING = "custom_links"
 MAX_LINKS = 5
 MAX_NAME = 40
 MAX_URL = 500
-PLACEHOLDERS = ("title", "author", "isbn", "barcode")
+PLACEHOLDERS = ("title", "author", "isbn", "barcode", "query")
 _PLACEHOLDER_RE = re.compile(r"\{(%s)\}" % "|".join(PLACEHOLDERS))
 
 
@@ -65,7 +66,9 @@ def problem(name, url):
             "The address must start with http:// or https:// and a fixed host, "
             "or be a path such as /search, with no spaces, user name or password")
     if set("{}") & set(_PLACEHOLDER_RE.sub("", url)):
-        return i18n.gettext("The address can only use {title}, {author}, {isbn} and {barcode} in braces")
+        return i18n.gettext("The address can only use {title}, {author}, {isbn}, {barcode} and {query} in braces")
+    if len(used := set(_PLACEHOLDER_RE.findall(url))) > 1 and "query" in used:
+        return i18n.gettext("An address with {query} cannot use any of the others, because a search is not one item")
     return None
 
 
@@ -87,6 +90,15 @@ def by_barcode(db):
     """The links Store Mode can fill in: a whole address, with only the barcode in it."""
     return [link for link in configured(db)
             if set(_PLACEHOLDER_RE.findall(link.url)) == {"barcode"} and not link.url.startswith("/")]
+
+
+def for_search(db, query):
+    """The links for a Browse search: those with `{query}`, filled with the text as typed."""
+    query = (query or "").strip()
+    if not query:
+        return []
+    return build([link for link in configured(db) if "query" in _PLACEHOLDER_RE.findall(link.url)],
+                 {"query": query})
 
 
 def dump(links):

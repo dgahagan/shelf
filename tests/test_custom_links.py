@@ -85,9 +85,9 @@ class TestAddress:
     def test_refused(self, url):
         assert "must start with http:// or https://" in custom_links.problem("Library", url)
 
-    @pytest.mark.parametrize("url", ["/{query}", "/{Title}", "/{}", "/{title", "/title}", "/{{title}}"])
+    @pytest.mark.parametrize("url", ["/{Query}", "/{Title}", "/{}", "/{title", "/title}", "/{{title}}"])
     def test_braces_hold_a_known_placeholder_only(self, url):
-        assert "can only use {title}, {author}, {isbn} and {barcode}" in custom_links.problem("Library", url)
+        assert "can only use {title}, {author}, {isbn}, {barcode} and {query}" in custom_links.problem("Library", url)
 
     def test_both_parts_are_needed_and_both_have_a_limit(self):
         assert "both a name and an address" in custom_links.problem("", LIBRARY)
@@ -95,6 +95,15 @@ class TestAddress:
         assert "up to 40 characters" in custom_links.problem("x" * 41, LIBRARY)
         assert "up to 500 characters" in custom_links.problem("Library", "/" + "x" * 500)
         assert custom_links.problem("x" * 40, "/" + "x" * 499) is None
+
+
+    @pytest.mark.parametrize("url, ok", [
+        ("/s?q={query}", True), ("/s?q={query}&again={query}", True),
+        ("/s?q={query}&by={author}", False), ("/{title}/{query}", False),
+    ])
+    def test_query_stands_alone(self, url, ok):
+        reason = custom_links.problem("Library", url)
+        assert reason is None if ok else "cannot use any of the others" in reason
 
 
 class TestBuild:
@@ -147,6 +156,53 @@ class TestCard:
     def test_an_editor_is_refused(self, editor_client):
         assert editor_client.post(URL, data=_form(("Library", LIBRARY)), follow_redirects=False).status_code == 403
         assert not _stored()
+
+
+def _search_links(text):
+    """(name, address) of each link under a search; None when the line is absent."""
+    if 'data-testid="search-links"' not in text:
+        return None
+    line = re.search(r'data-testid="search-links".*?</p>', text, re.S).group(0)
+    return [(html.unescape(name), html.unescape(url))
+            for url, name in re.findall(r'<a href="([^"]*)"[^>]*>([^<]*)</a>', line)]
+
+
+class TestBrowseSearch:
+    @pytest.fixture(autouse=True)
+    def links(self, db):
+        _save(("Library", "https://library.example/search?q={query}"), ("Item", LIBRARY), ("Plain", "/new"))
+
+    @pytest.mark.parametrize("path", ["/browse", "/api/search"])
+    def test_only_a_query_link_shows_and_only_during_a_search(self, viewer_client, db, path):
+        _item(db, title="Dune")
+        filled = [("Library", "https://library.example/search?q=dune")]
+        assert _search_links(viewer_client.get(path, params={"q": " dune "}).text) == filled
+        assert _search_links(viewer_client.get(path, params={"q": "dune", "view": "list"}).text) == filled
+        for params in ({}, {"q": "  "}, {"media_type_filter": "book"}):
+            assert _search_links(viewer_client.get(path, params=params).text) is None
+
+    @pytest.mark.parametrize("path", ["/browse", "/api/search"])
+    def test_a_search_that_finds_nothing_has_it_too_and_every_character_is_encoded(self, viewer_client, path):
+        text = viewer_client.get(path, params={"q": '<b>A/B</b> & "C"#%'}).text
+        assert _search_links(text) == [
+            ("Library", "https://library.example/search?q=%3Cb%3EA%2FB%3C%2Fb%3E%20%26%20%22C%22%23%25")]
+        line = re.search(r'data-testid="search-links".*?</p>', text, re.S).group(0)
+        assert "<b>" not in line and "&lt;b&gt;A/B" in line
+
+    def test_later_pages_do_not_repeat_it(self, viewer_client, db):
+        for n in range(3):
+            _insert_item(db, title=f"Dune {n}", isbn=f"978000000{n:04d}")
+        db.commit()
+        pages = [viewer_client.get("/api/search", params={"q": "dune", "per_page": 2, "page": p}).text for p in (1, 2)]
+        assert "Dune" in pages[1]
+        assert [_search_links(p) is None for p in pages] == [False, True]
+
+    def test_it_is_not_on_the_item_page(self, viewer_client, db):
+        assert [name for name, _ in _links(viewer_client, _item(db, title="Dune"))] == ["Item", "Plain"]
+
+    def test_no_line_without_such_a_link(self, viewer_client):
+        _save(("Item", LIBRARY))
+        assert _search_links(viewer_client.get("/browse?q=dune").text) is None
 
 
 class TestItemPage:
