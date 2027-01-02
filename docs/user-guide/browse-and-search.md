@@ -436,6 +436,10 @@ you can collect items from several searches. The count says how many of them are
   the article by Behr in the *Journal of Early Christian Studies*. In **Best
   Match**, items that hold all the words themselves come first. A search of your
   other libraries does not read articles.
+- **When nothing has every word**, Browse lists up to 12 **Close matches** with at
+  least half of them, the best first: `maple and willow aprt` still leads to
+  *Maple & Willow Apart*. Your other filters still apply. Close matches are not
+  counted as results and cannot be selected, and the API does not return them.
 - The text exactly as you typed it still matches too, also in the middle of a
   word or a number.
 - Type an ISBN, or the barcode of a game or disc, to jump straight to that item.

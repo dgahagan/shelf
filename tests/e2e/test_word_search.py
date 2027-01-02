@@ -193,3 +193,14 @@ def test_best_match_leaves_the_device_sort_alone(browse, reload):
         expect(sort).to_have_value("best")
     assert "sort=title_asc" in _search(browse, "")
     expect(sort).to_have_value("title_asc")
+
+
+def test_close_matches_come_and_go_with_the_typing(browse):
+    close = browse.get_by_test_id("close-matches")
+    _search(browse, "wordprobe zebra willow")
+    expect(close.get_by_role("link")).to_have_text(["Wordprobe & Willow", "Willow Trees of the Wordprobe Valley"])
+    _search(browse, "wordprobe willow")
+    expect(close).to_have_count(0)
+    _search(browse, "wordprobe zebra willow")
+    close.get_by_role("link", name="Wordprobe & Willow").click()
+    expect(browse.get_by_role("heading", name="Wordprobe & Willow")).to_be_visible()

@@ -108,6 +108,16 @@ def condition(q: str) -> tuple[str, list] | None:
     return " AND ".join([f"{TEXT_SQL} LIKE ?"] * len(words)), [like(w) for w in words]
 
 
+def near_condition(q: str) -> tuple[str, list] | None:
+    """At least half of the main words, rounded up, each found as `condition` does.
+    None when `q` has fewer than two: half of one word is that word."""
+    words = main_words(q)
+    if len(words) < 2:
+        return None
+    hits = " + ".join([f"({TEXT_SQL} LIKE ?)"] * len(words))
+    return f"({hits}) >= ?", [*map(like, words), (len(words) + 1) // 2]
+
+
 def _rank(title: str | None, text: str, q: str, words: str) -> int:
     """How well an item fits, higher first: main words found, then the exact
     title, the typed phrase in it, its share of whole words, a short title."""

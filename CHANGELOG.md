@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Close matches when a search in Browse finds nothing.** With one wrong or extra word, such as `maple and willow aprt`, the
+  page was empty. Now it lists up to 12 items that have at least half of the words, the best first. Proposed in
+  [#347](https://github.com/dgahagan/shelf/issues/347).
+
 ### Changed
 
 - **Item page: Edit, Add another like this and Delete stand under the title**, above the details. Before, they came after
