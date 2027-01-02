@@ -30,7 +30,7 @@ from app.services import isbn as isbn_svc
 from app.services import rating, series_defaults, series_names, series_number
 from app.services import browse_counts
 from app.services import browse_query
-from app.services import cross_library
+from app.services import cross_library, custom_links
 from app.services import card_credits
 from app.services.item_write import (IdentifierInTrash, ItemValueError,
                                      insert_item, update_item_fields,
@@ -896,6 +896,7 @@ async def search_items(
         # an option says what selecting it would yield. Shared with /browse so
         # the two routes cannot disagree.
         counts = browse_counts.filter_counts(db, values, total) if page <= 1 else None
+        search_links = custom_links.for_search(db, values["q"]) if page <= 1 else []
 
     has_more = (offset + per_page) < total
 
@@ -921,6 +922,8 @@ async def search_items(
         "page": page,
         "total": total,
         "has_filters": browse_filters.has_active_filters(values), "active_sort": sort,
+        "search_links": search_links,
+        "search_text": values["q"].strip(),
         "seven_days_ago": (datetime.now(tz=None) - timedelta(days=7)).strftime("%Y-%m-%d"),
     }
     ctx.update(cross_library.browse_context(request.state.user, request.query_params, values["q"], page))

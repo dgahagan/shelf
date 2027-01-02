@@ -180,6 +180,7 @@ results page, and put `{title}` where the title is. For example:
 | `{author}` | One author: the first, or the first who is not listed with a role such as illustrator |
 | `{isbn}` | The ISBN-13, without hyphens |
 | `{barcode}` | The barcode, or the ISBN-13 when the item has no barcode |
+| `{query}` | The text you searched for in Browse, as you typed it. See [Links under a search](#links-under-a-search) |
 
 - An address starts with `http://` or `https://`, or is a path such as
   `/search?q={title}` on the host Shelf is opened at. Shelf does not add its
@@ -194,6 +195,14 @@ results page, and put `{title}` where the title is. For example:
   `https://uk.webuy.com/search?stext={barcode}`.
 - Everyone who can open an item sees its links, viewers included. They open in
   a new tab. Shelf only builds the link and never contacts the site.
+
+### Links under a search
+
+A link that uses `{query}` is not on the item page. It shows under the results of a
+[Browse search](browse-and-search.md#search-tips), on a **Look up** line, so you can
+look for a book you do not have without typing it again. For example:
+`https://library.example.org/search?q={query}`. It cannot use `{title}` or any of
+the others, because a search is not one item. For both places, add two links.
 
 To remove a link, clear its name and address and press **Save**. If a link breaks
 a rule, the reason shows above **Save** and nothing on the card is saved. What

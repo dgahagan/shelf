@@ -6,6 +6,12 @@ All notable changes to Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Custom links under a search in Browse.** A link whose address uses `{query}`, such as
+  `https://library.example.org/search?q={query}`, shows below the results and opens the other site with the text you typed.
+  Add it in **Settings → Library → Custom links**. Proposed in [#334](https://github.com/dgahagan/shelf/issues/334).
+
 ### Changed
 
 - **Item page: Edit, Add another like this and Delete stand under the title**, above the details. Before, they came after

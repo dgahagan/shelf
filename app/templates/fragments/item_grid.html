@@ -65,5 +65,7 @@
     {% endif %}
 </div>
 {% endif %}
+{# The custom links that use {query}. The same look as the line on the item page. #}
+{% if search_links %}<p class="text-sm text-center mt-6 wrap-anywhere" data-testid="search-links"><span class="text-shelf-muted">{{ _('Look up “%(query)s”:', query=search_text) }}</span>{% for l in search_links %} <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer" class="text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ l.name }}</a>{% if not loop.last %} &middot;{% endif %}{% endfor %}</p>{% endif %}
 {% include "fragments/other_libraries.html" %}
 {% include "fragments/filter_counts_oob.html" %}

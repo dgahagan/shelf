@@ -209,6 +209,7 @@ async def browse(
         load_more_url = browse_query.load_more_url(values, 2)
 
         saved_panel = saved_searches.panel(db)
+        search_links = custom_links_svc.for_search(db, values["q"])
 
     ctx = {
         "items": items,
@@ -231,6 +232,8 @@ async def browse(
         "active_tag": active_tag,
         "tag_missing": tag_missing,
         "saved_panel": saved_panel,
+        "search_links": search_links,
+        "search_text": values["q"].strip(),
         "initial_filters": {name: values[name] for name in browse_filters.FILTER_NAMES},
     }
     ctx.update(cross_library.browse_context(request.state.user, request.query_params, values["q"]))

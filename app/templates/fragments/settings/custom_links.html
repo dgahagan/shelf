@@ -1,11 +1,12 @@
-{# Custom links: the server admin's own links on the item page. No Alpine. The
+{# Custom links: the server admin's own links on the item page and under a search. No Alpine. The
    rows come from the settings context, always custom_links_rows|length of them,
    so nothing has to be added or removed in the browser. A blank row is no link. #}
     <!-- Custom links -->
     <div class="bg-shelf-card rounded-xl border border-shelf-border p-6" data-testid="custom-links-block">
         <h2 class="text-lg font-semibold mb-1">{{ _('Custom links') }}</h2>
         <p class="text-sm text-shelf-muted mb-2">{{ _('Show links on every item page that look the item up somewhere else, such as your public library, a local bookstore or another app you host. Shelf only builds the link and never contacts the site.') }}</p>
-        <p class="text-sm text-shelf-muted mb-4">{{ _('An address can use {title}, {author}, {isbn} and {barcode}. A link is hidden when the item has no value for one it uses. One that uses only {barcode} also shows in Store Mode. To remove a link, clear its name and address.') }}</p>
+        <p class="text-sm text-shelf-muted mb-2">{{ _('An address can use {title}, {author}, {isbn} and {barcode}. A link is hidden when the item has no value for one it uses. One that uses only {barcode} also shows in Store Mode. To remove a link, clear its name and address.') }}</p>
+        <p class="text-sm text-shelf-muted mb-4">{{ _('An address with {query} is different: that link shows under a search in Browse, with the text you typed, and not on the item page.') }}</p>
         <form method="POST" action="{{ base_path }}/api/settings/custom-links" class="space-y-4" data-keep-edits
               hx-post="{{ base_path }}/api/settings/custom-links" hx-target="#custom-links-message" hx-swap="innerHTML" hx-sync="this:replace">
             {% for row in custom_links_rows %}

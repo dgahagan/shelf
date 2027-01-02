@@ -90,7 +90,7 @@ msgstr "位置"
 
 #: app/browse_columns.py:70 app/browse_filters.py:439
 #: app/templates/browse.html:64 app/templates/browse.html:71
-#: app/templates/item_detail.html:288 app/templates/item_edit.html:113
+#: app/templates/item_detail.html:314 app/templates/item_edit.html:113
 msgid "Status"
 msgstr "状态"
 
@@ -777,7 +777,7 @@ msgid_plural "%(count)s borrowers"
 msgstr[0] "%(count)s 位借阅人"
 
 #: app/features.py:180 app/templates/fragments/settings/library.html:268
-#: app/templates/item_detail.html:314
+#: app/templates/item_detail.html:340
 msgid "Lending"
 msgstr "借出"
 
@@ -868,7 +868,7 @@ msgstr "在心愿单图书和系列缺卷上显示 Open Library、Bookshop.org �
 msgid "Choose which shops to link to. There is nothing to pay."
 msgstr "选择要链接到哪些商店，无需付费。"
 
-#: app/features.py:289 app/nav.py:52 app/templates/item_detail.html:455
+#: app/features.py:289 app/nav.py:52 app/templates/item_detail.html:99
 #: app/templates/music.html:2 app/templates/music.html:8
 #: app/templates/music_item.html:2
 msgid "Music"
@@ -1072,7 +1072,7 @@ msgstr "请求过多——请在 %(n)s 秒后重试"
 #: app/routers/cover_review_actions.py:53
 #: app/routers/cover_review_actions.py:234 app/routers/digitization.py:63
 #: app/routers/item_edit_answer.py:41 app/routers/items.py:857
-#: app/routers/items.py:1380 app/routers/items_board_games.py:465
+#: app/routers/items.py:1383 app/routers/items_board_games.py:465
 #: app/routers/items_covers.py:321 app/routers/items_covers.py:369
 #: app/routers/items_covers.py:403 app/routers/items_covers.py:435
 #: app/routers/items_covers.py:484 app/routers/items_rating.py:60
@@ -1284,8 +1284,8 @@ msgstr "未更改——已保留你保存的密钥"
 #: app/routers/account.py:299 app/routers/account.py:364
 #: app/routers/account.py:369 app/routers/borrowings.py:95
 #: app/routers/duplicates.py:71 app/routers/hardcover.py:56
-#: app/routers/hardcover.py:148 app/routers/items.py:943
-#: app/routers/items.py:1048 app/routers/items.py:1581
+#: app/routers/hardcover.py:148 app/routers/items.py:946
+#: app/routers/items.py:1051 app/routers/items.py:1584
 #: app/routers/journal.py:161 app/routers/kavita.py:37 app/routers/komga.py:51
 #: app/routers/komga.py:53 app/routers/komga.py:72 app/routers/komga.py:74
 #: app/routers/komga.py:98 app/routers/romm.py:51 app/routers/romm.py:53
@@ -1581,7 +1581,7 @@ msgstr "用户已删除"
 #: app/routers/borrow_requests.py:84 app/routers/checkouts.py:225
 #: app/routers/copy_departures.py:42 app/routers/cover_review_actions.py:54
 #: app/routers/hardcover.py:337 app/routers/item_copies.py:183
-#: app/routers/item_copies.py:240 app/routers/items.py:1440
+#: app/routers/item_copies.py:240 app/routers/items.py:1443
 #: app/routers/items_catalog.py:703 app/routers/items_covers.py:78
 #: app/routers/items_scan_modes.py:108 app/routers/related_media.py:48
 #: app/routers/related_media.py:86 app/routers/related_media.py:110
@@ -1612,7 +1612,7 @@ msgstr ""
 
 #: app/routers/borrowings.py:50 app/routers/checkouts.py:287
 #: app/templates/borrowing.html:42 app/templates/borrowing.html:76
-#: app/templates/item_detail.html:326
+#: app/templates/item_detail.html:352
 msgid "Returned"
 msgstr "已归还"
 
@@ -1623,7 +1623,7 @@ msgstr ""
 
 #: app/routers/borrowings.py:61 app/routers/checkouts.py:322
 #: app/templates/borrow_requests.html:48 app/templates/borrowing.html:33
-#: app/templates/item_detail.html:376
+#: app/templates/item_detail.html:402
 msgid "No due date"
 msgstr "无应还日期"
 
@@ -1632,13 +1632,13 @@ msgid "The loan is deleted. If the item is yours, edit it and tick “I own this
 msgstr ""
 
 #: app/routers/borrowings.py:91 app/routers/digitization.py:115
-#: app/routers/items.py:948 app/routers/items.py:1019 app/routers/items.py:1053
+#: app/routers/items.py:951 app/routers/items.py:1022 app/routers/items.py:1056
 #: app/routers/tags.py:73
 msgid "Invalid item IDs"
 msgstr "无效的条目 ID"
 
 #: app/routers/borrowings.py:93 app/routers/digitization.py:117
-#: app/routers/items.py:1021 app/routers/tags.py:75
+#: app/routers/items.py:1024 app/routers/tags.py:75
 msgid "No items selected"
 msgstr "未选择条目"
 
@@ -2198,63 +2198,63 @@ msgstr "无效的出版年份"
 msgid "Location not found"
 msgstr "未找到位置"
 
-#: app/routers/items.py:945
+#: app/routers/items.py:948
 msgid "No items or updates specified"
 msgstr "未指定条目或更新内容"
 
-#: app/routers/items.py:953
+#: app/routers/items.py:956
 msgid "No valid fields to update"
 msgstr "没有可更新的有效字段"
 
-#: app/routers/items.py:962
+#: app/routers/items.py:965
 msgid "Series name cannot be empty"
 msgstr "系列名称不能为空"
 
-#: app/routers/items.py:1051
+#: app/routers/items.py:1054
 msgid "Specify keep_id and merge_ids"
 msgstr "请指定 keep_id 和 merge_ids"
 
-#: app/routers/items.py:1060
+#: app/routers/items.py:1063
 msgid "Cannot merge an item into itself"
 msgstr "不能将条目合并到其自身"
 
-#: app/routers/items.py:1067
+#: app/routers/items.py:1070
 msgid "Primary item not found"
 msgstr "未找到主条目"
 
-#: app/routers/items.py:1083
+#: app/routers/items.py:1086
 #, python-format
 msgid "Cannot merge items that are both on loan: %(titles)s. Check one in first."
 msgstr "无法合并都在借出中的条目：%(titles)s。请先归还其中一个。"
 
-#: app/routers/items.py:1111
+#: app/routers/items.py:1114
 #, python-format
 msgid "Cannot merge \"%(title)s\" (#%(id)s): %(reason)s"
 msgstr "无法合并“%(title)s”（#%(id)s）：%(reason)s"
 
-#: app/routers/items.py:1412
+#: app/routers/items.py:1415
 msgid "Status: Cleared"
 msgstr "状态：已清除"
 
-#: app/routers/items.py:1414 app/templates/fragments/item_card.html:79
+#: app/routers/items.py:1417 app/templates/fragments/item_card.html:79
 #, python-format
 msgid "Status: %(status)s"
 msgstr "状态：%(status)s"
 
-#: app/routers/items.py:1454
+#: app/routers/items.py:1457
 msgid "The item changed during the search, so the synopsis was not saved. Try again."
 msgstr "条目在搜索期间发生了变更，因此未保存简介。请重试。"
 
-#: app/routers/items.py:1517
+#: app/routers/items.py:1520
 msgid "Synopsis backfill failed — check server logs"
 msgstr "简介补全失败——请查看服务器日志"
 
-#: app/routers/items.py:1546
+#: app/routers/items.py:1549
 #, python-format
 msgid "Moved to Trash: %(title)s"
 msgstr "已移至回收站：%(title)s"
 
-#: app/routers/items.py:1588
+#: app/routers/items.py:1591
 msgid "Both Client ID and Client Secret are required"
 msgstr "Client ID 和 Client Secret 均为必填项"
 
@@ -2957,120 +2957,120 @@ msgstr "Discogs 未返回具体的发行版"
 msgid "Author no longer exists"
 msgstr "作者已不存在"
 
-#: app/routers/pages.py:620
+#: app/routers/pages.py:623
 msgctxt "month abbreviation"
 msgid "Jan"
 msgstr "1月"
 
-#: app/routers/pages.py:621
+#: app/routers/pages.py:624
 msgctxt "month abbreviation"
 msgid "Feb"
 msgstr "2月"
 
-#: app/routers/pages.py:622
+#: app/routers/pages.py:625
 msgctxt "month abbreviation"
 msgid "Mar"
 msgstr "3月"
 
-#: app/routers/pages.py:623
+#: app/routers/pages.py:626
 msgctxt "month abbreviation"
 msgid "Apr"
 msgstr "4月"
 
-#: app/routers/pages.py:624
+#: app/routers/pages.py:627
 msgctxt "month abbreviation"
 msgid "May"
 msgstr "5月"
 
-#: app/routers/pages.py:625
+#: app/routers/pages.py:628
 msgctxt "month abbreviation"
 msgid "Jun"
 msgstr "6月"
 
-#: app/routers/pages.py:626
+#: app/routers/pages.py:629
 msgctxt "month abbreviation"
 msgid "Jul"
 msgstr "7月"
 
-#: app/routers/pages.py:627
+#: app/routers/pages.py:630
 msgctxt "month abbreviation"
 msgid "Aug"
 msgstr "8月"
 
-#: app/routers/pages.py:628
+#: app/routers/pages.py:631
 msgctxt "month abbreviation"
 msgid "Sep"
 msgstr "9月"
 
-#: app/routers/pages.py:629
+#: app/routers/pages.py:632
 msgctxt "month abbreviation"
 msgid "Oct"
 msgstr "10月"
 
-#: app/routers/pages.py:630
+#: app/routers/pages.py:633
 msgctxt "month abbreviation"
 msgid "Nov"
 msgstr "11月"
 
-#: app/routers/pages.py:631
+#: app/routers/pages.py:634
 msgctxt "month abbreviation"
 msgid "Dec"
 msgstr "12月"
 
-#: app/routers/pages.py:747
+#: app/routers/pages.py:750
 msgid "Mark books as read (with a finish date) to build this chart"
 msgstr "将图书标记为已读（并填写读完日期）即可生成此图表"
 
-#: app/routers/pages.py:748 app/templates/stats.html:48
+#: app/routers/pages.py:751 app/templates/stats.html:48
 msgid "Books Read per Year"
 msgstr "每年已读图书"
 
-#: app/routers/pages.py:753
+#: app/routers/pages.py:756
 msgid "Rate items to build this chart"
 msgstr "为条目评分后即可生成此图表"
 
-#: app/routers/pages.py:754 app/templates/stats.html:62
+#: app/routers/pages.py:757 app/templates/stats.html:62
 msgid "Your Ratings"
 msgstr "你的评分"
 
-#: app/routers/pages.py:755 app/templates/stats.html:104
+#: app/routers/pages.py:758 app/templates/stats.html:104
 #: app/templates/stats.html:126
 msgid "No items yet"
 msgstr "暂无条目"
 
-#: app/routers/pages.py:756 app/templates/stats.html:66
+#: app/routers/pages.py:759 app/templates/stats.html:66
 msgid "Collection Growth"
 msgstr "藏品增长"
 
-#: app/routers/pages.py:757
+#: app/routers/pages.py:760
 msgid "No authors yet"
 msgstr "还没有作者"
 
-#: app/routers/pages.py:758 app/templates/stats.html:70
+#: app/routers/pages.py:761 app/templates/stats.html:70
 msgid "Top Authors"
 msgstr "作者排行"
 
-#: app/routers/pages.py:766
+#: app/routers/pages.py:769
 msgid "Run a batch valuation to start tracking value over time"
 msgstr "运行一次批量估值，开始追踪价值变化"
 
-#: app/routers/pages.py:767 app/templates/stats.html:75
+#: app/routers/pages.py:770 app/templates/stats.html:75
 msgid "Collection Value Over Time"
 msgstr "藏品价值变化"
 
-#: app/routers/pages.py:773
+#: app/routers/pages.py:776
 msgid "No books finished in the last 12 months"
 msgstr "近 12 个月没有读完的书"
 
-#: app/routers/pages.py:774 app/templates/stats.html:53
+#: app/routers/pages.py:777 app/templates/stats.html:53
 msgid "Books Read per Month"
 msgstr "每月读书量"
 
-#: app/routers/pages.py:833 app/templates/fragments/wrapup_closer_look.html:58
+#: app/routers/pages.py:836 app/templates/fragments/wrapup_closer_look.html:58
 msgid "Books per month"
 msgstr "每月读书量"
 
-#: app/routers/pages.py:904
+#: app/routers/pages.py:907
 msgid "That borrower still has an active loan — check the item in before removing them."
 msgstr "该借阅人仍有未归还的借出——请先归还该条目，再移除借阅人。"
 
@@ -4420,7 +4420,7 @@ msgstr "朗读者"
 msgid "Duration"
 msgstr "时长"
 
-#: app/services/audnexus.py:210 app/templates/item_detail.html:170
+#: app/services/audnexus.py:210 app/templates/item_detail.html:196
 msgid "Synopsis"
 msgstr "简介"
 
@@ -5197,27 +5197,32 @@ msgstr "未找到位置“%(name)s”"
 msgid "the row could not be compared with the library"
 msgstr "该行无法与书库进行比对"
 
-#: app/services/custom_links.py:58
+#: app/services/custom_links.py:59
 msgid "Enter both a name and an address"
 msgstr "请输入名称和地址"
 
-#: app/services/custom_links.py:60
+#: app/services/custom_links.py:61
 #, python-format
 msgid "The name may be up to %(max)s characters"
 msgstr "名称最多 %(max)s 个字符"
 
-#: app/services/custom_links.py:62
+#: app/services/custom_links.py:63
 #, python-format
 msgid "The address may be up to %(max)s characters"
 msgstr "地址最多 %(max)s 个字符"
 
-#: app/services/custom_links.py:65
+#: app/services/custom_links.py:66
 msgid "The address must start with http:// or https:// and a fixed host, or be a path such as /search, with no spaces, user name or password"
 msgstr "地址必须以 http:// 或 https:// 加固定主机名开头，或为 /search 这样的路径，且不能包含空格、用户名或密码"
 
-#: app/services/custom_links.py:68
+#: app/services/custom_links.py:69
 #, python-brace-format
-msgid "The address can only use {title}, {author}, {isbn} and {barcode} in braces"
+msgid "The address can only use {title}, {author}, {isbn}, {barcode} and {query} in braces"
+msgstr ""
+
+#: app/services/custom_links.py:71
+#, python-brace-format
+msgid "An address with {query} cannot use any of the others, because a search is not one item"
 msgstr ""
 
 #: app/services/db_restore.py:107
@@ -6941,7 +6946,7 @@ msgstr "只有「书店模式」能离线使用。请时不时在联网时打开
 #: app/templates/fragments/series_card.html:215
 #: app/templates/fragments/series_tags.html:62
 #: app/templates/fragments/settings/buy_links.html:53
-#: app/templates/fragments/settings/custom_links.html:29
+#: app/templates/fragments/settings/custom_links.html:30
 #: app/templates/fragments/settings/integrations.html:119
 #: app/templates/fragments/settings/integrations.html:193
 #: app/templates/fragments/settings/integrations.html:346
@@ -7273,7 +7278,7 @@ msgstr "开始于 %(date)s"
 
 #: app/templates/audits.html:21
 #: app/templates/fragments/board_game_search_results.html:30
-#: app/templates/item_detail.html:149
+#: app/templates/item_detail.html:175
 #, python-format
 msgid "%(n)s min"
 msgstr "%(n)s 分钟"
@@ -7416,19 +7421,19 @@ msgstr "待处理"
 msgid "Asked by %(name)s"
 msgstr "申请人：%(name)s"
 
-#: app/templates/borrow_requests.html:43 app/templates/item_detail.html:372
+#: app/templates/borrow_requests.html:43 app/templates/item_detail.html:398
 msgid "Due"
 msgstr "应还日期"
 
-#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:373
+#: app/templates/borrow_requests.html:45 app/templates/item_detail.html:399
 msgid "2 weeks"
 msgstr "2 周"
 
-#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:374
+#: app/templates/borrow_requests.html:46 app/templates/item_detail.html:400
 msgid "1 week"
 msgstr "1 周"
 
-#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:375
+#: app/templates/borrow_requests.html:47 app/templates/item_detail.html:401
 msgid "1 month"
 msgstr "1 个月"
 
@@ -7485,7 +7490,7 @@ msgstr ""
 #: app/templates/fragments/borrowed_badge.html:4
 #: app/templates/fragments/scan_borrowed.html:8
 #: app/templates/fragments/trash_list.html:112
-#: app/templates/item_detail.html:320
+#: app/templates/item_detail.html:346
 #, python-format
 msgid "due back %(date)s"
 msgstr ""
@@ -7495,7 +7500,7 @@ msgstr ""
 #: app/templates/fragments/item_card.html:21
 #: app/templates/fragments/item_row.html:64
 #: app/templates/fragments/settings/library.html:270
-#: app/templates/item_detail.html:320
+#: app/templates/item_detail.html:346
 msgid "Overdue"
 msgstr "逾期"
 
@@ -8028,7 +8033,7 @@ msgstr "添加于 %(date)s"
 msgid "Cover — will be copied"
 msgstr "封面——将被复制"
 
-#: app/templates/duplicates.html:46 app/templates/item_detail.html:126
+#: app/templates/duplicates.html:46 app/templates/item_detail.html:152
 msgid "ISBN:"
 msgstr "ISBN："
 
@@ -8292,8 +8297,8 @@ msgstr "分钟"
 
 #: app/templates/fragments/digitization_control.html:59
 #: app/templates/fragments/item_copy_departure.html:54
-#: app/templates/home.html:218 app/templates/item_detail.html:388
-#: app/templates/item_detail.html:389
+#: app/templates/home.html:218 app/templates/item_detail.html:414
+#: app/templates/item_detail.html:415
 msgid "Note (optional)"
 msgstr "备注（可选）"
 
@@ -8614,7 +8619,7 @@ msgstr "私密"
 msgid "List price %(price)s"
 msgstr "定价 %(price)s"
 
-#: app/templates/item_detail.html:72 app/templates/item_detail.html:164
+#: app/templates/item_detail.html:72 app/templates/item_detail.html:190
 #, python-format
 msgid "as of %(date)s"
 msgstr "截至 %(date)s"
@@ -8651,274 +8656,6 @@ msgstr "查询："
 msgid "Original title:"
 msgstr "原名："
 
-#: app/templates/item_detail.html:93
-msgid "Type:"
-msgstr "类型："
-
-#: app/templates/item_detail.html:96
-msgid "Language:"
-msgstr "语言："
-
-#: app/templates/item_detail.html:99
-msgid "Platform:"
-msgstr "平台："
-
-#: app/templates/item_detail.html:102
-msgid "Disc format:"
-msgstr "碟片格式："
-
-#: app/templates/item_detail.html:105
-msgid "Brand:"
-msgstr ""
-
-#: app/templates/item_detail.html:105
-msgid "Publisher:"
-msgstr "出版社："
-
-#: app/templates/item_detail.html:108
-msgid "Pieces:"
-msgstr ""
-
-#: app/templates/item_detail.html:111
-msgid "Publication:"
-msgstr ""
-
-#: app/templates/item_detail.html:113
-#: app/templates/periodical_publication.html:33
-#, python-format
-msgid "Vol. %(n)s"
-msgstr "第 %(n)s 卷"
-
-#: app/templates/item_detail.html:114
-#: app/templates/periodical_publication.html:34
-#, python-format
-msgid "No. %(n)s"
-msgstr "第 %(n)s 期"
-
-#: app/templates/item_detail.html:120
-msgid "Year:"
-msgstr "年份："
-
-#: app/templates/item_detail.html:123
-msgid "Pages:"
-msgstr "页数："
-
-#: app/templates/item_detail.html:129
-msgid "Series:"
-msgstr "系列："
-
-#: app/templates/item_detail.html:136
-#, python-format
-msgid "you own %(owned)s of 1–%(top)s"
-msgstr "第 1–%(top)s 册中你有 %(owned)s 册"
-
-#: app/templates/item_detail.html:136
-msgid "missing"
-msgstr "缺"
-
-#: app/templates/item_detail.html:137
-#, python-format
-msgid "%(count)s in series (Hardcover)"
-msgstr "系列共 %(count)s 本（Hardcover）"
-
-#: app/templates/item_detail.html:142
-msgid "Narrator:"
-msgstr "朗读者："
-
-#: app/templates/item_detail.html:146
-msgid "Players:"
-msgstr "玩家人数："
-
-#: app/templates/item_detail.html:149
-msgid "Play time:"
-msgstr "游戏时长："
-
-#: app/templates/item_detail.html:152
-msgid "Age:"
-msgstr "适用年龄："
-
-#: app/templates/item_detail.html:155
-msgid "View on BoardGameGeek"
-msgstr "在 BoardGameGeek 上查看"
-
-#: app/templates/item_detail.html:155
-msgid "Powered by BGG"
-msgstr "数据来自 BGG"
-
-#: app/templates/item_detail.html:158
-msgid "Duration:"
-msgstr "时长："
-
-#: app/templates/item_detail.html:162
-msgid "Value:"
-msgstr "价值："
-
-#: app/templates/item_detail.html:162
-msgid "(manual)"
-msgstr "（手动）"
-
-#: app/templates/item_detail.html:164
-msgid "Est. Value:"
-msgstr "估计价值："
-
-#: app/templates/item_detail.html:177
-msgid "Read more"
-msgstr "展开"
-
-#: app/templates/item_detail.html:177
-msgid "Show less"
-msgstr "收起"
-
-#: app/templates/fragments/series_card.html:88
-#: app/templates/item_detail.html:186
-msgid "Fetch synopsis"
-msgstr "获取简介"
-
-#: app/templates/item_detail.html:187
-msgid "Searching…"
-msgstr "搜索中…"
-
-#: app/templates/item_detail.html:200
-msgid "Fill details from Audible"
-msgstr "从 Audible 补全信息"
-
-#: app/templates/item_detail.html:222
-msgid "Notes:"
-msgstr "备注："
-
-#: app/templates/item_detail.html:231
-msgid "Read on Audiobookshelf"
-msgstr "在 Audiobookshelf 中阅读"
-
-#: app/templates/item_detail.html:231
-msgid "Listen on Audiobookshelf"
-msgstr "在 Audiobookshelf 收听"
-
-#: app/templates/fragments/also_available_as.html:8
-#: app/templates/item_detail.html:240
-msgid "Open in Kavita"
-msgstr ""
-
-#: app/templates/item_detail.html:257
-msgid "Synced to Hardcover"
-msgstr "已同步到 Hardcover"
-
-#: app/templates/item_detail.html:257
-msgid "Push to Hardcover"
-msgstr "推送到 Hardcover"
-
-#: app/templates/fragments/settings/integrations.html:130
-#: app/templates/item_detail.html:258
-msgid "Syncing..."
-msgstr "同步中…"
-
-#: app/templates/item_detail.html:264
-msgid "Added to your Hardcover library"
-msgstr "已添加到你的 Hardcover 书库"
-
-#: app/templates/item_detail.html:283
-#, python-format
-msgid "Finished by %(names)s"
-msgstr "%(names)s 已完成"
-
-#: app/templates/item_detail.html:319
-#, python-format
-msgid "Borrowed from %(name)s on %(date)s"
-msgstr ""
-
-#: app/templates/item_detail.html:319
-#, python-format
-msgid "Borrowed on %(date)s"
-msgstr ""
-
-#: app/templates/item_detail.html:332
-msgid "It was never borrowed"
-msgstr ""
-
-#: app/templates/fragments/also_available_as.html:42
-#: app/templates/fragments/trip_row.html:36 app/templates/item_detail.html:340
-msgid "Lent to"
-msgstr "借给"
-
-#: app/templates/item_detail.html:341
-#, python-format
-msgid "on %(date)s"
-msgstr "于 %(date)s"
-
-#: app/templates/item_detail.html:343
-msgid "Due:"
-msgstr "应还："
-
-#: app/templates/item_detail.html:350
-msgid "Check In"
-msgstr "归还"
-
-#: app/templates/item_detail.html:362
-msgid "Lend this item"
-msgstr "借出此条目"
-
-#: app/templates/item_detail.html:367 app/templates/scan.html:182
-msgid "Borrower"
-msgstr "借阅人"
-
-#: app/templates/fragments/settings/library.html:208
-#: app/templates/item_detail.html:369 app/templates/scan.html:187
-msgid "Shelf account"
-msgstr "Shelf 账号"
-
-#: app/templates/item_detail.html:378
-msgid "Check Out"
-msgstr "借出"
-
-#: app/templates/item_detail.html:383
-#, python-format
-msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
-msgstr "请先在<a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">设置</a>中添加借阅人。"
-
-#: app/templates/item_detail.html:391
-msgid "Request to borrow"
-msgstr "申请借阅"
-
-#: app/templates/item_detail.html:399
-#, python-format
-msgid "You asked to borrow this on %(date)s."
-msgstr "你已于 %(date)s 申请借阅此条目。"
-
-#: app/templates/item_detail.html:400
-msgid "See your requests"
-msgstr "查看你的申请"
-
-#: app/templates/item_detail.html:407
-#, python-format
-msgid "%(num)s pending request"
-msgid_plural "%(num)s pending requests"
-msgstr[0] "%(num)s 个待处理申请"
-
-#: app/templates/item_detail.html:411
-msgid "Your request was sent."
-msgstr "你的申请已发送。"
-
-#: app/templates/item_detail.html:413
-msgid "This item is not available to borrow right now."
-msgstr "此条目目前无法借阅。"
-
-#: app/templates/item_detail.html:418
-msgid "Checkout history"
-msgstr "借阅记录"
-
-#: app/templates/item_detail.html:425 app/templates/item_detail.html:439
-#, python-format
-msgid "returned %(date)s"
-msgstr "%(date)s 归还"
-
-#: app/templates/item_detail.html:427
-msgid "out"
-msgstr "未归还"
-
-#: app/templates/item_detail.html:436
-msgid "Borrowed before"
-msgstr ""
-
 #: app/templates/fragments/item_contents_list.html:64
 #: app/templates/fragments/item_copies.html:108
 #: app/templates/fragments/item_copies.html:111
@@ -8927,19 +8664,19 @@ msgstr ""
 #: app/templates/fragments/journal_timeline.html:105
 #: app/templates/fragments/settings/library.html:144
 #: app/templates/fragments/settings/tags.html:29
-#: app/templates/item_detail.html:451
+#: app/templates/item_detail.html:95
 msgid "Edit"
 msgstr "编辑"
 
-#: app/templates/item_detail.html:460 app/templates/periodical_issue.html:2
+#: app/templates/item_detail.html:104 app/templates/periodical_issue.html:2
 msgid "Publication and issue"
 msgstr ""
 
-#: app/templates/item_detail.html:464
+#: app/templates/item_detail.html:108
 msgid "Add another like this"
 msgstr "照此再添加一条"
 
-#: app/templates/item_detail.html:468
+#: app/templates/item_detail.html:110
 #, python-format
 msgid "Move '%(title)s' to Trash?"
 msgstr "将“%(title)s”移到回收站？"
@@ -8957,26 +8694,294 @@ msgstr "将“%(title)s”移到回收站？"
 #: app/templates/fragments/settings/users.html:48
 #: app/templates/fragments/sharing_readers.html:93
 #: app/templates/fragments/sharing_readers.html:97
-#: app/templates/item_detail.html:470
+#: app/templates/item_detail.html:112
 msgid "Delete"
 msgstr "删除"
 
-#: app/templates/item_detail.html:476
+#: app/templates/item_detail.html:119
+msgid "Type:"
+msgstr "类型："
+
+#: app/templates/item_detail.html:122
+msgid "Language:"
+msgstr "语言："
+
+#: app/templates/item_detail.html:125
+msgid "Platform:"
+msgstr "平台："
+
+#: app/templates/item_detail.html:128
+msgid "Disc format:"
+msgstr "碟片格式："
+
+#: app/templates/item_detail.html:131
+msgid "Brand:"
+msgstr ""
+
+#: app/templates/item_detail.html:131
+msgid "Publisher:"
+msgstr "出版社："
+
+#: app/templates/item_detail.html:134
+msgid "Pieces:"
+msgstr ""
+
+#: app/templates/item_detail.html:137
+msgid "Publication:"
+msgstr ""
+
+#: app/templates/item_detail.html:139
+#: app/templates/periodical_publication.html:33
+#, python-format
+msgid "Vol. %(n)s"
+msgstr "第 %(n)s 卷"
+
+#: app/templates/item_detail.html:140
+#: app/templates/periodical_publication.html:34
+#, python-format
+msgid "No. %(n)s"
+msgstr "第 %(n)s 期"
+
+#: app/templates/item_detail.html:146
+msgid "Year:"
+msgstr "年份："
+
+#: app/templates/item_detail.html:149
+msgid "Pages:"
+msgstr "页数："
+
+#: app/templates/item_detail.html:155
+msgid "Series:"
+msgstr "系列："
+
+#: app/templates/item_detail.html:162
+#, python-format
+msgid "you own %(owned)s of 1–%(top)s"
+msgstr "第 1–%(top)s 册中你有 %(owned)s 册"
+
+#: app/templates/item_detail.html:162
+msgid "missing"
+msgstr "缺"
+
+#: app/templates/item_detail.html:163
+#, python-format
+msgid "%(count)s in series (Hardcover)"
+msgstr "系列共 %(count)s 本（Hardcover）"
+
+#: app/templates/item_detail.html:168
+msgid "Narrator:"
+msgstr "朗读者："
+
+#: app/templates/item_detail.html:172
+msgid "Players:"
+msgstr "玩家人数："
+
+#: app/templates/item_detail.html:175
+msgid "Play time:"
+msgstr "游戏时长："
+
+#: app/templates/item_detail.html:178
+msgid "Age:"
+msgstr "适用年龄："
+
+#: app/templates/item_detail.html:181
+msgid "View on BoardGameGeek"
+msgstr "在 BoardGameGeek 上查看"
+
+#: app/templates/item_detail.html:181
+msgid "Powered by BGG"
+msgstr "数据来自 BGG"
+
+#: app/templates/item_detail.html:184
+msgid "Duration:"
+msgstr "时长："
+
+#: app/templates/item_detail.html:188
+msgid "Value:"
+msgstr "价值："
+
+#: app/templates/item_detail.html:188
+msgid "(manual)"
+msgstr "（手动）"
+
+#: app/templates/item_detail.html:190
+msgid "Est. Value:"
+msgstr "估计价值："
+
+#: app/templates/item_detail.html:203
+msgid "Read more"
+msgstr "展开"
+
+#: app/templates/item_detail.html:203
+msgid "Show less"
+msgstr "收起"
+
+#: app/templates/fragments/series_card.html:88
+#: app/templates/item_detail.html:212
+msgid "Fetch synopsis"
+msgstr "获取简介"
+
+#: app/templates/item_detail.html:213
+msgid "Searching…"
+msgstr "搜索中…"
+
+#: app/templates/item_detail.html:226
+msgid "Fill details from Audible"
+msgstr "从 Audible 补全信息"
+
+#: app/templates/item_detail.html:248
+msgid "Notes:"
+msgstr "备注："
+
+#: app/templates/item_detail.html:257
+msgid "Read on Audiobookshelf"
+msgstr "在 Audiobookshelf 中阅读"
+
+#: app/templates/item_detail.html:257
+msgid "Listen on Audiobookshelf"
+msgstr "在 Audiobookshelf 收听"
+
+#: app/templates/fragments/also_available_as.html:8
+#: app/templates/item_detail.html:266
+msgid "Open in Kavita"
+msgstr ""
+
+#: app/templates/item_detail.html:283
+msgid "Synced to Hardcover"
+msgstr "已同步到 Hardcover"
+
+#: app/templates/item_detail.html:283
+msgid "Push to Hardcover"
+msgstr "推送到 Hardcover"
+
+#: app/templates/fragments/settings/integrations.html:130
+#: app/templates/item_detail.html:284
+msgid "Syncing..."
+msgstr "同步中…"
+
+#: app/templates/item_detail.html:290
+msgid "Added to your Hardcover library"
+msgstr "已添加到你的 Hardcover 书库"
+
+#: app/templates/item_detail.html:309
+#, python-format
+msgid "Finished by %(names)s"
+msgstr "%(names)s 已完成"
+
+#: app/templates/item_detail.html:345
+#, python-format
+msgid "Borrowed from %(name)s on %(date)s"
+msgstr ""
+
+#: app/templates/item_detail.html:345
+#, python-format
+msgid "Borrowed on %(date)s"
+msgstr ""
+
+#: app/templates/item_detail.html:358
+msgid "It was never borrowed"
+msgstr ""
+
+#: app/templates/fragments/also_available_as.html:42
+#: app/templates/fragments/trip_row.html:36 app/templates/item_detail.html:366
+msgid "Lent to"
+msgstr "借给"
+
+#: app/templates/item_detail.html:367
+#, python-format
+msgid "on %(date)s"
+msgstr "于 %(date)s"
+
+#: app/templates/item_detail.html:369
+msgid "Due:"
+msgstr "应还："
+
+#: app/templates/item_detail.html:376
+msgid "Check In"
+msgstr "归还"
+
+#: app/templates/item_detail.html:388
+msgid "Lend this item"
+msgstr "借出此条目"
+
+#: app/templates/item_detail.html:393 app/templates/scan.html:182
+msgid "Borrower"
+msgstr "借阅人"
+
+#: app/templates/fragments/settings/library.html:208
+#: app/templates/item_detail.html:395 app/templates/scan.html:187
+msgid "Shelf account"
+msgstr "Shelf 账号"
+
+#: app/templates/item_detail.html:404
+msgid "Check Out"
+msgstr "借出"
+
+#: app/templates/item_detail.html:409
+#, python-format
+msgid "Add borrowers in <a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">Settings</a> first."
+msgstr "请先在<a href=\"%(settings_url)s\" class=\"text-shelf-accent2\">设置</a>中添加借阅人。"
+
+#: app/templates/item_detail.html:417
+msgid "Request to borrow"
+msgstr "申请借阅"
+
+#: app/templates/item_detail.html:425
+#, python-format
+msgid "You asked to borrow this on %(date)s."
+msgstr "你已于 %(date)s 申请借阅此条目。"
+
+#: app/templates/item_detail.html:426
+msgid "See your requests"
+msgstr "查看你的申请"
+
+#: app/templates/item_detail.html:433
+#, python-format
+msgid "%(num)s pending request"
+msgid_plural "%(num)s pending requests"
+msgstr[0] "%(num)s 个待处理申请"
+
+#: app/templates/item_detail.html:437
+msgid "Your request was sent."
+msgstr "你的申请已发送。"
+
+#: app/templates/item_detail.html:439
+msgid "This item is not available to borrow right now."
+msgstr "此条目目前无法借阅。"
+
+#: app/templates/item_detail.html:444
+msgid "Checkout history"
+msgstr "借阅记录"
+
+#: app/templates/item_detail.html:451 app/templates/item_detail.html:465
+#, python-format
+msgid "returned %(date)s"
+msgstr "%(date)s 归还"
+
+#: app/templates/item_detail.html:453
+msgid "out"
+msgstr "未归还"
+
+#: app/templates/item_detail.html:462
+msgid "Borrowed before"
+msgstr ""
+
+#: app/templates/item_detail.html:474
 #, python-format
 msgid "Added %(date)s"
 msgstr "添加于 %(date)s"
 
-#: app/templates/item_detail.html:476
+#: app/templates/item_detail.html:474
 #, python-format
 msgid "Updated %(date)s"
 msgstr "更新于 %(date)s"
 
-#: app/templates/item_detail.html:476
+#: app/templates/item_detail.html:474
 #, python-format
 msgid "via %(source)s"
 msgstr "来源：%(source)s"
 
-#: app/templates/item_detail.html:481
+#: app/templates/item_detail.html:479
 msgid "Integration IDs"
 msgstr "集成 ID"
 
@@ -12321,6 +12326,11 @@ msgstr "未找到条目"
 msgid "Start scanning books"
 msgstr "开始扫码录入图书"
 
+#: app/templates/fragments/item_grid.html:69
+#, python-format
+msgid "Look up “%(query)s”:"
+msgstr ""
+
 #: app/templates/fragments/item_tags.html:25
 #: app/templates/fragments/series_tags.html:27
 msgid "+ tag"
@@ -14210,16 +14220,21 @@ msgstr "在每个条目页上显示链接，可在其他地方查询该条目，
 msgid "An address can use {title}, {author}, {isbn} and {barcode}. A link is hidden when the item has no value for one it uses. One that uses only {barcode} also shows in Store Mode. To remove a link, clear its name and address."
 msgstr ""
 
-#: app/templates/fragments/settings/custom_links.html:14
+#: app/templates/fragments/settings/custom_links.html:9
+#, python-brace-format
+msgid "An address with {query} is different: that link shows under a search in Browse, with the text you typed, and not on the item page."
+msgstr ""
+
+#: app/templates/fragments/settings/custom_links.html:15
 #, python-format
 msgid "Name of link %(number)s"
 msgstr "链接 %(number)s 的名称"
 
-#: app/templates/fragments/settings/custom_links.html:16
+#: app/templates/fragments/settings/custom_links.html:17
 msgid "City Library"
 msgstr "市图书馆"
 
-#: app/templates/fragments/settings/custom_links.html:20
+#: app/templates/fragments/settings/custom_links.html:21
 #, python-format
 msgid "Address of link %(number)s"
 msgstr "链接 %(number)s 的地址"
