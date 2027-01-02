@@ -890,6 +890,7 @@ async def search_items(
         items, total, tags_by_item = result.rows, result.total, result.tags_by_item
         credits_by_item = card_credits.for_items(db, items)
         content_matches = item_contents.matches(db, [i["id"] for i in items], values["q"])
+        close_matches = [] if total else browse_query.close_matches(db, values)
 
         # Cross-filter counts for dropdowns (page 1 only). Each group is the
         # same where-clause with its own filter excluded, so the number beside
@@ -914,6 +915,7 @@ async def search_items(
         "items": items,
         "card_credits": credits_by_item,
         "content_matches": content_matches,
+        "close_matches": close_matches,
         "tags_by_item": tags_by_item,
         "media_types": MEDIA_TYPES,
         "has_more": has_more,

@@ -65,5 +65,21 @@
     {% endif %}
 </div>
 {% endif %}
+{# Only when the search found nothing (browse_query.close_matches). Plain links and not cards, so Select mode and the counts leave them out. #}
+{% if close_matches %}
+<section class="max-w-2xl mx-auto" data-testid="close-matches">
+    <h2 class="text-lg font-semibold mb-1">{{ _('Close matches') }}</h2>
+    <p class="text-sm text-shelf-muted mb-3">{{ _('Nothing has all your words. These have at least half of them.') }}</p>
+    <ul class="divide-y divide-shelf-border bg-shelf-card border border-shelf-border rounded-xl">
+        {% for row in close_matches %}
+        <li class="px-4 py-2 text-sm wrap-anywhere" data-testid="close-match">
+            <a href="{{ base_path }}/item/{{ row.id }}" class="font-medium text-shelf-accent2 hover:text-shelf-accent transition-colors">{{ row.title }}</a>
+            {% if row.authors %}<span class="text-shelf-muted"> &middot; {{ row.authors }}</span>{% endif %}
+            <span class="text-shelf-muted text-xs"> &middot; {{ _(media_types[row.media_type]) if row.media_type in media_types else (row.media_type or '—') }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
 {% include "fragments/other_libraries.html" %}
 {% include "fragments/filter_counts_oob.html" %}

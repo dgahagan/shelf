@@ -47,6 +47,9 @@ SORT_OPTIONS = {
 # slow LIKE scan.
 MAX_QUERY_LENGTH = 200
 
+# A hint below an empty result, not a second result list.
+MAX_CLOSE_MATCHES = 12
+
 # Every place the item sits: the seam (primary) plus each live copy's
 # location, de-duplicated. To embed in a SELECT whose live items relation is
 # aliased `i`; holds no braces, because `_ROW_SELECT` goes through `.format`.
@@ -163,6 +166,24 @@ def page(db, values: dict, *, page: int, per_page: int, contents: bool = True) -
     # Through the module: tests count the calls to prove one query per page.
     tags_by_item = tags_svc.tags_for_items(db, [row["id"] for row in rows])
     return BrowsePage(rows=rows, total=total, tags_by_item=tags_by_item)
+
+
+def close_matches(db, values: dict) -> list:
+    """For a search that found nothing: up to `MAX_CLOSE_MATCHES` items that
+    have at least half of its words, best first.
+
+    Every other filter still holds. They are not results: no count, page or
+    bulk action includes them, and `/api/v1` does not return them."""
+    near = word_search.near_condition(values["q"])
+    if near is None:
+        return []
+    where, params = browse_filters.build_where(values, exclude="q")
+    order, order_params = word_search.order(values["q"])
+    return db.execute(
+        "SELECT i.id, i.title, i.authors, i.media_type FROM items_live i "
+        f"{where}{' AND' if where else 'WHERE'} {near[0]} ORDER BY {order} LIMIT ?",
+        params + near[1] + order_params + [MAX_CLOSE_MATCHES],
+    ).fetchall()
 
 
 def random_id(db, values: dict) -> int | None:

@@ -255,3 +255,54 @@ def test_the_api_ranks_only_when_asked(client, viewer_user, db, books):
 
     assert titles(q="maple willow") == titles(q="maple willow", sort="newest") == [BOOKS["apart"][0], BOOKS["together"][0]]
     assert titles(q="willow together maple", sort="best") == [BOOKS["together"][0]]
+
+
+def _close(text):
+    """The ids under Close matches, in order; None when the section is absent."""
+    if 'data-testid="close-matches"' not in text:
+        return None
+    section = re.search(r'data-testid="close-matches".*?</section>', text, re.S).group(0)
+    return [int(i) for i in re.findall(r'/item/(\d+)"', section)]
+
+
+@pytest.mark.parametrize("path", ["/browse", "/api/search"])
+@pytest.mark.parametrize("q, found", [
+    ("maple and willow aprt", ["apart", "together"]),
+    ("fancy nancy zebra party", ["party", "tea"]),
+    ("willow zebra", ["apart", "together"]),        # one of two is half
+    ("willow zebra giraffe", None),                 # one of three is not
+    ("willow and", None),                           # found, so nothing is close
+    ("zebra", None), ("&", None), ("", None),
+])
+def test_close_matches_when_nothing_has_every_word(viewer_client, books, path, q, found):
+    close = _close(viewer_client.get(path, params={"q": q}).text)
+    assert close == (None if found is None else [books[k] for k in found])
+
+
+@pytest.mark.parametrize("path", ["/browse", "/api/search"])
+def test_close_matches_keep_the_other_filters_and_stay_out_of_the_results(viewer_client, db, books, path):
+    db.execute("UPDATE items SET media_type = 'comic' WHERE id = ?", (books["tea"],))
+    db.execute("UPDATE items SET deleted_at = '2026-02-01' WHERE id = ?", (books["apart"],))
+    db.commit()
+    both = {"q": "fancy nancy zebra party", "media_type_filter": "comic"}
+    page = viewer_client.get(path, params=both).text
+    assert _close(page) == [books["tea"]]
+    assert 'data-testid="empty-state"' in page and "data-item-id" not in page
+    assert _close(viewer_client.get(path, params={"q": "maple and willow aprt"}).text) == [books["together"]]
+
+
+def test_close_matches_stop_at_their_limit(viewer_client, db, monkeypatch):
+    for n in range(4):
+        db.execute("INSERT INTO items (title, isbn) VALUES (?, ?)", (f"Nearprobe {n}", f"97811100{n:05d}"))
+    db.commit()
+    monkeypatch.setattr(browse_query, "MAX_CLOSE_MATCHES", 3)
+    assert len(_close(viewer_client.get("/browse", params={"q": "nearprobe zebra"}).text)) == 3
+
+
+def test_the_api_has_no_close_matches(client, viewer_user, db, books):
+    from tests.test_api_v1_items import _bearer
+
+    headers = _bearer(db, viewer_user)
+    client.cookies.clear()
+    answer = client.get("/api/v1/items", params={"q": "maple and willow aprt"}, headers=headers).json()
+    assert answer["total"] == 0 and answer["items"] == [] and "close_matches" not in answer

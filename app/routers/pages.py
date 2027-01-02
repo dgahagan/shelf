@@ -139,6 +139,7 @@ async def browse(
         credits_by_item = card_credits.for_items(db, items)
         content_matches = item_contents.matches(db, [i["id"] for i in items], values["q"])
         total_filtered = result.total
+        close_matches = [] if total_filtered else browse_query.close_matches(db, values)
 
         series_names = [
             row["series_name"]
@@ -214,6 +215,7 @@ async def browse(
         "items": items,
         "card_credits": credits_by_item,
         "content_matches": content_matches,
+        "close_matches": close_matches,
         "tags_by_item": tags_by_item,
         "media_types": MEDIA_TYPES,
         "series_names": series_names,
